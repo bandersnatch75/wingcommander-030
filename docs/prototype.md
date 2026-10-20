@@ -75,10 +75,23 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
 | vaisseaux, pire pas | 12,7 (8,9) | 14,9 (12,0) | 12,6 (9,1) |
 | **rendu complet, pire pas** | 87,4 | **28,3** (25,4) | 35,3 |
 
-  Le 16 bits direct reste sous le budget de 40 ms (marge ~12 ms). Pistes d'optimisation, a
-  rendu identique : en reduction, sauter d'un coup les pixels sans retenue ; segments de pixels
-  identiques (RLE) ecrits en bloc ; boucle sans test de bord pour les vaisseaux entierement dans
-  la bande.
+  Le 16 bits direct reste sous le budget de 40 ms (marge ~12 ms).
+
+### Optimisation essayee, abandonnee (2026-10-21)
+- Idee : ne lire que les pixels ecrits. Table `table_col[k]` = colonne de l'image qui occupe la
+  colonne d'ecran k (faite une fois par vaisseau, accumulateur 8 bits de l'original), puis chaque
+  segment parcourt ses colonnes d'ecran (`move.w (a6)+,d0` / `move.b (a3,d0.w),...`) ; decoupe
+  par l'intervalle, sans chemin lent. Rendu identique (48 captures, 3 moteurs, 0 ecart).
+- Mesure (16 bits, ms par image, vaisseaux moyenne / pire pas) : version simple 10,9 / 14,9 ;
+  **table pour toutes les echelles 14,5 / 22,3** (en agrandissement, une lecture de table et une
+  conversion de couleur par pixel d'ecran au lieu d'une par pixel de l'image) ; **table en reduction
+  seulement 13,0 / 16,9** (la table est lue en ST-RAM : la memoire limite, pas les instructions ;
+  sa construction par vaisseau s'ajoute).
+- Garde : la version simple, avec la couleur convertie seulement pour un pixel ecrit (10,8 / 14,8,
+  gain negligeable). Au pire pas, le vaisseau agrandi ecrit ~28 000 pixels de 2 octets (55 Ko,
+  ~7 ms au debit de la ST-RAM) : le cout restant est surtout du trafic memoire. Piste suivante, plus
+  tard (profil du vrai jeu) : ne pas effacer la bande sous ce que les vaisseaux et le cockpit
+  recouvrent de toute facon (effacement : 8,9 ms en 16 bits).
 
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit

@@ -132,7 +132,9 @@ main:
 
 .memoire:
 	move.l	#msg_memoire,exit_msg
+	ifne	ECRAN8			; (16 bits : .sortie suit directement)
 	bra.s	.sortie
+	endc
 .fin:
 	ifne	ECRAN8
 	lea	pal_sauve,a0
@@ -357,12 +359,12 @@ ligne_vaisseau:
 	lea	(a1,d0.w*2),a4
 	moveq	#0,d6
 .px:	move.b	(a3)+,d6
-	move.w	(a5,d6.w*2),d0		; couleur
 	moveq	#0,d4
 	add.b	d2,d1
 	addx.w	d3,d4
 	subq.w	#1,d4
-	bmi.s	.pn
+	bmi.s	.pn			; (pixel saute : couleur non convertie)
+	move.w	(a5,d6.w*2),d0		; couleur
 .pr:	move.w	d0,(a4)+
 	dbra	d4,.pr
 .pn:	dbra	d7,.px
