@@ -32,6 +32,10 @@ francais.
   le joueur (`WC.EXE`, `SM2.EXE`, `GAMEDAT\` a cote du programme).
 - `tools-py/wc/manifeste.py DOSSIER [sortie]` : noms, tailles, md5 d'une copie du jeu ->
   `data/gog_manifeste.txt` (versionne : empreintes seulement).
+- Analyse de la version PC (`tools-py/wc/`, details dans `docs/analyse.md`) : `conteneur.py FICHIER...`
+  (blocs ; `-x DOSSIER` : extraction), `lzw.py` (LZW d'Origin), `images.py FICHIER [planche.png]`
+  (images RLE -> planche PNG, palette `GAME.PAL`), `x86.py FICHIER DEBUT LONGUEUR` (desassemblage
+  x86 16 bits ; image de WC.EXE en `0x1200`).
 - Variantes : `DEMO.PRG` (squelette du kit : degrade + carre, fleches/Espace/Echap), `DEMOT.PRG`
   (`-DAUTOTEST=1`) ; outils `BANCMEM.PRG`, `RASTEST.PRG` (liste tenue a jour : nom, options, a quoi elle sert).
 
