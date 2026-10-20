@@ -155,8 +155,9 @@ lancement) et conversations, campagne a embranchements selon les resultats.
     la charge : ce n'est pas une horloge (60 ou 20 par seconde fixes).
   - L'image entiere change plus souvent (~32 fois par seconde) que le compteur : la recopie d'une
     image a l'ecran chevauche parfois deux trames de DOSBox (image dessinee en deux temps).
-  - Reste a faire (pour la forme) : le meme combat a 8000 cycles doit donner environ deux fois plus
-    de pas par seconde.
+  - A 8000 cycles : **le jeu va nettement plus vite** (observe par le proprietaire en jouant,
+    2026-10-21). Enregistrement `wc_001.avi` trop court pour une mesure (5 s, une seconde de combat :
+    36 pas, puis la fin de partie).
 - **Pour le portage** : cadence de reference ~23 pas/s, variable. Proposition : **un pas tous les
   2 ticks de 50 Hz = 25 pas/s fixes** (proche de la moyenne, regulier ; les valeurs par pas de
   l'original reprises telles quelles ; le jeu sera un peu plus rapide que la moyenne mesuree et plus
