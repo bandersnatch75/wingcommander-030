@@ -57,6 +57,9 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   dans un tampon) pour toutes les machines : 16 bits sur Falcon, plans sur TT (pas de true color),
   et un tampon en memoire rapide sur CT60.
 
+- Observe par le proprietaire (2026-10-21, `scripts/run.sh PROTO16.PRG`, Hatari) : fluide, sans
+  defaut visible.
+
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit
   128 000 octets par trame (6,4 Mo/s) en ST-RAM, la ou le 68030 en ecrit/lit ~7,2 Mo/s (BANCMEM) :
