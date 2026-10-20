@@ -40,6 +40,8 @@ francais.
   (images RLE -> planche PNG, palette `GAME.PAL`), `x86.py FICHIER DEBUT LONGUEUR` (desassemblage
   x86 16 bits ; image de WC.EXE en `0x1200`).
   `overlays.py` (overlays VROOMM de WC.EXE), `appels.py ADRESSE...` (appelants d'une fonction).
+  `supertm.py` (code original de mise a l'echelle de SUPERTM.DRV execute dans Unicorn : reference
+  exacte), `echelle.py [GRAINE N]` (reimplementation comparee a l'original : 0 ecart attendu).
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.
 - Prototype du moteur (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`
@@ -60,7 +62,7 @@ francais.
 - Emulateur : `/Applications/Hatari.app` (v2.6.1). Options dans `scripts/hatari-common.sh` :
   Falcon 16 MHz, 14 Mo, RGB PAL 50 Hz, EmuTOS 1.4 FR. `MONITOR=vga`, `MACHINE=tt`,
   `CPULEVEL=6 CPUCLOCK=32` (68060), `MEMSIZE=4`, `HATARI_EXTRA="--addr24 off --ttram 64"`.
-- Python : `tools/venv/bin/python` (capstone, pillow, numpy). Outils dans `tools-py/`.
+- Python : `tools/venv/bin/python` (capstone, pillow, numpy, unicorn). Outils dans `tools-py/`.
 - Original de reference : PC DOS, version GOG (WC1 + Secret Missions 1 et 2), copiee dans `orig/gog`
   (depuis `/Applications/Wing Commander.app/Contents/Resources/game`) ; s'y joue dans le DOSBox
   fourni (`dosboxWC.conf`, `cycles=4000`).

@@ -216,6 +216,50 @@ verifiees a l'oeil (vaisseaux, cockpit, explosions, titres).
 - Ecran : 320x200 en 256 couleurs, comme le mode 8 bits du Falcon : les index se gardent tels
   quels ; seul le codage change (chunky VGA -> plans entrelaces, ou true color : choix du moteur).
 
+## Pilotes graphiques et mise a l'echelle des images (2026-10-21)
+Outils : `tools-py/wc/supertm.py` (le code original de `SUPERTM.DRV` execute dans Unicorn, x86 16
+bits, sur nos appels), `tools-py/wc/echelle.py` (reimplementation, comparee a l'original sur des
+cas tires au hasard : `echelle.py GRAINE N`).
+
+- **`TM.DRV`** : pilote graphique "OriginFX", 3 variantes (blocs 0, 1, 3 ; bloc 0 = VGA : il
+  programme le DAC, 3C8h ; bloc 1 : sequenceur EGA). Table de 22 points d'entree en tete (mots) ;
+  `WC.EXE` les recopie en pointeurs lointains (`0xf3f6` : `[0x80CE]`, `[0x80D2]`, puis
+  `[0x7A3E]` ... `[0x7A86]`, `[0x7A9A]`). Identifies (bloc 0) : **6** `0xe86` = image sans echelle
+  (format des images, decoupe ; `[0x7A4A]`, 221 appels), **7** / **8** = sauvegarde / restitution
+  d'un bloc d'ecran, **14** `0x3a12` = ligne, **15** `0x1a37` = triangle plein, **16** `0x237f` =
+  triangle ombre (Gouraud). Pas de mise a l'echelle dans `TM.DRV` ni dans `WC.EXE`.
+- **`SUPERTM.DRV`** : moteur des images mises a l'echelle et tournees, 3 variantes (blocs 0, 1, 3 ;
+  bloc 0 suppose VGA : ecritures chunky lineaires, **a confirmer** par le chargeur de `WC.EXE`) ;
+  tables de sinus en `cs:0x10`... Entree principale du bloc 0 : **`0x15e9`**, convention C, retour
+  lointain : `(desc, x, y, image (lointain : bloc collection), index, angle (degres), echelle
+  (0x100 = 1), drapeaux)`. `desc` (dans DS) : segment du tampon, table des lignes (lue par SS:BP),
+  decoupe x0, y0, x1, y1. Le rappel `cs:[0xC]` verrouille la ressource (pointeur -> pointeur).
+- Aiguillage (`0x16c0`) : `di` = octant de l'angle (tables `cs:0x1d2` + `cs:0x33a` : 0, 2, 4, 6,
+  48... par pas de 45 degres) XOR drapeaux ; echelle < 0x100 -> table `cs:0x4ac[di/2]`, sinon
+  `[di/2 + 4]` ; echelle = 0x100 sans angle ni drapeau -> copie directe (`0x71be`). 8 gestionnaires
+  par famille : les symetries du carre (drapeau 2 : miroir horizontal, 4 : quart de tour...), les
+  angles intermediaires par cisaillement (sinus `cs:[0x10+angle]`, cosinus `cs:[0x6a+angle]` ;
+  boucles x/y en `0x29af`...).
+- **Sans rotation ni symetrie (angle 0, drapeaux 0) : regle exacte, verifiee sur 3 000 cas
+  aleatoires (echelles 1/256 a 4, images de 6 fichiers, positions et decoupes quelconques) :
+  0 pixel d'ecart avec l'original.** Avec s l'echelle (8.8), G et Ht les etendues gauche et haute
+  de l'image :
+  - X0 = x - ((G*s) >> 8), accx = (-(G*s)) & 0xff ; Y0 = y - ((Ht*s) >> 8), accy = (-(Ht*s)) & 0xff ;
+  - la colonne c de l'image (0 = bord gauche) couvre les colonnes d'ecran
+    X0 + [(c*s + accx) >> 8, ((c+1)*s + accx) >> 8[ : vide (sautee), un pixel, ou plusieurs ;
+    la ligne r de meme avec Y0 et accy ; pixels transparents (hors des segments) non ecrits ;
+  - reduction (`0x1723`, `0x7f8`, `0x1a4f`) : accumulateur 8 bits, un pixel ecrit a chaque
+    retenue ; agrandissement (`0x3627`, `0xdea`, `0x3916`) : bh + retenue pixels par pixel, chaque
+    ligne recopiee vers les suivantes : les deux reviennent a la regle ci-dessus.
+  - Limite du pilote : longueurs de ligne comptees sur 8 bits (`mul dh` sur AL, compteurs `ah`,
+    `bl`) : une image de 256 pixels de large ou plus est mal dessinee (cockpit de 320 px : jamais
+    mis a l'echelle) ; les vaisseaux et objets font au plus 189 px.
+- **A faire** : symetries (drapeaux 2, 4, 6) et rotation (angle != 0, multiples de 90 compris) :
+  reimplementer chaque gestionnaire et le verifier de meme avec `supertm.py` ; puis trouver dans
+  `WC.EXE` comment le jeu calcule l'echelle (distance), la vue (37 images) et l'angle (roulis)
+  d'un vaisseau ; enfin remplacer l'echelle provisoire du prototype (`src/proto.s`) par cette
+  regle.
+
 ## Formats restant a etudier
 - Blocs non graphiques (`SHIPTYPE` bloc 2, `PCSHIP` bloc 6, `COCKPIT` bloc 8, `MIDGAME` 1/2/5),
   `BRIEFING.00n` / `CAMP` / `MODULE` (scripts de campagne et de missions, texte), `FONTS.FNT`,

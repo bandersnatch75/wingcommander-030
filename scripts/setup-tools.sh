@@ -28,5 +28,5 @@ cd "$ROOT/tools/src"
   unzip -o -q emutos.zip && cp emutos-512k-1.4/etos512fr.img emutos.img; }
 echo "Outils OK"
 [ -x "$ROOT/tools/venv/bin/python" ] || {
-  python3 -m venv "$ROOT/tools/venv" && "$ROOT/tools/venv/bin/pip" install -q capstone pillow numpy; }
+  python3 -m venv "$ROOT/tools/venv" && "$ROOT/tools/venv/bin/pip" install -q capstone pillow numpy unicorn; }
 echo "venv Python OK"
