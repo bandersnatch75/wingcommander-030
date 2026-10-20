@@ -42,6 +42,13 @@ francais.
   `overlays.py` (overlays VROOMM de WC.EXE), `appels.py ADRESSE...` (appelants d'une fonction).
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.
+- Prototype du moteur (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`
+  (`-DMOTEUR=8|16|816`, interactifs), `PROTO8B` / `PROTO16B` / `PROT816B` (`-DBENCH=1` :
+  `scripts/bench.sh PROTO16B.PRG 4000`) ; `make PROTO_OPTS=-DFIGE=n -B build/tests/PROTO16.PRG`
+  puis `scripts/shot.sh PROTO16.PRG 450` et `tools-py/proto_ref.py n capture.png 16` (rendu de
+  reference, 0 pixel d'ecart attendu). Donnees : `tools-py/make_proto.py` (copie GOG).
+  **Noms des programmes en 8.3** : un nom de 9 lettres est tronque par le GEMDOS (autre programme
+  lance).
 - Variantes : `DEMO.PRG` (squelette du kit : degrade + carre, fleches/Espace/Echap), `DEMOT.PRG`
   (`-DAUTOTEST=1`) ; outils `BANCMEM.PRG`, `RASTEST.PRG` (liste tenue a jour : nom, options, a quoi elle sert).
 
@@ -76,8 +83,9 @@ francais.
    valeurs de l'original telles quelles). Ne jamais ecrire de logique "par image affichee".
 2. **Rendu separe de la logique**, organise par couche : la logique produit un etat, le rendu le
    dessine. Passer de 25 a 50 img/s doit rester un travail sur le rendu seul.
-3. **Moteur** : a decider apres prototype mesure du pire ecran (combat : vaisseaux mis a l'echelle,
-   etoiles, cockpit) : voir `docs/decisions.md` et `docs/prototype.md` (a creer).
+3. **Moteur** : prototype mesure (`docs/prototype.md`) : pire ecran du vol en true color 16 bits
+   direct 25,4 ms (Hatari), 8 bits + conversion en plans 83,4 ms (ecarte) ; **16 bits recommande,
+   en attente du test sur vrai Falcon** (vol de bus du Videl non emule : `docs/tests-materiel.md` P).
 4. **Feuille de route** : d'abord une version conforme a l'original (14 Mo, peu de compromis),
    rendu de reference "Quality" identique au pixel pres ; puis variante 4 Mo, 50 img/s, TT, CT60.
    Ne pas fermer ces portes (donnees precalculables au chargement, rendu par couche).

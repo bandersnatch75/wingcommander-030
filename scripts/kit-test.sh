@@ -18,6 +18,10 @@ for v in "${VARIANTES[@]}"; do
   $VASM ${v#*:} -o "$OUT/${v%%:*}.PRG" "$ROOT/src/$PRINCIPAL" || exit 1
 done
 cp "$ROOT"/emu/hd/*.DAT "$OUT/" 2>/dev/null
+# prototype du moteur (docs/prototype.md) : contient des donnees de la copie GOG du proprietaire
+# (kit personnel, jamais diffuse)
+cp "$ROOT"/build/tests/PROTO16.PRG "$ROOT"/build/tests/PROTO8B.PRG "$ROOT"/build/tests/PROTO16B.PRG \
+   "$ROOT"/build/tests/PROT816B.PRG "$OUT/" 2>/dev/null
 sed 's/$/\r/' "$ROOT/docs/tests-materiel.md" > "$OUT/TESTS.TXT"
 [ -f "$ROOT/readme.txt" ] && sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/README.TXT"
 ( cd "$OUT" && md5 -r *.PRG > VERSION.TXT; git -C "$ROOT" describe --tags --always --dirty >> VERSION.TXT )

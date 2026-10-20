@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
 JEU   := DEMO
-TESTS := DEMOT BANCMEM RASTEST
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B
 
 all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -32,6 +32,22 @@ build/data/demo.i: tools-py/make_demo.py build/lzb
 build/lzb: tools-c/lzb.c
 	@mkdir -p build
 	cc -O2 -Wall -o $@ $<
+
+# Prototype du moteur du vol (docs/prototype.md) : 8 bits + c2p, ou true color 16 bits ; B = mesure.
+# Donnees tirees de la copie GOG (orig/gog) : build/data/proto.bin, inclus (jamais diffuse).
+PROTO_DEPS := src/proto.s src/falcon.i src/ikbd.i build/data/proto.i build/data/c2p8.i
+build/tests/PROTO8.PRG: OPTS := -DMOTEUR=8 $(PROTO_OPTS)
+build/tests/PROTO16.PRG: OPTS := -DMOTEUR=16 $(PROTO_OPTS)
+build/tests/PROTO816.PRG: OPTS := -DMOTEUR=816 $(PROTO_OPTS)
+build/tests/PROTO8B.PRG: OPTS := -DMOTEUR=8 -DBENCH=1
+build/tests/PROT816B.PRG: OPTS := -DMOTEUR=816 -DBENCH=1
+build/tests/PROTO16B.PRG: OPTS := -DMOTEUR=16 -DBENCH=1
+build/tests/PROTO8.PRG build/tests/PROTO16.PRG build/tests/PROTO816.PRG build/tests/PROTO8B.PRG build/tests/PROTO16B.PRG build/tests/PROT816B.PRG: $(PROTO_DEPS)
+	@mkdir -p $(@D) emu/hd
+	$(VASM) $(VFLAGS) $(OPTS) -o $@ $<
+	cp $@ emu/hd/
+build/data/proto.i: tools-py/make_proto.py tools-py/wc/images.py tools-py/wc/conteneur.py
+	$(PY) tools-py/make_proto.py build/data
 
 # Outils de test sur vraie machine (docs/tests-materiel.md, sections M et R)
 build/data/c2p8.i: tools-py/c2p_gen.py

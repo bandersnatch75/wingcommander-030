@@ -98,6 +98,19 @@ ST-RAM ~7300 Ko/s, fenetre 288x200 ST->ST 14,4 ms, chunky->plans ~110 ms.
 | M1 | Falcon nu, RGB | `BANCMEM.PRG` | resultats + `MESURES.TXT` | - |
 | M2 | Falcon + CT60 | idem | copies vers la ST-RAM, 8 / 16 bits | - |
 
+## P. Prototype du moteur du vol (`docs/prototype.md`)
+
+Kit personnel (les PROTO*.PRG contiennent des donnees de la copie GOG du proprietaire). Chaque
+mesure affiche ses resultats a la fin (ms par image) puis attend une touche : noter les chiffres.
+
+| N° | Test | Comment | Attendu | Resultat |
+|---|---|---|---|---|
+| P1 | `PROTO8B.PRG` (8 bits + plans) | RGB/TV, laisser tourner (~1 min) | chiffres notes ; Hatari : rendu complet 80,5 ms (moyenne), 83,4 ms (pire pas) | - |
+| P2 | `PROTO16B.PRG` (true color 16 bits direct) | idem | Hatari : 21,2 / 25,4 ms ; **l'ecart avec la vraie machine mesure le vol de bus du Videl en true color** | - |
+| P3 | `PROT816B.PRG` (chunky + conversion 16 bits) | idem | Hatari : 28,6 / 31,6 ms | - |
+| P4 | `PROTO16.PRG` (interactif) | regarder 20 s, Echap | image stable, sans dechirure ni bandes ; vaisseaux fluides ; retour au bureau propre | - |
+| P5 | P1 a P3 sur moniteur VGA | idem | chiffres notes (VGA 60 Hz : le Videl lit plus vite) | - |
+
 ## R. Effets raster du Videl (`RASTEST.PRG`)
 
 Touches 1 a 6 : test ; C : compensation du defilement fin ; Echap : sortie. Photo ou video.

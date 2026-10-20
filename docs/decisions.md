@@ -78,3 +78,14 @@ dans `CLAUDE.md` (Decisions d'architecture).
     plus tard ;
   - le "Quality" de reference = l'original a 25 pas/s : les captures figees (`-DFIGE`) comptent en
     pas.
+
+## 2026-10-21 : prototype du moteur du vol (decision en attente du vrai Falcon)
+- Contexte : pire ecran du vol (cockpit avant, 6 vaisseaux dont un a l'echelle 2,2 qui remplit la
+  vue, 100 etoiles ; bande des vitres de 320x105 redessinee a chaque image), budget 40 ms
+  (25 img/s). Details et chiffres : `docs/prototype.md`.
+- Mesure (Hatari, pire pas) : 8 bits + conversion en plans 83,4 ms (la conversion seule : 66 ms) ;
+  **true color 16 bits direct 25,4 ms** ; chunky + conversion 16 bits 31,6 ms.
+- Ecarte : le 8 bits en plans avec conversion complete (12 img/s au pire).
+- Recommande (a valider) : true color 16 bits en dessin direct, la variante chunky gardee pour le
+  TT (plans) et la CT60 ; **a confirmer sur vrai Falcon** (`docs/tests-materiel.md` P1-P5) :
+  Hatari n'emule pas le vol de bus du Videl, plus lourd en true color.

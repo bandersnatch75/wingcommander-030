@@ -1,0 +1,31 @@
+
+BANCMEM - mesures de la memoire et de l'affichage (Falcon)
+Processeur : 68030, memoire rapide : non, moniteur RGB/TV
+Conversion chunky -> plans : correcte
+
+Ecran 8 bits (256 couleurs, mode du jeu) :
+ calcul (registres)                 31,5 MIPS
+ ecriture ST-RAM                    7270 Ko/s
+ lecture ST-RAM                     7275 Ko/s
+ ecriture memoire rapide             -
+ lecture memoire rapide              -
+ copie fenetre 57,6 Ko ST->ST       14,4 ms
+ copie fenetre 57,6 Ko rapide->ST    -
+ copie ecran 8 bits rapide->ST       -
+ copie ecran 16 bits rapide->ST      -
+ copie ecran 16 bits ST->ST         31,9 ms
+ chunky->plans fenetre vers ST      115,0 ms
+ chunky->plans fenetre (rapide)      -
+
+Ecran 16 bits (true color : le Videl lit 2 fois plus) :
+ ecriture ST-RAM                    7270 Ko/s
+ lecture ST-RAM                     7272 Ko/s
+ ecriture memoire rapide             -
+ lecture memoire rapide              -
+ copie fenetre 57,6 Ko ST->ST       14,4 ms
+ copie fenetre 57,6 Ko rapide->ST    -
+ copie ecran 8 bits rapide->ST       -
+ copie ecran 16 bits rapide->ST      -
+ copie ecran 16 bits ST->ST         31,9 ms
+ chunky->plans fenetre vers ST      115,0 ms
+ chunky->plans fenetre (rapide)      -
