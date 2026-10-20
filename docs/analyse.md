@@ -141,9 +141,26 @@ lancement) et conversations, campagne a embranchements selon les resultats.
   Pistes : un pas tous les n ticks de 50 Hz (25 ou 16,7 pas/s) choisi d'apres la mesure, valeurs
   de l'original par pas reprises telles quelles ; ou, si la cadence mesuree n'est pas constante,
   une cadence fixe proche de la moyenne (decision a noter dans `docs/decisions.md`).
-- A confirmer dynamiquement : enregistrer un combat dans le DOSBox de GOG (Ctrl+Alt+F5 : AVI dans
-  le dossier `capture`) a `cycles=4000`, puis a 8000 (le jeu doit aller deux fois plus vite si
-  la conclusion est juste) ; compter les images distinctes par seconde.
+- **Confirme par la mesure (2026-10-21)** : combat du simulateur (salle de detente) enregistre
+  dans le DOSBox de GOG a `cycles=4000` (`scripts/dosbox.sh 4000`, Ctrl+Option+F5 ;
+  `emu/dosbox/capture/wc_000.avi`, 44 s, 3 093 trames a 70,09 Hz), lu par `tools-py/wc/zmbv.py`.
+  - Le compteur "Time" du simulateur (en haut de l'ecran, chiffres en x 200-228, y 36-47) change
+    autant de fois qu'il perd d'unites (2-10 s : 223 changements pour 2145 -> 1924 = -221 ;
+    10-20 s : 232 / -225 ; 20-30 s : 237 / -235 ; 30-40 s : 208 / -206) : **il perd 1 a chaque
+    tour de boucle du vol**, c'est un compteur de pas.
+  - **Pas par seconde a 4000 cycles : 11 a 35, environ 23 en moyenne** (par seconde : 25 28 29
+    23 30 31 27 25 30 28 21 25 22 18 18 19 18 27 29 35 29 24 27 26 27 25 23 19 17 20 27 28 26 26
+    22 18 11 13 20 17 17 17 20 23) ; ecart entre deux pas : 2 a 4 trames de 70 Hz le plus souvent
+    (1 : 16 fois, 2 : 323, 3 : 437, 4 : 191, 5 : 47, 6 : 13, 7-8 : 5). Un rythme qui varie avec
+    la charge : ce n'est pas une horloge (60 ou 20 par seconde fixes).
+  - L'image entiere change plus souvent (~32 fois par seconde) que le compteur : la recopie d'une
+    image a l'ecran chevauche parfois deux trames de DOSBox (image dessinee en deux temps).
+  - Reste a faire (pour la forme) : le meme combat a 8000 cycles doit donner environ deux fois plus
+    de pas par seconde.
+- **Pour le portage** : cadence de reference ~23 pas/s, variable. Proposition : **un pas tous les
+  2 ticks de 50 Hz = 25 pas/s fixes** (proche de la moyenne, regulier ; les valeurs par pas de
+  l'original reprises telles quelles ; le jeu sera un peu plus rapide que la moyenne mesuree et plus
+  regulier que l'original dans les melees). A decider avec le proprietaire (`docs/decisions.md`).
 
 ## Overlays VROOMM (2026-10-21)
 `tools-py/wc/overlays.py` (liste), `tools-py/wc/appels.py ADRESSE` (appelants : appels lointains,

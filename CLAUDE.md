@@ -40,6 +40,8 @@ francais.
   (images RLE -> planche PNG, palette `GAME.PAL`), `x86.py FICHIER DEBUT LONGUEUR` (desassemblage
   x86 16 bits ; image de WC.EXE en `0x1200`).
   `overlays.py` (overlays VROOMM de WC.EXE), `appels.py ADRESSE...` (appelants d'une fonction).
+  `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
+  image PNG par seconde) : mesure de la cadence de l'original.
 - Variantes : `DEMO.PRG` (squelette du kit : degrade + carre, fleches/Espace/Echap), `DEMOT.PRG`
   (`-DAUTOTEST=1`) ; outils `BANCMEM.PRG`, `RASTEST.PRG` (liste tenue a jour : nom, options, a quoi elle sert).
 
