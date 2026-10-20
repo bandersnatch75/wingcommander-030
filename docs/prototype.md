@@ -15,10 +15,8 @@ pas par image : `docs/decisions.md` 2026-10-21), logique, instruments et son com
   tous les 4 pas), mis a l'echelle au plus proche voisin, decoupes a la bande. Le vaisseau 0
   approche de l'echelle 0,3 a **2,2** (pas 125 : il remplit la vue, c'est le **pire pas**) ; les
   5 autres entre 0,25 et 0,75. 100 etoiles. Scenario de 250 pas (10 s) precalcule.
-- Algorithme de mise a l'echelle **provisoire** (celui de l'original reste a trouver dans le code :
-  le rendu de reference "identique au pixel pres" viendra apres) : ligne de l'image = acc >> 16
-  (acc += inverse de l'echelle) ; segment [sx, sx+n[ -> [x + (sx-gx)*e, x + (sx+n-gx)*e[ ; pixels
-  lus a l'index acc >> 16, boucle de 4 instructions (`add.w` / `addx.w` pour la partie entiere).
+- Mise a l'echelle : d'abord provisoire (plus proche voisin, mesures ci-dessous), puis **celle de
+  l'original** (section "Mise a l'echelle exacte").
 - Verification : `tools-py/proto_ref.py PAS capture.png [8|16]` refait le rendu en Python avec la
   meme arithmetique entiere et le compare a une capture de Hatari (`-DFIGE=n`) : **0 pixel
   different** pour les 3 moteurs aux pas 0, 60, 125, 190 (couleurs a la precision du mode). Un
@@ -59,6 +57,28 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
 
 - Observe par le proprietaire (2026-10-21, `scripts/run.sh PROTO16.PRG`, Hatari) : fluide, sans
   defaut visible.
+
+## Mise a l'echelle exacte de l'original (2026-10-21)
+- `dessiner_vaisseau` reprend la regle de `SUPERTM.DRV` (sans rotation : `docs/analyse.md`,
+  "Mise a l'echelle des images") : echelle 8.8 dans le scenario, accumulateur 8 bits de la
+  fraction, `addx` pour le nombre de pixels a ecrire (0, 1 ou plusieurs), lignes de meme ; chemin
+  rapide quand le segment tient dans l'ecran, sinon chaque pixel teste.
+- **Verification de bout en bout, 0 pixel d'ecart** aux pas 0, 60, 125, 190, 240, pour les 3 moteurs :
+  captures du 68030 = rendu de reference (`proto_ref.py`) = scene dont les vaisseaux sont dessines
+  par le **code original** execute dans Unicorn (`tools-py/proto_orig.py`).
+- Cout (Hatari, ms par image) : il lit tous les pixels de l'image comme l'original (l'echelle
+  provisoire ne lisait que les pixels ecrits) :
+
+| | 8 bits + plans | 16 bits direct | chunky + 16 bits |
+|---|---|---|---|
+| vaisseaux (moyenne) | 9,1 (5,9 avant) | 10,9 (7,7) | 9,1 (6,0) |
+| vaisseaux, pire pas | 12,7 (8,9) | 14,9 (12,0) | 12,6 (9,1) |
+| **rendu complet, pire pas** | 87,4 | **28,3** (25,4) | 35,3 |
+
+  Le 16 bits direct reste sous le budget de 40 ms (marge ~12 ms). Pistes d'optimisation, a
+  rendu identique : en reduction, sauter d'un coup les pixels sans retenue ; segments de pixels
+  identiques (RLE) ecrits en bloc ; boucle sans test de bord pour les vaisseaux entierement dans
+  la bande.
 
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit

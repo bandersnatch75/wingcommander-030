@@ -43,7 +43,7 @@ LIGNE		equ	320
 
 NLIGNES		equ	BANDE_Y1-BANDE_Y0+1
 MAX_PAS		equ	4		; pas rattrapes au plus par image
-PIRE		equ	125		; (BENCH) pas du pire ecran : vaisseau 0 a l'echelle 2,2
+PIRE		equ	125		; (BENCH) pas du pire ecran : vaisseau 0 a l'echelle 2,2 (s = $233)
 REPET		equ	100
 
 main:
@@ -227,154 +227,168 @@ etoiles:
 vaisseaux:
 	movem.l	d0-d7/a0-a2,-(sp)
 	move.w	pas,d0
-	mulu	#NV*16,d0
+	mulu	#NV*8,d0
 	lea	donnees+P_SCENARIO,a2
 	add.l	d0,a2
-	lea	NV*16(a2),a2
+	lea	NV*8(a2),a2
 	moveq	#NV-1,d7
-.v:	lea	-16(a2),a2
-	movem.w	(a2),d0-d1		; x, y
-	move.l	4(a2),d2		; echelle
-	move.l	8(a2),d3		; inverse
-	move.w	12(a2),d4		; image
+.v:	subq.l	#8,a2
+	movem.w	(a2),d0-d3		; x, y, echelle (8.8), image
 	lea	donnees+P_IMAGES,a0
-	move.l	(a0,d4.w*4),d4
+	move.l	(a0,d3.w*4),d3
 	lea	donnees,a0
-	add.l	d4,a0
+	add.l	d3,a0
 	bsr	dessiner_vaisseau
 	dbra	d7,.v
 	movem.l	(sp)+,d0-d7/a0-a2
 	rts
 
-; Vaisseau mis a l'echelle (plus proche voisin), decoupe a la bande et a l'ecran.
-; a0 = image, d0.w = x, d1.w = y (point chaud a l'ecran), d2.l = echelle (16.16, ecran/image),
-; d3.l = inverse (16.16, image/ecran). Lignes de l'ecran j : ligne de l'image = acc >> 16
-; (acc += inverse) ; segment [sx, sx+n[ de l'image -> [x + (sx-gx)*e, x + (sx+n-gx)*e[ a l'ecran,
-; pixels lus a l'index acc >> 16 (acc += inverse). Preserve les registres.
+; Vaisseau mis a l'echelle comme l'original (SUPERTM.DRV, sans rotation : docs/analyse.md,
+; tools-py/wc/echelle.py), decoupe a la bande et a l'ecran. a0 = image, d0.w = x, d1.w = y (point
+; chaud a l'ecran), d2.w = echelle s (8.8). G, Ht : etendues gauche et haute (point chaud) ;
+; X0 = x - (G*s >> 8), accx = -(G*s) & $ff ; Y0, accy de meme ; la colonne c couvre
+; X0 + [(c*s + accx) >> 8, ((c+1)*s + accx) >> 8[, la ligne r de meme. Preserve les registres.
 dessiner_vaisseau:
 	movem.l	d0-d7/a0-a6,-(sp)
-	move.w	d0,v_x
-	move.l	d2,v_ech
-	move.l	d3,v_inv
-	move.w	4(a0),v_gx
-	move.w	2(a0),v_h
-	move.w	6(a0),d4		; haut = y - plancher(gy * e)
-	ext.l	d4
-	muls.l	d2,d4
-	swap	d4
-	move.w	d1,d5
-	sub.w	d4,d5
-	move.w	2(a0),d4		; lignes a l'ecran = plancher(h * e)
-	ext.l	d4
-	muls.l	d2,d4
-	swap	d4
-	tst.w	d4
-	ble	.fin
-	clr.l	v_racc
-	cmp.w	#BANDE_Y0,d5		; decoupe en haut
-	bge.s	.t1
-	move.w	#BANDE_Y0,d6
-	sub.w	d5,d6
-	sub.w	d6,d4
-	ble	.fin
-	and.l	#$ffff,d6
-	mulu.l	d3,d6
-	move.l	d6,v_racc
-	move.w	#BANDE_Y0,d5
-.t1:	move.w	d5,d6			; decoupe en bas
-	add.w	d4,d6
-	subq.w	#1,d6
-	cmp.w	#BANDE_Y1,d6
-	ble.s	.t2
-	move.w	#BANDE_Y1,d4
-	sub.w	d5,d4
-	addq.w	#1,d4
-	ble	.fin
-.t2:	move.w	d4,v_nl
-	move.l	cible,a1
-	mulu	#LIGNE,d5
-	add.l	d5,a1			; a1 = premiere ligne
-	lea	donnees+P_PAL16,a5
-
-.ligne:	move.l	v_racc,d0		; ligne de l'image
-	swap	d0
-	cmp.w	v_h,d0
-	blo.s	.lh
-	move.w	v_h,d0
-	subq.w	#1,d0
-.lh:	add.w	d0,d0
-	move.w	8(a0,d0.w),d0
-	lea	(a0,d0.w),a2		; a2 = segments de la ligne
-	move.w	(a2)+,d5
-	subq.w	#1,d5
-	bmi	.lf
-
-.seg:	move.w	(a2)+,d0		; sx
-	move.w	(a2)+,d4		; n
-	move.l	a2,a3			; a3 = pixels
-	move.w	d4,d1
-	addq.w	#1,d1
-	and.w	#-2,d1
-	add.w	d1,a2
-	sub.w	v_gx,d0
-	move.w	d0,d1
-	add.w	d4,d1
-	ext.l	d0
-	ext.l	d1
-	muls.l	v_ech,d0
-	muls.l	v_ech,d1
-	swap	d0
-	swap	d1
-	add.w	v_x,d0			; d0 = X0, d1 = X1 (exclu)
-	add.w	v_x,d1
-	moveq	#0,d6			; acc de depart
-	tst.w	d0
-	bpl.s	.g
-	move.w	d0,d6			; decoupe a gauche : acc = (-X0) * inverse
-	neg.w	d6
-	and.l	#$ffff,d6
-	mulu.l	v_inv,d6
-	moveq	#0,d0
-.g:	cmp.w	#320,d1
-	ble.s	.d
-	move.w	#320,d1
-.d:	move.w	d1,d7
-	sub.w	d0,d7
-	ble.s	.sf
-	subq.w	#1,d7
-	ifne	CHUNKY
-	lea	(a1,d0.w),a4
-	else
-	lea	(a1,d0.w*2),a4
-	endc
-	move.w	d6,d1			; fraction
-	swap	d6
-	move.w	d6,d0			; index
-	move.l	v_inv,d2		; d2.w = fraction du pas, d3.w = partie entiere
-	move.l	d2,d3
-	swap	d3
-	ifne	CHUNKY
-.px:	move.b	(a3,d0.w),(a4)+
-	add.w	d2,d1
-	addx.w	d3,d0
-	dbra	d7,.px
-	else
-	moveq	#0,d6
-.px:	move.b	(a3,d0.w),d6
-	move.w	(a5,d6.w*2),(a4)+
-	add.w	d2,d1
-	addx.w	d3,d0
-	dbra	d7,.px
-	endc
-.sf:	dbra	d5,.seg
-
-.lf:	move.l	v_inv,d0
-	add.l	d0,v_racc
-	lea	LIGNE(a1),a1
-	subq.w	#1,v_nl
-	bne	.ligne
+	move.w	d2,v_s
+	move.w	4(a0),d4		; X0, accx
+	mulu	d2,d4
+	move.b	d4,d5
+	neg.b	d5
+	move.b	d5,v_accx
+	lsr.l	#8,d4
+	sub.w	d4,d0
+	move.w	d0,v_x0
+	move.w	6(a0),d4		; Y0, accy
+	mulu	d2,d4
+	moveq	#0,d5
+	move.b	d4,d5
+	neg.b	d5			; d5.l = accumulateur des lignes (r*s + accy)
+	lsr.l	#8,d4
+	sub.w	d4,d1			; d1 = Y0
+	moveq	#0,d6			; d6 = r
+	moveq	#0,d2
+	move.w	v_s,d2			; d2.l = s
+.ligne:	move.l	d5,d3			; ya = Y0 + acc >> 8
+	lsr.l	#8,d3
+	add.w	d1,d3
+	add.l	d2,d5
+	move.l	d5,d4			; yb = Y0 + (acc + s) >> 8
+	lsr.l	#8,d4
+	add.w	d1,d4
+	cmp.w	#BANDE_Y1,d3		; (les lignes descendent : au-dela de la bande, fini)
+	bgt.s	.fin
+	cmp.w	#BANDE_Y0,d3
+	bge.s	.y0
+	move.w	#BANDE_Y0,d3
+.y0:	cmp.w	#BANDE_Y1+1,d4
+	ble.s	.y1
+	move.w	#BANDE_Y1+1,d4
+.y1:	sub.w	d3,d4			; lignes d'ecran de la ligne r
+	ble.s	.lsuiv
+	subq.w	#1,d4
+.rep:	bsr.s	ligne_vaisseau		; (a0 image, d6 = r, d3 = y)
+	addq.w	#1,d3
+	dbra	d4,.rep
+.lsuiv:	addq.w	#1,d6
+	cmp.w	2(a0),d6
+	blo.s	.ligne
 .fin:	movem.l	(sp)+,d0-d7/a0-a6
 	rts
+
+; Ligne r (d6) de l'image a0 a la ligne d'ecran y (d3), avec v_x0, v_accx, v_s. Preserve les
+; registres.
+ligne_vaisseau:
+	movem.l	d0-d7/a0-a5,-(sp)
+	move.l	cible,a1
+	mulu	#LIGNE,d3
+	add.l	d3,a1			; a1 = ligne d'ecran
+	lea	donnees+P_PAL16,a5
+	add.w	d6,d6
+	move.w	8(a0,d6.w),d6
+	lea	(a0,d6.w),a2		; segments de la ligne
+	move.w	(a2)+,d5
+	subq.w	#1,d5
+	bmi	.f
+	move.b	v_s+1,d2		; d2.b = fraction de s, d3.w = partie entiere
+	moveq	#0,d3
+	move.b	v_s,d3
+.seg:	move.w	(a2)+,d0		; sx
+	move.w	(a2)+,d7		; n
+	move.l	a2,a3			; pixels
+	move.w	d7,d4
+	addq.w	#1,d4
+	and.w	#-2,d4
+	add.w	d4,a2
+	mulu	v_s,d0			; acc = sx*s + accx
+	moveq	#0,d4
+	move.b	v_accx,d4
+	add.l	d4,d0
+	move.b	d0,d1			; d1.b = fraction
+	lsr.l	#8,d0
+	add.w	v_x0,d0			; d0 = premiere colonne d'ecran
+	subq.w	#1,d7
+	bmi.s	.sf
+	; fin du segment = d0 + ((n*s + fraction) >> 8) : dans l'ecran -> chemin rapide
+	move.w	d7,d4
+	addq.w	#1,d4
+	mulu	v_s,d4
+	moveq	#0,d6
+	move.b	d1,d6
+	add.l	d6,d4
+	lsr.l	#8,d4
+	add.w	d0,d4			; d4 = fin (exclue)
+	tst.w	d0
+	bmi.s	.lent
+	cmp.w	#320,d4
+	bgt.s	.lent
+	ifne	CHUNKY
+	lea	(a1,d0.w),a4
+.px:	move.b	(a3)+,d6
+	moveq	#0,d4
+	add.b	d2,d1			; X = retenue de la fraction
+	addx.w	d3,d4			; pixels a ecrire = partie entiere + retenue
+	subq.w	#1,d4
+	bmi.s	.pn
+.pr:	move.b	d6,(a4)+
+	dbra	d4,.pr
+.pn:	dbra	d7,.px
+	else
+	lea	(a1,d0.w*2),a4
+	moveq	#0,d6
+.px:	move.b	(a3)+,d6
+	move.w	(a5,d6.w*2),d0		; couleur
+	moveq	#0,d4
+	add.b	d2,d1
+	addx.w	d3,d4
+	subq.w	#1,d4
+	bmi.s	.pn
+.pr:	move.w	d0,(a4)+
+	dbra	d4,.pr
+.pn:	dbra	d7,.px
+	endc
+.sf:	dbra	d5,.seg
+.f:	movem.l	(sp)+,d0-d7/a0-a5
+	rts
+	; segment qui deborde de l'ecran : chaque pixel teste (d0 = colonne courante)
+.lent:	moveq	#0,d6
+.lp:	move.b	(a3)+,d6
+	moveq	#0,d4
+	add.b	d2,d1
+	addx.w	d3,d4
+	subq.w	#1,d4
+	bmi.s	.ln
+.lr:	cmp.w	#320,d0
+	bhs.s	.lx			; (non signe : < 0 ou >= 320)
+	ifne	CHUNKY
+	move.b	d6,(a1,d0.w)
+	else
+	move.w	(a5,d6.w*2),(a1,d0.w*2)
+	endc
+.lx:	addq.w	#1,d0
+	dbra	d4,.lr
+.ln:	dbra	d7,.lp
+	bra.s	.sf
 
 ; Parties opaques du cockpit dans la bande, par-dessus l'espace : segments y, x, n, pixels.
 cockpit_bande:
@@ -620,11 +634,8 @@ derniere:	ds.l	1
 reste:		ds.l	1		; tick de 50 Hz pas encore consomme (pas de 2 ticks)
 pas:		ds.w	1		; etat : pas du scenario
 c2p_n:		ds.w	1
-v_x:		ds.w	1		; (dessiner_vaisseau)
-v_gx:		ds.w	1
-v_h:		ds.w	1
-v_nl:		ds.w	1
-v_ech:		ds.l	1
-v_inv:		ds.l	1
-v_racc:		ds.l	1
+v_s:		ds.w	1		; (dessiner_vaisseau) echelle 8.8
+v_x0:		ds.w	1
+v_accx:		ds.b	1
+		even
 pal_sauve:	ds.l	256

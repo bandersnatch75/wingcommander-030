@@ -48,7 +48,8 @@ francais.
   (`-DMOTEUR=8|16|816`, interactifs), `PROTO8B` / `PROTO16B` / `PROT816B` (`-DBENCH=1` :
   `scripts/bench.sh PROTO16B.PRG 4000`) ; `make PROTO_OPTS=-DFIGE=n -B build/tests/PROTO16.PRG`
   puis `scripts/shot.sh PROTO16.PRG 450` et `tools-py/proto_ref.py n capture.png 16` (rendu de
-  reference, 0 pixel d'ecart attendu). Donnees : `tools-py/make_proto.py` (copie GOG).
+  reference, 0 pixel d'ecart attendu) ; `tools-py/proto_orig.py n...` : la reference comparee a la scene
+  dessinee par le code original (SUPERTM.DRV dans Unicorn). Donnees : `tools-py/make_proto.py` (copie GOG).
   **Noms des programmes en 8.3** : un nom de 9 lettres est tronque par le GEMDOS (autre programme
   lance).
 - Variantes : `DEMO.PRG` (squelette du kit : degrade + carre, fleches/Espace/Echap), `DEMOT.PRG`

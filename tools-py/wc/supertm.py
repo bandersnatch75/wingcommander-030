@@ -45,11 +45,12 @@ class Pilote:
         self.mu.mem_write(SEG_DONNEES * 16 + self.table, struct.pack(f"<{H}H", *[L * y for y in range(H)]))
 
     def dessiner(self, bloc_images, index, x, y, echelle=0x100, angle=0, drapeaux=0,
-                 clip=(0, 0, L - 1, H - 1), fond=0xFF):
+                 clip=(0, 0, L - 1, H - 1), fond=0xFF, ecran=None):
         mu = self.mu
         assert len(bloc_images) < 0x10000
         mu.mem_write(SEG_IMAGE * 16, bytes(bloc_images))
-        mu.mem_write(SEG_ECRAN * 16, bytes([fond]) * (L * H))
+        mu.mem_write(SEG_ECRAN * 16, bytes([fond]) * (L * H) if ecran is None else
+                     bytes(np.asarray(ecran, np.uint8)))
         mu.mem_write(SEG_DONNEES * 16 + self.desc,
                      struct.pack("<6H", SEG_ECRAN, self.table, *[c & 0xFFFF for c in clip]))
         mu.mem_write(SEG_PILOTE * 16, b"\0\0")                  # cs:[0] : pilote libre

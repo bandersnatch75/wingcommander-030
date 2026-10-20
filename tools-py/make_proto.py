@@ -14,8 +14,8 @@
 #   image de vaisseau : largeur, hauteur, point chaud x, y (mots), table des lignes (hauteur mots :
 #     offset depuis le debut de l'image), puis par ligne : nombre de segments (mot), segments :
 #     x, longueur (mots), pixels (longueur arrondie a pair) ;
-#   scenario : PAS x NV entrees de 16 octets : x, y (mots, ecran du point chaud), echelle et
-#     inverse (16.16, mots longs), numero d'image (mot), 0 (mot).
+#   scenario : PAS x NV entrees de 8 octets : x, y (ecran du point chaud), echelle (8.8, 0x100 = 1,
+#     comme SUPERTM.DRV), numero d'image (mots).
 import math
 import sys
 from pathlib import Path
@@ -120,9 +120,7 @@ def main():
                 x = cx + (60 + 15 * k) * math.cos(ph)
                 y = cy + (25 + 3 * k) * math.sin(1.3 * ph)
             vue = (t // 4 + 7 * k) % VUES
-            e = int(ech * 65536)
-            scen += mots(round(x), round(y)) + e.to_bytes(4, "big") + \
-                (65536 * 65536 // e).to_bytes(4, "big") + mots(k * VUES + vue, 0)
+            scen += mots(round(x), round(y), round(ech * 256), k * VUES + vue)
     etoiles = b""
     for _ in range(ETOILES):
         etoiles += mots(rng.integers(0, 320), rng.integers(BANDE_Y0, BANDE_Y1 + 1),

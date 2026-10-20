@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# Rendu de reference du prototype (src/proto.s), meme arithmetique entiere que le 68030, a partir de
+# Rendu de reference du prototype (src/proto.s) : regle exacte de mise a l'echelle de l'original
+# (SUPERTM.DRV, sans rotation), a partir de
 # build/data/proto.bin : image d'index du pas n ; compare a une capture de Hatari (ecran double en
 # 640x400 : un pixel sur deux), couleurs a la precision du mode (8 bits : 6 bits par composante ;
 # 16 bits : RGB565). Usage : proto_ref.py PAS capture.png [8|16]
@@ -23,38 +24,26 @@ def rendu(pas):
         x, y, col = w(o + 6 * k), w(o + 6 * k + 2), w(o + 6 * k + 4)
         im[y, x] = col
     for k in reversed(range(c["NV"])):
-        e = c["P_SCENARIO"] + (pas * c["NV"] + k) * 16
-        x, y, ech, inv, n = w(e), w(e + 2), l32(e + 4), l32(e + 8), w(e + 12)
+        e = c["P_SCENARIO"] + (pas * c["NV"] + k) * 8
+        x, y, s, n = w(e), w(e + 2), w(e + 4), w(e + 6)
         a = l32(c["P_IMAGES"] + 4 * n)
         h, gx, gy = w(a + 2), w(a + 4), w(a + 6)
-        haut = y - ((gy * ech) >> 16)
-        nl = (h * ech) >> 16
-        if nl <= 0: continue
-        racc = 0
-        if haut < Y0:
-            saut = Y0 - haut; nl -= saut
-            if nl <= 0: continue
-            racc = saut * inv; haut = Y0
-        if haut + nl - 1 > Y1:
-            nl = Y1 - haut + 1
-            if nl <= 0: continue
-        for j in range(haut, haut + nl):
-            r = min(racc >> 16, h - 1)
+        # regle de SUPERTM.DRV (docs/analyse.md, tools-py/wc/echelle.py), decoupee a la bande
+        x0, accx = x - ((gx * s) >> 8), (-(gx * s)) & 0xFF
+        y0, accy = y - ((gy * s) >> 8), (-(gy * s)) & 0xFF
+        for r in range(h):
+            ya, yb = max(y0 + ((r * s + accy) >> 8), Y0), min(y0 + (((r + 1) * s + accy) >> 8), Y1 + 1)
+            if ya >= yb: continue
             p = a + w(a + 8 + 2 * r)
             ns = w(p); p += 2
             for _ in range(ns):
                 sx, n_ = w(p), w(p + 2); px = b[p + 4:p + 4 + n_]; p += 4 + n_ + (n_ & 1)
-                X0 = x + (((sx - gx) * ech) >> 16)
-                X1 = x + (((sx + n_ - gx) * ech) >> 16)
-                acc = 0
-                if X0 < 0:
-                    acc = (-X0) * inv; X0 = 0
-                X1 = min(X1, 320)
-                for X in range(X0, X1):
-                    i = acc >> 16
-                    im[j, X] = px[i] if i < n_ else b[p - n_ - (n_ & 1) + i]  # (lecture au-dela, comme le 68030)
-                    acc += inv
-            racc += inv
+                for i in range(n_):
+                    cc = sx + i
+                    xa = max(x0 + ((cc * s + accx) >> 8), 0)
+                    xb = min(x0 + (((cc + 1) * s + accx) >> 8), 320)
+                    if xa < xb:
+                        im[ya:yb, xa:xb] = px[i]
     o = c["P_COCK_BANDE"]; ns = w(o); o += 2
     for _ in range(ns):
         y, x, n_ = w(o), w(o + 2), w(o + 4)

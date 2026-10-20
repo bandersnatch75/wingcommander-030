@@ -257,8 +257,8 @@ cas tires au hasard : `echelle.py GRAINE N`).
 - **A faire** : symetries (drapeaux 2, 4, 6) et rotation (angle != 0, multiples de 90 compris) :
   reimplementer chaque gestionnaire et le verifier de meme avec `supertm.py` ; puis trouver dans
   `WC.EXE` comment le jeu calcule l'echelle (distance), la vue (37 images) et l'angle (roulis)
-  d'un vaisseau ; enfin remplacer l'echelle provisoire du prototype (`src/proto.s`) par cette
-  regle.
+  d'un vaisseau. (Fait : le prototype `src/proto.s` applique cette regle, verifie de bout en bout
+  contre le code original : `docs/prototype.md`.)
 
 ## Formats restant a etudier
 - Blocs non graphiques (`SHIPTYPE` bloc 2, `PCSHIP` bloc 6, `COCKPIT` bloc 8, `MIDGAME` 1/2/5),
