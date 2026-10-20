@@ -97,15 +97,66 @@ lancement) et conversations, campagne a embranchements selon les resultats.
   (`0xce91`...), et dans les overlays (`0x219FF`, `0x33040`, `0x3744A`, `0x3852D`, `0x38C07`,
   `0x4A32F`) : evenements minutes des menus et scenes (delai `[0x84C0]`).
 - Calibrage : `0x9f56` met le PIT au maximum (diviseur 0), mesure 9 fois une boucle (`0x9e9a`)
-  et garde le maximum (`[0x76BC]`) : **mesure de la vitesse du processeur** (pour quoi ? niveau
-  de detail, attentes ? a trouver).
+  et garde le maximum (`[0x76BC]`) : mesure de la vitesse du processeur ; **aucun appelant
+  trouve** (ni appel lointain ou proche, ni pointeur) : apparemment inutilisee.
+- Second compteur a 60 Hz, `[0x84B8]` (incremente par le meme gestionnaire), pour une petite API
+  de minuterie : `0xee36` `attendre(n)` (remise a zero, attente active de n ticks), `0xee5e`
+  `armer(n)` (`[0x84C4]` = n, remise a zero), `0xee52` `attendre_echeance()`, `0xe1b6` `echu()`
+  (-1 si n ticks ecoules). Appels : `attendre(20)` en `0x614b` (effacement d'un message),
+  `armer` en `0x695e` (pause), `0x7b16`/`0x7b30` et `echu` en `0x7b7d` (attente d'une touche ou
+  d'un delai) ; **`attendre_echeance` n'est jamais appelee**.
+- `[0x84C0]` = 20 ticks : delai du double clic (file d'evenements `0xe4da`) et des clignotements.
 - Pas d'attente du retour de balayage VGA dans `WC.EXE` (le seul `3DAh` est celui du runtime
   Turbo C, copie en memoire texte sans "neige" CGA) ; les pilotes (`STRAX.DRV`) programment aussi
   le PIT : a voir.
-- **Ouvert** : la boucle du combat avance-t-elle d'un pas par image (vitesse liee au processeur :
-  GOG impose `cycles=4000`) ou selon les ticks ecoules ? A chercher dans les overlays (lecture du
-  compteur dans la boucle du vol). Decide la conversion vers nos ticks de 50 Hz (60 Hz -> 50 Hz :
-  valeurs x 6/5, ou cadence fixe d'une image tous les n ticks).
+- Conclusion : voir "Boucle du vol" : le vol avance d'un pas par image, sans horloge.
+
+## Boucle du vol (2026-10-21, code statique : a confirmer en mesurant)
+- Trouvee en remontant depuis les touches du vol ("GAME PAUSED" `0x62b8`, "MESSAGES SPEED IS NOW
+  %d." `0x62ff`, chaines en DGROUP `0x221` / `0x244`) : fonction des touches `0x6347` (grand
+  `switch`), appelee par la boucle **`0x6ec3`-`0x6eed`** (code resident, segment `03BE`) :
+
+  ```
+  faire :
+      si lire_touches() (0x6347) == -1 : [0xAE] = 5 (sortie)
+      sinon si [0xAE] == 0 :
+          0x5515         (mise a jour : 03BE:07DE, 112A:0070/0043/0025, 06AC:0587)
+          0x6ca0         (dessin : 10C8:01CE/01D8/01B5, pilote par [0x7A76], [0x7A5E]...)
+          10C8:0219      (fichier 0x24bba : cockpit et instruments, une douzaine de mises a jour)
+  tant que [0xAE] == 0
+  ```
+- **Aucune attente dans la boucle** : pas d'appel a `attendre`/`armer`/`attendre_echeance`, pas
+  de lecture des compteurs `[0x84B4]`/`[0x84B8]` dans le chemin du vol, pas d'attente du balayage
+  VGA, pas de lecture du PIT (le seul `in al,40h` est le calibrage), pas d'`int 1Ah` (le seul est
+  la graine du runtime au demarrage), aucun usage de la mesure de vitesse.
+- Les seuls usages du temps pendant le vol : phases d'animation de l'interface a 20 Hz (ticks / 3,
+  modulo : `10C8` `0x219d1` (ticks / 3 mod 40), `115C` `0x32e7f` (ticks / 15 mod 2 : clignotement),
+  `1185` `0x38517`, `122A` `0x4a2df`) et la duree des messages.
+- **Donc : un pas de simulation par image, aussi vite que le processeur le permet** ; la vitesse
+  du jeu depend de la machine. C'est pourquoi GOG fige DOSBox a `cycles=4000` (~ un PC de 1990).
+  Coherent avec la reputation du jeu ("trop rapide" sur les machines plus recentes).
+- **Consequence pour le portage** : il n'y a pas de cadence "officielle" a reprendre ; la
+  reference est le nombre de pas par seconde de la machine de reference (DOSBox de GOG,
+  `cycles=4000`), a **mesurer** (et il varie sans doute avec la charge : nombre de vaisseaux).
+  Pistes : un pas tous les n ticks de 50 Hz (25 ou 16,7 pas/s) choisi d'apres la mesure, valeurs
+  de l'original par pas reprises telles quelles ; ou, si la cadence mesuree n'est pas constante,
+  une cadence fixe proche de la moyenne (decision a noter dans `docs/decisions.md`).
+- A confirmer dynamiquement : enregistrer un combat dans le DOSBox de GOG (Ctrl+Alt+F5 : AVI dans
+  le dossier `capture`) a `cycles=4000`, puis a 8000 (le jeu doit aller deux fois plus vite si
+  la conclusion est juste) ; compter les images distinctes par seconde.
+
+## Overlays VROOMM (2026-10-21)
+`tools-py/wc/overlays.py` (liste), `tools-py/wc/appels.py ADRESSE` (appelants : appels lointains,
+y compris par les talons d'overlays).
+- En-tete en `0x20BC0` : `FBOV`, taille 170 880, `0x11840`, 178 (segments).
+- 40 overlays (162 Ko de code). Talon dans l'image (paragraphe commencant par `CD 3F`) : `+4`
+  offset du code (32 bits), `+8` taille du code, `+A` taille des relocations, `+C` nombre de points
+  d'entree ; points d'entree a `+0x20`, 5 octets (`CD 3F`, offset, `00`). Code de l'overlay :
+  fichier = `0x20BC0 + 0x10 + offset` (verifie : les 40 commencent par `55 8B EC`). Un appel a une
+  fonction d'overlay vise le talon : `9A (0x20 + 5 k) seg_talon`.
+- Plus gros : `10C8` (fichier `0x215a0`, 14 253 octets, 120 entrees : cockpit et instruments du
+  vol), `1135` (`0x2c8b0`, 13 963), `110B` (`0x26ad0`, 11 061), `112A` (`0x29800`, 10 739, appele
+  par la mise a jour du vol).
 
 ## Conteneur des fichiers de donnees (observe, tous les fichiers de GAMEDAT, 2026-10-20)
 `tools-py/wc/conteneur.py` (resume, `-x` : extraction des blocs).
