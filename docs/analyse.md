@@ -256,11 +256,35 @@ cas tires au hasard : `echelle.py GRAINE N`).
     mis a l'echelle) ; les vaisseaux et objets font au plus 189 px.
 - Drapeaux utilises par le jeu : 0x10 (miroir horizontal), 0x20 (vertical), 0x30 (les deux) :
   aiguillage `di` = octant XOR drapeaux -> gestionnaires 8 a 15 de la table `cs:0x4ac`.
-- **A faire** : miroirs (drapeaux 0x10, 0x20, 0x30) et rotation (angle != 0, multiples de 90 compris) :
-  reimplementer chaque gestionnaire et le verifier de meme avec `supertm.py` ; puis trouver dans
-  `WC.EXE` comment le jeu calcule l'echelle (distance), la vue (37 images) et l'angle (roulis)
-  d'un vaisseau. (Fait : le prototype `src/proto.s` applique cette regle, verifie de bout en bout
-  contre le code original : `docs/prototype.md`.)
+- **Miroirs, quarts de tour, rotation (2026-10-21)** : `tools-py/wc/echelle.py` (`dessiner(...)`,
+  `python echelle.py N` : verification par domaine contre le code original, cas aleatoires dont la
+  moitie decoupes). Etat actuel, **0 ecart** sur 200 cas par domaine :
+  - aiguillage : angle >= 180 -> angle - 180 et drapeaux ^ 0x30 (demi-tour = deux miroirs) ;
+    `di` = cas d'angle (0 : 0 degre, 2 : 1-89, 4 : 90, 6 : 91-179) + 8 si s >= 0x100 + drapeaux
+    (0x10 miroir horizontal, 0x20 vertical) ; |cos| et |sin| en octets (255 = 1), tables
+    `cs:0x10` et `cs:0x6a` du pilote (lues dans le fichier du joueur) ;
+  - **0 et 180 degres, miroirs** : par axe, depuis l'etendue opposee pour un miroir, trace depuis la
+    borne (+1 en reduction, -1 en agrandissement : asymetrie de l'original) ;
+  - **90 et 270 degres** : lignes de l'image -> colonnes d'ecran, colonnes -> lignes ; etendues et
+    sens propres a chaque drapeau (combinaisons trouvees par recherche systematique, verifiees) ;
+    agrandissement : fraction de depart non inversee et etendue + 1 en x (`0x11b5`) ;
+  - **rotation 1-89 en reduction sans drapeau** (`0x1d55` ; `0x986`, `0x9f8`, `0x1f49`, `0x29a7`,
+    `0x2a09`) : trace en avant par accumulateurs 8 bits : cos' = |cos|*s >> 8, sin' de meme ;
+    coin haut-gauche tourne (produits tronques un a un) ; d'une ligne de l'image a la suivante, x
+    recule a la retenue de `dl += sin'`, y avance a celle de `dh += cos'` (ligne sautee sans
+    retenue) ; dans une ligne, le premier pixel est ecrit, puis un pixel par pas (x : retenue de
+    cos', y : de sin') ; un pas secondaire de la ligne (comparaison **signee** des octets cos' et
+    sin' : `cmp cl,ch / jl` : une particularite de l'original) choisit la routine qui bouche les
+    trous (ecrit aussi le pixel precedent au coin d'un pas diagonal) ;
+  - **etat garde d'un appel a l'autre** : cet indicateur (`cs:[0x4aa]`) n'est pas remis a zero
+    avant la premiere ligne : la premiere ligne d'une rotation depend de la rotation precedente
+    (a reproduire dans le jeu : une variable globale) ; image entierement hors de la decoupe :
+    rejet par la boite englobante (arithmetique 8/16 bits de `0x986`), etat inchange.
+- **Reste a faire** : trace decoupe exact de la rotation (`0x1fe3`, `0x2a32` : saut calcule par
+  division a l'entree du rectangle, compteurs de largeur/hauteur, rebouchage d'un pixel au coin :
+  aujourd'hui approche par "ecritures hors du rectangle ignorees", qui differe d'un pixel dans
+  quelques coins) ; rotation 91-179 (`0x3403`) ; agrandissement tourne (`0x3e60`, `0x5ba9`) ;
+  rotation avec drapeaux (`0x1d7f`, `0x1e46`, `0x1e70`...).
 
 ## Dessin des objets du vol (2026-10-21)
 Code statique, verifie en partie (tables lues dans WC.EXE). Tableaux par objet (mots, indexes par

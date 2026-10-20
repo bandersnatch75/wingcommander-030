@@ -45,7 +45,9 @@ class Pilote:
         self.mu.mem_write(SEG_DONNEES * 16 + self.table, struct.pack(f"<{H}H", *[L * y for y in range(H)]))
 
     def dessiner(self, bloc_images, index, x, y, echelle=0x100, angle=0, drapeaux=0,
-                 clip=(0, 0, L - 1, H - 1), fond=0xFF, ecran=None):
+                 clip=(0, 0, L - 1, H - 1), fond=0xFF, ecran=None, etat=None):
+        """etat : valeur a mettre dans cs:[0x4aa] avant l'appel (indicateur de pas secondaire de la
+        rotation, garde d'un appel a l'autre par l'original) ; self.etat : sa valeur apres."""
         mu = self.mu
         assert len(bloc_images) < 0x10000
         mu.mem_write(SEG_IMAGE * 16, bytes(bloc_images))
@@ -54,8 +56,11 @@ class Pilote:
         mu.mem_write(SEG_DONNEES * 16 + self.desc,
                      struct.pack("<6H", SEG_ECRAN, self.table, *[c & 0xFFFF for c in clip]))
         mu.mem_write(SEG_PILOTE * 16, b"\0\0")                  # cs:[0] : pilote libre
+        if etat is not None:
+            mu.mem_write(SEG_PILOTE * 16 + 0x4AA, struct.pack("<H", etat))
         args = [self.desc, x, y, 0, SEG_IMAGE, index, angle, echelle, drapeaux]
         sp = 0xFF00
+        self._args = args
         pile = struct.pack("<HH", (self.fin - SEG_TALON * 16), SEG_TALON) + \
             struct.pack(f"<{len(args)}H", *[a & 0xFFFF for a in args])
         sp -= len(pile)
@@ -65,6 +70,7 @@ class Pilote:
                      (UC_X86_REG_SP, sp), (UC_X86_REG_BP, 0)):
             mu.reg_write(r, v)
         mu.emu_start(SEG_PILOTE * 16 + 0x15E9, self.fin, count=20_000_000)
+        self.etat = struct.unpack("<H", mu.mem_read(SEG_PILOTE * 16 + 0x4AA, 2))[0]
         return np.frombuffer(mu.mem_read(SEG_ECRAN * 16, L * H), np.uint8).reshape(H, L).copy()
 
 
