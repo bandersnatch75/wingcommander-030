@@ -254,11 +254,56 @@ cas tires au hasard : `echelle.py GRAINE N`).
   - Limite du pilote : longueurs de ligne comptees sur 8 bits (`mul dh` sur AL, compteurs `ah`,
     `bl`) : une image de 256 pixels de large ou plus est mal dessinee (cockpit de 320 px : jamais
     mis a l'echelle) ; les vaisseaux et objets font au plus 189 px.
-- **A faire** : symetries (drapeaux 2, 4, 6) et rotation (angle != 0, multiples de 90 compris) :
+- Drapeaux utilises par le jeu : 0x10 (miroir horizontal), 0x20 (vertical), 0x30 (les deux) :
+  aiguillage `di` = octant XOR drapeaux -> gestionnaires 8 a 15 de la table `cs:0x4ac`.
+- **A faire** : miroirs (drapeaux 0x10, 0x20, 0x30) et rotation (angle != 0, multiples de 90 compris) :
   reimplementer chaque gestionnaire et le verifier de meme avec `supertm.py` ; puis trouver dans
   `WC.EXE` comment le jeu calcule l'echelle (distance), la vue (37 images) et l'angle (roulis)
   d'un vaisseau. (Fait : le prototype `src/proto.s` applique cette regle, verifie de bout en bout
   contre le code original : `docs/prototype.md`.)
+
+## Dessin des objets du vol (2026-10-21)
+Code statique, verifie en partie (tables lues dans WC.EXE). Tableaux par objet (mots, indexes par
+`bx = 2 i`, 61 objets `i = 0..0x3c`) dans DGROUP.
+
+- **Rendu** (`0x6b06`, une fois tous les `[0xB2]` tours de boucle) : `110B:00BB` (projection,
+  `0x28d7b`), ..., puis les objets : `0x8818` trie les objets visibles du plus loin au plus proche
+  (profondeur `[bx-0x479E]`, liste en `0x42E8`) ; `0x8897` **efface chaque objet a son ancienne
+  place** (rectangle rempli de la couleur de fond `[0x2E25]`, `SUPERTM` entree 1 `[0x7A8E]`) :
+  pas d'effacement de toute la vue ; `0x8939` dessine (`SUPERTM` entree 0 `[0x7A8A]`, descripteur
+  de la vue `0xA812`) avec x = `[bx-0x533C]` + `[0x3BE4]` (demi-largeur), y = `[bx-0x52BC]` +
+  `[0x3BE6]`, image (lointain) `[2bx-0x38AC]`, vue `[bx-0x44FE]`, **angle `[bx-0x414E]`**, **echelle
+  `[bx-0x470A]`**, drapeaux `[bx-0x4836]` ; types 2 et 4 : image sans echelle (`TM` entree 9).
+- Table des points d'entree de `SUPERTM.DRV` dans DGROUP : `[0x7A8A]` entree 0 (`0x15e9`, 29
+  appels), `[0x7A8E]` 1 (`0x1532`, remplissage d'un rectangle), `[0x7A92]` 2, `[0x7A96]`, `[0x7A9E]`
+  (`0xf54c`).
+- **Fonctions mathematiques** (residentes ; dans les overlays, un segment < 178*8 multiple de 8
+  est un indice de la table des segments de VROOMM, fichier `0x11840` : `tools-py/wc/cible.py`) :
+  `0x70a0` min, `0x70b2` max (mots signes) ; `0x89ec` **fdiv(a, b) = (a * 256) / b** (32 bits,
+  signes, tronque) ; `0x8a7a` **fmul(a, b) = (a * b) >> 8** (produit 64 bits, signes, tronque) ;
+  `0x8e41` longueur d'un vecteur 3D (approximation par paires, a reproduire telle quelle) ;
+  `0x8bcb` angle (arc tangente, degres) ; runtime : `0:3676` decalage a gauche 32 bits, `0:3697` a
+  droite.
+- **Projection** (`0x28d7b`, objets `i`) : coordonnees dans le repere de la camera (3 mots longs en
+  `0xCE9A + 12 i` : vx, vy, vz, faites par `0x27cc0`) ; L = largeur de la vue `[0x3BE0]` :
+  - x = fdiv(fmul((L/2) << 8, vx), vz) >> 8 ; y = fdiv(fmul((L/2) << 8, vy), vz) >> 8 (meme
+    facteur : pixels carres) ;
+  - D = longueur (24.8), R = rayon `[bx-0x3C50]` << 8 (si R >= D : D = R + 1) ; **echelle =
+    max(min((fmul(fdiv((L/2) << 16, D - R), taille `[bx-0x392E]`) >> 8), 0x2000), 0)** ; echelle
+    <= 4 : objet non dessine ; profondeur = D >> 8 ; objets trop loin (`[0xC42A]`) ou derriere :
+    x = 0x8001 (non dessines). Types 3, 4, 11-13 : suite par la table `cs:0x2692` (110B).
+- **Vue, angle, drapeaux d'un vaisseau** (`0x29246`, types 11 a 13) : deux angles du vaisseau vu
+  de la camera (`0x27262`, degres) : elevation e et azimut a ; bande = e / 30 + 3 (arrondi a
+  +-15 degres, 0..6), direction = (12 - a / 30) mod 12 (arrondie) ; **vue logique** (62) : bande 0
+  -> 0, bandes 1-5 -> (bande - 1) * 12 + direction + 1, bande 6 -> 61 ; image = octet
+  `[0x4174 + vue]`, drapeaux = octet `[0x422E + vue]` << 4 (3 jeux de 62 octets : +0x3E pour le
+  type 11 ou la classe `[bx-0x4008]` = 0x1B, +0x7C pour la classe 0x15). Jeu 0 : images 0-36,
+  directions 7-11 = images de 1-5 avec le drapeau 1 (**0x10 : miroir horizontal**) ; jeu 1
+  (vaisseaux symetriques haut/bas) : drapeaux 2 et 3 (0x20, 0x30 : miroir vertical, les deux) ;
+  jeu 2 : 16 images. **Angle (roulis) calcule pour chaque vaisseau a chaque image** (`0x273f4`,
+  `0x8bcb`, 0..359, +-90 pour les poles) : **la rotation de SUPERTM sert en permanence**. Type 13
+  (grands vaisseaux) : jeu d'images charge selon la vue (`[bx-0x4020]`).
+- Ces tables sont des donnees du jeu : lues dans le `WC.EXE` du joueur, jamais recopiees.
 
 ## Formats restant a etudier
 - Blocs non graphiques (`SHIPTYPE` bloc 2, `PCSHIP` bloc 6, `COCKPIT` bloc 8, `MIDGAME` 1/2/5),
