@@ -1,6 +1,6 @@
 # Wing Commander -> Atari Falcon030 / TT030
 
-Portage personnel (non distribue) de Wing Commander (PC DOS VGA, Origin Systems 1990 ; version de reference a confirmer : voir `docs/analyse.md`) vers
+Portage personnel (non distribue) de Wing Commander (PC DOS VGA, Origin Systems 1990 ; reference : la version GOG) vers
 l'Atari Falcon030 (puis TT030, CT60), teste sous Hatari sur macOS. Projet construit avec
 l'atari-port-kit (/Users/laurent/Projets/atari-port-kit) : la methode est dans `/Users/laurent/Projets/atari-port-kit/FRAMEWORK.md`. Expliquer les choix, en
 francais.
@@ -28,6 +28,10 @@ francais.
   `docs/tests-materiel.md`, a enrichir a chaque fonction qui depend du materiel**.
 - `scripts/amiga.sh` : l'original dans FS-UAE (si Amiga) ; F12 > Save state pour l'analyse.
 - `scripts/setup-tools.sh` : reinstalle les outils (vasm, vlink, a56, EmuTOS, venv Python).
+- `scripts/gog_hd.sh [dossier]` : installe la copie GOG (`orig/gog` par defaut) dans `emu/hd`, comme
+  le joueur (`WC.EXE`, `SM2.EXE`, `GAMEDAT\` a cote du programme).
+- `tools-py/wc/manifeste.py DOSSIER [sortie]` : noms, tailles, md5 d'une copie du jeu ->
+  `data/gog_manifeste.txt` (versionne : empreintes seulement).
 - Variantes : `DEMO.PRG` (squelette du kit : degrade + carre, fleches/Espace/Echap), `DEMOT.PRG`
   (`-DAUTOTEST=1`) ; outils `BANCMEM.PRG`, `RASTEST.PRG` (liste tenue a jour : nom, options, a quoi elle sert).
 
@@ -40,11 +44,11 @@ francais.
   Falcon 16 MHz, 14 Mo, RGB PAL 50 Hz, EmuTOS 1.4 FR. `MONITOR=vga`, `MACHINE=tt`,
   `CPULEVEL=6 CPUCLOCK=32` (68060), `MEMSIZE=4`, `HATARI_EXTRA="--addr24 off --ttram 64"`.
 - Python : `tools/venv/bin/python` (capstone, pillow, numpy). Outils dans `tools-py/`.
-- Original (a confirmer par le proprietaire, rien n'est encore copie dans `orig/`) :
-  - PC DOS (GOG, WC1 + Secret Missions 1 et 2) : `/Applications/Wing Commander.app/Contents/Resources/game`
-    (`WC.EXE`, `SM2.EXE`, `GAMEDAT/`), lance par le DOSBox fourni (`dosboxWC.conf`, `cycles=4000`).
-  - Amiga CD32 (compilation "Dangerous Streets & Wing Commander", Europe) :
-    `~/Downloads/Dangerous Streets  Wing Commander (Europe) (EnFrDeIt)/` (.cue/.bin) ; FS-UAE installe.
+- Original de reference : PC DOS, version GOG (WC1 + Secret Missions 1 et 2), copiee dans `orig/gog`
+  (depuis `/Applications/Wing Commander.app/Contents/Resources/game`) ; s'y joue dans le DOSBox
+  fourni (`dosboxWC.conf`, `cycles=4000`).
+- Aide a l'analyse seulement (jamais executee ni livree) : Amiga CD32 ("Dangerous Streets & Wing
+  Commander", Europe), `~/Downloads/Dangerous Streets  Wing Commander (Europe) (EnFrDeIt)/` ; FS-UAE.
 - Analyse de l'original : `docs/analyse.md` (a tenir a jour).
 
 ## Arborescence
@@ -52,6 +56,7 @@ francais.
 - `scripts/` : build, lancement, captures, mesures
 - `tools-py/`, `tools-c/` : outils d'analyse, de conversion, de compression
 - `docs/` : analyse de l'original, decisions, mesures, tests sur vrai materiel
+- `data/` : fichiers versionnes sans donnees du jeu (manifeste)
 - `orig/`, `assets/extracted/`, `assets/etat/`, `emu/amiga/` : donnees du jeu original, etats
   sauvegardes, ROM - **gitignore, ne jamais committer**
 
@@ -66,7 +71,12 @@ francais.
 4. **Feuille de route** : d'abord une version conforme a l'original (14 Mo, peu de compromis),
    rendu de reference "Quality" identique au pixel pres ; puis variante 4 Mo, 50 img/s, TT, CT60.
    Ne pas fermer ces portes (donnees precalculables au chargement, rendu par couche).
-5. **Cadence de la logique** : l'original PC n'a pas d'horloge fixe connue (vitesse liee au
+5. **Le joueur apporte sa copie GOG** (`docs/decisions.md` 2026-10-20) : le programme et le depot ne
+   contiennent ni donnees ni code de l'original ; le Falcon reconnait la version (manifeste),
+   convertit lui-meme les donnees (convertisseur 68030 identique octet pour octet au modele Python),
+   lit les tables du jeu dans les fichiers du joueur (jamais recopiees dans nos sources) ; logique
+   reimplementee d'apres `docs/analyse.md`, pas de desassemblage transcrit dans les sources.
+6. **Cadence de la logique** : l'original PC n'a pas d'horloge fixe connue (vitesse liee au
    processeur, a confirmer) : la conversion en ticks de 50 Hz sera decidee et notee dans
    `docs/decisions.md`.
 

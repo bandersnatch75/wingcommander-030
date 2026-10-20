@@ -13,3 +13,7 @@ assets/extracted/
 assets/etat/
 emu/amiga/
 docs/disasm/
+# copie du jeu fournie par le joueur, installee dans le disque de Hatari (scripts/gog_hd.sh)
+emu/hd/WC.EXE
+emu/hd/SM2.EXE
+emu/hd/GAMEDAT/

@@ -20,7 +20,7 @@ lancement) et conversations, campagne a embranchements selon les resultats.
 | SNES, Sega CD, FM Towns, Mac, 3DO (Kilrathi Saga) | 1992-1996 | | | non retenues |
 | Atari ST | - | | | **aucune version officielle connue** |
 
-## Choix de la version de reference (question ouverte)
+## Choix de la version de reference
 - **PC DOS** : graphismes et sons de reference (VGA 256 couleurs, 320x200 = exactement l'ecran
   8 bits du Falcon) ; mais code x86 : impossible de l'executer tel quel sur le 68030, la logique
   serait **reecrite** d'apres le desassemblage (x86 16 bits, probablement C compile + assembleur,
@@ -30,9 +30,8 @@ lancement) et conversations, campagne a embranchements selon les resultats.
   (code d'origine a son adresse, materiel en bouchons) ; 256 couleurs ; mais version plus tardive,
   adaptee, et il faut d'abord extraire les fichiers du CD (piste 1, MODE1/2352).
 - **Amiga ECS** : 68000, mais 32 couleurs et lente : moins interessante comme rendu de reference.
-- Recommandation provisoire : **donnees et rendu de reference du PC** (c'est l'original), avec la
-  version CD32 comme source possible de code 68000 si elle s'avere etre le meme moteur (a verifier
-  en comparant les fichiers de donnees des deux versions). Decision au proprietaire.
+- **Decision (2026-10-20) : version PC de GOG**, fournie par le joueur (`docs/decisions.md`). Le
+  CD32 reste une aide a l'analyse (meme moteur ? memes formats ? a verifier), jamais executee.
 
 ## Source
 ### PC DOS (GOG)
@@ -50,6 +49,8 @@ lancement) et conversations, campagne a embranchements selon les resultats.
 - DOSBox de GOG : `cycles=4000` (machine lente imposee) : indice que la vitesse du jeu depend du
   processeur (**a confirmer** : chercher une horloge (PIT, int 8) dans le code ; decide la
   conversion en ticks de 50 Hz).
+- Copie dans `orig/gog` ; manifeste (91 fichiers hors PDF et configuration DOSBox, 7 812 380
+  octets) : `data/gog_manifeste.txt`. Tous les noms sont en 8.3 (copiables tels quels sur le Falcon).
 - Manuel et cartes de reference en PDF (`manual.pdf`, `Ships Blueprints.pdf`...).
 
 ### Amiga CD32
