@@ -89,3 +89,13 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - Recommande (a valider) : true color 16 bits en dessin direct, la variante chunky gardee pour le
   TT (plans) et la CT60 ; **a confirmer sur vrai Falcon** (`docs/tests-materiel.md` P1-P5) :
   Hatari n'emule pas le vol de bus du Videl, plus lourd en true color.
+
+## 2026-10-21 : moteur du vol en true color 16 bits (decision provisoire)
+- Decision du proprietaire, sans vrai Falcon pour l'instant : **true color 16 bits (RGB565),
+  dessin direct** dans l'ecran (`MOTEUR=16` du prototype ; 25,4 ms au pire pas sous Hatari).
+- **Provisoire** : a revoir des que les tests P1-P5 (`docs/tests-materiel.md`) auront ete faits sur
+  un vrai Falcon (vol de bus du Videl en true color, non emule par Hatari). Si la marge disparait :
+  nouveau prototype 8 bits sans conversion complete (`docs/prototype.md`, Recommandation).
+- Portes laissees ouvertes : le dessin garde une variante chunky (index dans un tampon : option
+  `CHUNKY`) pour le TT (pas de true color : plans) et la CT60 (tampon en memoire rapide) ; donnees
+  en index de palette (couleurs converties par une table de 256 mots au dessin).

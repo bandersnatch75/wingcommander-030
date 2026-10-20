@@ -68,7 +68,11 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
 - Pas encore dans le prototype : instruments animes (radar, jauges, ecrans), tirs, explosions,
   logique et IA, son (DSP : peu de charge sur le 68030).
 
-## Recommandation (a decider avec le proprietaire, apres le test sur vrai Falcon)
+## Recommandation
+
+**Decision provisoire (2026-10-21) : true color 16 bits, dessin direct** (`docs/decisions.md`),
+a revoir apres les tests P1-P5 sur vrai Falcon.
+
 - **Falcon 16 MHz : true color 16 bits**, dessin direct (`MOTEUR=16`) si la vraie machine confirme
   la marge ; le code de dessin garde la variante chunky (`CHUNKY`, ecriture d'un pixel en macro)
   pour le TT (plans) et une eventuelle version CT60 en memoire rapide (`MOTEUR=816`).

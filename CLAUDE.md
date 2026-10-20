@@ -84,8 +84,10 @@ francais.
 2. **Rendu separe de la logique**, organise par couche : la logique produit un etat, le rendu le
    dessine. Passer de 25 a 50 img/s doit rester un travail sur le rendu seul.
 3. **Moteur** : prototype mesure (`docs/prototype.md`) : pire ecran du vol en true color 16 bits
-   direct 25,4 ms (Hatari), 8 bits + conversion en plans 83,4 ms (ecarte) ; **16 bits recommande,
-   en attente du test sur vrai Falcon** (vol de bus du Videl non emule : `docs/tests-materiel.md` P).
+   direct 25,4 ms (Hatari), 8 bits + conversion en plans 83,4 ms (ecarte). **Decision provisoire
+   (2026-10-21) : true color 16 bits (RGB565), dessin direct** ; a revoir apres les tests sur vrai
+   Falcon (vol de bus du Videl non emule : `docs/tests-materiel.md` P1-P5). Variante chunky gardee
+   (option `CHUNKY`) pour le TT (plans) et la CT60.
 4. **Feuille de route** : d'abord une version conforme a l'original (14 Mo, peu de compromis),
    rendu de reference "Quality" identique au pixel pres ; puis variante 4 Mo, 50 img/s, TT, CT60.
    Ne pas fermer ces portes (donnees precalculables au chargement, rendu par couche).
