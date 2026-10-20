@@ -54,3 +54,27 @@ dans `CLAUDE.md` (Decisions d'architecture).
   7. Memoire : 6,9 Mo bruts ; la variante 4 Mo impose de lire les donnees a la demande (le PC le
      faisait aussi, sur 640 Ko).
 - Ouvert : moteur (prototype du combat), cadence de la logique (horloge du PC a trouver).
+
+## 2026-10-21 : cadence du vol, 25 pas/s fixes
+- Contexte : la boucle du vol de l'original (`0x6ec3`, `docs/analyse.md` "Boucle du vol") avance
+  d'un pas par image, sans attente ni horloge : sa vitesse depend du processeur. Mesure dans le
+  DOSBox de GOG a `cycles=4000` (reglage de GOG, ~ un PC de 1990) : 11 a 35 pas/s selon la charge,
+  ~23 en moyenne (compteur Time du simulateur, `tools-py/wc/zmbv.py`) ; a 8000 cycles le jeu va
+  nettement plus vite (observe par le proprietaire). Il n'y a donc pas de cadence "officielle".
+- Options : un pas par tick (50 pas/s : deux fois trop rapide) ; un pas tous les 2 ticks (25 pas/s) ;
+  tous les 3 ticks (16,7 pas/s : plus lent que la moyenne) ; cadence variable imitant l'original
+  (contraire a la decision 1, irreguliere).
+- **Decision (proprietaire) : 25 pas/s fixes, un pas tous les 2 ticks de 50 Hz.** Proche de la
+  moyenne mesuree, regulier (pas de ralentissement dans les melees, ou l'original descendait a
+  11-20 pas/s) ; compatible avec la decision 1 (logique sur `horloge50`).
+- Consequences :
+  - valeurs par pas de l'original reprises telles quelles (vitesses, rotations, durees comptees en
+    pas, compteur Time du simulateur) ;
+  - durees de l'original comptees en ticks de 60 Hz (compteur `[0x84B4]`/`[0x84B8]` : interface,
+    messages, clignotements a 20 Hz, double clic de 20 ticks) : converties en ticks de 50 Hz
+    (x 5/6) pour garder leur duree reelle ;
+  - rendu : 25 img/s vises (une image par pas) ; si le Falcon ne tient pas, la logique reste a
+    25 pas/s et le rendu saute des images (decision 2) ; une variante 50 img/s pourrait interpoler
+    plus tard ;
+  - le "Quality" de reference = l'original a 25 pas/s : les captures figees (`-DFIGE`) comptent en
+    pas.

@@ -161,7 +161,7 @@ lancement) et conversations, campagne a embranchements selon les resultats.
 - **Pour le portage** : cadence de reference ~23 pas/s, variable. Proposition : **un pas tous les
   2 ticks de 50 Hz = 25 pas/s fixes** (proche de la moyenne, regulier ; les valeurs par pas de
   l'original reprises telles quelles ; le jeu sera un peu plus rapide que la moyenne mesuree et plus
-  regulier que l'original dans les melees). A decider avec le proprietaire (`docs/decisions.md`).
+  regulier que l'original dans les melees). **Decide (2026-10-21) : 25 pas/s fixes** (`docs/decisions.md`).
 
 ## Overlays VROOMM (2026-10-21)
 `tools-py/wc/overlays.py` (liste), `tools-py/wc/appels.py ADRESSE` (appelants : appels lointains,

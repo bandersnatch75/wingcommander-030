@@ -86,9 +86,12 @@ francais.
    convertit lui-meme les donnees (convertisseur 68030 identique octet pour octet au modele Python),
    lit les tables du jeu dans les fichiers du joueur (jamais recopiees dans nos sources) ; logique
    reimplementee d'apres `docs/analyse.md`, pas de desassemblage transcrit dans les sources.
-6. **Cadence de la logique** : l'original PC n'a pas d'horloge fixe connue (vitesse liee au
-   processeur, a confirmer) : la conversion en ticks de 50 Hz sera decidee et notee dans
-   `docs/decisions.md`.
+6. **Cadence du vol : 25 pas/s fixes, un pas tous les 2 ticks de 50 Hz** (`docs/decisions.md`
+   2026-10-21). L'original avance d'un pas par image, sans horloge (~23 pas/s dans le DOSBox de GOG
+   a 4000 cycles, 11 a 35 selon la charge) : les valeurs par pas (vitesses, durees, compteur Time
+   du simulateur...) sont reprises telles quelles. Les durees de l'original en ticks de 60 Hz
+   (interface, messages, clignotements, double clic) sont converties en ticks de 50 Hz (x 5/6) pour
+   garder leur duree reelle.
 
 ## Moniteur VGA, TT030, CT60
 Socle commun (`falcon.i`, voir le kit) : le jeu est ecrit pour RGB/TV PAL 50 Hz, converti au
