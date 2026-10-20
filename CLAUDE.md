@@ -30,6 +30,9 @@ francais.
 - `scripts/setup-tools.sh` : reinstalle les outils (vasm, vlink, a56, EmuTOS, venv Python).
 - `scripts/gog_hd.sh [dossier]` : installe la copie GOG (`orig/gog` par defaut) dans `emu/hd`, comme
   le joueur (`WC.EXE`, `SM2.EXE`, `GAMEDAT\` a cote du programme).
+- `scripts/dosbox.sh [CYCLES] [wc|sm2]` : l'original dans le DOSBox de GOG, en fenetre (defaut 4000 cycles,
+  comme GOG) ; C: = `emu/dosbox/c` (copie de travail), captures dans `emu/dosbox/capture`
+  (Ctrl+Option+F5 : AVI) ; Ctrl+F11/F12 : cycles -/+ 1000.
 - `tools-py/wc/manifeste.py DOSSIER [sortie]` : noms, tailles, md5 d'une copie du jeu ->
   `data/gog_manifeste.txt` (versionne : empreintes seulement).
 - Analyse de la version PC (`tools-py/wc/`, details dans `docs/analyse.md`) : `conteneur.py FICHIER...`

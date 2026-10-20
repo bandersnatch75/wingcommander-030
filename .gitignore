@@ -17,3 +17,5 @@ docs/disasm/
 emu/hd/WC.EXE
 emu/hd/SM2.EXE
 emu/hd/GAMEDAT/
+# DOSBox de GOG : disque C: de travail, captures (scripts/dosbox.sh)
+emu/dosbox/
