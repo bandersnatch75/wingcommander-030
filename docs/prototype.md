@@ -265,10 +265,18 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
 | rendu complet | 44,5 | 53,2 | 37,7 |
 | rendu complet, rectangles sales | **41,0** | **48,9** | 32,7 |
 
-  Encore au-dessus de 40 ms au pire pas. A noter : le profil montre ~13 % des cycles dans la ROM du
-  TOS (gestion de la disquette a chaque VBL : `$ffff8604/8606`), un cout que le jeu, TOS coupe,
-  n'aura pas ; restent ensuite l'effacement et le cockpit dans les rectangles (grands au pas 125),
-  les ecritures de pixels, les tetes de segment (deux defauts de cache chacune).
+  Encore au-dessus de 40 ms au pire pas.
+- **Sans le TOS a la VBL** (2026-10-22) : `-DSANS_DISQUETTE=1` (`flock` : le TOS saute la gestion
+  de la disquette) et `-DVBL_NU=1` (VBL reduite aux compteurs $462 / $466, comme le jeu TOS coupe ;
+  mesures seulement : le TOS ne change plus l'ecran) : **~0,5 ms de gain seulement** (rectangles
+  sales : moyenne 41,0 -> 40,5 ms, pire pas 48,9 -> 48,3 ms). Les ~13 % de cycles vus dans la ROM
+  du TOS etaient un artefact : le profil comptait le demarrage d'EmuTOS (qui interroge la
+  disquette) ; `scripts/profil.sh` ne profile plus que les VBL 1000 a 2000. Les mesures du
+  prototype representent donc bien le jeu. **Vraie marge : environ 0 en moyenne, 8 ms qui manquent
+  au pire pas.**
+- Profil corrige du pire pas (125, rectangles sales) : effacement des vitres dans les rectangles
+  9 %, cockpit recopie 6,5 % (le grand vaisseau couvre presque toute la bande), puis les ecritures
+  de pixels des vaisseaux et les tetes de segment.
 
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit

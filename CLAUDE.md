@@ -58,6 +58,8 @@ francais.
 - Profil : `scripts/profil.sh [PAS [N]]` (profileur de Hatari sur le pas PAS rendu sans fin,
   `-DPROFIL_PAS`, `OPTS` : variante ; cycles et defauts du cache d'instructions par adresse).
   **Profiler avec lui avant d'optimiser** : le cache d'instructions de 256 octets decide souvent.
+  Prototype, mesures sans le TOS a la VBL : `-DSANS_DISQUETTE=1` (`flock`), `-DVBL_NU=1` (VBL
+  reduite aux compteurs ; ecran plus change par le TOS : mesures seulement) : ~0,5 ms par image.
 - Rotation et mise a l'echelle sur le 68030 : `src/echelle.i` (`ech_dessiner` : tous les cas de
   SUPERTM ; `rot_reduite` ; `echelle_agr.i` + `echelle_dec.i` : agrandissement tourne et ses traces
   decoupes, 16 bits ; `echelle_droit.i` : 0/90/180/270 ; `ECH_BPP` 1 ou 2 ; `-DECH_PROFIL=1` : sans

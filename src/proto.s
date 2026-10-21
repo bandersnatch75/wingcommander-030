@@ -60,6 +60,13 @@ REPET		equ	100
 
 main:
 	bsr	installer_ikbd
+	ifd	SANS_DISQUETTE		; (mesure : le TOS saute la gestion de la disquette a la VBL)
+	move.w	#1,$43e.w		; flock
+	endc
+	ifd	VBL_NU			; (mesure : VBL reduite aux compteurs, comme le jeu TOS coupe ;
+	move.l	$70.w,vbl_tos		;  l'ecran n'est plus change par le TOS : mesures seulement)
+	move.l	#vbl_nue,$70.w
+	endc
 	move.l	a6,ecran_avant
 	move.l	#SCR_SIZE,d0		; second ecran (ST-RAM, meme marge VGA)
 	move.l	vga_marge,d1
@@ -188,8 +195,21 @@ main:
 	dbra	d0,.pr
 	endc
 .sortie:
+	ifd	VBL_NU
+	move.l	vbl_tos,$70.w
+	endc
+	ifd	SANS_DISQUETTE
+	clr.w	$43e.w
+	endc
 	bsr	retirer_ikbd
 	rts
+
+	ifd	VBL_NU
+vbl_nue:
+	addq.l	#1,$462.w		; _vbclock
+	addq.l	#1,$466.w		; _frlock
+	rte
+	endc
 
 ; Un pas de logique : le pas suivant du scenario (en boucle).
 logique:
@@ -999,6 +1019,9 @@ ecran_avant:	ds.l	1
 ecran_arriere:	ds.l	1
 ecran_dessin:	ds.l	1		; ecran en cours de dessin
 cible:		ds.l	1
+	ifd	VBL_NU
+vbl_tos:	ds.l	1
+	endc
 	ifd	SALE
 sale_cour:	ds.l	1
 sale_slots:	ds.b	2*SLOT_T
