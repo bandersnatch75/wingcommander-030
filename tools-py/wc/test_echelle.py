@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Test de src/echelle.i (68030) contre le modele echelle.py (lui-meme verifie contre l'original) :
-#   test_echelle.py cas [N] [GRAINE] : tire N cas de reduction tournee (images de la copie GOG,
+#   test_echelle.py cas [N] [GRAINE] [SMIN SMAX] : tire N cas (echelles de SMIN a SMAX - 1) de reduction tournee (images de la copie GOG,
 #     echelles, angles, miroirs, decoupes, etat) -> build/data/echt.bin (inclus par ECHT.PRG,
 #     jamais diffuse) et build/data/echt_cas.json ;
 #   test_echelle.py comparer [BPP] : lit emu/hd/ECHT.BIN (ecrit par ECHT.PRG : par cas, le tampon
@@ -49,7 +49,7 @@ def images():
     return bls
 
 
-def tirer(n, graine):
+def tirer(n, graine, smin=2, smax=256):
     rng = np.random.default_rng(graine)
     bls = images()
     cas = []
@@ -57,7 +57,7 @@ def tirer(n, graine):
         j = int(rng.integers(len(bls)))
         idx = int(rng.integers(len(collection(bls[j][1]))))
         a = int(rng.choice([a for a in range(1, 360) if a % 90]))
-        c = dict(bloc=j, index=idx, s=int(rng.integers(2, 256)), angle=a,
+        c = dict(bloc=j, index=idx, s=int(rng.integers(smin, smax)), angle=a,
                  drap=int(rng.choice([0, 0x10, 0x20, 0x30])), etat=int(rng.choice([0, 2])))
         r = rng.random()
         if r < 0.3:                             # sans decoupe (plein ecran)
@@ -73,8 +73,8 @@ def tirer(n, graine):
     return cas
 
 
-def ecrire_cas(n, graine):
-    cas = tirer(n, graine)
+def ecrire_cas(n, graine, smin=2, smax=256):
+    cas = tirer(n, graine, smin, smax)
     bls = images()
     COS, SIN = echelle.tables_trigo()
     tete = mots(len(cas)) + bytes(COS) + bytes(SIN)
@@ -135,6 +135,7 @@ def comparer(bpp=1):
 
 if __name__ == "__main__":
     if sys.argv[1] == "cas":
-        ecrire_cas(int(sys.argv[2]) if len(sys.argv) > 2 else 200, int(sys.argv[3]) if len(sys.argv) > 3 else 1)
+        a = [int(v) for v in sys.argv[2:]]
+        ecrire_cas(*(a + [200, 1][len(a):]))
     else:
         sys.exit(1 if comparer(int(sys.argv[2]) if len(sys.argv) > 2 else 1) else 0)

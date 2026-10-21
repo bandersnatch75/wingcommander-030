@@ -22,7 +22,7 @@ RACINE = echelle._RACINE
 DOSSIER = RACINE / "build/u68"
 VARS = ["ech_x", "ech_y", "ech_s", "ech_angle", "ech_drap", "ech_clip", "ech_etat", "ech_cible",
         "ech_trig", "ech_palette"]
-TRIG, PAL, IMG, CIBLE, PILE, RETOUR = 0x10000, 0x11000, 0x20000, 0x100000, 0x7FFFC, 0x900
+TRIG, PAL, IMG, CIBLE, PILE, RETOUR = 0x300000, 0x301000, 0x310000, 0x100000, 0x7FFFC, 0x900
 
 
 def assembler(bpp):

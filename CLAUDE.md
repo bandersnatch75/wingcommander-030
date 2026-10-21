@@ -57,7 +57,9 @@ francais.
   **Verification : `scripts/echelle_test.sh [N [GRAINE]]`** (Hatari : `ECHT.PRG`, `BPP=2` :
   `ECHT16.PRG` ; cas tires par `tools-py/wc/test_echelle.py`, compares a `echelle.py`, 0 ecart
   attendu) ; rapide, sur l'hote : `tools-py/wc/echelle68.py [N [GRAINE [BPP]]]` (la routine dans
-  Unicorn ; `ECH_SRC=fichier` : une autre version). Mesure : `scripts/bench.sh ECHB.PRG`.
+  Unicorn ; `ECH_SRC=fichier` : une autre version). Mesure : `scripts/bench.sh ECHB.PRG` ; par plage
+  d'echelles : `scripts/echelle_mesure.sh ["8 48,48 128"]` (`OPTS=-D...` : variante ; cas tires par
+  `test_echelle.py cas N GRAINE SMIN SMAX`).
   **Noms des programmes en 8.3** : un nom de 9 lettres est tronque par le GEMDOS (autre programme
   lance).
 - Variantes : `DEMO.PRG` (squelette du kit : degrade + carre, fleches/Espace/Echap), `DEMOT.PRG`

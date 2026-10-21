@@ -150,9 +150,29 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   presque toutes sur des registres. Les boucles de pixels (~10 ms) sont maintenant le gros du
   cout.
   - Essai : table des adresses de lignes d'ecran au lieu de `muls #640` : meme temps, retiree.
-- **Suite possible** : pour les vaisseaux lointains (petite echelle, le cas courant en vol),
-  sauter d'une retenue a la suivante par table au lieu de parcourir chaque pixel source (le cout
-  suit alors les pixels ecrits) ; a mesurer aussi sur vrai Falcon (test P6).
+- **Essai abandonne (2026-10-21) : sauter d'une retenue a la suivante** dans les boucles de
+  pixels, pour les vaisseaux lointains. Table de 128 Ko faite une fois (T[c][f] = pas avant la
+  prochaine retenue depuis la fraction f, M[c][j] = j x c) ; a chaque evenement, k = min(T[cos'][fx],
+  T[sin'][fy]), les k - 1 pixels sans retenue sautes d'un coup. Exact (0 ecart, saut force partout
+  ou jamais ; erreur volontaire detectee : 55 % des cas faux), mais **pas plus rapide** :
+  `scripts/echelle_mesure.sh` (us par image, Hatari, 150 cas par plage, table faite hors mesure) :
+
+| echelles (8.8) | sans saut | saut, seuil 48 | saut, seuil 96 |
+|---|---|---|---|
+| 8 a 48 (lointains) | **470** | 540 | 601 |
+| 48 a 128 | 1 633 | 1 603 | 1 710 |
+| 128 a 256 | 4 631 | 4 560 | 4 560 |
+
+  Scene du prototype : vaisseaux 22,7 ms sans saut, 23,1 (seuil 48), 24,3 (seuil 96). Pourquoi
+  (instructions comptees dans Unicorn) : un vaisseau lointain ne coute deja que ~2 400
+  instructions par image, dont la moitie dans la boucle des lignes de l'image (toutes les lignes
+  et tous leurs segments sont parcourus, meme sautes) ; les boucles de pixels n'en font que
+  ~1 100, le saut en economise ~300 mais ajoute des lectures de table dispersees en ST-RAM (hors
+  cache), plus lentes que les instructions gagnees. Retire.
+  - Version gardee (en registres), par plage : 438 / 1 531 / 4 446 us par image.
+- **Suite possible** : pour les lointains, le cout est la boucle des lignes (lignes et segments
+  sautes) : une table des segments par ligne, ou ne parcourir que les lignes qui avancent (a
+  etudier) ; a mesurer aussi sur vrai Falcon (test P6).
 
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit
