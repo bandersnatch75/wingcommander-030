@@ -5,7 +5,8 @@
 #
 # Domaines verifies (0 ecart) : angle 0 et 180 (tous drapeaux, toutes echelles), angle 90 et 270
 # (tous drapeaux, toutes echelles), rotation de tout angle en reduction (tous drapeaux, trace
-# decoupe exact compris). A faire : agrandissement tourne (NotImplementedError).
+# decoupe exact compris), rotation en agrandissement sans decoupe. A faire : agrandissement tourne
+# decoupe (NotImplementedError).
 #
 # Aiguillage de l'original : angle >= 180 -> angle - 180 et drapeaux ^ 0x30 (demi-tour = deux
 # miroirs) ; drapeaux 0x10 = miroir horizontal, 0x20 = vertical ; s < 0x100 : reduction (un pixel
@@ -442,6 +443,297 @@ def _ligne_tournee(ecran, px, c0, bx, bp, cl, ch, sx, sy, e, decoupe, clip):
                 al = px[i]
 
 
+# --- rotation en agrandissement ---------------------------------------------------------------
+# s >= 0x100 avec un angle (s = 0x100 compris) : autre algorithme (preparation 0xeb4 + 0xf43 ...
+# 0x1450 ; boucles 0x3ea3, 0x4023, 0x5fbf, 0x60d3 ; traces 0x411f, 0x4298, 0x5cc1, 0x5e40) :
+# cos' = |cos|*s >> 8 et sin' sur 16 bits ; chaque ligne de l'image deplace le depart d'un nombre
+# entier de pas (partie entiere + retenue de la fraction, avant ou apres son trace selon la
+# boucle) ; dans une ligne, chaque pixel devient un petit parallelogramme : segments horizontaux
+# (|cos| < |sin| brut) ou colonnes verticales vers le haut (sinon), dont la longueur et le depart
+# avancent par les octets bruts |cos| et |sin| (pas mis a l'echelle). Transcription au niveau des
+# registres : retenues, emprunts, sauts signes (jg, jle) et une valeur de registre heritee (octet
+# haut de x dans 0x4172) compris. Verifie sur ~440 cas (16 gestionnaires) sans decoupe.
+
+def _s8(v):
+    v &= 0xFF
+    return v - 256 if v >= 128 else v
+
+
+# (quadrant, drapeaux) -> (preparation, boucle, trace)
+AGR = {
+    (1, 0x00): ("f43", "A", "41"), (1, 0x10): ("fdf", "A", "42"),
+    (1, 0x20): ("107d", "B", "41"), (1, 0x30): ("1119", "B", "42"),
+    (2, 0x00): ("127c", "C", "5c"), (2, 0x10): ("131a", "C", "5e"),
+    (2, 0x20): ("13b6", "D", "5c"), (2, 0x30): ("1450", "D", "5e"),
+}
+# trace : (signe de x, signe de y du decalage de depart), routine segments (bl < bh), colonnes
+TRACES = {"41": ((+1, +1), "4172", "41fe"), "42": ((-1, -1), "42ef", "438a"),
+          "5c": ((-1, +1), "5d16", "5da4"), "5e": ((+1, -1), "5e95", "5f23")}
+# routines "segments" (horizontaux vers la droite, une ligne d'ecran apres l'autre) :
+#   ah0 : 'X' (octet haut de x : reste de registre) ou 'f' (fraction y) ;
+#   ini : (signe des operations, compteur 'ch' ou 'al', arret 'jne' ou 'jg', ch de depart 'f' ou 'al')
+#   dy : ligne suivante ; dx : sens du decalage du depart (retenue de dl) ; cl en boucle B : +1/-1
+SEG = {
+    "4172": dict(ah0="X", ops=+1, cpt="ch", arret="jne", ch0="f", dy=+1, dx=+1, clB=+1),
+    "42ef": dict(ah0="f", ops=-1, cpt="al", arret="jg", ch0="al", dy=-1, dx=-1, clB=-1),
+    "5d16": dict(ah0="f", ops=-1, cpt="ch", arret="jg", ch0="f", dy=+1, dx=-1, clB=-1),
+    "5e95": dict(ah0="f", ops=+1, cpt="ch", arret="jg", ch0="f", dy=-1, dx=+1, clB=+1),
+}
+# routines "colonnes" (verticales vers le haut, une colonne apres l'autre) :
+#   ops : signe des operations d'initialisation ; arret ; dx : colonne suivante ; dyA : sur la
+#   retenue de ch (cl += dyA, y += dyA) ; clB
+COL = {
+    "41fe": dict(ops=-1, arret="jne", dx=+1, dyA=+1, clB=-1),
+    "438a": dict(ops=+1, arret="jg", dx=-1, dyA=-1, clB=+1),
+    "5da4": dict(ops=-1, arret="jne", dx=-1, dyA=+1, clB=-1),
+    "5f23": dict(ops=+1, arret="jne", dx=+1, dyA=-1, clB=+1),
+}
+
+
+def _rotation_agrandie(ecran, bloc, o, x, y, s, angle, f, clip, etat):
+    """Angle 1..89 ou 91..179, s >= 0x100 : voir l'en-tete de la section."""
+    COS, SIN = tables_trigo()
+    dr, ga, ha, ba = (mot(bloc, o + 2 * j, True) for j in range(4))
+    bl, bh = COS[angle], SIN[angle]
+    Cp, Sp = ((bl * s) >> 8) & 0xFFFF, ((bh * s) >> 8) & 0xFFFF
+    T, G = ha & 0xFFFF, ga & 0xFFFF
+    m16 = lambda a_, b_: ((a_ * b_) >> 8) & 0xFFFF
+    tS, tC, gC, gS = m16(T, Sp), m16(T, Cp), m16(G, Cp), m16(G, Sp)
+    Hn, Wn = (ha + ba + 1) & 0xFFFF, (ga + dr + 1) & 0xFFFF
+    plaf = lambda v: ((v + 0xFF) >> 8) & 0xFFFF
+    hb, lb = plaf(Hn * Cp + Wn * Sp), plaf(Hn * Sp + Wn * Cp)
+    cx0, cy0, cx1, cy1 = clip
+    prep, boucle, trace = AGR[(1 if angle < 90 else 2, f)]
+    if prep == "f43":
+        bx, bp = x + tS - gC, y - tC - gS
+        g = bx - m16(Hn, Sp) - 1
+        boite = (g, bp, g + lb, bp + hb)
+    elif prep == "fdf":
+        bx, bp = x + tS + gC, y - tC + gS
+        hh = bp - m16(Wn, Sp) - 1
+        boite = (bx - lb, hh, bx, hh + hb)
+    elif prep == "107d":
+        bx, bp = x - tS - gC, y + tC - gS
+        hh = bp - m16(Hn, Cp) - 1
+        boite = (bx, hh, bx + lb, hh + hb)
+    elif prep == "1119":
+        bx, bp = x - tS + gC, y + tC + gS
+        dd = bx + m16(Hn, Sp) + 1
+        boite = (dd - lb, bp - hb, dd, bp)
+    elif prep == "127c":
+        bx, bp = x + tS + gC, y + tC - gS
+        hh = bp - m16(Hn, Cp) - 1
+        boite = (bx - lb, hh, bx, hh + hb)
+    elif prep == "131a":
+        bx, bp = x + tS - gC, y + tC + gS
+        dd = bx + m16(Wn, Cp) + 1
+        boite = (dd - lb, bp - hb, dd, bp)
+    elif prep == "13b6":
+        bx, bp = x - tS + gC, y - tC - gS
+        dd = bx + m16(Hn, Sp) + 1
+        boite = (dd - lb, bp, dd, bp + hb)
+    else:                                       # 1450
+        bx, bp = x - tS - gC, y - tC + gS
+        hh = bp - m16(Wn, Sp) - 1
+        boite = (bx, hh, bx + lb, hh + hb)
+    # rejet : la boite est entierement hors du rectangle (meme test que chaque preparation)
+    if boite[0] > cx1 or boite[2] < cx0 or boite[1] > cy1 or boite[3] < cy0:
+        return etat
+    if not (boite[0] >= cx0 and boite[2] <= cx1 and boite[1] >= cy0 and boite[3] <= cy1):
+        raise NotImplementedError("agrandissement tourne decoupe (0x4424, 0x4c0e, 0x61f0, 0x696c)")
+    (sgx, sgy), rseg, rcol = TRACES[trace]
+    segs = lignes(bloc, o)
+    p548, p54a = bx, bp
+    acc_x = acc_y = 0
+    r, nlig = -ha, ha + ba + 1
+    avant = {"A": True, "B": False, "C": bl < bh, "D": bl >= bh}[boucle]
+    mvx, mvy = {"A": (-1, +1), "B": (+1, -1), "C": (-1, -1), "D": (+1, +1)}[boucle]
+    if boucle == "D" and bl >= bh:
+        p54a -= 1
+
+    def ecrire(X, Y, v):
+        ecran[Y, X] = v
+    while True:
+        a = acc_x + (Sp & 0xFF)
+        xs = ((Sp >> 8) + (a >> 8)) & 0xFF
+        acc_x = a & 0xFF
+        b = acc_y + (Cp & 0xFF)
+        ys = ((Cp >> 8) + (b >> 8)) & 0xFF
+        acc_y = b & 0xFF
+        if avant:
+            p548 += mvx * xs
+            p54a += mvy * ys
+        if xs or ys:
+            for (yy, xx, px) in segs:
+                if yy != r:
+                    continue
+                c0 = (xx + ga) & 0xFFFF
+                u = ((c0 * s) >> 8) & 0xFFFF
+                t = u * bh
+                f4a7 = t & 0xFF
+                Y = p54a + sgy * ((t >> 8) & 0xFFFF)
+                t = u * bl
+                f4a6 = t & 0xFF
+                X = p548 + sgx * ((t >> 8) & 0xFFFF)
+                if bl < bh:
+                    _segments(ecrire, px, X, Y, f4a6, f4a7, bl, bh, Sp, xs, ys, SEG[rseg])
+                else:
+                    _colonnes(ecrire, px, X, Y, f4a6, f4a7, bl, bh, Cp, xs, ys, COL[rcol])
+        r += 1
+        nlig -= 1
+        if nlig == 0:
+            return etat
+        if not avant:
+            p548 += mvx * xs
+            p54a += mvy * ys
+
+
+def _ini(cl, ch_or_al, reg_a, reg_d, bl, bh, ops, arret, ordre):
+    """Boucle d'initialisation : ordre 'dh' (segments : dh puis ah) ou 'ah' (colonnes)."""
+    cpt = ch_or_al
+    a, d = reg_a, reg_d
+    while True:
+        if ordre == "dh":
+            v = d + ops * bl
+            d = v & 0xFF
+            cl = (cl + (1 if (v >> 8) or v < 0 else 0)) & 0xFF
+            v = a + ops * bh
+            a = v & 0xFF
+            c = 1 if (v >> 8) or v < 0 else 0
+        else:
+            v = a + ops * bh
+            a = v & 0xFF
+            cl = (cl + (1 if (v >> 8) or v < 0 else 0)) & 0xFF
+            v = d + ops * bl
+            d = v & 0xFF
+            c = 1 if (v >> 8) or v < 0 else 0
+        ancien = cpt
+        cpt = (cpt - c) & 0xFF
+        if arret == "jne":
+            if cpt == 0:
+                break
+        else:
+            if not (_s8(ancien) - c > 0):
+                break
+    return cl, cpt, a, d
+
+
+def _segments(ecrire, px, X, Y, dl, f4a7, bl, bh, Sp, xs, ys, R):
+    n = len(px)
+    i = 0
+    f55f = f4a7
+    a = f55f + (Sp & 0xFF)
+    f55f = a & 0xFF
+    c559 = ((Sp >> 8) + (a >> 8)) & 0xFF
+    ah = ((X >> 8) & 0xFF) if R["ah0"] == "X" else f4a7
+    dh = dl
+    cl = xs
+    cpt = ys
+    if cpt:
+        cl, cpt, ah, dh = _ini(cl, cpt, ah, dh, bl, bh, R["ops"], R["arret"], "dh")
+    ch = f4a7 if R["ch0"] == "f" else cpt
+    premier = True
+    while True:
+        if not premier or _s8(c559) > 0:
+            while True:
+                v_px = px[i]
+                for k in range(cl):
+                    ecrire(X + k, Y, v_px)
+                Y += R["dy"]
+                while True:
+                    v = dl + bl
+                    dl = v & 0xFF
+                    if v >> 8:
+                        cl = (cl - R["dx"]) & 0xFF
+                        X += R["dx"]
+                    v = ch + bh
+                    ch = v & 0xFF
+                    if v >> 8:
+                        break
+                while True:
+                    v = dh + bl
+                    dh = v & 0xFF
+                    cl = (cl + R["clB"] * (v >> 8)) & 0xFF
+                    v = ah + bh
+                    ah = v & 0xFF
+                    if v >> 8:
+                        break
+                c559 = (c559 - 1) & 0xFF
+                if c559 == 0:
+                    break
+        premier = False
+        while True:
+            i += 1
+            a = f55f + (Sp & 0xFF)
+            f55f = a & 0xFF
+            chv = ((Sp >> 8) + (a >> 8)) & 0xFF
+            n -= 1
+            if n <= 0:
+                return
+            if chv != 0:
+                break
+        c559 = chv
+
+
+def _colonnes(ecrire, px, X, Y, dl, f4a7, bl, bh, Cp, xs, ys, R):
+    n = len(px)
+    i = 0
+    f55e = dl
+    a = f55e + (Cp & 0xFF)
+    f55e = a & 0xFF
+    c558 = ((Cp >> 8) + (a >> 8)) & 0xFF
+    cl, ch = ys, xs
+    ah = f4a7
+    dh = dl
+    if ch:
+        cl, ch, ah, dh = _ini(cl, ch, ah, dh, bl, bh, R["ops"], R["arret"], "ah")
+    ch = f4a7
+    while True:
+        if c558 != 0:
+            while True:
+                al = px[i]
+                k, YY = cl, Y
+                while True:
+                    ecrire(X, YY, al)
+                    YY -= 1
+                    k = (k - 1) & 0xFF
+                    if not _s8(k) > 0:
+                        break
+                X += R["dx"]
+                while True:
+                    v = ch + bh
+                    ch = v & 0xFF
+                    if v >> 8:
+                        cl = (cl + R["dyA"]) & 0xFF
+                        Y += R["dyA"]
+                    v = dl + bl
+                    dl = v & 0xFF
+                    if v >> 8:
+                        break
+                while True:
+                    v = ah + bh
+                    ah = v & 0xFF
+                    cl = (cl + R["clB"] * (v >> 8)) & 0xFF
+                    v = dh + bl
+                    dh = v & 0xFF
+                    if v >> 8:
+                        break
+                c558 = (c558 - 1) & 0xFF
+                if c558 == 0:
+                    break
+        while True:
+            i += 1
+            a = f55e + (Cp & 0xFF)
+            f55e = a & 0xFF
+            chv = ((Cp >> 8) + (a >> 8)) & 0xFF
+            n -= 1
+            if n <= 0:
+                return
+            if _s8(chv) > 0:
+                break
+        c558 = chv
+
+
 # --- point d'entree -----------------------------------------------------------------------------
 
 def dessiner(ecran, bloc, index, x, y, s, angle=0, drapeaux=0, clip=(0, 0, L - 1, H - 1), etat=0):
@@ -474,6 +766,7 @@ def dessiner(ecran, bloc, index, x, y, s, angle=0, drapeaux=0, clip=(0, 0, L - 1
         return etat
     if s < 0x100:
         return _rotation_reduite(ecran, bloc, o, x, y, s, a, f, clip, etat)
+    return _rotation_agrandie(ecran, bloc, o, x, y, s, a, f, clip, etat)
     raise NotImplementedError(f"angle {angle}, echelle {s:#x}, drapeaux {drapeaux:#x}")
 
 
@@ -487,6 +780,7 @@ DOMAINES = {   # nom : (echelles, angles, drapeaux)
     "rotation reduite 1-89": ((1, 256), list(range(1, 90)), [0]),
     "rotation reduite 1-89, miroirs": ((2, 256), list(range(1, 90)) + list(range(181, 270)), [0, 0x10, 0x20, 0x30]),
     "rotation reduite 91-179, miroirs": ((2, 256), list(range(91, 180)) + list(range(271, 360)), [0, 0x10, 0x20, 0x30]),
+    "rotation agrandie, miroirs": ((0x100, 0x1c0), [a for a in range(1, 360) if a % 90], [0, 0x10, 0x20, 0x30]),
 }
 
 
@@ -503,6 +797,7 @@ def verifier(nom, n=100, graine=1, decoupe=True):
     echelles, angles, drapeaux = DOMAINES[nom]
     rng = np.random.default_rng(graine)
     faux = []
+    hors = 0
     for k in range(n):
         b = bls[rng.integers(len(bls))]
         idx = int(rng.integers(len(collection(b))))
@@ -515,11 +810,15 @@ def verifier(nom, n=100, graine=1, decoupe=True):
                 int(rng.integers(120, 200))) if decoupe and rng.random() < 0.5 else (0, 0, L - 1, H - 1)
         ref = pil.dessiner(b, idx, x, y, echelle=s, angle=a, drapeaux=f, clip=clip, etat=e)
         moi = np.full((H, L), 0xFF, np.uint8)
-        e2 = dessiner(moi, b, idx, x, y, s, a, f, clip, e)
+        try:
+            e2 = dessiner(moi, b, idx, x, y, s, a, f, clip, e)
+        except NotImplementedError:
+            hors += 1
+            continue
         d = int((ref != moi).sum())
         if d or e2 != pil.etat:
             faux.append((s, a, f, x, y, clip, d))
-    print(f"{nom} : {n} cas, {len(faux)} avec un ecart" + (f" (ex. {faux[0]})" if faux else ""))
+    print(f"{nom} : {n} cas, {hors} hors domaine, {len(faux)} avec un ecart" + (f" (ex. {faux[0]})" if faux else ""))
     return faux
 
 
