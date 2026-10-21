@@ -4,8 +4,8 @@
 # par supertm.py (Unicorn). Description : docs/analyse.md, "Mise a l'echelle des images".
 #
 # Domaines verifies (0 ecart) : angle 0 et 180 (tous drapeaux, toutes echelles), angle 90 et 270
-# (tous drapeaux, toutes echelles), rotation 1-89 / 181-269 en reduction (tous drapeaux, trace
-# decoupe exact compris). A faire : 91-179, agrandissement tourne (NotImplementedError).
+# (tous drapeaux, toutes echelles), rotation de tout angle en reduction (tous drapeaux, trace
+# decoupe exact compris). A faire : agrandissement tourne (NotImplementedError).
 #
 # Aiguillage de l'original : angle >= 180 -> angle - 180 et drapeaux ^ 0x30 (demi-tour = deux
 # miroirs) ; drapeaux 0x10 = miroir horizontal, 0x20 = vertical ; s < 0x100 : reduction (un pixel
@@ -83,7 +83,7 @@ def _remplir(ecran, im, px, py, clip, transpose):
                 ecran[ya:yb, xa:xb] = v
 
 
-# --- rotation 1..89 ---------------------------------------------------------------------------
+# --- rotation en reduction ----------------------------------------------------------------------
 
 def lignes(bloc, o):
     """Segments de l'image dans l'ordre du fichier : (y, x, pixels)."""
@@ -114,22 +114,34 @@ def lignes(bloc, o):
     return out
 
 
+# Gestionnaires de la rotation en reduction (table cs:0x4ac) : par (quadrant, drapeaux) :
+# preparation, boucle des lignes de l'image (pas en x, pas en y, choix de l'indicateur), sens du
+# trace dans une ligne (sx, sy).
+#   quadrant 1 = 1..89 (0x1d55, 0x1d7f, 0x1e46, 0x1e70), 2 = 91..179 (0x3403, 0x342d, 0x3506, 0x3530)
+_ROT = {
+    (1, 0x00): ("9f8", (-1, +1, "cmp"), (+1, +1)),
+    (1, 0x10): ("a76", (-1, +1, "cmp"), (-1, -1)),
+    (1, 0x20): ("af6", (+1, -1, "anticipe"), (+1, +1)),
+    (1, 0x30): ("b74", (+1, -1, "anticipe"), (-1, -1)),
+    (2, 0x00): ("bf2", (-1, -1, "anticipe"), (-1, +1)),
+    (2, 0x10): ("c72", (-1, -1, "anticipe"), (+1, -1)),
+    (2, 0x20): ("cf0", (+1, +1, "cmp"), (-1, +1)),
+    (2, 0x30): ("d6c", (+1, +1, "cmp"), (+1, -1)),
+}
+
+
 def _rotation_reduite(ecran, bloc, o, x, y, s, angle, f, clip, etat):
-    """Angle 1..89, s < 0x100, drapeaux f (gestionnaires 0x1d55, 0x1d7f, 0x1e46, 0x1e70). Trace en
-    avant par accumulateurs 8 bits, cos' = |cos|*s >> 8, sin' de meme :
-    - preparation (0x9f8, 0xa76, 0xaf6, 0xb74) : coin de depart = point chaud +- haut*sin' +-
-      gauche*cos' (x), +- haut*cos' +- gauche*sin' (y), produits tronques un a un, signes selon f ;
-      boite englobante et rejet propres a chacune (etat inchange) ;
-    - lignes de l'image (0x1da6 pour f 0/0x10 : x recule a la retenue de dl += sin', y avance a celle
-      de dh += cos' ; 0x1e97 pour f 0x20/0x30 : x avance, y recule) ; ligne sautee sans retenue ;
-      indicateur de pas secondaire (cs:[0x4aa]) : 1re boucle, comparaison SIGNEE des octets cos' et
-      sin' ; 2e boucle, anticipation des retenues suivantes ;
-    - dans une ligne (0x1f49 : x+, y+ ; 0x21e4 miroir pour f 0x10/0x30 : x-, y-) : premier pixel
-      ecrit, puis un pixel par pas (x : retenue de cos', y : de sin') ; avec l'indicateur, le pixel
-      precedent est aussi ecrit au coin d'un pas diagonal (0x2a09 : apres le pas en x ; miroir
-      0x2d0d : apres le pas en y) ;
-    - boite englobante dans le rectangle de decoupe : trace direct ; sinon trace decoupe
-      (_ligne_tournee)."""
+    """Angle 1..89 ou 91..179, s < 0x100, drapeaux f. Trace en avant par accumulateurs 8 bits,
+    cos' = |cos|*s >> 8, sin' de meme :
+    - preparation (0x9f8 ... 0xd6c) : coin de depart = point chaud +- haut*sin' +- gauche*cos' (x),
+      +- haut*cos' +- gauche*sin' (y), produits tronques un a un, signes propres a chacune ; boite
+      englobante et rejet (etat inchange) ;
+    - lignes de l'image : a la retenue de dl += sin', x avance de rx ; a celle de dh += cos', y de
+      ry ; ligne sautee sans retenue ; indicateur de pas secondaire (cs:[0x4aa]) : "cmp" =
+      comparaison SIGNEE des octets cos' et sin' (cmp cl,ch / jl), "anticipe" = laquelle des deux
+      retenues suivantes vient d'abord ;
+    - dans une ligne : _ligne_tournee (sens sx, sy).
+    Boite dans le rectangle de decoupe : trace direct ; sinon trace decoupe."""
     COS, SIN = tables_trigo()
     dr, ga, ha, ba = (mot(bloc, o + 2 * j, True) for j in range(4))
     cl, ch = (COS[angle] * s) >> 8, (SIN[angle] * s) >> 8
@@ -143,235 +155,221 @@ def _rotation_reduite(ecran, bloc, o, x, y, s, angle, f, clip, etat):
         if v & 0xFF:
             ah = (ah + 1) & 0xFF
         return ah + 1
+
+    def m8(a, b):
+        return ((a * b) & 0xFFFF) >> 8
     hb, lb = plafond(hn * cl + wn * ch), plafond(hn * ch + wn * cl)
     cx0, cy0, cx1, cy1 = clip
-    mx, my = bool(f & 0x10), bool(f & 0x20)
-    if not mx and not my:                                   # 0x9f8
+    prep, (rx, ry, mode), (sx, sy) = _ROT[(1 if angle < 90 else 2, f)]
+    if prep == "9f8":
         bx, bp = x + tch - gcl, y - tcl - gch
-        g = bx - (((hn * ch) & 0xFFFF) >> 8) - 1
-        rejet = bp > cy1 or bp + hb < cy0 or g > cx1 or g + lb < cx0
+        g = bx - m8(hn, ch) - 1
         boite = (g, bp, g + lb, bp + hb)
-    elif mx and not my:                                     # 0xa76
+        rejet = bp > cy1 or bp + hb < cy0 or g > cx1 or g + lb < cx0
+    elif prep == "a76":
         bx, bp = x + tch + gcl, y - tcl + gch
-        hh = bp - (((wn * ch) & 0xFFFF) >> 8) - 1
-        rejet = bx < cx0 or bx - lb > cx1 or hh > cy1 or hh + hb < cy0
+        hh = bp - m8(wn, ch) - 1
         boite = (bx - lb, hh, bx, hh + hb)
-    elif my and not mx:                                     # 0xaf6
+        rejet = bx < cx0 or bx - lb > cx1 or hh > cy1 or hh + hb < cy0
+    elif prep == "af6":
         bx, bp = x - tch - gcl, y + tcl - gch
-        hh = bp - (((hn * cl) & 0xFFFF) >> 8) - 1
-        rejet = bx > cx1 or bx + lb < cx0 or hh > cy1 or hh + hb < cy0
+        hh = bp - m8(hn, cl) - 1
         boite = (bx, hh, bx + lb, hh + hb)
-    else:                                                   # 0xb74
+        rejet = bx > cx1 or bx + lb < cx0 or hh > cy1 or hh + hb < cy0
+    elif prep == "b74":
         bx, bp = x - tch + gcl, y + tcl + gch
-        dd = bx + (((hn * ch) & 0xFFFF) >> 8) + 1
-        rejet = bp < cy0 or bp - hb > cy1 or dd < cx0 or dd - lb > cx1
+        dd = bx + m8(hn, ch) + 1
         boite = (dd - lb, bp - hb, dd, bp)
+        rejet = bp < cy0 or bp - hb > cy1 or dd < cx0 or dd - lb > cx1
+    elif prep == "bf2":
+        bx, bp = x + tch + gcl, y + tcl - gch
+        hh = bp - m8(hn, cl) - 1
+        boite = (bx - lb, hh, bx, hh + hb)
+        rejet = bx < cx0 or bx - lb > cx1 or hh > cy1 or hh + hb < cy0
+    elif prep == "c72":
+        bx, bp = x + tch - gcl, y + tcl + gch
+        dd = bx + m8(wn, cl) + 1
+        boite = (dd - lb, bp - hb, dd, bp)
+        rejet = bp < cy0 or bp - hb > cy1 or dd < cx0 or dd - lb > cx1
+    elif prep == "cf0":
+        bx, bp = x - tch + gcl, y - tcl - gch
+        dd = bx + m8(hn, ch) + 1
+        boite = (dd - lb, bp, dd, bp + hb)
+        rejet = bp > cy1 or bp + hb < cy0 or dd < cx0 or dd - lb > cx1
+    else:                                                   # d6c
+        bx, bp = x - tch - gcl, y - tcl + gch
+        hh = bp - m8(wn, ch) - 1
+        boite = (bx, hh, bx + lb, hh + hb)
+        rejet = bx > cx1 or bx + lb < cx0 or hh > cy1 or hh + hb < cy0
     if rejet:
         return etat
-    # trace non decoupe si la boite tient dans le rectangle (0x6d8), sinon trace decoupe
     decoupe = not (boite[0] >= cx0 and boite[2] <= cx1 and boite[1] >= cy0 and boite[3] <= cy1)
     sb = lambda v: v - 256 if v >= 128 else v
     cl_lt_ch = sb(cl) < sb(ch)
-    sx = -1 if mx else 1                  # sens dans une ligne (x et y)
     segs = lignes(bloc, o)
     dl = dh = 0
     r, nlig, e = -ha, ha + ba + 1, etat
     while True:
         for (yy, xx, px) in segs:
             if yy == r:
-                _ligne_tournee(ecran, px, (xx + ga) & 0xFFFF, bx, bp, cl, ch, mx, e, decoupe, clip)
+                _ligne_tournee(ecran, px, (xx + ga) & 0xFFFF, bx, bp, cl, ch, sx, sy, e, decoupe, clip)
         while True:                       # ligne suivante de l'image
             r += 1
             nlig -= 1
             if nlig == 0:
                 return e
             ax = 0
-            if not my:                    # 0x1da6
-                dl += ch
-                cx, dl = dl >> 8, dl & 0xFF
-                if cx:
-                    bx -= 1
-                    ax = 0 if cl_lt_ch else 2
-                    dh += cl
-                    cy, dh = dh >> 8, dh & 0xFF
-                    if cy:
-                        bp += 1
-                        if cl_lt_ch:
-                            ax = 2
-                    break
+            dl += ch
+            cx, dl = dl >> 8, dl & 0xFF
+            pas = False
+            if cx:
+                bx += rx
+                if mode == "cmp" and not cl_lt_ch:
+                    ax = 2
                 dh += cl
                 cy, dh = dh >> 8, dh & 0xFF
                 if cy:
-                    bp += 1
-                    if cl_lt_ch:
+                    bp += ry
+                    if mode == "cmp" and cl_lt_ch:
                         ax = 2
-                    break
-            else:                         # 0x1e97 : pas, puis anticipation
-                dl += ch
-                cx, dl = dl >> 8, dl & 0xFF
-                pas = False
-                if cx:
-                    bx += 1
-                    dh += cl
-                    cy, dh = dh >> 8, dh & 0xFF
-                    if cy:
-                        bp -= 1
+                pas = True
+            else:
+                dh += cl
+                cy, dh = dh >> 8, dh & 0xFF
+                if cy:
+                    bp += ry
+                    if mode == "cmp" and cl_lt_ch:
+                        ax = 2
                     pas = True
-                else:
-                    dh += cl
-                    cy, dh = dh >> 8, dh & 0xFF
-                    if cy:
-                        bp -= 1
-                        pas = True
-                if pas:
-                    a, b = dl, dh
-                    while True:
-                        if not cl_lt_ch:          # cl >= ch (signe) : dh d'abord
-                            b += cl
-                            if b >> 8:
-                                ax = 2
-                                break
-                            b &= 0xFF
-                            a += ch
-                            if a >> 8:
-                                break
-                            a &= 0xFF
-                        else:
-                            a += ch
-                            if a >> 8:
-                                ax = 2
-                                break
-                            a &= 0xFF
-                            b += cl
-                            if b >> 8:
-                                break
-                            b &= 0xFF
-                    break
+            if not pas:
+                continue
+            if mode == "anticipe":
+                a, b = dl, dh
+                while True:
+                    if not cl_lt_ch:              # cl >= ch (signe) : dh d'abord
+                        b += cl
+                        if b >> 8:
+                            ax = 2
+                            break
+                        b &= 0xFF
+                        a += ch
+                        if a >> 8:
+                            break
+                        a &= 0xFF
+                    else:
+                        a += ch
+                        if a >> 8:
+                            ax = 2
+                            break
+                        a &= 0xFF
+                        b += cl
+                        if b >> 8:
+                            break
+                        b &= 0xFF
+            break
         e = ax
 
 
-def _ligne_tournee(ecran, px, c0, bx, bp, cl, ch, miroir, e, decoupe, clip):
-    """Une ligne de l'image tournee (0x1f49 / 0x21e4, decoupes 0x1fe3 / 0x227e ; pixels : 0x29a7,
-    0x2a09, 0x2cab, 0x2d0d ; decoupes 0x29cd, 0x2a32, 0x2cd1, 0x2d41). sx = +1 (x+, y+) ou -1 (miroir)."""
-    sx = -1 if miroir else 1
+def _ligne_tournee(ecran, px, c0, bx, bp, cl, ch, sx, sy, e, decoupe, clip):
+    """Une ligne de l'image tournee, dans le sens (sx, sy) : traces 0x1f49 (+,+), 0x21e4 (-,-),
+    0x2479 (-,+), 0x2713 (+,-), decoupes 0x1fe3, 0x227e, 0x2515, 0x27af ; routines de pixels
+    (0x29a7/0x2a09, 0x2cab/0x2d0d, 0x2bb4/0x2c16, 0x2aa4/0x2b05 et leurs versions decoupees).
+    Premier pixel ecrit, puis un pixel par pas (x : retenue de dl += cos', y : de dh += sin').
+    Avec l'indicateur (e = 2), le pixel precedent est aussi ecrit au coin d'un pas diagonal : pas en
+    x d'abord si sy = +1, en y d'abord si sy = -1.
+    Decoupe (cotes : 1 gauche, 2 haut, 4 droite, 8 bas) : entree par le cote de depart de chaque
+    axe : saut de k pixels, k = plafond((d*256 - fraction) / max(pas, 1)) ; sortie par le cote
+    d'arrivee : compteurs de colonnes / lignes restantes qui arretent la ligne ; avec l'indicateur,
+    entree par le cote de l'axe qui bouge d'abord : on remonte les pixels sautes pour reboucher le
+    coin d'entree (sauf au bord : Y = haut pour sy = +1 ; X = gauche (+,-) ; X >= droite (-,-))."""
     p, q = (c0 & 0xFF) * cl, (c0 & 0xFF) * ch
-    X, fx, Y, fy = bx + sx * (p >> 8), p & 0xFF, bp + sx * (q >> 8), q & 0xFF
+    X, fx, Y, fy = bx + sx * (p >> 8), p & 0xFF, bp + sy * (q >> 8), q & 0xFF
     n = len(px)
     i0 = 0
-    cpt = None                                   # compteurs colonnes / lignes restantes (decoupe)
-    retro = False                                # remonter les pixels sautes (coin d'entree)
+    cpt = None
+    retro = False
+    xd = sy == 1                                 # remplissage : pas en x d'abord
     if decoupe:
         cx0, cy0, cx1, cy1 = clip
-        d552, d554 = max(cl, 1), max(ch, 1)
         dra = 0
 
-        def avance(k, X, fx, Y, fy):
-            a = (k & 0xFF) * cl + fx
-            b = (k & 0xFF) * ch + fy
-            return X + sx * (a >> 8), a & 0xFF, Y + sx * (b >> 8), b & 0xFF
-
-        def saut(d, f, div):
-            num = (d << 8) - f
-            k = num // div
-            return k + (1 if num % div else 0)
-        if not miroir:
+        def saut(d, f_, div):
+            num = (d << 8) - f_
+            return num // div + (1 if num % div else 0)
+        # axe x
+        if sx > 0:
             if X > cx1:
                 return
-            if X < cx0:
-                dra |= 1
-                k = saut(cx0 - X, fx, d552)
-                i0 += k
-                n -= k
-                if n <= 0:
-                    return
-                X, fx, Y, fy = avance(k, X, fx, Y, fy)
-            if Y > cy1:
-                return
-            if Y < cy0:
-                k = saut(cy0 - Y, fy, d554)
-                i0 += k
-                n -= k
-                if n <= 0:
-                    return
-                b = (k & 0xFF) * ch + fy
-                Y, fy = Y + (b >> 8), b & 0xFF
-                a = (k & 0xFF) * cl + fx
-                X, fx = X + (a >> 8), a & 0xFF
-                dra |= 2
-            c56f = cx1 + 1 - X
-            if c56f <= 0:
-                return
-            fin_x = X + ((((n & 0xFF) * cl) + fx) & 0xFFFF) // 256
-            if fin_x < cx0:
-                return
-            if fin_x > cx1:
-                dra |= 4
-            c571 = cy1 + 1 - Y
-            if c571 <= 0:
-                return
-            fin_y = Y + ((((n & 0xFF) * ch) + fy) & 0xFFFF) // 256
-            if fin_y < cy0:
-                return
-            if fin_y > cy1:
-                dra |= 8
-            sortie = dra & 0xC
-            if e == 2:
-                if dra & 1:
-                    retro = Y != cy0
-                    cpt = [c56f, c571]
-                elif sortie:
-                    cpt = [c56f, c571]
-            elif sortie:
-                cpt = [c56f, c571]
+            dx_ent = cx0 - X if X < cx0 else 0
         else:
             if X < cx0:
                 return
-            if X > cx1:
-                dra |= 4
-                k = saut(X - cx1, fx, d552)
-                i0 += k
-                n -= k
-                if n <= 0:
-                    return
-                X, fx, Y, fy = avance(k, X, fx, Y, fy)
+            dx_ent = X - cx1 if X > cx1 else 0
+        if dx_ent > 0:
+            dra |= 1 if sx > 0 else 4
+            k = saut(dx_ent, fx, max(cl, 1))
+            i0 += k
+            n -= k
+            if n <= 0:
+                return
+            a, b = (k & 0xFF) * cl + fx, (k & 0xFF) * ch + fy
+            X, fx, Y, fy = X + sx * (a >> 8), a & 0xFF, Y + sy * (b >> 8), b & 0xFF
+        # axe y
+        if sy > 0:
+            if Y > cy1:
+                return
+            dy_ent = cy0 - Y if Y < cy0 else 0
+        else:
             if Y < cy0:
                 return
-            if Y > cy1:
-                k = saut(Y - cy1, fy, d554)
-                i0 += k
-                n -= k
-                if n <= 0:
-                    return
-                b = (k & 0xFF) * ch + fy
-                Y, fy = Y - (b >> 8), b & 0xFF
-                a = (k & 0xFF) * cl + fx
-                X, fx = X - (a >> 8), a & 0xFF
-                dra |= 8
-            c56f = X + 1 - cx0
-            if c56f <= 0:
+            dy_ent = Y - cy1 if Y > cy1 else 0
+        if dy_ent > 0:
+            k = saut(dy_ent, fy, max(ch, 1))
+            i0 += k
+            n -= k
+            if n <= 0:
                 return
-            fin_x = X - ((((n & 0xFF) * cl) + fx) & 0xFFFF) // 256
-            if fin_x > cx1:
-                return
-            if fin_x < cx0:
-                dra |= 1
-            c571 = Y + 1 - cy0
-            if c571 <= 0:
-                return
-            fin_y = Y - ((((n & 0xFF) * ch) + fy) & 0xFFFF) // 256
-            if fin_y > cy1:
-                return
-            if fin_y < cy0:
-                dra |= 2
-            sortie = dra & 3
-            if e == 2:
-                if dra & 8:
-                    retro = X < cx1                       # (bp = x dans le trace miroir)
-                    cpt = [c56f, c571]
-                elif sortie:
-                    cpt = [c56f, c571]
+            b = (k & 0xFF) * ch + fy
+            Y, fy = Y + sy * (b >> 8), b & 0xFF
+            a = (k & 0xFF) * cl + fx
+            X, fx = X + sx * (a >> 8), a & 0xFF
+            dra |= 2 if sy > 0 else 8
+        # sorties
+        c56f = cx1 + 1 - X if sx > 0 else X + 1 - cx0
+        if c56f <= 0:
+            return
+        fin_x = X + sx * ((((n & 0xFF) * cl + fx) & 0xFFFF) >> 8)
+        if (sx > 0 and fin_x < cx0) or (sx < 0 and fin_x > cx1):
+            return
+        if sx > 0 and fin_x > cx1:
+            dra |= 4
+        if sx < 0 and fin_x < cx0:
+            dra |= 1
+        c571 = cy1 + 1 - Y if sy > 0 else Y + 1 - cy0
+        if c571 <= 0:
+            return
+        fin_y = Y + sy * ((((n & 0xFF) * ch + fy) & 0xFFFF) >> 8)
+        if (sy > 0 and fin_y < cy0) or (sy < 0 and fin_y > cy1):
+            return
+        if sy > 0 and fin_y > cy1:
+            dra |= 8
+        if sy < 0 and fin_y < cy0:
+            dra |= 2
+        sortie = dra & ((4 if sx > 0 else 1) | (8 if sy > 0 else 2))
+        if e == 2:
+            ent = (1 if sx > 0 else 4) if xd else 8
+            if dra & ent:
+                if (sx, sy) in ((1, 1), (-1, 1)):
+                    retro = Y != cy0
+                elif (sx, sy) == (1, -1):
+                    retro = X != cx0
+                else:
+                    retro = X < cx1
+                cpt = [c56f, c571]
             elif sortie:
                 cpt = [c56f, c571]
+        elif sortie:
+            cpt = [c56f, c571]
     n &= 0xFF
     if n == 0:
         return
@@ -384,10 +382,10 @@ def _ligne_tournee(ecran, px, c0, bx, bp, cl, ch, miroir, e, decoupe, clip):
                 a &= 0xFF
                 b -= ch
                 if b < 0:
-                    if miroir:
-                        ecran[Y, X + 1] = px[j]
+                    if xd:
+                        ecran[Y - sy, X] = px[j]
                     else:
-                        ecran[Y - 1, X] = px[j]
+                        ecran[Y, X - sx] = px[j]
                 break
             b -= ch
             if b < 0:
@@ -400,7 +398,7 @@ def _ligne_tournee(ecran, px, c0, bx, bp, cl, ch, miroir, e, decoupe, clip):
         if cx:
             fy += ch
             cy, fy = fy >> 8, fy & 0xFF
-            if not miroir or e != 2:
+            if xd or e != 2:
                 if cpt is not None:
                     cpt[0] -= 1
                     if cpt[0] <= 0:
@@ -409,18 +407,18 @@ def _ligne_tournee(ecran, px, c0, bx, bp, cl, ch, miroir, e, decoupe, clip):
                 if cy:
                     if e == 2:
                         ecran[Y, X] = al
-                    if cpt is not None and (e != 2 or True):
+                    if cpt is not None:
                         cpt[1] -= 1
                         if cpt[1] <= 0:
                             return
-                    Y += sx
-            else:                                # remplissage miroir : pas en y d'abord
+                    Y += sy
+            else:                                # pas en y d'abord
                 if cy:
                     if cpt is not None:
                         cpt[1] -= 1
                         if cpt[1] <= 0:
                             return
-                    Y += sx
+                    Y += sy
                     ecran[Y, X] = al
                 if cpt is not None:
                     cpt[0] -= 1
@@ -437,7 +435,7 @@ def _ligne_tournee(ecran, px, c0, bx, bp, cl, ch, miroir, e, decoupe, clip):
                     cpt[1] -= 1
                     if cpt[1] <= 0:
                         return
-                Y += sx
+                Y += sy
                 ecran[Y, X] = px[i]
                 al = px[i]
             elif e == 2:
@@ -474,7 +472,7 @@ def dessiner(ecran, bloc, index, x, y, s, angle=0, drapeaux=0, clip=(0, 0, L - 1
             py = axe_90_agrandi(y, (ga, dr)[ey], im.shape[1], s, 0, ry)
             _remplir(ecran, im, px, py, clip, True)
         return etat
-    if a < 90 and s < 0x100:
+    if s < 0x100:
         return _rotation_reduite(ecran, bloc, o, x, y, s, a, f, clip, etat)
     raise NotImplementedError(f"angle {angle}, echelle {s:#x}, drapeaux {drapeaux:#x}")
 
@@ -487,7 +485,8 @@ DOMAINES = {   # nom : (echelles, angles, drapeaux)
     "180 degres": ((1, 1024), [180], [0, 0x10, 0x20, 0x30]),
     "90 et 270 degres": ((1, 1024), [90, 270], [0, 0x10, 0x20, 0x30]),
     "rotation reduite 1-89": ((1, 256), list(range(1, 90)), [0]),
-    "rotation reduite 1-89, miroirs": ((1, 256), list(range(1, 90)) + list(range(181, 270)), [0, 0x10, 0x20, 0x30]),
+    "rotation reduite 1-89, miroirs": ((2, 256), list(range(1, 90)) + list(range(181, 270)), [0, 0x10, 0x20, 0x30]),
+    "rotation reduite 91-179, miroirs": ((2, 256), list(range(91, 180)) + list(range(271, 360)), [0, 0x10, 0x20, 0x30]),
 }
 
 
