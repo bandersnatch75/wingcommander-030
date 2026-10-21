@@ -325,6 +325,14 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   retires. ~800 cycles par segment. **Pire pas 45,7 -> 41,8 ms, moyenne 39,3 -> 37,6 ms**, 0 ecart
   (8 familles x ~750 cas, echelle68 16 et 8 bits, echelle_test x 3, sale_verif 3 / 51 / 100 /
   125 / 150 / 200).
+- Boucle des lignes de `rot_agrandie` en registres (r, lignes restantes, accx / accy, segment
+  courant dans d4-d7 / a3, sauves par `movem` autour de chaque `bsr agr_segment` ;
+  `agr_avance` en ligne) : 0 ecart mais **sans gain** (pire pas 41,8 -> 42,0 ms) : au pas 125,
+  147 sauvegardes / restaurations de 5 registres par image coutent autant que les
+  lectures-modifications en memoire evitees sur 102 lignes. Retire.
+- **Etat** : moyenne 37,6 ms, pire pas 41,8 ms (Hatari, sans vol de bus par le Videl). Ce qui
+  reste au pire pas : ecritures des pixels et effacement / cockpit (memoire), boucles de
+  reduction des petits vaisseaux, ~800 cycles de preparation par segment decoupe.
 
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit
