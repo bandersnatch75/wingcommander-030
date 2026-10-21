@@ -311,6 +311,20 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   de l'initialisation d'`AGR_SEG` / `AGR_COL` ; la reprise "routine + 4" garde les registres).
   **Pire pas 46,2 -> 45,7 ms, moyenne 39,9 -> 39,3 ms** ; `dec_s5e` 27,6 -> 26,1 % des cycles ;
   0 ecart (familles decoupees, echelle68, echelle_test, sale_verif 3 / 51 / 125 / 200).
+- **Preparation des traces decoupes en registres** (2026-10-22). Profil par instruction
+  (`GARDE=fichier scripts/profil.sh`) : au pas 125, la preparation de chaque segment (tete
+  `dc_tete*`, entrees, fins en x / y, `dc_registres`) coutait ~1 130 cycles (138 segments par
+  image : ~9,8 ms). Executee une fois par segment, elle n'est jamais dans le cache
+  d'instructions : ~7 cycles par mot long de code, le cout suit le nombre d'octets executes. La
+  tete rangeait 13 variables que la suite relisait. Les 8 traces decoupes ont maintenant leur
+  tete en ligne et leurs variables en registres pendant la preparation (a1 = X, a2 = Y, a3 =
+  y567 / x565, a4 = dra, d5 = larg / haut, d6 / d7 = f4a6 / f4a7), dans l'ordre exact de
+  l'original (memes ecritures de `dc_c56f` / `dc_c571` : `dec_s42` relit parfois celles du
+  segment precedent) ; macros `DC_TETE42`, `DC_TETE5C`, `DC_PIX` (saut de pixels ou compteur),
+  `DC_REGS` (registres des phases), `dc_reg_c` ; `dc_tete*`, `dc_droite`, `dc_registres*`
+  retires. ~800 cycles par segment. **Pire pas 45,7 -> 41,8 ms, moyenne 39,3 -> 37,6 ms**, 0 ecart
+  (8 familles x ~750 cas, echelle68 16 et 8 bits, echelle_test x 3, sale_verif 3 / 51 / 100 /
+  125 / 150 / 200).
 
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit

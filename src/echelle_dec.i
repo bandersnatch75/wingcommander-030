@@ -6,8 +6,9 @@
 ; Entree (agr_segment) : d0 = decalage en y, d1 = decalage en x (signes par la famille), d3 =
 ; f4a6, d4 = f4a7, a6 = segment. Phases en registres : d1 = bl, d2 = bh, d3 = dl, d4 = ch,
 ; d5 = dh, d6 = ah, d7 = cl, a0 = ech_clip, a1 = pixel, a2 = (Xd, Yd), a3 = palette, a5 = X,
-; a6 = couleur. Retour dans la routine non decoupee (routine + 4) quand plus aucun bord n'est
-; a craindre.
+; a6 = couleur ; mots hauts : d5 = -c56f, d6 = -c571, d7 = -c559 / -c558 (d5 a d7 n'y servent
+; qu'en octets ; decompte add.l #$10000, encore > 0 : bmi), d1 a d3 : pixel suivant (DC_PREP).
+; Retour dans la routine non decoupee (routine + 4) quand plus aucun bord n'est a craindre.
 
 	section	text
 
@@ -130,167 +131,357 @@ DC_LIGNE	macro
 .f\@:
 	endm
 
-; registres des phases : (Xd, Yd) = (dc_X, dc_Y) -> a2, X -> a5, clip -> a0, palette, pixel ;
-; compteurs dans les mots hauts de d5 (-c56f), d6 (-c571), d7 (-c559 ou -c558, signe) : d5, d6,
-; d7 n'y sont utilises qu'en octets (dh, ah, cl). Decompte : add.l #$10000 ; encore > 0 : bmi.
-dc_registres_s:
-	lea	ech_vars,a5		; (base des variables : rappel possible apres a5 = X)
-	DC_PREP	ea_Sp,ea_f55f
-	move.b	ea_c559-ech_vars(a5),d0
-	bra.s	dc_registres
-dc_registres_c:
-	lea	ech_vars,a5
-	DC_PREP	ea_Cp,ea_f55e
-	move.b	ea_c558-ech_vars(a5),d0
-dc_registres:
-	ext.w	d0
-	neg.w	d0
-	swap	d7
-	move.w	d0,d7
-	swap	d7
-	swap	d5
-	move.w	dc_c56f-ech_vars(a5),d5
+; Preparation des traces decoupes en registres (executee une fois par segment, hors du cache
+; d'instructions : son cout suit le nombre d'octets de code). Pendant la preparation : a1 = X,
+; a2 = Y, a3 = y567 (segments) ou x565 (colonnes), a4 = dra, d6 = f4a6, d7 = f4a7.
+
+; dra -> dc_dra ; a4 = n, a6 = pixels ; pixels de l'image sautes par l'entree (dra & \1, a3) ou
+; pixel courant -> d2.b = f55x, d1.b = c55x. \2 = ea_f55f / ea_f55e, \3 = ea_Sp / ea_Cp, \4 = 1 :
+; a3 = 0 sans saut, 2 : a3 = 0 rien, \5 = fraction de depart (d7 : f4a7, d6 : f4a6).
+DC_PIX	macro
+	move.w	a4,d0
+	move.w	d0,dc_dra-ech_vars(a5)
+	move.w	(a6),a4			; n
+	addq.l	#6,a6			; pixels
+	and.w	#\1,d0
+	beq.s	.c1\@
+	move.w	a3,d0
+	ifeq	\4-1
+	beq.s	.c1\@
+	endc
+	ifeq	\4-2
+	beq	dc_ret
+	endc
+	move.w	\5,d1
+	moveq	#0,d2
+	move.b	\2-ech_vars(a5),d2
+	move.w	\3-ech_vars(a5),d3
+	bsr	dc_sautpx
+	add.l	d0,a6
+	move.w	a4,d4
+	sub.w	d0,d4
+	ble	dc_ret
+	move.w	d4,a4
+	bra.s	.c2\@
+.c1\@:	move.w	\3-ech_vars(a5),d0
+	move.b	\2-ech_vars(a5),d2
+	add.b	d0,d2
+	scs	d1
+	neg.b	d1
+	lsr.w	#8,d0
+	add.b	d0,d1
+.c2\@:
+	endm
+
+; registres des phases depuis DC_PIX ; \1 = ea_Sp / ea_Cp, \2 = 0
+; segments (cl = xs, ys pas : dh puis ah), 1 colonnes (cl = ys, xs pas : ah puis dh ; mot haut
+; de d6 et adresse par dc_reg_c), \3 = add / sub.
+DC_REGS	macro
+	ext.w	d1
+	neg.w	d1
+	move.w	d1,a3			; -c55x
+	move.w	\1-ech_vars(a5),d0
+	move.w	d0,d3			; mot haut de d3 : fraction << 8 ; dl = f4a6
+	lsl.w	#8,d3
+	swap	d3
+	move.w	d6,d3
+	move.b	d2,d1			; mot haut de d1 : f55x : partie entiere ; bl
+	lsl.w	#8,d1
+	lsr.w	#8,d0
+	move.b	d0,d1
+	swap	d1
+	move.b	ea_bl-ech_vars(a5),d1
+	move.w	a4,d2			; mot haut de d2 : -n ; bh
+	neg.w	d2
+	swap	d2
+	move.b	ea_bh-ech_vars(a5),d2
+	move.w	dc_c56f-ech_vars(a5),d5	; mot haut de d5 : -c56f ; dh = dl
 	neg.w	d5
 	swap	d5
-	swap	d6
-	move.w	dc_c571-ech_vars(a5),d6
+	move.b	d3,d5
+	ifeq	\2
+	move.w	dc_c571-ech_vars(a5),d6	; mot haut de d6 : -c571
 	neg.w	d6
 	swap	d6
-	move.w	dc_Y-ech_vars(a5),d0
+	endc
+	move.w	d7,d6			; ah = ch = f4a7
+	move.b	d6,d4
+	move.w	a3,d7			; mot haut de d7 : -c55x ; cl
+	swap	d7
+	clr.w	d7
+	ifeq	\2
+	move.b	ea_xs-ech_vars(a5),d7
+	move.b	ea_ys-ech_vars(a5),d0
+	else
+	move.b	ea_ys-ech_vars(a5),d7
+	move.b	ea_xs-ech_vars(a5),d0
+	endc
+	beq.s	.i1\@
+.i\@:
+	ifeq	\2
+	\3.b	d1,d5
+	else
+	\3.b	d2,d6
+	endc
+	bcc.s	.ia\@
+	addq.b	#1,d7
+.ia\@:
+	ifeq	\2
+	\3.b	d2,d6
+	else
+	\3.b	d1,d5
+	endc
+	bcc.s	.ib\@
+	subq.b	#1,d0
+	bgt.s	.i\@
+	bra.s	.i1\@
+.ib\@:	tst.b	d0
+	bgt.s	.i\@
+.i1\@:
+	ifeq	\2
+	move.w	a2,d0			; a2 = (X, Y), a5 = X, a1 = pixels, a3 = palette
 	muls	#ECH_LIGNE,d0
 	move.l	ech_cible-ech_vars(a5),a2
 	add.l	d0,a2
-	move.w	dc_X-ech_vars(a5),d0
+	move.l	ech_palette-ech_vars(a5),a3
+	move.w	a1,d0
+	move.l	a6,a1
 	move.w	d0,a5
 	ext.l	d0
 	add.l	d0,a2
 	add.l	d0,a2
-	move.l	ech_palette,a3
-	move.l	dc_px,a1
-	lea	ech_clip,a0
+	endc
+	endm
+
+; colonnes : d0.w = c571, a2 = Y de l'adresse -> mot haut de d6, a2 = (X, Y), a5 = X, a1 =
+; pixels, a3 = palette (a5 = ech_vars a l'entree)
+dc_reg_c:
+	neg.w	d0
+	swap	d6
+	move.w	d0,d6
+	swap	d6
+	move.w	a2,d0
+	muls	#ECH_LIGNE,d0
+	move.l	ech_cible-ech_vars(a5),a2
+	add.l	d0,a2
+	move.l	ech_palette-ech_vars(a5),a3
+	move.w	a1,d0
+	move.l	a6,a1
+	move.w	d0,a5
+	ext.l	d0
+	add.l	d0,a2
+	add.l	d0,a2
 	rts
+
+; tete 5c en registres : \1 = 0 segments (a3 = y567), 1 colonnes (a3 = x565)
+DC_TETE5C	macro
+	lea	ech_clip,a0
+	move.w	ea_x-ech_vars(a5),a1
+	sub.w	d1,a1			; X
+	move.w	ea_y-ech_vars(a5),a2
+	add.w	d0,a2			; Y
+	move.w	a1,dc_X0-ech_vars(a5)
+	move.w	a2,dc_Y0-ech_vars(a5)
+	move.w	d3,d6
+	move.w	d4,d7
+	move.b	d3,ea_f55e-ech_vars(a5)	; f55e = f4a6
+	move.w	ea_Sp-ech_vars(a5),d0
+	add.b	d4,d0
+	move.b	d0,ea_f55f-ech_vars(a5)	; f55f = f4a7 + Sp & $ff
+	sub.l	a3,a3
+	sub.l	a4,a4
+	cmp.w	(a0),a1
+	blt	dc_ret			; X < x0
+	move.w	2(a0),d0
+	sub.w	a2,d0			; y0 - Y > 0 : entree par le haut
+	ble.s	.ok
+	move.w	d7,d1
+	moveq	#0,d2
+	move.b	ea_bh-ech_vars(a5),d2
+	move.w	d6,d3
+	moveq	#0,d4
+	move.b	ea_bl-ech_vars(a5),d4
+	bsr	dc_saut
+	move.w	d1,d7
+	ifeq	\1
+	add.w	d2,a3			; y567
+	endc
+	add.w	d2,a2
+	move.w	d3,d6
+	sub.w	d4,a1
+	ifne	\1
+	add.w	d4,a3			; x565
+	endc
+	addq.w	#2,a4
+.ok:	move.w	a1,d0			; X > x1 : entree par la droite (x par bl, y par bh)
+	sub.w	4(a0),d0
+	ble.s	.d
+	move.w	d6,d1
+	moveq	#0,d2
+	move.b	ea_bl-ech_vars(a5),d2
+	move.w	d7,d3
+	moveq	#0,d4
+	move.b	ea_bh-ech_vars(a5),d4
+	bsr	dc_saut
+	move.w	d1,d6
+	sub.w	d2,a1
+	move.w	d3,d7
+	addq.w	#4,a4
+	add.w	d4,a2
+	ifeq	\1
+	add.w	d4,a3			; y567
+	else
+	add.w	d2,a3			; x565
+	endc
+.d:
+	endm
+
+; tete 42 en registres : \1 = 0 segments (a3 = y567), 1 colonnes (a3 = x565)
+DC_TETE42	macro
+	lea	ech_clip,a0		; tete 42 (en registres)
+	move.w	ea_x-ech_vars(a5),a1
+	sub.w	d1,a1			; X
+	move.w	ea_y-ech_vars(a5),a2
+	sub.w	d0,a2			; Y
+	move.w	a1,dc_X0-ech_vars(a5)
+	move.w	a2,dc_Y0-ech_vars(a5)
+	move.w	d3,d6
+	move.w	d4,d7
+	move.b	d3,ea_f55e-ech_vars(a5)	; f55e = f4a6
+	move.w	ea_Sp-ech_vars(a5),d0
+	add.b	d4,d0
+	move.b	d0,ea_f55f-ech_vars(a5)	; f55f = f4a7 + Sp & $ff
+	sub.l	a3,a3
+	sub.l	a4,a4
+	cmp.w	(a0),a1
+	blt	dc_ret			; X < x0
+	move.w	a1,d0
+	sub.w	4(a0),d0		; X - x1 > 0 : entree par la droite
+	ble.s	.ok
+	move.w	d6,d1
+	moveq	#0,d2
+	move.b	ea_bl-ech_vars(a5),d2
+	move.w	d7,d3
+	moveq	#0,d4
+	move.b	ea_bh-ech_vars(a5),d4
+	bsr	dc_saut
+	move.w	d1,d6
+	sub.w	d2,a1
+	ifne	\1
+	add.w	d2,a3			; x565
+	endc
+	move.w	d3,d7
+	sub.w	d4,a2
+	ifeq	\1
+	add.w	d4,a3			; y567
+	endc
+	addq.w	#4,a4
+.ok:
+	endm
 
 dc_ret:	rts
 
 ; ---------------------------------------------------------------------------------------------
 ; Famille 41 (x et y avancent) : tete 0x4424 ; segments 0x4514, colonnes 0x4877.
 
-; tete commune : X = ea_x + dx, Y = ea_y + dy ; entree par le haut (saut le long de la ligne,
-; y567 (segments) ou x565 (colonnes) += avance). Sortie : Z = 1 si rien a tracer.
-dc_tete41:
-	lea	6(a6),a1
-	move.l	a1,dc_px-ech_vars(a5)
-	move.w	(a6),ea_n-ech_vars(a5)
-	move.w	ea_y-ech_vars(a5),d6
-	add.w	d0,d6
-	move.w	d6,dc_Y-ech_vars(a5)
-	move.w	d6,dc_Y0-ech_vars(a5)
-	move.w	ea_x-ech_vars(a5),d5
-	add.w	d1,d5
-	move.w	d5,dc_X-ech_vars(a5)
-	move.w	d5,dc_X0-ech_vars(a5)
-	move.w	d3,dc_f4a6-ech_vars(a5)
-	move.w	d4,dc_f4a7-ech_vars(a5)
-	move.b	d3,ea_f55e-ech_vars(a5)		; f55e = f4a6
+; --- segments (Seg41D.r4514) ---
+dec_s41:
+	lea	ech_clip,a0		; tete 41 (en registres)
+	move.w	ea_x-ech_vars(a5),a1
+	add.w	d1,a1			; X
+	move.w	ea_y-ech_vars(a5),a2
+	add.w	d0,a2			; Y
+	move.w	a1,dc_X0-ech_vars(a5)
+	move.w	a2,dc_Y0-ech_vars(a5)
+	move.w	d3,d6
+	move.w	d4,d7
+	move.b	d3,ea_f55e-ech_vars(a5)	; f55e = f4a6
 	move.w	ea_Sp-ech_vars(a5),d0
 	add.b	d4,d0
-	move.b	d0,ea_f55f-ech_vars(a5)		; f55f = f4a7 + Sp & $ff
-	clr.w	dc_y567-ech_vars(a5)
-	clr.w	dc_x565-ech_vars(a5)
-	clr.w	dc_dra-ech_vars(a5)
-	lea	ech_clip-ech_vars(a5),a0
-	cmp.w	4(a0),d5
-	bgt.s	.rien			; X > x1
+	move.b	d0,ea_f55f-ech_vars(a5)	; f55f = f4a7 + Sp & $ff
+	sub.l	a3,a3
+	sub.l	a4,a4
+	cmp.w	4(a0),a1
+	bgt	dc_ret			; X > x1
 	move.w	2(a0),d0
-	sub.w	d6,d0			; y0 - Y
+	sub.w	a2,d0			; y0 - Y
 	ble.s	.ok
-	move.w	dc_f4a7-ech_vars(a5),d1		; haut : y (f4a7, bh), puis x (f4a6, bl)
+	move.w	d7,d1			; haut : y (f4a7, bh), puis x (f4a6, bl)
 	moveq	#0,d2
 	move.b	ea_bh-ech_vars(a5),d2
-	move.w	dc_f4a6-ech_vars(a5),d3
+	move.w	d6,d3
 	moveq	#0,d4
 	move.b	ea_bl-ech_vars(a5),d4
 	bsr	dc_saut
-	move.w	d1,dc_f4a7-ech_vars(a5)
-	add.w	d2,dc_y567-ech_vars(a5)
-	add.w	d2,dc_Y-ech_vars(a5)
-	move.w	d3,dc_f4a6-ech_vars(a5)
-	add.w	d4,dc_X-ech_vars(a5)
-	add.w	d4,dc_x565-ech_vars(a5)
-	or.w	#2,dc_dra-ech_vars(a5)
-.ok:	moveq	#1,d0			; Z = 0
-	rts
-.rien:	moveq	#0,d0
-	rts
-
-; --- segments (Seg41D.r4514) ---
-dec_s41:
-	bsr	dc_tete41
-	beq	dc_ret
-	moveq	#0,d7			; larg = xs (+ retenues de dl pendant ys pas) + 1
-	move.b	ea_xs-ech_vars(a5),d7
+	move.w	d1,d7
+	add.w	d2,a3
+	add.w	d2,a2
+	move.w	d3,d6
+	add.w	d4,a1
+	addq.w	#2,a4
+.ok:	moveq	#0,d5			; larg = xs (+ retenues de dl pendant ys pas) + 1
+	move.b	ea_xs-ech_vars(a5),d5
 	move.b	ea_ys-ech_vars(a5),d0
 	beq.s	.l1
 	moveq	#0,d3
-	moveq	#0,d5
+	moveq	#0,d4
 	move.b	ea_bl-ech_vars(a5),d1
 	move.b	ea_bh-ech_vars(a5),d2
 .l:	add.b	d1,d3
 	bcc.s	.l2
-	addq.w	#1,d7
-.l2:	add.b	d2,d5
+	addq.w	#1,d5
+.l2:	add.b	d2,d4
 	bcc.s	.l3
 	subq.b	#1,d0
 	bgt.s	.l
 	bra.s	.l1
 .l3:	tst.b	d0
 	bgt.s	.l
-.l1:	addq.w	#1,d7
-	move.w	d7,dc_larg-ech_vars(a5)
-	move.w	dc_X-ech_vars(a5),d0			; X + larg < x0 : entree par la gauche
-	add.w	d7,d0
+.l1:	addq.w	#1,d5
+	move.w	a1,d0			; X + larg < x0 : entree par la gauche
+	add.w	d5,d0
 	sub.w	(a0),d0
 	bge.s	.g
 	neg.w	d0
-	move.w	dc_f4a6-ech_vars(a5),d1
+	move.w	d6,d1
 	moveq	#0,d2
 	move.b	ea_bl-ech_vars(a5),d2
-	move.w	dc_f4a7-ech_vars(a5),d3
+	move.w	d7,d3
 	moveq	#0,d4
 	move.b	ea_bh-ech_vars(a5),d4
 	bsr	dc_saut
-	move.w	d1,dc_f4a6-ech_vars(a5)
-	add.w	d2,dc_X-ech_vars(a5)
-	move.w	d3,dc_f4a7-ech_vars(a5)
-	add.w	d4,dc_Y-ech_vars(a5)
-	add.w	d4,dc_y567-ech_vars(a5)
-	or.w	#1,dc_dra-ech_vars(a5)
+	move.w	d1,d6
+	add.w	d2,a1
+	move.w	d3,d7
+	add.w	d4,a2
+	add.w	d4,a3
+	addq.w	#1,a4
 .g:	move.w	4(a0),d0		; c56f = x1 + 1 - X
 	addq.w	#1,d0
-	sub.w	dc_X-ech_vars(a5),d0
+	sub.w	a1,d0
 	ble	dc_ret
 	move.w	d0,dc_c56f-ech_vars(a5)
 	moveq	#0,d0			; fin en x : X0 + ((n x Cp + f55e) >> 8) + larg
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Cp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55e-ech_vars(a5),d1
 	add.l	d1,d0
 	lsr.l	#8,d0
 	add.w	dc_X0-ech_vars(a5),d0
-	add.w	dc_larg-ech_vars(a5),d0
+	add.w	d5,d0
 	cmp.w	(a0),d0
 	blt	dc_ret
 	cmp.w	4(a0),d0
 	ble.s	.fx
-	or.w	#4,dc_dra-ech_vars(a5)
+	addq.w	#4,a4
 .fx:	move.w	6(a0),d0		; c571 = y1 + 1 - Y
 	addq.w	#1,d0
-	sub.w	dc_Y-ech_vars(a5),d0
+	sub.w	a2,d0
 	ble	dc_ret
 	move.w	d0,dc_c571-ech_vars(a5)
 	moveq	#0,d0			; fin en y : Y0 + ((n x Sp + f55f) >> 8)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Sp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55f-ech_vars(a5),d1
@@ -301,52 +492,9 @@ dec_s41:
 	blt	dc_ret
 	cmp.w	6(a0),d0
 	ble.s	.fy
-	or.w	#8,dc_dra-ech_vars(a5)
-.fy:	move.w	dc_dra-ech_vars(a5),d0
-	and.w	#3,d0
-	beq.s	.c1
-	tst.w	dc_y567-ech_vars(a5)
-	beq.s	.c1
-	move.w	dc_y567-ech_vars(a5),d0		; pixels de l'image sautes par l'entree
-	move.w	dc_f4a7-ech_vars(a5),d1
-	moveq	#0,d2
-	move.b	ea_f55f-ech_vars(a5),d2
-	move.w	ea_Sp-ech_vars(a5),d3
-	bsr	dc_sautpx
-	add.l	d0,dc_px-ech_vars(a5)
-	sub.w	d0,ea_n-ech_vars(a5)
-	ble	dc_ret
-	move.b	d2,ea_f55f-ech_vars(a5)
-	move.b	d1,ea_c559-ech_vars(a5)
-	bra.s	.c2
-.c1:	move.w	ea_Sp-ech_vars(a5),d0
-	add.b	d0,ea_f55f-ech_vars(a5)
-	scs	d1
-	neg.b	d1
-	lsr.w	#8,d0
-	add.b	d1,d0
-	move.b	d0,ea_c559-ech_vars(a5)
-.c2:	move.w	dc_f4a7-ech_vars(a5),d6		; ah = ch = f4a7, dl = dh = f4a6, cl = xs ; ys pas
-	move.b	d6,d4
-	move.w	dc_f4a6-ech_vars(a5),d3
-	move.b	d3,d5
-	moveq	#0,d7
-	move.b	ea_xs-ech_vars(a5),d7
-	move.b	ea_bl-ech_vars(a5),d1
-	move.b	ea_bh-ech_vars(a5),d2
-	move.b	ea_ys-ech_vars(a5),d0
-	beq.s	.i1
-.i:	add.b	d1,d5
-	bcc.s	.ia
-	addq.b	#1,d7
-.ia:	add.b	d2,d6
-	bcc.s	.ib
-	subq.b	#1,d0
-	bgt.s	.i
-	bra.s	.i1
-.ib:	tst.b	d0
-	bgt.s	.i
-.i1:	bsr	dc_registres_s
+	addq.w	#8,a4
+.fy:	DC_PIX	3,ea_f55f,ea_Sp,1,d7
+	DC_REGS	ea_Sp,0,add
 	move.w	d7,d0			; (cl : bits 8 a 15 de d7 nuls)
 	swap	d5			; c56f -= cl (mot haut de d5 : -c56f)
 	add.w	d0,d5
@@ -465,19 +613,50 @@ dec_s41:
 
 ; --- colonnes (Col41D.r4877) ---
 dec_c41:
-	bsr	dc_tete41
-	beq	dc_ret
-	moveq	#0,d7			; haut = ys (+ emprunts de dh pendant xs pas) + 1
-	move.b	ea_ys-ech_vars(a5),d7
+	lea	ech_clip,a0		; tete 41 (en registres)
+	move.w	ea_x-ech_vars(a5),a1
+	add.w	d1,a1			; X
+	move.w	ea_y-ech_vars(a5),a2
+	add.w	d0,a2			; Y
+	move.w	a1,dc_X0-ech_vars(a5)
+	move.w	a2,dc_Y0-ech_vars(a5)
+	move.w	d3,d6
+	move.w	d4,d7
+	move.b	d3,ea_f55e-ech_vars(a5)	; f55e = f4a6
+	move.w	ea_Sp-ech_vars(a5),d0
+	add.b	d4,d0
+	move.b	d0,ea_f55f-ech_vars(a5)	; f55f = f4a7 + Sp & $ff
+	sub.l	a3,a3
+	sub.l	a4,a4
+	cmp.w	4(a0),a1
+	bgt	dc_ret			; X > x1
+	move.w	2(a0),d0
+	sub.w	a2,d0			; y0 - Y
+	ble.s	.ok
+	move.w	d7,d1			; haut : y (f4a7, bh), puis x (f4a6, bl)
+	moveq	#0,d2
+	move.b	ea_bh-ech_vars(a5),d2
+	move.w	d6,d3
+	moveq	#0,d4
+	move.b	ea_bl-ech_vars(a5),d4
+	bsr	dc_saut
+	move.w	d1,d7
+	add.w	d2,a2
+	move.w	d3,d6
+	add.w	d4,a1
+	add.w	d4,a3
+	addq.w	#2,a4
+.ok:	moveq	#0,d5			; haut = ys (+ emprunts de dh pendant xs pas) + 1
+	move.b	ea_ys-ech_vars(a5),d5
 	move.b	ea_xs-ech_vars(a5),d0
 	beq.s	.h1
 	moveq	#0,d3
-	moveq	#0,d5
+	moveq	#0,d4
 	move.b	ea_bl-ech_vars(a5),d1
 	move.b	ea_bh-ech_vars(a5),d2
-.h:	sub.b	d2,d5
+.h:	sub.b	d2,d4
 	bcc.s	.h2
-	addq.w	#1,d7
+	addq.w	#1,d5
 .h2:	sub.b	d1,d3
 	bcc.s	.h3
 	subq.b	#1,d0
@@ -485,32 +664,31 @@ dec_c41:
 	bra.s	.h1
 .h3:	tst.b	d0
 	bgt.s	.h
-.h1:	addq.w	#1,d7
-	move.w	d7,dc_haut-ech_vars(a5)
-	move.w	dc_X-ech_vars(a5),d0			; X < x0 : entree par la gauche
+.h1:	addq.w	#1,d5
+	move.w	a1,d0			; X < x0 : entree par la gauche
 	sub.w	(a0),d0
 	bge.s	.g
 	neg.w	d0
-	move.w	dc_f4a6-ech_vars(a5),d1
+	move.w	d6,d1
 	moveq	#0,d2
 	move.b	ea_bl-ech_vars(a5),d2
-	move.w	dc_f4a7-ech_vars(a5),d3
+	move.w	d7,d3
 	moveq	#0,d4
 	move.b	ea_bh-ech_vars(a5),d4
 	bsr	dc_saut
-	move.w	d1,dc_f4a6-ech_vars(a5)
-	add.w	d2,dc_X-ech_vars(a5)
-	add.w	d2,dc_x565-ech_vars(a5)
-	move.w	d3,dc_f4a7-ech_vars(a5)
-	add.w	d4,dc_Y-ech_vars(a5)
-	or.w	#1,dc_dra-ech_vars(a5)
+	move.w	d1,d6
+	add.w	d2,a1
+	add.w	d2,a3
+	move.w	d3,d7
+	add.w	d4,a2
+	addq.w	#1,a4
 .g:	move.w	4(a0),d0
 	addq.w	#1,d0
-	sub.w	dc_X-ech_vars(a5),d0
+	sub.w	a1,d0
 	ble	dc_ret
 	move.w	d0,dc_c56f-ech_vars(a5)
 	moveq	#0,d0			; fin en x : X0 + ((n x Cp + f55e) >> 8)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Cp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55e-ech_vars(a5),d1
@@ -521,14 +699,14 @@ dec_c41:
 	blt	dc_ret
 	cmp.w	4(a0),d0
 	ble.s	.fx
-	or.w	#4,dc_dra-ech_vars(a5)
+	addq.w	#4,a4
 .fx:	move.w	6(a0),d0
 	addq.w	#1,d0
-	sub.w	dc_Y-ech_vars(a5),d0
+	sub.w	a2,d0
 	move.w	d0,dc_c571-ech_vars(a5)
 	ble.s	.fy0
 	moveq	#0,d0			; fin en y
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Sp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55f-ech_vars(a5),d1
@@ -539,54 +717,16 @@ dec_c41:
 	blt	dc_ret
 	cmp.w	6(a0),d0
 	blt.s	.fy
-	or.w	#8,dc_dra-ech_vars(a5)
+	addq.w	#8,a4
 	bra.s	.fy
-.fy0:	add.w	dc_haut-ech_vars(a5),d0		; c571 + haut <= 0 : rien
+.fy0:	add.w	d5,d0			; c571 + haut <= 0 : rien
 	ble	dc_ret
-	or.w	#8,dc_dra-ech_vars(a5)
-.fy:	move.w	dc_dra-ech_vars(a5),d0
-	and.w	#3,d0
-	beq.s	.c1
-	move.w	dc_x565-ech_vars(a5),d0		; colonnes sautees par l'entree
-	move.w	dc_f4a6-ech_vars(a5),d1
-	moveq	#0,d2
-	move.b	ea_f55e-ech_vars(a5),d2
-	move.w	ea_Cp-ech_vars(a5),d3
-	bsr	dc_sautpx
-	add.l	d0,dc_px-ech_vars(a5)
-	sub.w	d0,ea_n-ech_vars(a5)
-	ble	dc_ret
-	move.b	d2,ea_f55e-ech_vars(a5)
-	move.b	d1,ea_c558-ech_vars(a5)
-	bra.s	.c2
-.c1:	move.w	ea_Cp-ech_vars(a5),d0
-	add.b	d0,ea_f55e-ech_vars(a5)
-	scs	d1
-	neg.b	d1
-	lsr.w	#8,d0
-	add.b	d1,d0
-	move.b	d0,ea_c558-ech_vars(a5)
-.c2:	move.w	dc_f4a7-ech_vars(a5),d6		; ah = ch = f4a7, dl = dh = f4a6, cl = ys ; xs pas
-	move.b	d6,d4
-	move.w	dc_f4a6-ech_vars(a5),d3
-	move.b	d3,d5
-	moveq	#0,d7
-	move.b	ea_ys-ech_vars(a5),d7
-	move.b	ea_bl-ech_vars(a5),d1
-	move.b	ea_bh-ech_vars(a5),d2
-	move.b	ea_xs-ech_vars(a5),d0
-	beq.s	.i1
-.i:	sub.b	d2,d6
-	bcc.s	.ia
-	addq.b	#1,d7
-.ia:	sub.b	d1,d5
-	bcc.s	.ib
-	subq.b	#1,d0
-	bgt.s	.i
-	bra.s	.i1
-.ib:	tst.b	d0
-	bgt.s	.i
-.i1:	bsr	dc_registres_c
+	addq.w	#8,a4
+.fy:	DC_PIX	3,ea_f55e,ea_Cp,0,d6
+	DC_REGS	ea_Cp,1,sub
+	move.w	a2,dc_Y-ech_vars(a5)
+	move.w	dc_c571-ech_vars(a5),d0
+	bsr	dc_reg_c
 	move.w	dc_Y,d0			; bp = Y
 	cmp.w	6(a0),d0
 	blt	.p_
@@ -596,8 +736,14 @@ dec_c41:
 	add.w	d7,d0
 	ble	dc_ret
 	move.b	d0,d7
-	move.w	6(a0),dc_Y
-	bsr	dc_registres_c
+	move.w	6(a0),d0		; adresse depuis y1
+	muls	#ECH_LIGNE,d0
+	move.l	ech_cible,a2
+	add.l	d0,a2
+	move.w	a5,d0
+	ext.l	d0
+	add.l	d0,a2
+	add.l	d0,a2
 	bra	.p3e
 .p_:	sub.w	d7,d0			; bp = Y - (cl - 1)
 	addq.w	#1,d0
@@ -707,99 +853,51 @@ dec_c41:
 ; Famille 42 (x et y reculent) : tete 0x4c0e (entree par la droite) ; segments 0x4cfa, colonnes
 ; 0x5038.
 
-dc_tete42:
-	lea	6(a6),a1
-	move.l	a1,dc_px-ech_vars(a5)
-	move.w	(a6),ea_n-ech_vars(a5)
-	move.w	ea_y-ech_vars(a5),d6
-	sub.w	d0,d6
-	move.w	d6,dc_Y-ech_vars(a5)
-	move.w	d6,dc_Y0-ech_vars(a5)
-	move.w	ea_x-ech_vars(a5),d5
-	sub.w	d1,d5
-	move.w	d5,dc_X-ech_vars(a5)
-	move.w	d5,dc_X0-ech_vars(a5)
-	move.w	d3,dc_f4a6-ech_vars(a5)
-	move.w	d4,dc_f4a7-ech_vars(a5)
-	move.b	d3,ea_f55e-ech_vars(a5)
-	move.w	ea_Sp-ech_vars(a5),d0
-	add.b	d4,d0
-	move.b	d0,ea_f55f-ech_vars(a5)
-	clr.w	dc_y567-ech_vars(a5)
-	clr.w	dc_x565-ech_vars(a5)
-	clr.w	dc_dra-ech_vars(a5)
-	lea	ech_clip-ech_vars(a5),a0
-	cmp.w	(a0),d5
-	blt.s	.rien			; X < x0
-	move.w	d5,d0
-	sub.w	4(a0),d0		; X - x1 > 0 : entree par la droite
-	ble.s	.ok
-	move.w	dc_f4a6-ech_vars(a5),d1
-	moveq	#0,d2
-	move.b	ea_bl-ech_vars(a5),d2
-	move.w	dc_f4a7-ech_vars(a5),d3
-	moveq	#0,d4
-	move.b	ea_bh-ech_vars(a5),d4
-	bsr	dc_saut
-	move.w	d1,dc_f4a6-ech_vars(a5)
-	sub.w	d2,dc_X-ech_vars(a5)
-	add.w	d2,dc_x565-ech_vars(a5)
-	move.w	d3,dc_f4a7-ech_vars(a5)
-	sub.w	d4,dc_Y-ech_vars(a5)
-	add.w	d4,dc_y567-ech_vars(a5)
-	or.w	#4,dc_dra-ech_vars(a5)
-.ok:	moveq	#1,d0
-	rts
-.rien:	moveq	#0,d0
-	rts
-
 ; --- segments (Seg42D) ---
 dec_s42:
-	bsr	dc_tete42
-	beq	dc_ret
-	moveq	#0,d7			; larg = xs (+ emprunts de dl pendant ys pas) + 1
-	move.b	ea_xs-ech_vars(a5),d7
+	DC_TETE42	0
+	moveq	#0,d5			; larg = xs (+ emprunts de dl pendant ys pas) + 1
+	move.b	ea_xs-ech_vars(a5),d5
 	move.b	ea_ys-ech_vars(a5),d0
 	beq.s	.l1
 	moveq	#0,d3
-	moveq	#0,d5
+	moveq	#0,d4
 	move.b	ea_bl-ech_vars(a5),d1
 	move.b	ea_bh-ech_vars(a5),d2
 .l:	sub.b	d1,d3
 	bcc.s	.l2
-	addq.w	#1,d7
-.l2:	sub.b	d2,d5
+	addq.w	#1,d5
+.l2:	sub.b	d2,d4
 	bcc.s	.l3
 	subq.b	#1,d0
 	bgt.s	.l
 	bra.s	.l1
 .l3:	tst.b	d0
 	bgt.s	.l
-.l1:	addq.w	#1,d7
-	move.w	d7,dc_larg-ech_vars(a5)
-	move.w	dc_Y-ech_vars(a5),d0			; Y > y1 : entree par le bas
+.l1:	addq.w	#1,d5
+	move.w	a2,d0			; Y > y1 : entree par le bas
 	sub.w	6(a0),d0
 	ble.s	.b
-	move.w	dc_f4a7-ech_vars(a5),d1
+	move.w	d7,d1
 	moveq	#0,d2
 	move.b	ea_bh-ech_vars(a5),d2
-	move.w	dc_f4a6-ech_vars(a5),d3
+	move.w	d6,d3
 	moveq	#0,d4
 	move.b	ea_bl-ech_vars(a5),d4
 	bsr	dc_saut
-	move.w	d1,dc_f4a7-ech_vars(a5)
-	add.w	d2,dc_y567-ech_vars(a5)
-	sub.w	d2,dc_Y-ech_vars(a5)
-	move.w	d3,dc_f4a6-ech_vars(a5)
-	sub.w	d4,dc_X-ech_vars(a5)
-	or.w	#8,dc_dra-ech_vars(a5)
-.b:	move.w	dc_X-ech_vars(a5),d0			; a = X + 1 - x0
+	move.w	d1,d7
+	add.w	d2,a3
+	sub.w	d2,a2
+	move.w	d3,d6
+	sub.w	d4,a1
+	addq.w	#8,a4
+.b:	move.w	a1,d0			; a = X + 1 - x0
 	addq.w	#1,d0
 	sub.w	(a0),d0
 	ble.s	.a0
 	move.w	d0,dc_c56f-ech_vars(a5)
 	moveq	#0,d0			; fin en x : X0 - ((n x Cp + f55e) >> 8)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Cp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55e-ech_vars(a5),d1
@@ -811,18 +909,18 @@ dec_s42:
 	bgt	dc_ret
 	cmp.w	(a0),d0
 	bge.s	.fx
-	or.w	#1,dc_dra-ech_vars(a5)
+	addq.w	#1,a4
 	bra.s	.fx
-.a0:	add.w	dc_larg-ech_vars(a5),d0		; a + larg <= 0 : rien
+.a0:	add.w	d5,d0			; a + larg <= 0 : rien
 	ble	dc_ret
-	or.w	#1,dc_dra-ech_vars(a5)
-.fx:	move.w	dc_Y-ech_vars(a5),d0			; c571 = Y + 1 - y0
+	addq.w	#1,a4
+.fx:	move.w	a2,d0			; c571 = Y + 1 - y0
 	addq.w	#1,d0
 	sub.w	2(a0),d0
 	ble	dc_ret
 	move.w	d0,dc_c571-ech_vars(a5)
 	moveq	#0,d0			; fin en y : Y0 - ((n x Sp + f55f) >> 8)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Sp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55f-ech_vars(a5),d1
@@ -834,52 +932,10 @@ dec_s42:
 	bgt	dc_ret
 	cmp.w	2(a0),d0
 	bge.s	.fy
-	or.w	#2,dc_dra-ech_vars(a5)
-.fy:	move.w	dc_dra-ech_vars(a5),d0
-	and.w	#$c,d0
-	beq.s	.c1
-	tst.w	dc_y567-ech_vars(a5)
-	beq.s	.c1
-	move.w	dc_y567-ech_vars(a5),d0
-	move.w	dc_f4a7-ech_vars(a5),d1
-	moveq	#0,d2
-	move.b	ea_f55f-ech_vars(a5),d2
-	move.w	ea_Sp-ech_vars(a5),d3
-	bsr	dc_sautpx
-	add.l	d0,dc_px-ech_vars(a5)
-	sub.w	d0,ea_n-ech_vars(a5)
-	ble	dc_ret
-	move.b	d2,ea_f55f-ech_vars(a5)
-	move.b	d1,ea_c559-ech_vars(a5)
-	bra.s	.c2
-.c1:	move.w	ea_Sp-ech_vars(a5),d0
-	add.b	d0,ea_f55f-ech_vars(a5)
-	scs	d1
-	neg.b	d1
-	lsr.w	#8,d0
-	add.b	d1,d0
-	move.b	d0,ea_c559-ech_vars(a5)
-.c2:	move.w	dc_f4a7-ech_vars(a5),d6		; ah = ch = f4a7, dl = dh = f4a6, cl = xs ; ys pas (-)
-	move.b	d6,d4
-	move.w	dc_f4a6-ech_vars(a5),d3
-	move.b	d3,d5
-	moveq	#0,d7
-	move.b	ea_xs-ech_vars(a5),d7
-	move.b	ea_bl-ech_vars(a5),d1
-	move.b	ea_bh-ech_vars(a5),d2
-	move.b	ea_ys-ech_vars(a5),d0
-	beq.s	.i1
-.i:	sub.b	d1,d5
-	bcc.s	.ia
-	addq.b	#1,d7
-.ia:	sub.b	d2,d6
-	bcc.s	.ib
-	subq.b	#1,d0
-	bgt.s	.i
-	bra.s	.i1
-.ib:	tst.b	d0
-	bgt.s	.i
-.i1:	bsr	dc_registres_s
+	addq.w	#2,a4
+.fy:	move.w	a1,dc_X-ech_vars(a5)	; (lu par les phases)
+	DC_PIX	$c,ea_f55f,ea_Sp,1,d7
+	DC_REGS	ea_Sp,0,sub
 	move.w	dc_dra,d0
 	and.w	#1,d0
 	beq	.p1e
@@ -998,19 +1054,18 @@ dec_s42:
 
 ; --- colonnes (Col42D) ---
 dec_c42:
-	bsr	dc_tete42
-	beq	dc_ret
-	moveq	#0,d7			; haut = ys (+ retenues de dh pendant xs pas) + 1
-	move.b	ea_ys-ech_vars(a5),d7
+	DC_TETE42	1
+	moveq	#0,d5			; haut = ys (+ retenues de dh pendant xs pas) + 1
+	move.b	ea_ys-ech_vars(a5),d5
 	move.b	ea_xs-ech_vars(a5),d0
 	beq.s	.h1
 	moveq	#0,d3
-	moveq	#0,d5
+	moveq	#0,d4
 	move.b	ea_bl-ech_vars(a5),d1
 	move.b	ea_bh-ech_vars(a5),d2
-.h:	add.b	d2,d5
+.h:	add.b	d2,d4
 	bcc.s	.h2
-	addq.w	#1,d7
+	addq.w	#1,d5
 .h2:	add.b	d1,d3
 	bcc.s	.h3
 	subq.b	#1,d0
@@ -1018,33 +1073,32 @@ dec_c42:
 	bra.s	.h1
 .h3:	tst.b	d0
 	bgt.s	.h
-.h1:	addq.w	#1,d7
-	move.w	d7,dc_haut-ech_vars(a5)
-	move.w	dc_Y-ech_vars(a5),d0			; colonne entierement sous le bas : Y - y1 - haut > 0
+.h1:	addq.w	#1,d5
+	move.w	a2,d0			; colonne entierement sous le bas : Y - y1 - haut > 0
 	sub.w	6(a0),d0
 	ble.s	.b
-	sub.w	d7,d0
+	sub.w	d5,d0
 	ble.s	.b
-	move.w	dc_f4a7-ech_vars(a5),d1
+	move.w	d7,d1
 	moveq	#0,d2
 	move.b	ea_bh-ech_vars(a5),d2
-	move.w	dc_f4a6-ech_vars(a5),d3
+	move.w	d6,d3
 	moveq	#0,d4
 	move.b	ea_bl-ech_vars(a5),d4
 	bsr	dc_saut
-	move.w	d1,dc_f4a7-ech_vars(a5)
-	sub.w	d2,dc_Y-ech_vars(a5)
-	move.w	d3,dc_f4a6-ech_vars(a5)
-	sub.w	d4,dc_X-ech_vars(a5)
-	add.w	d4,dc_x565-ech_vars(a5)
-	or.w	#8,dc_dra-ech_vars(a5)
-.b:	move.w	dc_X-ech_vars(a5),d0			; c56f = X + 1 - x0
+	move.w	d1,d7
+	sub.w	d2,a2
+	move.w	d3,d6
+	sub.w	d4,a1
+	add.w	d4,a3
+	addq.w	#8,a4
+.b:	move.w	a1,d0			; c56f = X + 1 - x0
 	addq.w	#1,d0
 	sub.w	(a0),d0
 	ble	dc_ret
 	move.w	d0,dc_c56f-ech_vars(a5)
 	moveq	#0,d0			; fin en x : X0 - ((n x Cp + f55e) >> 8)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Cp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55e-ech_vars(a5),d1
@@ -1056,87 +1110,45 @@ dec_c42:
 	bgt	dc_ret
 	cmp.w	(a0),d0
 	bge.s	.fx
-	or.w	#1,dc_dra-ech_vars(a5)
-.fx:	move.w	dc_Y-ech_vars(a5),d0			; c571 = Y + 1 - y0
+	addq.w	#1,a4
+.fx:	move.w	a2,d0			; c571 = Y + 1 - y0
 	addq.w	#1,d0
 	sub.w	2(a0),d0
 	ble	dc_ret
 	move.w	d0,dc_c571-ech_vars(a5)
 	moveq	#0,d0			; fin en y : Y0 - (((n x Sp + f55f) >> 8) + haut)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Sp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55f-ech_vars(a5),d1
 	add.l	d1,d0
 	lsr.l	#8,d0
-	add.w	dc_haut-ech_vars(a5),d0
+	add.w	d5,d0
 	neg.w	d0
 	add.w	dc_Y0-ech_vars(a5),d0
 	cmp.w	6(a0),d0
 	bgt	dc_ret
 	cmp.w	2(a0),d0
 	bge.s	.fy
-	or.w	#2,dc_dra-ech_vars(a5)
-.fy:	move.w	dc_dra-ech_vars(a5),d0
-	and.w	#$c,d0
-	beq.s	.c1
-	move.w	dc_x565-ech_vars(a5),d0
-	move.w	dc_f4a6-ech_vars(a5),d1
-	moveq	#0,d2
-	move.b	ea_f55e-ech_vars(a5),d2
-	move.w	ea_Cp-ech_vars(a5),d3
-	bsr	dc_sautpx
-	add.l	d0,dc_px-ech_vars(a5)
-	sub.w	d0,ea_n-ech_vars(a5)
-	ble	dc_ret
-	move.b	d2,ea_f55e-ech_vars(a5)
-	move.b	d1,ea_c558-ech_vars(a5)
-	bra.s	.c2
-.c1:	move.w	ea_Cp-ech_vars(a5),d0
-	add.b	d0,ea_f55e-ech_vars(a5)
-	scs	d1
-	neg.b	d1
-	lsr.w	#8,d0
-	add.b	d1,d0
-	move.b	d0,ea_c558-ech_vars(a5)
-.c2:	move.w	dc_f4a7-ech_vars(a5),d6		; ah = ch = f4a7, dl = dh = f4a6, cl = ys ; xs pas
-	move.b	d6,d4
-	move.w	dc_f4a6-ech_vars(a5),d3
-	move.b	d3,d5
-	moveq	#0,d7
-	move.b	ea_ys-ech_vars(a5),d7
-	move.b	ea_bl-ech_vars(a5),d1
-	move.b	ea_bh-ech_vars(a5),d2
-	move.b	ea_xs-ech_vars(a5),d0
-	beq.s	.i1
-.i:	add.b	d2,d6
-	bcc.s	.ia
-	addq.b	#1,d7
-.ia:	add.b	d1,d5
-	bcc.s	.ib
-	subq.b	#1,d0
-	bgt.s	.i
-	bra.s	.i1
-.ib:	tst.b	d0
-	bgt.s	.i
-.i1:	move.w	dc_Y-ech_vars(a5),dc_bp-ech_vars(a5)		; (Ycur)
-	move.w	dc_dra-ech_vars(a5),d0
-	and.w	#2,d0
+	addq.w	#2,a4
+.fy:	DC_PIX	$c,ea_f55e,ea_Cp,0,d6
+	DC_REGS	ea_Cp,1,add
+	move.w	a2,dc_bp-ech_vars(a5)	; (Ycur)
+	move.w	dc_c571-ech_vars(a5),d0
+	btst	#1,dc_dra+1-ech_vars(a5)
 	beq.s	.n2
-	moveq	#0,d0			; bord haut : c571 -= cl + 1
-	move.b	d7,d0
-	addq.w	#1,d0
-	sub.w	d0,dc_c571-ech_vars(a5)
+	sub.w	d7,d0			; bord haut : c571 -= cl + 1
+	subq.w	#1,d0
+	move.w	d0,dc_c571-ech_vars(a5)
 	bge.s	.n2
-	bsr	dc_registres_c
+	bsr	dc_reg_c
 	bra	.p3e
-.n2:	move.w	dc_Y,d0
-	cmp.w	6(a0),d0
+.n2:	cmp.w	6(a0),a2
 	bgt.s	.n3
-	bsr	dc_registres_c
+	bsr	dc_reg_c
 	bra	.p2e
-.n3:	move.w	6(a0),dc_Y		; Yd = y1
-	bsr	dc_registres_c
+.n3:	move.w	6(a0),a2		; Yd = y1
+	bsr	dc_reg_c
 	; phase 1 : colonnes coupees par le bas
 	tst.l	d7
 	bmi	.p1px
@@ -1260,88 +1272,16 @@ dec_c42:
 ; Famille 5c (x recule, y avance) : tete 0x61f0 (entree par le haut) ; segments 0x62e1,
 ; colonnes 0x65d2.
 
-dc_tete5c:
-	lea	6(a6),a1
-	move.l	a1,dc_px-ech_vars(a5)
-	move.w	(a6),ea_n-ech_vars(a5)
-	move.w	ea_y-ech_vars(a5),d6
-	add.w	d0,d6
-	move.w	d6,dc_Y-ech_vars(a5)
-	move.w	d6,dc_Y0-ech_vars(a5)
-	move.w	ea_x-ech_vars(a5),d5
-	sub.w	d1,d5
-	move.w	d5,dc_X-ech_vars(a5)
-	move.w	d5,dc_X0-ech_vars(a5)
-	move.w	d3,dc_f4a6-ech_vars(a5)
-	move.w	d4,dc_f4a7-ech_vars(a5)
-	move.b	d3,ea_f55e-ech_vars(a5)
-	move.w	ea_Sp-ech_vars(a5),d0
-	add.b	d4,d0
-	move.b	d0,ea_f55f-ech_vars(a5)
-	clr.w	dc_y567-ech_vars(a5)
-	clr.w	dc_x565-ech_vars(a5)
-	clr.w	dc_dra-ech_vars(a5)
-	lea	ech_clip-ech_vars(a5),a0
-	cmp.w	(a0),d5
-	blt.s	.rien			; X < x0
-	move.w	2(a0),d0
-	sub.w	d6,d0			; y0 - Y > 0 : entree par le haut
-	ble.s	.ok
-	move.w	dc_f4a7-ech_vars(a5),d1
-	moveq	#0,d2
-	move.b	ea_bh-ech_vars(a5),d2
-	move.w	dc_f4a6-ech_vars(a5),d3
-	moveq	#0,d4
-	move.b	ea_bl-ech_vars(a5),d4
-	bsr	dc_saut
-	move.w	d1,dc_f4a7-ech_vars(a5)
-	add.w	d2,dc_y567-ech_vars(a5)
-	add.w	d2,dc_Y-ech_vars(a5)
-	move.w	d3,dc_f4a6-ech_vars(a5)
-	sub.w	d4,dc_X-ech_vars(a5)
-	add.w	d4,dc_x565-ech_vars(a5)
-	or.w	#2,dc_dra-ech_vars(a5)
-.ok:	moveq	#1,d0
-	rts
-.rien:	moveq	#0,d0
-	rts
-
-; X > x1 : entree par la droite (saut le long de la ligne : x par bl, y par bh). Z = 1 si non.
-dc_droite:
-	move.w	dc_X,d0
-	sub.w	4(a0),d0
-	ble.s	.non
-	move.w	dc_f4a6,d1
-	moveq	#0,d2
-	move.b	ea_bl,d2
-	move.w	dc_f4a7,d3
-	moveq	#0,d4
-	move.b	ea_bh,d4
-	bsr	dc_saut
-	move.w	d1,dc_f4a6
-	sub.w	d2,dc_X
-	move.w	d3,dc_f4a7
-	or.w	#4,dc_dra
-	moveq	#1,d0			; (d2 = avance en x, d4 = en y)
-	rts
-.non:	moveq	#0,d0
-	rts
-
 ; --- segments (Seg5cD) ---
 dec_s5c:
-	bsr	dc_tete5c
-	beq	dc_ret
-	bsr	dc_droite
-	beq.s	.d
-	add.w	d4,dc_Y-ech_vars(a5)
-	add.w	d4,dc_y567-ech_vars(a5)
-.d:	move.w	dc_X-ech_vars(a5),d0			; c56f = X + 1 - x0
+	DC_TETE5C	0
+	move.w	a1,d0			; c56f = X + 1 - x0
 	addq.w	#1,d0
 	sub.w	(a0),d0
 	ble	dc_ret
 	move.w	d0,dc_c56f-ech_vars(a5)
 	moveq	#0,d0			; fin en x : X0 - ((n x Cp + f55e) >> 8)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Cp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55e-ech_vars(a5),d1
@@ -1353,14 +1293,14 @@ dec_s5c:
 	bgt	dc_ret
 	cmp.w	(a0),d0
 	bge.s	.fx
-	or.w	#1,dc_dra-ech_vars(a5)
+	addq.w	#1,a4
 .fx:	move.w	6(a0),d0		; c571 = y1 + 1 - Y
 	addq.w	#1,d0
-	sub.w	dc_Y-ech_vars(a5),d0
+	sub.w	a2,d0
 	ble	dc_ret
 	move.w	d0,dc_c571-ech_vars(a5)
 	moveq	#0,d0			; fin en y : Y0 + ((n x Sp + f55f) >> 8)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Sp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55f-ech_vars(a5),d1
@@ -1371,52 +1311,9 @@ dec_s5c:
 	blt	dc_ret
 	cmp.w	6(a0),d0
 	ble.s	.fy
-	or.w	#8,dc_dra-ech_vars(a5)
-.fy:	move.w	dc_dra-ech_vars(a5),d0
-	and.w	#6,d0
-	beq.s	.c1
-	tst.w	dc_y567-ech_vars(a5)
-	beq	dc_ret
-	move.w	dc_y567-ech_vars(a5),d0
-	move.w	dc_f4a7-ech_vars(a5),d1
-	moveq	#0,d2
-	move.b	ea_f55f-ech_vars(a5),d2
-	move.w	ea_Sp-ech_vars(a5),d3
-	bsr	dc_sautpx
-	add.l	d0,dc_px-ech_vars(a5)
-	sub.w	d0,ea_n-ech_vars(a5)
-	ble	dc_ret
-	move.b	d2,ea_f55f-ech_vars(a5)
-	move.b	d1,ea_c559-ech_vars(a5)
-	bra.s	.c2
-.c1:	move.w	ea_Sp-ech_vars(a5),d0
-	add.b	d0,ea_f55f-ech_vars(a5)
-	scs	d1
-	neg.b	d1
-	lsr.w	#8,d0
-	add.b	d1,d0
-	move.b	d0,ea_c559-ech_vars(a5)
-.c2:	move.w	dc_f4a7-ech_vars(a5),d6		; ah = ch = f4a7, dl = dh = f4a6, cl = xs ; ys pas (-)
-	move.b	d6,d4
-	move.w	dc_f4a6-ech_vars(a5),d3
-	move.b	d3,d5
-	moveq	#0,d7
-	move.b	ea_xs-ech_vars(a5),d7
-	move.b	ea_bl-ech_vars(a5),d1
-	move.b	ea_bh-ech_vars(a5),d2
-	move.b	ea_ys-ech_vars(a5),d0
-	beq.s	.i1
-.i:	sub.b	d1,d5
-	bcc.s	.ia
-	addq.b	#1,d7
-.ia:	sub.b	d2,d6
-	bcc.s	.ib
-	subq.b	#1,d0
-	bgt.s	.i
-	bra.s	.i1
-.ib:	tst.b	d0
-	bgt.s	.i
-.i1:	bsr	dc_registres_s
+	addq.w	#8,a4
+.fy:	DC_PIX	6,ea_f55f,ea_Sp,2,d7
+	DC_REGS	ea_Sp,0,sub
 	; phase 1 : segments coupes par le bord droit
 	tst.l	d7
 	bmi	.p1px
@@ -1511,19 +1408,18 @@ dec_s5c:
 
 ; --- colonnes (Col5cD) ---
 dec_c5c:
-	bsr	dc_tete5c
-	beq	dc_ret
-	moveq	#0,d7			; haut = ys (+ emprunts de dh pendant xs pas) + 1
-	move.b	ea_ys-ech_vars(a5),d7
+	DC_TETE5C	1
+	moveq	#0,d5			; haut = ys (+ emprunts de dh pendant xs pas) + 1
+	move.b	ea_ys-ech_vars(a5),d5
 	move.b	ea_xs-ech_vars(a5),d0
 	beq.s	.h1
 	moveq	#0,d3
-	moveq	#0,d5
+	moveq	#0,d4
 	move.b	ea_bl-ech_vars(a5),d1
 	move.b	ea_bh-ech_vars(a5),d2
-.h:	sub.b	d2,d5
+.h:	sub.b	d2,d4
 	bcc.s	.h2
-	addq.w	#1,d7
+	addq.w	#1,d5
 .h2:	sub.b	d1,d3
 	bcc.s	.h3
 	subq.b	#1,d0
@@ -1531,19 +1427,14 @@ dec_c5c:
 	bra.s	.h1
 .h3:	tst.b	d0
 	bgt.s	.h
-.h1:	addq.w	#1,d7
-	move.w	d7,dc_haut-ech_vars(a5)
-	bsr	dc_droite
-	beq.s	.d
-	add.w	d2,dc_x565-ech_vars(a5)
-	add.w	d4,dc_Y-ech_vars(a5)
-.d:	move.w	dc_X-ech_vars(a5),d0			; c56f = X + 1 - x0
+.h1:
+	move.w	a1,d0			; c56f = X + 1 - x0
 	addq.w	#1,d0
 	sub.w	(a0),d0
 	ble	dc_ret
 	move.w	d0,dc_c56f-ech_vars(a5)
 	moveq	#0,d0			; fin en x : X0 - ((n x Cp + f55e) >> 8)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Cp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55e-ech_vars(a5),d1
@@ -1555,14 +1446,14 @@ dec_c5c:
 	bgt	dc_ret
 	cmp.w	(a0),d0
 	bge.s	.fx
-	or.w	#1,dc_dra-ech_vars(a5)
+	addq.w	#1,a4
 .fx:	move.w	6(a0),d0		; c571 = y1 + 1 - Y
 	addq.w	#1,d0
-	sub.w	dc_Y-ech_vars(a5),d0
+	sub.w	a2,d0
 	move.w	d0,dc_c571-ech_vars(a5)
 	ble.s	.fy0
 	moveq	#0,d0			; fin en y : Y0 + ((n x Sp + f55f) >> 8)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Sp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55f-ech_vars(a5),d1
@@ -1573,54 +1464,16 @@ dec_c5c:
 	blt	dc_ret
 	cmp.w	6(a0),d0
 	blt.s	.fy
-	or.w	#8,dc_dra-ech_vars(a5)
+	addq.w	#8,a4
 	bra.s	.fy
-.fy0:	add.w	dc_haut-ech_vars(a5),d0
+.fy0:	add.w	d5,d0
 	ble	dc_ret
-	or.w	#8,dc_dra-ech_vars(a5)
-.fy:	move.w	dc_dra-ech_vars(a5),d0
-	and.w	#6,d0
-	beq.s	.c1
-	move.w	dc_x565-ech_vars(a5),d0
-	move.w	dc_f4a6-ech_vars(a5),d1
-	moveq	#0,d2
-	move.b	ea_f55e-ech_vars(a5),d2
-	move.w	ea_Cp-ech_vars(a5),d3
-	bsr	dc_sautpx
-	add.l	d0,dc_px-ech_vars(a5)
-	sub.w	d0,ea_n-ech_vars(a5)
-	ble	dc_ret
-	move.b	d2,ea_f55e-ech_vars(a5)
-	move.b	d1,ea_c558-ech_vars(a5)
-	bra.s	.c2
-.c1:	move.w	ea_Cp-ech_vars(a5),d0
-	add.b	d0,ea_f55e-ech_vars(a5)
-	scs	d1
-	neg.b	d1
-	lsr.w	#8,d0
-	add.b	d1,d0
-	move.b	d0,ea_c558-ech_vars(a5)
-.c2:	move.w	dc_f4a7-ech_vars(a5),d6		; ah = ch = f4a7, dl = dh = f4a6, cl = ys ; xs pas (-)
-	move.b	d6,d4
-	move.w	dc_f4a6-ech_vars(a5),d3
-	move.b	d3,d5
-	moveq	#0,d7
-	move.b	ea_ys-ech_vars(a5),d7
-	move.b	ea_bl-ech_vars(a5),d1
-	move.b	ea_bh-ech_vars(a5),d2
-	move.b	ea_xs-ech_vars(a5),d0
-	beq.s	.i1
-.i:	sub.b	d2,d6
-	bcc.s	.ia
-	addq.b	#1,d7
-.ia:	sub.b	d1,d5
-	bcc.s	.ib
-	subq.b	#1,d0
-	bgt.s	.i
-	bra.s	.i1
-.ib:	tst.b	d0
-	bgt.s	.i
-.i1:	bsr	dc_registres_c
+	addq.w	#8,a4
+.fy:	DC_PIX	6,ea_f55e,ea_Cp,0,d6
+	DC_REGS	ea_Cp,1,sub
+	move.w	a2,dc_Y-ech_vars(a5)
+	move.w	dc_c571-ech_vars(a5),d0
+	bsr	dc_reg_c
 	move.w	dc_Y,d0
 	cmp.w	6(a0),d0
 	blt	.p_
@@ -1630,8 +1483,14 @@ dec_c5c:
 	add.w	d7,d0
 	ble	dc_ret
 	move.b	d0,d7
-	move.w	6(a0),dc_Y
-	bsr	dc_registres_c
+	move.w	6(a0),d0		; adresse depuis y1
+	muls	#ECH_LIGNE,d0
+	move.l	ech_cible,a2
+	add.l	d0,a2
+	move.w	a5,d0
+	ext.l	d0
+	add.l	d0,a2
+	add.l	d0,a2
 	bra	.p3e
 .p_:	sub.w	d7,d0			; bp = Y - (cl - 1)
 	addq.w	#1,d0
@@ -1744,100 +1603,89 @@ dec_c5c:
 ; Famille 5e (x avance, y recule) : tete 0x696c (sans decoupe) ; segments 0x69e2 (phases des
 ; segments 41, y recule), colonnes 0x6db7 (phases des colonnes 42, x avance).
 
-dc_tete5e:
-	lea	6(a6),a1
-	move.l	a1,dc_px-ech_vars(a5)
-	move.w	(a6),ea_n-ech_vars(a5)
-	move.w	ea_y-ech_vars(a5),d6
-	sub.w	d0,d6
-	move.w	d6,dc_Y-ech_vars(a5)
-	move.w	d6,dc_Y0-ech_vars(a5)
-	move.w	ea_x-ech_vars(a5),d5
-	add.w	d1,d5
-	move.w	d5,dc_X-ech_vars(a5)
-	move.w	d5,dc_X0-ech_vars(a5)
-	move.w	d3,dc_f4a6-ech_vars(a5)
-	move.w	d4,dc_f4a7-ech_vars(a5)
-	move.b	d3,ea_f55e-ech_vars(a5)
-	move.w	ea_Sp-ech_vars(a5),d0
-	add.b	d4,d0
-	move.b	d0,ea_f55f-ech_vars(a5)
-	clr.w	dc_y567-ech_vars(a5)
-	clr.w	dc_x565-ech_vars(a5)
-	clr.w	dc_dra-ech_vars(a5)
-	lea	ech_clip,a0
-	rts
-
 ; --- segments (Seg5eD) ---
 dec_s5e:
-	bsr	dc_tete5e
-	moveq	#0,d7			; larg = xs (+ retenues de dl pendant ys pas) + 1
-	move.b	ea_xs-ech_vars(a5),d7
+	lea	ech_clip,a0		; tete 5e (en registres)
+	move.w	ea_x-ech_vars(a5),a1
+	add.w	d1,a1			; X
+	move.w	ea_y-ech_vars(a5),a2
+	sub.w	d0,a2			; Y
+	move.w	a1,dc_X0-ech_vars(a5)
+	move.w	a2,dc_Y0-ech_vars(a5)
+	move.w	d3,d6
+	move.w	d4,d7
+	move.b	d3,ea_f55e-ech_vars(a5)	; f55e = f4a6
+	move.w	ea_Sp-ech_vars(a5),d0
+	add.b	d4,d0
+	move.b	d0,ea_f55f-ech_vars(a5)	; f55f = f4a7 + Sp & $ff
+	sub.l	a3,a3
+	sub.l	a4,a4
+	moveq	#0,d5			; larg = xs (+ retenues de dl pendant ys pas) + 1
+	move.b	ea_xs-ech_vars(a5),d5
 	move.b	ea_ys-ech_vars(a5),d0
 	beq.s	.l1
 	moveq	#0,d3
-	moveq	#0,d5
+	moveq	#0,d4
 	move.b	ea_bl-ech_vars(a5),d1
 	move.b	ea_bh-ech_vars(a5),d2
 .l:	add.b	d1,d3
 	bcc.s	.l2
-	addq.w	#1,d7
-.l2:	add.b	d2,d5
+	addq.w	#1,d5
+.l2:	add.b	d2,d4
 	bcc.s	.l3
 	subq.b	#1,d0
 	bgt.s	.l
 	bra.s	.l1
 .l3:	tst.b	d0
 	bgt.s	.l
-.l1:	addq.w	#1,d7
-	move.w	dc_X-ech_vars(a5),d0			; X + larg < x0 : entree par la gauche
-	add.w	d7,d0
+.l1:	addq.w	#1,d5
+	move.w	a1,d0			; X + larg < x0 : entree par la gauche
+	add.w	d5,d0
 	sub.w	(a0),d0
 	bge.s	.g
 	neg.w	d0
-	move.w	dc_f4a6-ech_vars(a5),d1
+	move.w	d6,d1
 	moveq	#0,d2
 	move.b	ea_bl-ech_vars(a5),d2
-	move.w	dc_f4a7-ech_vars(a5),d3
+	move.w	d7,d3
 	moveq	#0,d4
 	move.b	ea_bh-ech_vars(a5),d4
 	bsr	dc_saut
-	move.w	d1,dc_f4a6-ech_vars(a5)
-	add.w	d2,dc_X-ech_vars(a5)
-	move.w	d3,dc_f4a7-ech_vars(a5)
-	sub.w	d4,dc_Y-ech_vars(a5)
-	add.w	d4,dc_y567-ech_vars(a5)
-	or.w	#1,dc_dra-ech_vars(a5)
-.g:	move.w	dc_Y-ech_vars(a5),d0			; Y > y1 : entree par le bas
+	move.w	d1,d6
+	add.w	d2,a1
+	move.w	d3,d7
+	sub.w	d4,a2
+	add.w	d4,a3
+	addq.w	#1,a4
+.g:	move.w	a2,d0			; Y > y1 : entree par le bas
 	sub.w	6(a0),d0
 	ble.s	.b
-	move.w	dc_f4a7-ech_vars(a5),d1
+	move.w	d7,d1
 	moveq	#0,d2
 	move.b	ea_bh-ech_vars(a5),d2
-	move.w	dc_f4a6-ech_vars(a5),d3
+	move.w	d6,d3
 	moveq	#0,d4
 	move.b	ea_bl-ech_vars(a5),d4
 	bsr	dc_saut
-	move.w	d1,dc_f4a7-ech_vars(a5)
-	add.w	d2,dc_y567-ech_vars(a5)
-	sub.w	d2,dc_Y-ech_vars(a5)
-	move.w	d3,dc_f4a6-ech_vars(a5)
-	add.w	d4,dc_X-ech_vars(a5)
-	or.w	#8,dc_dra-ech_vars(a5)
+	move.w	d1,d7
+	add.w	d2,a3
+	sub.w	d2,a2
+	move.w	d3,d6
+	add.w	d4,a1
+	addq.w	#8,a4
 .b:	move.w	4(a0),d0		; c56f = x1 + 1 - X
 	addq.w	#1,d0
-	sub.w	dc_X-ech_vars(a5),d0
+	sub.w	a1,d0
 	ble	dc_ret
 	move.w	d0,dc_c56f-ech_vars(a5)
 	moveq	#0,d0			; fin en x : X0 + ((n x Cp + f55e) >> 8) + xs + 1 (16 bits)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Cp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55e-ech_vars(a5),d1
 	add.l	d1,d0
 	lsr.l	#8,d0
 	add.w	dc_X0-ech_vars(a5),d0
-	moveq	#0,d1
 	move.b	ea_xs-ech_vars(a5),d1
 	add.w	d1,d0
 	addq.w	#1,d0
@@ -1845,14 +1693,14 @@ dec_s5e:
 	blt	dc_ret
 	cmp.w	4(a0),d0
 	ble.s	.fx
-	or.w	#4,dc_dra-ech_vars(a5)
-.fx:	move.w	dc_Y-ech_vars(a5),d0			; c571 = Y + 1 - y0
+	addq.w	#4,a4
+.fx:	move.w	a2,d0			; c571 = Y + 1 - y0
 	addq.w	#1,d0
 	sub.w	2(a0),d0
 	ble	dc_ret
 	move.w	d0,dc_c571-ech_vars(a5)
 	moveq	#0,d0			; fin en y : Y0 - ((n x Sp + f55f) >> 8)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Sp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55f-ech_vars(a5),d1
@@ -1864,52 +1712,9 @@ dec_s5e:
 	bgt	dc_ret
 	cmp.w	2(a0),d0
 	bge.s	.fy
-	or.w	#2,dc_dra-ech_vars(a5)
-.fy:	move.w	dc_dra-ech_vars(a5),d0
-	and.w	#9,d0
-	beq.s	.c1
-	tst.w	dc_y567-ech_vars(a5)
-	beq.s	.c1
-	move.w	dc_y567-ech_vars(a5),d0
-	move.w	dc_f4a7-ech_vars(a5),d1
-	moveq	#0,d2
-	move.b	ea_f55f-ech_vars(a5),d2
-	move.w	ea_Sp-ech_vars(a5),d3
-	bsr	dc_sautpx
-	add.l	d0,dc_px-ech_vars(a5)
-	sub.w	d0,ea_n-ech_vars(a5)
-	ble	dc_ret
-	move.b	d2,ea_f55f-ech_vars(a5)
-	move.b	d1,ea_c559-ech_vars(a5)
-	bra.s	.c2
-.c1:	move.w	ea_Sp-ech_vars(a5),d0
-	add.b	d0,ea_f55f-ech_vars(a5)
-	scs	d1
-	neg.b	d1
-	lsr.w	#8,d0
-	add.b	d1,d0
-	move.b	d0,ea_c559-ech_vars(a5)
-.c2:	move.w	dc_f4a7-ech_vars(a5),d6		; ah = ch = f4a7, dl = dh = f4a6, cl = xs ; ys pas
-	move.b	d6,d4
-	move.w	dc_f4a6-ech_vars(a5),d3
-	move.b	d3,d5
-	moveq	#0,d7
-	move.b	ea_xs-ech_vars(a5),d7
-	move.b	ea_bl-ech_vars(a5),d1
-	move.b	ea_bh-ech_vars(a5),d2
-	move.b	ea_ys-ech_vars(a5),d0
-	beq.s	.i1
-.i:	add.b	d1,d5
-	bcc.s	.ia
-	addq.b	#1,d7
-.ia:	add.b	d2,d6
-	bcc.s	.ib
-	subq.b	#1,d0
-	bgt.s	.i
-	bra.s	.i1
-.ib:	tst.b	d0
-	bgt.s	.i
-.i1:	bsr	dc_registres_s
+	addq.w	#2,a4
+.fy:	DC_PIX	9,ea_f55f,ea_Sp,1,d7
+	DC_REGS	ea_Sp,0,add
 	move.w	d7,d0			; (cl : bits 8 a 15 de d7 nuls)
 	swap	d5			; c56f -= cl (mot haut de d5 : -c56f)
 	add.w	d0,d5
@@ -2029,18 +1834,32 @@ dec_s5e:
 
 ; --- colonnes (Col5eD) ---
 dec_c5e:
-	bsr	dc_tete5e
-	moveq	#0,d7			; haut = ys (+ retenues de dh pendant xs pas) + 1
-	move.b	ea_ys-ech_vars(a5),d7
+	lea	ech_clip,a0		; tete 5e (en registres)
+	move.w	ea_x-ech_vars(a5),a1
+	add.w	d1,a1			; X
+	move.w	ea_y-ech_vars(a5),a2
+	sub.w	d0,a2			; Y
+	move.w	a1,dc_X0-ech_vars(a5)
+	move.w	a2,dc_Y0-ech_vars(a5)
+	move.w	d3,d6
+	move.w	d4,d7
+	move.b	d3,ea_f55e-ech_vars(a5)	; f55e = f4a6
+	move.w	ea_Sp-ech_vars(a5),d0
+	add.b	d4,d0
+	move.b	d0,ea_f55f-ech_vars(a5)	; f55f = f4a7 + Sp & $ff
+	sub.l	a3,a3
+	sub.l	a4,a4
+	moveq	#0,d5			; haut = ys (+ retenues de dh pendant xs pas) + 1
+	move.b	ea_ys-ech_vars(a5),d5
 	move.b	ea_xs-ech_vars(a5),d0
 	beq.s	.h1
 	moveq	#0,d3
-	moveq	#0,d5
+	moveq	#0,d4
 	move.b	ea_bl-ech_vars(a5),d1
 	move.b	ea_bh-ech_vars(a5),d2
-.h:	add.b	d2,d5
+.h:	add.b	d2,d4
 	bcc.s	.h2
-	addq.w	#1,d7
+	addq.w	#1,d5
 .h2:	add.b	d1,d3
 	bcc.s	.h3
 	subq.b	#1,d0
@@ -2048,49 +1867,48 @@ dec_c5e:
 	bra.s	.h1
 .h3:	tst.b	d0
 	bgt.s	.h
-.h1:	addq.w	#1,d7
-	move.w	d7,dc_haut-ech_vars(a5)
+.h1:	addq.w	#1,d5
 	move.w	(a0),d0			; X < x0 : entree par la gauche
-	sub.w	dc_X-ech_vars(a5),d0
+	sub.w	a1,d0
 	ble.s	.g
-	move.w	dc_f4a6-ech_vars(a5),d1
+	move.w	d6,d1
 	moveq	#0,d2
 	move.b	ea_bl-ech_vars(a5),d2
-	move.w	dc_f4a7-ech_vars(a5),d3
+	move.w	d7,d3
 	moveq	#0,d4
 	move.b	ea_bh-ech_vars(a5),d4
 	bsr	dc_saut
-	move.w	d1,dc_f4a6-ech_vars(a5)
-	add.w	d2,dc_X-ech_vars(a5)
-	add.w	d2,dc_x565-ech_vars(a5)
-	move.w	d3,dc_f4a7-ech_vars(a5)
-	sub.w	d4,dc_Y-ech_vars(a5)
-	or.w	#1,dc_dra-ech_vars(a5)
-.g:	move.w	dc_Y-ech_vars(a5),d0			; colonne entierement sous le bas : Y - y1 - haut > 0
+	move.w	d1,d6
+	add.w	d2,a1
+	add.w	d2,a3
+	move.w	d3,d7
+	sub.w	d4,a2
+	addq.w	#1,a4
+.g:	move.w	a2,d0			; colonne entierement sous le bas : Y - y1 - haut > 0
 	sub.w	6(a0),d0
 	ble.s	.b
-	sub.w	dc_haut-ech_vars(a5),d0
+	sub.w	d5,d0
 	ble.s	.b
-	move.w	dc_f4a7-ech_vars(a5),d1
+	move.w	d7,d1
 	moveq	#0,d2
 	move.b	ea_bh-ech_vars(a5),d2
-	move.w	dc_f4a6-ech_vars(a5),d3
+	move.w	d6,d3
 	moveq	#0,d4
 	move.b	ea_bl-ech_vars(a5),d4
 	bsr	dc_saut
-	move.w	d1,dc_f4a7-ech_vars(a5)
-	sub.w	d2,dc_Y-ech_vars(a5)
-	move.w	d3,dc_f4a6-ech_vars(a5)
-	add.w	d4,dc_X-ech_vars(a5)
-	add.w	d4,dc_x565-ech_vars(a5)
-	or.w	#8,dc_dra-ech_vars(a5)
+	move.w	d1,d7
+	sub.w	d2,a2
+	move.w	d3,d6
+	add.w	d4,a1
+	add.w	d4,a3
+	addq.w	#8,a4
 .b:	move.w	4(a0),d0		; c56f = x1 + 1 - X
 	addq.w	#1,d0
-	sub.w	dc_X-ech_vars(a5),d0
+	sub.w	a1,d0
 	ble	dc_ret
 	move.w	d0,dc_c56f-ech_vars(a5)
 	moveq	#0,d0			; fin en x : X0 + ((n x Cp + f55e) >> 8)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Cp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55e-ech_vars(a5),d1
@@ -2101,87 +1919,45 @@ dec_c5e:
 	blt	dc_ret
 	cmp.w	4(a0),d0
 	ble.s	.fx
-	or.w	#4,dc_dra-ech_vars(a5)
-.fx:	move.w	dc_Y-ech_vars(a5),d0			; c571 = Y + 1 - y0
+	addq.w	#4,a4
+.fx:	move.w	a2,d0			; c571 = Y + 1 - y0
 	addq.w	#1,d0
 	sub.w	2(a0),d0
 	ble	dc_ret
 	move.w	d0,dc_c571-ech_vars(a5)
 	moveq	#0,d0			; fin en y : Y0 - (((n x Sp + f55f) >> 8) + haut)
-	move.w	ea_n-ech_vars(a5),d0
+	move.w	(a6),d0
 	mulu	ea_Sp-ech_vars(a5),d0
 	moveq	#0,d1
 	move.b	ea_f55f-ech_vars(a5),d1
 	add.l	d1,d0
 	lsr.l	#8,d0
-	add.w	dc_haut-ech_vars(a5),d0
+	add.w	d5,d0
 	neg.w	d0
 	add.w	dc_Y0-ech_vars(a5),d0
 	cmp.w	6(a0),d0
 	bgt	dc_ret
 	cmp.w	2(a0),d0
 	bge.s	.fy
-	or.w	#2,dc_dra-ech_vars(a5)
-.fy:	move.w	dc_dra-ech_vars(a5),d0
-	and.w	#9,d0
-	beq.s	.c1
-	move.w	dc_x565-ech_vars(a5),d0
-	move.w	dc_f4a6-ech_vars(a5),d1
-	moveq	#0,d2
-	move.b	ea_f55e-ech_vars(a5),d2
-	move.w	ea_Cp-ech_vars(a5),d3
-	bsr	dc_sautpx
-	add.l	d0,dc_px-ech_vars(a5)
-	sub.w	d0,ea_n-ech_vars(a5)
-	ble	dc_ret
-	move.b	d2,ea_f55e-ech_vars(a5)
-	move.b	d1,ea_c558-ech_vars(a5)
-	bra.s	.c2
-.c1:	move.w	ea_Cp-ech_vars(a5),d0
-	add.b	d0,ea_f55e-ech_vars(a5)
-	scs	d1
-	neg.b	d1
-	lsr.w	#8,d0
-	add.b	d1,d0
-	move.b	d0,ea_c558-ech_vars(a5)
-.c2:	move.w	dc_f4a7-ech_vars(a5),d6		; ah = ch = f4a7, dl = dh = f4a6, cl = ys ; xs pas
-	move.b	d6,d4
-	move.w	dc_f4a6-ech_vars(a5),d3
-	move.b	d3,d5
-	moveq	#0,d7
-	move.b	ea_ys-ech_vars(a5),d7
-	move.b	ea_bl-ech_vars(a5),d1
-	move.b	ea_bh-ech_vars(a5),d2
-	move.b	ea_xs-ech_vars(a5),d0
-	beq.s	.i1
-.i:	add.b	d2,d6
-	bcc.s	.ia
-	addq.b	#1,d7
-.ia:	add.b	d1,d5
-	bcc.s	.ib
-	subq.b	#1,d0
-	bgt.s	.i
-	bra.s	.i1
-.ib:	tst.b	d0
-	bgt.s	.i
-.i1:	move.w	dc_Y-ech_vars(a5),dc_bp-ech_vars(a5)		; (Ycur)
-	move.w	dc_dra-ech_vars(a5),d0
-	and.w	#2,d0
+	addq.w	#2,a4
+.fy:	DC_PIX	9,ea_f55e,ea_Cp,0,d6
+	DC_REGS	ea_Cp,1,add
+	move.w	a2,dc_bp-ech_vars(a5)	; (Ycur)
+	move.w	dc_c571-ech_vars(a5),d0
+	btst	#1,dc_dra+1-ech_vars(a5)
 	beq.s	.n2
-	moveq	#0,d0			; bord haut : c571 -= cl + 1
-	move.b	d7,d0
-	addq.w	#1,d0
-	sub.w	d0,dc_c571-ech_vars(a5)
+	sub.w	d7,d0			; bord haut : c571 -= cl + 1
+	subq.w	#1,d0
+	move.w	d0,dc_c571-ech_vars(a5)
 	bge.s	.n2
-	bsr	dc_registres_c
+	bsr	dc_reg_c
 	bra	.p3e
-.n2:	move.w	dc_Y,d0
-	cmp.w	6(a0),d0
+.n2:	cmp.w	6(a0),a2
 	bgt.s	.n3
-	bsr	dc_registres_c
+	bsr	dc_reg_c
 	bra	.p2e
-.n3:	move.w	6(a0),dc_Y		; Yd = y1
-	bsr	dc_registres_c
+.n3:	move.w	6(a0),a2		; Yd = y1
+	bsr	dc_reg_c
 	; phase 1 : colonnes coupees par le bas
 	tst.l	d7
 	bmi	.p1px
@@ -2308,20 +2084,13 @@ dec_routines:
 	dc.l	dec_s41,dec_c41,dec_s42,dec_c42,dec_s5c,dec_c5c,dec_s5e,dec_c5e
 
 	section	bss
-dc_px:		ds.l	1
 dc_X:		ds.w	1
 dc_Y:		ds.w	1
 dc_X0:		ds.w	1
 dc_Y0:		ds.w	1
-dc_f4a6:	ds.w	1
-dc_f4a7:	ds.w	1
-dc_y567:	ds.w	1
-dc_x565:	ds.w	1
 dc_dra:		ds.w	1
 dc_c56f:	ds.w	1
 dc_c571:	ds.w	1
-dc_larg:	ds.w	1
-dc_haut:	ds.w	1
 dc_bp:		ds.w	1
 dc_k:		ds.b	1
 	even
