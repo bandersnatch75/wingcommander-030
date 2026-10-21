@@ -51,6 +51,13 @@ francais.
   puis `scripts/shot.sh PROTO16.PRG 450` et `tools-py/proto_ref.py n capture.png 16` (rendu de
   reference, 0 pixel d'ecart attendu) ; `tools-py/proto_orig.py n...` : la reference comparee a la scene
   dessinee par le code original (SUPERTM.DRV dans Unicorn). Donnees : `tools-py/make_proto.py` (copie GOG).
+  `-DROT=1` (`PROT16R`, `PROT16RB`) : vaisseaux reduits tournes par `src/echelle.i`.
+- Rotation et mise a l'echelle sur le 68030 : `src/echelle.i` (`rot_reduite` : reduction tournee,
+  `ECH_BPP` 1 ou 2 ; `-DECH_PROFIL=1` : sans les boucles de pixels, pour mesurer le reste).
+  **Verification : `scripts/echelle_test.sh [N [GRAINE]]`** (Hatari : `ECHT.PRG`, `BPP=2` :
+  `ECHT16.PRG` ; cas tires par `tools-py/wc/test_echelle.py`, compares a `echelle.py`, 0 ecart
+  attendu) ; rapide, sur l'hote : `tools-py/wc/echelle68.py [N [GRAINE [BPP]]]` (la routine dans
+  Unicorn ; `ECH_SRC=fichier` : une autre version). Mesure : `scripts/bench.sh ECHB.PRG`.
   **Noms des programmes en 8.3** : un nom de 9 lettres est tronque par le GEMDOS (autre programme
   lance).
 - Variantes : `DEMO.PRG` (squelette du kit : degrade + carre, fleches/Espace/Echap), `DEMOT.PRG`

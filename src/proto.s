@@ -13,6 +13,8 @@
 ; Logique : un pas tous les 2 ticks de 50 Hz (25 pas/s, docs/decisions.md 2026-10-21) ; le pas
 ; avance dans un scenario de PAS pas precalcule (tools-py/make_proto.py).
 ; Variantes : -DBENCH=1 (chaque etape mesuree sur les PAS pas, resultat sur la console),
+; -DROT=1 (vaisseaux reduits tournes d'un angle de roulis par src/echelle.i, comme l'original ;
+; agrandis : sans rotation ; BENCH : aussi le pas PIRE_R, vaisseau 0 reduit le plus grand),
 ; -DFIGE=n (le pas n, puis l'image reste : captures comparees a tools-py/proto_ref.py).
 ; Donnees : build/data/proto.bin (incbin : tirees de la copie GOG ; prototype jamais diffuse).
 ; Echap : quitter.
@@ -40,6 +42,11 @@ LIGNE		equ	320
 	include	"falcon.i"
 	include	"ikbd.i"
 	include	"proto.i"
+	ifd	ROT
+ECH_BPP		equ	2-CHUNKY
+ECH_LIGNE	equ	LIGNE
+	include	"echelle.i"
+	endc
 
 NLIGNES		equ	BANDE_Y1-BANDE_Y0+1
 MAX_PAS		equ	4		; pas rattrapes au plus par image
@@ -76,6 +83,17 @@ main:
 	move.w	#255,d0
 .pp:	move.l	(a0)+,(a1)+
 	dbra	d0,.pp
+	endc
+	ifd	ROT
+	move.l	#donnees+P_TRIG,ech_trig
+	move.l	#donnees+P_PAL16,ech_palette
+	lea	ech_clip,a0		; decoupe : la bande des vitres
+	clr.w	(a0)+
+	move.w	#BANDE_Y0,(a0)+
+	move.w	#319,(a0)+
+	move.w	#BANDE_Y1,(a0)+
+	clr.w	ech_etat
+	clr.w	ech_drap
 	endc
 	move.l	ecran_avant,a1		; le cockpit entier dans les deux ecrans
 	bsr	poser_cockpit
@@ -227,7 +245,7 @@ etoiles:
 ; Les NV vaisseaux du pas courant (du dernier au premier : le vaisseau 0, le plus proche quand il
 ; remplit la vue, est dessine en dernier).
 vaisseaux:
-	movem.l	d0-d7/a0-a2,-(sp)
+	movem.l	d0-d7/a0-a6,-(sp)
 	move.w	pas,d0
 	mulu	#NV*8,d0
 	lea	donnees+P_SCENARIO,a2
@@ -236,13 +254,35 @@ vaisseaux:
 	moveq	#NV-1,d7
 .v:	subq.l	#8,a2
 	movem.w	(a2),d0-d3		; x, y, echelle (8.8), image
+	ifd	ROT
+	cmp.w	#$100,d2
+	bhs.s	.droit
+	movem.l	d0-d7/a0-a5,-(sp)	; reduit : tourne (src/echelle.i)
+	move.w	d0,ech_x
+	move.w	d1,ech_y
+	move.w	d2,ech_s
+	move.l	a2,d0			; angle : entree de P_ANGLES parallele au scenario
+	sub.l	#donnees+P_SCENARIO,d0
+	lsr.l	#2,d0
+	lea	donnees+P_ANGLES,a0
+	move.w	(a0,d0.l),ech_angle
+	move.l	cible,ech_cible
+	lea	donnees+P_IMAGES_R,a0
+	move.l	(a0,d3.w*4),d3
+	lea	donnees,a0
+	add.l	d3,a0
+	bsr	rot_reduite
+	movem.l	(sp)+,d0-d7/a0-a5
+	bra.s	.suiv
+.droit:
+	endc
 	lea	donnees+P_IMAGES,a0
 	move.l	(a0,d3.w*4),d3
 	lea	donnees,a0
 	add.l	d3,a0
 	bsr	dessiner_vaisseau
-	dbra	d7,.v
-	movem.l	(sp)+,d0-d7/a0-a2
+.suiv:	dbra	d7,.v
+	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
 ; Vaisseau mis a l'echelle comme l'original (SUPERTM.DRV, sans rotation : docs/analyse.md,
@@ -548,11 +588,12 @@ mesures:
 	beq.s	.f
 	move.l	d0,a3
 	move.l	(a2)+,a1
+	move.l	(a2)+,a4		; pas mesure
 	bsr	copier
 	move.l	a0,-(sp)
 	move.w	#REPET-1,d7
 	move.l	$4ba.w,d6
-.p2:	move.w	#PIRE,pas
+.p2:	move.w	a4,pas
 	move.l	ecran_arriere,a0
 	jsr	(a3)
 	dbra	d7,.p2
@@ -594,8 +635,12 @@ etapes:	dc.l	effacer_bande,t_eff
 	dc.l	rendu,t_tot
 	dc.l	0
 etapes_pire:
-	dc.l	vaisseaux,t_vai_p
-	dc.l	rendu,t_tot_p
+	dc.l	vaisseaux,t_vai_p,PIRE
+	dc.l	rendu,t_tot_p,PIRE
+	ifd	ROT
+	dc.l	vaisseaux,t_vai_r,PIRE_R
+	dc.l	rendu,t_tot_r,PIRE_R
+	endc
 	dc.l	0
 	ifeq	MOTEUR-8
 t_titre:	dc.b	"MESURE moteur 8 bits (chunky + c2p), ms par image :",13,10,0
@@ -615,6 +660,8 @@ t_c16:	dc.b	"MESURE  chunky -> 16 bits      : ",0
 t_tot:	dc.b	"MESURE  rendu complet          : ",0
 t_vai_p:	dc.b	"MESURE  vaisseaux, pire pas    : ",0
 t_tot_p:	dc.b	"MESURE  rendu complet, pire pas: ",0
+t_vai_r:	dc.b	"MESURE  vaisseaux, pas PIRE_R  : ",0
+t_tot_r:	dc.b	"MESURE  rendu complet, PIRE_R  : ",0
 t_ms:	dc.b	" ms",13,10,0
 	section	bss
 texte:	ds.b	1024

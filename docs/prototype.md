@@ -93,6 +93,44 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   tard (profil du vrai jeu) : ne pas effacer la bande sous ce que les vaisseaux et le cockpit
   recouvrent de toute facon (effacement : 8,9 ms en 16 bits).
 
+## Rotation des vaisseaux reduits sur le 68030 (2026-10-21)
+- `src/echelle.i` : `rot_reduite`, la reduction tournee de `SUPERTM.DRV` (echelle < 1, tout angle
+  hors 0/90/180/270, quatre miroirs, trace decoupe, indicateur garde d'un appel a l'autre), une
+  routine generique pour les huit gestionnaires de l'original (table `ech_gest` : ils ne different
+  que par des signes) ; sortie 8 bits (index) ou 16 bits (couleur par la palette).
+- **Verification, 0 ecart** contre le modele `tools-py/wc/echelle.py` (lui-meme verifie contre le
+  code original) : dans Hatari, `scripts/echelle_test.sh` (ECHT.PRG / ECHT16.PRG : 1 300 cas
+  tires, 8 et 16 bits, decoupes pres des bords) ; sur l'hote, `tools-py/wc/echelle68.py` (la
+  routine dans Unicorn : 10 000 cas en quelques secondes). Le test detecte des erreurs
+  volontaires (rebouchage du coin oublie, comparaison non signee, compteur de sortie ignore : 7 a
+  33 % des cas faux).
+- Dans la scene (`PROT16R.PRG`, `-DROT=1` : les vaisseaux reduits prennent un angle de roulis
+  variable, les agrandis restent droits ; capture du pas 51 correcte a l'oeil). Mesure
+  (`scripts/bench.sh PROT16RB.PRG 6000`, Hatari, 16 bits, ms par image) :
+
+| | sans rotation | rotation |
+|---|---|---|
+| vaisseaux (moyenne) | 10,7 | **33,6** |
+| rendu complet (moyenne) | 24,2 | **46,9** |
+| vaisseaux / rendu, pire pas (125) | 14,7 / 28,3 | 35,7 / 49,1 |
+| vaisseaux / rendu, pas 51 (vaisseau 0 reduit a 0,98, tourne) | - | 34,7 / 48,1 |
+
+  **Hors budget (40 ms)** en l'etat. Profil (instructions comptees dans Unicorn ; temps dans
+  Hatari avec `-DECH_PROFIL=1`, qui saute les boucles de pixels) :
+  - boucles de pixels : 66 % des instructions (11 400 pixels source parcourus par image, comme
+    l'original qui lit tous les pixels des lignes tracees ; ~5 700 ecrits) mais **~10,6 ms**
+    seulement : elles tiennent dans le cache d'instructions (1,9 cycle par instruction) ;
+  - le reste (preparation des 321 segments par image, ~92 instructions chacun, et boucle des
+    lignes de l'image, ~500 lignes) : 34 % des instructions mais **~19 ms** (6,7 cycles par
+    instruction) : code en ligne droite lu en ST-RAM (le cache de 256 octets ne le garde pas) et
+    variables en memoire.
+  - Premiere passe : boucle de pixels sans saut dans le cas le plus frequent (aucune retenue),
+    segment sans bord franchi traite comme sans decoupe : 35,5 -> 33,6 ms.
+- **Suite** : reecrire la boucle des lignes et la preparation des segments en registres, avec des
+  instructions courtes (adressage relatif a une base) et une version par sens de trace ; puis,
+  pour les vaisseaux lointains (petite echelle), sauter d'une retenue a la suivante par table au
+  lieu de parcourir chaque pixel source. A mesurer aussi sur vrai Falcon (test P6).
+
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit
   128 000 octets par trame (6,4 Mo/s) en ST-RAM, la ou le 68030 en ecrit/lit ~7,2 Mo/s (BANCMEM) :

@@ -110,6 +110,7 @@ mesure affiche ses resultats a la fin (ms par image) puis attend une touche : no
 | P3 | `PROT816B.PRG` (chunky + conversion 16 bits) | idem | Hatari : 28,6 / 31,6 ms | - |
 | P4 | `PROTO16.PRG` (interactif) | regarder 20 s, Echap | image stable, sans dechirure ni bandes ; vaisseaux fluides ; retour au bureau propre | - |
 | P5 | P1 a P3 sur moniteur VGA | idem | chiffres notes (VGA 60 Hz : le Videl lit plus vite) | - |
+| P6 | `PROT16RB.PRG` (16 bits, vaisseaux reduits tournes) | RGB/TV, laisser tourner (~1 min) | chiffres notes ; Hatari : vaisseaux 33,6 ms, rendu complet 46,9 ms (moyenne) ; a comparer a P2 (cout de la rotation sur la vraie machine) | - |
 
 ## R. Effets raster du Videl (`RASTEST.PRG`)
 

@@ -15,7 +15,9 @@
 #     offset depuis le debut de l'image), puis par ligne : nombre de segments (mot), segments :
 #     x, longueur (mots), pixels (longueur arrondie a pair) ;
 #   scenario : PAS x NV entrees de 8 octets : x, y (ecran du point chaud), echelle (8.8, 0x100 = 1,
-#     comme SUPERTM.DRV), numero d'image (mots).
+#     comme SUPERTM.DRV), numero d'image (mots) ; angles : PAS x NV mots (roulis, -DROT=1) ;
+#   trig : |cos| et |sin| de SUPERTM.DRV (2 x 360 octets) ; images aussi au format de src/echelle.i
+#     (P_IMAGES_R).
 import math
 import sys
 from pathlib import Path
@@ -24,6 +26,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent / "wc"))
 from conteneur import blocs
 from images import collection, image, palette_ilbm
+import echelle
+from test_echelle import image_preparee
 
 G = Path(__file__).resolve().parents[1] / "orig/gog/GAMEDAT"
 SORTIE = Path(sys.argv[1] if len(sys.argv) > 1 else "build/data")
@@ -95,18 +99,20 @@ def main():
             nseg += 1
     cock_bande = mots(nseg) + segs
 
-    images, tailles = [], []
+    images, tailles, images_r = [], [], []
     for f in VAISSEAUX:
         bl = blocs((G / f).read_bytes())
         for v in range(VUES):
             b = bl[v][3]
             im, gx, gy, _ = image(b, collection(b)[0])
             images.append(image_segments(im, gx, gy))
+            images_r.append(image_preparee(b, collection(b)[0]))
             tailles.append(im.shape)
 
     # scenario : un vaisseau qui approche jusqu'a remplir la vue (pire cas), cinq autres autour
     rng = np.random.default_rng(1990)
-    scen = b""
+    scen, angles = b"", b""
+    pire_r, s_pire_r = 0, 0
     cx, cy = 160, (BANDE_Y0 + BANDE_Y1) // 2
     for t in range(PAS):
         a = 2 * math.pi * t / PAS
@@ -121,13 +127,20 @@ def main():
                 y = cy + (25 + 3 * k) * math.sin(1.3 * ph)
             vue = (t // 4 + 7 * k) % VUES
             scen += mots(round(x), round(y), round(ech * 256), k * VUES + vue)
+            ang = (37 * k + 20 + t * (2 + k)) % 360        # roulis (ROT=1)
+            if ang % 90 == 0:
+                ang += 1
+            angles += mots(ang)
+            if k == 0 and s_pire_r < round(ech * 256) < 0x100:
+                pire_r, s_pire_r = t, round(ech * 256)
     etoiles = b""
     for _ in range(ETOILES):
         etoiles += mots(rng.integers(0, 320), rng.integers(BANDE_Y0, BANDE_Y1 + 1),
                         rng.choice([15, 14, 13, 12]))
 
     morceaux = [("PAL8", pal8), ("PAL16", pal16), ("COCKPIT", cockpit),
-                ("COCK_BANDE", cock_bande), ("SCENARIO", scen), ("ETOILES", etoiles)]
+                ("COCK_BANDE", cock_bande), ("SCENARIO", scen), ("ETOILES", etoiles),
+                ("ANGLES", angles), ("TRIG", bytes(sum(echelle.tables_trigo(), [])))]
     donnees, consts, pos = b"", [], 0
     for nom, m in morceaux:
         consts.append(f"P_{nom}\tequ\t{pos}")
@@ -141,15 +154,22 @@ def main():
         table += (pos_im + len(corps)).to_bytes(4, "big")
         corps += im
     donnees += table + corps
+    consts.append(f"P_IMAGES_R\tequ\t{len(donnees)}")   # images au format de src/echelle.i
+    table, corps = b"", b""
+    pos_im = len(donnees) + 4 * len(images_r)
+    for im in images_r:
+        table += (pos_im + len(corps)).to_bytes(4, "big")
+        corps += im
+    donnees += table + corps
     consts += [f"P_TAILLE\tequ\t{len(donnees)}", f"BANDE_Y0\tequ\t{BANDE_Y0}",
                f"BANDE_Y1\tequ\t{BANDE_Y1}", f"NV\t\tequ\t{len(VAISSEAUX)}", f"PAS\t\tequ\t{PAS}",
-               f"NETOILES\tequ\t{ETOILES}"]
+               f"NETOILES\tequ\t{ETOILES}", f"PIRE_R\t\tequ\t{pire_r}"]
     (SORTIE / "proto.bin").write_bytes(donnees)
     (SORTIE / "proto.i").write_text("; proto.i - genere par tools-py/make_proto.py\n" +
                                     "\n".join(consts) + "\n")
     print(f"proto.bin : {len(donnees)} octets ; {len(images)} images, plus grande "
           f"{max(t[1] for t in tailles)}x{max(t[0] for t in tailles)} ; cockpit : {nseg} segments "
-          f"dans la bande")
+          f"dans la bande ; PIRE_R = {pire_r} (vaisseau 0 reduit le plus grand, s = {s_pire_r:#x})")
 
 
 if __name__ == "__main__":

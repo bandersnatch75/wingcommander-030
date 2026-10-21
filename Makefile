@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
 JEU   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB ECHT ECHT16 ECHB
 
 all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -42,12 +42,25 @@ build/tests/PROTO816.PRG: OPTS := -DMOTEUR=816 $(PROTO_OPTS)
 build/tests/PROTO8B.PRG: OPTS := -DMOTEUR=8 -DBENCH=1
 build/tests/PROT816B.PRG: OPTS := -DMOTEUR=816 -DBENCH=1
 build/tests/PROTO16B.PRG: OPTS := -DMOTEUR=16 -DBENCH=1
-build/tests/PROTO8.PRG build/tests/PROTO16.PRG build/tests/PROTO816.PRG build/tests/PROTO8B.PRG build/tests/PROTO16B.PRG build/tests/PROT816B.PRG: $(PROTO_DEPS)
+build/tests/PROT16R.PRG: OPTS := -DMOTEUR=16 -DROT=1 $(PROTO_OPTS)
+build/tests/PROT16RB.PRG: OPTS := -DMOTEUR=16 -DROT=1 -DBENCH=1
+build/tests/PROTO8.PRG build/tests/PROTO16.PRG build/tests/PROTO816.PRG build/tests/PROTO8B.PRG build/tests/PROTO16B.PRG build/tests/PROT816B.PRG build/tests/PROT16R.PRG build/tests/PROT16RB.PRG: $(PROTO_DEPS) src/echelle.i
 	@mkdir -p $(@D) emu/hd
 	$(VASM) $(VFLAGS) $(OPTS) -o $@ $<
 	cp $@ emu/hd/
-build/data/proto.i: tools-py/make_proto.py tools-py/wc/images.py tools-py/wc/conteneur.py
+build/data/proto.i: tools-py/make_proto.py tools-py/wc/images.py tools-py/wc/conteneur.py tools-py/wc/test_echelle.py
 	$(PY) tools-py/make_proto.py build/data
+
+# Test de src/echelle.i contre le modele Python (scripts/echelle_test.sh) : cas tires de la copie
+# GOG (build/data/echt.bin, jamais diffuse) ; ECHT16 : sortie 16 bits ; ECHB : mesure.
+ECHT_DEPS := src/echt.s src/echelle.i src/falcon.i build/data/echt.bin
+build/tests/ECHT.PRG: $(ECHT_DEPS)
+build/tests/ECHT16.PRG: OPTS := -DECH_BPP=2
+build/tests/ECHT16.PRG: $(ECHT_DEPS)
+build/tests/ECHB.PRG: OPTS := -DECH_BPP=2 -DBENCH=1
+build/tests/ECHB.PRG: $(ECHT_DEPS)
+build/data/echt.bin:
+	$(PY) tools-py/wc/test_echelle.py cas $(ECHT_N) $(ECHT_GRAINE)
 
 # Outils de test sur vraie machine (docs/tests-materiel.md, sections M et R)
 build/data/c2p8.i: tools-py/c2p_gen.py
