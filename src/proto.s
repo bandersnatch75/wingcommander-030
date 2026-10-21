@@ -13,6 +13,10 @@
 ; Logique : un pas tous les 2 ticks de 50 Hz (25 pas/s, docs/decisions.md 2026-10-21) ; le pas
 ; avance dans un scenario de PAS pas precalcule (tools-py/make_proto.py).
 ; Variantes : -DBENCH=1 (chaque etape mesuree sur les PAS pas, resultat sur la console),
+; -DSALE=1 (16 bits : rectangles sales : on n'efface que les vitres des rectangles ou l'on a
+; dessine la derniere fois dans cet ecran, et le cockpit n'est repose que dans les rectangles de
+; l'image ; rendu identique), -DSUITE=1 avec FIGE (les pas 0 a FIGE rendus a la suite dans les
+; deux ecrans, comme en jeu : verifie les rectangles sales),
 ; -DROT=1 (vaisseaux reduits tournes d'un angle de roulis par src/echelle.i, comme l'original ;
 ; agrandis : sans rotation ; BENCH : aussi le pas PIRE_R, vaisseau 0 reduit le plus grand),
 ; -DFIGE=n (le pas n, puis l'image reste : captures comparees a tools-py/proto_ref.py).
@@ -106,10 +110,24 @@ main:
 	endc
 
 	ifd	FIGE			; le pas FIGE, puis l'image reste jusqu'a Echap
+	ifd	SUITE
+	clr.w	pas			; (les pas 0 a FIGE, ecrans alternes)
+.su:	move.l	ecran_arriere,a0
+	bsr	rendu
+	move.l	ecran_avant,d0
+	move.l	ecran_arriere,ecran_avant
+	move.l	d0,ecran_arriere
+	cmp.w	#FIGE,pas
+	beq.s	.vu
+	bsr	logique
+	bra.s	.su
+.vu:	move.l	ecran_avant,a0
+	else
 	move.w	#FIGE,pas
 	move.l	ecran_arriere,a0
 	bsr	rendu
 	move.l	ecran_arriere,a0
+	endc
 	bsr	show_screen
 .fige:	bsr	vsync
 	tst.b	touches+TOUCHE_ECHAP
@@ -183,10 +201,21 @@ rendu:
 	else
 	move.l	a0,cible
 	endc
+	ifd	SALE
+	bsr	sale_slot
+	bsr	effacer_sale
+	move.l	sale_cour,a0
+	clr.w	4(a0)			; (les rectangles de cette image vont remplacer les anciens)
+	else
 	bsr	effacer_bande
+	endc
 	bsr	etoiles
 	bsr	vaisseaux
+	ifd	SALE
+	bsr	cockpit_sale
+	else
 	bsr	cockpit_bande
+	endc
 	ifne	ECRAN8
 	bsr	c2p_bande
 	endc
@@ -272,6 +301,13 @@ vaisseaux:
 	lea	donnees,a0
 	add.l	d3,a0
 	bsr	rot_reduite
+	ifd	SALE
+	tst.w	ech_nboite
+	beq.s	.rv
+	movem.w	ech_boite,d0-d3
+	bsr	noter_rect
+.rv:
+	endc
 	movem.l	(sp)+,d0-d7/a0-a5
 	bra.s	.suiv
 .droit:
@@ -281,6 +317,9 @@ vaisseaux:
 	lea	donnees,a0
 	add.l	d3,a0
 	bsr	dessiner_vaisseau
+	ifd	SALE
+	bsr	boite_droite
+	endc
 .suiv:	dbra	d7,.v
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
@@ -466,6 +505,245 @@ cockpit_bande:
 	movem.l	(sp)+,d0-d7/a0-a1/a5
 	rts
 
+
+	ifd	SALE
+; Rectangles sales (-DSALE=1, 16 bits). Chaque ecran (deux emplacements, reconnus par leur
+; adresse) garde les rectangles ou l'on a dessine des vaisseaux la derniere fois qu'il a servi.
+; Hors de ces rectangles, la bande est deja juste (vitres noires, etoiles fixes, cockpit) : on
+; n'efface que les vitres de ces rectangles (P_FENETRES), et l'on ne repose le cockpit (deja en
+; RGB565, P_COCK16) que dans les rectangles de l'image courante. Rendu identique a l'effacement
+; complet (scripts : SUITE + comparaison des captures). Etoiles sous le cockpit opaque : retirees
+; des donnees (jamais visibles, mais plus recouvertes a chaque image).
+SALE_MAX	equ	8
+SLOT_T		equ	6+SALE_MAX*8
+
+; -> sale_cour : emplacement de l'ecran cible (adresse.l, nombre.w, rectangles x0, y0, x1, y1)
+sale_slot:
+	lea	sale_slots,a0
+	move.l	cible,d0
+	cmp.l	(a0),d0
+	beq.s	.ok
+	cmp.l	SLOT_T(a0),d0
+	beq.s	.o1
+	tst.l	(a0)			; nouvel ecran (cockpit pose, vitres noires) : liste vide
+	beq.s	.n
+	lea	SLOT_T(a0),a0
+.n:	move.l	d0,(a0)
+	clr.w	4(a0)
+	bra.s	.ok
+.o1:	lea	SLOT_T(a0),a0
+.ok:	move.l	a0,sale_cour
+	rts
+
+; d0-d3 = rectangle (x0, y0, x1, y1, dans la bande) -> liste de l'image courante ; un rectangle
+; qui en chevauche un autre est fusionne avec lui (boite englobante), pour ne jamais effacer ni
+; reposer deux fois les memes pixels. Modifie d0-d4, a0, a1.
+noter_rect:
+.re:	move.l	sale_cour,a0
+	move.w	4(a0),d4
+	lea	6(a0),a1
+	bra.s	.c_
+.c:	cmp.w	4(a1),d0		; chevauchement : r.x1 >= x0, r.x0 <= x1, r.y1 >= y0, r.y0 <= y1
+	bgt.s	.n
+	cmp.w	(a1),d2
+	blt.s	.n
+	cmp.w	6(a1),d1
+	bgt.s	.n
+	cmp.w	2(a1),d3
+	blt.s	.n
+	cmp.w	(a1),d0			; fusion : boite englobante
+	ble.s	.f0
+	move.w	(a1),d0
+.f0:	cmp.w	2(a1),d1
+	ble.s	.f1
+	move.w	2(a1),d1
+.f1:	cmp.w	4(a1),d2
+	bge.s	.f2
+	move.w	4(a1),d2
+.f2:	cmp.w	6(a1),d3
+	bge.s	.f3
+	move.w	6(a1),d3
+.f3:	subq.w	#1,4(a0)		; on retire r (remplace par le dernier), et on recommence
+	move.w	4(a0),d4
+	lsl.w	#3,d4
+	move.l	6(a0,d4.w),(a1)
+	move.l	10(a0,d4.w),4(a1)
+	bra.s	.re
+.n:	addq.l	#8,a1
+.c_:	dbra	d4,.c
+	move.w	4(a0),d4
+	cmp.w	#SALE_MAX,d4
+	bhs.s	.plein
+	addq.w	#1,4(a0)
+	lsl.w	#3,d4
+	lea	6(a0,d4.w),a0
+	movem.w	d0-d3,(a0)
+	rts
+.plein:	lea	6+(SALE_MAX-1)*8(a0),a0	; (trop de rectangles : le dernier devient la bande)
+	clr.w	(a0)+
+	move.w	#BANDE_Y0,(a0)+
+	move.w	#319,(a0)+
+	move.w	#BANDE_Y1,(a0)
+	rts
+
+; Boite d'un vaisseau droit (dessiner_vaisseau) : (a2) = x, y, echelle, image ; X0 = x - (G x s
+; >> 8), largeur (L x s >> 8) + 1, de meme en y ; limitee a la bande. Garde les registres.
+boite_droite:
+	movem.l	d0-d7/a0,-(sp)
+	movem.w	(a2),d0-d3
+	lea	donnees+P_IMAGES,a0
+	move.l	(a0,d3.w*4),d3
+	lea	donnees,a0
+	add.l	d3,a0
+	move.w	4(a0),d4		; x0
+	mulu	d2,d4
+	lsr.l	#8,d4
+	sub.w	d4,d0
+	move.w	(a0),d5			; x1 = x0 + (L x s >> 8) + 1
+	mulu	d2,d5
+	lsr.l	#8,d5
+	add.w	d0,d5
+	addq.w	#1,d5
+	move.w	6(a0),d4		; y0
+	mulu	d2,d4
+	lsr.l	#8,d4
+	sub.w	d4,d1
+	move.w	2(a0),d6		; y1
+	mulu	d2,d6
+	lsr.l	#8,d6
+	add.w	d1,d6
+	addq.w	#1,d6
+	move.w	d5,d2
+	move.w	d6,d3
+	tst.w	d0
+	bge.s	.c0
+	moveq	#0,d0
+.c0:	cmp.w	#BANDE_Y0,d1
+	bge.s	.c1
+	move.w	#BANDE_Y0,d1
+.c1:	cmp.w	#319,d2
+	ble.s	.c2
+	move.w	#319,d2
+.c2:	cmp.w	#BANDE_Y1,d3
+	ble.s	.c3
+	move.w	#BANDE_Y1,d3
+.c3:	cmp.w	d0,d2
+	blt.s	.f
+	cmp.w	d1,d3
+	blt.s	.f
+	bsr	noter_rect
+.f:	movem.l	(sp)+,d0-d7/a0
+	rts
+
+; Effacer les vitres des rectangles de l'emplacement (dessin precedent dans cet ecran).
+effacer_sale:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	sale_cour,a6
+	move.w	4(a6),d7
+	addq.l	#6,a6
+	moveq	#0,d6
+	lea	donnees+P_FENETRES,a0
+	move.l	cible,a5
+	bra	.r_
+.r:	movem.w	(a6)+,d0-d3		; x0, y0, x1, y1
+	move.w	d1,d4
+	mulu	#LIGNE,d4
+	lea	(a5,d4.l),a2		; ligne y0
+.y:	move.w	d1,d4
+	sub.w	#BANDE_Y0,d4
+	add.w	d4,d4
+	move.w	(a0,d4.w),d4
+	lea	(a0,d4.w),a1		; vitres de la ligne
+	move.w	(a1)+,d5
+	bra.s	.v_
+.v:	movem.w	(a1)+,d4/a4		; x, n (a4 : n, etendu)
+	add.w	d4,a4
+	subq.w	#1,a4			; fin de la vitre
+	cmp.w	d0,d4
+	bge.s	.a
+	move.w	d0,d4			; debut : max(x, x0)
+.a:	exg	d4,a4			; (d4 = fin, a4 = debut)
+	cmp.w	d2,d4
+	ble.s	.b
+	move.w	d2,d4			; fin : min(fin, x1)
+.b:	sub.w	a4,d4			; nombre - 1
+	bmi.s	.v_
+	lea	(a2,a4.w*2),a3
+	addq.w	#1,d4
+	lsr.w	#1,d4
+	bcc.s	.p
+	move.w	d6,(a3)+
+.p:	subq.w	#1,d4
+	bmi.s	.v_
+.l:	move.l	d6,(a3)+
+	dbra	d4,.l
+.v_:	dbra	d5,.v
+	lea	LIGNE(a2),a2
+	addq.w	#1,d1
+	cmp.w	d3,d1
+	ble.s	.y
+.r_:	dbra	d7,.r
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+; Cockpit (RGB565) repose dans les rectangles de l'image courante.
+cockpit_sale:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	sale_cour,a6
+	move.w	4(a6),d7
+	addq.l	#6,a6
+	lea	donnees+P_COCK16,a0
+	move.l	cible,a5
+	bra	.r_
+.r:	movem.w	(a6)+,d0-d3
+	move.w	d1,d4
+	mulu	#LIGNE,d4
+	lea	(a5,d4.l),a2
+.y:	move.w	d1,d4
+	sub.w	#BANDE_Y0,d4
+	add.w	d4,d4
+	move.w	(a0,d4.w),d4
+	lea	(a0,d4.w),a1		; segments de la ligne
+	move.w	(a1)+,d5
+	bra.s	.s_
+.s:	move.w	(a1)+,d4		; x
+	move.w	(a1)+,d6		; n
+	move.l	a1,a3			; couleurs
+	add.w	d6,a1
+	add.w	d6,a1			; segment suivant
+	add.w	d4,d6
+	subq.w	#1,d6			; fin
+	cmp.w	d2,d6
+	ble.s	.b
+	move.w	d2,d6			; min(fin, x1)
+.b:	cmp.w	d0,d4
+	bge.s	.a
+	move.w	d0,a4			; debut < x0 : on avance dans les couleurs
+	sub.w	d4,a4
+	add.w	a4,a3
+	add.w	a4,a3
+	move.w	d0,d4
+.a:	sub.w	d4,d6			; nombre - 1
+	bmi.s	.s_
+	lea	(a2,d4.w*2),a4
+	addq.w	#1,d6
+	lsr.w	#1,d6			; par mots longs
+	bcc.s	.p
+	move.w	(a3)+,(a4)+
+.p:	subq.w	#1,d6
+	bmi.s	.s_
+.c:	move.l	(a3)+,(a4)+
+	dbra	d6,.c
+.s_:	dbra	d5,.s
+	lea	LIGNE(a2),a2
+	addq.w	#1,d1
+	cmp.w	d3,d1
+	ble.s	.y
+.r_:	dbra	d7,.r
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+	endc
+
 ; Cockpit entier (320x200, transparent = noir) dans l'ecran a1.
 poser_cockpit:
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -553,6 +831,11 @@ mesures:
 	else
 	move.l	ecran_arriere,cible
 	endc
+	ifd	SALE
+	move.l	a0,-(sp)		; (a0 : texte)
+	bsr	sale_slot		; (etapes isolees : rectangles de l'etape precedente)
+	move.l	(sp)+,a0
+	endc
 	lea	etapes,a2
 .e:	move.l	(a2)+,d0
 	beq.s	.pire
@@ -622,10 +905,18 @@ copier:	move.b	(a1)+,(a0)+
 	rts
 
 	section	data
+	ifd	SALE
+etapes:	dc.l	effacer_sale,t_eff
+	else
 etapes:	dc.l	effacer_bande,t_eff
+	endc
 	dc.l	etoiles,t_eto
 	dc.l	vaisseaux,t_vai
+	ifd	SALE
+	dc.l	cockpit_sale,t_coc
+	else
 	dc.l	cockpit_bande,t_coc
+	endc
 	ifne	ECRAN8
 	dc.l	c2p_bande,t_c2p
 	endc
@@ -677,7 +968,11 @@ donnees:	incbin	"proto.bin"
 ecran_avant:	ds.l	1
 ecran_arriere:	ds.l	1
 ecran_dessin:	ds.l	1		; ecran en cours de dessin
-cible:		ds.l	1		; ou l'on dessine : tampon chunky (8 bits) ou l'ecran (16 bits)
+cible:		ds.l	1
+	ifd	SALE
+sale_cour:	ds.l	1
+sale_slots:	ds.b	2*SLOT_T
+	endc		; ou l'on dessine : tampon chunky (8 bits) ou l'ecran (16 bits)
 chunky:		ds.l	1
 derniere:	ds.l	1
 reste:		ds.l	1		; tick de 50 Hz pas encore consomme (pas de 2 ticks)

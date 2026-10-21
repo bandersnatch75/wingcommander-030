@@ -133,14 +133,45 @@ def main():
             angles += mots(ang)
             if k == 0 and s_pire_r < round(ech * 256) < 0x100:
                 pire_r, s_pire_r = t, round(ech * 256)
-    etoiles = b""
+    etoiles, n_etoiles = b"", 0
     for _ in range(ETOILES):
-        etoiles += mots(rng.integers(0, 320), rng.integers(BANDE_Y0, BANDE_Y1 + 1),
-                        rng.choice([15, 14, 13, 12]))
+        x, y = rng.integers(0, 320), rng.integers(BANDE_Y0, BANDE_Y1 + 1)
+        c = rng.choice([15, 14, 13, 12])
+        if tr[y, x]:                    # (sous le cockpit opaque : jamais visible, retiree)
+            etoiles += mots(x, y, c)
+            n_etoiles += 1
+
+    # rectangles sales (-DSALE=1) : par ligne de la bande, les vitres (x, n) et les segments
+    # opaques du cockpit en RGB565 (x, n, n mots) ; table des lignes (offsets en mots)
+    def par_ligne(lignes):
+        table, corps = [], b""
+        for li in lignes:
+            table.append(2 * NLB + len(corps))
+            corps += li
+        return mots(*table) + corps
+    NLB = BANDE_Y1 - BANDE_Y0 + 1
+    pal16_l = [int.from_bytes(pal16[2 * i:2 * i + 2], "big") for i in range(256)]
+    fen_l, c16_l = [], []
+    for y in range(BANDE_Y0, BANDE_Y1 + 1):
+        fen, c16, x = [], [], 0
+        while x < 320:
+            x0, t0 = x, tr[y, x]
+            while x < 320 and tr[y, x] == t0:
+                x += 1
+            if t0:
+                fen.append(mots(x0, x - x0))
+            else:
+                c16.append(mots(x0, x - x0) + b"".join(pal16_l[int(v)].to_bytes(2, "big")
+                                                      for v in cock[y, x0:x]))
+        fen_l.append(mots(len(fen)) + b"".join(fen))
+        c16_l.append(mots(len(c16)) + b"".join(c16))
+    fenetres, cock16 = par_ligne(fen_l), par_ligne(c16_l)
+    assert len(cock16) < 32768
 
     morceaux = [("PAL8", pal8), ("PAL16", pal16), ("COCKPIT", cockpit),
                 ("COCK_BANDE", cock_bande), ("SCENARIO", scen), ("ETOILES", etoiles),
-                ("ANGLES", angles), ("TRIG", bytes(sum(echelle.tables_trigo(), [])))]
+                ("ANGLES", angles), ("TRIG", bytes(sum(echelle.tables_trigo(), []))),
+                ("FENETRES", fenetres), ("COCK16", cock16)]
     donnees, consts, pos = b"", [], 0
     for nom, m in morceaux:
         consts.append(f"P_{nom}\tequ\t{pos}")
@@ -163,7 +194,7 @@ def main():
     donnees += table + corps
     consts += [f"P_TAILLE\tequ\t{len(donnees)}", f"BANDE_Y0\tequ\t{BANDE_Y0}",
                f"BANDE_Y1\tequ\t{BANDE_Y1}", f"NV\t\tequ\t{len(VAISSEAUX)}", f"PAS\t\tequ\t{PAS}",
-               f"NETOILES\tequ\t{ETOILES}", f"PIRE_R\t\tequ\t{pire_r}"]
+               f"NETOILES\tequ\t{n_etoiles}", f"PIRE_R\t\tequ\t{pire_r}"]
     (SORTIE / "proto.bin").write_bytes(donnees)
     (SORTIE / "proto.i").write_text("; proto.i - genere par tools-py/make_proto.py\n" +
                                     "\n".join(consts) + "\n")

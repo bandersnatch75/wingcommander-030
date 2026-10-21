@@ -51,7 +51,10 @@ francais.
   puis `scripts/shot.sh PROTO16.PRG 450` et `tools-py/proto_ref.py n capture.png 16` (rendu de
   reference, 0 pixel d'ecart attendu) ; `tools-py/proto_orig.py n...` : la reference comparee a la scene
   dessinee par le code original (SUPERTM.DRV dans Unicorn). Donnees : `tools-py/make_proto.py` (copie GOG).
-  `-DROT=1` (`PROT16R`, `PROT16RB`) : vaisseaux reduits tournes par `src/echelle.i`.
+  `-DROT=1` (`PROT16R`, `PROT16RB`) : vaisseaux reduits tournes par `src/echelle.i` ; `-DSALE=1`
+  (`PROT16S`, `PROT16SB`, 16 bits) : rectangles sales (effacement et cockpit limites aux vaisseaux) ;
+  **verification : `scripts/sale_verif.sh [PAS...]`** (pas 0 a n rendus a la suite, `-DSUITE=1`,
+  captures avec et sans SALE identiques attendues).
 - Rotation et mise a l'echelle sur le 68030 : `src/echelle.i` (`rot_reduite` : reduction tournee,
   `ECH_BPP` 1 ou 2 ; `-DECH_PROFIL=1` : sans les boucles de pixels, pour mesurer le reste).
   **Verification : `scripts/echelle_test.sh [N [GRAINE]]`** (Hatari : `ECHT.PRG`, `BPP=2` :

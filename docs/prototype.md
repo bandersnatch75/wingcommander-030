@@ -170,9 +170,40 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   ~1 100, le saut en economise ~300 mais ajoute des lectures de table dispersees en ST-RAM (hors
   cache), plus lentes que les instructions gagnees. Retire.
   - Version gardee (en registres), par plage : 438 / 1 531 / 4 446 us par image.
-- **Suite possible** : pour les lointains, le cout est la boucle des lignes (lignes et segments
-  sautes) : une table des segments par ligne, ou ne parcourir que les lignes qui avancent (a
-  etudier) ; a mesurer aussi sur vrai Falcon (test P6).
+- **Essai abandonne : table des lignes de l'image** (premier segment de chaque ligne, pour ne plus
+  parcourir les segments des lignes sautees ; un vaisseau lointain en parcourt ~90 pour rien sur
+  103). Exact, mais lointains 438 -> 415 us seulement, moyens et proches 4 a 7 % plus lents (le
+  saut par la table coute plus que de passer 1 ou 2 segments ; version hybride encore plus lente).
+  Les mesures sont reproductibles a l'identique ; l'alignement des boucles sur 16 octets ne change
+  rien.
+
+## Rectangles sales (2026-10-21, `-DSALE=1`, `PROT16S` / `PROT16SB`)
+- Avant : chaque image efface toute la bande (8,9 ms en 16 bits) puis repose tout le cockpit de la
+  bande en convertissant chaque pixel (4,4 ms). Simulation sur le scenario : il suffit d'effacer
+  43 % de la bande en moyenne (31 % au pas 51, 61 % au pas 125).
+- Maintenant : chaque ecran garde les rectangles ou l'on a dessine des vaisseaux la derniere fois
+  qu'il a servi (boite de l'original pour les vaisseaux tournes : `ech_boite`, qui contient tous
+  les pixels ecrits, verifie sur 4 000 cas ; boite calculee pour les vaisseaux droits) ; on
+  n'efface que les **vitres** de ces rectangles (`P_FENETRES` : vitres de chaque ligne), et l'on
+  ne repose le cockpit, deja converti en RGB565 (`P_COCK16`), que dans les rectangles de l'image
+  courante. Les rectangles qui se chevauchent sont fusionnes (boite englobante) : sans cela, au
+  pas 125, les memes pixels etaient traites plusieurs fois (40,1 ms au lieu de 36,9). Les etoiles
+  sous le cockpit opaque sont retirees des donnees (jamais visibles, mais plus recouvertes a chaque
+  image) : 75 au lieu de 100.
+- **Rendu identique** : `scripts/sale_verif.sh` rend les pas 0 a n a la suite dans les deux ecrans
+  (`-DFIGE=n -DSUITE=1`), avec et sans `SALE` : 0 pixel d'ecart aux pas 3, 51, 125, 200, 249.
+
+| ms par image (Hatari, 16 bits, rotation) | avant | rectangles sales |
+|---|---|---|
+| rendu complet, moyenne | 35,9 | **30,9** |
+| rendu complet, pire pas (125) | 36,9 | **33,9** |
+| rendu complet, pas 51 | 37,8 | **32,0** |
+
+  Marge sur 40 ms : ~9 ms en moyenne, 6 ms au pire. (Avec `SALE`, les lignes "effacement" et
+  "cockpit" mesurees seules n'ont plus de sens : elles dependent des rectangles de l'etape
+  d'avant ; seul le rendu complet compte.) Copie du cockpit par mots longs : sans effet.
+- Dans le jeu : les etoiles bougent (rectangles d'un pixel, ou effacees a leur ancienne place), et
+  les instruments ou tirs qui dessinent dans la bande devront noter leurs rectangles.
 
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit

@@ -13,7 +13,9 @@
 ; ech_clip (x0, y0, x1, y1 compris), ech_etat (indicateur garde d'un appel a l'autre, comme
 ; l'original : une variable globale), ech_cible (adresse du pixel (0, 0)), ech_trig (|cos| puis
 ; |sin|, 2 x 360 octets, 255 = 1 : tables du pilote du joueur), ech_palette (ECH_BPP = 2).
-; Modifie tous les registres (sauf sp).
+; Sortie : ech_nboite = 1 et ech_boite (x0, y0, x1, y1, dans ech_clip) : boite de l'original,
+; qui contient tous les pixels ecrits ; 0 si l'image est rejetee. Modifie tous les registres
+; (sauf sp).
 ;
 ; Principe (docs/analyse.md, "Mise a l'echelle des images") : cos' = |cos| x s >> 8, sin' de
 ; meme ; huit gestionnaires (quadrant x drapeaux) qui ne different que par des signes, decrits par
@@ -38,6 +40,7 @@ ECH_PIX	macro
 	section	text
 
 rot_reduite:
+	clr.w	ech_nboite
 	move.l	a0,ev_img
 	move.w	ech_angle,d0
 	move.w	ech_drap,d1
@@ -185,6 +188,24 @@ rot_reduite:
 	bgt.s	.dec
 	moveq	#0,d4
 .dec:	move.w	d4,ev_dec
+	lea	ech_boite,a2		; boite de l'image, limitee au rectangle (tous les pixels ecrits
+	cmp.w	(a1),d0			; y sont : rectangles sales du rendu)
+	bge.s	.b0
+	move.w	(a1),d0
+.b0:	move.w	d0,(a2)+
+	cmp.w	2(a1),d1
+	bge.s	.b1
+	move.w	2(a1),d1
+.b1:	move.w	d1,(a2)+
+	cmp.w	4(a1),d2
+	ble.s	.b2
+	move.w	4(a1),d2
+.b2:	move.w	d2,(a2)+
+	cmp.w	6(a1),d3
+	ble.s	.b3
+	move.w	6(a1),d3
+.b3:	move.w	d3,(a2)
+	move.w	#1,ech_nboite
 	; pas d'une ligne de l'image (rx, ry), mode de l'indicateur, sens du trace (sx, sy)
 	move.b	(a5)+,d0
 	ext.w	d0
@@ -856,6 +877,8 @@ ech_etat:	ds.w	1
 ech_cible:	ds.l	1
 ech_trig:	ds.l	1
 ech_palette:	ds.l	1
+ech_nboite:	ds.w	1
+ech_boite:	ds.w	4
 ev_img:		ds.l	1
 ev_pasx:	ds.l	1
 ev_pasy:	ds.l	1

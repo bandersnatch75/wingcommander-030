@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
 JEU   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB ECHT ECHT16 ECHB
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB
 
 all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -44,7 +44,9 @@ build/tests/PROT816B.PRG: OPTS := -DMOTEUR=816 -DBENCH=1
 build/tests/PROTO16B.PRG: OPTS := -DMOTEUR=16 -DBENCH=1
 build/tests/PROT16R.PRG: OPTS := -DMOTEUR=16 -DROT=1 $(PROTO_OPTS)
 build/tests/PROT16RB.PRG: OPTS := -DMOTEUR=16 -DROT=1 -DBENCH=1
-build/tests/PROTO8.PRG build/tests/PROTO16.PRG build/tests/PROTO816.PRG build/tests/PROTO8B.PRG build/tests/PROTO16B.PRG build/tests/PROT816B.PRG build/tests/PROT16R.PRG build/tests/PROT16RB.PRG: $(PROTO_DEPS) src/echelle.i
+build/tests/PROT16S.PRG: OPTS := -DMOTEUR=16 -DROT=1 -DSALE=1 $(PROTO_OPTS)
+build/tests/PROT16SB.PRG: OPTS := -DMOTEUR=16 -DROT=1 -DSALE=1 -DBENCH=1
+build/tests/PROTO8.PRG build/tests/PROTO16.PRG build/tests/PROTO816.PRG build/tests/PROTO8B.PRG build/tests/PROTO16B.PRG build/tests/PROT816B.PRG build/tests/PROT16R.PRG build/tests/PROT16RB.PRG build/tests/PROT16S.PRG build/tests/PROT16SB.PRG: $(PROTO_DEPS) src/echelle.i
 	@mkdir -p $(@D) emu/hd
 	$(VASM) $(VFLAGS) $(OPTS) -o $@ $<
 	cp $@ emu/hd/
