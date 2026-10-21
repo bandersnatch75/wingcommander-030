@@ -29,17 +29,21 @@ TRIG, PAL, IMG, CIBLE, PILE, RETOUR = 0x300000, 0x301000, 0x310000, 0x100000, 0x
 def assembler(bpp):
     DOSSIER.mkdir(parents=True, exist_ok=True)
     src = os.environ.get("ECH_SRC", RACINE / "src/echelle.i")
-    def sans_sections(f):           # (une seule section ; inclusions de src/ recopiees)
-        out = []
+    bss = []
+
+    def sans_sections(f):           # une seule section, comme le .PRG : variables (bss) a la fin
+        out, dans_bss = [], False
         for l in Path(f).read_text().splitlines():
             if l.startswith("\tsection"):
+                dans_bss = "bss" in l
                 continue
             if l.startswith("\tinclude\t"):
                 out += sans_sections(RACINE / "src" / l.split('"')[1])
                 continue
-            out.append(l)
+            (bss if dans_bss else out).append(l)
         return out
-    (DOSSIER / "echelle_u.i").write_text("\n".join(sans_sections(src)))
+    corps = sans_sections(src)
+    (DOSSIER / "echelle_u.i").write_text("\n".join(corps + ["\teven"] + bss))
     (DOSSIER / "echu.s").write_text(
         f"ECH_BPP\tequ\t{bpp}\nECH_LIGNE\tequ\t{320 * bpp}\n\torg\t$1000\n\tdc.w\t$4ef9\n"
         f"\tdc.l\tech_dessiner\n\tdc.l\t{','.join(VARS + ['ech_manque'])}\n"

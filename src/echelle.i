@@ -940,6 +940,7 @@ ech_gest:
 	even
 
 	section	bss
+ech_vars:				; (base des variables : adressage d16(a5))
 ech_x:		ds.w	1
 ech_y:		ds.w	1
 ech_s:		ds.w	1

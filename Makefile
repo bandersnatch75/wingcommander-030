@@ -35,6 +35,7 @@ build/lzb: tools-c/lzb.c
 
 # Prototype du moteur du vol (docs/prototype.md) : 8 bits + c2p, ou true color 16 bits ; B = mesure.
 # Donnees tirees de la copie GOG (orig/gog) : build/data/proto.bin, inclus (jamais diffuse).
+ECH_SRC := src/echelle.i src/echelle_agr.i src/echelle_dec.i src/echelle_droit.i
 PROTO_DEPS := src/proto.s src/falcon.i src/ikbd.i build/data/proto.i build/data/c2p8.i
 build/tests/PROTO8.PRG: OPTS := -DMOTEUR=8 $(PROTO_OPTS)
 build/tests/PROTO16.PRG: OPTS := -DMOTEUR=16 $(PROTO_OPTS)
@@ -46,7 +47,7 @@ build/tests/PROT16R.PRG: OPTS := -DMOTEUR=16 -DROT=1 $(PROTO_OPTS)
 build/tests/PROT16RB.PRG: OPTS := -DMOTEUR=16 -DROT=1 -DBENCH=1
 build/tests/PROT16S.PRG: OPTS := -DMOTEUR=16 -DROT=1 -DSALE=1 $(PROTO_OPTS)
 build/tests/PROT16SB.PRG: OPTS := -DMOTEUR=16 -DROT=1 -DSALE=1 -DBENCH=1
-build/tests/PROTO8.PRG build/tests/PROTO16.PRG build/tests/PROTO816.PRG build/tests/PROTO8B.PRG build/tests/PROTO16B.PRG build/tests/PROT816B.PRG build/tests/PROT16R.PRG build/tests/PROT16RB.PRG build/tests/PROT16S.PRG build/tests/PROT16SB.PRG: $(PROTO_DEPS) src/echelle.i
+build/tests/PROTO8.PRG build/tests/PROTO16.PRG build/tests/PROTO816.PRG build/tests/PROTO8B.PRG build/tests/PROTO16B.PRG build/tests/PROT816B.PRG build/tests/PROT16R.PRG build/tests/PROT16RB.PRG build/tests/PROT16S.PRG build/tests/PROT16SB.PRG: $(PROTO_DEPS) $(ECH_SRC)
 	@mkdir -p $(@D) emu/hd
 	$(VASM) $(VFLAGS) $(OPTS) -o $@ $<
 	cp $@ emu/hd/
@@ -55,7 +56,7 @@ build/data/proto.i: tools-py/make_proto.py tools-py/wc/images.py tools-py/wc/con
 
 # Test de src/echelle.i contre le modele Python (scripts/echelle_test.sh) : cas tires de la copie
 # GOG (build/data/echt.bin, jamais diffuse) ; ECHT16 : sortie 16 bits ; ECHB : mesure.
-ECHT_DEPS := src/echt.s src/echelle.i src/falcon.i build/data/echt.bin
+ECHT_DEPS := src/echt.s $(ECH_SRC) src/falcon.i build/data/echt.bin
 build/tests/ECHT.PRG: $(ECHT_DEPS)
 build/tests/ECHT16.PRG: OPTS := -DECH_BPP=2
 build/tests/ECHT16.PRG: $(ECHT_DEPS)

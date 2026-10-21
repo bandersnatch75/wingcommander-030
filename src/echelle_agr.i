@@ -184,58 +184,60 @@ rot_agrandie:
 	tst.b	ea_seg
 	seq	d3
 .av2:	move.b	d3,ea_avant
-	; lignes de l'image
-	move.l	ev_img,a0
+	; lignes de l'image (variables par a5)
+	lea	ech_vars,a5
+	move.l	ev_img-ech_vars(a5),a0
 	lea	8(a0),a1
-	move.l	a1,ea_segp
+	move.l	a1,ea_segp-ech_vars(a5)
 	move.w	4(a0),d0
 	neg.w	d0
-	move.w	d0,ea_r			; r = -haut
+	move.w	d0,ea_r-ech_vars(a5)			; r = -haut
 	move.w	4(a0),d0
 	add.w	6(a0),d0
 	addq.w	#1,d0
-	move.w	d0,ea_nlig
-	clr.b	ea_accx
-	clr.b	ea_accy
-.rang:	move.w	ea_Sp,d0		; xs = (Sp >> 8) + retenue de accx += Sp & $ff
-	add.b	d0,ea_accx
+	move.w	d0,ea_nlig-ech_vars(a5)
+	clr.b	ea_accx-ech_vars(a5)
+	clr.b	ea_accy-ech_vars(a5)
+.rang:	move.w	ea_Sp-ech_vars(a5),d0		; xs = (Sp >> 8) + retenue de accx += Sp & $ff
+	add.b	d0,ea_accx-ech_vars(a5)
 	scs	d1
 	neg.b	d1
 	lsr.w	#8,d0
 	add.b	d1,d0
-	move.b	d0,ea_xs
-	move.w	ea_Cp,d0		; ys de meme avec Cp
-	add.b	d0,ea_accy
+	move.b	d0,ea_xs-ech_vars(a5)
+	move.w	ea_Cp-ech_vars(a5),d0		; ys de meme avec Cp
+	add.b	d0,ea_accy-ech_vars(a5)
 	scs	d1
 	neg.b	d1
 	lsr.w	#8,d0
 	add.b	d1,d0
-	move.b	d0,ea_ys
-	tst.b	ea_avant
+	move.b	d0,ea_ys-ech_vars(a5)
+	tst.b	ea_avant-ech_vars(a5)
 	beq.s	.tr
 	bsr	agr_avance
-.tr:	move.b	ea_xs,d0
-	or.b	ea_ys,d0
+.tr:	move.b	ea_xs-ech_vars(a5),d0
+	or.b	ea_ys-ech_vars(a5),d0
 	beq.s	.lsuiv			; xs = ys = 0 : ligne non tracee
-.sg:	move.l	ea_segp,a6		; segments de la ligne r
+.sg:	move.l	ea_segp-ech_vars(a5),a6		; segments de la ligne r
 	move.w	(a6),d0
 	beq.s	.lsuiv
 	move.w	4(a6),d1
-	cmp.w	ea_r,d1
+	cmp.w	ea_r-ech_vars(a5),d1
 	bgt.s	.lsuiv
 	blt.s	.saute
 	bsr	agr_segment
-	move.l	ea_segp,a6
+	lea	ech_vars,a5
+	move.l	ea_segp-ech_vars(a5),a6
 	move.w	(a6),d0
 .saute:	addq.w	#1,d0
 	and.w	#-2,d0
 	lea	6(a6,d0.w),a6
-	move.l	a6,ea_segp
+	move.l	a6,ea_segp-ech_vars(a5)
 	bra.s	.sg
-.lsuiv:	addq.w	#1,ea_r
-	subq.w	#1,ea_nlig
+.lsuiv:	addq.w	#1,ea_r-ech_vars(a5)
+	subq.w	#1,ea_nlig-ech_vars(a5)
 	beq.s	.fin
-	tst.b	ea_avant
+	tst.b	ea_avant-ech_vars(a5)
 	bne	.rang
 	bsr	agr_avance
 	bra	.rang
@@ -244,38 +246,38 @@ rot_agrandie:
 ; depart de la ligne : x += mvx x xs, y += mvy x ys
 agr_avance:
 	moveq	#0,d0
-	move.b	ea_xs,d0
-	tst.w	ea_mvx
+	move.b	ea_xs-ech_vars(a5),d0
+	tst.w	ea_mvx-ech_vars(a5)
 	bpl.s	.x
 	neg.w	d0
-.x:	add.w	d0,ea_x
+.x:	add.w	d0,ea_x-ech_vars(a5)
 	moveq	#0,d0
-	move.b	ea_ys,d0
-	tst.w	ea_mvy
+	move.b	ea_ys-ech_vars(a5),d0
+	tst.w	ea_mvy-ech_vars(a5)
 	bpl.s	.y
 	neg.w	d0
-.y:	add.w	d0,ea_y
+.y:	add.w	d0,ea_y-ech_vars(a5)
 	rts
 
 ; Un segment de l'image (a6) : depart X, Y, fractions, puis la routine de trace (ea_rout).
 agr_segment:
 	move.w	2(a6),d0
-	add.w	ev_ga,d0		; c0 (16 bits)
-	mulu	ech_s,d0
+	add.w	ev_ga-ech_vars(a5),d0		; c0 (16 bits)
+	mulu	ech_s-ech_vars(a5),d0
 	lsr.l	#8,d0			; u = c0 x s >> 8 (16 bits)
 	move.w	d0,d1
 	moveq	#0,d2
-	move.b	ea_bh,d2
+	move.b	ea_bh-ech_vars(a5),d2
 	mulu	d2,d0			; t = u x bh
 	moveq	#0,d4
 	move.b	d0,d4			; f4a7
 	lsr.l	#8,d0			; (16 bits)
-	move.b	ea_bl,d2
+	move.b	ea_bl-ech_vars(a5),d2
 	mulu	d2,d1			; t = u x bl
 	moveq	#0,d3
 	move.b	d1,d3			; f4a6 (dl)
 	lsr.l	#8,d1
-	move.l	ea_rout,a0
+	move.l	ea_rout-ech_vars(a5),a0
 	jmp	(a0)			; (d0, d1 : decalages en y, en x ; signes par la routine)
 
 ; Routine "segments" (horizontaux vers la droite, une ligne d'ecran apres l'autre) : \1 sgx,
@@ -285,39 +287,39 @@ agr_segment:
 ; Registres : d1 = bl, d2 = bh, d3 = dl, d4 = ch, d5 = dh, d6 = ah, d7 = cl, a1 = pixels,
 ; a2 = (X, Y), a3 = palette, a6 = couleur.
 AGR_SEG	macro
-	bra.w	.de\@			; (routine + 4 : reprise par un trace decoupe, registres courants)
-	bra.w	.re\@
-.de\@:	move.w	ea_x,d5
+	dc.w	$6000,.de\@-*		; bra.w .de (taille imposee : routine + 4 = reprise par un trace
+	dc.w	$6000,.re\@-*		; decoupe, registres courants) ; bra.w .re
+.de\@:	move.w	ea_x-ech_vars(a5),d5
 	ifgt	\1
 	add.w	d1,d5			; X
 	else
 	sub.w	d1,d5
 	endc
-	move.w	ea_y,d6
+	move.w	ea_y-ech_vars(a5),d6
 	ifgt	\2
 	add.w	d0,d6			; Y
 	else
 	sub.w	d0,d6
 	endc
 	lea	6(a6),a1
-	move.w	(a6),ea_n
+	move.w	(a6),ea_n-ech_vars(a5)
 	move.w	d6,d7
 	muls	#ECH_LIGNE,d7
-	move.l	ech_cible,a2
+	move.l	ech_cible-ech_vars(a5),a2
 	add.l	d7,a2
 	move.w	d5,d7
 	ext.l	d7
 	add.l	d7,a2
 	add.l	d7,a2			; (X, Y)
-	move.l	ech_palette,a3
-	move.w	ea_Sp,d0		; f55f = f4a7 + Sp & $ff, c559 = Sp >> 8 + retenue
-	move.b	d4,ea_f55f
-	add.b	d0,ea_f55f
+	move.l	ech_palette-ech_vars(a5),a3
+	move.w	ea_Sp-ech_vars(a5),d0		; f55f = f4a7 + Sp & $ff, c559 = Sp >> 8 + retenue
+	move.b	d4,ea_f55f-ech_vars(a5)
+	add.b	d0,ea_f55f-ech_vars(a5)
 	scs	d7
 	neg.b	d7
 	lsr.w	#8,d0
 	add.b	d0,d7
-	move.b	d7,ea_c559
+	move.b	d7,ea_c559-ech_vars(a5)
 	ifne	\3
 	move.w	d5,d6
 	lsr.w	#8,d6			; ah = octet haut de X (reste de registre de l'original)
@@ -325,11 +327,11 @@ AGR_SEG	macro
 	move.b	d4,d6			; ah = f4a7
 	endc
 	move.b	d3,d5			; dh = dl
-	move.b	ea_bl,d1
-	move.b	ea_bh,d2
+	move.b	ea_bl-ech_vars(a5),d1
+	move.b	ea_bh-ech_vars(a5),d2
 	moveq	#0,d7
-	move.b	ea_xs,d7		; cl
-	move.b	ea_ys,d0		; compteur
+	move.b	ea_xs-ech_vars(a5),d7		; cl
+	move.b	ea_ys-ech_vars(a5),d0		; compteur
 	beq.s	.ii\@
 .i\@:
 	ifgt	\4
@@ -364,7 +366,7 @@ AGR_SEG	macro
 	ifne	\6
 	move.b	d0,d4			; ch = compteur
 	endc
-	move.b	ea_c559,d0
+	move.b	ea_c559-ech_vars(a5),d0
 	ext.w	d0			; -c55x dans le mot haut de d7 (cl n'y utilise que l'octet bas)
 	neg.w	d0
 	swap	d7
@@ -429,46 +431,46 @@ AGR_SEG	macro
 ; de l'initialisation, \4 arret (0 : jne, 1 : jg), \5 dx, \6 dyA (retenue de ch : cl et y),
 ; \7 cl en boucle B. Registres comme AGR_SEG.
 AGR_COL	macro
-	bra.w	.de\@			; (routine + 4 : reprise par un trace decoupe, registres courants)
-	bra.w	.re\@
-.de\@:	move.w	ea_x,d5
+	dc.w	$6000,.de\@-*		; bra.w .de (taille imposee : routine + 4 = reprise par un trace
+	dc.w	$6000,.re\@-*		; decoupe, registres courants) ; bra.w .re
+.de\@:	move.w	ea_x-ech_vars(a5),d5
 	ifgt	\1
 	add.w	d1,d5
 	else
 	sub.w	d1,d5
 	endc
-	move.w	ea_y,d6
+	move.w	ea_y-ech_vars(a5),d6
 	ifgt	\2
 	add.w	d0,d6
 	else
 	sub.w	d0,d6
 	endc
 	lea	6(a6),a1
-	move.w	(a6),ea_n
+	move.w	(a6),ea_n-ech_vars(a5)
 	move.w	d6,d7
 	muls	#ECH_LIGNE,d7
-	move.l	ech_cible,a2
+	move.l	ech_cible-ech_vars(a5),a2
 	add.l	d7,a2
 	move.w	d5,d7
 	ext.l	d7
 	add.l	d7,a2
 	add.l	d7,a2
-	move.l	ech_palette,a3
-	move.w	ea_Cp,d0		; f55e = dl + Cp & $ff, c558 = Cp >> 8 + retenue
-	move.b	d3,ea_f55e
-	add.b	d0,ea_f55e
+	move.l	ech_palette-ech_vars(a5),a3
+	move.w	ea_Cp-ech_vars(a5),d0		; f55e = dl + Cp & $ff, c558 = Cp >> 8 + retenue
+	move.b	d3,ea_f55e-ech_vars(a5)
+	add.b	d0,ea_f55e-ech_vars(a5)
 	scs	d7
 	neg.b	d7
 	lsr.w	#8,d0
 	add.b	d0,d7
-	move.b	d7,ea_c558
+	move.b	d7,ea_c558-ech_vars(a5)
 	move.b	d4,d6			; ah = f4a7
 	move.b	d3,d5			; dh = dl
-	move.b	ea_bl,d1
-	move.b	ea_bh,d2
+	move.b	ea_bl-ech_vars(a5),d1
+	move.b	ea_bh-ech_vars(a5),d2
 	moveq	#0,d7
-	move.b	ea_ys,d7		; cl
-	move.b	ea_xs,d0		; compteur
+	move.b	ea_ys-ech_vars(a5),d7		; cl
+	move.b	ea_xs-ech_vars(a5),d0		; compteur
 	beq.s	.ii\@
 .i\@:
 	ifgt	\3
@@ -499,7 +501,7 @@ AGR_COL	macro
 	else
 	bra.s	.i\@
 	endc
-.ii\@:	move.b	ea_c558,d0		; (ch = f4a7 : d4)
+.ii\@:	move.b	ea_c558-ech_vars(a5),d0		; (ch = f4a7 : d4)
 	ext.w	d0			; -c55x dans le mot haut de d7 (cl n'y utilise que l'octet bas)
 	neg.w	d0
 	swap	d7

@@ -277,6 +277,20 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
 - Profil corrige du pire pas (125, rectangles sales) : effacement des vitres dans les rectangles
   9 %, cockpit recopie 6,5 % (le grand vaisseau couvre presque toute la bande), puis les ecritures
   de pixels des vaisseaux et les tetes de segment.
+- `tools-py/profil_symboles.py` (appele par `scripts/profil.sh`) : profil regroupe par routine
+  (cycles, instructions, cycles par instruction, defauts du cache). Au pas 125 : phases de
+  `dec_s5e` 28 % (1,5 cycle par instruction), mais les chemins par segment et par ligne
+  (boucle des lignes de `rot_agrandie`, `dc_tete*`, `dc_registres`, `agr_avance`,
+  `agr_segment`) font ~17 % a 9-13 cycles par instruction : du code dilue, hors cache.
+- **Variables de l'agrandissement adressees par rapport a a5** (`NOM-ech_vars(a5)`, 4 octets au
+  lieu de 6 par operande, ~570 operandes ; a5 = `ech_vars` dans ces chemins, rechargee apres
+  chaque `bsr agr_segment` et a l'entree de `dc_registres_s` / `_c`) : code plus court, moins de
+  defauts du cache. **Pire pas 48,3 -> 46,2 ms, moyenne 40,6 -> 39,9 ms** (rectangles sales,
+  meme banc), PIRE_R 32,4 -> 32,7 ms ; 0 ecart (familles decoupees, echelle68, echelle_test,
+  sale_verif). Pieges : vasm raccourcit un `bra.w` explicite (les entrees "routine + 4"
+  d'AGR_SEG / AGR_COL sont codees `dc.w $6000,etiquette-*`) ; le Makefile ne suivait pas
+  `echelle_agr.i`, `echelle_dec.i`, `echelle_droit.i` (`ECH_SRC`) : des bancs avaient tourne sur
+  d'anciens binaires.
 
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit
