@@ -258,7 +258,8 @@ cas tires au hasard : `echelle.py GRAINE N`).
   aiguillage `di` = octant XOR drapeaux -> gestionnaires 8 a 15 de la table `cs:0x4ac`.
 - **Miroirs, quarts de tour, rotation (2026-10-21)** : `tools-py/wc/echelle.py` (`dessiner(...)`,
   `python echelle.py N` : verification par domaine contre le code original, cas aleatoires dont la
-  moitie decoupes). Etat actuel, **0 ecart** sur 200 cas par domaine :
+  moitie decoupes). **Complet (2026-10-21) : 0 ecart sur 45 000 cas** (`echelle.py 5000` : 9
+  domaines, dont tous angles, miroirs et echelles 2/256 a 4 pres des bords, etat compris) :
   - aiguillage : angle >= 180 -> angle - 180 et drapeaux ^ 0x30 (demi-tour = deux miroirs) ;
     `di` = cas d'angle (0 : 0 degre, 2 : 1-89, 4 : 90, 6 : 91-179) + 8 si s >= 0x100 + drapeaux
     (0x10 miroir horizontal, 0x20 vertical) ; |cos| et |sin| en octets (255 = 1), tables
@@ -267,7 +268,12 @@ cas tires au hasard : `echelle.py GRAINE N`).
     borne (+1 en reduction, -1 en agrandissement : asymetrie de l'original) ;
   - **90 et 270 degres** : lignes de l'image -> colonnes d'ecran, colonnes -> lignes ; etendues et
     sens propres a chaque drapeau (combinaisons trouvees par recherche systematique, verifiees) ;
-    agrandissement : fraction de depart non inversee et etendue + 1 en x (`0x11b5`) ;
+    agrandissement : fraction de depart non inversee et etendue + 1 en x (`0x11b5`) ; image hors
+    du rectangle (`0x5860` vers le bas, `0x5a02` vers le haut) : le nombre de pixels restant d'un
+    segment apres decoupe est teste comme un **octet signe** (`or ah,ah / jle`) : un segment de
+    128 pixels ou plus n'est pas trace (seul son pixel coupe par le bord d'arrivee l'est, avec la
+    valeur du premier pixel) : des colonnes manquent sur les grands vaisseaux (SHIP.V07, 130 a
+    155 px) a 90 degres, a reproduire ;
   - **rotation 1-89 en reduction sans drapeau** (`0x1d55` ; `0x986`, `0x9f8`, `0x1f49`, `0x29a7`,
     `0x2a09`) : trace en avant par accumulateurs 8 bits : cos' = |cos|*s >> 8, sin' de meme ;
     coin haut-gauche tourne (produits tronques un a un) ; d'une ligne de l'image a la suivante, x
@@ -280,11 +286,21 @@ cas tires au hasard : `echelle.py GRAINE N`).
     avant la premiere ligne : la premiere ligne d'une rotation depend de la rotation precedente
     (a reproduire dans le jeu : une variable globale) ; image entierement hors de la decoupe :
     rejet par la boite englobante (arithmetique 8/16 bits de `0x986`), etat inchange.
-- **Reste a faire** : trace decoupe exact de la rotation (`0x1fe3`, `0x2a32` : saut calcule par
-  division a l'entree du rectangle, compteurs de largeur/hauteur, rebouchage d'un pixel au coin :
-  aujourd'hui approche par "ecritures hors du rectangle ignorees", qui differe d'un pixel dans
-  quelques coins) ; rotation 91-179 (`0x3403`) ; agrandissement tourne (`0x3e60`, `0x5ba9`) ;
-  rotation avec drapeaux (`0x1d7f`, `0x1e46`, `0x1e70`...).
+  - **rotation en reduction, tous angles et miroirs** (quadrants 1-89 et 91-179, 4 drapeaux) :
+    meme trace, sens (sx, sy) par gestionnaire ; trace decoupe exact (`0x1fe3`, `0x2a32`...) :
+    saut par division a l'entree du rectangle, compteurs de sortie, rebouchage du coin d'entree
+    (pas "le trace entier restreint au rectangle", qui differe d'un pixel dans des coins) ;
+  - **rotation en agrandissement** (s >= 0x100, 16 gestionnaires : 4 preparations x 4 boucles,
+    traces `0x411f`, `0x4298`, `0x5cc1`, `0x5e40`) : chaque pixel devient un parallelogramme de
+    segments horizontaux (|cos| < |sin|) ou de colonnes ; transcription au niveau des registres
+    (retenues, emprunts, sauts signes, reste de registre) ; image hors du rectangle : 8 traces
+    decoupes (`tools-py/wc/agrandi_decoupe.py` : tetes `0x4424`, `0x4c0e`, `0x61f0`, `0x696c`,
+    segments / colonnes) : entree par un bord le long de la ligne (saut d'un nombre entier de
+    pas, puis des pixels de l'image couverts), phases bord d'entree / milieu / bord de sortie,
+    retour a la routine non decoupee quand plus aucun bord n'est a craindre.
+- **Pour le 68030** : ces modeles Python sont la specification ; le code du Falcon pourra suivre
+  une autre organisation (tables, deroulage) tant que `echelle.py` reste la reference au pixel
+  pres (comparer ses sorties a celles du Falcon sur les memes tirages).
 
 ## Dessin des objets du vol (2026-10-21)
 Code statique, verifie en partie (tables lues dans WC.EXE). Tableaux par objet (mots, indexes par

@@ -5,8 +5,8 @@
 #
 # Domaines verifies (0 ecart) : angle 0 et 180 (tous drapeaux, toutes echelles), angle 90 et 270
 # (tous drapeaux, toutes echelles), rotation de tout angle en reduction (tous drapeaux, trace
-# decoupe exact compris), rotation en agrandissement sans decoupe. A faire : agrandissement tourne
-# decoupe (NotImplementedError).
+# decoupe exact compris), rotation en agrandissement (tous drapeaux, traces decoupes compris :
+# agrandi_decoupe.py). Etat garde d'un appel a l'autre compris.
 #
 # Aiguillage de l'original : angle >= 180 -> angle - 180 et drapeaux ^ 0x30 (demi-tour = deux
 # miroirs) ; drapeaux 0x10 = miroir horizontal, 0x20 = vertical ; s < 0x100 : reduction (un pixel
@@ -22,6 +22,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 from conteneur import blocs
 from images import collection, image, mot
+from agrandi_decoupe import TRACES as TRACES_DECOUPES
 
 L, H = 320, 200
 _RACINE = Path(__file__).resolve().parents[2]
@@ -82,6 +83,49 @@ def _remplir(ecran, im, px, py, clip, transpose):
             xa, xb, ya, yb = max(xa, cx0), min(xb, cx1 + 1), max(ya, cy0), min(yb, cy1 + 1)
             if xa < xb and ya < yb:
                 ecran[ya:yb, xa:xb] = v
+
+
+def _quart_agrandi_decoupe(ecran, bloc, o, px, py, acc, s, recul, clip):
+    """Quart de tour en agrandissement, image hors du rectangle (traces 0x5860, vers le bas, et
+    0x5a02, vers le haut) : comme _remplir, sauf que le nombre de pixels d'un segment restant apres
+    la decoupe est teste comme un octet signe (or ah,ah / jle) : a 128 et plus, le segment n'est pas
+    trace ; seul le pixel coupe par le bord d'arrivee l'est (s'il y en a un), avec la valeur du
+    premier pixel, depuis le debut du segment. Calculs dans le sens du trace (t = y ou -y)."""
+    cx0, cy0, cx1, cy1 = clip
+    ga, ha = mot(bloc, o + 2, True), mot(bloc, o + 4, True)
+    proche, loin = (-cy1, -cy0) if recul else (cy0, cy1)
+    for yy, xx, pix in lignes(bloc, o):
+        r, c0, n = yy + ha, xx + ga, len(pix)
+        xa, xb = max(px[r][0], cx0), min(px[r][1], cx1 + 1)
+        if xa >= xb:
+            continue
+        if recul:
+            st = [1 - py[c0 + j][1] for j in range(n)] + [1 - py[c0 + n - 1][0]]
+        else:
+            st = [py[c0 + j][0] for j in range(n)] + [py[c0 + n - 1][1]]
+        y0, cl = st[0], (c0 * s + acc) & 0xFF
+        if y0 > loin or st[n] < proche:
+            continue
+        k, partiel = n, False
+        if st[n] > loin:
+            k, reste = divmod(((loin + 1 - y0) << 8) - cl, s)
+            partiel = reste != 0
+        q = ((proche - y0) << 8) - cl
+        q = q // s if y0 < proche else 0
+        reste_px = (k - q) & 0xFF
+        if reste_px and reste_px < 128:
+            j0, j1 = q, k + (1 if partiel else 0)
+            for j in range(j0, j1):
+                a, b = max(st[j], proche), min(st[j + 1], loin + 1)
+                for t in range(a, b):
+                    ecran[-t if recul else t, xa:xb] = pix[j]
+        elif partiel:
+            nb = ((loin + 1 - st[k]) & 0xFF) or 256
+            t0 = max(y0, proche)
+            for t in range(t0, t0 + nb):
+                yv = -t if recul else t
+                if 0 <= yv < H:
+                    ecran[yv, xa:xb] = pix[q]
 
 
 # --- rotation en reduction ----------------------------------------------------------------------
@@ -453,6 +497,9 @@ def _ligne_tournee(ecran, px, c0, bx, bp, cl, ch, sx, sy, e, decoupe, clip):
 # avancent par les octets bruts |cos| et |sin| (pas mis a l'echelle). Transcription au niveau des
 # registres : retenues, emprunts, sauts signes (jg, jle) et une valeur de registre heritee (octet
 # haut de x dans 0x4172) compris. Verifie sur ~440 cas (16 gestionnaires) sans decoupe.
+# Boite hors du rectangle : traces decoupes (agrandi_decoupe.py), qui ne sont pas "le trace
+# entier restreint au rectangle" (entree par un bord le long de la ligne, arrets propres).
+
 
 def _s8(v):
     v &= 0xFF
@@ -539,8 +586,7 @@ def _rotation_agrandie(ecran, bloc, o, x, y, s, angle, f, clip, etat):
     # rejet : la boite est entierement hors du rectangle (meme test que chaque preparation)
     if boite[0] > cx1 or boite[2] < cx0 or boite[1] > cy1 or boite[3] < cy0:
         return etat
-    if not (boite[0] >= cx0 and boite[2] <= cx1 and boite[1] >= cy0 and boite[3] <= cy1):
-        raise NotImplementedError("agrandissement tourne decoupe (0x4424, 0x4c0e, 0x61f0, 0x696c)")
+    decoupe = not (boite[0] >= cx0 and boite[2] <= cx1 and boite[1] >= cy0 and boite[3] <= cy1)
     (sgx, sgy), rseg, rcol = TRACES[trace]
     segs = lignes(bloc, o)
     p548, p54a = bx, bp
@@ -575,7 +621,10 @@ def _rotation_agrandie(ecran, bloc, o, x, y, s, angle, f, clip, etat):
                 t = u * bl
                 f4a6 = t & 0xFF
                 X = p548 + sgx * ((t >> 8) & 0xFFFF)
-                if bl < bh:
+                if decoupe:
+                    TRACES_DECOUPES[(trace, bl < bh)](ecrire, clip).tracer(
+                        px, c0, s, bl, bh, Cp, Sp, p548, p54a, xs, ys)
+                elif bl < bh:
                     _segments(ecrire, px, X, Y, f4a6, f4a7, bl, bh, Sp, xs, ys, SEG[rseg])
                 else:
                     _colonnes(ecrire, px, X, Y, f4a6, f4a7, bl, bh, Cp, xs, ys, COL[rcol])
@@ -762,17 +811,21 @@ def dessiner(ecran, bloc, index, x, y, s, angle=0, drapeaux=0, clip=(0, 0, L - 1
             ex, rx, ey, ry = _Q_AGR[f]
             px = axe_90_agrandi(x, (ha, ba)[ex], im.shape[0], s, 1, rx)
             py = axe_90_agrandi(y, (ga, dr)[ey], im.shape[1], s, 0, ry)
-            _remplir(ecran, im, px, py, clip, True)
+            cx0, cy0, cx1, cy1 = clip
+            if (min(u for u, _ in px) >= cx0 and max(v for _, v in px) - 1 <= cx1 and
+                    min(u for u, _ in py) >= cy0 and max(v for _, v in py) - 1 <= cy1):
+                _remplir(ecran, im, px, py, clip, True)
+            else:
+                _quart_agrandi_decoupe(ecran, bloc, o, px, py, ((ga, dr)[ey] * s) & 0xFF, s, ry, clip)
         return etat
     if s < 0x100:
         return _rotation_reduite(ecran, bloc, o, x, y, s, a, f, clip, etat)
     return _rotation_agrandie(ecran, bloc, o, x, y, s, a, f, clip, etat)
-    raise NotImplementedError(f"angle {angle}, echelle {s:#x}, drapeaux {drapeaux:#x}")
 
 
 # --- verification -------------------------------------------------------------------------------
 
-DOMAINES = {   # nom : (echelles, angles, drapeaux)
+DOMAINES = {   # nom : (echelles, angles, drapeaux) ; "bords" : rectangle et position pres d'un bord
     "0 degre": ((1, 1024), [0], [0]),
     "miroirs a 0 degre": ((1, 1024), [0], [0x10, 0x20, 0x30]),
     "180 degres": ((1, 1024), [180], [0, 0x10, 0x20, 0x30]),
@@ -781,6 +834,7 @@ DOMAINES = {   # nom : (echelles, angles, drapeaux)
     "rotation reduite 1-89, miroirs": ((2, 256), list(range(1, 90)) + list(range(181, 270)), [0, 0x10, 0x20, 0x30]),
     "rotation reduite 91-179, miroirs": ((2, 256), list(range(91, 180)) + list(range(271, 360)), [0, 0x10, 0x20, 0x30]),
     "rotation agrandie, miroirs": ((0x100, 0x1c0), [a for a in range(1, 360) if a % 90], [0, 0x10, 0x20, 0x30]),
+    "tous angles pres des bords": ((2, 0x400), list(range(360)), [0, 0x10, 0x20, 0x30]),
 }
 
 
@@ -808,6 +862,11 @@ def verifier(nom, n=100, graine=1, decoupe=True):
         x, y = int(rng.integers(40, 280)), int(rng.integers(30, 170))
         clip = (int(rng.integers(0, 100)), int(rng.integers(0, 60)), int(rng.integers(200, 320)),
                 int(rng.integers(120, 200))) if decoupe and rng.random() < 0.5 else (0, 0, L - 1, H - 1)
+        if "bords" in nom:
+            clip = (int(rng.integers(20, 150)), int(rng.integers(10, 90)), int(rng.integers(160, 300)),
+                    int(rng.integers(100, 190)))
+            x = int(rng.choice([clip[0], clip[2]]) + rng.integers(-40, 40))
+            y = int(rng.choice([clip[1], clip[3]]) + rng.integers(-40, 40))
         ref = pil.dessiner(b, idx, x, y, echelle=s, angle=a, drapeaux=f, clip=clip, etat=e)
         moi = np.full((H, L), 0xFF, np.uint8)
         try:

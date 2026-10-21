@@ -41,7 +41,8 @@ francais.
   x86 16 bits ; image de WC.EXE en `0x1200`).
   `overlays.py` (overlays VROOMM de WC.EXE), `appels.py ADRESSE...` (appelants d'une fonction).
   `supertm.py` (code original de mise a l'echelle de SUPERTM.DRV execute dans Unicorn : reference
-  exacte), `echelle.py [GRAINE N]` (reimplementation comparee a l'original : 0 ecart attendu).
+  exacte), `echelle.py [N]` (reimplementation comparee a l'original, N cas par domaine : 0 ecart
+  attendu ; ~1 min pour 5000), `agrandi_decoupe.py` (traces decoupes de l'agrandissement tourne).
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.
 - Prototype du moteur (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`
