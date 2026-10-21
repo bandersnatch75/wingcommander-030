@@ -77,41 +77,76 @@ dc_sautpx:
 	and.w	#$ff,d2
 	rts
 
-; pixel suivant (segments : chv <> 0) : Z = 1 a la fin du segment ; sinon ea_c559 = chv
+; pixel suivant (segments : chv <> 0) : Z = 1 a la fin du segment ; sinon -chv -> mot haut de d7
 dc_suivs:
 	addq.l	#1,a1
 	move.w	ea_Sp,d0
 	add.b	d0,ea_f55f
-	scs	ea_c559
-	neg.b	ea_c559
-	lsr.w	#8,d0
-	add.b	d0,ea_c559
+	scs	d0
+	neg.b	d0
+	add.b	ea_Sp,d0			; (octet haut du mot ea_Sp)
 	subq.w	#1,ea_n
 	ble.s	.fin
-	tst.b	ea_c559
+	tst.b	d0
 	beq.s	dc_suivs
+	ext.w	d0			; -chv dans le mot haut de d7
+	neg.w	d0
+	swap	d7
+	move.w	d0,d7
+	swap	d7
 	moveq	#1,d0
 	rts
 .fin:	moveq	#0,d0
 	rts
 
-; pixel suivant (colonnes : chv > 0, signe) : Z = 1 a la fin ; sinon ea_c558 = chv
+; pixel suivant (colonnes : chv > 0, signe) : Z = 1 a la fin ; sinon -chv -> mot haut de d7
 dc_suivc:
 	addq.l	#1,a1
 	move.w	ea_Cp,d0
 	add.b	d0,ea_f55e
-	scs	ea_c558
-	neg.b	ea_c558
-	lsr.w	#8,d0
-	add.b	d0,ea_c558
+	scs	d0
+	neg.b	d0
+	add.b	ea_Cp,d0			; (octet haut du mot ea_Cp)
 	subq.w	#1,ea_n
 	ble.s	.fin
-	tst.b	ea_c558
+	tst.b	d0
 	ble.s	dc_suivc
+	ext.w	d0			; -chv dans le mot haut de d7
+	neg.w	d0
+	swap	d7
+	move.w	d0,d7
+	swap	d7
 	moveq	#1,d0
 	rts
 .fin:	moveq	#0,d0
 	rts
+
+; pixel suivant, en ligne dans les phases (un appel lointain sort la boucle du cache
+; d'instructions de 256 octets : deux defauts de cache par pixel) : \1 = Sp / Cp, \2 = f55f / f55e,
+; \3 : 0 segments (chv <> 0), 1 colonnes (chv > 0, signe) ; fin du segment : rts ; sinon -chv dans
+; le mot haut de d7.
+DC_SUIV	macro
+.s\@:	addq.l	#1,a1
+	move.w	\1,d0
+	add.b	d0,\2
+	scs	d0
+	neg.b	d0
+	add.b	\1,d0			; (octet haut du mot)
+	subq.w	#1,ea_n
+	bgt.s	.n\@
+	rts
+.n\@:	tst.b	d0
+	ifeq	\3
+	beq.s	.s\@
+	else
+	ble.s	.s\@
+	endc
+	ext.w	d0
+	neg.w	d0
+	swap	d7
+	move.w	d0,d7
+	swap	d7
+	endm
 
 ; couleur du pixel courant -> a6
 DC_COUL	macro
@@ -145,8 +180,28 @@ DC_LIGNE	macro
 .f\@:
 	endm
 
-; registres des phases : (Xd, Yd) = (dc_X, dc_Y) -> a2, X -> a5, clip -> a0, palette, pixel
+; registres des phases : (Xd, Yd) = (dc_X, dc_Y) -> a2, X -> a5, clip -> a0, palette, pixel ;
+; compteurs dans les mots hauts de d5 (-c56f), d6 (-c571), d7 (-c559 ou -c558, signe) : d5, d6,
+; d7 n'y sont utilises qu'en octets (dh, ah, cl). Decompte : add.l #$10000 ; encore > 0 : bmi.
+dc_registres_s:
+	move.b	ea_c559,d0
+	bra.s	dc_registres
+dc_registres_c:
+	move.b	ea_c558,d0
 dc_registres:
+	ext.w	d0
+	neg.w	d0
+	swap	d7
+	move.w	d0,d7
+	swap	d7
+	swap	d5
+	move.w	dc_c56f,d5
+	neg.w	d5
+	swap	d5
+	swap	d6
+	move.w	dc_c571,d6
+	neg.w	d6
+	swap	d6
 	move.w	dc_Y,d0
 	muls	#ECH_LIGNE,d0
 	move.l	ech_cible,a2
@@ -337,14 +392,17 @@ dec_s41:
 	bra.s	.i1
 .ib:	tst.b	d0
 	bgt.s	.i
-.i1:	bsr	dc_registres
+.i1:	bsr	dc_registres_s
 	moveq	#0,d0
 	move.b	d7,d0
-	sub.w	d0,dc_c56f		; c56f -= cl
-	ble	.p3t
+	swap	d5			; c56f -= cl (mot haut de d5 : -c56f)
+	add.w	d0,d5
+	swap	d5
+	tst.l	d5
+	bpl	.p3t
 	; phase 1 : segments coupes par le bord gauche
-	tst.b	ea_c559
-	bgt	.p1px
+	tst.l	d7
+	bmi	.p1px
 	bra	.p1n
 .p1px:	DC_COUL
 .p1r:	move.w	(a0),d0
@@ -364,29 +422,27 @@ dec_s41:
 	bcc	.p1a
 .p1b:	add.b	d1,d5
 	bcc	.p1b1
-	subq.w	#1,dc_c56f
+	add.l	#$10000,d5
 	addq.b	#1,d7
 .p1b1:	add.b	d2,d6
 	bcc	.p1b
-	subq.w	#1,dc_c571
-	ble	dc_ret
-	tst.w	dc_c56f
-	bgt	.p1c
-	subq.b	#1,ea_c559
+	add.l	#$10000,d6
+	bpl	dc_ret
+	tst.l	d5
+	bmi	.p1c
+	add.l	#$10000,d7
 	bra	.p3t
-.p1c:	subq.b	#1,ea_c559
-	bgt	.p1r
-.p1n:	bsr	dc_suivs
-	beq	dc_ret
+.p1c:	add.l	#$10000,d7
+	bmi	.p1r
+.p1n:	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p1px
 .p1s2:	move.w	dc_dra,d0		; plus de bord gauche : sans bord droit ni bas, trace simple
 	and.w	#$c,d0
 	beq	agr_s41+4
 	; phase 2 : segments entiers
-	tst.b	ea_c559
-	bgt	.p2px
-	bsr	dc_suivs
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p2px
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p1px
 .p2px:	DC_COUL
 .p2r:	move.l	a2,a4
@@ -403,26 +459,24 @@ dec_s41:
 	bcc	.p2a
 .p2b:	add.b	d1,d5
 	bcc	.p2b1
-	subq.w	#1,dc_c56f
+	add.l	#$10000,d5
 	addq.b	#1,d7
 .p2b1:	add.b	d2,d6
 	bcc	.p2b
-	subq.w	#1,dc_c571
-	ble	dc_ret
-	tst.w	dc_c56f
-	bgt	.p2c
-	subq.b	#1,ea_c559
+	add.l	#$10000,d6
+	bpl	dc_ret
+	tst.l	d5
+	bmi	.p2c
+	add.l	#$10000,d7
 	bra	.p3t
-.p2c:	subq.b	#1,ea_c559
-	bgt	.p2r
-	bsr	dc_suivs
-	beq	dc_ret
+.p2c:	add.l	#$10000,d7
+	bmi	.p2r
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p2px
 	; phase 3 : segments coupes par le bord droit
-.p3t:	tst.b	ea_c559
-	bgt	.p3px
-	bsr	dc_suivs
-	beq	dc_ret
+.p3t:	tst.l	d7
+	bmi	.p3px
+	DC_SUIV	ea_Sp,ea_f55f,0
 .p3px:	DC_COUL
 .p3r:	move.w	a5,d0			; depassement : X + cl - x1 - 1
 	add.w	d7,d0
@@ -451,12 +505,11 @@ dec_s41:
 	addq.b	#1,d7
 .p3b1:	add.b	d2,d6
 	bcc	.p3b
-	subq.w	#1,dc_c571
-	ble	dc_ret
-	subq.b	#1,ea_c559
-	bgt	.p3r
-	bsr	dc_suivs
-	beq	dc_ret
+	add.l	#$10000,d6
+	bpl	dc_ret
+	add.l	#$10000,d7
+	bmi	.p3r
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p3px
 
 ; --- colonnes (Col41D.r4877) ---
@@ -582,7 +635,7 @@ dec_c41:
 	bra.s	.i1
 .ib:	tst.b	d0
 	bgt.s	.i
-.i1:	bsr	dc_registres
+.i1:	bsr	dc_registres_c
 	move.w	dc_Y,d0			; bp = Y
 	cmp.w	6(a0),d0
 	blt	.p_
@@ -593,7 +646,7 @@ dec_c41:
 	ble	dc_ret
 	move.b	d0,d7
 	move.w	6(a0),dc_Y
-	bsr	dc_registres
+	bsr	dc_registres_c
 	bra	.p3e
 .p_:	sub.w	d7,d0			; bp = Y - (cl - 1)
 	addq.w	#1,d0
@@ -601,10 +654,9 @@ dec_c41:
 	cmp.w	2(a0),d0
 	bge	.p2e
 	; phase 1 : colonnes qui traversent le bord haut
-	tst.b	ea_c558
-	bne	.p1px
-	bsr	dc_suivc
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p1px
+	DC_SUIV	ea_Cp,ea_f55e,1
 .p1px:	DC_COUL
 .p1r:	move.w	dc_bp,d0
 	cmp.w	2(a0),d0
@@ -619,7 +671,7 @@ dec_c41:
 	bcc	.p1a1
 	addq.b	#1,d7
 	lea	ECH_LIGNE(a2),a2
-	subq.w	#1,dc_c571
+	add.l	#$10000,d6
 .p1a1:	add.b	d1,d3
 	bcc	.p1a
 .p1b:	add.b	d2,d6
@@ -628,30 +680,28 @@ dec_c41:
 	subq.b	#1,d7
 .p1b1:	add.b	d1,d5
 	bcc	.p1b
-	subq.w	#1,dc_c56f
-	beq	dc_ret
+	add.l	#$10000,d5
+	bpl	dc_ret
 	cmp.w	4(a0),a5
 	bgt	dc_ret
-	subq.b	#1,ea_c558
-	bne	.p1r
-	bsr	dc_suivc
-	beq	dc_ret
+	add.l	#$10000,d7
+	bmi	.p1r
+	DC_SUIV	ea_Cp,ea_f55e,1
 	bra	.p1px
 	; phase 2 : colonnes entieres
 .p2e:	move.w	dc_dra,d0
 	and.w	#$c,d0
 	beq	agr_c41+4
-	tst.b	ea_c558
-	bne	.p2px
-	bsr	dc_suivc
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p2px
+	DC_SUIV	ea_Cp,ea_f55e,1
 .p2px:	DC_COUL
 .p2r:	DC_COLONNE	d7
 	addq.l	#2,a2
 .p2a:	add.b	d2,d4
 	bcc	.p2a1
-	subq.w	#1,dc_c571
-	ble	.p2a1
+	add.l	#$10000,d6
+	bpl	.p2a1
 	addq.b	#1,d7
 	lea	ECH_LIGNE(a2),a2
 .p2a1:	add.b	d1,d3
@@ -662,27 +712,25 @@ dec_c41:
 .p2b1:	add.b	d1,d5
 	bcc	.p2b
 	addq.w	#1,a5
-	subq.w	#1,dc_c56f
-	beq	.p2x
-	tst.w	dc_c571
-	ble	.p2x
-	subq.b	#1,ea_c558
-	bne	.p2r
-	bsr	dc_suivc
-	beq	dc_ret
+	add.l	#$10000,d5
+	bpl	.p2x
+	tst.l	d6
+	bpl	.p2x
+	add.l	#$10000,d7
+	bmi	.p2r
+	DC_SUIV	ea_Cp,ea_f55e,1
 	bra	.p2px
 .p2x:	move.w	dc_dra,d0		; fin de la place : phase 3 si bord bas
 	and.w	#8,d0
 	beq	dc_ret
-	subq.b	#1,ea_c558
+	add.l	#$10000,d7
 	; phase 3 : colonnes coupees par le bas
 .p3e:	cmp.w	4(a0),a5
 	bgt	dc_ret
 	move.w	a5,dc_bp
-	tst.b	ea_c558
-	bgt	.p3px
-	bsr	dc_suivc
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p3px
+	DC_SUIV	ea_Cp,ea_f55e,1
 .p3px:	DC_COUL
 .p3r:	DC_COLONNE	d7
 	addq.l	#2,a2
@@ -699,10 +747,9 @@ dec_c41:
 	ble	dc_ret
 .p3c:	add.b	d1,d5
 	bcc	.p3b
-	subq.b	#1,ea_c558
-	bne	.p3r
-	bsr	dc_suivc
-	beq	dc_ret
+	add.l	#$10000,d7
+	bmi	.p3r
+	DC_SUIV	ea_Cp,ea_f55e,1
 	bra	.p3px
 
 ; ---------------------------------------------------------------------------------------------
@@ -881,7 +928,7 @@ dec_s42:
 	bra.s	.i1
 .ib:	tst.b	d0
 	bgt.s	.i
-.i1:	bsr	dc_registres
+.i1:	bsr	dc_registres_s
 	move.w	dc_dra,d0
 	and.w	#1,d0
 	beq	.p1e
@@ -900,10 +947,9 @@ dec_s42:
 	move.b	ea_bl,d1
 	bra	.p3
 	; phase 1 : segments coupes par le bord droit (x recule)
-.p1e:	tst.b	ea_c559
-	bgt	.p1px
-	bsr	dc_suivs
-	beq	dc_ret
+.p1e:	tst.l	d7
+	bmi	.p1px
+	DC_SUIV	ea_Sp,ea_f55f,0
 .p1px:	DC_COUL
 .p1r:	move.w	4(a0),d0		; dxv = x1 + 1 - X
 	addq.w	#1,d0
@@ -918,7 +964,7 @@ dec_s42:
 	addq.b	#1,d7
 	subq.w	#1,a5
 	subq.l	#2,a2
-	subq.w	#1,dc_c56f
+	add.l	#$10000,d5
 .p1a1:	add.b	d2,d4
 	bcc	.p1a
 .p1b:	add.b	d1,d5
@@ -926,23 +972,21 @@ dec_s42:
 	subq.b	#1,d7
 .p1b1:	add.b	d2,d6
 	bcc	.p1b
-	subq.w	#1,dc_c571
-	ble	dc_ret
-	tst.w	dc_c56f
-	ble	.p3d
-	subq.b	#1,ea_c559
-	bgt	.p1r
-	bsr	dc_suivs
-	beq	dc_ret
+	add.l	#$10000,d6
+	bpl	dc_ret
+	tst.l	d5
+	bpl	.p3d
+	add.l	#$10000,d7
+	bmi	.p1r
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p1px
 .p1s2:	move.w	dc_dra,d0		; plus de bord droit : sans bord gauche ni haut, trace simple
 	and.w	#3,d0
 	beq	agr_s42+4
 	; phase 2 : segments entiers
-	tst.b	ea_c559
-	bgt	.p2px
-	bsr	dc_suivs
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p2px
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p1px
 .p2px:	DC_COUL
 .p2r:	move.l	a2,a4
@@ -952,8 +996,8 @@ dec_s42:
 	lea	-ECH_LIGNE(a2),a2
 .p2a:	add.b	d1,d3
 	bcc	.p2a1
-	subq.w	#1,dc_c56f
-	ble	.p2a1
+	add.l	#$10000,d5
+	bpl	.p2a1
 	addq.b	#1,d7
 	subq.l	#2,a2
 .p2a1:	add.b	d2,d4
@@ -967,20 +1011,18 @@ dec_s42:
 	ble	dc_ret
 .p2b1:	add.b	d2,d6
 	bcc	.p2b
-	subq.w	#1,dc_c571
-	ble	dc_ret
-	tst.w	dc_c56f
-	ble	.p3d
-	subq.b	#1,ea_c559
-	bgt	.p2r
-	bsr	dc_suivs
-	beq	dc_ret
+	add.l	#$10000,d6
+	bpl	dc_ret
+	tst.l	d5
+	bpl	.p3d
+	add.l	#$10000,d7
+	bmi	.p2r
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p2px
 	; phase 3 : segments coupes par le bord gauche
-.p3d:	subq.b	#1,ea_c559
-	bgt	.p3
-	bsr	dc_suivs
-	beq	dc_ret
+.p3d:	add.l	#$10000,d7
+	bmi	.p3
+	DC_SUIV	ea_Sp,ea_f55f,0
 .p3:	tst.b	d7
 	ble	dc_ret
 	DC_COUL
@@ -998,12 +1040,11 @@ dec_s42:
 	ble	dc_ret
 .p3b1:	add.b	d2,d6
 	bcc	.p3b
-	subq.w	#1,dc_c571
-	ble	dc_ret
-	subq.b	#1,ea_c559
-	bgt	.p3r
-	bsr	dc_suivs
-	beq	dc_ret
+	add.l	#$10000,d6
+	bpl	dc_ret
+	add.l	#$10000,d7
+	bmi	.p3r
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p3
 
 ; --- colonnes (Col42D) ---
@@ -1138,20 +1179,19 @@ dec_c42:
 	addq.w	#1,d0
 	sub.w	d0,dc_c571
 	bge.s	.n2
-	bsr	dc_registres
+	bsr	dc_registres_c
 	bra	.p3e
 .n2:	move.w	dc_Y,d0
 	cmp.w	6(a0),d0
 	bgt.s	.n3
-	bsr	dc_registres
+	bsr	dc_registres_c
 	bra	.p2e
 .n3:	move.w	6(a0),dc_Y		; Yd = y1
-	bsr	dc_registres
+	bsr	dc_registres_c
 	; phase 1 : colonnes coupees par le bas
-	tst.b	ea_c558
-	bne	.p1px
-	bsr	dc_suivc
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p1px
+	DC_SUIV	ea_Cp,ea_f55e,1
 .p1px:	DC_COUL
 .p1r:	move.w	dc_bp,d0
 	cmp.w	6(a0),d0
@@ -1166,7 +1206,7 @@ dec_c42:
 .p1a:	add.b	d2,d4
 	bcc	.p1a1
 	subq.b	#1,d7
-	subq.w	#1,dc_c571
+	add.l	#$10000,d6
 	subq.w	#1,dc_bp
 	move.w	dc_bp,d0
 	cmp.w	6(a0),d0
@@ -1179,27 +1219,25 @@ dec_c42:
 	addq.b	#1,d7
 .p1b1:	add.b	d1,d5
 	bcc	.p1b
-	subq.w	#1,dc_c56f
-	beq	dc_ret
-	subq.b	#1,ea_c558
-	bne	.p1r
-	bsr	dc_suivc
-	beq	dc_ret
+	add.l	#$10000,d5
+	bpl	dc_ret
+	add.l	#$10000,d7
+	bmi	.p1r
+	DC_SUIV	ea_Cp,ea_f55e,1
 	bra	.p1px
 	; phase 2 : colonnes entieres
 .p2e:	move.w	dc_dra,d0
 	and.w	#3,d0
 	beq	agr_c42+4
-	tst.b	ea_c558
-	bne	.p2px
-	bsr	dc_suivc
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p2px
+	DC_SUIV	ea_Cp,ea_f55e,1
 .p2px:	DC_COUL
 .p2r:	DC_COLONNE	d7
 	subq.l	#2,a2
 .p2a:	add.b	d2,d4
 	bcc	.p2a1
-	subq.w	#1,dc_c571
+	add.l	#$10000,d6
 	subq.b	#1,d7
 	lea	-ECH_LIGNE(a2),a2
 	subq.w	#1,dc_bp
@@ -1210,25 +1248,23 @@ dec_c42:
 	addq.b	#1,d7
 .p2b1:	add.b	d1,d5
 	bcc	.p2b
-	subq.w	#1,dc_c56f
-	ble	dc_ret
-	tst.w	dc_c571
-	bgt	.p2c
+	add.l	#$10000,d5
+	bpl	dc_ret
+	tst.l	d6
+	bmi	.p2c
 	move.w	dc_dra,d0
 	and.w	#2,d0
 	beq	dc_ret
-	subq.b	#1,ea_c558
+	add.l	#$10000,d7
 	bra	.p3e
-.p2c:	subq.b	#1,ea_c558
-	bne	.p2r
-	bsr	dc_suivc
-	beq	dc_ret
+.p2c:	add.l	#$10000,d7
+	bmi	.p2r
+	DC_SUIV	ea_Cp,ea_f55e,1
 	bra	.p2px
 	; phase 3 : colonnes coupees par le haut
-.p3e:	tst.b	ea_c558
-	bgt	.p3px
-	bsr	dc_suivc
-	beq	dc_ret
+.p3e:	tst.l	d7
+	bmi	.p3px
+	DC_SUIV	ea_Cp,ea_f55e,1
 .p3px:	DC_COUL
 .p3r:	moveq	#0,d0			; min(cl (1 a 128, sinon 1), bp - y0 + 1) pixels
 	move.b	d7,d0
@@ -1249,8 +1285,8 @@ dec_c42:
 	lea	-ECH_LIGNE(a4),a4
 	dbra	d0,.p3w
 .p3v:	subq.l	#2,a2
-	subq.w	#1,dc_c56f
-	ble	dc_ret
+	add.l	#$10000,d5
+	bpl	dc_ret
 .p3a:	add.b	d2,d4
 	bcc	.p3a1
 	subq.b	#1,d7
@@ -1266,10 +1302,9 @@ dec_c42:
 	addq.b	#1,d7
 .p3b1:	add.b	d1,d5
 	bcc	.p3b
-	subq.b	#1,ea_c558
-	bne	.p3r
-	bsr	dc_suivc
-	beq	dc_ret
+	add.l	#$10000,d7
+	bmi	.p3r
+	DC_SUIV	ea_Cp,ea_f55e,1
 	bra	.p3px
 
 ; ---------------------------------------------------------------------------------------------
@@ -1432,12 +1467,11 @@ dec_s5c:
 	bra.s	.i1
 .ib:	tst.b	d0
 	bgt.s	.i
-.i1:	bsr	dc_registres
+.i1:	bsr	dc_registres_s
 	; phase 1 : segments coupes par le bord droit
-	tst.b	ea_c559
-	bgt	.p1px
-	bsr	dc_suivs
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p1px
+	DC_SUIV	ea_Sp,ea_f55f,0
 .p1px:	DC_COUL
 .p1r:	move.w	4(a0),d0		; dxv = x1 + 1 - X
 	addq.w	#1,d0
@@ -1452,7 +1486,7 @@ dec_s5c:
 	addq.b	#1,d7
 	subq.w	#1,a5
 	subq.l	#2,a2
-	subq.w	#1,dc_c56f
+	add.l	#$10000,d5
 .p1a1:	add.b	d2,d4
 	bcc	.p1a
 .p1b:	add.b	d1,d5
@@ -1460,23 +1494,21 @@ dec_s5c:
 	subq.b	#1,d7
 .p1b1:	add.b	d2,d6
 	bcc	.p1b
-	subq.w	#1,dc_c571
-	ble	dc_ret
-	tst.w	dc_c56f
-	ble	.p3
-	subq.b	#1,ea_c559
-	bgt	.p1r
-	bsr	dc_suivs
-	beq	dc_ret
+	add.l	#$10000,d6
+	bpl	dc_ret
+	tst.l	d5
+	bpl	.p3
+	add.l	#$10000,d7
+	bmi	.p1r
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p1px
 .p1s2:	move.w	dc_dra,d0		; plus de bord droit : sans bord gauche ni bas, trace simple
 	and.w	#9,d0
 	beq	agr_s5c+4
 	; phase 2 : segments entiers
-	tst.b	ea_c559
-	bgt	.p2px
-	bsr	dc_suivs
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p2px
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p1px
 .p2px:	DC_COUL
 .p2r:	move.l	a2,a4
@@ -1486,8 +1518,8 @@ dec_s5c:
 	lea	ECH_LIGNE(a2),a2
 .p2a:	add.b	d1,d3
 	bcc	.p2a1
-	subq.w	#1,dc_c56f
-	ble	.p2a1
+	add.l	#$10000,d5
+	bpl	.p2a1
 	addq.b	#1,d7
 	subq.l	#2,a2
 .p2a1:	add.b	d2,d4
@@ -1497,22 +1529,20 @@ dec_s5c:
 	subq.b	#1,d7
 .p2b1:	add.b	d2,d6
 	bcc	.p2b
-	subq.w	#1,dc_c571
-	ble	dc_ret
-	tst.w	dc_c56f
-	ble	.p3
-	subq.b	#1,ea_c559
-	bgt	.p2r
-	bsr	dc_suivs
-	beq	dc_ret
+	add.l	#$10000,d6
+	bpl	dc_ret
+	tst.l	d5
+	bpl	.p3
+	add.l	#$10000,d7
+	bmi	.p2r
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p2px
 	; phase 3 : segments coupes par le bord gauche
 .p3:	tst.b	d7
 	ble	dc_ret
-	subq.b	#1,ea_c559
-	bgt	.p3px
-	bsr	dc_suivs
-	beq	dc_ret
+	add.l	#$10000,d7
+	bmi	.p3px
+	DC_SUIV	ea_Sp,ea_f55f,0
 .p3px:	DC_COUL
 .p3r:	move.l	a2,a4
 	moveq	#0,d0
@@ -1525,12 +1555,11 @@ dec_s5c:
 	beq	dc_ret
 .p3b1:	add.b	d2,d6
 	bcc	.p3b
-	subq.w	#1,dc_c571
-	ble	dc_ret
-	subq.b	#1,ea_c559
-	bgt	.p3r
-	bsr	dc_suivs
-	beq	dc_ret
+	add.l	#$10000,d6
+	bpl	dc_ret
+	add.l	#$10000,d7
+	bmi	.p3r
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p3px
 
 ; --- colonnes (Col5cD) ---
@@ -1644,7 +1673,7 @@ dec_c5c:
 	bra.s	.i1
 .ib:	tst.b	d0
 	bgt.s	.i
-.i1:	bsr	dc_registres
+.i1:	bsr	dc_registres_c
 	move.w	dc_Y,d0
 	cmp.w	6(a0),d0
 	blt	.p_
@@ -1655,7 +1684,7 @@ dec_c5c:
 	ble	dc_ret
 	move.b	d0,d7
 	move.w	6(a0),dc_Y
-	bsr	dc_registres
+	bsr	dc_registres_c
 	bra	.p3e
 .p_:	sub.w	d7,d0			; bp = Y - (cl - 1)
 	addq.w	#1,d0
@@ -1663,10 +1692,9 @@ dec_c5c:
 	cmp.w	2(a0),d0
 	bge	.p2e
 	; phase 1 : colonnes qui traversent le bord haut
-	tst.b	ea_c558
-	bne	.p1px
-	bsr	dc_suivc
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p1px
+	DC_SUIV	ea_Cp,ea_f55e,1
 .p1px:	DC_COUL
 .p1r:	move.w	dc_bp,d0
 	cmp.w	2(a0),d0
@@ -1681,7 +1709,7 @@ dec_c5c:
 	bcc	.p1a1
 	addq.b	#1,d7
 	lea	ECH_LIGNE(a2),a2
-	subq.w	#1,dc_c571
+	add.l	#$10000,d6
 .p1a1:	add.b	d1,d3
 	bcc	.p1a
 .p1b:	add.b	d2,d6
@@ -1690,30 +1718,28 @@ dec_c5c:
 	subq.b	#1,d7
 .p1b1:	add.b	d1,d5
 	bcc	.p1b
-	subq.w	#1,dc_c56f
-	beq	dc_ret
+	add.l	#$10000,d5
+	bpl	dc_ret
 	cmp.w	(a0),a5
 	blt	dc_ret			; X < x0
-	subq.b	#1,ea_c558
-	bne	.p1r
-	bsr	dc_suivc
-	beq	dc_ret
+	add.l	#$10000,d7
+	bmi	.p1r
+	DC_SUIV	ea_Cp,ea_f55e,1
 	bra	.p1px
 	; phase 2 : colonnes entieres
 .p2e:	move.w	dc_dra,d0
 	and.w	#9,d0
 	beq	agr_c5c+4
-	tst.b	ea_c558
-	bne	.p2px
-	bsr	dc_suivc
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p2px
+	DC_SUIV	ea_Cp,ea_f55e,1
 .p2px:	DC_COUL
 .p2r:	DC_COLONNE	d7
 	subq.l	#2,a2
 .p2a:	add.b	d2,d4
 	bcc	.p2a1
-	subq.w	#1,dc_c571
-	ble	.p2a1
+	add.l	#$10000,d6
+	bpl	.p2a1
 	addq.b	#1,d7
 	lea	ECH_LIGNE(a2),a2
 .p2a1:	add.b	d1,d3
@@ -1724,28 +1750,26 @@ dec_c5c:
 .p2b1:	add.b	d1,d5
 	bcc	.p2b
 	subq.w	#1,a5
-	subq.w	#1,dc_c56f
-	ble	dc_ret
-	tst.w	dc_c571
-	bgt	.p2c
+	add.l	#$10000,d5
+	bpl	dc_ret
+	tst.l	d6
+	bmi	.p2c
 	move.w	dc_dra,d0
 	and.w	#8,d0
 	beq	dc_ret
-	subq.b	#1,ea_c558
+	add.l	#$10000,d7
 	bra	.p3e
-.p2c:	subq.b	#1,ea_c558
-	bne	.p2r
-	bsr	dc_suivc
-	beq	dc_ret
+.p2c:	add.l	#$10000,d7
+	bmi	.p2r
+	DC_SUIV	ea_Cp,ea_f55e,1
 	bra	.p2px
 	; phase 3 : colonnes coupees par le bas
 .p3e:	cmp.w	4(a0),a5
 	bgt	dc_ret
 	move.w	a5,dc_bp
-	tst.b	ea_c558
-	bgt	.p3px
-	bsr	dc_suivc
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p3px
+	DC_SUIV	ea_Cp,ea_f55e,1
 .p3px:	DC_COUL
 .p3r:	DC_COLONNE	d7
 	subq.l	#2,a2
@@ -1762,12 +1786,11 @@ dec_c5c:
 	ble	dc_ret
 .p3c:	add.b	d1,d5
 	bcc	.p3b
-	subq.w	#1,dc_c56f
-	ble	dc_ret
-	subq.b	#1,ea_c558
-	bne	.p3r
-	bsr	dc_suivc
-	beq	dc_ret
+	add.l	#$10000,d5
+	bpl	dc_ret
+	add.l	#$10000,d7
+	bmi	.p3r
+	DC_SUIV	ea_Cp,ea_f55e,1
 	bra	.p3px
 
 ; ---------------------------------------------------------------------------------------------
@@ -1939,14 +1962,17 @@ dec_s5e:
 	bra.s	.i1
 .ib:	tst.b	d0
 	bgt.s	.i
-.i1:	bsr	dc_registres
+.i1:	bsr	dc_registres_s
 	moveq	#0,d0
 	move.b	d7,d0
-	sub.w	d0,dc_c56f		; c56f -= cl
-	ble	.p3t
+	swap	d5			; c56f -= cl (mot haut de d5 : -c56f)
+	add.w	d0,d5
+	swap	d5
+	tst.l	d5
+	bpl	.p3t
 	; phase 1 : segments coupes par le bord gauche
-	tst.b	ea_c559
-	bgt	.p1px
+	tst.l	d7
+	bmi	.p1px
 	bra	.p1n
 .p1px:	DC_COUL
 .p1r:	move.w	(a0),d0
@@ -1966,29 +1992,27 @@ dec_s5e:
 	bcc	.p1a
 .p1b:	add.b	d1,d5
 	bcc	.p1b1
-	subq.w	#1,dc_c56f
+	add.l	#$10000,d5
 	addq.b	#1,d7
 .p1b1:	add.b	d2,d6
 	bcc	.p1b
-	subq.w	#1,dc_c571
-	ble	dc_ret
-	tst.w	dc_c56f
-	bgt	.p1c
-	subq.b	#1,ea_c559
+	add.l	#$10000,d6
+	bpl	dc_ret
+	tst.l	d5
+	bmi	.p1c
+	add.l	#$10000,d7
 	bra	.p3t
-.p1c:	subq.b	#1,ea_c559
-	bgt	.p1r
-.p1n:	bsr	dc_suivs
-	beq	dc_ret
+.p1c:	add.l	#$10000,d7
+	bmi	.p1r
+.p1n:	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p1px
 .p1s2:	move.w	dc_dra,d0		; plus de bord gauche : sans bord haut ni droit, trace simple
 	and.w	#6,d0
 	beq	agr_s5e+4
 	; phase 2 : segments entiers
-	tst.b	ea_c559
-	bgt	.p2px
-	bsr	dc_suivs
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p2px
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p1px
 .p2px:	DC_COUL
 .p2r:	move.l	a2,a4
@@ -2005,26 +2029,24 @@ dec_s5e:
 	bcc	.p2a
 .p2b:	add.b	d1,d5
 	bcc	.p2b1
-	subq.w	#1,dc_c56f
+	add.l	#$10000,d5
 	addq.b	#1,d7
 .p2b1:	add.b	d2,d6
 	bcc	.p2b
-	subq.w	#1,dc_c571
-	ble	dc_ret
-	tst.w	dc_c56f
-	bgt	.p2c
-	subq.b	#1,ea_c559
+	add.l	#$10000,d6
+	bpl	dc_ret
+	tst.l	d5
+	bmi	.p2c
+	add.l	#$10000,d7
 	bra	.p3t
-.p2c:	subq.b	#1,ea_c559
-	bgt	.p2r
-	bsr	dc_suivs
-	beq	dc_ret
+.p2c:	add.l	#$10000,d7
+	bmi	.p2r
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p2px
 	; phase 3 : segments coupes par le bord droit
-.p3t:	tst.b	ea_c559
-	bgt	.p3px
-	bsr	dc_suivs
-	beq	dc_ret
+.p3t:	tst.l	d7
+	bmi	.p3px
+	DC_SUIV	ea_Sp,ea_f55f,0
 .p3px:	DC_COUL
 .p3r:	move.w	a5,d0			; depassement : X + cl - x1 - 1
 	add.w	d7,d0
@@ -2053,12 +2075,11 @@ dec_s5e:
 	addq.b	#1,d7
 .p3b1:	add.b	d2,d6
 	bcc	.p3b
-	subq.w	#1,dc_c571
-	ble	dc_ret
-	subq.b	#1,ea_c559
-	bgt	.p3r
-	bsr	dc_suivs
-	beq	dc_ret
+	add.l	#$10000,d6
+	bpl	dc_ret
+	add.l	#$10000,d7
+	bmi	.p3r
+	DC_SUIV	ea_Sp,ea_f55f,0
 	bra	.p3px
 
 
@@ -2208,20 +2229,19 @@ dec_c5e:
 	addq.w	#1,d0
 	sub.w	d0,dc_c571
 	bge.s	.n2
-	bsr	dc_registres
+	bsr	dc_registres_c
 	bra	.p3e
 .n2:	move.w	dc_Y,d0
 	cmp.w	6(a0),d0
 	bgt.s	.n3
-	bsr	dc_registres
+	bsr	dc_registres_c
 	bra	.p2e
 .n3:	move.w	6(a0),dc_Y		; Yd = y1
-	bsr	dc_registres
+	bsr	dc_registres_c
 	; phase 1 : colonnes coupees par le bas
-	tst.b	ea_c558
-	bne	.p1px
-	bsr	dc_suivc
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p1px
+	DC_SUIV	ea_Cp,ea_f55e,1
 .p1px:	DC_COUL
 .p1r:	move.w	dc_bp,d0
 	cmp.w	6(a0),d0
@@ -2236,7 +2256,7 @@ dec_c5e:
 .p1a:	add.b	d2,d4
 	bcc	.p1a1
 	subq.b	#1,d7
-	subq.w	#1,dc_c571
+	add.l	#$10000,d6
 	subq.w	#1,dc_bp
 	move.w	dc_bp,d0
 	cmp.w	6(a0),d0
@@ -2249,27 +2269,25 @@ dec_c5e:
 	addq.b	#1,d7
 .p1b1:	add.b	d1,d5
 	bcc	.p1b
-	subq.w	#1,dc_c56f
-	beq	dc_ret
-	subq.b	#1,ea_c558
-	bne	.p1r
-	bsr	dc_suivc
-	beq	dc_ret
+	add.l	#$10000,d5
+	bpl	dc_ret
+	add.l	#$10000,d7
+	bmi	.p1r
+	DC_SUIV	ea_Cp,ea_f55e,1
 	bra	.p1px
 	; phase 2 : colonnes entieres
 .p2e:	move.w	dc_dra,d0
 	and.w	#6,d0
 	beq	agr_c5e+4
-	tst.b	ea_c558
-	bne	.p2px
-	bsr	dc_suivc
-	beq	dc_ret
+	tst.l	d7
+	bmi	.p2px
+	DC_SUIV	ea_Cp,ea_f55e,1
 .p2px:	DC_COUL
 .p2r:	DC_COLONNE	d7
 	addq.l	#2,a2
 .p2a:	add.b	d2,d4
 	bcc	.p2a1
-	subq.w	#1,dc_c571
+	add.l	#$10000,d6
 	subq.b	#1,d7
 	lea	-ECH_LIGNE(a2),a2
 	subq.w	#1,dc_bp
@@ -2280,25 +2298,23 @@ dec_c5e:
 	addq.b	#1,d7
 .p2b1:	add.b	d1,d5
 	bcc	.p2b
-	subq.w	#1,dc_c56f
-	ble	dc_ret
-	tst.w	dc_c571
-	bgt	.p2c
+	add.l	#$10000,d5
+	bpl	dc_ret
+	tst.l	d6
+	bmi	.p2c
 	move.w	dc_dra,d0
 	and.w	#2,d0
 	beq	dc_ret
-	subq.b	#1,ea_c558
+	add.l	#$10000,d7
 	bra	.p3e
-.p2c:	subq.b	#1,ea_c558
-	bne	.p2r
-	bsr	dc_suivc
-	beq	dc_ret
+.p2c:	add.l	#$10000,d7
+	bmi	.p2r
+	DC_SUIV	ea_Cp,ea_f55e,1
 	bra	.p2px
 	; phase 3 : colonnes coupees par le haut
-.p3e:	tst.b	ea_c558
-	bgt	.p3px
-	bsr	dc_suivc
-	beq	dc_ret
+.p3e:	tst.l	d7
+	bmi	.p3px
+	DC_SUIV	ea_Cp,ea_f55e,1
 .p3px:	DC_COUL
 .p3r:	moveq	#0,d0			; min(cl (1 a 128, sinon 1), bp - y0 + 1) pixels
 	move.b	d7,d0
@@ -2319,8 +2335,8 @@ dec_c5e:
 	lea	-ECH_LIGNE(a4),a4
 	dbra	d0,.p3w
 .p3v:	addq.l	#2,a2
-	subq.w	#1,dc_c56f
-	ble	dc_ret
+	add.l	#$10000,d5
+	bpl	dc_ret
 .p3a:	add.b	d2,d4
 	bcc	.p3a1
 	subq.b	#1,d7
@@ -2336,10 +2352,9 @@ dec_c5e:
 	addq.b	#1,d7
 .p3b1:	add.b	d1,d5
 	bcc	.p3b
-	subq.b	#1,ea_c558
-	bne	.p3r
-	bsr	dc_suivc
-	beq	dc_ret
+	add.l	#$10000,d7
+	bmi	.p3r
+	DC_SUIV	ea_Cp,ea_f55e,1
 	bra	.p3px
 
 

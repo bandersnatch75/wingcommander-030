@@ -110,6 +110,13 @@ main:
 	bra	.fin
 	endc
 
+	ifd	PROFIL_PAS		; (profil : le pas PROFIL_PAS rendu sans fin)
+.pp:	move.w	#PROFIL_PAS,pas
+	move.l	ecran_arriere,a0
+	bsr	rendu
+	bra.s	.pp
+	endc
+
 	ifd	FIGE			; le pas FIGE, puis l'image reste jusqu'a Echap
 	ifd	SUITE
 	clr.w	pas			; (les pas 0 a FIGE, ecrans alternes)

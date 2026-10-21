@@ -238,8 +238,37 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   vingtaine d'instructions, dont trois compteurs en memoire (c559, c571, c56f). A 0 degre,
   `rot_droit` est deux fois plus lent que l'ancienne mise a l'echelle du prototype (tables relues
   a chaque ligne d'ecran, pas de chemin rapide).
-- Suite : optimiser l'agrandissement (compteurs en registres, limite de ligne par adresse) et
-  `rot_droit` (chemin rapide comme `dessiner_vaisseau`), en gardant 0 ecart.
+
+### Optimisation guidee par le profileur de Hatari (2026-10-22)
+- `scripts/profil.sh [PAS [N]]` : le pas PAS rendu sans fin (`-DPROFIL_PAS`), profil de Hatari
+  (cycles et defauts du cache d'instructions par adresse). Lecon : **le cache d'instructions
+  (256 octets) decide**. Au pas 125, 17 % des instructions ratent le cache, chaque defaut coutant
+  une lecture en ST-RAM.
+- Compteurs des phases decoupees et des routines simples (c559 / c558, c571, c56f) passes en
+  registres (mots hauts de d5 a d7, utilises en octets seulement ; decompte `add.l #$10000`,
+  "encore > 0" par le signe) : **sans effet** (73,4 ms au pire pas) ; garde (plus simple pour la
+  suite).
+- Le profileur montre la vraie cause : le pixel suivant de l'image (`bsr dc_suivs` / `rts`) sort
+  la boucle du cache a chaque pixel source (deux defauts a chaque fois, 1,6 million). En ligne dans
+  les phases (macro `DC_SUIV`) : **pire pas 79,4 -> 48,9 ms, moyenne 48,3 -> 41,0 ms** (rendu
+  complet, rectangles sales), 0 ecart.
+- `rot_droit` : deux chemins rapides essayes et retires (rendu identique) : ligne d'ecran
+  construite une fois dans un tampon puis recopiee (30,7 ms au pire pas au lieu de 26,4 : le
+  tampon est aussi en ST-RAM, chaque pixel ecrit deux fois) ; largeurs recalculees a
+  l'accumulateur a chaque ligne comme `dessiner_vaisseau` (22,3 / 28,9 ms au lieu de 20,7 /
+  26,4) : le cout est dans les acces memoire, pas dans le calcul.
+- Etat (Hatari, 16 bits, tous les vaisseaux tournes) :
+
+| ms par image | moyenne | pire pas (125) | pas 51 |
+|---|---|---|---|
+| vaisseaux | 31,1 | 39,9 | 24,4 |
+| rendu complet | 44,5 | 53,2 | 37,7 |
+| rendu complet, rectangles sales | **41,0** | **48,9** | 32,7 |
+
+  Encore au-dessus de 40 ms au pire pas. A noter : le profil montre ~13 % des cycles dans la ROM du
+  TOS (gestion de la disquette a chaque VBL : `$ffff8604/8606`), un cout que le jeu, TOS coupe,
+  n'aura pas ; restent ensuite l'effacement et le cockpit dans les rectangles (grands au pas 125),
+  les ecritures de pixels, les tetes de segment (deux defauts de cache chacune).
 
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit

@@ -364,8 +364,14 @@ AGR_SEG	macro
 	ifne	\6
 	move.b	d0,d4			; ch = compteur
 	endc
-.re\@:	tst.b	ea_c559
-	bgt.s	.px\@
+	move.b	ea_c559,d0
+	ext.w	d0			; -c55x dans le mot haut de d7 (cl n'y utilise que l'octet bas)
+	neg.w	d0
+	swap	d7
+	move.w	d0,d7
+	swap	d7
+.re\@:	tst.l	d7
+	bmi.s	.px\@
 	bra.s	.su\@
 .px\@:	moveq	#0,d0
 	move.b	(a1),d0
@@ -398,19 +404,23 @@ AGR_SEG	macro
 	endc
 .b1\@:	add.b	d2,d6			; ah += bh
 	bcc.s	.b\@
-	subq.b	#1,ea_c559
-	bne.s	.li\@
+	add.l	#$10000,d7		; c559 -= 1
+	bmi.s	.li\@
 .su\@:	addq.l	#1,a1			; pixel suivant
 	move.w	ea_Sp,d0
 	add.b	d0,ea_f55f
-	scs	ea_c559
-	neg.b	ea_c559
-	lsr.w	#8,d0
-	add.b	d0,ea_c559		; c559 = Sp >> 8 + retenue
+	scs	d0
+	neg.b	d0
+	add.b	ea_Sp,d0		; c559 = Sp >> 8 + retenue (octet haut du mot ea_Sp)
 	subq.w	#1,ea_n
 	ble.s	.f\@
-	tst.b	ea_c559
+	tst.b	d0
 	beq.s	.su\@
+	ext.w	d0			; -c55x dans le mot haut de d7 (cl n'y utilise que l'octet bas)
+	neg.w	d0
+	swap	d7
+	move.w	d0,d7
+	swap	d7
 	bra.s	.px\@
 .f\@:	rts
 	endm
@@ -420,7 +430,7 @@ AGR_SEG	macro
 ; \7 cl en boucle B. Registres comme AGR_SEG.
 AGR_COL	macro
 	bra.w	.de\@			; (routine + 4 : reprise par un trace decoupe, registres courants)
-	bra.w	.ii\@
+	bra.w	.re\@
 .de\@:	move.w	ea_x,d5
 	ifgt	\1
 	add.w	d1,d5
@@ -489,8 +499,14 @@ AGR_COL	macro
 	else
 	bra.s	.i\@
 	endc
-.ii\@:	tst.b	ea_c558			; (ch = f4a7 : d4)
-	bne.s	.px\@
+.ii\@:	move.b	ea_c558,d0		; (ch = f4a7 : d4)
+	ext.w	d0			; -c55x dans le mot haut de d7 (cl n'y utilise que l'octet bas)
+	neg.w	d0
+	swap	d7
+	move.w	d0,d7
+	swap	d7
+.re\@:	tst.l	d7
+	bmi.s	.px\@
 	bra.s	.su\@
 .px\@:	moveq	#0,d0
 	move.b	(a1),d0
@@ -531,20 +547,24 @@ AGR_COL	macro
 	endc
 .b1\@:	add.b	d1,d5			; dh += bl
 	bcc.s	.b\@
-	subq.b	#1,ea_c558
-	bne.s	.co\@
+	add.l	#$10000,d7		; c558 -= 1
+	bmi.s	.co\@
 .su\@:	addq.l	#1,a1
 	move.w	ea_Cp,d0
 	add.b	d0,ea_f55e
-	scs	ea_c558
-	neg.b	ea_c558
-	lsr.w	#8,d0
-	add.b	d0,ea_c558
+	scs	d0
+	neg.b	d0
+	add.b	ea_Cp,d0
 	subq.w	#1,ea_n
 	ble.s	.f\@
-	tst.b	ea_c558
-	bgt.s	.px\@
-	bra.s	.su\@
+	tst.b	d0
+	ble.s	.su\@
+	ext.w	d0			; -c55x dans le mot haut de d7 (cl n'y utilise que l'octet bas)
+	neg.w	d0
+	swap	d7
+	move.w	d0,d7
+	swap	d7
+	bra.s	.px\@
 .f\@:	rts
 	endm
 
