@@ -144,6 +144,8 @@ moteur rend chaque image en logiciel ; le reste se verifie sur vrai materiel (`R
   repasse en petit-boutiste).
 - Donnees par tableau (`.DAT` compresses, `lzb.i`), lues pendant les ecrans de chargement comme
   l'original ; le code y accede par des pointeurs.
+- make compare les dates a la seconde : un fichier regenere dans la meme seconde que sa cible
+  ne la fait pas refaire (`scripts/echelle_test.sh` efface ses .PRG apres avoir tire les cas).
 - vasm : **ne pas utiliser `elseif`** (toujours pris comme vrai) ; une expression de plusieurs
   symboles definis plus loin peut etre mal calculee (verifier dans un listing `-L`) ; eviter les
   labels qui sont des directives (`image`...) ; verifier qu'une variante differe (`md5` des .PRG).

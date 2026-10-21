@@ -13,13 +13,18 @@
 ; ech_clip (x0, y0, x1, y1 compris), ech_etat (indicateur garde d'un appel a l'autre, comme
 ; l'original : une variable globale), ech_cible (adresse du pixel (0, 0)), ech_trig (|cos| puis
 ; |sin|, 2 x 360 octets, 255 = 1 : tables du pilote du joueur), ech_palette (ECH_BPP = 2).
-; Modifie tous les registres sauf a6 et sp.
+; Modifie tous les registres (sauf sp).
 ;
 ; Principe (docs/analyse.md, "Mise a l'echelle des images") : cos' = |cos| x s >> 8, sin' de
 ; meme ; huit gestionnaires (quadrant x drapeaux) qui ne different que par des signes, decrits par
 ; la table ech_gest ; d'une ligne de l'image a la suivante, accumulateurs 8 bits (ligne sautee sans
-; retenue) ; dans une ligne, un pixel par retenue (boucles ech_boucle) ; image qui deborde du
+; retenue) ; dans une ligne, un pixel par retenue (boucles ECH_BOUCLE) ; image qui deborde du
 ; rectangle : trace decoupe (entree par un bord, compteurs de sortie).
+; Organisation (docs/prototype.md) : le code execute par ligne et par segment est lu en ST-RAM
+; (hors du cache de 256 octets) : il est court, en registres, une version par gestionnaire
+; (ECH_RANGS : 16 versions, signes et mode fixes a l'assemblage) ; un segment qui ne franchit
+; aucun bord prend le trace simple, meme quand l'image deborde (ech_dedans) ; les autres, le
+; trace decoupe general (ech_ligne_dec, variables en memoire).
 
 ; ecrire le pixel d'index \1 (octet, bits hauts nuls) en (a2)
 ECH_PIX	macro
@@ -45,7 +50,8 @@ rot_reduite:
 	cmp.w	#90,d0
 	blt.s	.q1
 	addq.w	#4,d1
-.q1:	mulu	#ECH_GEST_T,d1
+.q1:	move.w	d1,ev_h
+	mulu	#ECH_GEST_T,d1
 	lea	ech_gest,a5
 	add.l	d1,a5			; a5 = description du gestionnaire
 	move.l	ech_trig,a1
@@ -199,83 +205,34 @@ rot_reduite:
 	move.w	d0,ev_sy
 	muls	#ECH_LIGNE,d0
 	move.l	d0,ev_pasy
-	; lignes de l'image
+	; registres des lignes de l'image (ECH_RANGS)
 	move.l	ev_img,a0
 	lea	8(a0),a6		; segments
-	move.w	4(a0),d0
-	neg.w	d0
-	move.w	d0,ev_r			; ligne courante : -haut
-	move.w	4(a0),d0
-	add.w	6(a0),d0
+	move.w	4(a0),d5
+	neg.w	d5			; r = -haut
+	move.w	6(a0),d0
 	addq.w	#1,d0
-	move.w	d0,ev_nlig
-	move.w	ech_etat,ev_e
-	clr.b	ev_dl
-	clr.b	ev_dh
-.rang:	move.w	(a6),d0			; segments de la ligne r (dans l'ordre des lignes)
-	beq.s	.pas
-	move.w	4(a6),d1
-	cmp.w	ev_r,d1
-	bgt.s	.pas
-	blt.s	.saute
-	bsr	ech_ligne
-	move.w	(a6),d0
-.saute:	addq.w	#1,d0
-	and.w	#-2,d0
-	lea	6(a6,d0.w),a6
-	bra.s	.rang
-.pas:	addq.w	#1,ev_r			; ligne suivante
-	subq.w	#1,ev_nlig
-	beq	.fini
-	moveq	#0,d5			; indicateur
-	move.w	ev_ch,d0
-	add.b	d0,ev_dl		; dl += sin'
-	bcc.s	.sansx
-	move.w	ev_rx,d1		; retenue : x avance
-	add.w	d1,ev_bx
-	tst.w	ev_mode
-	bne.s	.c1
-	tst.w	ev_cllt
-	bne.s	.c1
-	moveq	#2,d5
-.c1:	move.w	ev_cl,d0
-	add.b	d0,ev_dh		; dh += cos'
-	bcc.s	.pasok
-	bra.s	.y
-.sansx:	move.w	ev_cl,d0
-	add.b	d0,ev_dh
-	bcc.s	.pas			; ni x ni y : ligne de l'image sautee
-.y:	move.w	ev_ry,d1		; y avance
-	add.w	d1,ev_bp
-	tst.w	ev_mode
-	bne.s	.pasok
-	tst.w	ev_cllt
-	beq.s	.pasok
-	moveq	#2,d5
-.pasok:	tst.w	ev_mode
-	beq.s	.e
-	moveq	#0,d0			; "anticipe" : laquelle des deux retenues suivantes d'abord ?
-	move.b	ev_dl,d0
+	move.w	d0,ev_rfin		; r de fin : bas + 1 (haut + bas + 1 lignes)
 	moveq	#0,d1
-	move.b	ev_dh,d1
-	move.w	ev_cl,d2
-	move.w	ev_ch,d3
-	tst.w	ev_cllt
-	bne.s	.ach
-.adh:	add.b	d2,d1
-	bcs.s	.ax2
-	add.b	d3,d0
-	bcs.s	.e
-	bra.s	.adh
-.ach:	add.b	d3,d0
-	bcs.s	.ax2
-	add.b	d2,d1
-	bcs.s	.e
-	bra.s	.ach
-.ax2:	moveq	#2,d5
-.e:	move.w	d5,ev_e
-	bra	.rang
-.fini:	move.w	ev_e,ech_etat
+	move.w	ev_cl,d1
+	moveq	#0,d2
+	move.w	ev_ch,d2
+	moveq	#0,d3			; dl
+	moveq	#0,d4			; dh
+	move.w	ev_bx,d6
+	move.w	ev_bp,d7
+	move.w	ech_etat,a0
+	ifeq	ECH_BPP-2
+	move.l	ech_palette,a3
+	endc
+	move.l	ev_pasx,a4
+	move.l	ev_pasy,a5
+	move.w	ev_h,d0			; version : gestionnaire x 2 + (cos' < sin', signe)
+	add.w	d0,d0
+	sub.w	ev_cllt,d0		; (ev_cllt : 0 ou -1)
+	lea	ech_versions,a1
+	move.l	(a1,d0.w*4),a1
+	jmp	(a1)
 .fin:	rts
 
 ; d0.l (16 bits utiles) -> d0.w = plafond de l'original : octet haut, + 1 si octet bas non nul
@@ -290,33 +247,11 @@ ech_plafond:
 	addq.w	#1,d0
 	rts
 
-; Un segment de l'image (a6 : n, x, y, pixels), dans le sens (sx, sy). Garde a6.
-ech_ligne:
-	lea	6(a6),a1		; pixels
-	move.w	(a6),d7			; n
-	move.w	2(a6),d0
-	add.w	ev_ga,d0
-	and.w	#$ff,d0			; c0 & $ff
-	move.w	d0,d3
-	mulu	ev_cl,d3		; p = c0 x cos'
-	mulu	ev_ch,d0		; q = c0 x sin'
-	move.w	d0,d4
-	move.w	d3,d0
-	lsr.w	#8,d0
-	muls	ev_sx,d0
-	move.w	ev_bx,d5
-	add.w	d0,d5			; X
-	and.w	#$ff,d3			; fx
-	move.w	d4,d0
-	lsr.w	#8,d0
-	muls	ev_sy,d0
-	move.w	ev_bp,d6
-	add.w	d0,d6			; Y
-	and.w	#$ff,d4			; fy
+; Segment avec decoupe (bord franchi ou possible), trace general : d5 = X, d6 = Y, d3 = fx,
+; d4 = fy, d7 = n, a1 = pixels ; ev_e = indicateur ; variables ev_*. Modifie d0-d7, a0-a5.
+ech_ligne_dec:
 	clr.w	ev_cpt
 	clr.w	ev_retro
-	tst.w	ev_dec
-	beq	.trace
 	; --- decoupe : entree par le cote de depart de chaque axe, puis compteurs de sortie ---
 	lea	ech_clip,a0
 	moveq	#0,d2			; cotes franchis : 1 gauche, 2 haut, 4 droite, 8 bas
@@ -677,7 +612,223 @@ ech_bAc:	ECH_BOUCLE	0,1
 ech_bBc:	ECH_BOUCLE	1,1
 ech_bCc:	ECH_BOUCLE	2,1
 
+; Lignes de l'image, une version par gestionnaire (\1 rx, \2 ry, \3 mode : 0 comparaison,
+; 1 anticipe, \4 : cos' < sin' (signe), \5 sx, \6 sy : constantes de l'assemblage).
+; Registres : a6 segment courant, d1 = cos', d2 = sin', d3.b = dl, d4.b = dh, d5 = r, d6 = bx,
+; d7 = bp, a0 = indicateur ; a3 palette, a4 / a5 pas de x / y (gardes par les boucles de pixels).
+ECH_RANGS	macro
+.rang\@:
+	move.w	(a6),d0			; segments de la ligne r (dans l'ordre des lignes)
+	beq	.pas\@
+	cmp.w	4(a6),d5
+	blt	.pas\@			; segment d'une ligne suivante
+	bgt	.saute\@
+	ECH_SEG	\5,\6
+	move.w	(a6),d0
+.saute\@:
+	addq.w	#1,d0
+	and.w	#-2,d0
+	lea	6(a6,d0.w),a6
+	bra	.rang\@
+.pas\@:	addq.w	#1,d5			; ligne suivante
+	cmp.w	ev_rfin,d5
+	beq.s	.fini\@
+	moveq	#0,d0			; indicateur
+	add.b	d2,d3			; dl += sin'
+	bcc.s	.sx\@
+	ifgt	\1
+	addq.w	#1,d6			; x avance
+	else
+	subq.w	#1,d6
+	endc
+	ifeq	\3+\4
+	moveq	#2,d0
+	endc
+	add.b	d1,d4			; dh += cos'
+	bcc.s	.ok\@
+	bra.s	.y\@
+.sx\@:	add.b	d1,d4
+	bcc.s	.pas\@			; ni x ni y : ligne de l'image sautee
+.y\@:
+	ifgt	\2
+	addq.w	#1,d7			; y avance
+	else
+	subq.w	#1,d7
+	endc
+	ifeq	\3
+	ifne	\4
+	moveq	#2,d0
+	endc
+	endc
+.ok\@:
+	ifne	\3			; anticipe : laquelle des deux retenues suivantes d'abord ?
+	move.l	d3,a1
+	move.l	d4,a2
+	ifeq	\4
+.a\@:	add.b	d1,d4
+	bcs.s	.a2\@
+	add.b	d2,d3
+	bcs.s	.a3\@
+	bra.s	.a\@
+	else
+.a\@:	add.b	d2,d3
+	bcs.s	.a2\@
+	add.b	d1,d4
+	bcs.s	.a3\@
+	bra.s	.a\@
+	endc
+.a2\@:	moveq	#2,d0
+.a3\@:	move.l	a1,d3
+	move.l	a2,d4
+	endc
+	move.w	d0,a0
+	bra	.rang\@
+.fini\@:
+	move.w	a0,ech_etat
+	rts
+	endm
+
+; Un segment (a6 : n, x, y, pixels) dans le sens (\1 sx, \2 sy), registres d'ECH_RANGS (gardes).
+ECH_SEG	macro
+	movem.l	d3-d4/d6-d7,-(sp)
+	lea	6(a6),a1		; pixels
+	move.w	2(a6),d0
+	add.w	ev_ga,d0
+	and.w	#$ff,d0			; c0 & $ff
+	move.w	d0,d3
+	mulu	d1,d3			; p = c0 x cos'
+	mulu	d2,d0			; q = c0 x sin'
+	move.w	d3,d4
+	lsr.w	#8,d4
+	ifgt	\1
+	add.w	d4,d6			; X = bx + sx x (p >> 8)
+	else
+	sub.w	d4,d6
+	endc
+	and.w	#$ff,d3			; fx
+	move.w	d0,d4
+	lsr.w	#8,d0
+	ifgt	\2
+	add.w	d0,d7			; Y
+	else
+	sub.w	d0,d7
+	endc
+	and.w	#$ff,d4			; fy
+	tst.w	ev_dec
+	bne.s	.dec\@
+.dedans\@:
+	move.w	d7,d0
+	muls	#ECH_LIGNE,d0
+	move.l	ech_cible,a2
+	add.l	d0,a2
+	add.w	d6,a2
+	ifeq	ECH_BPP-2
+	add.w	d6,a2
+	endc
+	move.w	(a6),d7
+	moveq	#0,d0
+	move.b	(a1),d0			; premier pixel
+	ECH_PIX	d0
+	ifnd	ECH_PROFIL
+	subq.w	#2,d7			; n - 1 pas
+	bmi.s	.f\@
+	cmp.w	#2,a0
+	beq.s	.e2\@
+	bsr	ech_bA
+	bra.s	.f\@
+.e2\@:
+	ifgt	\2
+	bsr	ech_bB
+	else
+	bsr	ech_bC
+	endc
+	endc
+	bra.s	.f\@
+.dec\@:	bsr	ech_dedans		; segment entier dans le rectangle : comme sans decoupe
+	beq.s	.dedans\@
+	move.w	a0,ev_e
+	movem.l	d1-d2/d5/a0/a3-a5,-(sp)
+	move.w	d6,d5
+	move.w	d7,d6
+	move.w	(a6),d7
+	bsr	ech_ligne_dec
+	movem.l	(sp)+,d1-d2/d5/a0/a3-a5
+.f\@:	movem.l	(sp)+,d3-d4/d6-d7
+	endm
+
+; Image qui deborde : le segment (d6 = X, d7 = Y, d3 = fx, d4 = fy, a6) est-il entier dans le
+; rectangle, debut et fin (exactement comme le trace decoupe le calcule) ? Z = 1 : oui (le trace
+; decoupe n'y franchirait aucun bord, et ferait le trace simple). Modifie d0, a2.
+ech_dedans:
+	move.l	d5,-(sp)
+	lea	ech_clip,a2
+	move.w	(a6),d0
+	and.w	#$ff,d0
+	mulu	d1,d0
+	add.w	d3,d0
+	lsr.w	#8,d0			; etendue en x
+	move.w	d6,d5
+	tst.w	ev_sx
+	bpl.s	.xp
+	sub.w	d0,d5			; fin_x (a gauche)
+	cmp.w	(a2),d5
+	blt.s	.non
+	cmp.w	4(a2),d6
+	bgt.s	.non
+	bra.s	.y
+.xp:	add.w	d0,d5
+	cmp.w	(a2),d6
+	blt.s	.non
+	cmp.w	4(a2),d5
+	bgt.s	.non
+.y:	move.w	(a6),d0
+	and.w	#$ff,d0
+	mulu	d2,d0
+	add.w	d4,d0
+	lsr.w	#8,d0			; etendue en y
+	move.w	d7,d5
+	tst.w	ev_sy
+	bpl.s	.yp
+	sub.w	d0,d5
+	cmp.w	2(a2),d5
+	blt.s	.non
+	cmp.w	6(a2),d7
+	bgt.s	.non
+	bra.s	.oui
+.yp:	add.w	d0,d5
+	cmp.w	2(a2),d7
+	blt.s	.non
+	cmp.w	6(a2),d5
+	bgt.s	.non
+.oui:	move.l	(sp)+,d5
+	cmp.w	d0,d0
+	rts
+.non:	move.l	(sp)+,d5
+	moveq	#1,d0
+	rts
+
+; les 16 versions (gestionnaire 0 a 7, puis cos' < sin')
+ech_v0:		ECH_RANGS	-1,1,0,0,1,1
+ech_v0l:	ECH_RANGS	-1,1,0,1,1,1
+ech_v1:		ECH_RANGS	-1,1,0,0,-1,-1
+ech_v1l:	ECH_RANGS	-1,1,0,1,-1,-1
+ech_v2:		ECH_RANGS	1,-1,1,0,1,1
+ech_v2l:	ECH_RANGS	1,-1,1,1,1,1
+ech_v3:		ECH_RANGS	1,-1,1,0,-1,-1
+ech_v3l:	ECH_RANGS	1,-1,1,1,-1,-1
+ech_v4:		ECH_RANGS	-1,-1,1,0,-1,1
+ech_v4l:	ECH_RANGS	-1,-1,1,1,-1,1
+ech_v5:		ECH_RANGS	-1,-1,1,0,1,-1
+ech_v5l:	ECH_RANGS	-1,-1,1,1,1,-1
+ech_v6:		ECH_RANGS	1,1,0,0,-1,1
+ech_v6l:	ECH_RANGS	1,1,0,1,-1,1
+ech_v7:		ECH_RANGS	1,1,0,0,1,-1
+ech_v7l:	ECH_RANGS	1,1,0,1,1,-1
+
 	section	data
+ech_versions:
+	dc.l	ech_v0,ech_v0l,ech_v1,ech_v1l,ech_v2,ech_v2l,ech_v3,ech_v3l
+	dc.l	ech_v4,ech_v4l,ech_v5,ech_v5l,ech_v6,ech_v6l,ech_v7,ech_v7l
 ; Gestionnaires (quadrant 1-89 : 0 a 3, 91-179 : 4 a 7 ; puis drapeaux / $10) : signes de tch,
 ; gcl (bx), tcl, gch (bp) ; boite : decalage sur x (1) / y (0), son signe, P (0 : hn, 1 : wn),
 ; Q (0 : cos', 1 : sin'), sens en x et en y ; pas d'une ligne rx, ry ; mode de l'indicateur
@@ -731,6 +882,8 @@ ev_cpt:		ds.w	1
 ev_retro:	ds.w	1
 ev_c56f:	ds.w	1
 ev_c571:	ds.w	1
+ev_h:		ds.w	1
+ev_rfin:	ds.w	1
 ev_dl:		ds.b	1		; accumulateurs des lignes (octets)
 ev_dh:		ds.b	1
 	section	text

@@ -7,7 +7,9 @@ source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 if [ -n "$1" ]; then
   tools/venv/bin/python tools-py/wc/test_echelle.py cas "$1" "${2:-1}" || exit 1
-  touch build/data/echt.bin
+  # (make compare les dates a la seconde : sans cela, un ECHT.PRG fait dans la meme seconde
+  #  garderait les anciens cas)
+  rm -f build/tests/ECHT.PRG build/tests/ECHT16.PRG build/tests/ECHB.PRG
 fi
 PRG=ECHT; [ "${BPP:-1}" = 2 ] && PRG=ECHT16
 make -s "build/tests/$PRG.PRG" || exit 1

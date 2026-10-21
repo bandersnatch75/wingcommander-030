@@ -126,10 +126,33 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
     variables en memoire.
   - Premiere passe : boucle de pixels sans saut dans le cas le plus frequent (aucune retenue),
     segment sans bord franchi traite comme sans decoupe : 35,5 -> 33,6 ms.
-- **Suite** : reecrire la boucle des lignes et la preparation des segments en registres, avec des
-  instructions courtes (adressage relatif a une base) et une version par sens de trace ; puis,
-  pour les vaisseaux lointains (petite echelle), sauter d'une retenue a la suivante par table au
-  lieu de parcourir chaque pixel source. A mesurer aussi sur vrai Falcon (test P6).
+- **Reecriture en registres (2026-10-21)** : boucle des lignes de l'image et preparation des
+  segments en registres (etat des lignes : d3 a d7, a0, a6 ; cos', sin', palette et pas fixes
+  pour toute l'image dans d1, d2, a3 a a5, gardes par les boucles de pixels ; sauve par un seul
+  `movem` quand un segment est trace), une version par gestionnaire et par signe de
+  cos' - sin' (macro `ECH_RANGS`, 16 versions : signes et mode de l'indicateur fixes a
+  l'assemblage, aucun test a l'execution) ; un segment entier dans le rectangle prend le trace
+  simple meme si l'image deborde (`ech_dedans` : debut et fin calcules comme le trace decoupe,
+  qui n'y franchirait aucun bord) ; le trace decoupe general reste pour les autres.
+  Toujours 0 ecart (Hatari : 800 cas, 8 et 16 bits ; Unicorn : 11 000 cas ; le chemin rapide
+  force a tort ecrit hors du rectangle : detecte). Mesure :
+
+| | sans rotation | rotation, 1re version | **rotation, en registres** |
+|---|---|---|---|
+| vaisseaux (moyenne) | 10,7 | 33,6 | **22,6** |
+| rendu complet (moyenne) | 24,2 | 46,9 | **36,1** |
+| vaisseaux / rendu, pire pas (125) | 14,7 / 28,3 | 35,7 / 49,1 | 23,6 / 37,1 |
+| vaisseaux / rendu, pas 51 | - | 34,7 / 48,1 | 24,5 / **38,0** |
+
+  **Dans le budget de 40 ms**, avec peu de marge (2 ms au pas 51 ; logique, instruments et son
+  pas encore comptes). Hors boucles de pixels (`-DECH_PROFIL=1`) : 23 -> 12,5 ms (dont ~4 ms
+  pour le vaisseau 0 agrandi, sans rotation) ; instructions par image : 45 000 -> 31 000,
+  presque toutes sur des registres. Les boucles de pixels (~10 ms) sont maintenant le gros du
+  cout.
+  - Essai : table des adresses de lignes d'ecran au lieu de `muls #640` : meme temps, retiree.
+- **Suite possible** : pour les vaisseaux lointains (petite echelle, le cas courant en vol),
+  sauter d'une retenue a la suivante par table au lieu de parcourir chaque pixel source (le cout
+  suit alors les pixels ecrits) ; a mesurer aussi sur vrai Falcon (test P6).
 
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit
