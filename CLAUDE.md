@@ -55,11 +55,14 @@ francais.
   (`PROT16S`, `PROT16SB`, 16 bits) : rectangles sales (effacement et cockpit limites aux vaisseaux) ;
   **verification : `scripts/sale_verif.sh [PAS...]`** (pas 0 a n rendus a la suite, `-DSUITE=1`,
   captures avec et sans SALE identiques attendues).
-- Rotation et mise a l'echelle sur le 68030 : `src/echelle.i` (`rot_reduite` : reduction tournee,
-  `ECH_BPP` 1 ou 2 ; `-DECH_PROFIL=1` : sans les boucles de pixels, pour mesurer le reste).
+- Rotation et mise a l'echelle sur le 68030 : `src/echelle.i` (`ech_dessiner` : tous les cas de
+  SUPERTM ; `rot_reduite` ; `echelle_agr.i` + `echelle_dec.i` : agrandissement tourne et ses traces
+  decoupes, 16 bits ; `echelle_droit.i` : 0/90/180/270 ; `ECH_BPP` 1 ou 2 ; `-DECH_PROFIL=1` : sans
+  les boucles de pixels de la reduction). Prototype : `-DANGLE0=1` (angle 0 par `rot_droit`).
   **Verification : `scripts/echelle_test.sh [N [GRAINE]]`** (Hatari : `ECHT.PRG`, `BPP=2` :
   `ECHT16.PRG` ; cas tires par `tools-py/wc/test_echelle.py`, compares a `echelle.py`, 0 ecart
-  attendu) ; rapide, sur l'hote : `tools-py/wc/echelle68.py [N [GRAINE [BPP]]]` (la routine dans
+  attendu ; `S="SMIN SMAX [1]"` : plage d'echelles, angles droits) ; rapide, sur l'hote :
+  `tools-py/wc/echelle68.py [N [GRAINE [BPP [SMIN SMAX [DROITS]]]]]` (la routine dans
   Unicorn ; `ECH_SRC=fichier` : une autre version). Mesure : `scripts/bench.sh ECHB.PRG` ; par plage
   d'echelles : `scripts/echelle_mesure.sh ["8 48,48 128"]` (`OPTS=-D...` : variante ; cas tires par
   `test_echelle.py cas N GRAINE SMIN SMAX`).

@@ -205,6 +205,42 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
 - Dans le jeu : les etoiles bougent (rectangles d'un pixel, ou effacees a leur ancienne place), et
   les instruments ou tirs qui dessinent dans la bande devront noter leurs rectangles.
 
+## SUPERTM complet sur le 68030 (2026-10-21)
+- `src/echelle.i` (`ech_dessiner`, comme l'entree 0x15e9 de l'original) couvre maintenant tous les
+  cas, au pixel pres : reduction tournee (`rot_reduite`) ; **agrandissement tourne**
+  (`src/echelle_agr.i`, 16 bits : 8 gestionnaires par une table, 8 routines de trace par deux
+  macros ; `src/echelle_dec.i` : les 8 traces decoupes, familles 41, 42, 5c, 5e, tete + trois
+  phases + retour dans la routine simple, par "routine + 4") ; **angles 0, 90, 180, 270**
+  (`src/echelle_droit.i`, 8 et 16 bits : tables d'intervalles par axe, miroirs, quart de tour,
+  et le defaut de l'original a 90 degres agrandi qui ne trace pas les segments de 128 pixels et
+  plus). En 8 bits, l'agrandissement tourne n'est pas encore ecrit (`ech_manque`).
+- Verification, **0 ecart** : Unicorn (`tools-py/wc/echelle68.py`, plus de 40 000 cas : chaque
+  famille decoupee seule, segments et colonnes ; angles droits en 8 et 16 bits ; 54 cas du defaut
+  des 128 pixels) ; Hatari (`scripts/echelle_test.sh`, `S="2 1024 1"` : 1 600 cas). Erreurs
+  volontaires detectees. Le 68030 a revele une inexactitude du **modele Python** : a x = -1,
+  l'original ecrit a la fin de la ligne precedente (adresse lineaire), le modele ecrivait en
+  (319, y) ; corrige (`echelle.py`), le modele reste a 0 ecart contre l'original.
+- Rectangles sales : boite de l'original + 1 pixel (et toute la largeur au bord de l'ecran : ce
+  pixel en x = -1) ; `scripts/sale_verif.sh` : 0 ecart.
+- **Mesure** (Hatari, 16 bits, `-DROT=1` : tous les vaisseaux tournes, le vaisseau 0 agrandi
+  compris) :
+
+| ms par image | moyenne | pire pas (125 : vaisseau 0 a 2,2, tourne) | pas 51 |
+|---|---|---|---|
+| vaisseaux (avant : vaisseau 0 droit) | 22,6 | 23,6 | 24,5 |
+| vaisseaux, tous tournes | 39,7 | **71,8** | 24,5 |
+| rendu complet, rectangles sales | 49,2 | **79,7** | 32,3 |
+| vaisseaux, angle 0 par `rot_droit` (`-DANGLE0=1`) | 20,7 | 26,4 | 18,3 |
+
+  **Hors budget** quand un grand vaisseau agrandi et tourne remplit la vue. Profil (instructions
+  dans Unicorn, pas 125) : ~194 000 instructions pour ce seul vaisseau, surtout dans la phase 2 du
+  trace decoupe (segments entiers) : chaque ligne d'ecran n'ecrit que 2 ou 3 pixels mais paie une
+  vingtaine d'instructions, dont trois compteurs en memoire (c559, c571, c56f). A 0 degre,
+  `rot_droit` est deux fois plus lent que l'ancienne mise a l'echelle du prototype (tables relues
+  a chaque ligne d'ecran, pas de chemin rapide).
+- Suite : optimiser l'agrandissement (compteurs en registres, limite de ligne par adresse) et
+  `rot_droit` (chemin rapide comme `dessiner_vaisseau`), en gardant 0 ecart.
+
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit
   128 000 octets par trame (6,4 Mo/s) en ST-RAM, la ou le 68030 en ecrit/lit ~7,2 Mo/s (BANCMEM) :

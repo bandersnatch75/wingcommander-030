@@ -57,7 +57,7 @@ main:
 	move.w	d7,d0
 	move.w	d7,-(sp)
 	bsr	poser_cas
-	bsr	rot_reduite
+	bsr	ech_dessiner
 	move.w	(sp)+,d7
 	move.l	#320*200*ECH_BPP,d0
 	lea	tampon,a0
@@ -114,7 +114,7 @@ mesure:
 	move.w	d7,d0
 	movem.l	d5-d7,-(sp)
 	bsr	poser_cas
-	bsr	rot_reduite
+	bsr	ech_dessiner
 	movem.l	(sp)+,d5-d7
 	addq.w	#1,d7
 	bra.s	.c

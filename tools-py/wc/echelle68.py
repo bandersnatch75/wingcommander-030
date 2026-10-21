@@ -3,7 +3,8 @@
 # des milliers de cas en quelques secondes, sans Hatari (verification rapide pendant l'ecriture ;
 # le test de reference reste scripts/echelle_test.sh, dans Hatari). La routine est assemblee en
 # binaire brut (une seule section, a $1000) dans build/u68/.
-#   echelle68.py [N [GRAINE [BPP]]]
+#   echelle68.py [N [GRAINE [BPP [SMIN SMAX [DROITS]]]]] (echelles 8.8 de SMIN a SMAX - 1 ; DROITS = 1 :
+#   angles 0, 90, 180, 270 aussi)
 import os
 import struct
 import subprocess
@@ -21,18 +22,28 @@ from images import collection
 RACINE = echelle._RACINE
 DOSSIER = RACINE / "build/u68"
 VARS = ["ech_x", "ech_y", "ech_s", "ech_angle", "ech_drap", "ech_clip", "ech_etat", "ech_cible",
-        "ech_trig", "ech_palette"]
+        "ech_trig", "ech_palette", "ech_nboite"]
 TRIG, PAL, IMG, CIBLE, PILE, RETOUR = 0x300000, 0x301000, 0x310000, 0x100000, 0x7FFFC, 0x900
 
 
 def assembler(bpp):
     DOSSIER.mkdir(parents=True, exist_ok=True)
     src = os.environ.get("ECH_SRC", RACINE / "src/echelle.i")
-    lignes = Path(src).read_text().splitlines()
-    (DOSSIER / "echelle_u.i").write_text("\n".join(l for l in lignes if not l.startswith("\tsection")))
+    def sans_sections(f):           # (une seule section ; inclusions de src/ recopiees)
+        out = []
+        for l in Path(f).read_text().splitlines():
+            if l.startswith("\tsection"):
+                continue
+            if l.startswith("\tinclude\t"):
+                out += sans_sections(RACINE / "src" / l.split('"')[1])
+                continue
+            out.append(l)
+        return out
+    (DOSSIER / "echelle_u.i").write_text("\n".join(sans_sections(src)))
     (DOSSIER / "echu.s").write_text(
         f"ECH_BPP\tequ\t{bpp}\nECH_LIGNE\tequ\t{320 * bpp}\n\torg\t$1000\n\tdc.w\t$4ef9\n"
-        f"\tdc.l\trot_reduite\n\tdc.l\t{','.join(VARS)}\n\tinclude\t\"echelle_u.i\"\n")
+        f"\tdc.l\tech_dessiner\n\tdc.l\t{','.join(VARS + ['ech_manque'])}\n"
+        f"\tinclude\t\"echelle_u.i\"\n")
     subprocess.run([str(RACINE / "tools/bin/vasmm68k_mot"), "-m68030", "-Fbin", "-quiet", "-o",
                     str(DOSSIER / "echu.bin"), str(DOSSIER / "echu.s")], check=True)
     return (DOSSIER / "echu.bin").read_bytes()
@@ -46,7 +57,8 @@ class M68:
         mu.ctl_set_cpu_model(UC_CPU_M68K_M68040)
         mu.mem_map(0, 0x400000)
         mu.mem_write(0x1000, code)
-        self.adr = dict(zip(VARS, struct.unpack(f">{len(VARS)}L", code[6:6 + 4 * len(VARS)])))
+        noms = VARS + ["ech_manque"]
+        self.adr = dict(zip(noms, struct.unpack(f">{len(noms)}L", code[6:6 + 4 * len(noms)])))
         cos, sin = echelle.tables_trigo()
         mu.mem_write(TRIG, bytes(cos) + bytes(sin))
         mu.mem_write(PAL, b"".join(struct.pack(">H", i) for i in range(256)))   # palette identite
@@ -68,23 +80,27 @@ class M68:
         mu.emu_start(0x1000, RETOUR, count=50_000_000)
         im = np.frombuffer(bytes(mu.mem_read(CIBLE, 64000 * self.bpp)),
                            np.uint8 if self.bpp == 1 else ">u2").reshape(200, 320).astype(np.int32)
+        self.manque = "ech_manque" in a and struct.unpack(">H", mu.mem_read(a["ech_manque"], 2))[0]
         return im, struct.unpack(">H", mu.mem_read(a["ech_etat"], 2))[0]
 
 
-def verifier(n=1000, graine=1, bpp=1, montrer=5):
-    m, cas, bls = M68(bpp), T.tirer(n, graine), T.images()
-    faux = 0
+def verifier(n=1000, graine=1, bpp=1, smin=2, smax=256, droits=0, montrer=5):
+    m, cas, bls = M68(bpp), T.tirer(n, graine, smin, smax, droits), T.images()
+    faux = manque = 0
     for k, c in enumerate(cas):
         b = bls[c["bloc"]][1]
         moi, e = m.dessiner(T.image_preparee(b, collection(b)[c["index"]]), c["x"], c["y"], c["s"],
                             c["angle"], c["drap"], c["clip"], c["etat"])
+        if m.manque:                # (trace pas encore ecrit en 68030)
+            manque += 1
+            continue
         ref, er = T.attendu(c, bls)
         d = int((moi != ref).sum())
         if d or e != er:
             faux += 1
             if faux <= montrer:
                 print(f"  cas {k} : {d} pixels, etat {e} (attendu {er}) ; {c}")
-    print(f"{n} cas, {faux} avec un ecart")
+    print(f"{n} cas, {faux} avec un ecart" + (f", {manque} pas encore traites (agrandissement tourne en 8 bits)" if manque else ""))
     return faux
 
 

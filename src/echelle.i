@@ -39,21 +39,94 @@ ECH_PIX	macro
 
 	section	text
 
-rot_reduite:
-	clr.w	ech_nboite
-	move.l	a0,ev_img
+; Point d'entree : comme l'entree 0x15e9 de SUPERTM.DRV (echelle < $100 : rot_reduite ; sinon
+; rot_agrandie, 16 bits ; angles 0, 90, 180, 270 : rot_droit).
+ech_dessiner:
+	clr.w	ech_manque
+	moveq	#0,d0
+	move.w	ech_angle,d0
+	divu	#90,d0
+	swap	d0
+	tst.w	d0
+	beq	rot_droit		; 0, 90, 180, 270
+	cmp.w	#$100,ech_s
+	ifeq	ECH_BPP-2
+	bhs	rot_agrandie
+	else
+	blo	rot_reduite
+	clr.w	ech_nboite		; (8 bits : agrandissement tourne pas encore ecrit)
+	move.w	#1,ech_manque
+	rts
+	endc
+	bra	rot_reduite
+
+; Boite (d0, d1) - (d2, d3) contre ech_clip : Z = 0 si entierement dehors (rien a dessiner) ;
+; sinon Z = 1, d4 = 1 si elle deborde, ech_boite / ech_nboite (boite limitee au rectangle).
+ech_boite_rect:
+	lea	ech_clip,a1
+	cmp.w	4(a1),d0
+	bgt.s	.dehors
+	cmp.w	(a1),d2
+	blt.s	.dehors
+	cmp.w	6(a1),d1
+	bgt.s	.dehors
+	cmp.w	2(a1),d3
+	blt.s	.dehors
+	moveq	#1,d4
+	cmp.w	(a1),d0
+	blt.s	.dec
+	cmp.w	4(a1),d2
+	bgt.s	.dec
+	cmp.w	2(a1),d1
+	blt.s	.dec
+	cmp.w	6(a1),d3
+	bgt.s	.dec
+	moveq	#0,d4
+.dec:	lea	ech_boite,a2
+	cmp.w	(a1),d0
+	bge.s	.b0
+	move.w	(a1),d0
+.b0:	move.w	d0,(a2)+
+	cmp.w	2(a1),d1
+	bge.s	.b1
+	move.w	2(a1),d1
+.b1:	move.w	d1,(a2)+
+	cmp.w	4(a1),d2
+	ble.s	.b2
+	move.w	4(a1),d2
+.b2:	move.w	d2,(a2)+
+	cmp.w	6(a1),d3
+	ble.s	.b3
+	move.w	6(a1),d3
+.b3:	move.w	d3,(a2)
+	move.w	#1,ech_nboite
+	cmp.w	d0,d0			; Z = 1
+	rts
+.dehors:
+	moveq	#1,d0			; Z = 0
+	rts
+
+; ech_angle, ech_drap -> d0 = angle (0-179 : demi-tour = deux miroirs), d1 = gestionnaire
+; (quadrant 91-179 : +4, + drapeaux / $10).
+ech_gestionnaire:
 	move.w	ech_angle,d0
 	move.w	ech_drap,d1
 	and.w	#$30,d1
-	cmp.w	#180,d0			; demi-tour = deux miroirs
+	cmp.w	#180,d0
 	blt.s	.a
 	sub.w	#180,d0
 	eor.w	#$30,d1
-.a:	lsr.w	#4,d1			; gestionnaire : (quadrant 2 : +4) + drapeaux / $10
+.a:	lsr.w	#4,d1
 	cmp.w	#90,d0
 	blt.s	.q1
 	addq.w	#4,d1
-.q1:	move.w	d1,ev_h
+.q1:	rts
+
+rot_reduite:
+	clr.w	ech_nboite
+	move.l	a0,ev_img
+	bsr	ech_gestionnaire
+	move.w	d1,ev_h
 	mulu	#ECH_GEST_T,d1
 	lea	ech_gest,a5
 	add.l	d1,a5			; a5 = description du gestionnaire
@@ -878,6 +951,7 @@ ech_cible:	ds.l	1
 ech_trig:	ds.l	1
 ech_palette:	ds.l	1
 ech_nboite:	ds.w	1
+ech_manque:	ds.w	1
 ech_boite:	ds.w	4
 ev_img:		ds.l	1
 ev_pasx:	ds.l	1
@@ -910,3 +984,8 @@ ev_rfin:	ds.w	1
 ev_dl:		ds.b	1		; accumulateurs des lignes (octets)
 ev_dh:		ds.b	1
 	section	text
+
+	include	"echelle_droit.i"
+	ifeq	ECH_BPP-2
+	include	"echelle_agr.i"
+	endc

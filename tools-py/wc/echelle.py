@@ -597,8 +597,12 @@ def _rotation_agrandie(ecran, bloc, o, x, y, s, angle, f, clip, etat):
     if boucle == "D" and bl >= bh:
         p54a -= 1
 
-    def ecrire(X, Y, v):
-        ecran[Y, X] = v
+    plat = ecran.reshape(-1)
+
+    def ecrire(X, Y, v):            # adresse lineaire, comme l'original (x = -1 : fin de la ligne
+        a = Y * L + X               # precedente ; hors du tampon : ignore)
+        if 0 <= a < L * H:
+            plat[a] = v
     while True:
         a = acc_x + (Sp & 0xFF)
         xs = ((Sp >> 8) + (a >> 8)) & 0xFF

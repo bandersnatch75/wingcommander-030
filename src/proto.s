@@ -17,8 +17,9 @@
 ; dessine la derniere fois dans cet ecran, et le cockpit n'est repose que dans les rectangles de
 ; l'image ; rendu identique), -DSUITE=1 avec FIGE (les pas 0 a FIGE rendus a la suite dans les
 ; deux ecrans, comme en jeu : verifie les rectangles sales),
-; -DROT=1 (vaisseaux reduits tournes d'un angle de roulis par src/echelle.i, comme l'original ;
-; agrandis : sans rotation ; BENCH : aussi le pas PIRE_R, vaisseau 0 reduit le plus grand),
+; -DROT=1 (vaisseaux tournes d'un angle de roulis par src/echelle.i, comme l'original : en 16
+; bits, reduits et agrandis ; en chunky, reduits seulement ; BENCH : aussi le pas PIRE_R,
+; vaisseau 0 reduit le plus grand),
 ; -DFIGE=n (le pas n, puis l'image reste : captures comparees a tools-py/proto_ref.py).
 ; Donnees : build/data/proto.bin (incbin : tirees de la copie GOG ; prototype jamais diffuse).
 ; Echap : quitter.
@@ -284,9 +285,11 @@ vaisseaux:
 .v:	subq.l	#8,a2
 	movem.w	(a2),d0-d3		; x, y, echelle (8.8), image
 	ifd	ROT
+	ifne	CHUNKY			; (agrandissement tourne : 16 bits seulement)
 	cmp.w	#$100,d2
-	bhs.s	.droit
-	movem.l	d0-d7/a0-a5,-(sp)	; reduit : tourne (src/echelle.i)
+	bhs	.droit
+	endc
+	movem.l	d0-d7/a0-a5,-(sp)	; tourne (src/echelle.i)
 	move.w	d0,ech_x
 	move.w	d1,ech_y
 	move.w	d2,ech_s
@@ -295,17 +298,37 @@ vaisseaux:
 	lsr.l	#2,d0
 	lea	donnees+P_ANGLES,a0
 	move.w	(a0,d0.l),ech_angle
+	ifd	ANGLE0
+	clr.w	ech_angle		; (mesure : sans rotation, par rot_droit)
+	endc
 	move.l	cible,ech_cible
 	lea	donnees+P_IMAGES_R,a0
 	move.l	(a0,d3.w*4),d3
 	lea	donnees,a0
 	add.l	d3,a0
-	bsr	rot_reduite
+	bsr	ech_dessiner
 	ifd	SALE
 	tst.w	ech_nboite
 	beq.s	.rv
-	movem.w	ech_boite,d0-d3
-	bsr	noter_rect
+	movem.w	ech_boite,d0-d3		; boite de l'original + 1 pixel (l'original peut en sortir
+	subq.w	#1,d0			; d'un pixel ; en x = -1, il ecrit a la fin de la ligne
+	bge.s	.r0			; precedente : bord de l'ecran -> toute la largeur)
+	moveq	#0,d0
+	move.w	#319,d2
+.r0:	addq.w	#1,d2
+	cmp.w	#319,d2
+	ble.s	.r1
+	moveq	#0,d0
+	move.w	#319,d2
+.r1:	subq.w	#1,d1
+	cmp.w	#BANDE_Y0,d1
+	bge.s	.r2
+	move.w	#BANDE_Y0,d1
+.r2:	addq.w	#1,d3
+	cmp.w	#BANDE_Y1,d3
+	ble.s	.r3
+	move.w	#BANDE_Y1,d3
+.r3:	bsr	noter_rect
 .rv:
 	endc
 	movem.l	(sp)+,d0-d7/a0-a5
