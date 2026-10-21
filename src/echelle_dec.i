@@ -77,63 +77,13 @@ dc_sautpx:
 	and.w	#$ff,d2
 	rts
 
-; pixel suivant (segments : chv <> 0) : Z = 1 a la fin du segment ; sinon -chv -> mot haut de d7
-dc_suivs:
-	addq.l	#1,a1
-	move.w	ea_Sp,d0
-	add.b	d0,ea_f55f
-	scs	d0
-	neg.b	d0
-	add.b	ea_Sp,d0			; (octet haut du mot ea_Sp)
-	subq.w	#1,ea_n
-	ble.s	.fin
-	tst.b	d0
-	beq.s	dc_suivs
-	ext.w	d0			; -chv dans le mot haut de d7
-	neg.w	d0
-	swap	d7
-	move.w	d0,d7
-	swap	d7
-	moveq	#1,d0
-	rts
-.fin:	moveq	#0,d0
-	rts
-
-; pixel suivant (colonnes : chv > 0, signe) : Z = 1 a la fin ; sinon -chv -> mot haut de d7
-dc_suivc:
-	addq.l	#1,a1
-	move.w	ea_Cp,d0
-	add.b	d0,ea_f55e
-	scs	d0
-	neg.b	d0
-	add.b	ea_Cp,d0			; (octet haut du mot ea_Cp)
-	subq.w	#1,ea_n
-	ble.s	.fin
-	tst.b	d0
-	ble.s	dc_suivc
-	ext.w	d0			; -chv dans le mot haut de d7
-	neg.w	d0
-	swap	d7
-	move.w	d0,d7
-	swap	d7
-	moveq	#1,d0
-	rts
-.fin:	moveq	#0,d0
-	rts
-
 ; pixel suivant, en ligne dans les phases (un appel lointain sort la boucle du cache
 ; d'instructions de 256 octets : deux defauts de cache par pixel) : \1 = Sp / Cp, \2 = f55f / f55e,
 ; \3 : 0 segments (chv <> 0), 1 colonnes (chv > 0, signe) ; fin du segment : rts ; sinon -chv dans
 ; le mot haut de d7.
 DC_SUIV	macro
-.s\@:	addq.l	#1,a1
-	move.w	\1,d0
-	add.b	d0,\2
-	scs	d0
-	neg.b	d0
-	add.b	\1,d0			; (octet haut du mot)
-	subq.w	#1,ea_n
-	bgt.s	.n\@
+.s\@:	DC_PAS				; (\1, \2 : en registres, DC_PREP)
+	bmi.s	.n\@
 	rts
 .n\@:	tst.b	d0
 	ifeq	\3
@@ -185,10 +135,12 @@ DC_LIGNE	macro
 ; d7 n'y sont utilises qu'en octets (dh, ah, cl). Decompte : add.l #$10000 ; encore > 0 : bmi.
 dc_registres_s:
 	lea	ech_vars,a5		; (base des variables : rappel possible apres a5 = X)
+	DC_PREP	ea_Sp,ea_f55f
 	move.b	ea_c559-ech_vars(a5),d0
 	bra.s	dc_registres
 dc_registres_c:
 	lea	ech_vars,a5
+	DC_PREP	ea_Cp,ea_f55e
 	move.b	ea_c558-ech_vars(a5),d0
 dc_registres:
 	ext.w	d0

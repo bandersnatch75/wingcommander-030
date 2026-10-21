@@ -286,6 +286,42 @@ agr_segment:
 ; compteur), \7 dy, \8 dx, \9 cl en boucle B.
 ; Registres : d1 = bl, d2 = bh, d3 = dl, d4 = ch, d5 = dh, d6 = ah, d7 = cl, a1 = pixels,
 ; a2 = (X, Y), a3 = palette, a6 = couleur.
+; Pixel suivant en registres (les phases ne se servent que des octets bas de d1, d2, d3) : mot
+; haut de d1 = f55x (octet haut) : partie entiere de Sp / Cp (octet bas) ; mot haut de d3 = partie
+; fractionnaire << 8 ; mot haut de d2 = -n. \1 = ea_Sp / ea_Cp, \2 = ea_f55f / ea_f55e (a5 = base).
+; Modifie d0.
+DC_PREP	macro
+	move.w	\1-ech_vars(a5),d0
+	swap	d3
+	move.w	d0,d3
+	lsl.w	#8,d3
+	swap	d3
+	swap	d1
+	move.b	\2-ech_vars(a5),d1
+	lsl.w	#8,d1
+	lsr.w	#8,d0
+	move.b	d0,d1
+	swap	d1
+	swap	d2
+	move.w	ea_n-ech_vars(a5),d2
+	neg.w	d2
+	swap	d2
+	endm
+
+; f55x += fraction ; d0.b = partie entiere + retenue ; n -= 1 (N = 1 : encore > 0)
+DC_PAS	macro
+	addq.l	#1,a1
+	swap	d1
+	swap	d3
+	add.w	d3,d1
+	scs	d0
+	swap	d3
+	neg.b	d0
+	add.b	d1,d0
+	swap	d1
+	add.l	#$10000,d2
+	endm
+
 AGR_SEG	macro
 	dc.w	$6000,.de\@-*		; bra.w .de (taille imposee : routine + 4 = reprise par un trace
 	dc.w	$6000,.re\@-*		; decoupe, registres courants) ; bra.w .re
@@ -372,6 +408,7 @@ AGR_SEG	macro
 	swap	d7
 	move.w	d0,d7
 	swap	d7
+	DC_PREP	ea_Sp,ea_f55f
 .re\@:	tst.l	d7
 	bmi.s	.px\@
 	bra.s	.su\@
@@ -408,14 +445,8 @@ AGR_SEG	macro
 	bcc.s	.b\@
 	add.l	#$10000,d7		; c559 -= 1
 	bmi.s	.li\@
-.su\@:	addq.l	#1,a1			; pixel suivant
-	move.w	ea_Sp,d0
-	add.b	d0,ea_f55f
-	scs	d0
-	neg.b	d0
-	add.b	ea_Sp,d0		; c559 = Sp >> 8 + retenue (octet haut du mot ea_Sp)
-	subq.w	#1,ea_n
-	ble.s	.f\@
+.su\@:	DC_PAS				; pixel suivant (c559 = Sp >> 8 + retenue)
+	bpl.s	.f\@
 	tst.b	d0
 	beq.s	.su\@
 	ext.w	d0			; -c55x dans le mot haut de d7 (cl n'y utilise que l'octet bas)
@@ -507,6 +538,7 @@ AGR_COL	macro
 	swap	d7
 	move.w	d0,d7
 	swap	d7
+	DC_PREP	ea_Cp,ea_f55e
 .re\@:	tst.l	d7
 	bmi.s	.px\@
 	bra.s	.su\@
@@ -551,14 +583,8 @@ AGR_COL	macro
 	bcc.s	.b\@
 	add.l	#$10000,d7		; c558 -= 1
 	bmi.s	.co\@
-.su\@:	addq.l	#1,a1
-	move.w	ea_Cp,d0
-	add.b	d0,ea_f55e
-	scs	d0
-	neg.b	d0
-	add.b	ea_Cp,d0
-	subq.w	#1,ea_n
-	ble.s	.f\@
+.su\@:	DC_PAS
+	bpl.s	.f\@
 	tst.b	d0
 	ble.s	.su\@
 	ext.w	d0			; -c55x dans le mot haut de d7 (cl n'y utilise que l'octet bas)

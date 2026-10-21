@@ -303,6 +303,14 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   quelques cas (approximations et particularites des traces), sur les 250 pas x 6 vaisseaux.
   Suivre les pixels dans les traces couterait plus que le gain. **Abandonne** : les rectangles
   restent (boite de l'original + 1, sure).
+- **Pixel suivant en registres** (toutes les familles : `DC_SUIV` des traces decoupes, `.su`
+  d'`AGR_SEG` / `AGR_COL`) : `ea_n`, `ea_f55f` / `ea_f55e` et `ea_Sp` / `ea_Cp` etaient lus et
+  modifies en memoire a chaque pixel source. Les phases ne se servent que des octets bas de d1 a
+  d3 : mot haut de d2 = -n (decompte `add.l #$10000`), mot haut de d1 = f55x : partie entiere,
+  mot haut de d3 = partie fractionnaire << 8 (`DC_PREP` dans `dc_registres_s` / `_c` et a la fin
+  de l'initialisation d'`AGR_SEG` / `AGR_COL` ; la reprise "routine + 4" garde les registres).
+  **Pire pas 46,2 -> 45,7 ms, moyenne 39,9 -> 39,3 ms** ; `dec_s5e` 27,6 -> 26,1 % des cycles ;
+  0 ecart (familles decoupees, echelle68, echelle_test, sale_verif 3 / 51 / 125 / 200).
 
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit
