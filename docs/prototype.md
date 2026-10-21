@@ -291,6 +291,18 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   d'AGR_SEG / AGR_COL sont codees `dc.w $6000,etiquette-*`) ; le Makefile ne suivait pas
   `echelle_agr.i`, `echelle_dec.i`, `echelle_droit.i` (`ECH_SRC`) : des bancs avaient tourne sur
   d'anciens binaires.
+- **Effacement des vitres et recopie du cockpit (rectangles sales) : limites par la memoire.**
+  Au pire pas, 10,3 % + 7,3 % des cycles, mais tout dans les ecritures en ST-RAM : `move.l
+  d6,(a3)+` coute 8 cycles (4 par pixel). Boucles deroulees par 16 (saut calcule) : 46,2 ->
+  46,0 ms, dans le bruit de l'alignement du code : retire. Seul levier : toucher moins de pixels.
+  Modele Python (`echelle.py`, scenario du prototype), pas 125 : rectangles 19 766 pixels de
+  vitres effaces et 5 584 de cockpit recopies (13 563 pixels ecrits par les vaisseaux) ; etendues
+  exactes par ligne : 12 785 et 2 950 (~3 ms) ; enveloppe convexe des pixels ecrits : 14 814 et
+  3 379. Mais l'enveloppe calculee depuis l'image source (tournee, mise a l'echelle) ne contient
+  pas toujours les pixels de l'original : ecart de 1 a 4 pixels en general, jusqu'a 31 dans
+  quelques cas (approximations et particularites des traces), sur les 250 pas x 6 vaisseaux.
+  Suivre les pixels dans les traces couterait plus que le gain. **Abandonne** : les rectangles
+  restent (boite de l'original + 1, sure).
 
 ## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit
