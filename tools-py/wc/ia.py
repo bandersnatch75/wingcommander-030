@@ -1820,7 +1820,8 @@ def F_26ad0(m, s):                       # vitesse de la classe (+1/3 si octet D
     return v
 
 
-REMPLACANTES = {0x23: 0x22, 0x25: 0x24, 0x27: 0x26, 0x2C: 0x29, 0x2D: 0x2F, 0x32: 0x30}
+REMPLACANTES = {0x23: 0x22, 0x25: 0x24, 0x27: 0x26, 0x2B: 0x29, 0x2C: 0x2F, 0x31: 0x30,
+                0x32: 0x30}
 
 
 def F_2cacc(m, s, typ, tireur):
@@ -1853,7 +1854,41 @@ def F_2cacc(m, s, typ, tireur):
     if m.w(rec + 0x18) == 0:
         m.so(0xBB02, s, m.w(rec + 0x22))
     else:
-        raise NonModelise("objet anime (0x2b534)")
+        m.so(0xC28E, s, 1)
+        m.so(0xB976, s, 0)
+        F_2b534(m, s)
+
+
+def F_2b534(m, s):
+    """Pas du script d'animation de s (mot +0x18 de la classe ; un pas tous les +0x22, compteur
+    C28E, indice B976) : 0x9xxx saut (bruitage 0xD pour les classes 0x2B / 0x2C a l'ecran),
+    0xAxxx fin de l'objet ; puis bits 10-11 : taille C6D2 +- taille / 64 x (bits 0-5), sinon
+    image BB02 = bits 0-5 ; drapeaux B7CA = bits 6-7 / 4."""
+    cl = m.o(CLASSE, s)
+    script = m.w(_classe(cl) + 0x18) & 0xFFFF
+    if script == 0:
+        return
+    m.so(0xC28E, s, m.o(0xC28E, s) - 1)
+    if m.o(0xC28E, s) > 0:
+        return
+    m.so(0xC28E, s, m.w(_classe(cl) + 0x22))
+    mot = m.w(script + 2 * m.o(0xB976, s)) & 0xFFFF
+    if mot & 0xF000 == 0x9000:
+        m.so(0xB976, s, mot & 0xFFF)
+        mot = m.w(script + 2 * m.o(0xB976, s)) & 0xFFFF
+        if m.o(ECRAN_X, s) != -0x7FFF and m.o(CLASSE, s) in (0x2C, 0x2B):
+            F_84b2(m, 0xD, s, -1)
+    elif mot & 0xF000 == 0xA000:
+        raise NonModelise("fin d'un objet anime (0x286e6)")
+    if mot & 0xC00 == 0x400:
+        m.so(0xC6D2, s, m.o(0xC6D2, s) + m16(((m.o(0xC6D2, s) & 0xFFFF) >> 6) * (mot & 0x3F)))
+    elif mot & 0xC00 == 0x800:
+        m.so(0xC6D2, s, m.o(0xC6D2, s) - m16(((m.o(0xC6D2, s) & 0xFFFF) >> 6) * (mot & 0x3F)))
+    else:
+        mot &= 0x3F
+        m.so(0xBB02, s, mot)
+    m.so(0xB7CA, s, (mot & 0xC0) >> 2)
+    m.so(0xB976, s, m.o(0xB976, s) + 1)
 
 
 def F_2c8b0(m, s, typ, tireur):
@@ -1914,6 +1949,26 @@ def F_84b2(m, son, s, prio):
     m.sl(0x8A8C + 4 * s, m.son())
 
 
+def F_2f782(m, i, k, typ, delai):
+    """Lancement du missile k de i : objet libre (10-60) de la classe typ, axes du tireur, au
+    point de depart de l'arme, vitesse nulle ; delai (BB8E, octet AE75 ; -1 : 20 pas) ; l'arme est
+    retiree de la liste. Rend le numero du missile ou -1."""
+    k = _octet(k)
+    s = F_2c918(m, typ, i)
+    if s == -1:
+        return -1
+    F_27bc4(m, i, s)
+    F_28668(m, m.w(_arme(i, k) + 3), s, i)
+    if delai == -1:
+        delai = 0x14
+    m.sb(0xAE75 + s, delai)
+    m.so(0xBB8E, s, _octet(delai))
+    if i == 0:
+        raise NonModelise("missile du joueur (0x2244c)")
+    F_2c9c0(m, i, k)
+    return s
+
+
 def F_2f228(m, i, k):
     """Tir de l'arme k de i : projectile cree (type 8 : canon, 11 : leurres, mines...) au point de
     depart de l'arme, vitesse du tireur projetee sur son axe + vitesse propre ; rend son numero."""
@@ -1924,7 +1979,7 @@ def F_2f228(m, i, k):
     if typ == 0x1B:
         typ, cat = 0x18, 8
     if cat == 10:
-        raise NonModelise("lancement de missile (0x2f782)")
+        return F_2f782(m, i, k, typ, -1)
     s = F_2c945(m, typ, i) if cat == 11 else F_2c918(m, typ, i)
     if s == -1:
         return -1
