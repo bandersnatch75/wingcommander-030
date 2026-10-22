@@ -674,10 +674,25 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   = 4 ; sinon credit `0x2e647` / `0x2e30a` et explosion `0x2e449`) ; debris `0x2df6d`, mort
   d'un vaisseau `0x2e03b` (7 debris animes, 8 eclats). Une branche (1 % des coups du joueur)
   lit une variable locale non initialisee (`bp-0xa` de `0x2d349`).
-- **Duree de vie** (`0x2acf9`, chaque pas, tous les objets ; minuteur `BB8E`, decompte par
-  `0x2acd2` jusqu'a -1) : tir (8) -> fin (`0x286e6`) ou explosion (classe 0x1B) ; missile (10),
-  leurre (11) -> octet `AE75` puis `0x2e7c5` ; decors (4, 6, 7) ; vaisseaux (12, 13) : agonie
-  (etat 9) puis `0x2e03b`.
+- **Duree de vie** (modelisee, 0 ecart ; `0x2acf9`, chaque pas, objets 0-60 ; minuteur `BB8E`
+  decompte par `0x2acd2` jusqu'a -1) : tir (8) a 0 -> fin (`0x286e6`), ou explosion pour la
+  classe 0x1B ; missile (10) : octet `AE75` decompte, a 0 -> `0x2e7c5` ; leurre (11) : etat
+  `C364` 1 -> 4 a l'echeance (minuteur recharge de la classe +0xC ; classe 0x1C : vitesse
+  projetee sur l'avant), puis explosion ; decors 4 (classe 0x3C) et 6 : fin quand le minuteur
+  passe a -1 hors de l'ecran, 7 (classes 0x1B, 0x37) : fin immediate ; vaisseaux (12, 13) : a 0,
+  etat 9 -> mort `0x2e03b`, manoeuvre 0 -> fin ou nouvelle classe (octet `C8AE`), 1 -> fin ;
+  classe 8 proche et devant le joueur -> `662E`, `AE` = 1.
+  **Explosion d'un projectile** (`0x2e7c5` -> `0x2e449`) : classe 0x30 (tir 0x1B, type 9) ou
+  0x32, souffle `0x2e67f` (vaisseaux 0-9 a moins de 1 000 : degats = puissance (classe +0x12)
+  / k^2, k = 40, 30, ou 8 a 25 selon la distance ; joueur x 3/4 ; au-dela de 1 : `0x2d349`, non
+  modelise), bruitage 4. **Mort d'un vaisseau** (`0x2e03b`) : 7 debris (classes `DGROUP:D1C`,
+  une serie sur 4) et 8 eclats (type 4, classe 0x3C), positions et vitesses au hasard (+ la
+  vitesse du vaisseau / 2), 40 pas ; **troisieme generateur** `0xae06` (etat `7728` / `772A`,
+  dans la zone du pilote de musique : e = 3 e + (bas << 16), rend le haut ; `0xae23(a, b)` :
+  entier entre a et b). Verifie : quatre adversaires, graines 3, 5, 9 ; manoeuvre 22 forcee
+  (fin des missiles) ; une mort de vaisseau (Gratha, graine 9). Non modelises : souffle qui
+  touche un vaisseau, explosion d'un vaisseau (`0x2e449`, types >= 12), victoire (`0x2e30a`),
+  agonie d'un type 13.
 - Frequence (TrainSim, 500 pas) : Gratha 9 coups (8 sur le joueur), Salthi 4.
 
 ## Formats restant a etudier

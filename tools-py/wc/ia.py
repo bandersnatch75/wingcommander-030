@@ -2216,3 +2216,227 @@ def F_28434(m, i):
         if F_8ee0(m, COLLISION, r):
             return s
     return -1
+
+
+# --- duree de vie, explosions (112A, 1135) -------------------------------------------------------
+def F_ae06(m):
+    """Troisieme generateur (DGROUP:7728 bas, 772A haut) : e = 3 e + (bas << 16) ; rend le haut."""
+    e = ((m.w(0x772A) & 0xFFFF) << 16) | (m.w(0x7728) & 0xFFFF)
+    e = (3 * e + ((e & 0xFFFF) << 16)) & 0xFFFFFFFF
+    m.sw(0x7728, e)
+    m.sw(0x772A, e >> 16)
+    return e >> 16
+
+
+def F_ae23(m, a, b):                     # entier au hasard entre a et b (bornes comprises)
+    h = F_ae06(m)
+    a, b = a & 0xFFFF, b & 0xFFFF
+    hi, lo = max(a, b), min(a, b)
+    n = (hi - lo + 1) & 0xFFFF
+    return m16((h % n if n else 0) + lo)
+
+
+def _hasard_signe(m, a, b):              # 0x27135 (signe au hasard)
+    r = F_ae23(m, a, b)
+    if F_ae23(m, 1, 0):
+        r = m16(-r)
+    return r
+
+
+def _vecteur_hasard(m, n):               # 0x271cc : composantes au hasard dans +-n (entiers)
+    return [s32(_hasard_signe(m, 0, n) << 8) for _ in range(3)]
+
+
+def F_2acd2(m, s):                       # minuteur BB8E : decompte jusqu'a -1
+    if m.o(0xBB8E, s) != -1:
+        m.so(0xBB8E, s, m.o(0xBB8E, s) - 1)
+    return m.o(0xBB8E, s)
+
+
+def F_286b8(m):                          # premier objet libre parmi 10-60 (hors ecran)
+    for k in range(10, 61):
+        if m.o(TYPE, k) == 0:
+            m.so(ECRAN_X, k, -0x7FFF)
+            return k
+    return -1
+
+
+def F_2e647(m, s):                       # tireur d'origine (en remontant C30E)
+    while True:
+        if s == -1:
+            return -1
+        c = m.b(0xC30E + s)
+        if c == s or c == -1:
+            return s
+        s = c
+
+
+def F_2e008(m):
+    if m.w(0x660B) != -1:
+        if not any(m.o(TYPE, s) == 12 and m.o(EQUIPE, s) == 1 for s in range(10)):
+            raise NonModelise("0x312dd")
+
+
+def F_2e67f(m, s, puissance):
+    """Souffle de l'explosion s sur les vaisseaux 0-9 : degats = puissance / k^2 (k = 40 au-dela
+    de 750, 30 au-dela de 500, sinon 8 a 25 selon la distance ; aucun au-dela de 1 000)."""
+    for v in range(10):
+        if v == s or m.o(TYPE, v) < 12:
+            continue
+        d = [s32(b - a) for a, b in zip(m.vec(pv(s)), m.vec(pv(v)))]
+        di = maxi(0, m16(en_mot(s32(m.t.longueur(d))) - m.o(RAYON, v)))
+        if di > 1000:
+            continue
+        if di > 750:
+            k = 40
+        elif di > 500:
+            k = 30
+        else:
+            k = F_46435(m, 0, 500, di, 8, 25)
+        deg = cdiv(cdiv(puissance, k), k)
+        if v == 0:
+            deg = maxi(1, m16(deg * 3) >> 2)
+        if deg > 1:
+            raise NonModelise("souffle sur un vaisseau (0x2d349)")
+
+
+def F_2e449(m, s):
+    """Debut de l'explosion de s (projectile) : classe 0x30 (tir 0x1B, type 9) ou 0x32, souffle,
+    bruitage 4 a l'ecran ; rend s."""
+    if m.o(TYPE, s) >= 12:
+        raise NonModelise("explosion d'un vaisseau (0x2e449)")
+    cl = 0x30 if m.o(CLASSE, s) == 0x1B or m.o(TYPE, s) == 9 else 0x32
+    F_2cacc(m, s, cl, m.b(0xC30E + s))
+    if m.o(TYPE, s) == 9:
+        m.so(0xC6D2, s, 0x380)
+    F_2e67f(m, s, m.w(_classe(m.o(CLASSE, s)) + 0x12))
+    if m.o(ECRAN_X, s) != -0x7FFF:
+        F_84b2(m, 4, s, 10)
+    return s
+
+
+def F_2e7c5(m, src, s):
+    """Destruction de s par src : pilote nomme (ejection, une fois sur deux), joueur (fin du
+    combat : 9E2C = 1, AE = 4), credit au tireur d'origine (vaisseaux), explosion ; rend 1 si
+    detruit."""
+    if s < 10 and m.b(0xD1A2 + s) not in (-1, 8):
+        p = m.b(0xD1A2 + s)
+        if p > 8 and m.b(0xC270 + p - 9) & 0x20:
+            raise NonModelise("ejection d'un pilote nomme (0x24410)")
+        if hasard(m, 1) == 0:
+            return 0
+    if m.o(ETAT, s) == 9 and m.o(TYPE, s) >= 12:
+        return 0
+    if s == 0:
+        if m.w(0xBA) == 0:
+            return 0
+        m.sw(0x9E2C, 1)
+        m.sw(0xAE, 4)
+        return 1
+    if s == m.w(0x6626):
+        m.sw(0x6626, -1)
+    t = F_2e647(m, src)
+    if t != -1 and m.o(TYPE, s) >= 12:
+        raise NonModelise("victoire (0x2e30a)")
+    F_2e449(m, s)
+    return 1
+
+
+def F_2e03b(m, s):
+    """Mort du vaisseau s : 7 debris animes (classes DGROUP:D1C, une serie sur 4 au hasard) et 8
+    eclats (type 4, classe 0x3C), autour de lui, vitesse au hasard + la sienne / 2, 40 pas."""
+    F_286e6(m, s)
+    F_2e008(m)
+    serie = hasard(m, 3)
+    for n in range(7):                   # debris
+        k = F_286b8(m)
+        if k == -1:
+            break
+        F_2cacc(m, k, m.w(0xD1C + serie * 0xE + 2 * n), -1)
+        m.so(0xBB8E, k, 0x28)
+        _projeter_debris(m, s, k)
+    for n in range(8):                   # eclats
+        k = F_286b8(m)
+        if k == -1:
+            break
+        _projeter_debris(m, s, k)
+        m.so(0xBEB2, k, hasard(m, 3) + 16)
+        m.so(TYPE, k, 4)
+        m.so(CLASSE, k, 0x3C)
+        m.so(0xBB8E, k, 0x28)
+
+
+def _projeter_debris(m, s, k):           # autour de s, vitesse au hasard + celle de s / 2
+    m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(s)), _vecteur_hasard(m, 50))])
+    m.svec(VIT + 12 * k, _vecteur_hasard(m, 25))
+    m.svec(VIT + 12 * k, [s32(fdiv(a, 0x200) + b)
+                          for a, b in zip(m.vec(VIT + 12 * s), m.vec(VIT + 12 * k))])
+
+
+def F_2acf9(m):
+    """Duree de vie, a chaque pas, des objets 0-60 selon leur type (minuteur BB8E)."""
+    for s in range(61):
+        t = m.o(TYPE, s)
+        if t == 4:
+            if m.o(CLASSE, s) == 0x3C and F_2acd2(m, s) == -1 and m.o(ECRAN_X, s) == -0x7FFF:
+                F_286e6(m, s)
+        elif t == 6:
+            if F_2acd2(m, s) == -1 and m.o(ECRAN_X, s) == -0x7FFF:
+                F_286e6(m, s)
+        elif t == 7:
+            if m.o(CLASSE, s) in (0x1B, 0x37):
+                F_286e6(m, s)
+        elif t == 8:                     # tir
+            if F_2acd2(m, s) == 0:
+                if m.o(CLASSE, s) == 0x1B:
+                    F_2e7c5(m, m.b(0xC30E + s), s)
+                else:
+                    F_286e6(m, s)
+        elif t == 10:                    # missile
+            if m.b(0xAE75 + s) > 0:
+                m.sb(0xAE75 + s, m.b(0xAE75 + s) - 1)
+            if F_2acd2(m, s) == 0:
+                F_2e7c5(m, s, s)
+        elif t == 11:                    # leurres, mines...
+            m.sb(0xC458 + s, 0)
+            if m.b(0xAE75 + s) > 0:
+                m.sb(0xAE75 + s, m.b(0xAE75 + s) - 1)
+            if m.o(0xC364, s) == 1:
+                if F_2acd2(m, s) <= 0:
+                    m.so(0xC364, s, 4)
+                    m.so(0xBB8E, s, m.w(_classe(m.o(CLASSE, s)) + 0xC))
+                    if m.o(CLASSE, s) == 0x1C:
+                        m.svec(VIT + 12 * s, _projeter(m, m.vec(VIT + 12 * s),
+                                                       m.vec(AVANT + 12 * s)))
+            elif F_2acd2(m, s) <= 0:
+                F_2e7c5(m, s, s)
+        elif t in (12, 13):              # vaisseaux
+            m.sb(0xC458 + s, 0)
+            if F_2acd2(m, s) > 0:
+                if m.o(MANOEUVRE, s) == 1:
+                    m.so(0xC6D2, s, (m.o(0xC6D2, s) & 0xFFFF) >> 1)
+                if m.o(ETAT, s) == 9 and m.o(TYPE, s) == 13:
+                    raise NonModelise("agonie d'un type 13 (0x2e36e)")
+            elif m.o(0xBB8E, s) == 0:
+                if m.o(ETAT, s) == 9:
+                    if m.w(0x662C) != -1 and m.b(0xCA3C + s) == 0 and m.o(EQUIPE, s) == 1 \
+                            and hasard(m, 100) < 10:
+                        raise NonModelise("message radio (0x24410)")
+                    F_2e03b(m, s)
+                    continue
+                man = m.o(MANOEUVRE, s)
+                if man == 0:
+                    if m.o(0xC364, s) != 7:
+                        if m.b(0xC30E + s) != s:
+                            F_286e6(m, s)
+                        else:
+                            F_2cacc(m, s, m.b(0xC8AE + s), -1)
+                            F_45841(m, s, -1)
+                elif man == 1 and m.o(EQUIPE, s) != 2:
+                    m.sb(0x6EA6 + 0x2A * m.o(0xC974, s), 2)
+                    F_286e6(m, s)
+            if m.o(CLASSE, s) == 8 and m.w(0xB8) and m.b(0xC9C) and F_44ee4(m, 0):
+                F_27ead(m, 0, s)
+                if m.w(DIST) < 700 and m.w(COS_I) > 75 and m.w(COS_J) > 70:
+                    m.sw(0x662E, s)
+                    m.sw(0xAE, 1)
