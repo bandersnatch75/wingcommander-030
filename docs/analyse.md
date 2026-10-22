@@ -456,6 +456,38 @@ chargement), `tools-py/wc/appels_pas.py SCRIPT [PROFONDEUR]` (arbre des appels d
   joueur : tirs du Salthi ?), 14-15 type 7 classe 55 (suivent le joueur), au-dela : type 2 / 4
   (etoiles, poussieres).
 
+### Modele du mouvement (2026-10-22) : `tools-py/wc/vol.py`, 0 ecart
+Reference pour le 68030 : virgule fixe au bit pres, tables lues dans le `WC.EXE` du joueur
+(donnees initiales du segment des donnees, fichier `0x13510` + adresse : identiques en cours de
+partie). **Verification : `tools-py/wc/test_vol.py [N [PAS [GRAINE]]]`** (~15 s) : 1) les
+fonctions originales appelees dans le banc (combat atteint, overlay 110B retrouve en memoire) sur
+N tirages : fmul, fdiv, sinus, cosinus, longueur, produit vectoriel, normalisation, rotations,
+reorthonormalisation, enveloppes tangage / lacet / roulis d'un objet ; 2) les pas reels du combat
+(PAS pas, le joueur manoeuvre a la souris) : entree et retour de `0x2b155` (rotations) et
+`0x2b1e0` (vitesse, position) pour chaque objet. **Resultat : 0 ecart** (2 000 tirages par
+fonction ; 2 664 rotations dont 798 non nulles ; 7 456 mouvements dont 904 avec acceleration).
+- **fmul** (`0x8a7a`) : valeurs absolues, produit 64 bits, `>> 8`, 32 bits gardes, signe remis
+  (troncature vers 0). **fdiv** (`0x89ec`) : valeurs absolues, division longue de 32 tours (zeros
+  de tete sautes) puis 8 tours ou le bit sortant du quotient n'entre pas dans le reste, signe remis.
+- **Cosinus / sinus** : table de 91 cosinus (DGROUP:3C92, 256 = 1), quadrants par symetrie ;
+  `0x8b45` cosinus, `0x8ae9` sinus ; angle negatif + 360.
+- **Longueur** (`0x8e41`) : valeurs absolues ; plus grande composante M, puis hyp(hyp(M, b1),
+  b2) (x max : z puis y ; y max : x puis z ; z max : x puis y) ; hyp(A, B) = (A x f) >> 8 (non
+  signe), f = facteur de la table : rapport q = B / A en 8.8 par une division 16 bits apres mise a
+  l'echelle (A et B ramenes sous 16 bits ; sinon B normalise a gauche jusqu'a 8 fois et A decale
+  d'autant de moins), puis cle la plus proche dans un arbre binaire (racine : cle `[4060]`, liens
+  du noeud 0x2A ; cles DGROUP:4008 + 2 n, liens gauche / droite 3F54 / 3F55 + 2 n, fin 0xFF ;
+  facteur 40BC + 2 n ; A nul : `[416E]`).
+- **Rotations** : tangage a' = a.cos - b.sin, b' = a.sin + b.cos (a = haut, b = avant ; roulis :
+  a = droite, b = haut, meme code) ; lacet a' = a.cos + b.sin, b' = b.cos - a.sin (a = droite,
+  b = avant) ; puis reorthonormalisation. Une vitesse de rotation nulle n'est pas appliquee par
+  `0x2b155` (les enveloppes, elles, tournent et reorthonormalisent meme pour 0).
+- **Acceleration des classes** (`+0x1C`) : joueur du TrainSim (classe 0) 819 (3,2 par pas), Salthi
+  (9) 972, classe 28 : 1 433.
+- Hors modele (35 appels sur 7 491) : vaisseaux en etat 1, 3, 5, 6 (ejection, explosion... : a
+  etudier). Le roulis n'apparait pas dans ce combat (ni l'IA du Salthi ni la souris) : verifie
+  seulement par les appels directs.
+
 ## Formats restant a etudier
 - Blocs non graphiques (`SHIPTYPE` bloc 2, `PCSHIP` bloc 6, `COCKPIT` bloc 8, `MIDGAME` 1/2/5),
   `BRIEFING.00n` / `CAMP` / `MODULE` (scripts de campagne et de missions, texte), `FONTS.FNT`,

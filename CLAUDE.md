@@ -48,6 +48,10 @@ francais.
   `-p` : DGROUP a chaque pas du vol, lu par `etat.py etats.npz [PAS...]` ; parcours jusqu'au
   combat du TrainSim : `-s tools-py/wc/scripts/simulateur.txt` (docs/analyse.md "Banc de
   l'original"). Disque : copie neuve de `orig/gog` dans `emu/banc/c` a chaque lancement.
+  Logique du vol : `vol.py` (modele du mouvement, virgule fixe au bit pres), **`test_vol.py [N
+  [PAS [GRAINE]]]`** (~15 s : fonctions originales appelees dans le banc + pas reels du combat du
+  TrainSim, 0 ecart attendu) ; `ecrivains.py SCRIPT [N]` (qui ecrit position / vitesse / axes),
+  `appels_pas.py SCRIPT [PROFONDEUR]` (arbre des appels d'un pas).
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.
 - Prototype du moteur (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`
