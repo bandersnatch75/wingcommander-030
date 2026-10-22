@@ -3,8 +3,9 @@
 # du TrainSim (banc.py) : a l'entree de chaque fonction, DGROUP et les arguments ; au retour,
 # DGROUP et la valeur rendue ; le modele rejoue l'appel sur la copie : DGROUP entier (hors pile)
 # et valeur rendue identiques attendus.
-# Usage : verif_ia.py [salthi|dralthi|krant|gratha] [PAS [GRAINE]] [FONCTION...]   (offsets en
-# hexa ; defaut : toutes)
+# Usage : verif_ia.py [-m MANOEUVRE] [salthi|dralthi|krant|gratha] [PAS [GRAINE]] [FONCTION...]
+# (offsets en hexa ; defaut : toutes). -m : a chaque entree dans 0x477e8, manoeuvre forcee (etape
+# 0) si le vaisseau en a une autre : pour verifier celles que le TrainSim ne choisit pas.
 import random
 import struct
 import sys
@@ -54,7 +55,19 @@ FONCTIONS = {
     0x46FAB: (ia.F_46fab, 2, 0), 0x4779E: (ia.F_4779e, 2, 0), 0x46902: (ia.F_46902, 2, 0),
     0x46D0A: (ia.F_46d0a, 2, 0), 0x47372: (ia.F_47372, 2, 0), 0x47397: (ia.F_47397, 2, 0),
     0x474D6: (ia.F_474d6, 2, 0), 0x46E03: (ia.F_46e03, 2, 0), 0x473F4: (ia.F_473f4, 2, 0),
-    0x47280: (ia.F_47280, 2, 0), 0x46FE6: (ia.F_46fe6, 2, 0), 0x477E8: (ia.F_477e8, 1, 0),
+    0x47280: (ia.F_47280, 2, 0), 0x46FE6: (ia.F_46fe6, 2, 0), 0x4680A: (ia.F_4680a, 2, 0),
+    0x468C3: (ia.F_468c3, 2, 0), 0x47238: (ia.F_47238, 2, 0), 0x46D45: (ia.F_46d45, 2, 0),
+    0x46988: (ia.F_46988, 2, 0), 0x46A25: (ia.F_46a25, 2, 0), 0x46BFE: (ia.F_46bfe, 2, 0),
+    0x4666F: (ia.F_4666f, 2, 0), 0x46DB4: (ia.F_46db4, 2, 0), 0x46E55: (ia.F_46e55, 2, 0),
+    0x477C6: (ia.F_477c6, 2, 0), 0x46884: (ia.F_46884, 2, 0), 0x47021: (ia.F_47021, 2, 0),
+    0x471A4: (ia.F_471a4, 2, 0), 0x47420: (ia.F_47420, 2, 0), 0x474AC: (ia.F_474ac, 2, 0),
+    0x47617: (ia.F_47617, 2, 0), 0x46722: (ia.F_46722, 2, 0), 0x4762D: (ia.F_4762d, 2, 0),
+    0x4661E: (ia.F_4661e, 2, 0), 0x46834: (ia.F_46834, 2, 0),
+    0x2F67E: (ia.F_2f67e, 1, 16), 0x2F87D: (ia.F_2f87d, 1, 0), 0x44DE3: (ia.F_44de3, 1, 16),
+    0x26BDA: (ia.F_26bda, 1, 32), 0x4522E: (ia.F_4522e, 2, 0), 0x27F90: (ia.F_27f90, 2, 16),
+    0x44018: (ia.F_44018, 3, 0), 0x440ED: (ia.F_440ed, 3, 0), 0x459AE: (ia.F_459ae, 3, 0),
+    0x45299: (ia.F_45299, 1, 16), 0x4573C: (ia.F_4573c, 2, 0), 0x453A9: (ia.F_453a9, 1, 16),
+    0x477E8: (ia.F_477e8, 1, 0),
     # tir
     0x2E92D: (ia.F_2e92d, 2, 16), 0x2E960: (ia.F_2e960, 3, 16), 0x27613: (ia.F_27613, 3, 0),
     0x27C33: (ia.F_27c33, 1, 0), 0x27AE2: (ia.F_27ae2, 1, 0), 0x27BC4: (ia.F_27bc4, 2, 0),
@@ -68,7 +81,8 @@ FONCTIONS = {
 PILOTE_SON = 0xB343                      # hors modele : ses poignees sont relevees et rejouees
 # ecrits par les interruptions pendant l'appel : pilote de musique, compteurs a 60 Hz
 HORS = ((0x7700, 0x7A04), (0x84B0, 0x84D0), (0xD400, 0xD500))   # (+ etat des sons)
-LONGS = {0x2D09B: (1,), 0x2D124: (1,), 0x8CD1: (0, 1), 0x8BA1: (0,), 0x8BCB: (0,)}   # arguments 32 bits (indices des arguments longs)
+LONGS = {0x2D09B: (1,), 0x2D124: (1,), 0x8CD1: (0, 1), 0x8BA1: (0,), 0x8BCB: (0,),
+         0x44018: (2,)}   # arguments 32 bits (indices des arguments longs)
 
 
 # ecran "SELECT ENEMY" du TrainSim
@@ -86,12 +100,18 @@ def adresse(b, off):
 
 def main():
     a = sys.argv[1:]
+    force = None
+    if a[:1] == ["-m"]:
+        force = int(a[1])
+        a = a[2:]
     ennemi = "salthi"
     if a and a[0] in ENNEMIS:
         ennemi = a.pop(0)
     npas = int(a[0]) if a else 400
     graine = int(a[1]) if len(a) > 1 else 1
     choix = [int(x, 16) for x in a[2:]] or list(FONCTIONS)
+    if force is not None and 0x477E8 not in choix:
+        choix.append(0x477E8)
     b = banc.Banc()
     script = (banc.RACINE / "tools-py/wc/scripts/simulateur.txt").read_text()
     b.jouer(script.replace("clic 72 45", "clic %d %d" % ENNEMIS[ennemi]))
@@ -100,6 +120,7 @@ def main():
     attente = {}
     hooks = {}
     sons, attente_son = [], set()
+    forces = [0]                         # nombre de forcages (-m) faits
 
     def son_entree(mu, adr, taille, _):
         sp = b.r('sp')
@@ -128,6 +149,13 @@ def main():
             mots = struct.unpack("<HH" + "h" * (nargs + len(LONGS.get(off, ()))),
                                  mu.mem_read(b.r('ss') * 16 + sp, 4 + 2 * (nargs + len(LONGS.get(off, ())))))
             ip, cs, brut = mots[0], mots[1], list(mots[2:])
+            if off == 0x477E8 and force is not None:   # (avant la copie de DGROUP)
+                i = brut[0]
+                if struct.unpack("<h", mu.mem_read(ds + ia.MANOEUVRE + 2 * i, 2))[0] != force:
+                    mu.mem_write(ds + ia.MANOEUVRE + 2 * i, struct.pack("<h", force))
+                    mu.mem_write(ds + 0xBEA8 + i, b"\0")
+                    mu.mem_write(ds + 0xC34E + 2 * i, b"\0\0")
+                    forces[0] += 1
             args, k = [], 0
             for n in range(nargs):
                 if n in LONGS.get(off, ()):
@@ -138,7 +166,7 @@ def main():
                     k += 1
             ret = cs * 16 + ip
             attente.setdefault((ret, (sp + 4) & 0xFFFF), []).append(
-                (off, args, bytes(mu.mem_read(ds, 0x10000)), sp, len(sons)))
+                (off, args, bytes(mu.mem_read(ds, 0x10000)), sp, len(sons), forces[0]))
             if ret not in hooks:
                 hooks[ret] = mu.hook_add(UC_HOOK_CODE, retour, None, ret, ret)
         return f
@@ -147,7 +175,10 @@ def main():
         cle = (adr, b.r('sp'))
         if cle not in attente or not attente[cle]:
             return
-        off, args, avant, sp, n0 = attente[cle].pop()
+        off, args, avant, sp, n0, f0 = attente[cle].pop()
+        if f0 != forces[0]:                  # forcage pendant l'appel (appelants de 0x477e8)
+            stats.setdefault(("forcage pendant l'appel", hex(off)), [0, 0, None])[0] += 1
+            return
         apres = bytes(mu.mem_read(ds, 0x10000))
         modele, nargs, rendu = FONCTIONS[off]
         m = ia.Mem(avant, test_vol.TABLES)

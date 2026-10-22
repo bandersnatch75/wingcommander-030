@@ -583,10 +583,20 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
     manoeuvre par la table de pointeurs `DGROUP:38BB` (47 entrees, etape en octet `BEA8 + i`,
     `0x46709` : etape suivante, `0x465fb` : fin) ; puis sous la distance de securite ->
     manoeuvre 2 (degagement), sinon fin au hasard (hasard(100) < octet `388C + manoeuvre`).
-    Modelisees : 0-3, 8, 12, 15, 17-19, 23, 24, 26, 27, 29-31, 36, 37, 39-41, 44-46 (toutes celles
-    vues dans le TrainSim) ; par exemple 29 poursuite (vitesse de croisiere de la classe +0x16,
-    visee, tir), 40 se placer derriere ou au-dessus de la cible (point a rayon + 500 sur son axe),
-    puis la serrer (`0x470dc`), 24 lacets alternes de 35 degres, 2 virage puis postcombustion.
+    **Les 47 sont modelisees** (`ia.MANOEUVRES`). Exemples : 29 poursuite (vitesse de croisiere
+    de la classe +0x16, visee, tir), 40 se placer derriere ou au-dessus de la cible (point a
+    rayon + 500 sur son axe) puis la serrer (`0x470dc`), 24 / 34 lacets alternes de 35 degres,
+    2 virage puis postcombustion, 10 se placer devant la cible (11 etapes, finit en 14), 43 vol
+    en formation a 900 devant la cible (`0x440ed` : consigne `0x44018`, roulis aligne `0x27f90`,
+    axes recopies une fois en place), 21 fuite (ordre 5, `0x453a9`), 6 / 28 leurre (`0x2f67e`),
+    22 missile (`0x46513`). Bizarreries reproduites : la 42 ne finit jamais (elle compare
+    (etat == 0) a 9), la 43 engage comme manoeuvre le numero de son etape.
+    Celles que le TrainSim ne choisit pas sont verifiees en les forcant : **`verif_ia.py -m N`**
+    (a chaque entree dans `0x477e8`, manoeuvre N a l'etape 0 si le vaisseau en a une autre ; les
+    appels qui englobent un forcage ne sont pas compares). 22 manoeuvres x 2 adversaires, 400
+    pas : **0 ecart**, chacune executee 70 a 133 fois. Branches non atteintes : 21 trouve
+    toujours un type 13 (pas de fuite), 22 ne lance un missile que contre le Gratha (lancement
+    `0x2f782` non modelise), 32 n'est jamais visee par un type 11 (fin immediate).
   - **Visee** (`0x28026`) : vecteur vers le point dans le repere de i ; lacet = -asin(x / |(x,
     z)|), tangage = asin(y / longueur) (inverses si le point est derriere), ramenes dans
     -180..180 et ranges dans les angles restant a tourner ; mode 1 (octet `B84A + i`) : azimut /

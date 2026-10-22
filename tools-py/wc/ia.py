@@ -148,7 +148,8 @@ def hasard(m, n):                        # 0x86b6 (etat DGROUP:3BD0 / 3BD2)
 def F_27de1(m, i, p):
     """Vecteur de l'objet i au point p (adresse d'un vecteur) -> VEC_TMP ; rend la distance
     (entier) moins le rayon de i."""
-    v_moins(m, pv(i), p, VEC_TMP)
+    pt = m.vec(p) if isinstance(p, int) else p      # (adresse, ou vecteur)
+    m.svec(VEC_TMP, [s32(b - a) for a, b in zip(m.vec(pv(i)), pt)])
     return m16(en_mot(v_long(m, VEC_TMP)) - m.o(RAYON, i))
 
 
@@ -1234,6 +1235,458 @@ def F_46fe6(m, i, j):                    # manoeuvre 23 : quart de tour de l'aut
         F_465fb(m, i)
 
 
+def F_2f67e(m, i):                       # tir de la premiere arme de categorie 11
+    k = 0
+    while k < m.b(_arme(i, 0)):
+        if m.w(_classe(m.w(_arme(i, k) + 1)) + 2) == 11:
+            if i == 0:
+                raise NonModelise("leurre du joueur (0x2f67e)")
+            return F_2f228(m, i, k)
+        k += 1
+    return -1
+
+
+def F_2f87d(m, i):                       # etat 3 pour 10 pas
+    m.so(MINUTEUR, i, 10)
+    F_4588f(m, i, 3)
+
+
+def F_44de3(m, n):                       # hasard(2 n) - n
+    return m16(hasard(m, m16(n * 2)) - n)
+
+
+def F_26bda(m, i):                       # mot long +0x1C de la classe (+1/3 si octet D1A2 > 8)
+    v = m.l(_classe(m.o(CLASSE, i)) + 0x1C)
+    if i < 10 and m.b(0xD1A2 + i) > 8:
+        v = s32(v + ldiv(v, 3))
+    return v
+
+
+def F_4522e(m, i, lim):                  # angles de lacet et de tangage bornes a +-lim
+    for a in (VISE_LACET, VISE_TANGAGE):
+        if m.o(a, i) > lim:
+            m.so(a, i, lim)
+        elif m.o(a, i) < m16(-lim):
+            m.so(a, i, -lim)
+
+
+def F_27f90(m, i, j):                    # roulis pour aligner le haut de i sur celui de j
+    v = vol.normaliser(m.t, [vol.scalaire(m.vec(HAUT + 12 * i), m.vec(DROITE + 12 * j)),
+                             vol.scalaire(m.vec(HAUT + 12 * i), m.vec(HAUT + 12 * j)), 0])
+    a = F_8bcb(m, v[1])
+    if v[0] >= 0:
+        a = m16(360 - a)
+    return angle180(a)
+
+
+def F_44018(m, i, d, c):
+    """Consigne vers c (mot long) : directement si l'ecart est couvert en d / vitesse pas a
+    l'acceleration +0x1C ; sinon pas de 0x100 ou de cette acceleration."""
+    q = (d & 0xFFFF) // (maxi(en_mot(m.l(CONSIGNE + 4 * i)), 1) & 0xFFFF)
+    e = lmul(F_26bda(m, i), q)
+    h = s32(e - abs(s32(c - m.l(CONSIGNE + 4 * i))))
+    if h <= 0:
+        F_2d124(m, i, c)
+    elif h < 0x3200:
+        F_2d09b(m, i, 0x100)
+    else:
+        F_2d09b(m, i, F_26bda(m, i))
+
+
+def _formation(m, i, p, j):              # 0x440ed : p est un vecteur
+    drapeau = 0
+    c = maxi(s32(m.l(CONSIGNE + 4 * j) - 0x200), 0)
+    t1 = [fmul(x, lmul(15, m.l(CONSIGNE + 4 * j))) for x in m.vec(AVANT + 12 * j)]
+    t2 = [s32(a + b) for a, b in zip(p, t1)]
+    F_27e41(m, i, t2)
+    cos1 = m.w(COS_I)
+    F_27e41(m, i, p)
+    if m.w(COS_I) < 0:
+        F_2d124(m, i, 0)
+        if cdiv(m.w(DIST), maxi(en_mot(m.l(CONSIGNE + 4 * j)), 1)) > 0x31:
+            drapeau = 1
+    elif m.w(DIST) > 175 and F_45440(m, i):
+        drapeau = 1
+    F_44018(m, i, m.w(DIST), c)
+    if m.w(COS_I) > 85 and m.w(DIST) > 175:
+        m.so(VISE_ROULIS, i, F_27f90(m, i, j))
+    if drapeau:
+        _viser_vec(m, i, 0, m.vec(VEC_TMP))
+    if m.w(DIST) < 175:
+        if cos1 > 90:                    # en place : axes et vitesse de j
+            F_27bc4(m, j, i)
+            F_2d1c9(m, i)
+            F_2d124(m, i, m.l(CONSIGNE + 4 * j))
+            return
+        _viser_vec(m, i, 0, t1)
+    if m.w(DIST) < 600:
+        F_4522e(m, i, 10)
+
+
+def F_440ed(m, i, p, j):
+    _formation(m, i, m.vec(p), j)
+
+
+def F_459ae(m, j, k, out):               # point a k devant j
+    m.svec(out, [s32(a + fmul(c, s32((k & 0xFFFF) << 8)))
+                 for a, c in zip(m.vec(pv(j)), m.vec(AVANT + 12 * j))])
+
+
+def F_45299(m, cas):
+    """Un ami (equipe 1) en vol : 0 tout ami ; 1 ami pas en ordre 5 a moins de 16 000 du joueur ;
+    2 ami en mode 4 ou 6."""
+    for s in range(10):
+        if m.o(TYPE, s) < 12 or m.o(ETAT, s) == 9 or m.o(EQUIPE, s) != 1:
+            continue
+        if cas == 0:
+            return 1
+        if cas == 1 and m.o(0xAE4C, s) != 5 and F_27e1d(m, 0, s) < 16000:
+            return 1
+        if cas == 2 and m.o(0xCDE2, s) in (4, 6):
+            return 1
+    if cas == 1 and m.w(0x660B) != -1:
+        if not any(m.o(TYPE, s) == 12 and m.o(EQUIPE, s) == 1 for s in range(10)):
+            raise NonModelise("0x312dd")
+    return 0
+
+
+def F_4573c(m, i, o):                    # nouvel ordre
+    if o == 5 and m.o(EQUIPE, i) == 1:
+        F_45299(m, 1)
+    F_457a6(m, i, -1)
+    m.so(0xAE4C, i, o)
+
+
+def F_453a9(m, i):
+    """Fuite (ordre 5) sauf si l'option 3077 est mise ou qu'un type 13 de l'equipe est la
+    (agressivite 0, fin de la manoeuvre) ; rend 1 si elle est ordonnee."""
+    trouve = m.w(0x3077) != 0 or any(
+        m.o(TYPE, s) == 13 and m.o(ETAT, s) != 9 and m.o(EQUIPE, s) == m.o(EQUIPE, i)
+        for s in range(10))
+    if trouve:
+        m.sb(AGRESSIVITE + i, 0)
+        F_465fb(m, i)
+        return 0
+    F_4573c(m, i, 5)
+    if i == m.w(0x662C):
+        raise NonModelise("message radio (0x24410)")
+    return 1
+
+
+def F_4680a(m, i, j):                    # manoeuvre 4 : vitesse maximale, C34E pas
+    F_4596c(m, i)
+    n = m.o(0xC34E, i)
+    m.so(0xC34E, i, n - 1)
+    if n < 1:
+        F_465fb(m, i)
+
+
+def F_468c3(m, i, j):                    # manoeuvre 5 : vitesse de croisiere un pas
+    F_4593e(m, i)
+    if m.o(0xC34E, i) == 0:
+        m.so(0xC34E, i, 2)
+    m.so(0xC34E, i, m.o(0xC34E, i) - 1)
+    if m.o(0xC34E, i) <= 1:
+        F_465fb(m, i)
+
+
+def F_47238(m, i, j):                    # manoeuvre 6 : viser, leurre si j est devant et proche
+    F_4596c(m, i)
+    if F_45440(m, i):
+        F_281ac(m, i, j)
+    if m.w(COS_I) > 75 and m.w(DIST) < 6000:
+        F_2f67e(m, i)
+        F_465fb(m, i)
+
+
+def F_46d45(m, i, j):                    # manoeuvres 7, 20 : grand virage puis postcombustion
+    n = m.b(0xBEA8 + i)
+    if n == 0:
+        F_43ed8(m, i, 90)
+        F_46709(m, i)
+    elif n == 1:
+        if F_45440(m, i):
+            F_2f80d(m, i, 10)
+            F_46709(m, i)
+        else:
+            F_4596c(m, i)
+    elif n == 2 and m.o(ETAT, i) == -1:
+        F_465fb(m, i)
+
+
+def F_46988(m, i, j):                    # manoeuvre 9 : etats 5 puis 3
+    di = 1
+    n = m.b(0xBEA8 + i)
+    if n == 0:
+        F_4588f(m, i, 5)
+    elif n in (1, 3):
+        m.so(0xC34E, i, m.o(0xC34E, i) + 1)
+        di = 1 if m.o(0xC34E, i) > 3 else 0
+        if di and n == 1:
+            m.so(0xC34E, i, 0)
+        elif di:
+            F_465fb(m, i)
+    elif n == 2:
+        F_2f87d(m, i)
+    if di:
+        F_46709(m, i)
+
+
+def F_46a25(m, i, j):
+    """Manoeuvre 10 (11 etapes) : se placer devant j (point a 2 x distance sur son axe), a sa
+    vitesse ; manoeuvre 43 si loin ; tirs ; finit en manoeuvre 14."""
+    di = 1
+    n = m.b(0xBEA8 + i)
+    if n == 0:
+        m.so(0xC34E, i, m.o(0xC34E, i) + 1)
+        if m.o(0xC34E, i) < 4:
+            F_2d124(m, i, m.l(CONSIGNE + 4 * j))
+            k = s32(m16(m.w(DIST) << 1))
+            _viser_point(m, i, [s32(a + fmul(c, k))
+                                for a, c in zip(m.vec(pv(j)), m.vec(AVANT + 12 * j))])
+            di = 0
+        else:
+            m.so(0xC34E, i, 0)
+    elif n == 1:
+        F_2d1c9(m, i)
+        if not F_45a3b(m, 1000):
+            F_45841(m, i, 0x2B)
+            m.sb(0xBEA8 + i, 10)
+            di = 0
+    elif n == 3:
+        d = s32(m.l(CONSIGNE + 4 * i) - m.l(CONSIGNE + 4 * j))
+        if s32(abs(d)) < 0x200:
+            F_2d124(m, i, m.l(CONSIGNE + 4 * j))
+            di = 0
+    elif n == 4:
+        F_4588f(m, i, 5)
+    elif n == 5:
+        F_2d1c9(m, i)
+        F_281ac(m, i, j)
+    elif n in (6, 9):
+        di = F_45440(m, i)
+    elif n == 7:
+        if m.w(COS_I) > 85:
+            F_2ea1d(m, i, j)
+        m.so(0xC34E, i, m.o(0xC34E, i) + 1)
+        if m.o(0xC34E, i) <= 5:
+            di = 0
+    elif n == 8:
+        F_43ed8(m, i, 35)
+    elif n == 10:
+        F_4588f(m, i, -1)
+        F_45841(m, i, 0xE)
+    if di:
+        F_46709(m, i)
+
+
+def F_46bfe(m, i, j):                    # manoeuvre 11 : virage, attente, viser si j me tourne
+    di = 1                               # le dos (etat 5)
+    n = m.b(0xBEA8 + i)
+    if n == 0:
+        F_43ed8(m, i, 90)
+    elif n == 1:
+        m.so(0xC34E, i, m.o(0xC34E, i) + 1)
+        di = 1 if m.o(0xC34E, i) > 2 else 0
+    elif n == 2:
+        di = 1 if m.w(COS_J) <= 80 else 0
+        if not di:
+            F_465fb(m, i)
+        else:
+            F_4588f(m, i, 5)
+            F_281ac(m, i, j)
+    elif n == 3:
+        if F_45440(m, i):
+            F_465fb(m, i)
+    if di:
+        F_46709(m, i)
+
+
+def F_4666f(m, i, j):                    # manoeuvre 13 : 20 pas d'ecarts au hasard
+    m.so(0xC34E, i, m.o(0xC34E, i) + 1)
+    if m.o(0xC34E, i) > 20:
+        F_465fb(m, i)
+        return
+    F_4596c(m, i)
+    if F_45440(m, i):
+        r = hasard(m, 2)
+        if r == 0:
+            m.so(VISE_LACET, i, m16(F_44de3(m, 6) * 5))
+        elif r == 1:
+            m.so(VISE_TANGAGE, i, m16(F_44de3(m, 6) * 5))
+        else:
+            m.so(VISE_ROULIS, i, m16(F_44de3(m, 10) * 5))
+
+
+def F_46db4(m, i, j):                    # manoeuvre 14 : demi-tonneau
+    if m.b(0xBEA8 + i) == 0:
+        F_46709(m, i)
+        m.so(VISE_ROULIS, i, m16((hasard(m, 2) * 2 - 1) * 180))
+    elif m.o(VISE_ROULIS, i) == 0:
+        F_465fb(m, i)
+    else:
+        F_4596c(m, i)
+
+
+def F_46e55(m, i, j):                    # manoeuvre 16 : virages et postcombustions (6 etapes)
+    di = 1
+    n = m.b(0xBEA8 + i)
+    if n == 0:
+        m.so(VISE_LACET, i, m16((hasard(m, 2) * 2 - 1) * 120))
+        F_2f80d(m, i, 5)
+    elif n == 1:
+        di = F_45440(m, i)
+        F_4596c(m, i)
+    elif n == 2:
+        F_2f87d(m, i)
+        m.so(VISE_LACET, i, m16((hasard(m, 2) * 2 - 1) * 45))
+    elif n == 3:
+        di = 1 if F_2d1ed(m, i) <= m.w(_classe(m.o(CLASSE, i)) + 0x16) else 0
+    elif n == 4:
+        di = F_45440(m, i)
+    elif n == 5:
+        F_2f80d(m, i, 10)
+    elif F_44ee4(m, i):
+        F_465fb(m, i)
+    if di:
+        F_46709(m, i)
+
+
+def F_477c6(m, i, j):                    # manoeuvre 21
+    F_453a9(m, i)
+
+
+def F_46884(m, i, j):                    # manoeuvre 22 : missile au-dela de 1 500
+    k = F_46513(m, i) if m.w(DIST) > 1500 else -1
+    if k != -1:
+        F_2f228(m, i, k)
+    F_4596c(m, i)
+    F_465fb(m, i)
+
+
+def F_47021(m, i, j):                    # manoeuvre 25 : etat 5, tangage 15 puis -30
+    n = m.b(0xBEA8 + i)
+    if n == 0:
+        F_4588f(m, i, 5)
+        F_46709(m, i)
+    elif n == 1:
+        m.so(VISE_TANGAGE, i, 15)
+        if pourcent(m) < 50:
+            F_46709(m, i)
+    else:
+        m.so(VISE_TANGAGE, i, -30)
+        if pourcent(m) < 50:
+            m.so(0xC34E, i, m.o(0xC34E, i) + 1)
+            if m.o(0xC34E, i) < 10:
+                m.sb(0xBEA8 + i, 1)
+            else:
+                F_465fb(m, i)
+
+
+def F_471a4(m, i, j):                    # manoeuvre 28 : poursuite, leurre au hasard
+    if F_45440(m, i):
+        F_281ac(m, i, j)
+    F_4593e(m, i)
+    for s in range(10):
+        if m.b(0xC30E + s) == i and m.o(TYPE, s) == 11:
+            F_45841(m, i, 0x1D)
+            return
+    cj = m.w(COS_J)
+    if m.w(COS_I) > 85 and m.w(DIST) < 6000 and (cj > 80 or cj < -80) and hasard(m, 5) == 0:
+        F_2f67e(m, i)
+        F_465fb(m, i)
+
+
+def F_47420(m, i, j):                    # manoeuvre 32 : riposte a un type 11 qui me vise
+    if not F_45589(m, i):
+        F_465fb(m, i)
+        return
+    c = m.w(0xCA4A)
+    F_27ead(m, i, c)
+    if m.w(COS_I) < 0:
+        F_45841(m, i, 16)
+        F_46e55(m, i, j)
+    elif m.w(COS_I) < 80:
+        F_45841(m, i, 12)
+        F_46ca9(m, i, j)
+    else:
+        F_281ac(m, i, c)
+        if m.w(DIST) < 8000:
+            F_2ea1d(m, i, m.b(CIBLE + i))
+
+
+def F_474ac(m, i, j):                    # manoeuvre 33 : viser j a vitesse maximale
+    F_4596c(m, i)
+    if F_45440(m, i):
+        F_281ac(m, i, j)
+
+
+def F_47617(m, i, j):                    # manoeuvre 34
+    F_4754c(m, i, j, 35)
+
+
+def F_46722(m, i, j):                    # manoeuvre 35 (4 etapes)
+    n = m.b(0xBEA8 + i)
+    if n == 0:
+        if m.w(DIST) >= 750:
+            m.so(0xC34E, i, m.o(0xC34E, i) + 1)
+            if m.o(0xC34E, i) <= 10:
+                return
+        F_46709(m, i)
+        m.so(0xC34E, i, 0)
+    elif n == 1:
+        F_43ed8(m, i, 45)
+        F_46709(m, i)
+    elif n == 2:
+        m.so(0xC34E, i, m.o(0xC34E, i) + 1)
+        if m.o(0xC34E, i) > 5:
+            m.sb(0xBEA8 + i, 0)
+            m.so(0xC34E, i, 0)
+        if m.w(COS_J) < 75:
+            F_46709(m, i)
+    elif n == 3:
+        _viser_vec(m, i, 0, m.vec(VEC_TMP))
+        F_2d124(m, i, 0x500)
+        if m.w(COS_I) > 10:
+            F_45841(m, i, 0x1A)
+        if m.w(DIST) > 1500 or m.w(COS_J) > 80:
+            F_465fb(m, i)
+
+
+def F_4762d(m, i, j):                    # manoeuvre 38 : zigzags de 20 degres, 8 etapes
+    F_4596c(m, i)
+    if F_45440(m, i):
+        m.so(0xC34E, i, m.o(0xC34E, i) - 1)
+        if m.o(0xC34E, i) <= 0:
+            n = m.b(0xBEA8 + i)
+            r = n - int(n / 4) * 4
+            if r == 0:
+                m.so(VISE_LACET, i, -20)
+            elif r == 2:
+                m.so(VISE_LACET, i, 20)
+            elif r in (1, 3):
+                m.so(VISE_ROULIS, i, 20)
+            m.so(0xC34E, i, 4)
+            F_46709(m, i)
+    if m.b(0xBEA8 + i) > 8:
+        F_465fb(m, i)
+
+
+def F_4661e(m, i, j):
+    """Manoeuvre 42 : viser j et tonneau complet ; la fin (etat de j == 9) ne vient jamais :
+    le code compare (etat == 0) a 9."""
+    if F_45440(m, i):
+        _viser_point(m, i, m.vec(pv(j)))
+        m.so(VISE_ROULIS, i, 360)
+
+
+def F_46834(m, i, j):                    # manoeuvre 43 : en formation a 900 devant j
+    p = [s32(a + fmul(c, 900 << 8)) for a, c in zip(m.vec(pv(j)), m.vec(AVANT + 12 * j))]
+    _formation(m, i, p, j)
+    if F_45a3b(m, 1000):
+        F_45841(m, i, m.b(0xBEA8 + i))   # (sic : le numero de l'etape)
+
+
 def _rien(m, i, j):                      # manoeuvres 0, 1
     pass
 
@@ -1247,11 +1700,15 @@ def F_4779e(m, i, j):                    # manoeuvre 44
     F_465fb(m, i)
 
 
-# manoeuvre -> fonction (table de pointeurs DGROUP:38BB) ; les autres : NonModelise
-MANOEUVRES = {0: _rien, 1: _rien, 2: F_476b7, 3: _finir, 8: F_46902, 12: F_46ca9, 15: F_46e03,
-              17: F_46fab, 18: F_47397, 19: F_46d0a, 23: F_46fe6, 24: F_47602, 26: F_470dc,
-              27: F_47372, 29: F_47304, 30: F_47372, 31: F_473f4, 36: F_47372, 37: F_474d6,
-              39: F_46f4d, 40: F_4712d, 41: F_47280, 44: F_4779e, 45: F_47372, 46: _finir}
+# manoeuvre -> fonction (table de pointeurs DGROUP:38BB, 47 entrees)
+MANOEUVRES = {0: _rien, 1: _rien, 2: F_476b7, 3: _finir, 4: F_4680a, 5: F_468c3, 6: F_47238,
+              7: F_46d45, 8: F_46902, 9: F_46988, 10: F_46a25, 11: F_46bfe, 12: F_46ca9,
+              13: F_4666f, 14: F_46db4, 15: F_46e03, 16: F_46e55, 17: F_46fab, 18: F_47397,
+              19: F_46d0a, 20: F_46d45, 21: F_477c6, 22: F_46884, 23: F_46fe6, 24: F_47602,
+              25: F_47021, 26: F_470dc, 27: F_47372, 28: F_471a4, 29: F_47304, 30: F_47372,
+              31: F_473f4, 32: F_47420, 33: F_474ac, 34: F_47617, 35: F_46722, 36: F_47372,
+              37: F_474d6, 38: F_4762d, 39: F_46f4d, 40: F_4712d, 41: F_47280, 42: F_4661e,
+              43: F_46834, 44: F_4779e, 45: F_47372, 46: _finir}
 
 
 def F_477e8(m, i):
@@ -1269,12 +1726,10 @@ def F_477e8(m, i):
         if man == 2:
             F_476b7(m, i, c)
         elif man in (0x19, 0x2A):
-            raise NonModelise("manoeuvre %d sans cible" % man)
+            MANOEUVRES[man](m, i, c)
         else:
             F_465fb(m, i)
     elif 0 <= man < 0x2F:
-        if man not in MANOEUVRES:
-            raise NonModelise("manoeuvre %d" % man)
         MANOEUVRES[man](m, i, c)
     else:
         F_465fb(m, i)
