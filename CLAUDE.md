@@ -52,8 +52,10 @@ francais.
   [PAS [GRAINE]]]`** (~15 s : fonctions originales appelees dans le banc + pas reels du combat du
   TrainSim, 0 ecart attendu) ; `ecrivains.py SCRIPT [N]` (qui ecrit position / vitesse / axes),
   `appels_pas.py SCRIPT [PROFONDEUR]` (arbre des appels d'un pas). IA : `ia.py` (decision,
-  fonction par fonction), **`verif_ia.py [salthi|dralthi|krant|gratha] [PAS [GRAINE]]`** (~30 s :
-  DGROUP et valeur rendue de chaque fonction modelisee compares a l'original, 0 ecart attendu).
+  fonction par fonction, de la racine `0x4310f` aux tirs), **`verif_ia.py [salthi|dralthi|krant|
+  gratha] [PAS [GRAINE]] [FONCTION...]`** (30 s a 1 min : DGROUP et valeur rendue de chaque
+  fonction modelisee compares a l'original, 0 ecart attendu ; poignees du pilote du son `0xb343`
+  relevees puis rendues au modele).
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.
 - Prototype du moteur (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`

@@ -3,6 +3,7 @@
 # decision ecrites d'apres le code, sur une copie du segment des donnees (DGROUP) ; verifiees une
 # a une contre l'original sur des pas reels (tools-py/wc/verif_ia.py : DGROUP entier et valeur
 # rendue identiques). Les noms F_xxxxx renvoient a l'offset de la fonction dans WC.EXE.
+import math
 import struct
 import vol
 from vol import fmul, fdiv, s32, m16, div16
@@ -23,6 +24,15 @@ class Mem:
     def __init__(self, d, tables):
         self.d = bytearray(d)
         self.t = tables                  # vol.Tables (WC.EXE)
+        self.sons = None                 # poignees rendues par le pilote du son (iterateur)
+
+    def son(self):
+        """Poignee rendue par le pilote du son (0xb343, hors modele : il n'ecrit que dans son
+        etat, DGROUP:7700-79FF)."""
+        v = next(self.sons, None) if self.sons is not None else None
+        if v is None:
+            raise NonModelise("pilote du son")
+        return v
 
     def w(self, a):
         return struct.unpack_from("<h", self.d, a & 0xFFFF)[0]
@@ -831,3 +841,780 @@ def F_449d4(m, i):
         if c_rand(m) * 1000 // 0x8000 < 4 and h0 < 35:
             raise NonModelise("message radio (0x24410)")
     m.sw(SITUATION + 2 * i, sit)
+
+
+# --- arithmetique du runtime, angles (residents) ---------------------------------------------
+def lmul(a, b):                          # 0:358d (32 bits gardes)
+    return s32(a * b)
+
+
+def ldiv(a, b):                          # 0:35c8 (troncature vers 0)
+    q = abs(a) // abs(b)
+    return s32(q if (a < 0) == (b < 0) else -q)
+
+
+def cdiv(a, b):                          # idiv 16 bits
+    q = abs(a) // abs(b)
+    return m16(q if (a < 0) == (b < 0) else -q)
+
+
+def F_8cd1(m, a, b):
+    """isqrt(a^2 + b^2) exacte (somme 64 bits) ; laisse 0 en DGROUP:3F4A-3F51 (somme decalee)
+    et compte les appels en 3F52."""
+    for k in range(4):
+        m.sw(0x3F4A + 2 * k, 0)
+    m.sw(0x3F52, m.w(0x3F52) + 1)
+    return s32(math.isqrt((a * a + b * b) & 0xFFFFFFFFFFFFFFFF))
+
+
+def _angle_table(m, x):
+    """Mot bas de x, valeur absolue ; (indice, negatif) ou None hors table (|x| > 0x100)."""
+    a = m16(x)
+    neg = a < 0
+    if neg:
+        a = m16(-a)
+    if (a & 0xFFFF) > 0x100:
+        return a, neg, None
+    return a, neg, m.w(0x3D48 + 2 * a)
+
+
+def F_8ba1(m, x):                        # arc sinus (degres) ; |x| > 1 : |x| rendu tel quel
+    a, neg, t = _angle_table(m, x)
+    if t is None:
+        return a
+    r = m16(90 - t)
+    return m16(360 - r) if neg else r
+
+
+def F_8bcb(m, x):                        # arc cosinus (degres)
+    a, neg, t = _angle_table(m, x)
+    if t is None:
+        return a
+    return m16(180 - t) if neg else t
+
+
+# --- visee (110B) ------------------------------------------------------------------------------
+def _spherique(m, v):                    # 0x27262 : longueur, azimut, elevation
+    L = s32(m.t.longueur(v))
+    if L == 0:
+        return L, None, None
+    az = F_8bcb(m, fdiv(v[2], F_8cd1(m, v[0], v[2])))
+    if v[0] < 0:
+        az = m16(-az)
+    return L, az, m16(F_8bcb(m, fdiv(v[1], L)) - 90)
+
+
+def F_27262(m, v, out):
+    L, az, el = _spherique(m, m.vec(v))
+    m.sl(out, L)
+    if L:
+        m.sw(out + 4, az)
+        m.sw(out + 6, el)
+
+
+def _viser(m, i, k, v, mode, p_lacet, p_tangage):
+    """0x28026 : angles de lacet et de tangage pour amener le nez de i sur le vecteur v (monde),
+    a k degres pres ; mode 1 (octet B84A + i) : par azimut / elevation ; 1 si v est nul."""
+    c = [vol.scalaire(v, m.vec(a + 12 * i)) for a in (DROITE, HAUT, AVANT)]
+    if mode == 1:
+        L, a, b = _spherique(m, c)
+        if L == 0:
+            return 1
+        a = m16(a - k) if a > 0 else m16(a + k)
+    else:
+        L = s32(m.t.longueur(c))
+        if L == 0:
+            return 1
+        a = F_8ba1(m, fdiv(c[0], F_8cd1(m, c[0], c[2])))
+        b = m16(-F_8ba1(m, fdiv(c[1], L)))
+        if c[2] < 0:                     # cible derriere
+            a = m16(-a)
+            b = m16(b + 180) if b > 0 else m16(b - 180)
+        b = m16(b - k) if b > 0 else m16(b + k)
+    m.sw(p_lacet, angle180(m16(-a)))
+    m.sw(p_tangage, angle180(m16(-b)))
+    return 0
+
+
+def F_28026(m, i, k, v, mode, p_lacet, p_tangage):
+    return _viser(m, i, k, m.vec(v), mode, p_lacet, p_tangage)
+
+
+def _viser_vec(m, i, k, v):              # 0x28149
+    return _viser(m, i, k, v, m.b(0xB84A + i), VISE_LACET + 2 * i, VISE_TANGAGE + 2 * i)
+
+
+def F_28149(m, i, k, v):
+    _viser_vec(m, i, k, m.vec(v))
+
+
+def _viser_point(m, i, p):               # 0x28177
+    _viser_vec(m, i, 0, [s32(a - b) for a, b in zip(p, m.vec(pv(i)))])
+
+
+def F_28177(m, i, p):
+    _viser_point(m, i, m.vec(p))
+
+
+def F_281ac(m, i, j):                    # viser l'objet j
+    _viser_point(m, i, m.vec(pv(j)))
+
+
+def _decaler(m, p, v, k):                # 0x26cb5 : p + v normalise x k (k entier)
+    if k == 0:
+        return p
+    v = vol.normaliser(m.t, v)
+    return [s32(a + fmul(c, s32(m16(k) << 8))) for a, c in zip(p, v)]
+
+
+def F_28205(m, i, j):                    # viser derriere j (rayon + 500)
+    _viser_point(m, i, _decaler(m, m.vec(pv(j)), m.vec(AVANT + 12 * j),
+                                m16(-m16(m.o(RAYON, j) + 500))))
+
+
+def F_28268(m, i, j):                    # viser au-dessus de j
+    _viser_point(m, i, _decaler(m, m.vec(pv(j)), m.vec(HAUT + 12 * j), m16(m.o(RAYON, j) + 500)))
+
+
+# --- execution des manoeuvres (1205, 11E9) ------------------------------------------------------
+def F_465f0(m, d):                       # distance de securite (DGROUP:9E46)
+    m.sw(0x9E46, d)
+
+
+def F_465fb(m, i):                       # fin de la manoeuvre
+    F_4588f(m, i, -1)
+    F_45841(m, i, -1)
+
+
+def F_45865(m, i, man):
+    if m.o(MANOEUVRE, i) != man:
+        F_45841(m, i, man)
+        F_2d1c9(m, i)
+
+
+def F_46709(m, i):                       # etape suivante (octet BEA8 + i)
+    if m.o(MANOEUVRE, i) != -1:
+        m.sb(0xBEA8 + i, m.b(0xBEA8 + i) + 1)
+
+
+def F_4593e(m, i):                       # consigne vers la vitesse de croisiere de la classe
+    F_2d124(m, i, s32(m.w(0x49DC + 0x6F * m.o(CLASSE, i) + 0x16) << 8))
+
+
+def F_45a3b(m, dmin):                    # la cible est proche et me tourne le dos
+    return 1 if m.w(DIST) < dmin and m.w(COS_J) < -50 else 0
+
+
+def F_44b9c(m, i, d):                    # tenir la distance d (sinon la vitesse de la cible)
+    if m.w(DIST) > d:
+        F_4596c(m, i)
+    elif m.w(DIST) < d:
+        F_458e1(m, i)
+    else:
+        F_2d124(m, i, m.l(CONSIGNE + 4 * m.b(CIBLE + i)))
+
+
+def F_476b7(m, i, j):
+    """Manoeuvre 2 (degagement) : premier pas, virage (0x43af5) ; ensuite, au-dela de 3 rayons
+    de j -> virage au hasard et fin ; virage fini -> nouveau virage ; postcombustion pres de la cible (ou 1 fois
+    sur 10), sinon vitesse maximale."""
+    if m.b(0xBEA8 + i) == 0:
+        F_43af5(m, i, j, 40 if m.w(COS_I) > 80 else 10)
+        F_46709(m, i)
+        return
+    if m16(m.o(RAYON, j) * 3) < m.w(DIST):     # assez loin : virage au hasard et fin
+        F_43ed8(m, i, 8)
+        F_465fb(m, i)
+        return
+    if F_45440(m, i):
+        if m.w(COS_I) > 80:
+            F_43af5(m, i, j, 40)
+        elif m.w(COS_I) < -65 or hasard(m, 100) < 4:
+            F_43ed8(m, i, 16)
+    if (m.w(DIST) <= m.w(0x9E46) or hasard(m, 100) < 10) and F_44ee4(m, i):
+        F_2f80d(m, i, 10)
+    else:
+        F_4596c(m, i)
+
+
+def F_4754c(m, i, j, a):
+    """Lacet de -35 / +35 en alternance (tangage a / -a), cycle de 6 etapes ; fin a l'etape 12."""
+    di = 1
+    F_4596c(m, i)
+    n = m.b(0xBEA8 + i)
+    r = n - int(n / 6) * 6
+    if r == 0:
+        m.so(VISE_LACET, i, -35)
+        m.so(VISE_TANGAGE, i, a)
+    elif r == 3:
+        m.so(VISE_LACET, i, 35)
+        m.so(VISE_TANGAGE, i, -a)
+    elif r in (1, 4):
+        di = F_45440(m, i)
+        m.so(0xC34E, i, 0)
+    elif r in (2, 5):
+        m.so(0xC34E, i, m.o(0xC34E, i) + 1)
+        di = 1 if m.o(0xC34E, i) >= 4 else 0
+    if m.b(0xBEA8 + i) >= 12:
+        F_465fb(m, i)
+    if di:
+        F_46709(m, i)
+
+
+def F_47602(m, i, j):                    # manoeuvre 24
+    F_4754c(m, i, j, 0)
+
+
+def F_47304(m, i, j):
+    """Manoeuvre 29 (poursuite) : vitesse de croisiere ; virage fini -> viser j ; tir."""
+    F_4593e(m, i)
+    di = 1 if m.o(VISE_TANGAGE, i) == 0 and m.o(VISE_LACET, i) == 0 else 0
+    if di:
+        F_27ead(m, i, j)
+        F_281ac(m, i, j)
+    F_45c3f(m, i, 0 if di else 1)
+
+
+def F_46f4d(m, i, j):                    # manoeuvre 39 : viser j a vitesse maximale
+    if F_451dd(m, j):
+        F_465fb(m, i)
+        return
+    F_4596c(m, i)
+    if F_45440(m, i):
+        F_281ac(m, i, j)
+    if hasard(m, 100) < 4:
+        F_43ed8(m, i, 5)
+
+
+def F_470dc(m, i, j):                    # serrer j (distance rayons) et tirer
+    if F_45440(m, i):
+        F_281ac(m, i, j)
+    F_44b9c(m, i, m16(m16(m.o(RAYON, i) * 6) + m.o(RAYON, j)) >> 1)
+    F_45c3f(m, i, 1)
+
+
+def F_4712d(m, i, j):
+    """Manoeuvre 40 : derriere j et proche -> 0x470dc ; sinon se placer au-dessus (j me fait
+    face) ou derriere lui, a vitesse maximale."""
+    if F_451dd(m, j):
+        F_465fb(m, i)
+    elif F_45a3b(m, m16(m.o(RAYON, j) + 2000)):
+        F_470dc(m, i, j)
+    else:
+        F_4596c(m, i)
+        if F_45440(m, i):
+            if m.w(COS_J) > 80:
+                F_28268(m, i, j)
+            else:
+                F_28205(m, i, j)
+
+
+def F_46ca9(m, i, j):                    # manoeuvre 12 : postcombustion puis demi-tour
+    n = m.b(0xBEA8 + i)
+    if n == 0:
+        F_2f80d(m, i, 10)
+        F_46709(m, i)
+    elif n == 1:
+        if m.o(ETAT, i) == -1:
+            m.so(VISE_LACET, i, 180)
+            F_46709(m, i)
+    elif F_45440(m, i):
+        F_465fb(m, i)
+
+
+def F_46fab(m, i, j):                    # manoeuvre 17 : quart de tour
+    if m.b(0xBEA8 + i) == 0:
+        m.so(VISE_LACET, i, 90)
+        F_46709(m, i)
+    elif F_45440(m, i):
+        F_465fb(m, i)
+
+
+def F_46902(m, i, j):                    # manoeuvre 8 : deux demi-tours en tangage
+    F_4593e(m, i)
+    n = m.b(0xBEA8 + i)
+    if n in (0, 2):
+        m.so(VISE_TANGAGE, i, 180)
+        F_46709(m, i)
+    elif n == 1:
+        if F_45440(m, i):
+            F_46709(m, i)
+        F_4593e(m, i)
+    elif n == 3:
+        if F_45440(m, i):
+            F_465fb(m, i)
+    else:
+        F_465fb(m, i)
+
+
+def F_46d0a(m, i, j):                    # manoeuvre 19 : postcombustion jusqu'a son terme
+    if m.b(0xBEA8 + i) == 0:
+        F_2f80d(m, i, 10)
+        F_46709(m, i)
+    elif m.o(ETAT, i) == -1:
+        F_465fb(m, i)
+
+
+def F_47372(m, i, j):                    # manoeuvres 27, 30, 36, 45
+    if m.w(COS_J) < 80:
+        F_47304(m, i, j)
+    else:
+        F_4712d(m, i, j)
+
+
+def F_47397(m, i, j):
+    """Manoeuvre 18 : contre un type 13, 0x47372 ; sinon viser j, croisiere au-dela de 3 000
+    (sinon consigne vers 0), et tirer."""
+    if m.o(TYPE, j) == 13:
+        F_47372(m, i, j)
+        return
+    if F_45440(m, i):
+        F_281ac(m, i, j)
+    if m.w(DIST) > 3000:
+        F_4593e(m, i)
+    else:
+        F_458e1(m, i)
+    F_45c3f(m, i, 1)
+
+
+def F_474d6(m, i, j):
+    """Manoeuvre 37 : fin au-dela de 2 000 ; sous 700, postcombustion (si possible), sinon
+    vitesse maximale ; j devant -> virage vers lui (0x43af5, au plus 20)."""
+    if m.w(DIST) > 2000:
+        F_465fb(m, i)
+        return
+    if m.w(DIST) < 700 and F_44ee4(m, i):
+        F_2f80d(m, i, 10)
+    else:
+        F_4596c(m, i)
+    if m.w(COS_I) > 0 and F_45440(m, i):
+        F_43af5(m, i, j, mini(20, m.w(COS_I)))
+
+
+def F_46e03(m, i, j):                    # manoeuvre 15 : demi-tour en lacet, d'un cote au hasard
+    F_4596c(m, i)
+    if m.b(0xBEA8 + i) == 0:
+        m.so(VISE_LACET, i, m16((hasard(m, 2) * 2 - 1) * 180))
+        F_46709(m, i)
+    elif F_45440(m, i):
+        F_465fb(m, i)
+
+
+def F_473f4(m, i, j):                    # manoeuvre 31 : tonneau (roulis 45) en attendant le tir
+    if m.o(0xBB8E, i) > 0:
+        m.so(VISE_ROULIS, i, 45)
+    else:
+        F_47304(m, i, j)
+
+
+def F_47280(m, i, j):
+    """Manoeuvre 41 : virage au hasard, puis postcombustion ; relance du virage tant que j est
+    dans l'axe (cos > 95)."""
+    n = m.b(0xBEA8 + i)
+    if n == 0:
+        F_43ed8(m, i, 10)
+        F_46709(m, i)
+    elif n == 1:
+        if F_45440(m, i):
+            F_2f80d(m, i, 10)
+            F_46709(m, i)
+        else:
+            F_4596c(m, i)
+    elif m.o(ETAT, i) == -1:
+        F_465fb(m, i)
+    elif m.w(COS_I) > 95:
+        F_43ed8(m, i, 10)
+
+
+def F_46fe6(m, i, j):                    # manoeuvre 23 : quart de tour de l'autre cote
+    if m.b(0xBEA8 + i) == 0:
+        m.so(VISE_LACET, i, -90)
+        F_46709(m, i)
+    elif F_45440(m, i):
+        F_465fb(m, i)
+
+
+def _rien(m, i, j):                      # manoeuvres 0, 1
+    pass
+
+
+def _finir(m, i, j):                     # manoeuvres 3, 46
+    F_465fb(m, i)
+
+
+def F_4779e(m, i, j):                    # manoeuvre 44
+    m.sb(AGRESSIVITE + i, 0)
+    F_465fb(m, i)
+
+
+# manoeuvre -> fonction (table de pointeurs DGROUP:38BB) ; les autres : NonModelise
+MANOEUVRES = {0: _rien, 1: _rien, 2: F_476b7, 3: _finir, 8: F_46902, 12: F_46ca9, 15: F_46e03,
+              17: F_46fab, 18: F_47397, 19: F_46d0a, 23: F_46fe6, 24: F_47602, 26: F_470dc,
+              27: F_47372, 29: F_47304, 30: F_47372, 31: F_473f4, 36: F_47372, 37: F_474d6,
+              39: F_46f4d, 40: F_4712d, 41: F_47280, 44: F_4779e, 45: F_47372, 46: _finir}
+
+
+def F_477e8(m, i):
+    """Execution de la manoeuvre en cours vis-a-vis de la cible ; trop pres (distance de securite
+    9E46, rayons) -> manoeuvre 2 ; sinon fin au hasard (octet 388C + manoeuvre, en %)."""
+    c = m.b(CIBLE + i)
+    old = m.o(MANOEUVRE, i)
+    m.sb(0x9E44, m.b(0x388C + old))
+    F_27ead(m, i, c)
+    d = m.w(DIST)
+    r = m16(m.o(RAYON, i) << 2) if m.w(COS_J) < 0 else m16(m.o(RAYON, i) * 6)
+    F_465f0(m, m16(r + m.o(RAYON, c)) >> 1)
+    man = m.o(MANOEUVRE, i)
+    if F_451dd(m, c):
+        if man == 2:
+            F_476b7(m, i, c)
+        elif man in (0x19, 0x2A):
+            raise NonModelise("manoeuvre %d sans cible" % man)
+        else:
+            F_465fb(m, i)
+    elif 0 <= man < 0x2F:
+        if man not in MANOEUVRES:
+            raise NonModelise("manoeuvre %d" % man)
+        MANOEUVRES[man](m, i, c)
+    else:
+        F_465fb(m, i)
+    if d < m.w(0x9E46):
+        F_45865(m, i, 2)
+    elif m.o(MANOEUVRE, i) == old and hasard(m, 100) < (m.b(0x9E44) & 0xFF):
+        F_465fb(m, i)
+
+
+# --- tir (1135, 110B) ---------------------------------------------------------------------------
+def _arme(i, k):                         # emplacement k de i : +1 type, +3 point de depart, +5 pret
+    return 0xC472 + 0x33 * i + 5 * k
+
+
+def _classe(typ):                        # fiche de la classe (DGROUP:49DC, 0x6F octets)
+    return 0x49DC + 0x6F * typ
+
+
+def F_2e92d(m, a, t):                    # premier objet (< 0x40) tire par a, de type t
+    for s in range(0x40):
+        if m.b(0xC30E + s) == a and m.o(TYPE, s) == t:
+            return s
+    return -1
+
+
+def F_2e960(m, a, t, c):                 # idem parmi 0-9, de cible c (-1 : toute)
+    for s in range(10):
+        if m.b(0xC30E + s) == a and m.o(TYPE, s) == t and (c == -1 or m.b(CIBLE + s) == c):
+            return s
+    return -1
+
+
+def _projeter(m, a, b):                  # 0x27613 : b x (|a| . cos(a, b))
+    r = fmul(s32(m.t.longueur(a)), vol.scalaire(b, vol.normaliser(m.t, a)))
+    return [fmul(c, r) for c in b]
+
+
+def F_27613(m, a, b, out):
+    m.svec(out, _projeter(m, m.vec(a), m.vec(b)))
+
+
+def F_27c33(m, i):
+    d, h, a = vol.reorthonormer(m.t, *[m.vec(x + 12 * i) for x in (DROITE, HAUT, AVANT)])
+    for x, v in zip((DROITE, HAUT, AVANT), (d, h, a)):
+        m.svec(x + 12 * i, v)
+
+
+def _orienter(m, s, p):                  # 0x26c3a : nez de s vers le point p
+    v = [s32(a - b) for a, b in zip(p, m.vec(pv(s)))]
+    while True:                          # 0x8fd6 : moities jusqu'a |c| <= 0xF00
+        v = [c >> 1 for c in v]
+        if all(-0xF00 <= c <= 0xF00 for c in v):
+            break
+    m.svec(AVANT + 12 * s, v)
+    F_27c33(m, s)
+
+
+def F_27ae2(m, i):                       # axes du monde, rotations nulles
+    m.svec(DROITE + 12 * i, [256, 0, 0])
+    m.svec(HAUT + 12 * i, [0, 256, 0])
+    m.svec(AVANT + 12 * i, [0, 0, 256])
+    for a in (0xD1AC, 0xBD9A, 0xBF42):
+        m.so(a, i, 0)
+
+
+def F_27bc4(m, i, s):                    # axes de s = axes de i
+    for a in (DROITE, HAUT, AVANT):
+        m.svec(a + 12 * s, m.vec(a + 12 * i))
+
+
+def F_284c7(m, i, n, p):
+    """Point de depart n (DGROUP:6302, 3 mots) dans le repere de i -> p (produits entiers)."""
+    o = [m.w(0x6302 + 6 * n + 2 * k) for k in range(3)]
+    ax = [m.vec(a + 12 * i) for a in (DROITE, HAUT, AVANT)]
+    m.svec(p, [s32(c + sum(lmul(o[k], ax[k][x]) for k in range(3)))
+               for x, c in enumerate(m.vec(pv(i)))])
+
+
+def F_28668(m, n, s, i):
+    F_284c7(m, i, n, pv(s))
+    m.sb(0xC30E + s, i)                  # tireur
+
+
+def F_26ad0(m, s):                       # vitesse de la classe (+1/3 si octet D1A2 > 8)
+    v = m.w(_classe(m.o(CLASSE, s)) + 0x14)
+    if s < 10 and m.b(0xD1A2 + s) > 8:
+        v = m16(v + cdiv(v, 3))
+    return v
+
+
+REMPLACANTES = {0x23: 0x22, 0x25: 0x24, 0x27: 0x26, 0x2C: 0x29, 0x2D: 0x2F, 0x32: 0x30}
+
+
+def F_2cacc(m, s, typ, tireur):
+    """Fiche de l'objet s d'apres la classe typ (projectiles : types 8 et 11)."""
+    if typ == 0x3B:
+        m.so(CLASSE, s, 0x3B)
+        m.so(TYPE, s, 4)
+        return
+    if m.l(_classe(typ) + 0x67) == 0:   # (mot long +0x67 nul : classe voisine)
+        typ = REMPLACANTES.get(typ, typ)
+    rec = _classe(typ)
+    m.so(CLASSE, s, typ)
+    m.so(TYPE, s, m.w(rec + 2))
+    m.sl(0xC754 + 4 * s, m.l(0x5901) if typ == 0x28 else m.l(rec + 0x67))
+    F_27ae2(m, s)
+    m.so(RAYON, s, m.w(rec + 4))
+    m.so(0xC0BA, s, m.w(rec + 6))
+    m.so(0xC6D2, s, m.w(rec + 8))
+    m.so(0xC9BA, s, m.w(rec + 0x26))
+    for a in (0xC17A, 0xB7CA, 0xBEB2):
+        m.so(a, s, 0)
+    m.sb(0xC30E + s, tireur)
+    m.sb(0xC078 + s, -1)
+    if m.o(TYPE, s) >= 11:
+        m.so(0xBB02, s, 0)
+        m.sb(CIBLE + s, -1)
+        if m.o(TYPE, s) >= 12:
+            raise NonModelise("creation d'un vaisseau (0x2cacc)")
+        return
+    if m.w(rec + 0x18) == 0:
+        m.so(0xBB02, s, m.w(rec + 0x22))
+    else:
+        raise NonModelise("objet anime (0x2b534)")
+
+
+def F_2c8b0(m, s, typ, tireur):
+    if s != -1:
+        F_2cacc(m, s, typ, tireur)
+        m.svec(pv(s), [0, 0, 0])
+        m.svec(VIT + 12 * s, [0, 0, 0])
+    return s
+
+
+def F_2c945(m, typ, tireur):             # objet de type 11 : place libre parmi 1-9, equipe 2
+    s = next((s for s in range(1, 10) if m.o(TYPE, s) == 0), -1)
+    m.sw(0x6607, s)
+    if s != -1:
+        F_2c8b0(m, s, typ, tireur)
+        m.so(EQUIPE, s, 2)
+    return s
+
+
+def F_2c918(m, typ, tireur):             # projectile : place libre parmi 10-60
+    s = -1
+    for k in range(10, 61):
+        if m.o(TYPE, k) == 0:
+            m.so(ECRAN_X, k, -0x7FFF)
+            s = k
+            break
+    if s == -1 and tireur == 0:
+        s = next((k for k in range(0x22, 0x2A) if m.o(TYPE, k) == 4), -1)
+    return F_2c8b0(m, s, typ, tireur)
+
+
+def F_2c9c0(m, i, k):                    # retire l'arme k de la liste de i
+    if i == 0:
+        raise NonModelise("armes du joueur (0x2c9c0)")
+    b = _arme(i, 0)
+    n = m.b(b)
+    if n - 1 > k:
+        for d in range(k, n - 1):
+            m.sw(b + 1 + 5 * d, m.w(b + 6 + 5 * d))
+            m.sw(b + 3 + 5 * d, m.w(b + 8 + 5 * d))
+            m.sb(b + 5 + 5 * d, m.b(b + 10 + 5 * d))
+        m.sb(b + 5 * n + 5, 1)
+    m.sb(b, n - 1)
+
+
+def F_84b2(m, son, s, prio):
+    """Bruitage son pour l'objet s : volume selon la distance a la camera (DGROUP:AC9E ; rien
+    sous 10), panoramique selon l'axe B192 (pour le pilote) ; le pilote (0xb343, hors modele) rend une poignee, rangee en
+    8A8C + 4 s (m.son)."""
+    if m.w(0x772C) == 0 or m.w(0x654) == 0:
+        return
+    rel = [s32(a - b) for a, b in zip(m.vec(pv(s)), m.vec(0xAC9E))]
+    v = maxi(0, m16(0x7F - (ldiv(s32(m.t.longueur(rel)), 500) >> 8)))
+    if v < 10:
+        return
+    if son == 8:                         # canons : deux voies (0x40 + compteur & 1)
+        m.sw(0x8A82, m.w(0x8A82) + 1)
+    m.sl(0x8A8C + 4 * s, m.son())
+
+
+def F_2f228(m, i, k):
+    """Tir de l'arme k de i : projectile cree (type 8 : canon, 11 : leurres, mines...) au point de
+    depart de l'arme, vitesse du tireur projetee sur son axe + vitesse propre ; rend son numero."""
+    a = _arme(i, k)
+    typ = m.w(a + 1)
+    cat = m.w(_classe(typ) + 2)
+    vit = 10
+    if typ == 0x1B:
+        typ, cat = 0x18, 8
+    if cat == 10:
+        raise NonModelise("lancement de missile (0x2f782)")
+    s = F_2c945(m, typ, i) if cat == 11 else F_2c918(m, typ, i)
+    if s == -1:
+        return -1
+    rec = _classe(typ)
+    F_27bc4(m, i, s)
+    if cat == 8:
+        m.so(0xC17A, s, m.w(rec + 0x10))
+        vit = m.w(_classe(m.o(CLASSE, s)) + 0x14)
+        m.so(0xBE3A, i, m.o(0xBE3A, i) - m.w(rec + 0xA))      # energie
+    F_28668(m, m.w(a + 3), s, i)
+    m.so(0xBB8E, s, m.w(rec + 0xC))
+    m.svec(VIT + 12 * s, _projeter(m, m.vec(VIT + 12 * i), m.vec(AVANT + 12 * s)))
+    if cat == 8:                         # nez vers le point a portee devant le tireur
+        d = m16(lmul(s32(m.l(rec + 0xC) + 5), m.w(rec + 0x14)))
+        _orienter(m, s, [s32(p + fmul(c, s32(d << 8)))
+                         for p, c in zip(m.vec(pv(i)), m.vec(AVANT + 12 * i))])
+    v = [fmul(c, s32(vit << 8)) for c in m.vec(AVANT + 12 * s)]
+    m.svec(VIT + 12 * s, [s32(x + y) for x, y in zip(v, m.vec(VIT + 12 * s))])
+    if cat == 11:
+        v = [fmul(c, 0xA00) for c in m.vec(HAUT + 12 * i)]
+        m.svec(VIT + 12 * s, [s32(x + y) for x, y in zip(v, m.vec(VIT + 12 * s))])
+        F_2c9c0(m, i, k)
+        m.so(ETAT, s, -1)
+        m.so(MANOEUVRE, s, -1)
+        m.so(0xC364, s, 1)
+        m.so(0xBB8E, s, 5)
+        m.sb(0xAE75 + s, 0x14)
+        if typ == 0x1C:                  # guide : vise la position predite de la cible
+            F_2d1c9(m, s)
+            m.sb(CIBLE + s, m.b(CIBLE + i))
+            m.so(0xBB8E, s, 1)
+            m.sl(CONSIGNE + 4 * s, s32(F_26ad0(m, s) << 8))
+            c = m.b(CIBLE + s)
+            if c != -1:
+                rel = [s32(b - a) for a, b in zip(m.vec(pv(i)), m.vec(pv(c)))]
+                q = ldiv(s32(m.t.longueur(rel)), F_26ad0(m, s))
+                _orienter(m, s, [s32(p + fmul(w, q))
+                                 for p, w in zip(m.vec(pv(c)), m.vec(VIT + 12 * c))])
+        elif typ in (0x1D, 0x1F):
+            m.sb(CIBLE + s, m.b(CIBLE + i))
+        elif typ == 0x1E:
+            m.so(0xBB8E, s, 0xF)
+            m.sb(CIBLE + s, -1)
+    if i != 0:
+        m.so(0xBB8E, i, 0xC)             # delai avant le tir suivant
+    elif cat == 8:
+        m.so(0xBB8E, 0, m.b(0xD42 + typ))
+    if 0x18 <= typ <= 0x1F:
+        F_84b2(m, 8 if typ < 0x1A else (5 if typ < 0x1C else 1), s, 9)
+    return s
+
+
+def _pousser(m, i, s, v, k):             # 0x2e9a6 : vitesse de s le long de v (+ k)
+    v = vol.normaliser(m.t, v)
+    w = _projeter(m, m.vec(VIT + 12 * i), v)
+    m.svec(VIT + 12 * s, [s32(fmul(c, s32(m16(k) << 8)) + x) for c, x in zip(v, w)])
+
+
+SEUILS_CANON = {0x18: 70, 0x19: 80, 0x1A: 85, 0x1B: 10}    # cosinus mini (x 100)
+
+
+def F_2ea1d(m, i, t):
+    """Tirs de i sur t : chaque arme a portee (portee de la classe, reduite si t s'eloigne) ;
+    canons si le delai BB8E est ecoule et le nez sur t ; type 11 (leurres...) une fois sur 19 et
+    au hasard selon la distance. Missiles : conditions contradictoires (cos_i >= -50 puis
+    < -50), jamais lances ici."""
+    pret = m.o(0xBB8E, i) <= 0
+    F_27ead(m, i, t)
+    dist = m.w(DIST)
+    rel = m16(ldiv(lmul(m.w(COS_J), m.l(CONSIGNE + 4 * t)), 100) >> 8)
+    autre = 1 if hasard(m, 19) == 0 and hasard(m, 7000) > dist else 0
+    if autre and F_2e960(m, i, 11, t) != -1:
+        autre = 0
+    k = 0
+    while k < m.b(_arme(i, 0)):
+        a = _arme(i, k)
+        typ = m.w(a + 1)
+        rec = _classe(typ)
+        port = m.w(rec + 0x14)
+        if rel < 0:
+            port = m16(port + cdiv(rel, 100))
+        a_portee = dist < m16(lmul(port, m.l(rec + 0xC)))
+        cat = m.w(rec + 2)
+        ci, cj = m.w(COS_I), m.w(COS_J)
+        if cat == 8:
+            feu = 0
+            if pret and a_portee and typ in SEUILS_CANON:
+                feu = 1 if ci > SEUILS_CANON[typ] else 0
+            m.sb(a + 5, 0 if feu else 1)
+            if feu:
+                s = F_2f228(m, i, k)
+                if typ == 0x1B:
+                    v = [s32(q - p) for p, q in zip(m.vec(pv(s)), m.vec(pv(t)))]
+                    _pousser(m, i, s, v, F_2d1ed(m, s))
+        elif cat == 11:
+            feu = 0
+            if autre and a_portee and 0x1C <= typ <= 0x1F:
+                feu = {0x1C: ci > 97, 0x1D: ci > 40 and cj < -60, 0x1E: True,
+                       0x1F: ci > 40}[typ]
+            if feu:
+                F_2f228(m, i, k)
+                autre = 0
+        k += 1
+
+
+def F_45c3f(m, i, f):
+    """Tir sur la cible ; l'ailier designe (DGROUP:662C, pilote != 11) ne tire pas quand le
+    joueur est dans son axe (cos > 80)."""
+    if i == m.w(0x662C) and m.o(PILOTE, i) != 11:
+        F_27ead(m, i, 0)
+        if m.w(COS_I) > 80:
+            return
+    F_2ea1d(m, i, m.b(CIBLE + i))
+
+
+# --- racines (11CA) ------------------------------------------------------------------------------
+def F_421ac(m, i, c):                    # nouvelle cible, situation, manoeuvre
+    m.sb(CIBLE + i, c)
+    F_449d4(m, i)
+    F_477e8(m, i)
+
+
+def F_42df7(m, i):
+    """Ordre 2 (combat) selon le mode tactique (CDE2 + 2 i) : -1 -> mode 1 ; 4 et 6 -> cible
+    (0x420b3) puis 0x421ac ; les autres : NonModelise."""
+    di = F_45353(m, m.o(0xD3E6, i))
+    if di == -1 and m.o(TYPE, -1) != 1:
+        raise NonModelise("0x42c7c")
+    mode = m.o(0xCDE2, i)
+    if mode == -1:
+        F_457a6(m, i, 1)
+    elif mode in (4, 6):
+        F_421ac(m, i, F_420b3(m, i))
+    else:
+        raise NonModelise("mode tactique %d" % mode)
+
+
+def F_4310f(m, i):
+    """Decision d'un vaisseau a chaque pas : sequenceur (0x43e01), puis l'ordre (AE4C + 2 i) ;
+    decompte de l'octet C942 + i."""
+    if F_43e01(m, i):
+        return
+    o = m.o(0xAE4C, i)
+    if o != 2:
+        raise NonModelise("ordre %d" % o)
+    F_42df7(m, i)
+    if m.b(0xC942 + i) > 0:
+        m.sb(0xC942 + i, m.b(0xC942 + i) - 1)

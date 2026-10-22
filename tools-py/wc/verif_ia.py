@@ -40,10 +40,35 @@ FONCTIONS = {
     0x44541: (ia.F_44541, 1, 16), 0x44565: (ia.F_44565, 1, 16), 0x44740: (ia.F_44740, 2, 16),
     0x447F2: (ia.F_447f2, 2, 16), 0x44596: (ia.F_44596, 2, 16), 0x44859: (ia.F_44859, 2, 0),
     0x448ED: (ia.F_448ed, 2, 0), 0x444C9: (ia.F_444c9, 1, 0), 0x449D4: (ia.F_449d4, 1, 0),
+    # visee
+    0x8CD1: (ia.F_8cd1, 2, 32), 0x8BA1: (ia.F_8ba1, 1, 16), 0x8BCB: (ia.F_8bcb, 1, 16),
+    0x27262: (ia.F_27262, 2, 0), 0x28026: (ia.F_28026, 6, 16), 0x28149: (ia.F_28149, 3, 0),
+    0x28177: (ia.F_28177, 2, 0), 0x281AC: (ia.F_281ac, 2, 0), 0x28205: (ia.F_28205, 2, 0),
+    0x28268: (ia.F_28268, 2, 0),
+    # manoeuvres
+    0x465F0: (ia.F_465f0, 1, 0), 0x465FB: (ia.F_465fb, 1, 0), 0x45865: (ia.F_45865, 2, 0),
+    0x46709: (ia.F_46709, 1, 0), 0x4593E: (ia.F_4593e, 1, 0), 0x45A3B: (ia.F_45a3b, 1, 16),
+    0x44B9C: (ia.F_44b9c, 2, 0), 0x476B7: (ia.F_476b7, 2, 0), 0x4754C: (ia.F_4754c, 3, 0),
+    0x47602: (ia.F_47602, 2, 0), 0x47304: (ia.F_47304, 2, 0), 0x46F4D: (ia.F_46f4d, 2, 0),
+    0x470DC: (ia.F_470dc, 2, 0), 0x4712D: (ia.F_4712d, 2, 0), 0x46CA9: (ia.F_46ca9, 2, 0),
+    0x46FAB: (ia.F_46fab, 2, 0), 0x4779E: (ia.F_4779e, 2, 0), 0x46902: (ia.F_46902, 2, 0),
+    0x46D0A: (ia.F_46d0a, 2, 0), 0x47372: (ia.F_47372, 2, 0), 0x47397: (ia.F_47397, 2, 0),
+    0x474D6: (ia.F_474d6, 2, 0), 0x46E03: (ia.F_46e03, 2, 0), 0x473F4: (ia.F_473f4, 2, 0),
+    0x47280: (ia.F_47280, 2, 0), 0x46FE6: (ia.F_46fe6, 2, 0), 0x477E8: (ia.F_477e8, 1, 0),
+    # tir
+    0x2E92D: (ia.F_2e92d, 2, 16), 0x2E960: (ia.F_2e960, 3, 16), 0x27613: (ia.F_27613, 3, 0),
+    0x27C33: (ia.F_27c33, 1, 0), 0x27AE2: (ia.F_27ae2, 1, 0), 0x27BC4: (ia.F_27bc4, 2, 0),
+    0x284C7: (ia.F_284c7, 3, 0), 0x28668: (ia.F_28668, 3, 0), 0x26AD0: (ia.F_26ad0, 1, 16),
+    0x2CACC: (ia.F_2cacc, 3, 0), 0x2C8B0: (ia.F_2c8b0, 3, 16), 0x2C945: (ia.F_2c945, 2, 16),
+    0x2C918: (ia.F_2c918, 2, 16), 0x2C9C0: (ia.F_2c9c0, 2, 0), 0x84B2: (ia.F_84b2, 3, 0),
+    0x2F228: (ia.F_2f228, 2, 16), 0x2EA1D: (ia.F_2ea1d, 2, 0), 0x45C3F: (ia.F_45c3f, 2, 0),
+    # racines
+    0x421AC: (ia.F_421ac, 2, 0), 0x42DF7: (ia.F_42df7, 1, 0), 0x4310F: (ia.F_4310f, 1, 0),
 }
+PILOTE_SON = 0xB343                      # hors modele : ses poignees sont relevees et rejouees
 # ecrits par les interruptions pendant l'appel : pilote de musique, compteurs a 60 Hz
-HORS = ((0x7700, 0x7A00), (0x84B0, 0x84D0), (0xD400, 0xD500))   # (+ etat des sons)
-LONGS = {0x2D09B: (1,), 0x2D124: (1,)}   # arguments 32 bits (indices des arguments longs)
+HORS = ((0x7700, 0x7A04), (0x84B0, 0x84D0), (0xD400, 0xD500))   # (+ etat des sons)
+LONGS = {0x2D09B: (1,), 0x2D124: (1,), 0x8CD1: (0, 1), 0x8BA1: (0,), 0x8BCB: (0,)}   # arguments 32 bits (indices des arguments longs)
 
 
 # ecran "SELECT ENEMY" du TrainSim
@@ -74,13 +99,30 @@ def main():
     stats = {off: [0, 0, None] for off in choix}
     attente = {}
     hooks = {}
+    sons, attente_son = [], set()
+
+    def son_entree(mu, adr, taille, _):
+        sp = b.r('sp')
+        ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
+        ret = cs * 16 + ip
+        attente_son.add((ret, (sp + 4) & 0xFFFF))
+        if ("son", ret) not in hooks:
+            hooks["son", ret] = mu.hook_add(UC_HOOK_CODE, son_retour, None, ret, ret)
+
+    def son_retour(mu, adr, taille, _):
+        cle = (adr, b.r('sp'))
+        if cle in attente_son:
+            attente_son.discard(cle)
+            sons.append(ia.s32((b.r('dx') << 16) | b.r('ax')))
 
     def entree(off):
         modele, nargs, rendu = FONCTIONS[off]
         attendu = EXE[off:off + 8]
+        if 0x9A in attendu[:5]:              # (appel lointain : segment reloge en memoire)
+            attendu = attendu[:attendu.index(0x9A) + 3]
 
         def f(mu, adr, taille, _):
-            if bytes(mu.mem_read(adr, 8)) != attendu:
+            if bytes(mu.mem_read(adr, len(attendu))) != attendu:
                 return
             sp = b.r('sp')
             mots = struct.unpack("<HH" + "h" * (nargs + len(LONGS.get(off, ()))),
@@ -96,7 +138,7 @@ def main():
                     k += 1
             ret = cs * 16 + ip
             attente.setdefault((ret, (sp + 4) & 0xFFFF), []).append(
-                (off, args, bytes(mu.mem_read(ds, 0x10000)), sp))
+                (off, args, bytes(mu.mem_read(ds, 0x10000)), sp, len(sons)))
             if ret not in hooks:
                 hooks[ret] = mu.hook_add(UC_HOOK_CODE, retour, None, ret, ret)
         return f
@@ -105,10 +147,11 @@ def main():
         cle = (adr, b.r('sp'))
         if cle not in attente or not attente[cle]:
             return
-        off, args, avant, sp = attente[cle].pop()
+        off, args, avant, sp, n0 = attente[cle].pop()
         apres = bytes(mu.mem_read(ds, 0x10000))
         modele, nargs, rendu = FONCTIONS[off]
         m = ia.Mem(avant, test_vol.TABLES)
+        m.sons = iter(sons[n0:])
         try:
             r = modele(m, *args)
         except ia.NonModelise as e:
@@ -132,6 +175,8 @@ def main():
     for off in choix:
         adr = adresse(b, off)
         b.mu.hook_add(UC_HOOK_CODE, entree(off), None, adr, adr)
+    adr = adresse(b, PILOTE_SON)
+    b.mu.hook_add(UC_HOOK_CODE, son_entree, None, adr, adr)
     rnd = random.Random(graine)
     p0, t0 = b.pas, b.ticks
     touches = ["haut", "bas", "gauche", "droite", "+", "-", "tab"]
