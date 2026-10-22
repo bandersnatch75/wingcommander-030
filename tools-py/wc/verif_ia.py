@@ -86,6 +86,10 @@ FONCTIONS = {
     0x2ACF9: (ia.F_2acf9, 0, 0), 0x286B8: (ia.F_286b8, 0, 16),
     0x2E647: (ia.F_2e647, 1, 16), 0x2E67F: (ia.F_2e67f, 2, 0), 0x2E449: (ia.F_2e449, 1, 16),
     0x2E7C5: (ia.F_2e7c5, 2, 16), 0x2E03B: (ia.F_2e03b, 1, 0),
+    # tir qui touche
+    0x2B89D: (ia.F_2b89d, 1, 0), 0x28802: (ia.F_28802, 3, 0), 0x2CFD7: (ia.F_2cfd7, 1, 0),
+    0x46036: (ia.F_46036, 2, 16), 0x45FCD: (ia.F_45fcd, 1, 16), 0x2D349: (ia.F_2d349, 4, 16),
+    0x5537: (ia.F_5537, 0, 0),
 }
 PILOTE_SON = 0xB343                      # hors modele : ses poignees sont relevees et rejouees
 # ecrits par les interruptions pendant l'appel : pilote de musique, compteurs a 60 Hz

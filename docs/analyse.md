@@ -662,18 +662,30 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   `0x2bade` (`0x48610` : test sur l'image du pilote graphique, hors de WC.EXE ; explosion
   `0x2e7c5`) ; 11 -> `0x2bb31` ; 12, 13 collision de vaisseaux -> `0x2bbef` (rebond des vitesses,
   couples `0x28ae9`, degats des deux cotes).
-- **Poussee et couple** (`0x28802`, `0x28ae9`) : force et point d'impact dans le repere de la
-  cible ; vitesses de rotation (`BF42`, `BD9A`, `D1AC`) += produits vectoriels / inertie
-  (rayon / `C9BA`), bornees a +-30 (`0x28cc1`) ; vitesse += terme (0x16a - racine) x force /
-  (masse `C0BA` x 0x16a) ; type 12 : `0x2cfd7` (etat 8, ebranle, selon `0x46036`).
-- **Degats** (`0x2d349(source, cible, degats, direction)`) : type 11 : compteur `C17A` jusqu'a
-  la classe +0x10 ; vaisseaux : bouclier avant / arriere (`C430 + 4 i`, selon la direction sur
-  l'axe avant), puis blindage de 4 cotes (`C85E + 8 i`), le reste aux systemes (`0x2d78b` ;
-  joueur : `0x2db23`, systemes du cockpit dans l'overlay 10C8 : `0x2238c`, `0x2232d`,
-  `0x247fe`) ; destruction `0x2e7c5` (ejection d'un pilote nomme, mort du joueur : `9E2C`, `AE`
-  = 4 ; sinon credit `0x2e647` / `0x2e30a` et explosion `0x2e449`) ; debris `0x2df6d`, mort
-  d'un vaisseau `0x2e03b` (7 debris animes, 8 eclats). Une branche (1 % des coups du joueur)
-  lit une variable locale non initialisee (`bp-0xa` de `0x2d349`).
+- **Tir qui touche** (modelise jusqu'au blindage, 0 ecart) : `0x2b89d` normalise `C6B2` et la
+  direction (vitesse du tir - vitesse de la cible) ; tir (type 8) sur un objet de type >= 11 qui
+  n'est pas son tireur : joueur touche -> voyant du cote touche (`A868`-`A886` = 0x38, selon
+  l'azimut / elevation du tir vu de la camera) ; dernier attaquant (octet `CA3C`), compteur
+  `C942` + 4 ; degats = `C17A` - minuteur / 2 ; force = vitesse du tir normalisee x degats.
+  Puis le tir devient un impact (classe 0x33, taille x 2, vitesse de l'objet touche).
+- **Poussee et couple** (`0x28802`) : force et point d'impact dans le repere de la cible ;
+  vitesses de rotation (roulis `D1AC`, lacet `BD9A`, tangage `BF42`) += produit vectoriel /
+  inertie (`C9BA` / rayon, dividende = dernier argument empile), bornees a +-30 (`0x28cc1`) ;
+  vitesse += force x (0x16a - racine des deux autres composantes du point) / (masse `C0BA` x
+  0x16a), composantes du repere de la cible ajoutees telles quelles a la vitesse (monde) ;
+  type 12 : `0x2cfd7` (somme des |rotations| / classe +0x20 +0x22 +0x24 ; si la tenue du pilote,
+  `0x45fcd` selon son niveau, ne depasse pas hasard(min(8, choc)) : etat 8, ebranle 5 a 11 pas).
+  `0x28ae9` (collision de vaisseaux) : meme calcul, non modelise.
+- **Degats** (`0x2d349(source, cible, degats, direction)`) : rien sur le joueur si `BA` = 0
+  (invulnerable) ; type 11 : compteur `C17A` jusqu'a la classe +0x10, puis destruction ;
+  vaisseaux : joueur -> secousse (`0x5537`, `9EFC` = 0x30) ; bouclier avant (direction sur
+  l'axe avant > 0) ou arriere (`C430 + 4 i`) : absorbe, bruitage 0xA ; perce, bruitage 9 puis
+  blindage (`C85E + 8 i` : avant, arriere, gauche si direction sur l'axe droite < -0xB5, droite
+  si > 0xB5) ; au-dela (non modelise) : debris `0x2df6d` une fois sur deux, systemes
+  `0x2d78b` (joueur : `0x2db23`, systemes du cockpit dans l'overlay 10C8 : `0x2238c`, `0x2232d`,
+  `0x247fe`), destruction `0x2e7c5` 1 fois sur 100 ; une branche (coups du joueur) lit une
+  variable locale non initialisee (`bp-0xa`). Verifie : quatre adversaires, graines 3 et 5, 49
+  coups (bouclier et blindage), 0 ecart.
 - **Duree de vie** (modelisee, 0 ecart ; `0x2acf9`, chaque pas, objets 0-60 ; minuteur `BB8E`
   decompte par `0x2acd2` jusqu'a -1) : tir (8) a 0 -> fin (`0x286e6`), ou explosion pour la
   classe 0x1B ; missile (10) : octet `AE75` decompte, a 0 -> `0x2e7c5` ; leurre (11) : etat

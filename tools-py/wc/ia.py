@@ -2188,6 +2188,7 @@ def F_4310f(m, i):
 
 # --- collisions et degats (110B, 112A, 1135) ---------------------------------------------------
 COLLISION = 0xC6B2                       # vecteur de l'objet vers celui qu'il touche
+CAMERA = 0xCE9A                          # 3 mots longs par objet, dans le repere de la camera
 
 
 def F_8ee0(m, v, r):
@@ -2440,3 +2441,178 @@ def F_2acf9(m):
                 if m.w(DIST) < 700 and m.w(COS_I) > 75 and m.w(COS_J) > 70:
                     m.sw(0x662E, s)
                     m.sw(0xAE, 1)
+
+
+# --- tir qui touche : poussee, couple, degats jusqu'au blindage ----------------------------------
+def _dans_repere(m, v, j):               # 0x27cc0 sur un vecteur : composantes sur les axes de j
+    return [vol.scalaire(v, m.vec(a + 12 * j)) for a in (DROITE, HAUT, AVANT)]
+
+
+def F_28cc1(m, a):                       # vitesse de rotation bornee a +-30
+    m.sw(a, maxi(mini(m.w(a), 30), -30))
+
+
+def F_45fcd(m, i):                       # tenue du pilote face aux chocs
+    p = m.o(PILOTE, i)
+    if p <= 4:
+        return maxi(2, p)
+    if p == 13:
+        return 5
+    if p < 14:
+        return m16(((p - 5) >> 1) + 4)
+    return m16(p - 10)
+
+
+def F_46036(m, i, x):
+    return 1 if F_45fcd(m, i) > hasard(m, mini(8, x)) else 0
+
+
+def F_2cfd7(m, i):
+    """Choc : rotation acquise (somme des |vitesses|) / (classe +0x20 +0x22 +0x24) ; si le pilote
+    ne tient pas (0x46036), etat 8 (ebranle) pour 5 a 11 pas."""
+    if i == 0 or m.o(ETAT, i) == 9:
+        return
+    rec = _classe(m.o(CLASSE, i))
+    d = m16(m.w(rec + 0x20) + m.w(rec + 0x22) + m.w(rec + 0x24))
+    s = 0
+    for a in (0xBF42, 0xBD9A, 0xD1AC):
+        s = m16(s + m16(abs(m.o(a, i))))
+    if not F_46036(m, i, cdiv(s, d)):
+        F_4588f(m, i, 8)
+        m.so(0xBB8E, i, hasard(m, 6) + 5)
+
+
+def _pousser_tourner(m, p, f, j):
+    """0x28802 : impact au point p (vers le centre de j) de force f : vitesses de rotation +=
+    (p x f) / inertie (C9BA / rayon), bornees ; vitesse += f x (0x16a - |p| hors axe) / (masse
+    C0BA x 0x16a) (composantes du repere de j ajoutees telles quelles a la vitesse)."""
+    a, b = _dans_repere(m, f, j), _dans_repere(m, p, j)
+    k = fdiv(s32((m.o(0xC9BA, j) & 0xFFFF) << 8), s32(m.o(RAYON, j) << 8))
+    for adr, (u, v, w, x) in ((0xD1AC, (0, 1, 1, 0)), (0xBD9A, (0, 2, 2, 0)),
+                              (0xBF42, (2, 1, 1, 2))):  # roulis, lacet, tangage
+        t = s32(fmul(b[u], a[v]) - fmul(b[w], a[x]))
+        m.so(adr, j, m.o(adr, j) + m16(fdiv(t, k) >> 8))
+    for adr in (0xBF42, 0xBD9A, 0xD1AC):
+        F_28cc1(m, adr + 2 * j)
+    r1 = fmul(0x16A, s32((m.o(0xC0BA, j) & 0xFFFF) << 8))
+    c = [fdiv(fmul(s32(0x16A - F_8cd1(m, b[1], b[2])), a[0]), r1),
+         fdiv(fmul(s32(0x16A - F_8cd1(m, b[0], b[2])), a[1]), r1),
+         fdiv(fmul(s32(0x16A - F_8cd1(m, b[0], b[1])), a[2]), r1)]
+    m.svec(VIT + 12 * j, [s32(x + y) for x, y in zip(m.vec(VIT + 12 * j), c)])
+    if m.o(TYPE, j) == 12:
+        F_2cfd7(m, j)
+
+
+def F_28802(m, p, f, j):
+    _pousser_tourner(m, m.vec(p), m.vec(f), j)
+
+
+def F_5537(m):                           # secousse de l'ecran du joueur
+    if m.w(0x6624) <= 3:
+        m.sw(0x9EFC, 0x30)
+
+
+def _degats(m, src, tgt, deg, d):
+    """0x2d349 : degats deg de src sur tgt, direction d (vecteur unitaire, de tgt vers src) :
+    type 11 : compteur C17A ; vaisseaux : bouclier avant / arriere (C430 + 4 tgt), puis blindage
+    avant / arriere / gauche / droite (C85E + 8 tgt) ; au-dela : systemes (non modelise)."""
+    if m.w(0xBA) == 0 and tgt == 0:
+        return 0
+    if deg == 0 or m.o(ETAT, tgt) == 9 or m.o(TYPE, tgt) < 11:
+        return 0
+    if m.o(TYPE, tgt) < 12:
+        m.so(0xC17A, tgt, m.o(0xC17A, tgt) + deg)
+        lim = m.w(_classe(m.o(CLASSE, tgt)) + 0x10)
+        if lim == -1:
+            return 0
+        if m.o(0xC17A, tgt) >= lim:
+            return F_2e7c5(m, src, tgt)
+        return m.o(0xC17A, tgt)
+    if tgt == 0:
+        F_5537(m)
+    if src != -1 and tgt == m.w(0x662C) and m.b(0xC30E + src) == 0:
+        raise NonModelise("message radio (0x24410)")
+    tir = src != -1 and m.o(TYPE, src) == 8
+    k = 1 if vol.scalaire(d, m.vec(AVANT + 12 * tgt)) > 0 else 0
+    a = 0xC430 + 4 * tgt + 2 * k
+    deg = m16(deg - m.w(a))
+    if deg <= 0:
+        m.sw(a, -deg)
+        if tir:
+            F_84b2(m, 0xA, tgt, 10 if tgt == 0 else 1)
+        return 0
+    m.sw(a, 0)
+    if tir:
+        F_84b2(m, 9, tgt, 10 if tgt == 0 else 2)
+    s = vol.scalaire(d, m.vec(DROITE + 12 * tgt))
+    if s > 0xB5:
+        k = 3
+    elif s < -0xB5:
+        k = 2
+    a = 0xC85E + 8 * tgt + 2 * k
+    deg = m16(deg - m.w(a))
+    if deg <= 0:
+        m.sw(a, -deg)
+        return 0
+    m.sw(a, 0)
+    raise NonModelise("degats aux systemes (0x2d78b)")
+
+
+def F_2d349(m, src, tgt, deg, d):
+    return _degats(m, src, tgt, deg, m.vec(d))
+
+
+def _voyants(m, i):                      # cote du joueur touche par i (voyants A868-A886)
+    L, az, el = _spherique(m, m.vec(CAMERA + 12 * i))
+    if m16(abs(el)) < 45:
+        if m16(abs(az)) < 45:
+            m.sw(0xA86E, 0x38)
+        elif m16(abs(az)) > 135:
+            m.sw(0xA868, 0x38)
+        elif az < 0:
+            m.sw(0xA87A, 0x38)
+        else:
+            m.sw(0xA886, 0x38)
+    elif el < 0:
+        m.sw(0xA874, 0x38)
+    else:
+        m.sw(0xA880, 0x38)
+
+
+def F_2b89d(m, i):
+    """Collisions de i (type >= 8) : premier objet touche (0x28434) ; tir (type 8) sur un
+    vaisseau : voyants du joueur, dernier attaquant (CA3C), compteur C942 + 4, poussee et couple,
+    degats (C17A - minuteur / 2) ; le tir devient un impact (classe 0x33, taille x 2, vitesse de
+    l'objet touche). Autres types : non modelises."""
+    j = F_28434(m, i)
+    if j == -1:
+        m.sb(0xC078 + i, -1)
+        return
+    if m.w(0xBC) == 0 and (j == 0 or i == 0):
+        return
+    v_norm(m, COLLISION)
+    rel = vol.normaliser(m.t, [s32(a - b) for a, b in zip(m.vec(VIT + 12 * i),
+                                                          m.vec(VIT + 12 * j))])
+    t = m.o(TYPE, i)
+    if not 8 <= t <= 13:
+        return
+    if t != 8:
+        raise NonModelise("collision d'un objet de type %d" % t)
+    if m.b(0xC30E + i) == j:
+        return
+    if m.o(TYPE, j) >= 11:
+        if j == 0:
+            _voyants(m, i)
+        m.sb(0xCA3C + j, m.b(0xC30E + i))
+        m.sb(0xC942 + j, m.b(0xC942 + j) + 4)
+        deg = m16(m.o(0xC17A, i) - cdiv(m.o(0xBB8E, i), 2))
+        f = [fmul(c, s32(deg << 8)) for c in vol.normaliser(m.t, m.vec(VIT + 12 * i))]
+        v_neg(m, COLLISION)
+        _pousser_tourner(m, m.vec(COLLISION), f, j)
+        _degats(m, i, j, deg, rel)
+    taille = m.o(0xC6D2, i)
+    F_2cacc(m, i, 0x33, m.b(0xC30E + i))
+    m.so(0xC6D2, i, m16(taille << 1))
+    m.svec(VIT + 12 * i, m.vec(VIT + 12 * j))
+    if m.o(TYPE, j) == 9:
+        raise NonModelise("tir sur un type 9 (0x2b816)")
