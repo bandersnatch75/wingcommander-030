@@ -345,6 +345,45 @@ Code statique, verifie en partie (tables lues dans WC.EXE). Tableaux par objet (
   (grands vaisseaux) : jeu d'images charge selon la vue (`[bx-0x4020]`).
 - Ces tables sont des donnees du jeu : lues dans le `WC.EXE` du joueur, jamais recopiees.
 
+## Banc de l'original (2026-10-22)
+`tools-py/wc/banc.py` : **WC.EXE entier execute dans Unicorn** (x86 16 bits, mode reel), avec un
+DOS et un BIOS minimaux ecrits en Python ; reference pour la reimplementation de la logique (et
+image VGA de reference). Observe : intro, menus, bar, TrainSim et combat identiques a DOSBox
+(compteurs, cible "Salthi", distance), deux passages du meme script -> etats identiques.
+- **Chargement** : MZ, PSP en `0x0820` (image en `0x0830` : DGROUP = `0x1231 + 0x830 = 0x1A61`),
+  environnement, tout le reste de la memoire au programme (le jeu en fait son tas par `4Ah` ;
+  aucun `48h`), pas d'EMS ni de XMS ("No Expanded Memory Detected" : le jeu s'en passe).
+- **Interruptions** : `int n` toujours par la table des vecteurs ; vecteurs initiaux vers
+  `F000:4n` ou un point d'arret execute le service en Python, qu'on y arrive par `int` ou par un
+  gestionnaire du jeu qui chaine l'ancien vecteur (le jeu detourne `int 21h`, `08h`, `09h`, `24h`,
+  et VROOMM `3Fh`). Retour comme DOS (ip, cs depiles, drapeaux courants, IF de l'appelant).
+- **Horloge** : 60 Hz (le jeu y regle le PIT), un tick toutes les 66 666 instructions (= DOSBox de
+  GOG a 4000 cycles) ; interruptions materielles en attente comme le PIC, livrees des que IF = 1
+  (le pilote de musique masque longtemps). Canal 0 du PIT lu en boucle par `STRAX.DRV` (attentes
+  entre ecritures AdLib, `388h`/`389h` ignores) : compteur qui descend a chaque lecture.
+- **Video** : mode 13h (A000:0000) ; DAC par `3C8h`/`3C7h`/`3C9h` (fondus : relecture par `3C7h`) ;
+  **base du CRTC lue en 0040:0063** (attente du balayage sur `[0x63] + 6` = `3DAh` : a renseigner).
+- **Clavier** : le jeu a son gestionnaire d'`int 9` (`111E:02C6` : lit `60h`, tient une table
+  des touches, ne chaine pas le BIOS) ; le banc injecte appui puis relachement (code | 0x80).
+- **Souris** (`int 33h`, fonctions 0, 3, 4) : le jeu lit la position (x de 0 a 639) et la replace
+  a chaque image (`AX=4`) ; curseur du jeu en **DGROUP:84A4 / 84A6** (x, y en pixels) ; le banc
+  vise par retroaction (`viser`) puis clique. Le TrainSim pilote a la souris (une lecture par pas).
+- **Pas du vol** : point d'arret sur la mise a jour (fichier `0x5515`) : DGROUP sauve a chaque
+  pas (`-p etats.npz`, `tools-py/wc/etat.py`). **Compteur Time du TrainSim : DGROUP:9D96**, -1 a
+  chaque pas (confirme sur tous les pas : le point d'arret compte bien les pas) ; ~20 pas/s de
+  jeu, comme DOSBox.
+- **Parcours vers le combat** (`tools-py/wc/scripts/simulateur.txt`, 2 370 ticks, ~8 s de calcul) :
+  Echap x 3 (intro), clic "Start Vega Campaign" (170, 55) : **une nouvelle campagne commence au
+  TrainSim** (explosion et "Game Over" scriptes, comme le dit le manuel), nom et indicatif au
+  clavier, tableau des scores, Entree -> bar ; TrainSim a gauche (50, 120) ; "SELECT ENEMY" : Salthi
+  en haut a gauche (72, 45), Dralthi en bas a gauche, Krant en haut a droite, Gratha en bas a
+  droite. Combat : Time ~2 400 au depart.
+- `WINGCMDR.CFG` de GOG ("v a904 z") : AdLib (musique "Full music will play").
+- Champs decodes par `etat.py` (a confirmer : champs du dessin, voir plus haut) : au pas 331,
+  objet 1 classe 9 a une profondeur de 1 078 = "Range: 1078 m" du Salthi a l'ecran ; classe 59 :
+  poussiere d'etoiles ? classe 55 : tirs ? Positions et vitesses dans le monde : a trouver
+  (prochaine etape : la mise a jour `0x5515` et ses appels).
+
 ## Formats restant a etudier
 - Blocs non graphiques (`SHIPTYPE` bloc 2, `PCSHIP` bloc 6, `COCKPIT` bloc 8, `MIDGAME` 1/2/5),
   `BRIEFING.00n` / `CAMP` / `MODULE` (scripts de campagne et de missions, texte), `FONTS.FNT`,

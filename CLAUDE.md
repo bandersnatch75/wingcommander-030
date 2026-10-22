@@ -43,6 +43,11 @@ francais.
   `supertm.py` (code original de mise a l'echelle de SUPERTM.DRV execute dans Unicorn : reference
   exacte), `echelle.py [N]` (reimplementation comparee a l'original, N cas par domaine : 0 ecart
   attendu ; ~1 min pour 5000), `agrandi_decoupe.py` (traces decoupes de l'agrandissement tourne).
+  **`banc.py [TICKS] [-s script] [-p etats.npz] [-i dossier]`** : WC.EXE entier dans Unicorn
+  (DOS/BIOS minimaux, horloge 60 Hz deterministe, clavier et souris scriptes, captures VGA) ;
+  `-p` : DGROUP a chaque pas du vol, lu par `etat.py etats.npz [PAS...]` ; parcours jusqu'au
+  combat du TrainSim : `-s tools-py/wc/scripts/simulateur.txt` (docs/analyse.md "Banc de
+  l'original"). Disque : copie neuve de `orig/gog` dans `emu/banc/c` a chaque lancement.
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.
 - Prototype du moteur (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`

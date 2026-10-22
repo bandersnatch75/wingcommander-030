@@ -21,3 +21,4 @@ emu/hd/GAMEDAT/
 emu/dosbox/
 emu/hd/*.TXT
 emu/hd/*.BIN
+emu/banc/
