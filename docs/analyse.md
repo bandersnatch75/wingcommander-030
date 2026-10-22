@@ -548,18 +548,43 @@ encore modelisee.
   appels dans l'ordre (l'IA, les tirs, les degats... partagent l'etat).
 - **Decision** (`0x2c0d0`, objets 1 a 60, premiere passe ; selon le type : 12 -> `0x4310f`,
   13 -> `0x4334e`, 1 -> `0x434cf`, 10 -> `0x43536`, 11 -> une fois tous les 4 pas, perception de la
-  cible puis cas des classes 0x1C a 0x1F) :
-  - chasseurs (`0x4310f`, overlay 11CE) : `0x43e01` (manoeuvre en cours ?) sinon aiguillage sur
-    l'**ordre** du vaisseau (`DGROUP:AE4C + 2 i`, -1 a 10 : 13 comportements, `0x41e94` a
-    `0x45eaa`) ; compteur `C942 + i` decremente ;
-  - **cible** : octet `DGROUP:C284 + i` ; perception `0x27ead(i, cible)` : distance moins le
-    rayon (`[CE96]`), direction normalisee (`[913E]`), cosinus x 100 de l'angle avec l'avant de i
-    (`[ACC2]`) ;
-  - la consigne passe par `0x2d1c1` -> `0x2d09b` (verifie : voir les commandes) ;
-  - couverture sur 400 pas du TrainSim : une centaine de fonctions sous la decision (overlays
-    110B, 112A, 1135, 11CE, 11DF, 11E9, 1205 et residentes), plus de 20 Ko, dont les tirs
-    (`0x2ea1d`, `0x2f228`), les sons (`0x84b2`), les messages radio (`0xba2a`...), environ 200
-    tirages au hasard.
+  cible puis cas des classes 0x1C a 0x1F). **Modele : `tools-py/wc/ia.py`**, verifie par
+  **`tools-py/wc/verif_ia.py [salthi|dralthi|krant|gratha] [PAS [GRAINE]]`** (~30 s pour 500 pas ;
+  chaque fonction modelisee : DGROUP entier hors pile et valeur rendue compares a l'original a
+  chaque appel reel ; zones ecrites par les interruptions exclues : pilote de musique
+  `7700-79FF`, compteurs a 60 Hz `84B0-84CF`, sons `D400-D4FF` ; branches non modelisees
+  comptees a part). **0 ecart** sur les quatre adversaires (fonctions executees : ~40).
+  - **Chasseur** (`0x4310f`) : sequenceur `0x43e01` (etat 9 : occupe ; reaction `0x43db7` :
+    menace la plus proche `0x45162` (delai avant collision `0x44f12` < 30 pas), reaction `0x44e62`
+    (drapeau 1), esquive `0x43cb3` (freiner, accelerer ou postcombustion, virage `0x43ed8` au hasard
+    ou `0x43bc7` selon la position predite) ; duree de la manoeuvre octet `C9B0 + i`, rechargee de
+    `CA4C + i`) ; quand une decision est due : aiguillage sur l'**ordre** (`DGROUP:AE4C + 2 i`) ;
+    TrainSim : ordre 2, cible le joueur, une decision tous les 5 pas environ.
+  - **Ordre 2** (`0x42df7`) : mode tactique (`CDE2 + 2 i`) ; TrainSim : `0x420b3` (cible : celle
+    du chef `D3E6 + 2 i` si la sante le permet, sinon `0x42069` : poursuivant, ou nouvelle cible
+    `0x43e60`) puis `0x421ac` : cible (`C284 + i`), situation `0x449d4`, puis `0x477e8` (tirs :
+    etape suivante).
+  - **Situation** (`0x449d4`, rangee en `31C4 + 2 i`) : -1 plus de cible, 1 cible lente, 2 loin
+    (> 8 000), 3 elle me colle, 4 face a face, 5 je la colle, 6 vise par un type 11, 7 compteur
+    `C942 + i`, 8 cible en etat 9, 0 sinon ; perception `0x27ead` (distance `[CE96]`, cosinus
+    x 100 vu de i `[B854]` et de la cible `[ACC2]`).
+  - **Agressivite** (`0x448ed`, octet `BE4E + i`) selon la situation, le pilote (`C94C + 2 i`,
+    tables `37BC` / `37CE`) et la sante (`0x4646e` : boucliers, blindage, degats, en %).
+  - **Manoeuvre** (`0x44859`, rangee en `C69E + 2 i`, engagee par `0x45841`) : table de 3 octets
+    (seuil, A, B) choisie par pilote x 0x51 + situation x 9 + agressivite (0, 1, 2) x 3, a
+    `DGROUP:320A` (pilote nomme, octet `D1A2 + i`) ou `3627` (equipe 1) ; `0x44740` : garde la
+    manoeuvre si elle est A ou B, sinon 10 % de changer, 5 % de toute facon ; changement : A si
+    hasard(100) < seuil, sinon B ; pilote sans table : `0x44596` (cas par situation).
+  - **Deux generateurs** : `0x86b6` (registre a decalage, `3BD0`) et le `rand()` de Turbo C
+    (`0x2276` : graine 32 bits `87F2` / `87F4`, x 0x015A4E35 + 1, mot haut & 0x7FFF ; souvent en
+    pourcentage : rand() x 100 / 0x8000) : tous deux modelises, ordre des tirages verifie.
+  - Ecrites mais pas encore rencontrees dans le TrainSim (perte de cible, equipes) : `0x42069`,
+    `0x43e60`, `0x45a56`, `0x45cb9`, `0x45500`, `0x4546b`, `0x46388`, `0x45afa`, `0x457a6`,
+    `0x457fa`, `0x44596`, `0x444c9`, `0x2f637`. Non modelises : message radio de l'ailier
+    (`0x24410`), autres ordres et modes, `0x477e8` (tirs) et les racines `0x4310f` / `0x42df7` /
+    `0x421ac` qui l'appellent.
+  - Couverture sur 400 pas du TrainSim : une centaine de fonctions sous la decision, dont les tirs
+    (`0x2ea1d`, `0x2f228`), les sons (`0x84b2`), les messages radio (`0xba2a`...).
 
 ## Formats restant a etudier
 - Blocs non graphiques (`SHIPTYPE` bloc 2, `PCSHIP` bloc 6, `COCKPIT` bloc 8, `MIDGAME` 1/2/5),

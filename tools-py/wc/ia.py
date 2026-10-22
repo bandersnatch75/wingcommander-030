@@ -436,3 +436,398 @@ def F_43e01(m, i):
     m.sb(0xC236 + i, m.b(0xC236 + i) + 1)
     m.sb(0xC9B0 + i, m.b(0xCA4C + i))
     return 0
+
+
+class NonModelise(Exception):
+    """Branche de l'original pas encore modelisee (rencontree : comptee a part par verif_ia)."""
+
+
+# --- hasard du runtime C, sante, interpolation ------------------------------------------------
+CIBLE, EQUIPE, MANOEUVRE, PILOTE = 0xC284, 0xBE94, 0xC69E, 0xC94C
+AGRESSIVITE, SITUATION = 0xBE4E, 0x31C4
+
+
+def c_rand(m):
+    """rand() de Turbo C (0x2276) : graine 32 bits DGROUP:87F2 (bas) / 87F4 (haut) x 0x015A4E35
+    + 1 ; rend le mot haut & 0x7FFF."""
+    g = ((m.w(0x87F4) & 0xFFFF) << 16) | (m.w(0x87F2) & 0xFFFF)
+    g = (g * 0x015A4E35 + 1) & 0xFFFFFFFF
+    m.sw(0x87F2, g)
+    m.sw(0x87F4, g >> 16)
+    return (g >> 16) & 0x7FFF
+
+
+def pourcent(m):                         # (rand() x 100) / 0x8000
+    return c_rand(m) * 100 // 0x8000
+
+
+def F_4646e(m, i):
+    """Sante (pourcentage) : boucliers et blindage (DGROUP:C85E + 8 i, 4 mots) ponderes par la
+    classe (+0x5F, +0x61, +0x63, +0x65), plus 26 - degats (octet D22C + i) x 26 / (+0x10)."""
+    if m.o(TYPE, i) < 12:
+        return 100
+    rec = 0x49DC + 0x6F * m.o(CLASSE, i)
+    c = lambda k: struct.unpack_from("<h", m.t.d, rec + k)[0]
+    s = 0
+    for k, (f, champ) in enumerate(((23, 0x5F), (27, 0x61), (12, 0x63), (12, 0x65))):
+        s = m16(s + div16(m16(m.w(0xC85E + 8 * i + 2 * k) * f), c(champ)))
+    return m16(s + 26 - div16(m16(m.b(0xD22C + i) * 26), c(0x10)))
+
+
+def F_46435(m, x0, x1, x, y0, y1):       # interpolation lineaire bornee
+    if x < x0:
+        return y0
+    if x > x1:
+        return y1
+    return m16(div16(m16(m16(y1 - y0) * m16(x - x0)), m16(x1 - x0)) + y0)
+
+
+# --- etats des manoeuvres (11E9) ---------------------------------------------------------------
+def F_45841(m, i, man):                  # engage la manoeuvre man
+    m.so(MANOEUVRE, i, man)
+    m.sb(0xBEA8 + i, 0)
+    m.so(0xC34E, i, 0)
+
+
+def F_457fa(m, i, v):
+    F_45841(m, i, -1)
+    m.so(0xC364, i, v)
+    m.sb(CIBLE + i, -1)
+
+
+def F_457a6(m, i, mode):                 # change de mode tactique
+    F_2d1c9(m, i)
+    F_457fa(m, i, -1)
+    m.so(0xCDE2, i, mode)
+
+
+def F_45589(m, j):                       # un vaisseau de type 11 vise-t-il j ?
+    for s in range(10):
+        if m.o(TYPE, s) == 11 and m.b(CIBLE + s) == j:
+            return 1
+    return 0
+
+
+def F_451dd(m, j):                       # cible absente, pas un chasseur, ou en manoeuvre 9
+    if j == -1 or m.o(TYPE, j) < 12 or m.o(MANOEUVRE, j) == 9:
+        return 1
+    return 0
+
+
+def F_45f97(m, k):
+    if k == -1 or m.b(0x6EA6 + 0x2A * k) in (3, 2):
+        return 1
+    return 0
+
+
+def F_2f637(m, i, v):
+    n = m.b(0xC472 + 0x33 * i)
+    for s in range(max(n, 0)):
+        if m.w(0xC473 + 0x33 * i + 5 * s) == v:
+            return s
+    return -1
+
+
+def F_46513(m, i):
+    return F_2f637(m, i, 0x21)
+
+
+def _ennemi_vivant(m, s, i):
+    return m.o(TYPE, s) >= 12 and m.o(ETAT, s) != 9 and m.o(EQUIPE, s) != m.o(EQUIPE, i)
+
+
+def F_45afa(m, i, dmax):                 # un ennemi a moins de dmax ?
+    m.sw(0xCA4A, -1)
+    for s in range(10):
+        if _ennemi_vivant(m, s, i):
+            d = F_27e1d(m, i, s)
+            m.sw(DIST, d)
+            if d < dmax:
+                m.sw(0xCA4A, s)
+                return 1
+    return 0
+
+
+def F_45cb9(m, j, dmax):                 # un ennemi de j le vise a moins de dmax (non signe) ?
+    for s in range(10):
+        if _ennemi_vivant(m, s, j) and m.b(CIBLE + s) == j:
+            d = F_27e1d(m, s, j)
+            m.sw(DIST, d)
+            if (d & 0xFFFF) < (dmax & 0xFFFF):
+                m.sw(0xCA4A, s)
+                return 1
+    m.sw(0xCA4A, -1)
+    return 0
+
+
+def F_45a56(m, i, dmax):                 # ennemi le plus proche (distance non signee < dmax)
+    m.sw(DIST, 0)
+    m.sw(0xCA4A, -1)
+    for s in range(10):
+        if _ennemi_vivant(m, s, i):
+            d = F_27de1(m, s, pv(i))
+            if (d & 0xFFFF) < (dmax & 0xFFFF):
+                if m.w(0xCA4A) == -1 or d < m.w(DIST):
+                    m.sw(0xCA4A, s)
+                    m.sw(DIST, d)
+    c = m.w(0xCA4A)
+    if c != -1:
+        F_27ead(m, i, c)
+        m.sw(DIST, F_27e1d(m, i, c))
+    return m.w(0xCA4A)
+
+
+def F_4546b(m, a, b):                    # b est derriere a, le nez sur lui, a moins de 7 000
+    F_27ead(m, a, b)
+    return 1 if m.w(COS_I) < -60 and m.w(COS_J) > 85 and m.w(DIST) < 7000 else 0
+
+
+def F_45500(m, j):                       # un ennemi de j le prend en chasse ?
+    for s in range(10):
+        if _ennemi_vivant(m, s, j) and m.b(CIBLE + s) == j and F_4546b(m, j, s):
+            return s
+    return -1
+
+
+def F_46388(m, i):                       # la cible reste-t-elle valable ?
+    c = m.b(CIBLE + i)
+    if F_451dd(m, c) == 0 and m.o(EQUIPE, c) != m.o(EQUIPE, i):
+        return 1
+    return 0
+
+
+def F_43e60(m, i):
+    """Nouvelle cible : equipe 1, une fois sur deux, le joueur s'il est a moins de 5 000 et que
+    personne ne le serre deja ; sinon l'ennemi le plus proche a moins de 16 000."""
+    if m.o(EQUIPE, i) == 1 and pourcent(m) < 50 and not F_45cb9(m, 0, 16000) \
+            and F_27e1d(m, i, 0) < 5000:
+        m.sb(CIBLE + i, 0)
+        return
+    m.sb(CIBLE + i, F_45a56(m, i, 16000))
+
+
+def F_42069(m, i):
+    s = F_45500(m, i)
+    if s != -1 and m.b(CIBLE + i) != s:
+        m.sb(CIBLE + i, s)
+    elif not F_46388(m, i):
+        F_43e60(m, i)
+    return m.b(CIBLE + i)
+
+
+def F_420b3(m, i):
+    """Choix de la cible (ordre 2) : celle du chef (DGROUP:D3E6 + 2 i, par 0x45353) si la sante
+    le permet, sinon 0x42069."""
+    p = F_45353(m, m.o(0xD3E6, i))
+    if p == -1:
+        m.sb(CIBLE + i, F_42069(m, i))
+        return m.b(CIBLE + i)
+    if m.o(TYPE, p) == 1 or F_45f97(m, m.o(0xD3E6, i)):
+        F_42069(m, i)
+        return m.b(CIBLE + i)
+    h = F_4646e(m, i)
+    seuil = m16(70 - 15 * maxi(mini(m.o(PILOTE, i), 4), 0))
+    if h > seuil:
+        m.sb(CIBLE + i, p)
+        if m.o(EQUIPE, p) == m.o(EQUIPE, i):
+            m.sb(CIBLE + i, -1)
+        return m.b(CIBLE + i)
+    if F_46388(m, i) and pourcent(m) > 3:
+        F_42069(m, i)
+        return m.b(CIBLE + i)
+    m.sb(CIBLE + i, p)
+    return m.b(CIBLE + i)
+
+
+# --- choix de la manoeuvre (11DF) ---------------------------------------------------------------
+def F_44541(m, i):                       # agressivite (octet BE4E + i) en 3 niveaux
+    a = m.b(AGRESSIVITE + i)
+    return 0 if a < 15 else (1 if a < 30 else 2)
+
+
+def F_44565(m, i):                       # manoeuvre au hasard dans la liste du pilote
+    p = m.w(0x3200 + 2 * m.o(PILOTE, i)) & 0xFFFF
+    n = 0
+    while m.d[(p + n) & 0xFFFF] != 0xFF:
+        n += 1
+    return m.b(p + hasard(m, n))
+
+
+def F_44740(m, tab, i):
+    """Ligne de table (3 octets : seuil, manoeuvre A, B) : on garde la manoeuvre en cours si
+    elle est A ou B (sinon 10 % de changer si A et B < 45 ; 5 % de toute facon) ; un changement
+    tire A si hasard(100) < seuil, sinon B."""
+    cur = m.o(MANOEUVRE, i)
+    change = cur == -1
+    p0, p1, p2 = m.b(tab), m.b(tab + 1), m.b(tab + 2)
+    if p1 != cur and p2 != cur:
+        if pourcent(m) < 10 and p1 < 45 and p2 < 45:
+            change = True
+    if not change and hasard(m, 100) < 5:
+        change = True
+    if change:
+        cur = p1 if hasard(m, 100) < p0 else p2
+    return cur
+
+
+def F_447f2(m, i, sit):
+    tab = m16(0x3627 + m.o(PILOTE, i) * 0x51 + sit * 9 + F_44541(m, i) * 3)
+    r = F_44740(m, tab, i)
+    if r == 0x2D:
+        return 0x1D
+    if r == 0x2E:
+        return F_44565(m, i)
+    return r
+
+
+def F_44596(m, i, sit):
+    """Manoeuvre d'un pilote sans table (pilote -1, equipe != 1) selon la situation."""
+    neuf = 1 if hasard(m, 100) < 3 or m.o(MANOEUVRE, i) == -1 else 0
+    if F_44541(m, i) == 2:
+        return 0x15
+    if m.w(SITUATION + 2 * i) == sit or hasard(m, 100) < 20:
+        if sit in (0, 3, 4, 7) and not neuf:
+            return m.o(MANOEUVRE, i)
+    niv = m.o(PILOTE, i)
+    if sit == 0:
+        if m.o(TYPE, m.b(CIBLE + i)) == 13:
+            return 0x1D
+        if pourcent(m) < m16(niv * 5 + 60):
+            return 0x28
+        return F_44565(m, i)
+    if sit == 1:
+        return 0xE
+    if sit == 2:
+        return 0x27
+    if sit == 3:
+        if F_46513(m, i) != -1 and pourcent(m) < 10:
+            return 0x16
+        return F_44565(m, i)
+    if sit == 4:
+        if hasard(m, 100) < m16(niv * 20 + 30):
+            return 0x1D
+        return F_44565(m, i)
+    if sit == 5:
+        return 0x1A
+    if sit == 6:
+        return 0xF if niv >= 2 else 0xD
+    if sit == 7:
+        return F_44565(m, i)
+    if sit == 8:
+        return 0x2A
+    return 0xE
+
+
+def F_44859(m, i, sit):
+    cur = m.o(MANOEUVRE, i)
+    k = m.b(0xD1A2 + i)
+    if k == -1:
+        if m.o(EQUIPE, i) == 1:
+            r = F_447f2(m, i, sit)
+        else:
+            r = F_44596(m, i, sit)
+    else:
+        tab = m16(0x320A + k * 0x51 + sit * 9 + F_44541(m, i) * 3)
+        r = F_44740(m, tab, i)
+    if cur != r:
+        F_45841(m, i, r)
+
+
+def _octet(v):
+    return ((v + 0x80) & 0xFF) - 0x80
+
+
+def F_448ed(m, i, sit):
+    """Agressivite (octet BE4E + i) selon la situation et la sante."""
+    niv = m.o(PILOTE, i)
+    base = m.b(0x37BC + niv)
+    a = m.b(AGRESSIVITE + i)
+    if sit in (-1, 2):
+        a = _octet(a - m.b(0x37CE + niv))
+    elif sit in (3, 4, 7):
+        a = _octet(a + base)
+    elif sit == 5:
+        a = _octet(a - base)
+    elif sit == 6:
+        a = _octet(a + _octet(base * 2))
+    elif sit == 8:
+        a = _octet(div16(a, 2))
+    m.sb(AGRESSIVITE + i, a)
+    h = F_4646e(m, i)
+    a = m.b(AGRESSIVITE + i)
+    if h < 40:
+        a = _octet(a + _octet(base * 2))
+    elif h < 75:
+        a = _octet(mini(m16(a + base), 28))
+    else:
+        a = _octet(mini(a, 7))
+    m.sb(AGRESSIVITE + i, a)
+    if sit == 6 and m.b(AGRESSIVITE + i) >= 30:
+        m.sb(AGRESSIVITE + i, 29)
+    if m.b(AGRESSIVITE + i) < 0:
+        m.sb(AGRESSIVITE + i, 0)
+
+
+def F_444c9(m, i):
+    if i < 12:
+        return
+    if m.b(0x37BC + m.o(PILOTE, i)) == 0:
+        h = 100
+    else:
+        h = F_4646e(m, i)
+    if h < 30:
+        v = 30
+    elif h < 75:
+        v = F_46435(m, 30, 74, h, 29, 15)
+    else:
+        v = F_46435(m, 75, 100, h, 14, 0)
+    m.sb(AGRESSIVITE + i, v)
+
+
+def F_449d4(m, i):
+    """Situation tactique vis-a-vis de la cible (DGROUP:31C4 + 2 i), puis agressivite et
+    manoeuvre : -1 plus de cible, 1 cible lente, 2 loin (> 8 000), 3 elle me colle (cos < -60,
+    son nez sur moi, < 7 000), 4 face a face, 5 je la colle, 6 vise par un type 11, 7 compteur
+    C942, 8 cible en etat 9, 0 sinon."""
+    c = m.b(CIBLE + i)
+    agr0 = m.b(AGRESSIVITE + i)
+    sit, sans = -1, 0
+    if F_45589(m, i):
+        sit = 6
+    elif F_451dd(m, c):
+        sans = 1
+    elif m.o(ETAT, c) == 9:
+        sit = 8
+    else:
+        sit = 0
+        F_27ead(m, i, c)
+        if m.w(DIST) > 8000:
+            sit = 2
+        elif m.b(0xC942 + i) > 0:
+            sit = 7
+        elif m.w(COS_I) > 55 and m.w(COS_J) < -55:
+            sit = 5
+        elif m.w(COS_I) > 75 and m.w(COS_J) > 75:
+            sit = 4
+        elif m.w(COS_I) < -60 and m.w(COS_J) > 85 and m.w(DIST) < 7000:
+            sit = 3
+        elif m.l(CONSIGNE + 4 * c) < 0x14:
+            sit = 1
+    F_448ed(m, i, sit)
+    if sit != -1:
+        F_44859(m, i, sit)
+    if sit == -1 and sans:
+        if not F_45afa(m, i, 16000):
+            F_457a6(m, i, -1)
+        else:
+            F_43e60(m, i)
+        F_444c9(m, i)
+    if i == m.w(0x662C) and m.o(TYPE, 0) == 12 and m.b(0xD236 + m.w(0x662C)) == -1:
+        # (l'ailier designe : message radio quand il devient agressif, ou rarement quand le
+        # joueur faiblit)
+        if agr0 < 15 and m.b(AGRESSIVITE + i) >= 15:
+            raise NonModelise("message radio (0x24410)")
+        h0 = F_4646e(m, 0)
+        if c_rand(m) * 1000 // 0x8000 < 4 and h0 < 35:
+            raise NonModelise("message radio (0x24410)")
+    m.sw(SITUATION + 2 * i, sit)

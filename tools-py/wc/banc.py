@@ -4,11 +4,13 @@
 # la logique (docs/analyse.md, "Banc de l'original"). Deterministe : horloge a 60 Hz injectee
 # toutes les INSTR_TICK instructions (comme le DOSBox de GOG a 4000 cycles), entrees scriptees.
 #
-# Disque C: = copie neuve de orig/gog dans emu/banc/c a chaque lancement (le jeu y ecrit).
+# Disque C: = copie neuve de orig/gog dans emu/banc/cPID a chaque lancement (le jeu y ecrit).
 # Usage : banc.py [TICKS] [-s script] [-i dossier_images] [-p etats.npz]
 #   TICKS : ticks de 60 Hz apres le script ; -s : entrees (Banc.jouer ; tools-py/wc/scripts/) ;
 #   -i : une capture PNG toutes les 60 ticks ; -p : DGROUP a l'entree de chaque pas du vol
 #   (lecture : etat.py). Exemple : banc.py -s tools-py/wc/scripts/simulateur.txt -p etats.npz
+import atexit
+import os
 import struct
 import sys
 import shutil
@@ -61,9 +63,11 @@ class Banc:
         # disque C: : copie neuve de orig/gog a chaque banc (le jeu y ecrit scores et sauvegardes :
         # un passage ne depend jamais du precedent), sauf disque donne
         if disque is None:
-            self.disque = RACINE / "emu/banc/c"
+            # (un dossier par processus : plusieurs bancs peuvent tourner ensemble)
+            self.disque = RACINE / f"emu/banc/c{os.getpid()}"
             shutil.rmtree(self.disque, ignore_errors=True)
             self.disque.mkdir(parents=True)
+            atexit.register(shutil.rmtree, self.disque, True)
             src = RACINE / "orig/gog"
             shutil.copytree(src / "GAMEDAT", self.disque / "GAMEDAT")
             for f in list(src.glob("*.EXE")) + list(src.glob("*.CFG")):
