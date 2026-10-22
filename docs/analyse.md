@@ -649,6 +649,37 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
     `0x43e60`, `0x45a56`, `0x45cb9`, `0x45500`, `0x4546b`, `0x46388`, `0x45afa`, `0x457a6`,
     `0x457fa`, `0x44596`, `0x444c9`, `0x2f637`.
 
+### Collisions et degats (2026-10-22, en cours)
+Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`, 0 ecart).
+- **Detection** (modelisee, 0 ecart) : `0x2b89d(i)` (boucle des objets, types >= 8) appelle
+  `0x28434(i)` : premier objet s (0-60, type >= 8, s != i) tel que `0x8ee0(C6B2, r)` : vecteur
+  i -> s (rangé en `C6B2`) plus court que r = somme des rayons (moitie entre deux types 12) ;
+  `0x8ee0` : tests rapides sur |x| et |y| (l'original teste deux fois y, jamais z), puis longueur
+  approchee (`0x8e41`) <= r x 256 ; r x 256 range en `4170`.
+- **Reaction** (`0x2b89d`, aiguillage sur le type de i, table `cs:28C4`) : 8 tir -> `0x2b926`
+  (cote touche pour les voyants du joueur `A868`-`A886` ; poussee et couple `0x28802` ; degats
+  `0x2d349` ; le tir devient un impact, classe 0x33, taille x 2) ; 9 -> `0x2bbb6` ; 10 missile ->
+  `0x2bade` (`0x48610` : test sur l'image du pilote graphique, hors de WC.EXE ; explosion
+  `0x2e7c5`) ; 11 -> `0x2bb31` ; 12, 13 collision de vaisseaux -> `0x2bbef` (rebond des vitesses,
+  couples `0x28ae9`, degats des deux cotes).
+- **Poussee et couple** (`0x28802`, `0x28ae9`) : force et point d'impact dans le repere de la
+  cible ; vitesses de rotation (`BF42`, `BD9A`, `D1AC`) += produits vectoriels / inertie
+  (rayon / `C9BA`), bornees a +-30 (`0x28cc1`) ; vitesse += terme (0x16a - racine) x force /
+  (masse `C0BA` x 0x16a) ; type 12 : `0x2cfd7` (etat 8, ebranle, selon `0x46036`).
+- **Degats** (`0x2d349(source, cible, degats, direction)`) : type 11 : compteur `C17A` jusqu'a
+  la classe +0x10 ; vaisseaux : bouclier avant / arriere (`C430 + 4 i`, selon la direction sur
+  l'axe avant), puis blindage de 4 cotes (`C85E + 8 i`), le reste aux systemes (`0x2d78b` ;
+  joueur : `0x2db23`, systemes du cockpit dans l'overlay 10C8 : `0x2238c`, `0x2232d`,
+  `0x247fe`) ; destruction `0x2e7c5` (ejection d'un pilote nomme, mort du joueur : `9E2C`, `AE`
+  = 4 ; sinon credit `0x2e647` / `0x2e30a` et explosion `0x2e449`) ; debris `0x2df6d`, mort
+  d'un vaisseau `0x2e03b` (7 debris animes, 8 eclats). Une branche (1 % des coups du joueur)
+  lit une variable locale non initialisee (`bp-0xa` de `0x2d349`).
+- **Duree de vie** (`0x2acf9`, chaque pas, tous les objets ; minuteur `BB8E`, decompte par
+  `0x2acd2` jusqu'a -1) : tir (8) -> fin (`0x286e6`) ou explosion (classe 0x1B) ; missile (10),
+  leurre (11) -> octet `AE75` puis `0x2e7c5` ; decors (4, 6, 7) ; vaisseaux (12, 13) : agonie
+  (etat 9) puis `0x2e03b`.
+- Frequence (TrainSim, 500 pas) : Gratha 9 coups (8 sur le joueur), Salthi 4.
+
 ## Formats restant a etudier
 - Blocs non graphiques (`SHIPTYPE` bloc 2, `PCSHIP` bloc 6, `COCKPIT` bloc 8, `MIDGAME` 1/2/5),
   `BRIEFING.00n` / `CAMP` / `MODULE` (scripts de campagne et de missions, texte), `FONTS.FNT`,
