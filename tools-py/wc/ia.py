@@ -2131,12 +2131,36 @@ def F_421ac(m, i, c):                    # nouvelle cible, situation, manoeuvre
     F_477e8(m, i)
 
 
+def F_42c7c(m, i):
+    """Chef perdu : ordre 5 (fuite) si son groupe (D3E6 + 2 i) a fui ou ete detruit, sinon
+    ordre 0."""
+    F_4573c(m, i, 5 if F_45f97(m, m.o(0xD3E6, i)) else 0)
+
+
+def F_41f68(m, i):
+    """Ordre 5, fuite : nez vers le haut du monde (le bas pour i impair), postcombustion une fois
+    sur deux ou s'il reste un ennemi a moins de 16 000, sinon vitesse maximale ; disparait
+    (0x286e6) au-dela de 16 000 du joueur."""
+    c = m.o(0xC960, i)
+    if not F_451dd(m, c) and m.o(0xAE4C, c) == 5:
+        raise NonModelise("escorte en fuite (0x44473)")
+    if m.o(EQUIPE, i) == 0:
+        raise NonModelise("navigation (0x41ea8)")
+    _viser_vec(m, i, 0, [0, -256 if i & 1 else 256, 0])
+    if F_44ee4(m, i) and (pourcent(m) < 50 or F_45afa(m, i, 16000)):
+        F_2f80d(m, i, 40)
+    else:
+        F_4596c(m, i)
+    if F_27e1d(m, i, 0) > 16000:
+        F_286e6(m, i)
+
+
 def F_42df7(m, i):
-    """Ordre 2 (combat) selon le mode tactique (CDE2 + 2 i) : -1 -> mode 1 ; 4 et 6 -> cible
-    (0x420b3) puis 0x421ac ; les autres : NonModelise."""
+    """Ordre 2 (combat) : chef perdu -> 0x42c7c ; puis selon le mode tactique (CDE2 + 2 i) : -1
+    -> mode 1 ; 4 et 6 -> cible (0x420b3) puis 0x421ac ; les autres : NonModelise."""
     di = F_45353(m, m.o(0xD3E6, i))
     if di == -1 and m.o(TYPE, -1) != 1:
-        raise NonModelise("0x42c7c")
+        F_42c7c(m, i)
     mode = m.o(0xCDE2, i)
     if mode == -1:
         F_457a6(m, i, 1)
@@ -2152,8 +2176,11 @@ def F_4310f(m, i):
     if F_43e01(m, i):
         return
     o = m.o(0xAE4C, i)
-    if o != 2:
+    if o == 2:
+        F_42df7(m, i)
+    elif o == 5:
+        F_41f68(m, i)
+    else:
         raise NonModelise("ordre %d" % o)
-    F_42df7(m, i)
     if m.b(0xC942 + i) > 0:
         m.sb(0xC942 + i, m.b(0xC942 + i) - 1)

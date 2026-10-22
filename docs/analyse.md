@@ -563,7 +563,16 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
   - **Ordre 2** (`0x42df7`) : mode tactique (`CDE2 + 2 i`) ; TrainSim : `0x420b3` (cible : celle
     du chef `D3E6 + 2 i` si la sante le permet, sinon `0x42069` : poursuivant, ou nouvelle cible
     `0x43e60`) puis `0x421ac` : cible (`C284 + i`), situation `0x449d4`, puis `0x477e8`. Mode -1 :
-    passe en mode 1 (`0x457a6`) ; autres modes, chef perdu (`0x42c7c`) : non modelises.
+    passe en mode 1 (`0x457a6`) ; autres modes : non modelises.
+  - **Chef perdu** (`0x42c7c`, quand `0x45353` ne trouve plus de vaisseau du groupe `D3E6 + 2 i`) :
+    nouvel ordre (`0x4573c`, qui remet la manoeuvre et le mode a -1) : 5 si le groupe a fui ou
+    ete detruit (`0x45f97`), sinon 0. **Ordre 5, fuite** (`0x41f68`) : nez vers le haut du monde
+    (le bas pour un numero impair), postcombustion (`0x2f80d`, 40) une fois sur deux ou si un
+    ennemi reste a moins de 16 000, sinon vitesse maximale ; au-dela de 16 000 du joueur, fin de
+    l'objet (`0x286e6`) et le combat du TrainSim s'arrete. Escorte d'un vaisseau en fuite
+    (`0x44473`) et navigation (equipe 0, `0x41ea8`) : non modelisees, jamais vues. Verifie : 0
+    ecart, fuite vue contre les quatre adversaires (Gratha graines 9 et 13, Salthi 13, Krant 4,
+    Dralthi 19 : 2 a 26 pas de fuite).
   - **Situation** (`0x449d4`, rangee en `31C4 + 2 i`) : -1 plus de cible, 1 cible lente, 2 loin
     (> 8 000), 3 elle me colle, 4 face a face, 5 je la colle, 6 vise par un type 11, 7 compteur
     `C942 + i`, 8 cible en etat 9, 0 sinon ; perception `0x27ead` (distance `[CE96]`, cosinus
@@ -616,10 +625,10 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
     le point a portee devant le tireur ; bruitage `0x84b2` (volume selon la distance a la camera,
     rien sous 10). Le pilote du son `0xb343` reste hors modele (il n'ecrit que dans son etat,
     `7700-79FF`) : `verif_ia.py` releve les poignees qu'il rend et les donne au modele (`m.sons`).
-  - Verification : 0 ecart sur les quatre adversaires, graines impaires 3 a 15 (500 pas chacune), 120
-    fonctions dont toute la chaine `0x4310f` -> tirs. Non modelises (comptes a part) :
-    la memoire d'un type 13 rendue a sa fin (`0x70c4`), l'ordre 5 et `0x42c7c` (chef perdu,
-    vus une fois), message radio de l'ailier (`0x24410`).
+  - Verification : 0 ecart sur les quatre adversaires, graines 1 a 26 selon les cas (500 pas
+    chacune), environ 190 fonctions dont toute la chaine `0x4310f` -> tirs. Non modelises
+    (comptes a part, jamais rencontres dans le TrainSim) : la memoire d'un type 13 rendue a sa
+    fin (`0x70c4`), message radio de l'ailier (`0x24410`), ordres autres que 2 et 5.
   - **Missiles** : lances seulement par la manoeuvre 22 (`0x46884` : au-dela de 1 500, premiere
     arme de type 0x21, `0x46513`) -> `0x2f228` -> `0x2f782` : objet libre (10-60) de la classe,
     axes du tireur, au point de depart de l'arme, vitesse nulle, delai `BB8E` / octet `AE75` = 20
