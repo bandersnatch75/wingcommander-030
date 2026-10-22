@@ -447,10 +447,8 @@ chargement), `tools-py/wc/appels_pas.py SCRIPT [PROFONDEUR]` (arbre des appels d
   37,6 -> 45,2 -> 48 (montee par l'IA), |vitesse| 30 -> 37,5 -> 41,9 -> 44,3 -> 47,3 -> 48 ; vitesse
   toujours le long de l'axe avant une fois atteinte. Tangage 12 (IA) : l'axe avant tourne de
   11,9 degres au pas suivant.
-- **Joueur** : rotation par les memes vitesses (tangage, lacet, roulis) ; la souris en donne la
-  valeur a travers un manche virtuel (le jeu replace la souris au centre a chaque lecture et cumule
-  les deplacements) : la loi souris -> vitesses de rotation reste a trouver (commandes,
-  `0x6347` / overlay 1150 `0x3153e`).
+- **Joueur** : rotation par les memes vitesses (tangage, lacet, roulis), donnees par les
+  commandes : voir "Commandes du joueur".
 - Objets du TrainSim (un instantane) : 0 joueur (type 12, classe 0, vitesse 20 le long de
   l'avant), 1 Salthi (12, 9), 2 (11, 28 puis 5, 48), 10-13 type 8 classe 24 (vitesse 190 vers le
   joueur : tirs du Salthi ?), 14-15 type 7 classe 55 (suivent le joueur), au-dela : type 2 / 4
@@ -487,6 +485,48 @@ fonction ; 2 664 rotations dont 798 non nulles ; 7 456 mouvements dont 904 avec 
 - Hors modele (35 appels sur 7 491) : vaisseaux en etat 1, 3, 5, 6 (ejection, explosion... : a
   etudier). Le roulis n'apparait pas dans ce combat (ni l'IA du Salthi ni la souris) : verifie
   seulement par les appels directs.
+
+### Commandes du joueur (2026-10-22) : `vol.py`, 0 ecart
+Trouvees avec le banc (ecritures des vitesses de rotation et de la consigne du joueur, chaine des
+appels par BP) ; verifiees par `test_vol.py` sur des pas reels ou le joueur manoeuvre (souris au
+hasard, bouton droit, touches du manche, Maj, vitesse, postcombustion) : 0 ecart (graines 2, 3, 4 :
+jusqu'a 1 000 pas de combat ; manche au clavier ~300 appels dont ~150 avec Maj, souris avec et sans
+bouton, consigne, postcombustion, rotations du joueur dont roulis).
+- **Ordre** : la boucle du vol appelle `0x6347` (commandes) avant la mise a jour `0x5515` :
+  `0x5aed` (file d'evenements : souris, clavier, joystick -> manche), `0x5a2e` (manche -> vitesses
+  de rotation), puis aiguillage sur la touche enfoncee (`DGROUP:6609`, code du PC ; `660A` : celle
+  du pas precedent ; Ctrl / Alt / Maj lus dans la table des touches du gestionnaire d'int 9,
+  segment `08EE` : `+0x122 + code`).
+- **Manche** : `DGROUP:C3AA` tangage, `C3AC` lacet, `C3AE` roulis, crans de -9 a 9.
+  - Clavier (`0x5725`) : fleches haut / bas (tangage), gauche / droite (lacet), `.` / Suppr
+    (roulis +), `,` / Inser (roulis -), pave 7 9 1 3 : diagonales (deux touches), pave 5 : manche
+    au centre. Par pas, tant que la touche est enfoncee : sens oppose -> 0 ; Maj -> +-9 ; sous 9 :
+    +1 ; a 9 : +1 si la touche precedente est relachee, sinon -1 (le manche oscille 8 / 9).
+  - Souris (branche de `0x5aed`) : curseur relatif au centre de la vue (rectangle
+    `DGROUP:A816..A81C`, x + 1) ; cran = rang du premier seuil depassant l'ecart (seuils x
+    `DGROUP:00D1` : 10, 37, 52, 57, 62 ; y `00DD` : 5, 18, 27, 35, 38), +-8 a 4 pixels des bords,
+    borne a +-8 ; sans bouton : lacet = cran x, tangage = cran y ; bouton (bit 4 de l'evenement) :
+    roulis = cran x, et la consigne varie de -cran y / 2.
+- **Vitesses de rotation** (`0x5a2e`) : maximums de la classe du joueur (`DGROUP:C242` ; table des
+  classes `+0x20` lacet, `+0x22` tangage, `+0x24` roulis ; classe 0 du TrainSim : 8, 9, 8 ; Salthi
+  14, 12, 22 = les "Maximum Yaw / Pitch / Roll" du manuel, en degres par pas) : tangage = max x
+  manche / 8, lacet et roulis = -(max x manche) / 8 (produit tronque a 16 bits, division vers 0).
+  Etat 8 : si `BB8E` = -1, sortie quand les trois maximums depassent les vitesses, sinon le manche
+  freine (soustraction).
+- **Consigne** : + / - (codes 0x0D / 0x0C ; avec Ctrl : autre reglage, `DGROUP:B2`) a chaque pas
+  tant que la touche est enfoncee : `0x2fe2e(+-1)` -> `0x2d09b(0, +-256)` : consigne + delta,
+  bornee par la vitesse maximale (`DGROUP:AE60 + 2 i` << 8 ; recalculee par `0x26b0d` : vitesse de
+  la classe x (4 - octet `C3A0 + i`) / 4, 5 sans carburant) puis par 0 ; commande en panne
+  (`0x222c0(0)` : tirage 0..15 < degats `D24C`^2) : delta - 2 et un son. Retour arriere :
+  consigne = 0.
+- **Postcombustion** : Tab (`0x2fe88`) s'il reste du carburant (`DGROUP:BE6C + 4 i`, mot long) :
+  `0x2f80d(0, 8)` : si |vitesse| < 5 x vitesse de la classe (`+0x14`, + un tiers pour les objets
+  0-9 dont l'octet D1A2 depasse 8) << 8, etat 1 (`0x4588f`) et minuteur `C68A` = 8 (Tab tenu :
+  prolonge de 2 quand il reste 2 pas ou moins). En etat 1, `0x2b1e0` vise avant x ((vitesse de la
+  classe x 2 + 40) << 8), acceleration doublee, -200 de carburant par pas ; minuteur a 0 : etat -1,
+  la consigne reprend. Etat 3 : vitesse visee nulle, -140 (non rencontre). `0x26b7d` (carburant)
+  teste une adresse constante au lieu de la valeur : la vitesse maximale n'y est jamais recalculee
+  (a reproduire).
 
 ## Formats restant a etudier
 - Blocs non graphiques (`SHIPTYPE` bloc 2, `PCSHIP` bloc 6, `COCKPIT` bloc 8, `MIDGAME` 1/2/5),

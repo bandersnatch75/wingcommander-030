@@ -166,6 +166,7 @@ def primitives(b, t, n, rnd):
 def lire_objet(d, i):
     m = lambda a, k=2: struct.unpack_from("<h", d, a + k * i)[0]
     return {"i": i, "type": m(0xBD1A), "etat": m(0xCA56), "c364": m(0xC364), "classe": m(0xBFF8),
+            "minuteur": m(0xC68A), "carburant": struct.unpack_from("<i", d, 0xBE6C + 4 * i)[0],
             "tangage": m(0xBF42), "lacet": m(0xBD9A), "roulis": m(0xD1AC),
             "d1a2": struct.unpack_from("<b", d, 0xD1A2 + i)[0], "drapeaux_c38c": m(0xC38C),
             "consigne": struct.unpack_from("<i", d, 0xB9F6 + 4 * i)[0],
@@ -174,71 +175,185 @@ def lire_objet(d, i):
             "avant": vec(d, 0xB4B6 + 12 * i)}
 
 
-def pas_reels(b, npas):
-    """Entrees / sorties de 0x2b155 et 0x2b1e0 sur les pas du combat, comparees au modele."""
-    stats = {"rotations": [0, 0, None], "mouvement": [0, 0, None], "hors modele": [0, 0, None],
-             "dont rotation non nulle": [0, 0, None], "dont tangage": [0, 0, None],
-             "dont lacet": [0, 0, None], "dont roulis": [0, 0, None],
-             "dont acceleration": [0, 0, None]}
-    ds = (b.base + banc.DGROUP) * 16
-    attente = {}                         # adresse de retour -> (nom, objet, etat avant)
-    hooks = {}
+def lire_commandes(b, d):
+    """Etat des commandes du joueur (DGROUP d)."""
+    m = lambda a: struct.unpack_from("<h", d, a)[0]
+    clavier = (b.base + 0x8EE) * 16          # table des touches du gestionnaire d'int 9
+    return {"classe": m(0xC242), "manche_tangage": m(0xC3AA), "manche_lacet": m(0xC3AC),
+            "manche_roulis": m(0xC3AE), "etat": m(0xCA56), "bb8e": m(0xBB8E),
+            "tangage": m(0xBF42), "lacet": m(0xBD9A), "roulis": m(0xD1AC), "c6": m(0xC6),
+            "touche": struct.unpack_from("<b", d, 0x6609)[0],
+            "precedente": struct.unpack_from("<b", d, 0x660A)[0],
+            "maj": b.mu.mem_read(clavier + 0x14C, 1)[0] | b.mu.mem_read(clavier + 0x158, 1)[0]}
 
-    def entree(nom):
+
+def pas_reels(b, npas, graine=7):
+    """Fonctions du vol et des commandes sur les pas du combat (le joueur manoeuvre a la souris
+    et au clavier) : etat a l'entree, resultat au retour, compare au modele."""
+    stats = {}
+    ds = (b.base + banc.DGROUP) * 16
+    attente = {}                         # adresse de retour -> (verification, entree)
+    hooks = {}
+    t = TABLES
+
+    def note(nom, ok, quoi):
+        s = stats.setdefault(nom, [0, 0, None])
+        s[0] += 1
+        if not ok:
+            s[1] += 1
+            s[2] = s[2] or (b.pas,) + quoi
+
+    def dg():
+        return bytes(b.mu.mem_read(ds, 0x10000))
+
+    def args(n):
+        sp = b.r('ss') * 16 + b.r('sp')
+        return struct.unpack(f"<HH{n}h", b.mu.mem_read(sp, 4 + 2 * n))
+
+    # --- verifications : (entree(d, a) -> e ; retour(e, d)) ---
+    def rot_entree(d, a):
+        return lire_objet(d, a[0])
+
+    def rot_retour(o, d):
+        apres = lire_objet(d, o["i"])
+        m = vol.rotations(t, o)
+        ok = all(m[k] == apres[k] for k in ("droite", "haut", "avant", "tangage", "lacet", "roulis"))
+        note("rotations", ok, (o["i"],))
+        for axe in ("tangage", "lacet", "roulis"):
+            if o[axe]:
+                note("rotations, dont " + axe, ok, (o["i"],))
+
+    def mvt_retour(o, d):
+        apres = lire_objet(d, o["i"])
+        if o["type"] >= 11 and o["etat"] in (5, 6):
+            stats.setdefault("mouvement hors modele (etats 5, 6)", [0, 0, None])[0] += 1
+            return
+        m = vol.mouvement(t, o)
+        ok = all(m[k] == apres[k] for k in ("vitesse", "position", "etat", "minuteur", "carburant"))
+        note("mouvement", ok, (o["i"], o, {k: apres[k] for k in ("vitesse", "etat", "minuteur")},
+                               {k: m[k] for k in ("vitesse", "etat", "minuteur")}))
+        if any(m["acc"]):
+            note("mouvement, dont acceleration", ok, ())
+        if o["etat"] == 1:
+            note("mouvement, dont postcombustion", ok, ())
+        if o["etat"] == 3:
+            note("mouvement, dont etat 3", ok, ())
+
+    def rj_entree(d, a):
+        return lire_commandes(b, d)
+
+    def rj_retour(e, d):
+        apres = lire_commandes(b, d)
+        m = vol.rotations_joueur(t, e)
+        ok = all(m[k] == apres[k] for k in ("tangage", "lacet", "roulis", "etat"))
+        note("rotations du joueur", ok, (e, {k: apres[k] for k in ("tangage", "lacet", "roulis")}))
+        if e["manche_tangage"] or e["manche_lacet"] or e["manche_roulis"]:
+            note("rotations du joueur, manche devie", ok, ())
+        if e["manche_roulis"]:
+            note("rotations du joueur, dont roulis", ok, ())
+
+    def mc_entree(d, a):
+        return lire_commandes(b, d)
+
+    def mc_retour(e, d):
+        apres = lire_commandes(b, d)
+        m = vol.manche_clavier(e)
+        cles = ("manche_tangage", "manche_lacet", "manche_roulis", "c6")
+        ok = all(m[k] == apres[k] for k in cles) and (m["rendu"] & 0xFFFF) == b.r('ax')
+        note("manche au clavier", ok, (e, {k: apres[k] for k in cles}, b.r('ax'), m))
+        if e["maj"]:
+            note("manche au clavier, dont Maj", ok, ())
+
+    def cons_entree(d, a):
+        i, lo, hi = a[0], a[1] & 0xFFFF, a[2] & 0xFFFF
+        delta = vol.s32(lo | (hi << 16))
+        return (i, delta, struct.unpack_from("<i", d, 0xB9F6 + 4 * i)[0],
+                struct.unpack_from("<h", d, 0xAE60 + 2 * i)[0])
+
+    def cons_retour(e, d):
+        i, delta, c, vmax = e
+        apres = struct.unpack_from("<i", d, 0xB9F6 + 4 * i)[0]
+        m = vol.changer_consigne(c, delta, vmax)
+        note("consigne", m == apres, (e, apres, m))
+        if delta:
+            note("consigne, dont + / -", m == apres, ())
+
+    def pc_entree(d, a):
+        o = lire_objet(d, a[0])
+        o["n"] = a[1]
+        return o
+
+    def pc_retour(o, d):
+        apres = lire_objet(d, o["i"])
+        m = vol.postcombustion(t, o, o["n"])
+        ok = m["etat"] == apres["etat"] and m["minuteur"] == apres["minuteur"]
+        note("postcombustion (Tab)", ok, (o["i"], o["etat"], o["minuteur"], apres["etat"],
+                                          apres["minuteur"], m["etat"], m["minuteur"]))
+
+    def entree(nom, lire, verifier, nargs, off):
+        attendu = EXE[off:off + 8]
         def f(mu, adresse, taille, _):
-            sp = b.r('ss') * 16 + b.r('sp')
-            ip, cs, i = struct.unpack("<HHH", mu.mem_read(sp, 6))
-            ret = cs * 16 + ip
-            d = bytes(mu.mem_read(ds, 0x10000))
-            attente[ret] = (nom, i, lire_objet(d, i))
+            if bytes(mu.mem_read(adresse, 8)) != attendu:
+                stats.setdefault("(overlay remplace : appel ignore)", [0, 0, None])[0] += 1
+                return
+            a = args(nargs)
+            ret = a[1] * 16 + a[0]
+            attente[ret] = (verifier, lire(dg(), a[2:]))
             if ret not in hooks:
                 hooks[ret] = mu.hook_add(UC_HOOK_CODE, retour, None, ret, ret)
         return f
 
     def retour(mu, adresse, taille, _):
-        if adresse not in attente:
-            return
-        nom, i, o = attente.pop(adresse)
-        d = bytes(mu.mem_read(ds, 0x10000))
-        apres = lire_objet(d, i)
-        t = TABLES
-        if nom == "rotations":
-            m = vol.rotations(t, o)
-            ok = all(m[k] == apres[k] for k in ("droite", "haut", "avant", "tangage", "lacet", "roulis"))
-            s = stats["rotations"]
-            if o["tangage"] or o["lacet"] or o["roulis"]:
-                stats["dont rotation non nulle"][0] += 1
-                stats["dont rotation non nulle"][1] += 0 if ok else 1
-                for axe in ("tangage", "lacet", "roulis"):
-                    if o[axe]:
-                        stats["dont " + axe][0] += 1
-                        stats["dont " + axe][1] += 0 if ok else 1
-        else:
-            if o["type"] >= 11 and (o["etat"] in (1, 3, 5, 6) or o["etat"] >= 5):
-                stats["hors modele"][0] += 1
-                return
-            m = vol.mouvement(t, o)
-            ok = m["vitesse"] == apres["vitesse"] and m["position"] == apres["position"]
-            s = stats["mouvement"]
-            if any(m["acc"]):
-                stats["dont acceleration"][0] += 1
-                stats["dont acceleration"][1] += 0 if ok else 1
-        s[0] += 1
-        if not ok:
-            s[1] += 1
-            s[2] = s[2] or (b.pas, i, o, {k: apres[k] for k in ("vitesse", "position", "avant")},
-                            {k: m[k] for k in ("vitesse", "position", "avant") if k in m})
+        if adresse in attente:
+            verifier, e = attente.pop(adresse)
+            verifier(e, dg())
+
+    def souris(bouton):
+        """Branche souris de 0x5aed : crans calcules (bp-6, di) depuis le curseur (bp-0x12,
+        bp-0x10) ; controle en 0x5d95 (sans bouton) / 0x5d2a (bouton : roulis)."""
+        def f(mu, adresse, taille, _):
+            bp, ss = b.r('bp'), b.r('ss')
+            w = lambda k: struct.unpack("<h", mu.mem_read(ss * 16 + ((bp + k) & 0xFFFF), 2))[0]
+            d = dg()
+            rect = struct.unpack_from("<4h", d, 0xA816)
+            m = vol.manche_souris(t, w(-0x12), w(-0x10), rect)
+            got = (w(-6), struct.unpack("<h", struct.pack("<H", b.r('di')))[0])
+            note("manche a la souris" + (" (bouton)" if bouton else ""), got == m,
+                 (w(-0x12), w(-0x10), rect, got, m))
+        return f
 
     o112 = charge(b, OVL_112A)
-    for nom, off in (("rotations", 0x2B155), ("mouvement", 0x2B1E0)):
-        a = o112 + off - OVL_112A
-        b.mu.hook_add(UC_HOOK_CODE, entree(nom), None, a, a)
+    o1135 = charge(b, 0x2C8B0)
+    res = lambda off: b.base * 16 + off - 0x1200
+    for a, args_ in (
+            (o112 + 0x2B155 - OVL_112A, ("rotations", rot_entree, rot_retour, 1, 0x2B155)),
+            (o112 + 0x2B1E0 - OVL_112A, ("mouvement", rot_entree, mvt_retour, 1, 0x2B1E0)),
+            (res(0x5A2E), ("rotations du joueur", rj_entree, rj_retour, 0, 0x5A2E)),
+            (res(0x5725), ("manche au clavier", mc_entree, mc_retour, 0, 0x5725)),
+            (o1135 + 0x2D09B - 0x2C8B0, ("consigne", cons_entree, cons_retour, 3, 0x2D09B)),
+            (o1135 + 0x2F80D - 0x2C8B0, ("postcombustion", pc_entree, pc_retour, 2, 0x2F80D))):
+        b.mu.hook_add(UC_HOOK_CODE, entree(*args_), None, a, a)
+    for off, bouton in ((0x5D95, False), (0x5D2A, True)):
+        b.mu.hook_add(UC_HOOK_CODE, souris(bouton), None, res(off), res(off))
+
+    # le joueur manoeuvre : souris au hasard (bouton droit : roulis), touches du manche, de la
+    # vitesse et de la postcombustion
     p0 = b.pas
-    rnd = random.Random(7)              # le joueur manoeuvre : souris deplacee au hasard
-    while b.pas < p0 + npas:
+    rnd = random.Random(graine)
+    touches = ["haut", "bas", "gauche", "droite", ".", ",", "inser", "suppr", "pave5", "pave7",
+               "pave3", "+", "-", "retour", "tab"]
+    t0 = b.ticks
+    while b.pas < p0 + npas and b.ticks < t0 + 8 * npas and b.fini is None:   # (combat fini)
         if b.ticks % 20 == 0:
-            b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
+            b.souris[0], b.souris[1] = rnd.randint(40, 280), rnd.randint(20, 180)
+            b.souris[2] = 2 if rnd.random() < 0.35 else 0
+        if b.ticks % 37 == 0:
+            if rnd.random() < 0.25:
+                b.appuyer("maj", 30)
+            b.appuyer(rnd.choice(touches), rnd.randint(4, 40))
         b.tick()
+    b.ecran()[0].save(banc.RACINE / "shots/test_vol_fin.png")
+    stats["(pas du combat verifies)"] = [b.pas - p0, 0, None]
     return stats
 
 
@@ -251,8 +366,8 @@ def main():
     t = TABLES
     for nom, (k, faux, ex) in primitives(b, t, n, rnd).items():
         print(f"{nom:24s} {k:6d} cas, {faux} ecart(s)" + (f"  ex. {ex}" if ex else ""))
-    for nom, (k, faux, ex) in pas_reels(b, npas).items():
-        print(f"{nom:24s} {k:6d} appels, {faux} ecart(s)" + (f"\n  ex. {ex}" if ex else ""))
+    for nom, (k, faux, ex) in sorted(pas_reels(b, npas, rnd.randint(0, 1 << 30)).items()):
+        print(f"{nom:36s} {k:6d} appels, {faux} ecart(s)" + (f"\n  ex. {ex}" if ex else ""))
 
 
 if __name__ == "__main__":

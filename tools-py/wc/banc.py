@@ -35,7 +35,8 @@ R16 = {'ax': UC_X86_REG_AX, 'bx': UC_X86_REG_BX, 'cx': UC_X86_REG_CX, 'dx': UC_X
 TOUCHES = {'esc': 0x01, 'entree': 0x1C, 'espace': 0x39, 'haut': 0x48, 'bas': 0x50,
            'gauche': 0x4B, 'droite': 0x4D, 'tab': 0x0F, 'retour': 0x0E, 'ctrl': 0x1D, 'alt': 0x38,
            'maj': 0x2A, 'f1': 0x3B, 'f2': 0x3C, 'f3': 0x3D, 'f4': 0x3E, 'f5': 0x3F, '+': 0x0D,
-           '-': 0x0C}
+           '-': 0x0C, '.': 0x34, ',': 0x33, 'inser': 0x52, 'suppr': 0x53, 'pave5': 0x4C,
+           'pave7': 0x47, 'pave9': 0x49, 'pave1': 0x4F, 'pave3': 0x51}
 for _i, _c in enumerate("1234567890"):
     TOUCHES[_c] = 0x02 + _i
 for _ligne, _debut in (("qwertyuiop", 0x10), ("asdfghjkl", 0x1E), ("zxcvbnm", 0x2C)):
