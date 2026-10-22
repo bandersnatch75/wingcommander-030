@@ -681,11 +681,31 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   vaisseaux : joueur -> secousse (`0x5537`, `9EFC` = 0x30) ; bouclier avant (direction sur
   l'axe avant > 0) ou arriere (`C430 + 4 i`) : absorbe, bruitage 0xA ; perce, bruitage 9 puis
   blindage (`C85E + 8 i` : avant, arriere, gauche si direction sur l'axe droite < -0xB5, droite
-  si > 0xB5) ; au-dela (non modelise) : debris `0x2df6d` une fois sur deux, systemes
-  `0x2d78b` (joueur : `0x2db23`, systemes du cockpit dans l'overlay 10C8 : `0x2238c`, `0x2232d`,
-  `0x247fe`), destruction `0x2e7c5` 1 fois sur 100 ; une branche (coups du joueur) lit une
-  variable locale non initialisee (`bp-0xa`). Verifie : quatre adversaires, graines 3 et 5, 49
-  coups (bouclier et blindage), 0 ecart.
+  si > 0xB5) ; au-dela : debris (`0x2df6d`, 1 fois sur 2 si visible), puis 99 fois sur 100 les
+  systemes (`0x2d78b`), 1 fois sur 100 la destruction directe (tir : `bp-0xa` lu non initialise,
+  sans effet). Verifie : quatre adversaires, 0 ecart.
+- **Systemes d'un ennemi** (`0x2d78b`, modelise, 0 ecart) : coups = degats / 6 (pilote nomme :
+  min(3 ou 4 au hasard `0xae23`, degats / 40)), ajoutes a `C17A` ; pour chacun, hasard(9) (le
+  dernier coup d'un pilote nomme : 4) : 0 pilote blesse (`0x2d5f5` : octet `C8B8` - 1 ;
+  ebranle 30 a 50 pas si la tenue cede), 1 moteur (arriere : `0x26ba5`, octet `C3A0`, vitesse
+  maximale `AE60` recalculee `0x26b0d`), 2 destruction (arriere), 3 boucliers a 0 (`C988`,
+  `C430`), 4 structure (octet `D22C` + 1 ; au-dela de la classe +0x10 : destruction), 5 arme
+  perdue (avant, `0x2c9c0`), 6 octet `BD0E` + 1 (avant, jusqu'a 5), 7 energie (arriere : mot
+  long `BE6C` - classe +0xC / 4 ; destruction une fois sur deux ou si negative), 8 octet `BFD6`
+  = -1 (avant) ; un cas qui ne convient pas au cote touche est retire au sort. Type 13 : non
+  modelise.
+- **Systemes du joueur** (`0x2db23`, modelise, 0 ecart) : zone selon le projectile (tir 0 / 2,
+  type 9 ou vaisseau 4, autre 1 / 3 ; coups = degats / 16, 128 ou 32), table de 9 systemes
+  par zone (`DGROUP:CB8`, 0x14 octets) ; pannes du cockpit `0x2238c(systeme, +n, max)` : niveau
+  octet `D24C + systeme` ; panne visible si hasard(0..15) < niveau^2 (`0x222c0`) ; voyants,
+  message selon le mode de l'ecran (`0x22029`). Systemes : pilote, moteur, destruction (1 fois
+  sur 4) ou panne 1 jusqu'a 4, boucliers (`0x2daa3` : maximum diminue de la classe +0x5B / 4),
+  structure, arme perdue (selection d'une autre au cockpit), `BD0E`, energie, `BFD6`.
+  **Affichage hors modele** (comme le pilote du son) : texte (`0x2232d`), voyants (`0x222fa`),
+  voix (`0x247fe`), selection d'arme (`0x24f77`, `0x24fad`, `0x221a9` ; overlay 10F0, releve au
+  site d'appel) : `verif_ia.py` releve leurs ecritures en memoire (un appel fait par un autre est
+  dans le releve de celui-ci) et le modele les rejoue (`m.affichage`). Option **`-t`** : le
+  joueur vise l'adversaire et tire (couvre les degats aux ennemis).
 - **Duree de vie** (modelisee, 0 ecart ; `0x2acf9`, chaque pas, objets 0-60 ; minuteur `BB8E`
   decompte par `0x2acd2` jusqu'a -1) : tir (8) a 0 -> fin (`0x286e6`), ou explosion pour la
   classe 0x1B ; missile (10) : octet `AE75` decompte, a 0 -> `0x2e7c5` ; leurre (11) : etat

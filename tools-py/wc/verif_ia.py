@@ -3,9 +3,10 @@
 # du TrainSim (banc.py) : a l'entree de chaque fonction, DGROUP et les arguments ; au retour,
 # DGROUP et la valeur rendue ; le modele rejoue l'appel sur la copie : DGROUP entier (hors pile)
 # et valeur rendue identiques attendus.
-# Usage : verif_ia.py [-m MANOEUVRE] [salthi|dralthi|krant|gratha] [PAS [GRAINE]] [FONCTION...]
+# Usage : verif_ia.py [-t] [-m MANOEUVRE] [salthi|dralthi|krant|gratha] [PAS [GRAINE]] [FONCTION...]
 # (offsets en hexa ; defaut : toutes). -m : a chaque entree dans 0x477e8, manoeuvre forcee (etape
-# 0) si le vaisseau en a une autre : pour verifier celles que le TrainSim ne choisit pas.
+# 0) si le vaisseau en a une autre : pour verifier celles que le TrainSim ne choisit pas ; -t : le
+# joueur vise l'adversaire (souris sur sa position a l'ecran) et tire (bouton tenu).
 import random
 import struct
 import sys
@@ -88,9 +89,19 @@ FONCTIONS = {
     0x2E7C5: (ia.F_2e7c5, 2, 16), 0x2E03B: (ia.F_2e03b, 1, 0),
     # tir qui touche
     0x2B89D: (ia.F_2b89d, 1, 0), 0x28802: (ia.F_28802, 3, 0), 0x2CFD7: (ia.F_2cfd7, 1, 0),
-    0x46036: (ia.F_46036, 2, 16), 0x45FCD: (ia.F_45fcd, 1, 16), 0x2D349: (ia.F_2d349, 4, 16),
+    0x46036: (ia.F_46036, 2, 16), 0x45FCD: (ia.F_45fcd, 1, 16), 0x2D349: (ia.F_2d349, 4, 0),
     0x5537: (ia.F_5537, 0, 0),
+    # degats aux systemes, cockpit
+    0x2D78B: (ia.F_2d78b, 4, 0), 0x2DB23: (ia.F_2db23, 3, 0), 0x2238C: (ia.F_2238c, 3, 16),
+    0x222C0: (ia.F_222c0, 1, 16), 0x22029: (ia.F_22029, 1, 16), 0x2DAA3: (ia.F_2daa3, 1, 0),
+    0x26BA5: (ia.F_26ba5, 3, 0), 0x26B7D: (ia.F_26b7d, 2, 0), 0x26B0D: (ia.F_26b0d, 1, 0),
+    0x2DF6D: (ia.F_2df6d, 2, 0), 0x2D2B8: (ia.F_2d2b8, 2, 0), 0x2C972: (ia.F_2c972, 2, 16),
 }
+# hors modele, ecritures relevees puis rejouees : texte, voyants, voix, selection d'arme du cockpit
+AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9)
+# idem, relevees au site d'appel (overlay 10F0 charge a l'appel puis libere) : site -> (fonction,
+# instruction suivante)
+SITES = {0x2CA96: (0x24F77, 0x2CA9B), 0x2CAA6: (0x24FAD, 0x2CAAB)}
 PILOTE_SON = 0xB343                      # hors modele : ses poignees sont relevees et rejouees
 # ecrits par les interruptions pendant l'appel : pilote de musique, compteurs a 60 Hz
 HORS = ((0x7700, 0x7A04), (0x84B0, 0x84D0), (0xD400, 0xD500))   # (+ etat des sons)
@@ -113,10 +124,14 @@ def adresse(b, off):
 
 def main():
     a = sys.argv[1:]
-    force = None
-    if a[:1] == ["-m"]:
-        force = int(a[1])
-        a = a[2:]
+    force, tir = None, False
+    while a[:1] in (["-m"], ["-t"]):
+        if a[0] == "-t":                 # le joueur vise l'objet 1 et tire
+            tir = True
+            a = a[1:]
+        else:
+            force = int(a[1])
+            a = a[2:]
     ennemi = "salthi"
     if a and a[0] in ENNEMIS:
         ennemi = a.pop(0)
@@ -134,6 +149,34 @@ def main():
     hooks = {}
     sons, attente_son = [], set()
     forces = [0]                         # nombre de forcages (-m) faits
+    affs, attente_aff, avant_site = [], {}, {}
+
+    def aff_entree(off):
+        attendu = EXE[off:off + 8]
+        if 0x9A in attendu[:5]:
+            attendu = attendu[:attendu.index(0x9A) + 3]
+
+        def f(mu, adr, taille, _):
+            if bytes(mu.mem_read(adr, len(attendu))) != attendu:
+                return
+            if attente_aff or avant_site:   # (appele par une autre : deja dans son releve)
+                return
+            sp = b.r('sp')
+            ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
+            ret = cs * 16 + ip
+            attente_aff[(ret, (sp + 4) & 0xFFFF)] = (off, bytes(mu.mem_read(ds, 0x10000)), sp)
+            if ("aff", ret) not in hooks:
+                hooks["aff", ret] = mu.hook_add(UC_HOOK_CODE, aff_retour, None, ret, ret)
+        return f
+
+    def aff_retour(mu, adr, taille, _):
+        cle = (adr, b.r('sp'))
+        if cle not in attente_aff:
+            return
+        off, avant, sp = attente_aff.pop(cle)
+        apres = bytes(mu.mem_read(ds, 0x10000))
+        lim = (sp - 0x1000) & 0xFFFF
+        affs.append((off, [(x, apres[x]) for x in range(lim) if avant[x] != apres[x]], b.r('ax')))
 
     def son_entree(mu, adr, taille, _):
         sp = b.r('sp')
@@ -179,7 +222,7 @@ def main():
                     k += 1
             ret = cs * 16 + ip
             attente.setdefault((ret, (sp + 4) & 0xFFFF), []).append(
-                (off, args, bytes(mu.mem_read(ds, 0x10000)), sp, len(sons), forces[0]))
+                (off, args, bytes(mu.mem_read(ds, 0x10000)), sp, len(sons), forces[0], len(affs)))
             if ret not in hooks:
                 hooks[ret] = mu.hook_add(UC_HOOK_CODE, retour, None, ret, ret)
         return f
@@ -188,7 +231,7 @@ def main():
         cle = (adr, b.r('sp'))
         if cle not in attente or not attente[cle]:
             return
-        off, args, avant, sp, n0, f0 = attente[cle].pop()
+        off, args, avant, sp, n0, f0, a0 = attente[cle].pop()
         if f0 != forces[0]:                  # forcage pendant l'appel (appelants de 0x477e8)
             stats.setdefault(("forcage pendant l'appel", hex(off)), [0, 0, None])[0] += 1
             return
@@ -196,6 +239,7 @@ def main():
         modele, nargs, rendu = FONCTIONS[off]
         m = ia.Mem(avant, test_vol.TABLES)
         m.sons = iter(sons[n0:])
+        m.affichages = iter(affs[a0:])
         try:
             r = modele(m, *args)
         except ia.NonModelise as e:
@@ -221,11 +265,54 @@ def main():
         b.mu.hook_add(UC_HOOK_CODE, entree(off), None, adr, adr)
     adr = adresse(b, PILOTE_SON)
     b.mu.hook_add(UC_HOOK_CODE, son_entree, None, adr, adr)
+    aff_adr = set()
+
+    def accrocher_affichage():           # (overlays charges en cours de partie : 10F0)
+        for off in AFFICHAGE:
+            try:
+                adr = adresse(b, off)
+            except AssertionError:
+                continue
+            if (off, adr) not in aff_adr:
+                aff_adr.add((off, adr))
+                b.mu.hook_add(UC_HOOK_CODE, aff_entree(off), None, adr, adr)
+    accrocher_affichage()
+
+    def site_avant(off, apres):
+        def f(mu, adr, taille, _):
+            avant_site[apres] = (off, bytes(mu.mem_read(ds, 0x10000)), b.r('sp'))
+        return f
+
+    def site_apres(mu, adr, taille, _):
+        for cle, (off, avant, sp) in list(avant_site.items()):
+            if adresse(b, cle) == adr:
+                del avant_site[cle]
+                apres = bytes(mu.mem_read(ds, 0x10000))
+                lim = (sp - 0x1000) & 0xFFFF
+                affs.append((off, [(x, apres[x]) for x in range(lim) if avant[x] != apres[x]],
+                             b.r('ax')))
+    for site, (off, apres) in SITES.items():
+        a1, a2 = adresse(b, site), adresse(b, apres)
+        b.mu.hook_add(UC_HOOK_CODE, site_avant(off, apres), None, a1, a1)
+        b.mu.hook_add(UC_HOOK_CODE, site_apres, None, a2, a2)
     rnd = random.Random(graine)
     p0, t0 = b.pas, b.ticks
     touches = ["haut", "bas", "gauche", "droite", "+", "-", "tab"]
     while b.pas < p0 + npas and b.ticks < t0 + 8 * npas and b.fini is None:
-        if b.ticks % 20 == 0:
+        if b.ticks % 50 == 0:
+            accrocher_affichage()
+        if tir:
+            d = b.dgroup()                # (ecran : relatif au centre de la vue, 3BE4 / 3BE6)
+            ex, ey, cx, cy = (struct.unpack_from("<h", d, a)[0]
+                              for a in (ia.ECRAN_X + 2, 0xAD44 + 2, 0x3BE4, 0x3BE6))
+            ex, ey = ex + cx, ey + cy
+            if ex != -0x7FFF + cx and 0 <= ex < 320 and 0 <= ey < 200:
+                b.souris[0], b.souris[1], b.souris[2] = ex, ey, 1
+            else:
+                b.souris[2] = 0
+                if b.ticks % 20 == 0:
+                    b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
+        elif b.ticks % 20 == 0:
             b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
         if b.ticks % 41 == 0:
             b.appuyer(rnd.choice(touches), rnd.randint(4, 30))

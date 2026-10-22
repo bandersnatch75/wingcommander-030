@@ -25,6 +25,17 @@ class Mem:
         self.d = bytearray(d)
         self.t = tables                  # vol.Tables (WC.EXE)
         self.sons = None                 # poignees rendues par le pilote du son (iterateur)
+        self.affichages = None           # ecritures des fonctions d'affichage (iterateur)
+
+    def affichage(self, off):
+        """Fonction d'affichage du cockpit (texte, voyants, voix : hors modele) : ses ecritures
+        en memoire, relevees sur l'original, sont rejouees ; rend sa valeur."""
+        e = next(self.affichages, None) if self.affichages is not None else None
+        if e is None or e[0] != off:
+            raise NonModelise("affichage 0x%x" % off)
+        for a, v in e[1]:
+            self.d[a] = v
+        return e[2]
 
     def son(self):
         """Poignee rendue par le pilote du son (0xb343, hors modele : il n'ecrit que dans son
@@ -1949,10 +1960,18 @@ def F_2c918(m, typ, tireur):             # projectile : place libre parmi 10-60
     return F_2c8b0(m, s, typ, tireur)
 
 
-def F_2c9c0(m, i, k):                    # retire l'arme k de la liste de i
-    if i == 0:
-        raise NonModelise("armes du joueur (0x2c9c0)")
+def F_2c972(m, b, cat):                  # une arme prete de la categorie cat ?
+    for k in range(max(m.b(b), 0)):
+        if m.w(_classe(m.w(b + 1 + 5 * k)) + 2) == cat and m.b(b + 5 + 5 * k) == 0:
+            return 1
+    return 0
+
+
+def F_2c9c0(m, i, k):
+    """Retire l'arme k de la liste de i ; joueur : si plus aucune arme de cette categorie n'est
+    prete, nouvelle selection au cockpit (0x24f77 canons, 0x24fad missiles : hors modele)."""
     b = _arme(i, 0)
+    cat = m.w(_classe(m.w(b + 1 + 5 * k)) + 2)
     n = m.b(b)
     if n - 1 > k:
         for d in range(k, n - 1):
@@ -1961,6 +1980,15 @@ def F_2c9c0(m, i, k):                    # retire l'arme k de la liste de i
             m.sb(b + 5 + 5 * d, m.b(b + 10 + 5 * d))
         m.sb(b + 5 * n + 5, 1)
     m.sb(b, n - 1)
+    if i == 0:
+        if not F_2c972(m, b, cat):
+            if cat == 8:
+                m.affichage(0x24F77)
+            else:
+                m.sw(0x6632, -1)
+                m.affichage(0x24FAD)
+        if F_22029(m, 0) == 1:
+            m.affichage(0x221A9)
 
 
 def F_84b2(m, son, s, prio):
@@ -2555,7 +2583,21 @@ def _degats(m, src, tgt, deg, d):
         m.sw(a, -deg)
         return 0
     m.sw(a, 0)
-    raise NonModelise("degats aux systemes (0x2d78b)")
+    if m.o(ECRAN_X, tgt) != -0x7FFF and m.o(TYPE, tgt) != 13 and hasard(m, 1) == 0:
+        F_2df6d(m, src, 1)
+    if hasard(m, 0x63) == 0:             # 1 fois sur 100
+        if src == 0 or src == m.w(0x662C) or m.o(TYPE, src) != 12:
+            if src != -1 and m.o(TYPE, src) >= 12:
+                raise NonModelise("variable non initialisee (0x2d349)")
+            return 0                     # (valeur non initialisee, sans effet ici)
+        if m.o(EQUIPE, src) == 1:
+            raise NonModelise("message radio (0x24410)")
+        r = F_2e7c5(m, src, tgt)
+    else:
+        r = F_2d78b(m, src, tgt, deg, k)
+    if r == 1:
+        F_2d2b8(m, src, tgt)
+    return r
 
 
 def F_2d349(m, src, tgt, deg, d):
@@ -2616,3 +2658,235 @@ def F_2b89d(m, i):
     m.svec(VIT + 12 * i, m.vec(VIT + 12 * j))
     if m.o(TYPE, j) == 9:
         raise NonModelise("tir sur un type 9 (0x2b816)")
+
+
+# --- degats aux systemes (1135), cockpit (10C8) --------------------------------------------------
+PANNES = 0xD24C                          # octets : niveau de panne des systemes du joueur
+
+
+def F_2df6d(m, src, n):                  # n debris autour de src (classes DGROUP:D54)
+    for _ in range(n):
+        k = F_286b8(m)
+        if k == -1:
+            return
+        F_2cacc(m, k, m.w(0xD54 + 2 * hasard(m, 2)), -1)
+        m.so(0xBB8E, k, 0x28)
+        m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(src)), _vecteur_hasard(m, 10))])
+        m.svec(VIT + 12 * k, _vecteur_hasard(m, 6))
+
+
+def F_2d2b8(m, src, tgt):                # messages radio d'une victoire (ailier)
+    if m.o(TYPE, src) < 12:
+        return
+    a = m.w(0x662C)
+    if a != -1 and m.b(0xC30E + src) == a and src != a and m.o(EQUIPE, tgt) == 1:
+        if hasard(m, 100) < 50 and m.o(ETAT, src) != 9:
+            raise NonModelise("message radio (0x24410)")
+        return
+    if m.o(EQUIPE, m.b(0xC30E + src)) == 1 and tgt == a:
+        raise NonModelise("message radio (0x24410)")
+
+
+def F_26b0d(m, i):                       # vitesse maximale selon l'energie et les degats moteur
+    v0 = m.o(0xAE60, i)
+    if m.l(0xBE6C + 4 * i) <= 0:
+        m.so(0xAE60, i, 5)
+    else:
+        m.so(0xAE60, i, m16(F_26ad0(m, i) * (4 - m.b(0xC3A0 + i))) >> 2)
+    if m.o(0xAE60, i) != v0:
+        F_2d09b(m, i, 0)
+
+
+def F_26b7d(m, i, v):                    # energie (mot long BE6C) - v
+    m.sl(0xBE6C + 4 * i, s32(m.l(0xBE6C + 4 * i) - v))
+
+
+def F_26ba5(m, i, a, b):                 # degats moteur (octet C3A0) + a, borne a [0, b]
+    m.sb(0xC3A0 + i, maxi(0, mini(m.b(0xC3A0 + i) + a, b)))
+    F_26b0d(m, i)
+
+
+def F_2d5f5(m, i):
+    """Pilote blesse (octet C8B8) : -1 ; a 0, joueur : fin du combat (AE = 4) ; sinon le pilote
+    peut etre ebranle (etat 8, 30 a 50 pas)."""
+    if m.b(0xC8B8 + i) > 0:
+        m.sb(0xC8B8 + i, m.b(0xC8B8 + i) - 1)
+        if m.b(0xC8B8 + i) == 0:
+            if i == 0:
+                if m.w(0xBA):
+                    m.sw(0xAE, 4)
+                return -1
+        elif not F_46036(m, i, 9) and i != 0:
+            m.so(0xBB8E, i, hasard(m, 20) + 30)
+            F_4588f(m, i, 8)
+    return m.b(0xC8B8 + i)
+
+
+def F_2d78b(m, src, tgt, deg, k):
+    """Degats aux systemes d'un vaisseau (k : cote du blindage perce). Coups = degats / 6 (pilote
+    nomme : / 40, 3 ou 4 au plus) ; chacun au hasard (sur 9) : pilote blesse, moteur, destruction
+    (arriere), boucliers vides, structure (D22C, au-dela de la classe +0x10 : destruction),
+    arme perdue, BD0E, energie, BFD6."""
+    if tgt == 0:
+        return F_2db23(m, src, deg, k)
+    lim = m.w(_classe(m.o(CLASSE, tgt)) + 0x10)
+    if m.o(TYPE, tgt) == 13:
+        raise NonModelise("degats d'un type 13 (0x2d78b)")
+    nomme = m.b(0xD1A2 + tgt) != -1
+    if nomme:
+        x = maxi(1, cdiv(deg, 40))
+        di = mini(F_ae23(m, 4, 3), x)
+    else:
+        di = maxi(1, cdiv(deg, 6))
+    m.so(0xC17A, tgt, m.o(0xC17A, tgt) + di)
+    while di > 0:
+        r = 4 if di == 1 and nomme else hasard(m, 9)
+        if r == 0:
+            F_2d5f5(m, tgt)
+            di -= 1
+        elif r == 1:
+            if k == 1:
+                di -= 1
+                F_26ba5(m, tgt, 1, 3)
+        elif r == 2:
+            if k == 1:
+                return F_2e7c5(m, src, tgt)
+        elif r == 3:
+            for a in (0xC988, 0xC98A, 0xC430, 0xC432):
+                m.sw(a + 4 * tgt, 0)
+        elif r == 4:
+            di -= 1
+            m.sb(0xD22C + tgt, m.b(0xD22C + tgt) + 1)
+            if m.b(0xD22C + tgt) > lim:
+                return F_2e7c5(m, src, tgt)
+        elif r == 5:
+            if k == 0 and m.b(_arme(tgt, 0)) > 0:
+                F_2c9c0(m, tgt, _octet(hasard(m, m.b(_arme(tgt, 0)) - 1)))
+                di -= 1
+        elif r == 6:
+            if k == 0 and m.b(0xBD0E + tgt) < 5:
+                di -= 1
+                m.sb(0xBD0E + tgt, m.b(0xBD0E + tgt) + 1)
+        elif r == 7:
+            if k == 1:
+                di -= 1
+                F_26b7d(m, tgt, m16(ldiv(m.l(_classe(m.o(CLASSE, tgt)) + 0xC), 4)))
+                if hasard(m, 1) or m.l(0xBE6C + 4 * tgt) < 0:
+                    return F_2e7c5(m, src, tgt)
+        elif r == 8:
+            if k == 0 and m.b(0xBFD6 + tgt) != -1:
+                di -= 1
+                m.sb(0xBFD6 + tgt, -1)
+    return 0
+
+
+def F_22029(m, i):                       # mode de l'ecran de i (BF32 + 8 i + 2 x octet D1A0)
+    return m.w(0xBF32 + 8 * i + 2 * m.b(0xD1A0 + i))
+
+
+def F_222c0(m, sys):                     # panne visible : hasard(0..15) < niveau^2
+    h = F_ae23(m, 0, 15) & 0xFFFF
+    n = m.b(PANNES + sys)
+    return 1 if h < (m16(n * n) & 0xFFFF) else 0
+
+
+def F_2238c(m, sys, plus, maxi_):
+    """Panne du systeme sys du joueur : niveau (octet D24C + sys) + plus, borne a maxi_ ;
+    affichage (voyants, message selon le mode de l'ecran : hors modele) ; rend le niveau."""
+    sys, plus, maxi_ = _octet(sys), _octet(plus), _octet(maxi_)   # (octets empiles en mots)
+    m.sb(PANNES + sys, mini(m.b(PANNES + sys) + plus, maxi_))
+    if F_222c0(m, sys) and sys == 3:
+        m.affichage(0x222FA)
+        m.affichage(0x222FA)
+    if F_22029(m, 0) == 2 or F_22029(m, 0) == 1:
+        m.affichage(0x2232D)
+    return m.b(PANNES + sys)
+
+
+def F_2daa3(m, i):                       # boucliers maximaux (C988 / C98A) diminues
+    rec = _classe(m.o(CLASSE, i))
+    m.sw(0xC988 + 4 * i, maxi(0, m16(m.w(0xC988 + 4 * i) - (m.w(rec + 0x5B) >> 2))))
+    m.sw(0xC98A + 4 * i, maxi(0, m16(m.w(0xC988 + 4 * i) - (m.w(rec + 0x5D) >> 2))))
+
+
+def F_2db23(m, src, deg, k):
+    """Degats aux systemes du joueur : table de 9 systemes par zone (DGROUP:CB8, zone selon le
+    projectile et le cote), coups = degats / 16, 32 ou 128 ; pannes du cockpit (0x2238c),
+    pilote blesse, moteur, boucliers, structure, energie, armes."""
+    ts = m.o(TYPE, src)
+    if ts == 8:
+        zone, v = (2 if k == 1 else 0), deg >> 4
+    elif ts == 9 or ts >= 12:
+        zone, v = 4, deg >> 7
+    else:
+        zone, v = (3 if k == 1 else 1), deg >> 5
+    si = maxi(1, v)
+    cl = m.w(0xBFF8)
+    tirage = _octet(hasard(m, 10))
+    m.so(0xC17A, 0, m.o(0xC17A, 0) + si)
+    if si > 1:
+        hasard(m, 3)                     # (choix de la voix)
+        m.affichage(0x247FE)
+    while si > 0:
+        si -= 1
+        r = m.b(0xCB8 + zone * 0x14 + 2 * hasard(m, 9))
+        if r == 0:
+            if tirage < 4:
+                F_2d5f5(m, 0)
+            elif tirage < 7:
+                F_2238c(m, 7, 2, 4)
+            else:
+                F_2238c(m, 6, 4, 4)
+        elif r == 1:
+            if k != 1:
+                si += 1
+            else:
+                F_2238c(m, 0, 1, 3)
+                F_26ba5(m, 0, 1, 3)
+        elif r == 2:
+            if k != 1:
+                si += 1
+            elif hasard(m, 3) == 0:
+                return F_2e7c5(m, src, 0)
+            elif F_2238c(m, 1, 1, 4) == 4:
+                return F_2e7c5(m, src, 0)
+        elif r == 3:
+            if tirage < 9:
+                F_2238c(m, 2, 1, 4)
+                F_2daa3(m, 0)
+            else:
+                F_2238c(m, 8, 2, 4)
+        elif r == 4:
+            m.sb(0xD22C, m.b(0xD22C) + 1)
+            if m.b(0xD22C) == 1:
+                F_2d5f5(m, 0)
+                si -= 1
+            elif m.w(_classe(cl) + 0x10) < m.b(0xD22C):
+                return F_2e7c5(m, src, 0)
+        elif r == 5:
+            if k != 0:
+                si += 1
+            elif m.b(0xC472) > 0:       # arme perdue
+                F_2c9c0(m, 0, _octet(hasard(m, m.b(0xC472) - 1)))
+                m.affichage(0x2232D)
+        elif r == 6:
+            if k != 0:
+                si += 1
+            elif m.b(0xBD0E) < 5:
+                m.sb(0xBD0E, m.b(0xBD0E) + 1)
+                F_2238c(m, 3, 1, 3)
+        elif r == 7:
+            F_26b7d(m, 0, m16(ldiv(m.l(_classe(cl) + 0xC), 4)))
+            if hasard(m, 1) or m.l(0xBE6C) < 0:
+                return F_2e7c5(m, src, 0)
+            m.affichage(0x2232D)
+        elif r == 8:
+            if k != 0:
+                si += 1
+            elif tirage < 7:
+                F_2238c(m, 4, 2, 3)
+                if m.b(0xD250) >= 4:
+                    m.sb(0xBFD6, -1)
+            else:
+                F_2238c(m, 5, 4, 4)
+    return 0

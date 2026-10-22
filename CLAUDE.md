@@ -52,8 +52,8 @@ francais.
   [PAS [GRAINE]]]`** (~15 s : fonctions originales appelees dans le banc + pas reels du combat du
   TrainSim, 0 ecart attendu) ; `ecrivains.py SCRIPT [N]` (qui ecrit position / vitesse / axes),
   `appels_pas.py SCRIPT [PROFONDEUR]` (arbre des appels d'un pas). IA : `ia.py` (decision,
-  fonction par fonction, de la racine `0x4310f` aux tirs), **`verif_ia.py [-m MANOEUVRE] [salthi|
-  dralthi|krant|gratha] [PAS [GRAINE]] [FONCTION...]`** (`-m` : manoeuvre forcee ; 30 s a 1 min : DGROUP et valeur rendue de chaque
+  fonction par fonction, de la racine `0x4310f` aux tirs), **`verif_ia.py [-t] [-m MANOEUVRE] [salthi|
+  dralthi|krant|gratha] [PAS [GRAINE]] [FONCTION...]`** (`-t` : le joueur vise et tire, `-m` : manoeuvre forcee ; 30 s a 1 min : DGROUP et valeur rendue de chaque
   fonction modelisee compares a l'original, 0 ecart attendu ; poignees du pilote du son `0xb343`
   relevees puis rendues au modele).
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
