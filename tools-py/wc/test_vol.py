@@ -17,6 +17,7 @@ from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EFLAGS
 
 EXE = (banc.RACINE / "orig/gog/WC.EXE").read_bytes()
+M32 = 0xFFFFFFFF
 OVL_110B = 0x26AD0              # code de l'overlay 110B dans WC.EXE (vecteurs, rotations)
 OVL_112A = 0x29800              # 112A (boucle des objets)
 TABLES = vol.Tables.depuis_exe(EXE)      # le modele ne lit que WC.EXE
@@ -120,6 +121,11 @@ def primitives(b, t, n, rnd):
         if y:
             r, _ = ap.appel(0x89EC, mots32(x) + mots32(y))
             note("fdiv", s32(r) == vol.fdiv(x, y), (x, y, s32(r), vol.fdiv(x, y)))
+        e, nh = rnd.randint(1, M32), rnd.choice([rnd.randint(0, 20), rnd.randint(0, 0xFFFF)])
+        r, d = ap.appel(0x86B6, [nh], lambda: ap.b.mu.mem_write(ap.ds * 16 + 0x3BD0,
+                                                             struct.pack("<HH", e >> 16, e & 0xFFFF)))
+        hi, lo = struct.unpack_from("<HH", d, 0x3BD0)
+        note("hasard", (r & 0xFFFF, (hi << 16) | lo) == vol.hasard(e, nh), (e, nh, r & 0xFFFF, vol.hasard(e, nh)))
         g = rnd.randint(-359, 359)
         r, _ = ap.appel(0x8AE9, [g])
         note("sinus", s32(r) == t.sin(g), (g, s32(r), t.sin(g)))
@@ -166,7 +172,8 @@ def primitives(b, t, n, rnd):
 def lire_objet(d, i):
     m = lambda a, k=2: struct.unpack_from("<h", d, a + k * i)[0]
     return {"i": i, "type": m(0xBD1A), "etat": m(0xCA56), "c364": m(0xC364), "classe": m(0xBFF8),
-            "minuteur": m(0xC68A), "carburant": struct.unpack_from("<i", d, 0xBE6C + 4 * i)[0],
+            "minuteur": m(0xC68A), "vise_tangage": m(0xC6BE), "vise_lacet": m(0xC378),
+            "vise_roulis": m(0xB8E2), "carburant": struct.unpack_from("<i", d, 0xBE6C + 4 * i)[0],
             "tangage": m(0xBF42), "lacet": m(0xBD9A), "roulis": m(0xD1AC),
             "d1a2": struct.unpack_from("<b", d, 0xD1A2 + i)[0], "drapeaux_c38c": m(0xC38C),
             "consigne": struct.unpack_from("<i", d, 0xB9F6 + 4 * i)[0],
@@ -290,6 +297,19 @@ def pas_reels(b, npas, graine=7):
         note("postcombustion (Tab)", ok, (o["i"], o["etat"], o["minuteur"], apres["etat"],
                                           apres["minuteur"], m["etat"], m["minuteur"]))
 
+    def act_retour(o, d):
+        apres = lire_objet(d, o["i"])
+        if o["etat"] == 8:
+            stats.setdefault("actionneur hors modele (etat 8)", [0, 0, None])[0] += 1
+            return
+        m = vol.actionneur(t, o)
+        cles = ("tangage", "lacet", "roulis", "vise_tangage", "vise_lacet", "vise_roulis")
+        ok = all(m[k] == apres[k] for k in cles)
+        note("actionneur de l'IA", ok, (o["i"], {k: o[k] for k in cles}, {k: apres[k] for k in cles},
+                                        {k: m[k] for k in cles}))
+        if any(o["vise_" + a] for a in ("tangage", "lacet", "roulis")):
+            note("actionneur de l'IA, angle vise non nul", ok, ())
+
     def entree(nom, lire, verifier, nargs, off):
         attendu = EXE[off:off + 8]
         def f(mu, adresse, taille, _):
@@ -331,7 +351,8 @@ def pas_reels(b, npas, graine=7):
             (res(0x5A2E), ("rotations du joueur", rj_entree, rj_retour, 0, 0x5A2E)),
             (res(0x5725), ("manche au clavier", mc_entree, mc_retour, 0, 0x5725)),
             (o1135 + 0x2D09B - 0x2C8B0, ("consigne", cons_entree, cons_retour, 3, 0x2D09B)),
-            (o1135 + 0x2F80D - 0x2C8B0, ("postcombustion", pc_entree, pc_retour, 2, 0x2F80D))):
+            (o1135 + 0x2F80D - 0x2C8B0, ("postcombustion", pc_entree, pc_retour, 2, 0x2F80D)),
+            (o1135 + 0x2CEB6 - 0x2C8B0, ("actionneur", rot_entree, act_retour, 1, 0x2CEB6))):
         b.mu.hook_add(UC_HOOK_CODE, entree(*args_), None, a, a)
     for off, bouton in ((0x5D95, False), (0x5D2A, True)):
         b.mu.hook_add(UC_HOOK_CODE, souris(bouton), None, res(off), res(off))

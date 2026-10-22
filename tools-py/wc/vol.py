@@ -430,3 +430,63 @@ def postcombustion(t, o, n=8):
             o["etat"] = -1
         o["minuteur"] = n if o["etat"] == 1 else 0
     return o
+
+
+# --- IA des vaisseaux : actionneur ---------------------------------------------------------
+def asservir(vitesse, vise, effort, vmax):
+    """0x2cdd0 : rapproche la vitesse de rotation de l'angle restant vise (degres, ramene dans
+    -180..180) d'au plus pas = max(1, |vitesse - vise| x vmax / effort) (produit tronque a 16
+    bits, division vers 0), puis l'angle restant diminue de la vitesse sans changer de signe.
+    Effort nul : seul l'angle restant change. Rend (vitesse, vise)."""
+    if effort != 0:
+        if vise > 180:
+            vise = m16(vise - 360)
+        if vise < -180:
+            vise = m16(vise + 360)
+        pas_ = max(div16(m16(m16(abs(m16(vitesse - vise))) * vmax), effort), 1)
+        if not (vise == vitesse and abs(vitesse) <= pas_):
+            if vise > 0:
+                d = max(min(m16(min(vise, pas_) - vitesse), pas_), -pas_)
+            else:
+                d = min(max(m16(max(vise, -pas_) - vitesse), -pas_), pas_)
+            vitesse = m16(vitesse + d)
+    if vise != 0:
+        vise = max(m16(vise - vitesse), 0) if vise > 0 else min(m16(vise - vitesse), 0)
+    return vitesse, vise
+
+
+def actionneur(t, o):
+    """0x2ceb6 (vaisseaux 1 a 9, type >= 11, apres la decision) : effort = somme des |vitesse
+    - angle restant| des trois axes, puis asservissement de chaque axe (tangage : angle restant
+    DGROUP:C6BE + 2 i, maximum +0x22 de la classe ; lacet : C378, +0x20 ; roulis : B8E2, +0x24).
+    Etat 8 non modelise. o : dict(classe, tangage, lacet, roulis, vise_tangage, vise_lacet,
+    vise_roulis) -> dict."""
+    o = dict(o)
+    rec = 0x49DC + 0x6F * o["classe"]
+    mx = lambda k: struct.unpack_from("<h", t.d, rec + k)[0]
+    effort = m16(abs(m16(o["tangage"] - o["vise_tangage"])) + abs(m16(o["lacet"] - o["vise_lacet"]))
+                 + abs(m16(o["roulis"] - o["vise_roulis"])))
+    for axe, k in (("tangage", 0x22), ("lacet", 0x20), ("roulis", 0x24)):
+        o[axe], o["vise_" + axe] = asservir(o[axe], o["vise_" + axe], effort, mx(k))
+    return o
+
+
+# --- hasard ------------------------------------------------------------------------------------
+def hasard(etat, n):
+    """0x86b6 : nombre de 0 a n (n non signe sur 16 bits) ; etat : 32 bits (DGROUP:3BD0 mot
+    haut, 3BD2 mot bas), registre a decalage : autant de decalages a gauche que n a de bits,
+    0xB400 sur le mot bas a chaque bit sorti ; valeur = mot haut & masque, tirage refait tant
+    qu'elle depasse n. Rend (valeur, nouvel etat). n = 0 : 0, etat inchange."""
+    if n == 0:
+        return 0, etat
+    bits = n.bit_length()
+    masque = (1 << bits) - 1
+    while True:
+        for _ in range(bits):
+            c = etat >> 31
+            etat = (etat << 1) & M
+            if c:
+                etat ^= 0xB400
+        v = (etat >> 16) & masque
+        if v <= n:
+            return v, etat

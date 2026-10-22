@@ -528,6 +528,39 @@ bouton, consigne, postcombustion, rotations du joueur dont roulis).
   teste une adresse constante au lieu de la valeur : la vitesse maximale n'y est jamais recalculee
   (a reproduire).
 
+### IA des vaisseaux (2026-10-22)
+Deux couches. **L'actionneur est modelise (0 ecart)** ; la decision est decrite ci-dessous, pas
+encore modelisee.
+- **Actionneur** (`0x2ceb6`, vaisseaux 1 a 9 de type >= 11, apres la decision, dans la premiere
+  passe de la boucle des objets) : l'IA ne fixe pas les vitesses de rotation mais des **angles
+  restant a tourner** (`DGROUP:C6BE` tangage, `C378` lacet, `B8E2` roulis, + 2 i, degres) ;
+  effort = somme des |vitesse - angle restant| ; chaque axe (`0x2cdd0`) : angle ramene dans
+  -180..180, pas = max(1, |vitesse - angle| x maximum de la classe / effort) (produit tronque a
+  16 bits), la vitesse se rapproche de l'angle d'au plus ce pas (rien si deja egale et
+  |vitesse| <= pas), puis l'angle restant diminue de la vitesse sans changer de signe. Les
+  vitesses sont ensuite appliquees au pas suivant par `0x2b155` (et ramenees de 1 vers 0). Etat 8 :
+  traitement a part (non modelise). `vol.actionneur`, verifie par `test_vol.py` : 2 561 appels
+  (graines 2, 3, 4), dont 968 avec un angle non nul, 0 ecart.
+- **Hasard** (`0x86b6`, 82 appelants dans le jeu) : registre a decalage de 32 bits
+  (`DGROUP:3BD0` mot haut, `3BD2` mot bas), autant de decalages que n a de bits, 0xB400 sur le
+  mot bas a chaque bit sorti, valeur = mot haut & masque, refait tant qu'elle depasse n.
+  `vol.hasard`, 3 000 tirages, 0 ecart. Un modele exact de la decision devra reproduire ses
+  appels dans l'ordre (l'IA, les tirs, les degats... partagent l'etat).
+- **Decision** (`0x2c0d0`, objets 1 a 60, premiere passe ; selon le type : 12 -> `0x4310f`,
+  13 -> `0x4334e`, 1 -> `0x434cf`, 10 -> `0x43536`, 11 -> une fois tous les 4 pas, perception de la
+  cible puis cas des classes 0x1C a 0x1F) :
+  - chasseurs (`0x4310f`, overlay 11CE) : `0x43e01` (manoeuvre en cours ?) sinon aiguillage sur
+    l'**ordre** du vaisseau (`DGROUP:AE4C + 2 i`, -1 a 10 : 13 comportements, `0x41e94` a
+    `0x45eaa`) ; compteur `C942 + i` decremente ;
+  - **cible** : octet `DGROUP:C284 + i` ; perception `0x27ead(i, cible)` : distance moins le
+    rayon (`[CE96]`), direction normalisee (`[913E]`), cosinus x 100 de l'angle avec l'avant de i
+    (`[ACC2]`) ;
+  - la consigne passe par `0x2d1c1` -> `0x2d09b` (verifie : voir les commandes) ;
+  - couverture sur 400 pas du TrainSim : une centaine de fonctions sous la decision (overlays
+    110B, 112A, 1135, 11CE, 11DF, 11E9, 1205 et residentes), plus de 20 Ko, dont les tirs
+    (`0x2ea1d`, `0x2f228`), les sons (`0x84b2`), les messages radio (`0xba2a`...), environ 200
+    tirages au hasard.
+
 ## Formats restant a etudier
 - Blocs non graphiques (`SHIPTYPE` bloc 2, `PCSHIP` bloc 6, `COCKPIT` bloc 8, `MIDGAME` 1/2/5),
   `BRIEFING.00n` / `CAMP` / `MODULE` (scripts de campagne et de missions, texte), `FONTS.FNT`,
