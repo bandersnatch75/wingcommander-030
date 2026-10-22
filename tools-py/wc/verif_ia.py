@@ -75,6 +75,7 @@ FONCTIONS = {
     0x2CACC: (ia.F_2cacc, 3, 0), 0x2C8B0: (ia.F_2c8b0, 3, 16), 0x2C945: (ia.F_2c945, 2, 16),
     0x2C918: (ia.F_2c918, 2, 16), 0x2C9C0: (ia.F_2c9c0, 2, 0), 0x84B2: (ia.F_84b2, 3, 0),
     0x2F228: (ia.F_2f228, 2, 16), 0x2F782: (ia.F_2f782, 4, 16), 0x2B534: (ia.F_2b534, 1, 0),
+    0x286E6: (ia.F_286e6, 1, 0),
     0x2EA1D: (ia.F_2ea1d, 2, 0), 0x45C3F: (ia.F_45c3f, 2, 0),
     # racines
     0x421AC: (ia.F_421ac, 2, 0), 0x42DF7: (ia.F_42df7, 1, 0), 0x4310F: (ia.F_4310f, 1, 0),

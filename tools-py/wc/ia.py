@@ -1859,10 +1859,38 @@ def F_2cacc(m, s, typ, tireur):
         F_2b534(m, s)
 
 
+def F_286e6(m, s):
+    """Fin de l'objet s : retire de l'ecran et des listes (DGROUP:7A6, ailier 662C, table 6610
+    de 20 octets) ; un vaisseau (0-9) est aussi remis a zero (equipe 2, pilote, manoeuvre,
+    drapeaux) ; type 0."""
+    if s == -1:
+        return
+    m.so(ECRAN_X, s, -0x7FFF)
+    m.so(0xB862, s, 0)
+    for a in (0x7A6, 0x662C):
+        if m.w(a) == s:
+            m.sw(a, -1)
+    for k in range(20):
+        if m.b(0x6610 + k) == s:
+            m.sb(0x6610 + k, -1)
+            break
+    if s < 10:
+        if m.o(TYPE, s) == 13 and m.l(0xC754 + 4 * s) != 0:
+            raise NonModelise("memoire d'un type 13 rendue (0x70c4)")
+        m.so(EQUIPE, s, 2)
+        m.sb(0xD1A2 + s, -1)
+        m.sb(0xD236 + s, -1)
+        m.so(MANOEUVRE, s, -1)
+        F_44e3f(m, s)
+        m.so(0xBFE0, s, -1)
+    m.so(TYPE, s, 0)
+    m.sl(0xC754 + 4 * s, 0)
+
+
 def F_2b534(m, s):
     """Pas du script d'animation de s (mot +0x18 de la classe ; un pas tous les +0x22, compteur
     C28E, indice B976) : 0x9xxx saut (bruitage 0xD pour les classes 0x2B / 0x2C a l'ecran),
-    0xAxxx fin de l'objet ; puis bits 10-11 : taille C6D2 +- taille / 64 x (bits 0-5), sinon
+    0xAxxx fin de l'objet (0x286e6) ; sinon bits 10-11 : taille C6D2 +- taille / 64 x (bits 0-5), sinon
     image BB02 = bits 0-5 ; drapeaux B7CA = bits 6-7 / 4."""
     cl = m.o(CLASSE, s)
     script = m.w(_classe(cl) + 0x18) & 0xFFFF
@@ -1879,7 +1907,8 @@ def F_2b534(m, s):
         if m.o(ECRAN_X, s) != -0x7FFF and m.o(CLASSE, s) in (0x2C, 0x2B):
             F_84b2(m, 0xD, s, -1)
     elif mot & 0xF000 == 0xA000:
-        raise NonModelise("fin d'un objet anime (0x286e6)")
+        F_286e6(m, s)
+        return
     if mot & 0xC00 == 0x400:
         m.so(0xC6D2, s, m.o(0xC6D2, s) + m16(((m.o(0xC6D2, s) & 0xFFFF) >> 6) * (mot & 0x3F)))
     elif mot & 0xC00 == 0x800:

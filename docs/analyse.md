@@ -618,19 +618,24 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
     `7700-79FF`) : `verif_ia.py` releve les poignees qu'il rend et les donne au modele (`m.sons`).
   - Verification : 0 ecart sur les quatre adversaires, graines impaires 3 a 15 (500 pas chacune), 120
     fonctions dont toute la chaine `0x4310f` -> tirs. Non modelises (comptes a part) :
-    la fin d'un objet anime (`0x286e6`), l'ordre 5 et `0x42c7c` (chef perdu,
+    la memoire d'un type 13 rendue a sa fin (`0x70c4`), l'ordre 5 et `0x42c7c` (chef perdu,
     vus une fois), message radio de l'ailier (`0x24410`).
   - **Missiles** : lances seulement par la manoeuvre 22 (`0x46884` : au-dela de 1 500, premiere
     arme de type 0x21, `0x46513`) -> `0x2f228` -> `0x2f782` : objet libre (10-60) de la classe,
     axes du tireur, au point de depart de l'arme, vitesse nulle, delai `BB8E` / octet `AE75` = 20
     pas, arme retiree de la liste. L'objet est anime (`0x2b534`, un pas a la creation puis a
     chaque mise a jour) : script de mots par classe (+0x18, un pas tous les +0x22) ; 0x9xxx
-    saut (bruitage 0xD pour les classes 0x2B / 0x2C), 0xAxxx fin de l'objet (`0x286e6`, non
-    modelisee) ; bits 10-11 taille `C6D2` +- taille / 64 x n, sinon image `BB02` = n ; bits 6-7
+    saut (bruitage 0xD pour les classes 0x2B / 0x2C), 0xAxxx fin de l'objet (`0x286e6`) ; bits 10-11 taille `C6D2` +- taille / 64 x n, sinon image `BB02` = n ; bits 6-7
     -> drapeaux `B7CA`. Verifie avec `verif_ia.py -m 22` (Gratha, graines 3, 5, 7 ; Dralthi) :
     3 lancements par partie, **0 ecart**. Classes de remplacement de `0x2cacc` (mot long +0x67
     nul) : 0x23 -> 0x22, 0x25 -> 0x24, 0x27 -> 0x26, 0x2B -> 0x29, 0x2C -> 0x2F, 0x31 et 0x32 ->
     0x30.
+  - **Fin d'un objet** (`0x286e6`, appelee aussi hors animation : 180 a 400 fois par partie) :
+    hors de l'ecran (`ACC4` = 0x8001), profondeur 0, retire de `DGROUP:7A6`, de l'ailier (`662C`)
+    et de la table `6610` (20 octets) ; un objet 0-9 (vaisseau, leurre) : equipe 2, octets
+    `D1A2` / `D236` = -1, manoeuvre -1, drapeaux effaces (`0x44e3f`), `BFE0` = -1 ; type 0, mot
+    long `C754` = 0. Type 13 : sa memoire est rendue (`0x70c4`, allocateur, non modelise). 0 ecart
+    (quatre adversaires graine 9, manoeuvre 22 forcee, fin d'un leurre comprise).
   - Ecrites mais pas encore rencontrees dans le TrainSim (perte de cible, equipes) : `0x42069`,
     `0x43e60`, `0x45a56`, `0x45cb9`, `0x45500`, `0x4546b`, `0x46388`, `0x45afa`, `0x457a6`,
     `0x457fa`, `0x44596`, `0x444c9`, `0x2f637`.
