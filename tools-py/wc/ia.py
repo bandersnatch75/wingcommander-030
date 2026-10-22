@@ -2184,3 +2184,35 @@ def F_4310f(m, i):
         raise NonModelise("ordre %d" % o)
     if m.b(0xC942 + i) > 0:
         m.sb(0xC942 + i, m.b(0xC942 + i) - 1)
+
+
+# --- collisions et degats (110B, 112A, 1135) ---------------------------------------------------
+COLLISION = 0xC6B2                       # vecteur de l'objet vers celui qu'il touche
+
+
+def F_8ee0(m, v, r):
+    """Le vecteur v (adresse) est-il plus court que r (entier) ? Rayon x 256 range en 4170 ;
+    tests rapides sur |x| et |y| (z n'est pas teste : l'original compare deux fois y), puis
+    longueur approchee (0x8e41) <= r x 256."""
+    R = (r & 0xFFFF) << 8
+    m.sw(0x4170, R)
+    m.sw(0x4172, R >> 16)
+    x, y, z = m.vec(v)
+    if abs(x) & 0xFFFFFFFF > R or abs(y) & 0xFFFFFFFF > R:
+        return 0
+    return 1 if m.t.longueur([x, y, z]) <= R else 0
+
+
+def F_28434(m, i):
+    """Premier objet (0-60, type >= 8, autre que i) a moins de la somme des rayons (moitie entre
+    deux types 12) ; vecteur en C6B2 ; -1 sinon."""
+    for s in range(61):
+        if s == i or m.o(TYPE, s) < 8:
+            continue
+        m.svec(COLLISION, [s32(b - a) for a, b in zip(m.vec(pv(i)), m.vec(pv(s)))])
+        r = m16(m.o(RAYON, s) + m.o(RAYON, i))
+        if m.o(TYPE, s) == 12 and m.o(TYPE, i) == 12:
+            r = r >> 1
+        if F_8ee0(m, COLLISION, r):
+            return s
+    return -1

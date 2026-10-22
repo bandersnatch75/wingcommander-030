@@ -80,6 +80,8 @@ FONCTIONS = {
     # racines
     0x42C7C: (ia.F_42c7c, 1, 0), 0x41F68: (ia.F_41f68, 1, 0), 0x421AC: (ia.F_421ac, 2, 0),
     0x42DF7: (ia.F_42df7, 1, 0), 0x4310F: (ia.F_4310f, 1, 0),
+    # collisions et degats
+    0x8EE0: (ia.F_8ee0, 2, 16), 0x28434: (ia.F_28434, 1, 16),
 }
 PILOTE_SON = 0xB343                      # hors modele : ses poignees sont relevees et rejouees
 # ecrits par les interruptions pendant l'appel : pilote de musique, compteurs a 60 Hz
