@@ -11,6 +11,11 @@ import numpy as np
 NOBJ = 61
 # tableaux de mots par objet (bx = 2 i) : DGROUP + adresse + 2 i
 MOTS = {
+    "type": 0xBD1A,         # [bx-0x42E6] : aiguillage de la mise a jour (12 : vaisseau, ...)
+    "tangage": 0xBF42,      # vitesses de rotation, degres par pas (amorties de 1 par pas)
+    "lacet": 0xBD9A,
+    "roulis": 0xD1AC,
+    "etat": 0xCA56,         # [bx-0x35AA] : etat du vol (-1 normal ; 1, 3, 5, 6, 9 : a etudier)
     "ecran_x": 0xACC4,      # [bx-0x533C] (+ demi-largeur de la vue ; 0x8001 : non dessine)
     "ecran_y": 0xAD44,      # [bx-0x52BC]
     "profondeur": 0xB862,   # [bx-0x479E]
@@ -23,6 +28,10 @@ MOTS = {
     "taille": 0xC6D2,       # [bx-0x392E]
 }
 CAMERA = 0xCE9A             # 3 mots longs par objet (vx, vy, vz) dans le repere de la camera
+# vecteurs de 3 mots longs (24.8) par objet, 12 octets : monde
+VECTEURS = {"position": 0xA9C2, "vitesse": 0xCAE2, "axe_droite": 0xAEB6, "axe_haut": 0xB1B6,
+            "axe_avant": 0xB4B6}   # axes : longueur 256
+CONSIGNE = 0xB9F6           # vitesse de consigne, mot long 24.8 par objet (4 octets)
 SIMU_TIME = 0x9D96          # compteur Time du TrainSim (perd 1 par pas)
 
 
@@ -38,22 +47,29 @@ def objets(d):
         for nom, a in MOTS.items():
             o[nom] = mot(d, a + 2 * i)
         o["camera"] = struct.unpack_from("<3i", d, CAMERA + 12 * i)
+        for nom, a in VECTEURS.items():
+            o[nom] = struct.unpack_from("<3i", d, a + 12 * i)
+        o["consigne"] = struct.unpack_from("<i", d, CONSIGNE + 4 * i)[0]
         res.append(o)
     return res
 
 
 def actifs(d):
-    """Objets dessines a ce pas (ecran_x different de 0x8001 et classe non nulle)."""
-    return [o for o in objets(d) if o["ecran_x"] != -0x7FFF and o["classe"] != 0]
+    """Objets presents (type non nul)."""
+    return [o for o in objets(d) if o["type"] != 0]
 
 
 def afficher(d, pas=None):
     print(f"pas {pas} : Time {mot(d, SIMU_TIME)}")
+    v = lambda t: "(" + ", ".join(f"{x / 256:8.1f}" for x in t) + ")"
     for o in actifs(d):
-        cam = ", ".join(f"{v / 256:9.1f}" for v in o["camera"])
-        print(f"  {o['i']:2d} classe {o['classe']:3d} ecran ({o['ecran_x']:5d}, {o['ecran_y']:5d}) "
-              f"prof {o['profondeur']:5d} ech {o['echelle']:5d} vue {o['vue']:3d} "
-              f"angle {o['angle']:4d} cam ({cam})")
+        if o["type"] <= 4:
+            continue                    # (etoiles, poussieres : types 2 et 4)
+        print(f"  {o['i']:2d} type {o['type']:2d} classe {o['classe']:3d} pos {v(o['position'])} "
+              f"vit {v(o['vitesse'])} consigne {o['consigne'] / 256:5.1f}")
+        print(f"     avant {o['axe_avant']} haut {o['axe_haut']} rotation ({o['tangage']}, "
+              f"{o['lacet']}, {o['roulis']}) ecran ({o['ecran_x']}, {o['ecran_y']}) "
+              f"ech {o['echelle']} vue {o['vue']} angle {o['angle']}")
 
 
 def main():

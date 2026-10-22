@@ -384,6 +384,78 @@ image VGA de reference). Observe : intro, menus, bar, TrainSim et combat identiq
   poussiere d'etoiles ? classe 55 : tirs ? Positions et vitesses dans le monde : a trouver
   (prochaine etape : la mise a jour `0x5515` et ses appels).
 
+## Logique du vol : positions, orientations, vitesses (2026-10-22)
+Trouve par le code (overlays 110B, 112A, 1135 ; `tools-py/wc/cible.py` resout les appels
+lointains) et confirme sur le banc (`banc.py -p`, `etat.py`, TrainSim contre un Salthi). Outils :
+`tools-py/wc/ecrivains.py SCRIPT [N]` (quelles fonctions ecrivent position, vitesse, axes pendant
+N pas ; overlays retrouves par comparaison approchee, leurs appels lointains etant reloges au
+chargement), `tools-py/wc/appels_pas.py SCRIPT [PROFONDEUR]` (arbre des appels d'un pas).
+
+**Etat d'un objet** (DGROUP, objet i de 0 a 60 ; le joueur est l'objet 0) :
+| champ | adresse | format |
+|---|---|---|
+| position (monde) | `A9C2 + 12 i` | 3 mots longs signes, 24.8 |
+| vitesse | `CAE2 + 12 i` | 3 mots longs, 24.8, unites par pas |
+| axe droite / haut / avant | `AEB6` / `B1B6` / `B4B6` + 12 i | 3 mots longs, longueur 256 (orthonormes) |
+| vitesse de consigne | `B9F6 + 4 i` | mot long 24.8 (affichee x 10 : 20 -> "200") |
+| tangage / lacet / roulis | `BF42` / `BD9A` / `D1AC` + 2 i | mots, degres par pas |
+| type | `BD1A + 2 i` | 2 etoile, 4 poussiere, 5, 7, 8 (tirs, impacts ? a confirmer), 11, 12 vaisseaux |
+| classe | `BFF8 + 2 i` | indice de la table des classes (joueur du TrainSim 0, Salthi 9) |
+| etat du vol | `CA56 + 2 i` | -1 normal ; 1, 3, 5, 6, 9 : a etudier (ejection, explosion ?) |
+| repere de la camera | `CE9A + 12 i` | 3 mots longs (projection, voir plus haut) |
+- **Table des classes** : `DGROUP:49DC + 0x6F x classe` (111 octets par classe ; chargee depuis les
+  fichiers du jeu, a confirmer lesquels) : `+0x1C` mot long = **acceleration** par pas (24.8) ;
+  `+0x14` mot : utilise pour la vitesse d'ejection (a confirmer).
+- **Calcul vectoriel** (110B) : `0x27038` c = b - a ; `0x26faa` c = a + b ; `0x2707f` vecteur x
+  scalaire (fmul) ; `0x273f4` produit scalaire (somme des fmul : un axe de longueur 256 donne une
+  composante 24.8) ; `0x2748e` produit vectoriel ; `0x2754f` normalisation (longueur 256) ;
+  `0x8e41` longueur (approchee, a reproduire telle quelle) ; `0x8a7a` fmul, `0x89ec` fdiv.
+  Sinus / cosinus en degres (`0x8b45` / `0x8ae9`, table de 91 mots en DGROUP:3C92, 256 = 1).
+- **Rotations** : `0x27641` (paire haut / avant : **tangage**), `0x277cc` (droite / avant :
+  **lacet**), `0x27957` (droite / haut : **roulis**), d'un angle en degres (cos / sin de la
+  table) ; enveloppes `0x27d1f`, `0x27d50`, `0x27d81` (objet, angle), puis `0x27c33`
+  (reorthonormalisation : droite = haut x avant, haut = avant x droite, normalisations).
+- **Mise en repere de la camera** (`0x27cc0`) : vecteur relatif (`0x27038` : position objet -
+  position camera), puis ses produits scalaires avec les trois axes de la camera.
+
+**Un pas du vol** (`0x5515`) :
+1. `0x55be` (residente) : entretien (tous les 32 pas, tous les 16 pas : a etudier) ;
+2. `112A:0070` (`0x2acf9`) : a etudier (armes ? `0x2acd3` x 4) ;
+3. **`112A:0043` (`0x2b06b`) : les objets** (apres `0x450da`, overlay 11E9) :
+   - premiere passe, i = 0 a 60 : type 1 -> `0x434cf` ; type > 3 -> `0x2b67b` (types 5 a 12 :
+     objets places par rapport a un autre : position = position de l'autre + axe avant x k) ;
+     type >= 8 -> `0x2b89d` (a etudier) et **`0x2b155` : rotations** (tangage, lacet, roulis
+     appliques si non nuls, chacun **ramene de 1 vers 0** apres usage, `0x28ca3`) ; puis, sauf
+     objets 0-9 en etat 9 : objets 1 a 60 -> `0x2c0d0` (a etudier : IA ?) ; vaisseaux (0-9, type
+     >= 11, sauf le joueur) -> `0x2ceb6` (pilote automatique / IA, overlay 1135) ; type 12 ->
+     `0x2fd92` ;
+   - seconde passe, i = 0 a 60, type > 3 : **`0x2b1e0` : vitesse puis position**, puis pour les
+     types >= 12 `0x2fcbe` (recharges : boucliers, energie ? a confirmer) et `0x2fc93` ;
+4. `112A:0025` (`0x2988d`) : a etudier (camera ? copies de vecteurs) ;
+5. `0x8247` (residente) : a etudier (tirs ? utilise vecteurs et projection) ;
+6. compteur de pas `[0xC0B8]` + 1.
+- **`0x2b1e0`, vitesse d'un vaisseau** (types >= 11, etats < 5) : vitesse visee T = axe avant x
+  consigne ; D = T - V, L = |D| ; si L > 0 : A = acceleration de la classe (`0x26bda` : + un tiers
+  pour les objets 0-9 dont l'octet `DGROUP:D1A2 + i` depasse 8), au moins 0x500 si `0x44df8(i, 1)`
+  (postcombustion ? a confirmer), doublee dans les etats 1 et 3 ; ponderee par l'alignement de D
+  sur l'avant : A' = A x (cos + 2) / 2 (cos = D.avant / L en 8.8 : A / 2 en arriere, 1,5 A en
+  avant) ; **V += D x min(A' / L, 1)** (`0x26db6`). Etats 5 / 6 : autres cas (a etudier).
+  Puis, **pour tout objet de type > 3 : position += vitesse**. Le joueur (i = 0) garde le pas
+  d'acceleration en `DGROUP:BB82` (affichage ? a confirmer).
+- **Ordre confirme sur le banc** : l'etat sauve a l'entree du pas k+1 verifie position(k+1) -
+  position(k) = vitesse(k+1) (vitesse mise a jour, puis ajoutee). Salthi : consigne 30 puis 30 ->
+  37,6 -> 45,2 -> 48 (montee par l'IA), |vitesse| 30 -> 37,5 -> 41,9 -> 44,3 -> 47,3 -> 48 ; vitesse
+  toujours le long de l'axe avant une fois atteinte. Tangage 12 (IA) : l'axe avant tourne de
+  11,9 degres au pas suivant.
+- **Joueur** : rotation par les memes vitesses (tangage, lacet, roulis) ; la souris en donne la
+  valeur a travers un manche virtuel (le jeu replace la souris au centre a chaque lecture et cumule
+  les deplacements) : la loi souris -> vitesses de rotation reste a trouver (commandes,
+  `0x6347` / overlay 1150 `0x3153e`).
+- Objets du TrainSim (un instantane) : 0 joueur (type 12, classe 0, vitesse 20 le long de
+  l'avant), 1 Salthi (12, 9), 2 (11, 28 puis 5, 48), 10-13 type 8 classe 24 (vitesse 190 vers le
+  joueur : tirs du Salthi ?), 14-15 type 7 classe 55 (suivent le joueur), au-dela : type 2 / 4
+  (etoiles, poussieres).
+
 ## Formats restant a etudier
 - Blocs non graphiques (`SHIPTYPE` bloc 2, `PCSHIP` bloc 6, `COCKPIT` bloc 8, `MIDGAME` 1/2/5),
   `BRIEFING.00n` / `CAMP` / `MODULE` (scripts de campagne et de missions, texte), `FONTS.FNT`,
