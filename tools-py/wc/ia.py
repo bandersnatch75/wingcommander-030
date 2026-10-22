@@ -1380,7 +1380,7 @@ def F_453a9(m, i):
         return 0
     F_4573c(m, i, 5)
     if i == m.w(0x662C):
-        raise NonModelise("message radio (0x24410)")
+        F_24410(m, i, 9)
     return 1
 
 
@@ -2308,7 +2308,8 @@ def F_2e008(m):
 
 def F_2e67f(m, s, puissance):
     """Souffle de l'explosion s sur les vaisseaux 0-9 : degats = puissance / k^2 (k = 40 au-dela
-    de 750, 30 au-dela de 500, sinon 8 a 25 selon la distance ; aucun au-dela de 1 000)."""
+    de 750, 30 au-dela de 500, sinon 8 a 25 selon la distance ; aucun au-dela de 1 000) ; au-dela
+    de 1 : poussee (force / masse) et degats (au plus 100) du tireur d'origine."""
     for v in range(10):
         if v == s or m.o(TYPE, v) < 12:
             continue
@@ -2325,15 +2326,20 @@ def F_2e67f(m, s, puissance):
         deg = cdiv(cdiv(puissance, k), k)
         if v == 0:
             deg = maxi(1, m16(deg * 3) >> 2)
-        if deg > 1:
-            raise NonModelise("souffle sur un vaisseau (0x2d349)")
+        if deg > 1:                      # poussee (0x287b1 : / masse) et degats
+            d = vol.normaliser(m.t, d)
+            f = [fmul(c, s32(deg << 8)) for c in d]
+            masse = s32((m.o(0xC0BA, v) & 0xFFFF) << 8)
+            m.svec(VIT + 12 * v, [s32(fdiv(c, masse) + w)
+                                  for c, w in zip(f, m.vec(VIT + 12 * v))])
+            _degats(m, F_2e647(m, s), v, mini(100, deg), d)
 
 
 def F_2e449(m, s):
     """Debut de l'explosion de s (projectile) : classe 0x30 (tir 0x1B, type 9) ou 0x32, souffle,
     bruitage 4 a l'ecran ; rend s."""
     if m.o(TYPE, s) >= 12:
-        raise NonModelise("explosion d'un vaisseau (0x2e449)")
+        return _explosion_vaisseau(m, s)
     cl = 0x30 if m.o(CLASSE, s) == 0x1B or m.o(TYPE, s) == 9 else 0x32
     F_2cacc(m, s, cl, m.b(0xC30E + s))
     if m.o(TYPE, s) == 9:
@@ -2350,8 +2356,13 @@ def F_2e7c5(m, src, s):
     detruit."""
     if s < 10 and m.b(0xD1A2 + s) not in (-1, 8):
         p = m.b(0xD1A2 + s)
-        if p > 8 and m.b(0xC270 + p - 9) & 0x20:
-            raise NonModelise("ejection d'un pilote nomme (0x24410)")
+        if p > 8 and F_44d10(m, p - 9, 0x20):      # pilote nomme : il s'echappe (une fois)
+            F_44d2b(m, p - 9, 0x20)
+            m.sb(AGRESSIVITE + s, -25)
+            F_45841(m, s, 0x15)
+            m.sb(0xD22C + s, cdiv(m.b(0xD22C + s), 2))
+            F_24410(m, s, 6)
+            return 0
         if hasard(m, 1) == 0:
             return 0
     if m.o(ETAT, s) == 9 and m.o(TYPE, s) >= 12:
@@ -2366,7 +2377,7 @@ def F_2e7c5(m, src, s):
         m.sw(0x6626, -1)
     t = F_2e647(m, src)
     if t != -1 and m.o(TYPE, s) >= 12:
-        raise NonModelise("victoire (0x2e30a)")
+        F_2e30a(m, t, s)
     F_2e449(m, s)
     return 1
 
@@ -2450,7 +2461,7 @@ def F_2acf9(m):
                 if m.o(ETAT, s) == 9:
                     if m.w(0x662C) != -1 and m.b(0xCA3C + s) == 0 and m.o(EQUIPE, s) == 1 \
                             and hasard(m, 100) < 10:
-                        raise NonModelise("message radio (0x24410)")
+                        F_24410(m, m.w(0x662C), 6)
                     F_2e03b(m, s)
                     continue
                 man = m.o(MANOEUVRE, s)
@@ -2559,7 +2570,7 @@ def _degats(m, src, tgt, deg, d):
     if tgt == 0:
         F_5537(m)
     if src != -1 and tgt == m.w(0x662C) and m.b(0xC30E + src) == 0:
-        raise NonModelise("message radio (0x24410)")
+        F_24410(m, tgt, 10)              # l'ailier touche par le joueur
     tir = src != -1 and m.o(TYPE, src) == 8
     k = 1 if vol.scalaire(d, m.vec(AVANT + 12 * tgt)) > 0 else 0
     a = 0xC430 + 4 * tgt + 2 * k
@@ -2591,7 +2602,7 @@ def _degats(m, src, tgt, deg, d):
                 raise NonModelise("variable non initialisee (0x2d349)")
             return 0                     # (valeur non initialisee, sans effet ici)
         if m.o(EQUIPE, src) == 1:
-            raise NonModelise("message radio (0x24410)")
+            F_24410(m, src, 6)
         r = F_2e7c5(m, src, tgt)
     else:
         r = F_2d78b(m, src, tgt, deg, k)
@@ -2681,10 +2692,10 @@ def F_2d2b8(m, src, tgt):                # messages radio d'une victoire (ailier
     a = m.w(0x662C)
     if a != -1 and m.b(0xC30E + src) == a and src != a and m.o(EQUIPE, tgt) == 1:
         if hasard(m, 100) < 50 and m.o(ETAT, src) != 9:
-            raise NonModelise("message radio (0x24410)")
+            F_24410(m, a, 5)
         return
     if m.o(EQUIPE, m.b(0xC30E + src)) == 1 and tgt == a:
-        raise NonModelise("message radio (0x24410)")
+        F_24410(m, m.b(0xC30E + src), 5)
 
 
 def F_26b0d(m, i):                       # vitesse maximale selon l'energie et les degats moteur
@@ -2890,3 +2901,155 @@ def F_2db23(m, src, deg, k):
             else:
                 F_2238c(m, 5, 4, 4)
     return 0
+
+
+# --- destruction d'un vaisseau, victoire, radio (1135, 10C8, 114B) --------------------------------
+def F_24410(m, i, msg):
+    """Message radio msg de i (octet D236 + i, dit plus tard par le cockpit) : vaisseaux 0-9 a
+    pilote nomme, de classe 8, du groupe du joueur ou de l'equipe 1 ; ailier muet (ADE) : -1."""
+    if m.w(0x3077) or m.o(TYPE, i) == 0 or m.w(0xAC):
+        return
+    a = m.w(0x662C)
+    if a != -1 and i == a and m.b(0xADE) != 0:
+        m.sb(0xD236 + i, -1)
+        return
+    if not 0 <= i < 10 or m.o(TYPE, i) < 12:
+        return
+    if m.b(0xD1A2 + i) != -1 or m.o(CLASSE, i) == 8 or m.o(0xC974, i) == m.w(0xD3E6) \
+            or m.o(EQUIPE, i) == 1:
+        m.sb(0xD236 + i, msg)
+
+
+def F_44d10(m, k, bits):                 # drapeaux du pilote nomme k (octet C270 + k)
+    return 1 if m.b(0xC270 + k) & _octet(bits) == _octet(bits) else 0
+
+
+def F_44d2b(m, k, bits):
+    m.sb(0xC270 + k, m.b(0xC270 + k) & ~_octet(bits))
+
+
+def F_44d44(m, k, bits):
+    m.sb(0xC270 + k, m.b(0xC270 + k) | _octet(bits))
+
+
+def F_44d53(m, k):                       # pilote nomme k tue
+    if F_44d10(m, k, 1):
+        F_44d2b(m, k, 1)
+        F_44d44(m, k, 2)
+
+
+def F_30447(m, p):
+    """Pilote p tue : equipier (p < 8 : C260 + 2 p = octet C256 x 4 + octet C255 ; C27C - 1) ;
+    pilote nomme (drapeaux, C27C + 1, C27E + 25)."""
+    if p < 8:
+        m.sw(0xC260 + 2 * p, m16(m.b(0xC256) * 4 + m.b(0xC255)))
+        m.sw(0xC27C, maxi(0, m16(m.w(0xC27C) - 1)))
+    else:
+        F_44d53(m, p - 9)
+        m.sw(0xC27C, m.w(0xC27C) + 1)
+        m.sw(0xC27E, m.w(0xC27E) + 25)
+
+
+POINTS = {1: 7, 2: 10, 3: 15, 4: 15, 5: 25, 6: 25, 7: 50, 8: 75, 9: 25, 10: 25, 11: 25}
+
+
+def F_2e213(m, t, k, v):                 # points de la victoire (C27E ; joueur : 9D94, 9D98)
+    if k == 12:
+        pts = m16(v * 2)
+    else:
+        pts = POINTS.get(k, v)
+    m.sw(0xC27E, m.w(0xC27E) + pts)
+    if t == 0:
+        m.sw(0x9D94, m.w(0x9D94) + pts)
+        m.sl(0x9D98, s32(m.l(0x9D98) + m16(pts * 10)))
+
+
+RANG_CLASSE = [1, 2, 2, 3, 3, 6, 4, 4, 6, 7, 7, 8, 8]      # classes 9 a 21
+
+
+def F_2e295(m, t, s):
+    if m.o(EQUIPE, s) != 1:
+        return
+    c = m.o(CLASSE, s) - 9
+    k = RANG_CLASSE[c] if 0 <= c <= 12 else t   # (autres classes : registre si = t)
+    F_2e213(m, t, k, -1)
+
+
+def F_7fff(m, t, s):                     # musique de la victoire (0x7eeb : hors modele)
+    if m.w(0x65A) == 0 or m.w(0x3077):
+        return
+    if m.o(EQUIPE, s) == 1:
+        if not F_45299(m, 1):
+            m.affichage(0x7EEB)
+        elif t != 0:
+            return
+        elif m.b(0xD1A2 + s) != -1 or F_ae23(m, 3, 0) == 0:
+            m.affichage(0x7EEB)
+        else:
+            m.affichage(0x7EEB)
+    elif s == m.w(0x662C):
+        m.affichage(0x7EEB)
+    elif m.o(EQUIPE, s) == 0:
+        m.affichage(0x7EEB)
+
+
+def F_2e30a(m, t, s):
+    """Victoire de t sur s : musique ; adversaires : radio, points, compteurs (9E12 joueur,
+    9E16 ailier)."""
+    ennemis = m.o(EQUIPE, t) != m.o(EQUIPE, s)
+    F_7fff(m, t, s)
+    if ennemis:
+        F_24410(m, t, 5)
+        F_2e295(m, t, s)
+        if t == 0:
+            m.sw(0x9E12, m.w(0x9E12) + 1)
+        elif t == m.w(0x662C):
+            m.sw(0x9E16, m.w(0x9E16) + 1)
+
+
+def F_2e36e(m, s):
+    """Boule de feu (classe 0x31) a la place de s, taille de s x la sienne / 256 ; rend son numero."""
+    t = m.o(0xC6D2, s) & 0xFFFF
+    k = F_286b8(m)
+    if k == -1:
+        if m.o(TYPE, s) == 13:
+            raise NonModelise("memoire d'un type 13 rendue (0x70c4)")
+        m.so(0xBFE0, s, -1)
+        k = s
+    else:
+        F_27bc4(m, s, k)
+        m.svec(pv(k), m.vec(pv(s)))
+        m.svec(VIT + 12 * k, m.vec(VIT + 12 * s))
+        m.sb(0xC30E + k, s)
+    F_2cacc(m, k, 0x31, m.b(0xC30E + k))
+    m.so(0xC6D2, k, m16(s32((m.o(0xC6D2, k) & 0xFFFF) * t) >> 8))
+    return k
+
+
+def _explosion_vaisseau(m, s):           # 0x2e449, types 12 et 13
+    groupe = F_45353(m, s) if m.o(TYPE, s) == 13 else -1
+    if s < 10:
+        if m.b(0xD1A2 + s) != -1 or (groupe != -1 and m.o(0xD3E6, s) == groupe):
+            F_24410(m, s, 7)
+        elif pourcent(m) < 3:
+            F_24410(m, s, 7)
+    p = m.b(0xD1A2 + s)
+    if p not in (-1, 8):
+        F_30447(m, p)
+    if s == m.w(0x662C):
+        m.sw(0x9E42, 1)
+        for d in range(10):
+            if m.b(0xD1A2 + d) > 8:
+                F_24410(m, d, 5)
+                break
+        m.sw(0x662C, -1)
+    F_4588f(m, s, 9)
+    m.so(0xBB8E, s, 8)
+    m.sb(0x6EA6 + 0x2A * m.o(0xC974, s), 3)
+    if m.o(TYPE, s) == 13:
+        raise NonModelise("explosion d'un type 13 (0x2d666)")
+    r = F_2e36e(m, s)
+    F_2e67f(m, s, m.w(_classe(m.o(CLASSE, s)) + 0x12))
+    if m.o(ECRAN_X, s) != -0x7FFF:
+        F_84b2(m, 4, s, 10)
+    return r

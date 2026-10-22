@@ -552,7 +552,7 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
   **`tools-py/wc/verif_ia.py [salthi|dralthi|krant|gratha] [PAS [GRAINE]]`** (~30 s pour 500 pas ;
   chaque fonction modelisee : DGROUP entier hors pile et valeur rendue compares a l'original a
   chaque appel reel ; zones ecrites par les interruptions exclues : pilote de musique
-  `7700-7A03`, compteurs a 60 Hz `84B0-84CF`, sons `D400-D4FF` ; branches non modelisees
+  `7700-7A03`, compteurs a 60 Hz `84B0-84CF`, sons `D400-D57F` ; branches non modelisees
   comptees a part). **0 ecart** sur les quatre adversaires (fonctions executees : ~120).
   - **Chasseur** (`0x4310f`) : sequenceur `0x43e01` (etat 9 : occupe ; reaction `0x43db7` :
     menace la plus proche `0x45162` (delai avant collision `0x44f12` < 30 pas), reaction `0x44e62`
@@ -706,6 +706,24 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   site d'appel) : `verif_ia.py` releve leurs ecritures en memoire (un appel fait par un autre est
   dans le releve de celui-ci) et le modele les rejoue (`m.affichage`). Option **`-t`** : le
   joueur vise l'adversaire et tire (couvre les degats aux ennemis).
+- **Destruction d'un vaisseau** (modelisee, 0 ecart ; `0x2e7c5`) : pilote nomme (octet `D1A2` >
+  8) dont le drapeau 0x20 est leve (`C270 + pilote - 9`) : il s'echappe une fois (drapeau
+  baisse, agressivite -25, manoeuvre 0x15, structure `D22C` / 2, radio 6) ; autres pilotes
+  nommes : une fois sur deux rien. Victoire (`0x2e30a`, tireur d'origine `0x2e647`) : musique
+  (`0x7fff` -> `0x7eeb`, hors modele) ; adversaires : radio 5, points (`0x2e295` -> `0x2e213` :
+  par classe 9-21, rangs 1-8 -> 7 a 75 points, `C27E` ; joueur : `9D94`, mot long `9D98` x 10),
+  compteurs `9E12` (joueur) / `9E16` (ailier). Explosion (`0x2e449`, types 12) : radio 7
+  (pilote nomme, chef du groupe, ou 3 %), mort d'un pilote (`0x30447` : equipier, ou pilote
+  nomme `0x44d53`), perte de l'ailier (`9E42`), etat 9, minuteur 8, groupe (`6EA6 + 0x2A x
+  C974`) = 3, boule de feu (`0x2e36e` : classe 0x31 a la place, taille x taille / 256), souffle
+  (`0x2e67f` : au-dela de 1 point, poussee force / masse `0x287b1` et degats, au plus 100, du
+  tireur d'origine), bruitage 4. **Radio** (`0x24410`, modelisee) : numero du message range dans
+  l'octet `D236 + i` (dit ensuite par le cockpit) pour les vaisseaux 0-9 a pilote nomme, de
+  classe 8, du groupe du joueur ou de l'equipe 1 ; ailier muet (`ADE`) : -1. Verifie : `-t`,
+  quatre adversaires, 1 500 pas ; victoires sur les quatre (Dralthi 5 et 7, Krant 3 et 5,
+  Salthi 13, Gratha 15), explosions de vaisseaux, mort du joueur. Non
+  modelises : type 13, nouvelle vague du TrainSim apres une victoire (creation d'un vaisseau,
+  ordre 4, mode 1). Pilotes nommes : aucun dans le TrainSim (ejection non exercee).
 - **Duree de vie** (modelisee, 0 ecart ; `0x2acf9`, chaque pas, objets 0-60 ; minuteur `BB8E`
   decompte par `0x2acd2` jusqu'a -1) : tir (8) a 0 -> fin (`0x286e6`), ou explosion pour la
   classe 0x1B ; missile (10) : octet `AE75` decompte, a 0 -> `0x2e7c5` ; leurre (11) : etat

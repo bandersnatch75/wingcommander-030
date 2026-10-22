@@ -96,15 +96,20 @@ FONCTIONS = {
     0x222C0: (ia.F_222c0, 1, 16), 0x22029: (ia.F_22029, 1, 16), 0x2DAA3: (ia.F_2daa3, 1, 0),
     0x26BA5: (ia.F_26ba5, 3, 0), 0x26B7D: (ia.F_26b7d, 2, 0), 0x26B0D: (ia.F_26b0d, 1, 0),
     0x2DF6D: (ia.F_2df6d, 2, 0), 0x2D2B8: (ia.F_2d2b8, 2, 0), 0x2C972: (ia.F_2c972, 2, 16),
+    # destruction, victoire, radio
+    0x24410: (ia.F_24410, 2, 0), 0x30447: (ia.F_30447, 1, 0), 0x2E213: (ia.F_2e213, 3, 0),
+    0x2E295: (ia.F_2e295, 2, 0), 0x7FFF: (ia.F_7fff, 2, 0), 0x2E30A: (ia.F_2e30a, 2, 0),
+    0x2E36E: (ia.F_2e36e, 1, 16),
 }
-# hors modele, ecritures relevees puis rejouees : texte, voyants, voix, selection d'arme du cockpit
-AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9)
+# hors modele, ecritures relevees puis rejouees : texte, voyants, voix, selection d'arme du cockpit,
+# musique (0x7eeb)
+AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB)
 # idem, relevees au site d'appel (overlay 10F0 charge a l'appel puis libere) : site -> (fonction,
 # instruction suivante)
 SITES = {0x2CA96: (0x24F77, 0x2CA9B), 0x2CAA6: (0x24FAD, 0x2CAAB)}
 PILOTE_SON = 0xB343                      # hors modele : ses poignees sont relevees et rejouees
 # ecrits par les interruptions pendant l'appel : pilote de musique, compteurs a 60 Hz
-HORS = ((0x7700, 0x7A04), (0x84B0, 0x84D0), (0xD400, 0xD500))   # (+ etat des sons)
+HORS = ((0x7700, 0x7A04), (0x84B0, 0x84D0), (0xD400, 0xD580))   # (+ etat des sons)
 LONGS = {0x2D09B: (1,), 0x2D124: (1,), 0x8CD1: (0, 1), 0x8BA1: (0,), 0x8BCB: (0,),
          0x44018: (2,)}   # arguments 32 bits (indices des arguments longs)
 
@@ -260,9 +265,18 @@ def main():
                 s[2] = (b.pas, args, [hex(x) for x in diff[:12]],
                         [(hex(x), avant[x], apres[x], m.d[x]) for x in diff[:6]],
                         (r, b.r('ax'), b.r('dx')) if rendu else None)
-    for off in choix:
-        adr = adresse(b, off)
-        b.mu.hook_add(UC_HOOK_CODE, entree(off), None, adr, adr)
+    fonc_adr = set()
+
+    def accrocher_fonctions():           # (overlays charges en cours de partie : 114B...)
+        for off in choix:
+            try:
+                adr = adresse(b, off)
+            except AssertionError:
+                continue
+            if (off, adr) not in fonc_adr:
+                fonc_adr.add((off, adr))
+                b.mu.hook_add(UC_HOOK_CODE, entree(off), None, adr, adr)
+    accrocher_fonctions()
     adr = adresse(b, PILOTE_SON)
     b.mu.hook_add(UC_HOOK_CODE, son_entree, None, adr, adr)
     aff_adr = set()
@@ -301,6 +315,7 @@ def main():
     while b.pas < p0 + npas and b.ticks < t0 + 8 * npas and b.fini is None:
         if b.ticks % 50 == 0:
             accrocher_affichage()
+            accrocher_fonctions()
         if tir:
             d = b.dgroup()                # (ecran : relatif au centre de la vue, 3BE4 / 3BE6)
             ex, ey, cx, cy = (struct.unpack_from("<h", d, a)[0]
