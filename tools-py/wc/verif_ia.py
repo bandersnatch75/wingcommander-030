@@ -101,10 +101,19 @@ FONCTIONS = {
     0x24410: (ia.F_24410, 2, 0), 0x30447: (ia.F_30447, 1, 0), 0x2E213: (ia.F_2e213, 3, 0),
     0x2E295: (ia.F_2e295, 2, 0), 0x7FFF: (ia.F_7fff, 2, 0), 0x2E30A: (ia.F_2e30a, 2, 0),
     0x2E36E: (ia.F_2e36e, 1, 16), 0x28AE9: (ia.F_28ae9, 3, 0),
+    # nouvelle vague, creation d'un vaisseau, ordre 4, modes 1 et 8
+    0x2CACC: (ia.F_2cacc, 3, 0), 0x312DD: (ia.F_312dd, 0, 0), 0x3166D: (ia.F_3166d, 2, 16),
+    0x314AA: (ia.F_314aa, 3, 0), 0x31763: (ia.F_31763, 1, 0), 0x3160B: (ia.F_3160b, 1, 0),
+    0x312A4: (ia.F_312a4, 3, 0), 0x3121B: (ia.F_3121b, 2, 16), 0x6B50: (ia.F_6b50, 0, 0),
+    0x6B9B: (ia.F_6b9b, 0, 0), 0x2E008: (ia.F_2e008, 0, 0), 0x425D0: (ia.F_425d0, 1, 0),
+    0x424F2: (ia.F_424f2, 1, 0), 0x44473: (ia.F_44473, 1, 0), 0x4432E: (ia.F_4432e, 3, 0),
+    0x45F18: (ia.F_45f18, 1, 0), 0x45EAA: (ia.F_45eaa, 1, 0), 0x46337: (ia.F_46337, 3, 0),
+    0x42D29: (ia.F_42d29, 2, 0), 0x42CAA: (ia.F_42caa, 3, 0), 0x45779: (ia.F_45779, 2, 0),
+    0x313B8: (ia.F_313b8, 2, 0),
 }
 # hors modele, ecritures relevees puis rejouees : texte, voyants, voix, selection d'arme du cockpit,
 # musique (0x7eeb)
-AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB)
+AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386)
 # idem, relevees au site d'appel (overlay 10F0 charge a l'appel puis libere) : site -> (fonction,
 # instruction suivante)
 SITES = {0x2CA96: (0x24F77, 0x2CA9B), 0x2CAA6: (0x24FAD, 0x2CAAB),
@@ -189,6 +198,8 @@ def main():
         affs.append((off, [(x, apres[x]) for x in range(lim) if avant[x] != apres[x]], b.r('ax')))
 
     def son_entree(mu, adr, taille, _):
+        if attente_aff or avant_site:       # (son joue par l'affichage : dans son releve)
+            return
         sp = b.r('sp')
         ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
         ret = cs * 16 + ip

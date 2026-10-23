@@ -706,6 +706,27 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   site d'appel) : `verif_ia.py` releve leurs ecritures en memoire (un appel fait par un autre est
   dans le releve de celui-ci) et le modele les rejoue (`m.affichage`). Option **`-t`** : le
   joueur vise l'adversaire et tire (couvre les degats aux ennemis).
+- **Nouvelle vague** (modelisee, 0 ecart) : quand plus aucun vaisseau de l'equipe 1 n'est en
+  vol (`0x2e008`), `0x312dd` : TrainSim (`3077`) : musique (`0x7eeb`), `C4`, bonus de temps
+  (`0x6b50` : mot long `9D9C`), temps de la vague (`0x6b9b` : `9D96` = 0x960 + 400 x `307B`) ;
+  fiche de vague `DGROUP:682F + 0x4D x (660B + C178)` (octet +0x1E = numero attendu, sinon fin
+  des vagues : `660B` = -1) : `0x30dfc` (affichage, escortes `0x30afb` / `0x307f9` non
+  modelisees), puis jusqu'a 10 vaisseaux (`0x3166d`, fiches de pilote `DGROUP:6E80 + 0x2A p`) :
+  disponibilite du pilote (`0x30538`), place 1-9 (`0x2c945`), classe (`0x2cacc` : boucliers,
+  blindage, energie, armes de la classe, vitesse maximale), fiche (`0x314aa` : point de
+  navigation + decalage, lacet, tangage, roulis, equipe, vitesse, niveau, ordre `0x4573c`,
+  groupe, chef `C960`, formation predefinie `0x313b8` : table `DGROUP:FE4`, place dans `C1FA +
+  6 i`), ordre de depart (`0x31763`), duree des decisions (`0x3160b` : `CA4C`, decalage
+  `C9B0`) ; placement au hasard entre 5 000 et 10 000 du joueur, sans chevauchement
+  (`0x312a4`, `0x3121b`).
+  **Ordre 4, escorte** (`0x424f2`) : sans chef, ordre 0 ; chef perdu, le remplacer (`0x45f18`,
+  `0x45eaa`) ; reprendre le mode du chef (4, 6 : `0x46337`) ; mode -1 -> 8 ; 4 / 6 combat
+  (`0x42069`, `0x421ac`) ; **8 formation** (`0x44473` : place = celle du chef + decalage sur
+  ses axes + 3 x sa vitesse ; `0x4432e` : rattraper, regler la vitesse `0x44018`, en place
+  prendre les axes du chef, virages bornes, roulis aligne). **Modes 1 et 8 de l'ordre 2**
+  (`0x42d29`) : rejoindre le chef (`0x42caa`) ; a moins de 5 000 : mode 4 (combat). Non
+  modelises : combat de groupe (`0x4567e`), ordre 4 de l'equipe 0 (`0x42466`), ordres de depart
+  7, 8, 10. Verifie : quatre adversaires (`-c`, `-c -t`), vague complete chaque fois.
 - **Collisions** (modelisees, 0 ecart ; `0x2b89d` selon le type de i) : **leurre** (11,
   `0x2bb31`) : sauf contre son tireur pendant son delai, poussee = vitesse x masse (`0x28802`),
   puis explosion, vitesse nulle. **Missile** (10, `0x2bade`) : test sur l'image (`0x48610`,

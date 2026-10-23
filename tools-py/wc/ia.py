@@ -1355,9 +1355,8 @@ def F_45299(m, cas):
             return 1
         if cas == 2 and m.o(0xCDE2, s) in (4, 6):
             return 1
-    if cas == 1 and m.w(0x660B) != -1:
-        if not any(m.o(TYPE, s) == 12 and m.o(EQUIPE, s) == 1 for s in range(10)):
-            raise NonModelise("0x312dd")
+    if cas == 1:
+        F_2e008(m)
     return 0
 
 
@@ -1860,7 +1859,7 @@ def F_2cacc(m, s, typ, tireur):
         m.so(0xBB02, s, 0)
         m.sb(CIBLE + s, -1)
         if m.o(TYPE, s) >= 12:
-            raise NonModelise("creation d'un vaisseau (0x2cacc)")
+            _fiche_vaisseau(m, s, rec)
         return
     if m.w(rec + 0x18) == 0:
         m.so(0xBB02, s, m.w(rec + 0x22))
@@ -2194,6 +2193,8 @@ def F_42df7(m, i):
         F_457a6(m, i, 1)
     elif mode in (4, 6):
         F_421ac(m, i, F_420b3(m, i))
+    elif mode in (1, 8):
+        F_42d29(m, i, di)
     else:
         raise NonModelise("mode tactique %d" % mode)
 
@@ -2206,6 +2207,8 @@ def F_4310f(m, i):
     o = m.o(0xAE4C, i)
     if o == 2:
         F_42df7(m, i)
+    elif o == 4:
+        F_425d0(m, i)
     elif o == 5:
         F_41f68(m, i)
     else:
@@ -2300,10 +2303,10 @@ def F_2e647(m, s):                       # tireur d'origine (en remontant C30E)
         s = c
 
 
-def F_2e008(m):
+def F_2e008(m):                         # plus d'ami en vol : vague suivante
     if m.w(0x660B) != -1:
         if not any(m.o(TYPE, s) == 12 and m.o(EQUIPE, s) == 1 for s in range(10)):
-            raise NonModelise("0x312dd")
+            F_312dd(m)
 
 
 def F_2e67f(m, s, puissance):
@@ -3160,3 +3163,411 @@ def _collision_vaisseau(m, i, j, rel):
         m.svec(pv(i), [s32(a - b) for a, b in zip(m.vec(pv(i)), m.vec(VIT + 12 * i))])
         m.sl(CONSIGNE + 4 * i, 0)
         m.svec(VIT + 12 * i, m.vec(VIT + 12 * j))
+
+
+
+# --- creation d'un vaisseau, nouvelle vague (1135, 1150), ordre 4, modes 1 et 8 (11CA, 11DF) ---------
+def _fiche_vaisseau(m, s, rec):
+    """Fin de 0x2cacc pour un vaisseau (types >= 12) : boucliers (actuels et maximaux), blindage,
+    energie, degats a 0, vitesse maximale (0x26b0d), pilote (C8B8 = 4), armes de la classe ;
+    joueur : armes selectionnees (6630 canon, 6632 autre)."""
+    for a in (0xC430, 0xC988):
+        m.sw(a + 4 * s, m.w(rec + 0x5B))
+        m.sw(a + 2 + 4 * s, m.w(rec + 0x5D))
+    for k, c in enumerate((0x5F, 0x61, 0x63, 0x65)):
+        m.sw(0xC85E + 8 * s + 2 * k, m.w(rec + c))
+    m.sl(0xBE6C + 4 * s, m.l(rec + 0xC))
+    m.sb(0xC3A0 + s, 0)
+    m.sb(0xD22C + s, 0)
+    F_26b0d(m, s)
+    m.sb(0xC8B8 + s, 4)
+    b = _arme(s, 0)
+    m.d[b:b + 0x33] = m.d[rec + 0x28:rec + 0x28 + 0x33]
+    if s == 0:
+        m.sw(0x6632, -1)
+        m.sw(0x6630, -1)
+        for k in range(m.b(b) - 1, -1, -1):
+            if m.b(b + 5 + 5 * k) == 0:
+                if m.w(_classe(m.w(b + 1 + 5 * k)) + 2) == 8:
+                    m.sw(0x6630, m.w(b + 1 + 5 * k))
+                else:
+                    m.sw(0x6632, k)
+    m.so(0xBE3A, s, 100)
+    m.sb(0xCA3C + s, -1)
+
+
+def _tourner_objet(m, k, angle, axe):    # 0x27d1f / 0x27d50 / 0x27d81 : puis 0x27c33
+    d, h, a = (m.vec(x + 12 * k) for x in (DROITE, HAUT, AVANT))
+    if axe == "tangage":
+        h, a = vol.tourner(m.t, angle, h, a)
+    elif axe == "lacet":
+        d, a = vol.tourner(m.t, angle, d, a, lacet=True)
+    else:
+        d, h = vol.tourner(m.t, angle, d, h)
+    for x, v in zip((DROITE, HAUT, AVANT), (d, h, a)):
+        m.svec(x + 12 * k, v)
+    F_27c33(m, k)
+
+
+def _point(n):                           # point de navigation n de la mission (DGROUP:689B)
+    return 0x689B + 0x4D * n
+
+
+def F_31763(m, k):
+    """Ordre de depart du vaisseau k : point de navigation (ADC4), selon l'ordre (AE4C) ; pilote
+    nomme (octet D1A2) d'apres le niveau, agressivite 0."""
+    m.sb(0xC236 + k, 0)
+    F_44e3f(m, k)
+    m.so(ETAT, k, -1)
+    di = m.o(0xD3E6, k)
+    m.svec(0xADC4 + 12 * k, m.vec(_point(m.w(0xC178))))
+    o = m.o(0xAE4C, k)
+    if 1 <= o <= 4:
+        m.so(0xD3E6, k, di)
+    elif o == 6:
+        m.svec(0xADC4 + 12 * k, m.vec(_point(di)))
+    elif o in (7, 8, 10):
+        raise NonModelise("ordre de depart %d (0x31763)" % o)
+    p = m.o(PILOTE, k)
+    m.sb(0xD1A2 + k, p - 5 if p > 4 else -1)
+    m.sb(AGRESSIVITE + k, 0)
+
+
+def F_314aa(m, k, p, n):
+    """Vaisseau k d'apres la fiche de pilote p (DGROUP:6E80 + 0x2A p) : etat remis a zero,
+    position au point de navigation n + decalage, orientation (lacet, tangage, roulis), equipe,
+    vitesse, niveau, ordre, groupe, chef."""
+    for a in (0xD236, 0xCA3C):
+        m.sb(a + k, -1)
+    m.so(0xBFE0, k, -1)
+    m.sb(0xC458 + k, 0)
+    m.so(0xBFC2, k, 0)
+    for a in (0xD22C, 0xC3A0, 0xBD0E, 0xBFD6):
+        m.sb(a + k, 0)
+    m.so(0xC17A, k, 0)
+    m.so(0xC670, k, 0)
+    m.so(0xB7B6, k, 0)
+    m.sb(0xB84A + k, 1)
+    m.so(0xC974, k, p)
+    m.sb(0xC16E + k, n)
+    f = 0x6E80 + 0x2A * p
+    m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(_point(m.b(f + 8))), m.vec(f + 9))])
+    _tourner_objet(m, k, m16(-m.w(f + 0x15)), "lacet")
+    _tourner_objet(m, k, m16(-m.w(f + 0x17)), "tangage")
+    _tourner_objet(m, k, m.w(f + 0x19), "roulis")
+    m.so(EQUIPE, k, m.w(f + 2))
+    m.sl(CONSIGNE + 4 * k, s32(m.w(f + 0x1C) << 8))
+    m.so(PILOTE, k, m.w(f + 0x20))
+    F_4573c(m, k, m.w(f + 6))
+    m.so(0xD3E6, k, m.b(f + 0x29))
+    m.so(0xC960, k, F_45353(m, m.b(f + 0x27)))
+    F_313b8(m, k, f)
+    m.svec(VIT + 12 * k, [0, 0, 0])
+    F_31763(m, k)
+
+
+def F_3160b(m, k):                       # duree des decisions (CA4C) et decalage (C9B0)
+    m.sb(0xCA4C + k, m.b(0x10D4 + 2 * m.o(PILOTE, k)))
+    m.sb(0xC9B0 + k, 1)
+    di = 1
+    while di <= 9:
+        if m.o(TYPE, di) == 12 and di != k and m.b(0xC9B0 + di) == m.b(0xC9B0 + k) \
+                and m.b(0xCA4C + di) == m.b(0xCA4C + k):
+            m.sb(0xC9B0 + k, m.b(0xC9B0 + k) + 1)
+            di = 1
+            if m.b(0xC9B0 + k) > m.b(0xCA4C + k):
+                break
+        di += 1
+
+
+def F_30598(m, k):                       # ordre 7 : vaisseau en attente (type 1)
+    if m.o(0xAE4C, k) == 7:
+        m.so(0xBB8E, k, m.o(TYPE, k))
+        m.so(TYPE, k, 1)
+
+
+def F_315db(m, p):
+    return 1 if p == m.w(0x9560) or any(m.w(0x9562 + 2 * k) == p for k in range(8)) else 0
+
+
+def F_30538(m, x):                       # le pilote x est-il disponible ?
+    if x <= 4:
+        return 1
+    if x == 13:
+        return 1 if m.w(0xAE) != 4 else 0
+    if 5 <= x <= 12:
+        return 1 if m.w(0xC256 + 2 * x) == 0 else 0
+    if 14 <= x <= 17:
+        return F_44d10(m, x - 14, 1)
+    return 0
+
+
+def F_3166d(m, p, n):
+    """Vaisseau de la fiche p (une place parmi 1-9) au point n ; rend son numero ou -1."""
+    if p == -1:
+        return -1
+    f = 0x6E80 + 0x2A * p
+    typ = m.w(f)
+    if typ in (0x16, 0x17):
+        raise NonModelise("base ou vaisseau amiral (0x49150)")
+    if F_45353(m, p) != -1 or m.b(f + 0x26) != 0:
+        return -1
+    if m.w(f + 6) != 8 and not F_30538(m, m.w(f + 0x20)):
+        if m.w(f + 0x20) <= 8:
+            return -1
+        m.sw(f + 0x20, 3)
+    m.sb(f + 8, n)
+    if F_315db(m, p):
+        n = -1
+    k = F_2c945(m, typ, -1)
+    if k != -1:
+        F_314aa(m, k, p, n)
+        F_3160b(m, k)
+        F_30598(m, k)
+    return k
+
+
+def F_3121b(m, k, dmin):                 # place libre : assez loin du joueur, rien a 2 rayons
+    if F_27e1d(m, k, 0) < dmin:
+        return 0
+    for s in range(0x40):
+        if s == k or m.o(TYPE, s) < 8:
+            continue
+        m.svec(COLLISION, [s32(b - a) for a, b in zip(m.vec(pv(k)), m.vec(pv(s)))])
+        if F_8ee0(m, COLLISION, m16(m16(m.o(RAYON, s) + m.o(RAYON, k)) << 1)):
+            return 0
+    return 1
+
+
+def F_312a4(m, k, dmin, dmax):           # placement au hasard autour du joueur
+    if k == -1:
+        return
+    while not F_3121b(m, k, dmin):
+        m.svec(pv(k), [s32(a + b) for a, b in
+                       zip(m.vec(pv(0)), _vecteur_hasard(m, hasard(m, dmax)))])
+
+
+def F_30dfc(m, f):
+    """Debut d'une vague (fiche de vague f) : affichage, memoire des types 13, escortes."""
+    m.affichage(0x5363)
+    for s in range(10):
+        if m.o(TYPE, s) == 13:
+            raise NonModelise("memoire d'un type 13 rendue (0x70c4)")
+    for si in (1, 2):
+        b = m.b(0xC13A + 0xD * si)
+        if b != -1 and not any(m.w(f + 0x35 + 2 * k) == b for k in range(2)):
+            raise NonModelise("escorte (0x30afb)")
+    for d in range(2):
+        w = m.w(f + 0x35 + 2 * d)
+        if w != -1 and not any(m.b(0xC13A + 0xD * k) == w for k in range(4)):
+            raise NonModelise("escorte (0x307f9)")
+    m.affichage(0x5386)
+
+
+def F_6b50(m):                           # bonus de temps (mot long 9D9C)
+    a = lmul(m.w(0x307B) + 1, 1000)
+    b = lmul(m.w(0x3079), 100)
+    c = s32(m16((m.w(0x3079) + 1) * m.w(0x9D96)) * 2)
+    m.sl(0x9D9C, s32(a + b + c))
+
+
+def F_6b9b(m):                           # temps de la vague (9D96)
+    m.sw(0x9D96, m16(m.w(0x307B) * 400 + 0x960))
+
+
+def F_312dd(m):
+    """Vague suivante : TrainSim (3077) : musique, temps ; fiche de vague (DGROUP:682F + 0x4D x
+    (660B + C178)) : vaisseaux crees (0x3166d) et places entre 5 000 et 10 000 du joueur."""
+    if m.w(0x3077):
+        m.affichage(0x7EEB)
+        m.sw(0xC4, 0x3C if m.w(0x660B) == -1 else 0x1E)
+        F_6b50(m)
+        F_6b9b(m)
+    if m.w(0x660B) != -1 and m.w(0xAC) == 0:
+        f = 0x682F + 0x4D * m16(m.w(0x660B) + m.w(0xC178))
+        b = m.b(f + 0x1E)
+        v = m.w(0x660B)
+        m.sw(0x660B, v + 1)
+        if b == v:
+            F_30dfc(m, f)
+            m.sb(f + 0x1E, -1)
+            for d in range(10):
+                F_312a4(m, F_3166d(m, m.w(f + 0x39 + 2 * d), m.w(0xC178)), 5000, 10000)
+        else:
+            m.sw(0x660B, -1)
+
+
+def F_45779(m, i, o):
+    if m.o(0xCDE2, i) == 6:
+        m.so(0xAE4C, i, o)
+    else:
+        F_4573c(m, i, o)
+
+
+def F_45eaa(m, i):                       # prend l'ordre, le groupe et le point du chef
+    c = m.o(0xC960, i)
+    if c != -1 and m.o(TYPE, i) >= 12:
+        m.so(0xAE4C, i, m.o(0xAE4C, c))
+        m.so(0xD3E6, i, m.o(0xD3E6, c))
+        m.svec(0xADC4 + 12 * i, m.vec(0xADC4 + 12 * c))
+        m.so(0xC960, i, -1)
+
+
+def F_45f18(m, i):                       # le chef est perdu : i le remplace
+    c = m.o(0xC960, i)
+    if c != -1 and m.o(TYPE, i) >= 12:
+        F_45eaa(m, i)
+        m.so(0xC960, i, m.o(0xC960, c))
+        for s in range(10):
+            if m.o(0xC960, s) == c:
+                m.so(0xC960, s, i)
+
+
+def F_44d82(m, i):
+    x = m16(m.o(PILOTE, i) - 14)
+    F_24410(m, i, F_44d10(m, x, 4))
+    F_44d44(m, x, 8)
+
+
+def F_46337(m, i, c, mode):
+    if m.o(0xCDE2, i) != mode:
+        F_457a6(m, i, mode)
+        if m.b(0xD1A2 + i) > 8 and not F_44d10(m, m16(m.o(PILOTE, i) - 14), 8):
+            F_44d82(m, i)
+    m.sb(CIBLE + i, c)
+
+
+def _place_formation(m, c, off):         # 0x43fbe : place du chef + decalage + 3 x sa vitesse
+    p = m.vec(pv(c))
+    for k, axe in ((2, AVANT), (1, HAUT), (0, DROITE)):
+        p = _decaler(m, p, m.vec(axe + 12 * c), m.w(off + 2 * k))
+    v = m.vec(VIT + 12 * c)
+    return [s32(a + 3 * b) for a, b in zip(p, v)]
+
+
+def F_4432e(m, i, p, c):
+    _rejoindre(m, i, m.vec(p), c)
+
+
+def _rejoindre(m, i, p, c):
+    """0x4432e : rejoindre la place p dans la formation du chef c : rattraper (vitesse maximale, au-dela de
+    3 000 postcombustion), regler la vitesse (0x44018), ou celle du chef ; en place (< 200) :
+    axes du chef ; virages bornes a 10 et roulis aligne a moins de 700."""
+    F_27e41(m, i, [s32(a + b) for a, b in zip(m.vec(pv(i)), m.vec(AVANT + 12 * c))])
+    cos1 = m.w(COS_I)
+    F_27e41(m, i, p)
+    if m.w(COS_I) < 40:
+        F_2d124(m, i, 0x500)
+    elif m.w(DIST) > 2000:
+        F_4596c(m, i)
+        if m.w(DIST) > 3000 and m.w(COS_I) > 70 and F_44ee4(m, i):
+            F_2f80d(m, i, 5)
+    elif m.w(DIST) > 200:
+        F_44018(m, i, m.w(DIST), m.l(CONSIGNE + 4 * c))
+    else:
+        F_2d124(m, i, m.l(CONSIGNE + 4 * c))
+    if m.w(DIST) < 200:
+        F_2d1c9(m, i)
+        if cos1 > 90:
+            F_27bc4(m, c, i)
+            return
+        if c != -1:
+            _viser_vec(m, i, 0, m.vec(AVANT + 12 * c))
+    elif F_45440(m, i):
+        _viser_vec(m, i, 0, m.vec(VEC_TMP))
+    if m.w(DIST) < 700:
+        F_4522e(m, i, 10)
+        if cos1 > 90:
+            m.so(VISE_ROULIS, i, F_27f90(m, i, c))
+
+
+def F_44473(m, i):                       # mode 8 : tenir sa place dans la formation
+    c = m.o(0xC960, i)
+    p = _place_formation(m, c, 0xC1FA + 6 * i)
+    m.svec(0xCA6A + 12 * i, p)
+    _rejoindre(m, i, p, c)
+
+
+def F_424f2(m, i):
+    """Ordre 4 (escorte du chef C960) : sans chef, ordre 0 ; chef perdu, i le remplace ; mode
+    du chef (4, 6) repris ; puis selon le mode : -1 -> 8, 4 / 6 combat, 8 formation."""
+    c = m.o(0xC960, i)
+    if c == -1:
+        F_45779(m, i, 0)
+        return
+    if F_451dd(m, c):
+        F_45f18(m, i)
+        return
+    if m.o(0xCDE2, c) in (6, 4) and m.o(0xCDE2, i) != m.o(0xCDE2, c):
+        F_46337(m, i, m.b(CIBLE + i), m.o(0xCDE2, c))
+    mode = m.o(0xCDE2, i)
+    if mode == -1:
+        F_457a6(m, i, 8)
+    elif mode in (4, 6):
+        F_421ac(m, i, F_42069(m, i))
+    elif mode == 8:
+        F_44473(m, i)
+    else:
+        raise NonModelise("mode tactique %d (ordre 4)" % mode)
+
+
+def F_425d0(m, i):
+    if m.o(EQUIPE, i) == 0:
+        raise NonModelise("ordre 4, equipe 0 (0x42466)")
+    F_424f2(m, i)
+
+
+def F_42caa(m, i, j, d):                 # rejoindre j (viser, rarement virer ; postcombustion)
+    if F_45440(m, i):
+        if pourcent(m) < 95:
+            F_281ac(m, i, j)
+        else:
+            F_43ed8(m, i, 20)
+    if d > 2000 and F_44ee4(m, i):
+        F_2f80d(m, i, 10)
+    else:
+        F_4596c(m, i)
+
+
+def F_42d29(m, i, j):
+    """Modes 1 et 8 de l'ordre 2 : rejoindre le chef j ; ennemi proche -> le combattre (0x4567e,
+    non modelise) ; a moins de 5 000 : mode 4 (combat)."""
+    d = F_27e1d(m, i, j) & 0xFFFF
+    if m.o(TYPE, j) != 1:
+        seuil = m16(70 - 15 * maxi(0, mini(4, m.o(PILOTE, i))))
+        if F_4646e(m, i) > seuil and d > 5000:
+            F_42caa(m, i, j, d)
+            return
+    e = F_45a56(m, i, 10000)
+    if e != -1 and ((m16(m.w(DIST) * 3) & 0xFFFF) < d or m.o(TYPE, j) == 1):
+        raise NonModelise("combat de groupe (0x4567e)")
+    if d < 5000:
+        F_46337(m, i, j, 4)
+    else:
+        F_42caa(m, i, j, d)
+
+
+
+def F_313b8(m, k, f):
+    """Formation predefinie (octet +0x28 de la fiche f) : place de k par rapport au chef de tete
+    (table DGROUP:FE4, 0x30 octets par formation, 6 par place) dans C1FA + 6 k ; sauf chef joueur
+    (sans D92) : axes du chef, position au point de navigation + decalage, vitesse du chef."""
+    if m.b(f + 0x28) == -1:
+        return
+    si, chef = f, k
+    while m.b(si + 0x27) != -1:
+        chef = F_45353(m, m.b(si + 0x27))
+        si = 0x6E80 + 0x2A * m.b(si + 0x27)
+    a = 0xFE4 + m16(m.b(f + 0x28) * 0x30) + m.b(f + 0x1B) * 6
+    b = 0xFE4 + m16(m.b(si + 0x28) * 0x30) + m.b(si + 0x1B) * 6
+    for n in range(3):
+        m.sw(0xC1FA + 6 * k + 2 * n, m.w(a + 2 * n) - m.w(b + 2 * n))
+    if chef == 0 and m.w(0xD92) == 0:
+        return
+    F_27bc4(m, chef, k)
+    m.svec(pv(k), [s32(x + y) for x, y in zip(m.vec(_point(m.b(si + 8))), m.vec(si + 9))])
+    p = m.vec(pv(k))
+    for n, axe in ((2, AVANT), (1, HAUT), (0, DROITE)):
+        p = _decaler(m, p, m.vec(axe + 12 * k), m.w(0xC1FA + 6 * k + 2 * n))
+    m.svec(pv(k), p)
+    m.sl(CONSIGNE + 4 * k, s32(m.w(si + 0x1C) << 8))
