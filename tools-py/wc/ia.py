@@ -3571,3 +3571,385 @@ def F_313b8(m, k, f):
         p = _decaler(m, p, m.vec(axe + 12 * k), m.w(0xC1FA + 6 * k + 2 * n))
     m.svec(pv(k), p)
     m.sl(CONSIGNE + 4 * k, s32(m.w(si + 0x1C) << 8))
+
+
+# --- un pas complet du vol (0x5515) ---------------------------------------------------------------
+def _lire_objet(m, i):                   # (champs lus par les modeles de vol.py)
+    w = lambda a: m.o(a, i)
+    return {"i": i, "type": w(TYPE), "etat": w(ETAT), "c364": w(0xC364), "classe": w(CLASSE),
+            "minuteur": w(MINUTEUR), "vise_tangage": w(VISE_TANGAGE), "vise_lacet": w(VISE_LACET),
+            "vise_roulis": w(VISE_ROULIS), "carburant": m.l(0xBE6C + 4 * i),
+            "tangage": w(0xBF42), "lacet": w(0xBD9A), "roulis": w(0xD1AC),
+            "d1a2": m.b(0xD1A2 + i), "drapeaux_c38c": w(DRAPEAUX),
+            "consigne": m.l(CONSIGNE + 4 * i), "position": m.vec(pv(i)),
+            "vitesse": m.vec(VIT + 12 * i), "droite": m.vec(DROITE + 12 * i),
+            "haut": m.vec(HAUT + 12 * i), "avant": m.vec(AVANT + 12 * i)}
+
+
+def _rotations(m, i):                    # 0x2b155 (vol.rotations)
+    o = vol.rotations(m.t, _lire_objet(m, i))
+    for a, n in ((DROITE, "droite"), (HAUT, "haut"), (AVANT, "avant")):
+        m.svec(a + 12 * i, o[n])
+    for a, n in ((0xBF42, "tangage"), (0xBD9A, "lacet"), (0xD1AC, "roulis")):
+        m.so(a, i, o[n])
+
+
+def _mouvement(m, i):                    # 0x2b1e0 (vol.mouvement)
+    if m.o(TYPE, i) >= 11:
+        e = m.o(ETAT, i)
+        if e == 5:                       # derive : fin une fois sur 10
+            m.sb(0xC458 + i, 0)
+            if hasard(m, 100) < 10:
+                F_4588f(m, i, -1)
+        elif e == 6:                     # freinage : vitesse ramenee a la consigne
+            F_458e1(m, i)
+            v = vol.normaliser(m.t, m.vec(VIT + 12 * i))
+            m.svec(VIT + 12 * i, [fmul(c, m.l(CONSIGNE + 4 * i)) for c in v])
+            if m.l(CONSIGNE + 4 * i) == 0:
+                F_4588f(m, i, -1)
+    o = _lire_objet(m, i)
+    r = vol.mouvement(m.t, o)
+    if o["type"] >= 11 and o["etat"] == 1 and o["c364"] != 1 and r["etat"] == -1 \
+            and m.l(0x9152) != 0:
+        m.sl(0x9152, 0)                  # fin de la postcombustion : son arrete (0x8494)
+    m.svec(VIT + 12 * i, r["vitesse"])
+    m.svec(pv(i), r["position"])
+    m.so(ETAT, i, r["etat"])
+    m.so(MINUTEUR, i, r["minuteur"])
+    m.sl(0xBE6C + 4 * i, r["carburant"])
+    if r["c458"] is not None:
+        m.sb(0xC458 + i, r["c458"])
+    if i == 0 and o["type"] >= 11 and o["etat"] < 5 and o["c364"] != 1:
+        m.svec(0xBB82, r["acc"])
+
+
+def _actionneur(m, i):                   # 0x2ceb6 (vol.actionneur)
+    if m.o(ETAT, i) == 8:                # ebranle : reprend si drapeau 1, ou au hasard
+        if F_44df8(m, i, 1):             # (minuteur ecoule et tenue du pilote, 0x46036)
+            F_4588f(m, i, -1)
+        else:
+            if m.o(0xBB8E, i) == -1 and F_46036(m, i, 7):
+                m.so(ETAT, i, -1)
+            return
+    o = _lire_objet(m, i)
+    r = vol.actionneur(m.t, o)
+    for a, n in ((0xBF42, "tangage"), (0xBD9A, "lacet"), (0xD1AC, "roulis"),
+                 (VISE_TANGAGE, "vise_tangage"), (VISE_LACET, "vise_lacet"),
+                 (VISE_ROULIS, "vise_roulis")):
+        m.so(a, i, r[n])
+
+
+def F_5549(m, p):                        # voyant du cockpit (A868 + 6 k) qui s'eteint
+    if m.w(p) != 0:
+        m.sw(p, m.w(p) - 4)
+        m.sw(p + 2, 0)
+        m.sw(p + 4, 0)
+    else:
+        m.sw(p + 2, 0)
+
+
+def F_55be(m):
+    """Entretien : hors TrainSim, tous les 32 / 16 pas (non modelise) ; vue cockpit : voyants qui
+    s'eteignent, couleurs envoyees au pilote graphique (hors modele)."""
+    if m.w(0xAC) == 0 and m.w(0x3077) == 0:
+        if m.w(0xC0B8) & 0x1F == 0:
+            raise NonModelise("entretien (0x6e09)")
+        if m.w(0xBFF6) and m.w(0xC0B8) & 0xF == 0:
+            raise NonModelise("entretien (0x49196)")
+    if m.w(0x6624) == 0:
+        for k in range(6):
+            F_5549(m, 0xA868 + 6 * k)
+            m.affichage(0x7A46)
+    elif m.l(0x8D98) != 0:
+        raise NonModelise("0x8494")
+
+
+def F_450da(m):
+    for k in range(10):
+        m.so(MENACE, k, -1)
+
+
+def _fumee(m, s):                        # 0x2b67b, type 12 : fumee d'un vaisseau endommage
+    if m.o(ECRAN_X, s) == -0x7FFF or m.w(0xC752) & 3:
+        return
+    if m.o(0xC17A, s) < m16((m.w(_classe(m.o(CLASSE, s)) + 0x10) >> 1) - 1):
+        return
+    k = F_286b8(m)
+    if k == -1:
+        return
+    t = [fmul(c, s32(-(m.o(RAYON, s) << 8))) for c in m.vec(AVANT + 12 * s)]
+    m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(s)), t)])
+    t = _vecteur_hasard(m, 20)
+    m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), t)])
+    m.svec(VIT + 12 * k, [0, 0, 0])
+    F_2cacc(m, k, F_ae23(m, 2, 0) + 0x34, s)
+    m.so(0xC6D2, k, m.o(0xC6D2, s))
+    if F_ae23(m, 3, 0) == 0:
+        F_84b2(m, 7, s, -2)
+
+
+def F_2b67b(m, s):
+    t = m.o(TYPE, s)
+    if t in (5, 6, 7, 9, 10):
+        F_2b534(m, s)
+    elif t == 12:
+        _fumee(m, s)
+
+
+def F_43536(m, i):                       # missile : explosion pres d'un vaisseau
+    if m.o(0xBB8E, i) != -1:
+        return
+    for s in range(10):
+        if s == i or m.o(TYPE, s) < 12:
+            continue
+        d = F_27e1d(m, i, s)
+        if m.w(_classe(m.o(CLASSE, i)) + 4) > d or (d < 0x32 and hasard(m, 7) == 0):
+            F_2e7c5(m, i, i)
+            return
+
+
+def F_2d245(m):                          # tri des candidats (D240) par distance (BE58)
+    n = m.b(0x6649)
+    for di in range(n - 1):
+        for si in range(di + 1, n):
+            if m.w(0xBE58 + 2 * si) < m.w(0xBE58 + 2 * di):
+                c, dd = m.b(0xD240 + di), m.w(0xBE58 + 2 * di)
+                m.sw(0xBE58 + 2 * di, m.w(0xBE58 + 2 * si))
+                m.sb(0xD240 + di, m.b(0xD240 + si))
+                m.sw(0xBE58 + 2 * si, dd)
+                m.sb(0xD240 + si, c)
+
+
+def _candidat(m, s):
+    n = m.b(0x6649)
+    m.sb(0xD240 + n, s)
+    m.sw(0xBE58 + 2 * n, m.w(DIST))
+    m.sb(0x6649, n + 1)
+
+
+def _viser_et_foncer(m, i):              # viser VEC_TMP, vitesse de la classe + 10
+    _viser_vec(m, i, 0, m.vec(VEC_TMP))
+    _foncer(m, i)
+
+
+def _foncer(m, i):
+    m.sl(CONSIGNE + 4 * i, s32(s32(F_26ad0(m, i) + 10) << 8))
+
+
+def F_435b0(m, i):
+    """Leurre 0x1D : suit sa cible tant qu'elle est devant ; sinon cherche le vaisseau le plus
+    proche (< 9 000) devant et qui lui tourne le dos, de preference d'etat de dessin 3, 2, 1 ;
+    sans cible, explose."""
+    if m.w(COS_I) >= 0 and m.b(CIBLE + i) != -1:
+        _viser_et_foncer(m, i)
+        return
+    m.sb(CIBLE + i, -1)
+    m.sb(0x6649, 0)
+    for s in range(10):
+        if s == i or m.o(TYPE, s) < 12:
+            continue
+        F_27ead(m, i, s)
+        if m.w(DIST) < 9000 and m.w(COS_I) > 0 and m.w(COS_J) < 0:
+            _candidat(m, s)
+    F_2d245(m)
+    n = m.b(0x6649)
+    if n > 0:
+        pref = 3
+        while pref > 0:
+            for k in range(n):
+                c = m.b(0xD240 + k)
+                if m.o(TYPE, c) == 13 or m.b(0xC458 + c) == pref:
+                    m.sb(CIBLE + i, c)
+                    pref = 0
+                    break
+            pref -= 1
+    if m.b(CIBLE + i) == -1:
+        F_2e7c5(m, i, i)
+
+
+def F_436e0(m, i):
+    """Leurre 0x1E : actif (C364 = 4), choisit le vaisseau ennemi (ou sans octet BFD6) le plus
+    proche (< 9 000), puis le vise a pleine vitesse."""
+    if m.o(0xC364, i) != 4:
+        return
+    if m.b(CIBLE + i) == -1:
+        m.sb(0x6649, 0)
+        for s in range(10):
+            if s == i or m.o(TYPE, s) < 12:
+                continue
+            if m.o(EQUIPE, s) == m.o(EQUIPE, m.b(0xC30E + i)) and m.b(0xBFD6 + s) != -1:
+                continue
+            d = F_27e1d(m, i, s)
+            m.sw(DIST, d)
+            if d < 9000:
+                _candidat(m, s)
+        F_2d245(m)
+        if m.b(0x6649) > 0:
+            m.sb(CIBLE + i, m.b(0xD240))
+    else:
+        _viser_et_foncer(m, i)
+
+
+def F_2c0d0(m, i):
+    """Decision de l'objet i selon son type : 12 chasseur (0x4310f), 10 missile, 11 leurre
+    (tous les 4 pas) ; 1, 13 : non modelises."""
+    if m.w(0xAC) == 4:
+        return
+    if m.w(0xAC) == 2 and m.o(TYPE, i) >= 12:
+        raise NonModelise("0x3e81e")
+    t = m.o(TYPE, i)
+    if t == 12:
+        F_4310f(m, i)
+    elif t in (1, 13):
+        raise NonModelise("decision du type %d" % t)
+    elif t == 10:
+        F_43536(m, i)
+    elif t == 11:
+        r = m.w(0xC0B8) - int(m.w(0xC0B8) / 4) * 4
+        if r != 0 and i != m.w(0x6626):
+            return
+        c = m.b(CIBLE + i)
+        if c != -1:
+            F_27ead(m, i, c)
+        cl = m.o(CLASSE, i)
+        if cl == 0x1C:
+            _foncer(m, i)
+        elif cl == 0x1D:
+            F_435b0(m, i)
+        elif cl == 0x1E:
+            F_436e0(m, i)
+        elif cl == 0x1F:
+            _viser_et_foncer(m, i)
+
+
+def F_2fd92(m, i):                       # energie (BE3A) qui remonte vers 100
+    if i == 0 and m.b(0xD24D) != 0 and (F_ae23(m, 4, 0) & 0xFFFF) < (m.b(0xD24D) & 0xFFFF):
+        return
+    if m.o(0xBE3A, i) < 100:
+        a = m16(m.w(0xC432 + 4 * i) + m.w(0xC430 + 4 * i))
+        b = m16(m.w(0xC98A + 4 * i) + m.w(0xC988 + 4 * i))
+        m.so(0xBE3A, i, mini(m.o(0xBE3A, i) + (1 if a < b else 2), 100))
+
+
+def F_2fcbe(m, i):                       # boucliers qui se rechargent (classe +0xA pas)
+    if i == 0 and m.b(0xD24D) > 0:
+        n = m.b(0xD24D) + 1
+        if m.w(0xC0B8) - int(m.w(0xC0B8) / n) * n != 0:
+            return
+    for c in range(2):
+        a, mx = 0xC430 + 4 * i + 2 * c, 0xC988 + 4 * i + 2 * c
+        if m.w(a) > m.w(mx):
+            m.sw(a, m.w(mx))
+        if m.w(a) < m.w(mx):
+            p = m.w(_classe(m.o(CLASSE, i)) + 0xA)
+            if m.w(0xC0B8) - int(m.w(0xC0B8) / p) * p == 0:
+                m.sw(a, m.w(a) + 1)
+
+
+def F_2fc93(m, i):                       # energie -5 par pas, si la consigne est positive
+    if m.l(CONSIGNE + 4 * i) > 0:
+        F_26b7d(m, i, 5)
+
+
+def F_2b06b(m):
+    """Les objets : premiere passe (animation, collisions, rotations, decision, actionneur,
+    energie), seconde passe (vitesse et position, boucliers)."""
+    F_450da(m)
+    for i in range(61):
+        t = m.o(TYPE, i)
+        if t == 1:
+            raise NonModelise("objet de type 1 (0x434cf)")
+        if t <= 3:
+            continue
+        F_2b67b(m, i)
+        if m.o(TYPE, i) == 0 or m.o(TYPE, i) < 8:
+            continue
+        F_2b89d(m, i)
+        _rotations(m, i)
+        if i < 10 and m.o(ETAT, i) == 9:
+            continue
+        if i != 0:
+            F_2c0d0(m, i)
+        if i >= 10 or m.o(TYPE, i) < 11:
+            continue
+        if i != 0:
+            _actionneur(m, i)
+        if m.o(TYPE, i) == 12:
+            F_2fd92(m, i)
+    for i in range(61):
+        if m.o(TYPE, i) > 3:
+            _mouvement(m, i)
+            if m.o(TYPE, i) >= 12:
+                F_2fcbe(m, i)
+                F_2fc93(m, i)
+
+
+CAMERA_OBJET = 0x3D
+
+
+def F_2988d(m):                          # camera (objet 61) selon le mode de vue (6624)
+    if m.w(0x3BCE) == 1:
+        raise NonModelise("0x4a68d")
+    vue = m.w(0x6624)
+    if vue == 0:                         # cockpit : la camera est le joueur
+        F_27bc4(m, 0, CAMERA_OBJET)
+        m.svec(VIT + 12 * CAMERA_OBJET, m.vec(VIT))
+        m.svec(pv(CAMERA_OBJET), m.vec(pv(0)))
+    elif vue == 4:
+        _vue_poursuite(m)
+    else:
+        raise NonModelise("vue %d (0x2988d)" % vue)
+
+
+def _actionneur_camera(m):               # 0x29800 (vol.asservir sur les rotations de la camera)
+    axes = ((0xBFBC, 0xD24A, 0x6601), (0xBE14, 0xCA3A, 0x6603), (0xD226, 0xCE98, 0x6605))
+    effort = 0
+    for v, c, _ in axes:
+        effort = m16(effort + m16(abs(m16(m.w(v) - m.w(c)))))
+    for v, c, mx in axes:
+        a, b = vol.asservir(m.w(v), m.w(c), effort, m.w(mx))
+        m.sw(v, a)
+        m.sw(c, b)
+
+
+def _vue_poursuite(m):
+    """Vue 4 (apres la mort du joueur) : la camera vise l'objet 6600 et glisse vers un point en
+    arriere de lui (500 ou 700 le long de l'avant du joueur), roulis aligne sur le sien."""
+    k = CAMERA_OBJET
+    t = m.b(0x6600)
+    if m.o(TYPE, t) != 0:
+        cam = m.vec(pv(k))
+        vers = [s32(b - a) for a, b in zip(cam, m.vec(pv(t)))]
+        recul = -500 if m.w(0xC9D) else -700
+        p = [fmul(c, s32(recul << 8)) for c in vol.normaliser(m.t, m.vec(AVANT))]
+        p = [s32(a + b) for a, b in zip(p, m.vec(pv(t)))]
+        d = [s32(b - a) for a, b in zip(cam, p)]
+        lent = s32((7 if m.w(0xC9D) else 25) << 8)
+        m.svec(VIT + 12 * k, [fdiv(c, lent) for c in d])
+        while True:                      # 0x8fd6 : moities jusqu'a |c| <= 0xF00
+            vers = [c >> 1 for c in vers]
+            if all(-0xF00 <= c <= 0xF00 for c in vers):
+                break
+        m.svec(AVANT + 12 * k, vers)
+        F_27c33(m, k)
+        r = F_27f90(m, k, t)
+        m.sw(0xCE98, r)
+        if r != 0:
+            if m16(abs(r)) > 4:
+                m.sw(0x6605, 4)
+                _actionneur_camera(m)
+                _rotations(m, k)
+            else:
+                m.sw(0xCE98, 0)
+                m.svec(HAUT + 12 * k, m.vec(HAUT))
+    m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(VIT + 12 * k))])
+
+
+def F_5515(m):
+    """Un pas du vol : entretien, duree de vie, objets, camera, son (hors modele), compteur."""
+    F_55be(m)
+    F_2acf9(m)
+    F_2b06b(m)
+    F_2988d(m)
+    m.affichage(0x8247)
+    m.sw(0xC0B8, m.w(0xC0B8) + 1)

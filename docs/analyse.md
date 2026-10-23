@@ -649,6 +649,34 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
     `0x43e60`, `0x45a56`, `0x45cb9`, `0x45500`, `0x4546b`, `0x46388`, `0x45afa`, `0x457a6`,
     `0x457fa`, `0x44596`, `0x444c9`, `0x2f637`.
 
+### Pas complet (2026-10-23) : `ia.F_5515`, 0 ecart
+**Le modele rejoue toute la mise a jour du vol** (`0x5515`) et le segment des donnees entier
+(hors pile et zones ecrites par les interruptions) est identique a l'original a chaque pas.
+`verif_ia.py [-t] [-c] [-m N] ADVERSAIRE PAS GRAINE 5515` (fonction racine seule : rapide).
+- **Ordre du pas** : `0x55be` entretien (vue cockpit : les six voyants `A868 + 6 k` s'eteignent
+  de 4 par pas, `0x5549`) ; `0x2acf9` duree de vie ; `0x2b06b` objets : menaces `9E2E` remises
+  a -1 (`0x450da`), puis pour i = 0 a 60 (type > 3) : animation / fumee d'un vaisseau
+  endommage (`0x2b67b`), et pour les types >= 8 : collisions (`0x2b89d`), rotations (`0x2b155`),
+  sauf vaisseau en etat 9 : decision (`0x2c0d0` : 12 chasseur `0x4310f`, 10 missile `0x43536`,
+  11 leurres tous les 4 pas : `0x435b0`, `0x436e0`, poursuite), actionneur (`0x2ceb6`), energie
+  `BE3A` (`0x2fd92`) ; seconde passe : vitesse et position (`0x2b1e0`), boucliers (`0x2fcbe`),
+  energie -5 si la consigne est positive (`0x2fc93`) ; `0x2988d` camera (objet 61 : vue 0 =
+  le joueur ; vue 4 apres sa mort : vise l'objet `6600`, glisse en arriere de lui, roulis
+  aligne par son propre actionneur `0x29800`) ; `0x8247` son ; compteur `C0B8` + 1.
+- **Hors modele, releves puis rejoues** (presentation, a refaire a part sur le Falcon) : pilote
+  du son (`0xb343`, poignees), directeur du son et de la musique (`0x8247` : bruitages des
+  moteurs et des passages, choix du morceau), musique (`0x7eeb`), affichage du cockpit (texte,
+  voyants, voix, selection d'arme), couleurs des voyants (appel indirect `[7A46]` du pilote
+  graphique), test sur l'image d'un missile (`0x48610`). Un son ou un affichage appele par un
+  autre est dans le releve de celui-ci.
+- Fin de la postcombustion : poignee du son (`9152`) arretee et remise a 0 (`0x2b1e0`).
+- Verifie : quatre adversaires, graines 3, 5, 9, 11, jusqu'a 800 pas, avec et sans tir du
+  joueur et choc force, manoeuvre 22 forcee ; vue 4 comprise. Non modelises (jamais vus dans le
+  TrainSim, comptes a part) : entretien hors TrainSim (`0x6e09`, `0x49196`), autres vues, types
+  1 et 13. Etats : 5 derive (fin une fois sur 10), 6 freinage (vitesse ramenee a la consigne,
+  fin a l'arret), 8 ebranle (actionneur suspendu ; reprise si drapeau 1, ou minuteur ecoule et
+  tenue du pilote `0x46036`).
+
 ### Collisions et degats (2026-10-22, en cours)
 Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`, 0 ecart).
 - **Detection** (modelisee, 0 ecart) : `0x2b89d(i)` (boucle des objets, types >= 8) appelle

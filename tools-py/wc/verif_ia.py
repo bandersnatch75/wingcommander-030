@@ -110,14 +110,19 @@ FONCTIONS = {
     0x45F18: (ia.F_45f18, 1, 0), 0x45EAA: (ia.F_45eaa, 1, 0), 0x46337: (ia.F_46337, 3, 0),
     0x42D29: (ia.F_42d29, 2, 0), 0x42CAA: (ia.F_42caa, 3, 0), 0x45779: (ia.F_45779, 2, 0),
     0x313B8: (ia.F_313b8, 2, 0),
+    # pas complet
+    0x5515: (ia.F_5515, 0, 0), 0x2B06B: (ia.F_2b06b, 0, 0), 0x55BE: (ia.F_55be, 0, 0),
+    0x2988D: (ia.F_2988d, 0, 0), 0x2C0D0: (ia.F_2c0d0, 1, 0), 0x2B67B: (ia.F_2b67b, 1, 0),
+    0x2FD92: (ia.F_2fd92, 1, 0), 0x2FCBE: (ia.F_2fcbe, 1, 0), 0x2FC93: (ia.F_2fc93, 1, 0),
 }
 # hors modele, ecritures relevees puis rejouees : texte, voyants, voix, selection d'arme du cockpit,
 # musique (0x7eeb)
-AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386)
+AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247)
 # idem, relevees au site d'appel (overlay 10F0 charge a l'appel puis libere) : site -> (fonction,
 # instruction suivante)
 SITES = {0x2CA96: (0x24F77, 0x2CA9B), 0x2CAA6: (0x24FAD, 0x2CAAB),
-         0x2BAFB: (0x48610, 0x2BB00), 0x2BC14: (0x48610, 0x2BC19)}   # (pilote graphique)
+         0x2BAFB: (0x48610, 0x2BB00), 0x2BC14: (0x48610, 0x2BC19),   # (pilote graphique)
+         0x561E: (0x7A46, 0x5622)}
 PILOTE_SON = 0xB343                      # hors modele : ses poignees sont relevees et rejouees
 # ecrits par les interruptions pendant l'appel : pilote de musique, compteurs a 60 Hz
 HORS = ((0x7700, 0x7A04), (0x84B0, 0x84D0), (0xD400, 0xD580))   # (+ etat des sons)
