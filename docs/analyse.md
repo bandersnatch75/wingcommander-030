@@ -678,6 +678,18 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
   fin a l'arret), 8 ebranle (actionneur suspendu ; reprise si drapeau 1, ou minuteur ecoule et
   tenue du pilote `0x46036`).
 
+- **Tableaux par objet** (2026-10-24, portage 68030) : 64 entrees (objets 0-60, camera 61) :
+  `POS + 64 x 12` = `ACC2`, `TYPE + 64 x 2` = `BD9A` (lacet)... ; ceux des vaisseaux, 10.
+  **Debordements** : le pas relit et reecrit etat, minuteur, energie (`BE6C + 4 i`, mot long),
+  manoeuvre... de tous les objets jusqu'a 60 : au-dela de 10, ces tableaux recouvrent leurs
+  voisins (equipe, tangage, vecteur du choc, places en formation...) ; valeurs inchangees, donc
+  sans effet. Lectures qui comptent : equipe de l'objet -1 (`BE92`, mot haut de l'energie du
+  vaisseau 9 : tireur absent, `0x2d2b8`), equipe d'un objet 10-14 (`0x2e30a` : tireur d'origine
+  qui est l'objet lui-meme, ex. une mine ; octets des etapes `BEA8`), mot long +0xC des classes
+  lu en mot (minuteur des projectiles). `0x2c9c0`, liste de 10 armes : octet `b + 5 n + 5` ecrit
+  dans la fiche d'armes du vaisseau suivant. Index -1 : position (`A9B6`), type (`BD18`), rayon
+  (`C3AE`) de l'objet -1 (cible absente).
+
 ### Collisions et degats (2026-10-22, en cours)
 Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`, 0 ecart).
 - **Detection** (modelisee, 0 ecart) : `0x2b89d(i)` (boucle des objets, types >= 8) appelle

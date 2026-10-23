@@ -62,7 +62,10 @@ francais.
   `etat68.py`) : **`scripts/vol68_test.sh [N [GRAINE]]`** (VOLT.PRG dans Hatari, cas tires par
   `test_vol68.py`, compares au modele : 0 ecart attendu ; `docs/decisions.md` 2026-10-23) ;
   **`scripts/vol68_objet.sh [GRAINE]`** (VOLO.PRG : fonctions d'un objet sur des etats de parties
-  reelles, `ETATS=n` : recapturer n etats par adversaire).
+  reelles, `ETATS=n` : recapturer n etats par adversaire) ; **`scripts/ia68_test.sh [GRAINE
+  [OPS]]`** (~8 min ; IAT.PRG : IA et combats, `src/ia.i`, `src/combat.i`, pas complet compris,
+  sur les etats de `capture_combat.py` et des variantes forcees ; DGROUP entier compare au
+  modele, par lots ; Hatari arrete par NatFeats ; `ETATS=1` : recapturer).
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.
 - Prototype du moteur (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`

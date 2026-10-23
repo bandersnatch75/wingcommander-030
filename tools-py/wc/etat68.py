@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
-# Etat du vol en ordre 68000 (src/vol.i) : meme disposition que le segment des donnees de
-# l'original (DGROUP), mots et mots longs grand-boutistes. Copie brute du segment, puis les mots et
-# mots longs de la carte sont retournes ; a completer au fil du portage (un champ absent de la
-# carte reste petit-boutiste : faux pour le 68030).
+# Etat du vol en ordre 68000 (src/vol.i, ia.i, combat.i) : meme disposition que le segment des
+# donnees de l'original (DGROUP), mots et mots longs grand-boutistes. Copie brute du segment, puis
+# les mots et mots longs de la carte sont retournes (un champ absent de la carte reste
+# petit-boutiste : faux pour le 68030 ; test_ia68.py verifie que la carte couvre chaque mot et mot
+# long lu ou ecrit par le modele).
+# Tableaux par objet : 64 entrees (objets 0-60, camera 61, 62-63 : la table suivante commence
+# juste apres), 10 pour ceux des vaisseaux. Plus : scripts d'animation (mots pointes par le champ
+# +0x18 des classes), fiches des classes (0x6F octets), des pilotes de la mission (0x2A) et des
+# vagues / points de navigation (0x4D) ; les scripts sont lus dans le segment initial de WC.EXE
+# (fixes en cours de partie).
 import struct
+from pathlib import Path
 
-NOBJ = 62                   # objets 0-60 et la camera (61)
+NOBJ = 64                   # tableaux par objet
+NVAIS = 10                  # tableaux des vaisseaux seulement (objets 0-9)
+RACINE = Path(__file__).resolve().parents[2]
 
 # (adresse, nombre, taille en octets)
 TABLES = (
@@ -14,34 +23,132 @@ TABLES = (
     (0x4008, 0x5A, 2),        # cles de l'arbre des hypotenuses (90 noeuds ; 4060 : noeud 0x2C)
     (0x40BC, 0x5A, 2),        # facteurs (416E : le dernier)
 )
-NVAIS = 10                  # tableaux des vaisseaux seulement (objets 0-9)
-OBJETS = tuple((a, NOBJ * 3, 4) for a in (0xA9C2, 0xCAE2, 0xAEB6, 0xB1B6, 0xB4B6)) + tuple(
-    (a, NOBJ, 2) for a in (0xBD1A, 0xBFF8, 0xB8E2, 0xBF42, 0xBD9A, 0xD1AC, 0xBB8E, 0xC3B0)) + tuple(
-    (a, NVAIS, 2) for a in (0xCA56, 0xC364, 0xC68A, 0xC6BE, 0xC378, 0xC38C, 0xAE60, 0xC94C)) + (
-    (0xB9F6, NOBJ, 4), (0xBE6C, NVAIS, 4))
+VECTEURS = (0xA9C2, 0xCAE2, 0xAEB6, 0xB1B6, 0xB4B6, 0xCE9A)     # position, vitesse, axes, camera
+MOTS_OBJ = (0xBD1A, 0xACC4, 0xAD44, 0xC3B0, 0xBFF8, 0xB8E2, 0xBF42, 0xBD9A, 0xD1AC, 0xBB8E,
+            0xBB02, 0xB7CA, 0xB862, 0xB976, 0xBEB2, 0xC0BA, 0xC17A, 0xC28E, 0xC6D2, 0xC9BA)
+LONGS_OBJ = (0xB9F6, 0xC754, 0x8A8C)                     # consigne, C754, poignees des sons
+MOTS_VAIS = (0xCA56, 0xC364, 0xC68A, 0xC6BE, 0xC378, 0xC38C, 0xAE60, 0xC94C, 0xAE4C, 0xB7B6,
+             0xBE26, 0xBE3A, 0xBE94, 0xBFC2, 0xC34E, 0xC670, 0xC69E, 0xC960, 0xC974, 0xCDE2,
+             0xD3E6, 0x31C4, 0x9E2E, 0x9E18)
+OBJETS = (tuple((a, NOBJ * 3, 4) for a in VECTEURS)
+          + tuple((a, NVAIS * 3, 4) for a in (0xADC4, 0xCA6A))      # points, places en formation
+          + ((0xA9B6, 3, 4),)                                      # position de l'objet -1
+          + tuple((a, NOBJ, 2) for a in MOTS_OBJ) + tuple((a, NOBJ, 4) for a in LONGS_OBJ)
+          + tuple((a, NVAIS, 2) for a in MOTS_VAIS)
+          + ((0xBE6C, NVAIS, 4),                                   # energie
+             (0xC430, 2 * NVAIS, 2), (0xC988, 2 * NVAIS, 2),       # boucliers, maximaux
+             (0xC85E, 4 * NVAIS, 2),                               # blindage
+             (0xC1FA, 3 * NVAIS, 2),                               # decalages en formation
+             (0xBF32, 8, 2),                                       # modes de l'ecran (0x22029)
+             (0xBE58, NVAIS, 2))                                   # candidats des leurres
+          + tuple((0xC473 + 0x33 * i + 5 * k + d, 1, 2)            # armes : type, point de depart
+                  for i in range(NVAIS) for k in range(10) for d in (0, 2)))
 GLOBALES = (
     (0x3BD0, 2, 2),           # hasard (mot haut, mot bas)
     (0x3F4A, 5, 2),           # racine : somme laissee, compteur
+    (0x4170, 2, 2),           # rayon x 256 (0x8ee0)
     (0x9152, 1, 4),           # poignee du son de la postcombustion
     (0xBB82, 3, 4),           # pas d'acceleration du joueur
-)
-CLASSES, NCLASSES, TCLASSE = 0x49DC, 0x3D, 0x6F
-CLASSE_MOTS = (2, 4, 6, 8, 0xA, 0x10, 0x12, 0x14, 0x16, 0x18, 0x20, 0x22, 0x24, 0x26)
-CLASSE_LONGS = (0xC, 0x1C)
-CARTE = TABLES + OBJETS + GLOBALES + tuple(
-    (CLASSES + TCLASSE * k + c, 1, 2) for k in range(NCLASSES) for c in CLASSE_MOTS) + tuple(
-    (CLASSES + TCLASSE * k + c, 1, 4) for k in range(NCLASSES) for c in CLASSE_LONGS)
+    (0xBAF6, 3, 4), (0x913E, 3, 4), (0xC6B2, 3, 4),               # vers la cible, direction, choc
+    (0x8D98, 1, 4), (0x9D98, 2, 4), (0x5901, 1, 4),
+    (0xD1C, 31, 2),           # classes des debris (4 series de 7), des eclats (D54)
+    (0xFE4, 5 * 0x18, 2),     # formations predefinies (5 x 0x30 octets)
+    (0x3200, 5, 2),           # listes de manoeuvres des pilotes (pointeurs)
+    (0x9560, 9, 2), (0xA868, 18, 2), (0xC260, 8, 2),
+    (0x87F2, 2, 2), (0x7728, 3, 2),                                # rand() du C, 3e generateur
+    (0x6302, 3 * 0x40, 2),    # points de depart des armes (3 mots)
+) + tuple((a, 1, 2) for a in (
+    0xAC, 0xAE, 0xB8, 0xBA, 0xBC, 0xC4, 0x654, 0x65A, 0x7A6, 0xC9D, 0x3077, 0x3079, 0x307B,
+    0x3BCE, 0x6601, 0x6603, 0x6605, 0x6607, 0x660B, 0x6624, 0x6626, 0x662C, 0x662E, 0x6630,
+    0x6632, 0x8A82, 0x9D94, 0x9D96, 0x9E12, 0x9E14, 0x9E16, 0x9E2C, 0x9E42, 0x9E46, 0x9EFC,
+    0xB854, 0xACC2, 0xCE96, 0xCE98, 0xCA3A, 0xCA4A, 0xD24A, 0xBFF6, 0xC0B8, 0xC178, 0xC27C,
+    0xC27E, 0xC752, 0xBD18, 0xC3AE, 0xD92))         # (BD18, C3AE : objet -1 des types et des rayons)
+CLASSES, NCLASSES, TCLASSE = 0x49DC, 0x3A, 0x6F             # (0x3B, 0x3C : speciales)
+CLASSE_MOTS = (2, 4, 6, 8, 0xA, 0x10, 0x12, 0x14, 0x16, 0x18, 0x20, 0x22, 0x24, 0x26, 0x5B, 0x5D,
+               0x5F, 0x61, 0x63, 0x65) + tuple(0x29 + 5 * k + d for k in range(10) for d in (0, 2))
+CLASSE_LONGS = (0xC, 0x1C, 0x67)
+PILOTES, NPILOTES, TPILOTE = 0x6E80, 0x20, 0x2A
+PILOTE_MOTS = (0, 2, 6, 0x15, 0x17, 0x19, 0x1C, 0x20)
+PILOTE_LONGS = (9, 0xD, 0x11)                                      # decalage (vecteur)
+VAGUES, NVAGUES, TVAGUE = 0x682F, 21, 0x4D                         # (689B : points, + 0x1F)
+VAGUE_MOTS = tuple(range(0x35, 0x4D, 2))                           # escortes, fiches de pilote
+VAGUE_LONGS = (0x1F, 0x23, 0x27)                                   # point de navigation
 
 
-def convertir(d, carte=CARTE):
-    """Image 68000 (64 Ko) depuis un DGROUP petit-boutiste."""
+def scripts(d):
+    """Mots des scripts d'animation (champ +0x18 des classes : pointeur ; 0x9xxx saut a
+    l'indice xxx, 0xAxxx fin)."""
+    mots = set()
+    for k in range(NCLASSES):
+        p = struct.unpack_from("<H", d, CLASSES + TCLASSE * k + 0x18)[0]
+        if not p:
+            continue
+        i, vus = 0, set()
+        while i not in vus and len(vus) < 512:
+            vus.add(i)
+            a = (p + 2 * i) & 0xFFFF
+            mots.add(a)
+            mot = struct.unpack_from("<H", d, a)[0]
+            if mot & 0xF000 == 0xA000:
+                break
+            i = mot & 0xFFF if mot & 0xF000 == 0x9000 else i + 1
+    return sorted(mots)
+
+
+def construire(d):
+    """Carte (adresse, nombre, taille) sans chevauchement, depuis le segment initial d : les
+    premiers champs l'emportent (variables, tableaux, scripts, puis fiches)."""
+    pris, carte_ = set(), []
+
+    def ajouter(a, n, t):
+        for k in range(n):
+            x = a + t * k
+            if any(x + j in pris for j in range(t)):
+                continue
+            pris.update(x + j for j in range(t))
+            carte_.append((x, 1, t))
+    for a, n, t in TABLES + OBJETS + GLOBALES:
+        ajouter(a, n, t)
+    for a in scripts(d):
+        ajouter(a, 1, 2)
+    for base, nb, taille, mots, longs in (
+            (CLASSES, NCLASSES, TCLASSE, CLASSE_MOTS, CLASSE_LONGS),
+            (PILOTES, NPILOTES, TPILOTE, PILOTE_MOTS, PILOTE_LONGS),
+            (VAGUES, NVAGUES, TVAGUE, VAGUE_MOTS, VAGUE_LONGS)):
+        for k in range(nb):
+            for c in mots:
+                ajouter(base + taille * k + c, 1, 2)
+            for c in longs:
+                ajouter(base + taille * k + c, 1, 4)
+    return tuple(carte_)
+
+
+_CARTE = None
+
+
+def carte():
+    """Carte du segment de WC.EXE (orig/gog : la copie du joueur)."""
+    global _CARTE
+    if _CARTE is None:
+        import vol
+        exe = (RACINE / "orig/gog/WC.EXE").read_bytes()
+        _CARTE = construire(vol.Tables.depuis_exe(exe).d)
+    return _CARTE
+
+
+def convertir(d, carte_=None):
+    """Image 68000 (64 Ko) depuis un DGROUP petit-boutiste (et inversement : retourner deux fois
+    les memes champs rend l'image de depart)."""
     sortie = bytearray(d[:0x10000])
-    for a, n, t in carte:
+    for a, n, t in (carte() if carte_ is None else carte_):
         f = {2: "H", 4: "I"}[t]
         for k in range(n):
             v = struct.unpack_from("<" + f, d, a + t * k)[0]
             struct.pack_into(">" + f, sortie, a + t * k, v)
     return bytes(sortie)
+
+
+inverser = convertir
 
 
 def tables(d):

@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
 JEU   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT
 
 all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -75,6 +75,14 @@ build/tests/VOLO.PRG: src/volo.s src/vol.i src/falcon.i build/data/volo.bin
 build/data/volo.bin:
 	$(PY) tools-py/wc/test_objet68.py etats 6
 	$(PY) tools-py/wc/test_objet68.py cas 1
+# IA et combats sur des etats de parties reelles (scripts/ia68_test.sh)
+build/tests/IAT.PRG: OPTS := $(IAT_OPTS)
+build/tests/IAT.PRG: src/iat.s src/vol.i src/ia.i src/combat.i src/falcon.i build/data/iat.bin
+build/data/iat.bin: | build/data/etats_combat.npz
+	$(PY) tools-py/wc/test_ia68.py cas 1
+	cp build/data/iat_lots/LOT0.BIN $@
+build/data/etats_combat.npz:
+	$(PY) tools-py/wc/capture_combat.py 8 1000
 
 # Outils de test sur vraie machine (docs/tests-materiel.md, sections M et R)
 build/data/c2p8.i: tools-py/c2p_gen.py

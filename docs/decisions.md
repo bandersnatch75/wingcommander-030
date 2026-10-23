@@ -134,5 +134,40 @@ dans `CLAUDE.md` (Decisions d'architecture).
   energie, `C364`) : un tableau trop long retourne deux fois le debut du suivant.
 - Pieges du 68030 rencontres : index mot (`.w`) etendu en signe (adresses >= 0x8000 : index en mot
   long) ; `vol_fmul` detruit d2-d6 (compteurs de boucle en d7).
-- Suite : l'IA et les combats (memes tests, fonctions de `ia.py`), puis le pas complet compare a
-  l'etat du modele.
+- Troisieme etape (2026-10-24) : **IA et combats** (`src/ia.i`, `src/combat.i`) : tout `ia.py`
+  utilise par le pas du vol : perception, menaces, cibles, situation, choix et execution des 47
+  manoeuvres, ordres 2, 4, 5, formations, tirs, missiles, leurres, collisions, degats (boucliers,
+  blindage, systemes des ennemis et du joueur), destruction, victoire, debris, duree de vie,
+  nouvelle vague, camera, et le **pas complet `0x5515`**.
+  - Conventions : arguments dans d0-d3 (objets : mots signes, -1 compris), a0-a1 (vecteurs) ;
+    d4-d7, a2-a4, a6 gardes ; variables locales dans la pile (`link a6`), car degats, explosions
+    et collisions s'appellent en cascade. Primitives de `vol.i` enveloppees (`m_fmul`...).
+  - Hors modele, par crochets du programme : pilote du son (son, objet, priorite, volume ->
+    poignee), affichages du cockpit (offset de la fonction de l'original -> valeur), branches
+    non modelisees (`vol_non_modelise` : code, retour a `nm_retour`, pile `nm_sp`).
+  - Verification : `scripts/ia68_test.sh [GRAINE [OPS]]` : 133 etats (16 parties du banc,
+    `capture_combat.py`, dont la moitie avec chocs forces, plus un quart de ceux de VOLO), 20
+    operations (racines, sous-fonctions, pas complet) ; etats reels et variantes forcees avec les
+    fonctions du modele (vaisseaux clones : escortes, chef, ailier, poursuite ; objets crees :
+    tirs, missiles, leurres, mines, epaves ; mode de visee, pilotes, generateurs au hasard...),
+    toujours coherentes avec l'original (un forcage impossible fait deborder des tableaux) ;
+    cas que le modele ne termine pas ecartes. Compares : DGROUP entier, valeur rendue, sons,
+    affichages, branche non modelisee. Graines 1 et 2 : ~30 000 cas chacune, 0 ecart.
+    Couverture du modele : toutes les lignes utilisees par le pas sauf une quinzaine (bornes
+    d'arc cosinus hors table, distance exactement egale...) ; inaccessibles dans l'original
+    (`0x444c9` au-dela des vaisseaux, manoeuvre 39 sans cible) ou non modelisees : notees.
+  - Lots : les etats (64 Ko) et les cas ne tiennent pas en memoire en une fois : un lot de 6 Mo au
+    plus par lancement de Hatari, qui s'arrete a la fin (NatFeats `NF_SHUTDOWN`, `--natfeats on`,
+    `-DARRET_HATARI`) : ~8 min pour 30 000 cas.
+- **Carte de l'etat** refaite (`etat68.py`) : **tableaux par objet de 64 entrees** (pas 62 : la
+  table suivante commence a `base + 64 x taille`), 10 pour les vaisseaux ; scripts d'animation
+  (pointes par le champ +0x18 des classes, lus dans WC.EXE) ; fiches des classes, des pilotes
+  (0x2A) et des vagues / points de navigation (0x4D) ; variables. Construite sans chevauchement.
+  `test_ia68.py` verifie que chaque mot et mot long lu ou ecrit par le modele y est.
+- **Debordements de l'original** (`docs/analyse.md`, "Pas complet") : sans effet en ordre 68000
+  quand la valeur ne change pas (relectures du modele), reproduits sinon : mot bas du mot long
+  +0xC des classes lu en mot (+0xE en 68000) ; equipe de l'objet -1 (mot haut de l'energie du
+  vaisseau 9) ; equipe des objets 10-14 (octets des etapes des manoeuvres, lus a l'envers) ;
+  octet ecrit apres une liste de 10 armes (dans le vaisseau suivant).
+- Suite : faire tourner le pas complet en continu (plusieurs pas, compares au modele), puis le
+  brancher sur la boucle du jeu (cadence, commandes du joueur, rendu).

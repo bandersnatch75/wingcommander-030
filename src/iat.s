@@ -1,0 +1,269 @@
+; iat.s - test de l'IA et des combats (src/ia.i, src/combat.i) sur des etats de parties reelles :
+; build/data/iat.bin (tools-py/wc/test_ia68.py cas) : nombre d'etats (mot), etats (64 Ko chacun,
+; ordre 68000), nombre de cas (mot long), puis par cas : operation, etat (mots), 6 arguments (mots
+; longs), nombre de correctifs (mot), correctifs (adresse : mot, octet, 0). Chaque cas part d'une
+; copie corrigee de son etat ; sortie dans C:\IAT.BIN, par cas : code de branche non modelisee
+; (mot, 0 : aucune), valeur rendue (mot long), affichages appeles (nombre : mot, offsets : mots
+; longs), sons (nombre : mot), mots longs changes de l'etat (nombre : mot long, puis adresse : mot,
+; valeur : mot long). Sons : poignees 1, 2, 3... ; affichages : rendent 0, 1, 0, 1... (1, 0...
+; dans les cas impairs).
+
+	include	"falcon.i"
+
+TAMPON	equ	$100000			; sortie ecrite par morceaux
+	ifd	CAS_PAR_CAS
+SEUIL	equ	0			; (mise au point : ecrite apres chaque cas)
+	else
+SEUIL	equ	TAMPON-$20000
+	endc
+
+main:
+	move.l	a6,-(sp)
+	clr.w	-(sp)			; Fcreate("IAT.BIN")
+	pea	nom
+	move.w	#$3c,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	move.w	d0,fichier
+	bmi	.fin
+	lea	donnees,a0
+	move.w	(a0)+,d0
+	move.l	a0,etats
+	moveq	#0,d1
+	move.w	d0,d1
+	swap	d1			; x 64 Ko
+	add.l	d1,a0
+	move.l	(a0)+,nombre
+	move.l	a0,pcas
+	move.l	#-1,num_cas
+	move.l	#sortie,pos_sortie
+	move.l	#c_son,crochet_son
+	move.l	#c_affichage,crochet_affichage
+.cas:	tst.l	nombre
+	beq	.tout
+	subq.l	#1,nombre
+	addq.l	#1,num_cas
+	move.l	pcas,a4
+	move.w	(a4)+,op
+	move.w	(a4)+,snap
+	movem.l	(a4)+,d0-d5
+	movem.l	d0-d5,args
+	move.w	(a4)+,d6		; correctifs
+	move.l	etats,a0		; copie de l'etat -> origine
+	moveq	#0,d1
+	move.w	snap,d1
+	swap	d1
+	add.l	d1,a0
+	lea	origine,a1
+	move.w	#$10000/16-1,d1
+.cp:	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	dbra	d1,.cp
+	lea	origine,a1
+	bra.s	.cs
+.cor:	moveq	#0,d1
+	move.w	(a4)+,d1
+	move.b	(a4)+,(a1,d1.l)
+	addq.l	#1,a4
+.cs:	dbra	d6,.cor
+	move.l	a4,pcas
+	lea	origine,a0		; origine -> travail
+	lea	travail,a1
+	move.w	#$10000/16-1,d1
+.cp2:	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	dbra	d1,.cp2
+	clr.w	nsons
+	clr.w	naff
+	clr.w	nm_code
+	clr.l	valeur
+	lea	travail,a5
+	move.l	sp,nm_sp
+	move.l	#.apres,nm_retour
+	move.w	op,d0
+	add.w	d0,d0
+	move.w	.ops(pc,d0.w),d0
+	lea	.ops(pc,d0.w),a0
+	pea	.apres(pc)		; (retour de l'operation)
+	move.l	a0,-(sp)
+	movem.l	args,d0-d3
+	lea	args+12,a0		; (vecteur des arguments 3-5)
+	rts				; (saut a l'operation)
+.apres:	move.l	pos_sortie,a2		; enregistrement
+	move.w	nm_code,(a2)+
+	move.l	valeur,(a2)+
+	move.w	naff,d0
+	move.w	d0,(a2)+
+	lea	journal,a0
+	bra.s	.js
+.j:	move.l	(a0)+,(a2)+
+.js:	dbra	d0,.j
+	move.w	nsons,(a2)+
+	move.l	a2,a3			; (nombre de changements)
+	addq.l	#4,a2
+	moveq	#0,d5
+	lea	origine,a0
+	lea	travail,a1
+	move.w	#$10000/4-1,d7
+.cmp:	cmpm.l	(a0)+,(a1)+
+	bne.s	.dif
+.cmps:	dbra	d7,.cmp
+	bra.s	.cmpf
+.dif:	move.l	a1,d0
+	sub.l	#travail+4,d0
+	move.w	d0,(a2)+
+	move.l	-4(a1),(a2)+
+	addq.l	#1,d5
+	bra.s	.cmps
+.cmpf:	move.l	d5,(a3)
+	move.l	a2,pos_sortie
+	sub.l	#sortie,a2
+	cmp.l	#SEUIL,a2
+	blt	.cas
+	bsr	ecrire
+	bra	.cas
+.tout:	bsr	ecrire
+	move.w	fichier,-(sp)		; Fclose
+	move.w	#$3e,-(sp)
+	trap	#1
+	addq.l	#4,sp
+	ifd	ARRET_HATARI
+	pea	nf_nom			; Hatari arrete (NatFeats NF_SHUTDOWN, --natfeats on)
+	bsr	nf_id
+	addq.l	#4,sp
+	tst.l	d0
+	beq.s	.fin
+	clr.l	-(sp)
+	move.l	d0,-(sp)
+	bsr	nf_call
+	addq.l	#8,sp
+	endc
+.fin:	move.l	(sp)+,a6
+	rts
+
+.ops:	dc.w	op_rien-.ops, op_objets-.ops, op_duree-.ops, op_decision-.ops
+	dc.w	op_collisions-.ops, op_animation-.ops, op_manoeuvre-.ops, op_tirs-.ops
+	dc.w	op_tir-.ops, op_degats-.ops, op_destruction-.ops, op_vague-.ops, op_pilote-.ops
+	dc.w	op_situation-.ops, op_menace-.ops, op_missile-.ops, op_explosion-.ops
+	dc.w	op_debris-.ops, op_pas-.ops, op_fiche-.ops, op_radio-.ops
+
+	ifd	ARRET_HATARI
+nf_id:	dc.w	$7300
+	rts
+nf_call:
+	dc.w	$7301
+	rts
+nf_nom:	dc.b	"NF_SHUTDOWN",0
+	even
+	endc
+
+; sortie -> fichier
+ecrire:
+	pea	sortie			; Fwrite
+	move.l	pos_sortie,d0
+	sub.l	#sortie,d0
+	move.l	d0,-(sp)
+	move.w	fichier,-(sp)
+	move.w	#$40,-(sp)
+	trap	#1
+	lea	12(sp),sp
+	move.l	#sortie,pos_sortie
+	rts
+
+; Crochets : son (poignee 1, 2, 3...), affichage (offset journalise ; rend 0, 1, 0, 1...).
+c_son:	addq.w	#1,nsons
+	moveq	#0,d0
+	move.w	nsons,d0
+	rts
+c_affichage:				; (rend la parite de l'appel + numero du cas)
+	moveq	#0,d1
+	move.w	naff,d1
+	lea	journal,a0
+	move.l	d0,(a0,d1.l*4)
+	addq.w	#1,naff
+	add.w	num_cas+2,d1
+	moveq	#1,d0
+	and.w	d1,d0
+	rts
+
+; Operations : d0-d3 = arguments 0 a 3, a0 -> arguments 3 a 5 (vecteur) ; valeur rendue : d0.
+op_rien:
+	rts
+op_objets:
+	bra	F_2b06b
+op_duree:
+	bra	F_2acf9
+op_decision:
+	bra	F_2c0d0
+op_collisions:
+	bra	F_2b89d
+op_animation:
+	bra	F_2b67b
+op_manoeuvre:
+	bra	F_477e8
+op_tirs:
+	bra	F_2ea1d
+op_tir:	bsr	F_2f228
+	bra.s	rendu
+op_degats:
+	bsr	p_degats
+	bra.s	rendu
+op_destruction:
+	bsr	F_2e7c5
+	bra.s	rendu
+op_vague:
+	bra	F_312dd
+op_pilote:
+	bra	F_4310f
+op_situation:
+	bra	F_449d4
+op_menace:
+	bsr	F_43e01
+	bra.s	rendu
+op_missile:
+	bsr	F_2f782
+	bra.s	rendu
+op_explosion:
+	bsr	F_2e449
+	bra.s	rendu
+op_debris:
+	bra	F_2e03b
+op_pas:	bra	F_5515
+op_fiche:
+	bra	F_2cacc
+op_radio:
+	bra	F_2d2b8
+rendu:	move.l	d0,valeur
+	rts
+
+	include	"vol.i"
+	include	"ia.i"
+	include	"combat.i"
+
+	section	data
+nom:	dc.b	"IAT.BIN",0
+	even
+donnees:
+	incbin	"iat.bin"
+
+	section	bss
+op:		ds.w	1
+snap:		ds.w	1
+args:		ds.l	6
+nombre:		ds.l	1
+num_cas:	ds.l	1
+etats:		ds.l	1
+pcas:		ds.l	1
+pos_sortie:	ds.l	1
+fichier:	ds.w	1
+valeur:		ds.l	1
+nsons:		ds.w	1
+naff:		ds.w	1
+journal:	ds.l	256
+origine:	ds.b	$10000
+travail:	ds.b	$10000
+sortie:		ds.b	TAMPON
