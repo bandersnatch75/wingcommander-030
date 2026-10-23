@@ -3,10 +3,11 @@
 # du TrainSim (banc.py) : a l'entree de chaque fonction, DGROUP et les arguments ; au retour,
 # DGROUP et la valeur rendue ; le modele rejoue l'appel sur la copie : DGROUP entier (hors pile)
 # et valeur rendue identiques attendus.
-# Usage : verif_ia.py [-t] [-m MANOEUVRE] [salthi|dralthi|krant|gratha] [PAS [GRAINE]] [FONCTION...]
+# Usage : verif_ia.py [-t] [-c] [-m MANOEUVRE] [salthi|dralthi|krant|gratha] [PAS [GRAINE]] [FONCTION...]
 # (offsets en hexa ; defaut : toutes). -m : a chaque entree dans 0x477e8, manoeuvre forcee (etape
 # 0) si le vaisseau en a une autre : pour verifier celles que le TrainSim ne choisit pas ; -t : le
-# joueur vise l'adversaire (souris sur sa position a l'ecran) et tire (bouton tenu).
+# joueur vise l'adversaire (souris sur sa position a l'ecran) et tire (bouton tenu) ; -c : tous les
+# 60 pas, l'adversaire est place contre le joueur (choc de vaisseaux).
 import random
 import struct
 import sys
@@ -99,14 +100,15 @@ FONCTIONS = {
     # destruction, victoire, radio
     0x24410: (ia.F_24410, 2, 0), 0x30447: (ia.F_30447, 1, 0), 0x2E213: (ia.F_2e213, 3, 0),
     0x2E295: (ia.F_2e295, 2, 0), 0x7FFF: (ia.F_7fff, 2, 0), 0x2E30A: (ia.F_2e30a, 2, 0),
-    0x2E36E: (ia.F_2e36e, 1, 16),
+    0x2E36E: (ia.F_2e36e, 1, 16), 0x28AE9: (ia.F_28ae9, 3, 0),
 }
 # hors modele, ecritures relevees puis rejouees : texte, voyants, voix, selection d'arme du cockpit,
 # musique (0x7eeb)
 AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB)
 # idem, relevees au site d'appel (overlay 10F0 charge a l'appel puis libere) : site -> (fonction,
 # instruction suivante)
-SITES = {0x2CA96: (0x24F77, 0x2CA9B), 0x2CAA6: (0x24FAD, 0x2CAAB)}
+SITES = {0x2CA96: (0x24F77, 0x2CA9B), 0x2CAA6: (0x24FAD, 0x2CAAB),
+         0x2BAFB: (0x48610, 0x2BB00), 0x2BC14: (0x48610, 0x2BC19)}   # (pilote graphique)
 PILOTE_SON = 0xB343                      # hors modele : ses poignees sont relevees et rejouees
 # ecrits par les interruptions pendant l'appel : pilote de musique, compteurs a 60 Hz
 HORS = ((0x7700, 0x7A04), (0x84B0, 0x84D0), (0xD400, 0xD580))   # (+ etat des sons)
@@ -129,10 +131,13 @@ def adresse(b, off):
 
 def main():
     a = sys.argv[1:]
-    force, tir = None, False
-    while a[:1] in (["-m"], ["-t"]):
+    force, tir, choc = None, False, False
+    while a[:1] in (["-m"], ["-t"], ["-c"]):
         if a[0] == "-t":                 # le joueur vise l'objet 1 et tire
             tir = True
+            a = a[1:]
+        elif a[0] == "-c":               # l'objet 1 place contre le joueur tous les 60 pas
+            choc = True
             a = a[1:]
         else:
             force = int(a[1])
@@ -312,7 +317,18 @@ def main():
     rnd = random.Random(graine)
     p0, t0 = b.pas, b.ticks
     touches = ["haut", "bas", "gauche", "droite", "+", "-", "tab"]
+    def attente_vide():                  # (vrai si un appel verifie est en cours)
+        return any(v for v in attente.values()) or attente_aff or avant_site
+
+    dernier_choc = [None]
     while b.pas < p0 + npas and b.ticks < t0 + 8 * npas and b.fini is None:
+        if choc and b.pas % 60 == 30 and dernier_choc[0] != b.pas and not attente_vide():
+            dernier_choc[0] = b.pas
+            d = b.dgroup()
+            r = (struct.unpack_from("<h", d, ia.RAYON)[0] + struct.unpack_from("<h", d, ia.RAYON + 2)[0]) >> 2
+            p = list(struct.unpack_from("<3i", d, ia.POS))
+            p[0] += r << 8
+            b.mu.mem_write(ds + ia.POS + 12, struct.pack("<3i", *p))
         if b.ticks % 50 == 0:
             accrocher_affichage()
             accrocher_fonctions()

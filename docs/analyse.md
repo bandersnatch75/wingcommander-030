@@ -706,6 +706,20 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   site d'appel) : `verif_ia.py` releve leurs ecritures en memoire (un appel fait par un autre est
   dans le releve de celui-ci) et le modele les rejoue (`m.affichage`). Option **`-t`** : le
   joueur vise l'adversaire et tire (couvre les degats aux ennemis).
+- **Collisions** (modelisees, 0 ecart ; `0x2b89d` selon le type de i) : **leurre** (11,
+  `0x2bb31`) : sauf contre son tireur pendant son delai, poussee = vitesse x masse (`0x28802`),
+  puis explosion, vitesse nulle. **Missile** (10, `0x2bade`) : test sur l'image (`0x48610`,
+  pilote graphique hors de WC.EXE : releve au site d'appel et rejoue), fin ou explosion.
+  **Vaisseaux** (12, 13, `0x2bbef`) : un type 9 ou un missile sans tireur touche -> fin (test
+  sur l'image) ; contre un vaisseau, une fois par contact (octets `C078`) : bruitage 0x1C, j
+  repousse a la somme des rayons le long de `C6B2` (rapport borne a 0x7D000), vitesses le long
+  du choc (`0x27613`) : i += D x clamp((mi - mj) / (mi + mj)) + Cj, j += D x clamp(2 mi / (mi
+  + mj)) + Cj (sic : 2 mi), rapports bornes a [0x40, 0x400] ; couple `0x28ae9` (inertie
+  `C9BA` / (rayon x 0x123c), force = composante transverse x (|nouvelle vitesse| x masse x 6 +
+  10)) et degats (|vitesse relative|^2 / 2, `0x2d349`) de chaque cote ; contre un type 13, i
+  recule et prend sa vitesse. Verifie : quatre adversaires (seize parties sans forcage ; option
+  **`-c`** : l'adversaire place contre le joueur tous les 60 pas, 28 chocs) ; collision d'un
+  missile ecrite, sa frappe non confirmee dans les parties (manoeuvre 22 forcee).
 - **Destruction d'un vaisseau** (modelisee, 0 ecart ; `0x2e7c5`) : pilote nomme (octet `D1A2` >
   8) dont le drapeau 0x20 est leve (`C270 + pilote - 9`) : il s'echappe une fois (drapeau
   baisse, agressivite -25, manoeuvre 0x15, structure `D22C` / 2, radio 6) ; autres pilotes

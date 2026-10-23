@@ -2521,18 +2521,22 @@ def F_2cfd7(m, i):
         m.so(0xBB8E, i, hasard(m, 6) + 5)
 
 
-def _pousser_tourner(m, p, f, j):
-    """0x28802 : impact au point p (vers le centre de j) de force f : vitesses de rotation +=
-    (p x f) / inertie (C9BA / rayon), bornees ; vitesse += f x (0x16a - |p| hors axe) / (masse
-    C0BA x 0x16a) (composantes du repere de j ajoutees telles quelles a la vitesse)."""
-    a, b = _dans_repere(m, f, j), _dans_repere(m, p, j)
-    k = fdiv(s32((m.o(0xC9BA, j) & 0xFFFF) << 8), s32(m.o(RAYON, j) << 8))
+def _tourner(m, a, b, j, k):
+    """Vitesses de rotation de j += (b x a) / k (point b, force a dans le repere de j), bornees."""
     for adr, (u, v, w, x) in ((0xD1AC, (0, 1, 1, 0)), (0xBD9A, (0, 2, 2, 0)),
                               (0xBF42, (2, 1, 1, 2))):  # roulis, lacet, tangage
         t = s32(fmul(b[u], a[v]) - fmul(b[w], a[x]))
         m.so(adr, j, m.o(adr, j) + m16(fdiv(t, k) >> 8))
     for adr in (0xBF42, 0xBD9A, 0xD1AC):
         F_28cc1(m, adr + 2 * j)
+
+
+def _pousser_tourner(m, p, f, j):
+    """0x28802 : impact au point p (vers le centre de j) de force f : vitesses de rotation +=
+    (p x f) / inertie (C9BA / rayon), bornees ; vitesse += f x (0x16a - |p| hors axe) / (masse
+    C0BA x 0x16a) (composantes du repere de j ajoutees telles quelles a la vitesse)."""
+    a, b = _dans_repere(m, f, j), _dans_repere(m, p, j)
+    _tourner(m, a, b, j, fdiv(s32((m.o(0xC9BA, j) & 0xFFFF) << 8), s32(m.o(RAYON, j) << 8)))
     r1 = fmul(0x16A, s32((m.o(0xC0BA, j) & 0xFFFF) << 8))
     c = [fdiv(fmul(s32(0x16A - F_8cd1(m, b[1], b[2])), a[0]), r1),
          fdiv(fmul(s32(0x16A - F_8cd1(m, b[0], b[2])), a[1]), r1),
@@ -2598,9 +2602,9 @@ def _degats(m, src, tgt, deg, d):
         F_2df6d(m, src, 1)
     if hasard(m, 0x63) == 0:             # 1 fois sur 100
         if src == 0 or src == m.w(0x662C) or m.o(TYPE, src) != 12:
-            if src != -1 and m.o(TYPE, src) >= 12:
+            if src != -1 and m.o(TYPE, src) >= 12 and m.w(0x662C) != -1:
                 raise NonModelise("variable non initialisee (0x2d349)")
-            return 0                     # (valeur non initialisee, sans effet ici)
+            return 0                     # (valeur non initialisee : sans effet sans ailier)
         if m.o(EQUIPE, src) == 1:
             F_24410(m, src, 6)
         r = F_2e7c5(m, src, tgt)
@@ -2636,7 +2640,7 @@ def F_2b89d(m, i):
     """Collisions de i (type >= 8) : premier objet touche (0x28434) ; tir (type 8) sur un
     vaisseau : voyants du joueur, dernier attaquant (CA3C), compteur C942 + 4, poussee et couple,
     degats (C17A - minuteur / 2) ; le tir devient un impact (classe 0x33, taille x 2, vitesse de
-    l'objet touche). Autres types : non modelises."""
+    l'objet touche). Missile, leurre, vaisseaux : voir plus bas ; type 9 : non modelise."""
     j = F_28434(m, i)
     if j == -1:
         m.sb(0xC078 + i, -1)
@@ -2649,8 +2653,17 @@ def F_2b89d(m, i):
     t = m.o(TYPE, i)
     if not 8 <= t <= 13:
         return
-    if t != 8:
-        raise NonModelise("collision d'un objet de type %d" % t)
+    if t == 9:
+        raise NonModelise("collision d'un objet de type 9 (0x2bbb6)")
+    if t == 10:
+        _collision_missile(m, i, j)
+        return
+    if t == 11:
+        _collision_leurre(m, i, j)
+        return
+    if t >= 12:
+        _collision_vaisseau(m, i, j, rel)
+        return
     if m.b(0xC30E + i) == j:
         return
     if m.o(TYPE, j) >= 11:
@@ -3053,3 +3066,97 @@ def _explosion_vaisseau(m, s):           # 0x2e449, types 12 et 13
     if m.o(ECRAN_X, s) != -0x7FFF:
         F_84b2(m, 4, s, 10)
     return r
+
+
+
+# --- collisions des missiles, leurres et vaisseaux (112A, 110B) ------------------------------------
+def F_28ae9(m, p, f, j):
+    _tourner(m, _dans_repere(m, m.vec(f), j), _dans_repere(m, m.vec(p), j), j,
+             _inertie_choc(m, j))
+    if m.o(TYPE, j) == 12:
+        F_2cfd7(m, j)
+
+
+def _inertie_choc(m, j):                 # 0x28ae9 : C9BA / (rayon x 0x123c)
+    return fdiv(s32((m.o(0xC9BA, j) & 0xFFFF) << 8), fmul(s32(m.o(RAYON, j) << 8), 0x123C))
+
+
+def _couple_choc(m, p, f, j):            # 0x28ae9 sur des vecteurs
+    _tourner(m, _dans_repere(m, f, j), _dans_repere(m, p, j), j, _inertie_choc(m, j))
+    if m.o(TYPE, j) == 12:
+        F_2cfd7(m, j)
+
+
+def _collision_missile(m, i, j):         # 0x2bade
+    if m.b(0xC30E + i) == j or m.b(0xAE75 + i) > 0:
+        return
+    if not m.affichage(0x48610) and (m.w(0x6624) == 0 or j != 0):
+        F_286e6(m, i)                    # (test sur l'image du pilote graphique : hors modele)
+    else:
+        F_2e7c5(m, i, i)
+
+
+def _collision_leurre(m, i, j):          # 0x2bb31 : poussee (vitesse x masse), puis explosion
+    if m.b(0xC30E + i) == j and m.b(0xAE75 + i) > 0:
+        return
+    f = [fmul(c, s32((m.o(0xC0BA, i) & 0xFFFF) << 8)) for c in m.vec(VIT + 12 * i)]
+    v_neg(m, COLLISION)
+    _pousser_tourner(m, m.vec(COLLISION), f, j)
+    F_2e7c5(m, i, i)
+    m.svec(VIT + 12 * i, [0, 0, 0])
+
+
+def _borne_rapport(m, num, den):         # (num << 8) / den, borne a [0x40, 0x400]
+    return mini(maxi(0x40, ldiv(s32(num << 8), den)), 0x400)
+
+
+def _collision_vaisseau(m, i, j, rel):
+    """0x2bbef : vaisseau i contre j. Type 9 ou missile sans tireur : fin de j (test sur
+    l'image) ; vaisseaux : une fois par contact (C078), j repousse hors des rayons, vitesses le
+    long du choc echangees selon les masses (rapports bornes a [1/4, 4]), couples (0x28ae9) et
+    degats (vitesse relative^2 / 2) des deux cotes ; type 13 : i recule et prend sa vitesse."""
+    tj = m.o(TYPE, j)
+    if tj == 9 or (tj == 10 and m.b(0xC30E + j) == -1):
+        if not m.affichage(0x48610) and (m.w(0x6624) == 0 or i != 0):
+            F_286e6(m, j)
+    if m.o(TYPE, j) not in (9, 12, 13):
+        return
+    if m.b(0xC078 + i) == j:
+        return
+    F_84b2(m, 0x1C, i, 10)
+    m.sb(0xC078 + j, i)
+    m.sb(0xC078 + i, j)
+    c = m.vec(COLLISION)
+    L = s32(m.t.longueur(c))
+    R = s32(m16(m.o(RAYON, i) + m.o(RAYON, j)) << 8)
+    q = mini(fdiv(R, L), 0x7D000)
+    m.svec(pv(j), [s32(a + fmul(x, q)) for a, x in zip(m.vec(pv(i)), c)])
+    vi, vj = m.vec(VIT + 12 * i), m.vec(VIT + 12 * j)
+    A = _projeter(m, vi, c)              # composantes le long du choc
+    B = [s32(x - y) for x, y in zip(vi, A)]
+    Cj = _projeter(m, vj, c)
+    D = [s32(x - y) for x, y in zip(A, Cj)]
+    deg = m16(m16(s32(m.t.longueur(D)) >> 8) ** 2) >> 1
+    mi, mj = m.o(0xC0BA, i) & 0xFFFF, m.o(0xC0BA, j) & 0xFFFF
+    M = s32(mi + mj)
+    q1 = _borne_rapport(m, s32(mi - mj), M)
+    t = [s32(fmul(x, q1) + y) for x, y in zip(D, Cj)]
+    e = s32(fmul(s32(m.t.longueur(t)), lmul(mi, 0x600)) + 0xA00)
+    m.svec(VIT + 12 * i, [s32(x + y) for x, y in zip(t, m.vec(VIT + 12 * i))])
+    if m.o(TYPE, i) == 12:
+        f = [fmul(s32(-x), e) for x in vol.normaliser(m.t, B)]
+        _couple_choc(m, c, f, i)
+        _degats(m, j, i, deg, [s32(-x) for x in rel])
+    B2 = [s32(x - y) for x, y in zip(m.vec(VIT + 12 * j), Cj)]
+    q2 = _borne_rapport(m, s32(mi + mi), M)
+    t = [s32(fmul(x, q2) + y) for x, y in zip(D, Cj)]
+    m.svec(VIT + 12 * j, [s32(x + y) for x, y in zip(t, m.vec(VIT + 12 * j))])
+    if m.o(TYPE, j) == 12:
+        f = [fmul(s32(-x), e) for x in vol.normaliser(m.t, B2)]
+        v_neg(m, COLLISION)
+        _couple_choc(m, m.vec(COLLISION), f, j)
+        _degats(m, i, j, deg, rel)
+    if m.o(TYPE, j) == 13:
+        m.svec(pv(i), [s32(a - b) for a, b in zip(m.vec(pv(i)), m.vec(VIT + 12 * i))])
+        m.sl(CONSIGNE + 4 * i, 0)
+        m.svec(VIT + 12 * i, m.vec(VIT + 12 * j))
