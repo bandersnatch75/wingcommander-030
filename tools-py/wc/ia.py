@@ -2634,6 +2634,8 @@ def F_2d349(m, src, tgt, deg, d):
 
 def _voyants(m, i):                      # cote du joueur touche par i (voyants A868-A886)
     L, az, el = _spherique(m, m.vec(CAMERA + 12 * i))
+    if L == 0:                           # (0x27262 n'ecrit pas azimut et elevation : variables
+        raise NonModelise("voyants : vecteur nul (0x27262)")   # non initialisees de l'original)
     if m16(abs(el)) < 45:
         if m16(abs(az)) < 45:
             m.sw(0xA86E, 0x38)

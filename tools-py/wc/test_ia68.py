@@ -134,7 +134,10 @@ OPS = {
     18: ("pas complet 0x5515", lambda m, a: ia.F_5515(m)),
     19: ("fiche 0x2cacc", lambda m, a: ia.F_2cacc(m, a[0], a[1], a[2])),
     20: ("radio 0x2d2b8", lambda m, a: ia.F_2d2b8(m, a[0], a[1])),
+    21: ("pas en continu 0x5515", None),     # (a[0] pas d'affilee, compares a chaque pas)
 }
+CONTINU = 21
+PAS_CONTINU = int(__import__("os").environ.get("PAS", "300"))
 
 
 def mot(d, a):
@@ -235,6 +238,8 @@ def lister_cas(etats, rnd, ops):
         ajouter(11, s, [], [(ia.Mem.sw, (0x660B, rnd.choice([0, 1, 2]))),
                             (ia.Mem.sw, (0xAC, 0))])
         ajouter(18, s, [])
+        ajouter(CONTINU, s, [PAS_CONTINU])
+        ajouter(CONTINU, s, [PAS_CONTINU], [hasard()])
         for i in range(61):
             t = types[i]
             if t >= 8:
@@ -591,6 +596,8 @@ def jouable(etats, c):
     def alarme(*_):
         raise TropLong()
     op, s, forcages, args = c
+    if op == CONTINU:                    # (partie entiere : comparee pas a pas)
+        return True
     signal.signal(signal.SIGALRM, alarme)
     signal.setitimer(signal.ITIMER_REAL, 2)
     try:
@@ -653,11 +660,12 @@ def cas(graine, ops):
     return liste
 
 
-def lire_sortie(fichier, n):
-    """Enregistrements de IAT.BIN : (code, valeur, affichages, sons, mots longs changes)."""
+def lire_sortie(fichier):
+    """Enregistrements de IAT.BIN : (code, valeur, affichages, sons, mots longs changes) ; un
+    par cas, plus un par pas pour le pas en continu (op 21)."""
     s = fichier.read_bytes() if fichier.exists() else b""
     p, res = 0, []
-    for _ in range(n):
+    while True:
         if p + 8 > len(s):
             break
         code, val, naff = struct.unpack_from(">hiH", s, p)
@@ -711,6 +719,90 @@ def nom_adresse(a):
     return f"{a:04x}" + (f" ({best[1]}+{a - best[0]:x})" if best and a - best[0] < 0x300 else "")
 
 
+def releve_carte(m, tailles, manquants, conflits, op):
+    """Mots et mots longs lus ou ecrits par le modele absents de la carte ; octets dans un mot."""
+    for a, ts in m.acces.items():
+        for t in ts:
+            if t in (2, 4) and tailles.get(a) != t and (a, t) not in ALIAS:
+                manquants.setdefault((a, t), op)
+            if t == 1 and (a, 1) not in ALIAS:
+                for b in (a - 1, a - 2, a - 3):
+                    if tailles.get(b, 0) > a - b:
+                        conflits.setdefault(a, op)
+
+
+ARRETS = {}                              # pas en continu : branches non modelisees rencontrees
+
+
+def sauter(sortie, r, n):
+    """Saute les enregistrements restants d'une partie (au plus n : jusqu'a celui d'une branche
+    non modelisee, qui la termine)."""
+    while n > 0 and r < len(sortie):
+        r += 1
+        n -= 1
+        if sortie[r - 1][0]:
+            break
+    return r
+
+
+def continu(m, image, sortie, r, npas, stats, exemples, ident):
+    """Pas en continu : le modele joue npas pas complets a la suite ; chaque pas est compare a
+    l'enregistrement du 68030 (etat : celui du pas precedent + ses changements). Une branche non
+    modelisee arrete la partie (des deux cotes). Rend l'indice de l'enregistrement suivant."""
+    st = stats.setdefault(CONTINU, [0, 0, 0, 0])
+    st[0] += 1
+    final = bytearray(image)
+    faux = []
+    for k in range(npas + 1):
+        if r >= len(sortie):
+            faux.append(("sortie incomplete", k))
+            break
+        code, val, affs, nson, diffs = sortie[r]
+        r += 1
+        for a, v in diffs:
+            struct.pack_into(">I", final, a, v)
+        if k == npas:                     # (enregistrement de fin du cas)
+            if code or diffs:
+                faux.append(("fin", code, len(diffs)))
+            break
+        m.journal, m.nsons = [], 0
+        nm = None
+        try:
+            ia.F_5515(m)
+        except ia.NonModelise as e:
+            nm = str(e)
+        except Exception as e:
+            faux.append(("modele", k, repr(e)))
+            r = sauter(sortie, r, npas - k)
+            break
+        if nm is not None or code:
+            if (nm is None) != (code == 0):
+                faux.append(("non modelise", k, code, nm))
+            st[3] += 1
+            ARRETS[f"{nm} (pas {k})"] = ARRETS.get(f"{nm} (pas {k})", 0) + 1
+            if not code:
+                r = sauter(sortie, r, npas - k)
+            break
+        st[2] += 1
+        att = etat68.convertir(bytes(m.d))
+        if bytes(final) != att:
+            ecarts = [a for a in range(0x10000) if final[a] != att[a]]
+            faux.append(("etat", k, len(ecarts), [(nom_adresse(a), final[a], att[a])
+                                                  for a in ecarts[:6]]))
+        if affs != m.journal:
+            faux.append(("affichages", k, [hex(x) for x in affs], [hex(x) for x in m.journal]))
+        if nson != m.nsons:
+            faux.append(("sons", k, nson, m.nsons))
+        if faux:
+            r = sauter(sortie, r, npas - k)
+            break
+    if faux:
+        st[1] += 1
+        if len(exemples) < 12:
+            exemples.append((OPS[CONTINU][0],) + ident + (faux[:3],))
+    return r
+
+
 def comparer():
     etats = charger_etats()
     tailles = carte_tailles()
@@ -723,11 +815,13 @@ def comparer():
         k = 2 + 0x10000 * len(ets)
         n = struct.unpack_from(">I", data, k)[0]
         k += 4
-        sortie = lire_sortie(LOTS / f"SORTIE{lot}.BIN", n)
-        if len(sortie) != n:
-            print(f"lot {lot} : {len(sortie)} cas sur {n} (sortie incomplete)")
-            incomplet = True
-        for c in range(len(sortie)):
+        sortie = lire_sortie(LOTS / f"SORTIE{lot}.BIN")
+        r = 0                            # enregistrement suivant
+        for c in range(n):
+            if r >= len(sortie):
+                print(f"lot {lot} : sortie incomplete (cas {c} sur {n})")
+                incomplet = True
+                break
             op, sl, *args, npat = struct.unpack_from(">HH6iH", data, k)
             k += 30
             corr = [struct.unpack_from(">HB", data, k + 4 * j) for j in range(npat)]
@@ -739,21 +833,19 @@ def comparer():
             # modele : etat force (les forcages sont rejoues depuis l'image, reconvertie en
             # petit-boutiste)
             m = MemT(etat68.inverser(bytes(origine)) if corr else etats[s], c)
-            code, val, affs, nson, diffs = sortie[c]
+            if op == CONTINU:
+                r = continu(m, origine, sortie, r, args[0], stats, exemples, (s, args, corr[:4]))
+                releve_carte(m, tailles, manquants, conflits, op)
+                continue
+            code, val, affs, nson, diffs = sortie[r]
+            r += 1
             nm = None
             try:
-                r = OPS[op][1](m, args)
+                rv = OPS[op][1](m, args)
             except ia.NonModelise as e:
                 nm = str(e)
-                r = None
-            for a, ts in m.acces.items():
-                for t in ts:
-                    if t in (2, 4) and tailles.get(a) != t and (a, t) not in ALIAS:
-                        manquants.setdefault((a, t), op)
-                    if t == 1 and (a, 1) not in ALIAS:
-                        for b in (a - 1, a - 2, a - 3):
-                            if tailles.get(b, 0) > a - b:
-                                conflits.setdefault(a, op)
+                rv = None
+            releve_carte(m, tailles, manquants, conflits, op)
             st = stats.setdefault(op, [0, 0, 0])
             st[0] += 1
             faux = []
@@ -769,8 +861,8 @@ def comparer():
                 if bytes(final) != att:
                     ecarts = [a for a in range(0x10000) if final[a] != att[a]]
                     faux.append(("etat", len(ecarts), [(nom_adresse(a), final[a], att[a]) for a in ecarts[:6]]))
-                if r is not None and ia.m16(r) != ia.m16(val):
-                    faux.append(("valeur", val, r))
+                if rv is not None and ia.m16(rv) != ia.m16(val):
+                    faux.append(("valeur", val, rv))
                 if affs != m.journal:
                     faux.append(("affichages", [hex(x) for x in affs], [hex(x) for x in m.journal]))
                 if nson != m.nsons:
@@ -779,7 +871,12 @@ def comparer():
                 st[1] += 1
                 if len(exemples) < 12:
                     exemples.append((OPS[op][0], s, args, corr[:4], faux))
-    for op, (nb, f, nm) in sorted(stats.items()):
+    for op, (nb, f, nm, *fin) in sorted(stats.items()):
+        if op == CONTINU:
+            print(f"  {op:2d} {OPS[op][0]:24s} {nb:6d} parties, {nm} pas compares, {f} ecart(s)"
+                  + f" ({fin[0]} arretees par une branche non modelisee"
+                  + "".join(f" ; {n} : {x}" for x, n in sorted(ARRETS.items())) + ")")
+            continue
         print(f"  {op:2d} {OPS[op][0]:24s} {nb:6d} cas, {f} ecart(s)"
               + (f" ({nm} non modelises)" if nm else ""))
     for x in exemples:

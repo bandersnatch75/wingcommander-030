@@ -1032,7 +1032,10 @@ p_voyants:
 	movem.l	d4-d5,-(sp)
 	OV	G_CAMERA,d0,a0,d1
 	bsr	p_spherique
-	move.w	d1,d4			; azimut
+	tst.l	d0			; vecteur nul : azimut et elevation non ecrits par
+	bne	.l			; l'original (variables non initialisees)
+	NONMOD	32
+.l:	move.w	d1,d4			; azimut
 	move.w	d2,d5			; elevation
 	move.w	d5,d0
 	bpl	.a

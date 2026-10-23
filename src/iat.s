@@ -5,7 +5,7 @@
 ; copie corrigee de son etat ; sortie dans C:\IAT.BIN, par cas : code de branche non modelisee
 ; (mot, 0 : aucune), valeur rendue (mot long), affichages appeles (nombre : mot, offsets : mots
 ; longs), sons (nombre : mot), mots longs changes de l'etat (nombre : mot long, puis adresse : mot,
-; valeur : mot long). Sons : poignees 1, 2, 3... ; affichages : rendent 0, 1, 0, 1... (1, 0...
+; valeur : mot long) ; pas en continu (op 21) : un enregistrement par pas, puis celui du cas. Sons : poignees 1, 2, 3... ; affichages : rendent 0, 1, 0, 1... (1, 0...
 ; dans les cas impairs).
 
 	include	"falcon.i"
@@ -93,38 +93,7 @@ main:
 	movem.l	args,d0-d3
 	lea	args+12,a0		; (vecteur des arguments 3-5)
 	rts				; (saut a l'operation)
-.apres:	move.l	pos_sortie,a2		; enregistrement
-	move.w	nm_code,(a2)+
-	move.l	valeur,(a2)+
-	move.w	naff,d0
-	move.w	d0,(a2)+
-	lea	journal,a0
-	bra.s	.js
-.j:	move.l	(a0)+,(a2)+
-.js:	dbra	d0,.j
-	move.w	nsons,(a2)+
-	move.l	a2,a3			; (nombre de changements)
-	addq.l	#4,a2
-	moveq	#0,d5
-	lea	origine,a0
-	lea	travail,a1
-	move.w	#$10000/4-1,d7
-.cmp:	cmpm.l	(a0)+,(a1)+
-	bne.s	.dif
-.cmps:	dbra	d7,.cmp
-	bra.s	.cmpf
-.dif:	move.l	a1,d0
-	sub.l	#travail+4,d0
-	move.w	d0,(a2)+
-	move.l	-4(a1),(a2)+
-	addq.l	#1,d5
-	bra.s	.cmps
-.cmpf:	move.l	d5,(a3)
-	move.l	a2,pos_sortie
-	sub.l	#sortie,a2
-	cmp.l	#SEUIL,a2
-	blt	.cas
-	bsr	ecrire
+.apres:	bsr	enregistrer
 	bra	.cas
 .tout:	bsr	ecrire
 	move.w	fichier,-(sp)		; Fclose
@@ -149,7 +118,7 @@ main:
 	dc.w	op_collisions-.ops, op_animation-.ops, op_manoeuvre-.ops, op_tirs-.ops
 	dc.w	op_tir-.ops, op_degats-.ops, op_destruction-.ops, op_vague-.ops, op_pilote-.ops
 	dc.w	op_situation-.ops, op_menace-.ops, op_missile-.ops, op_explosion-.ops
-	dc.w	op_debris-.ops, op_pas-.ops, op_fiche-.ops, op_radio-.ops
+	dc.w	op_debris-.ops, op_pas-.ops, op_fiche-.ops, op_radio-.ops, op_continu-.ops
 
 	ifd	ARRET_HATARI
 nf_id:	dc.w	$7300
@@ -160,6 +129,50 @@ nf_call:
 nf_nom:	dc.b	"NF_SHUTDOWN",0
 	even
 	endc
+
+; Enregistrement du cas (ou du pas) : code, valeur, affichages, sons, mots longs changes depuis
+; l'origine (qui devient l'etat courant) ; sortie ecrite si le tampon est presque plein.
+enregistrer:
+	movem.l	d2-d7/a2-a4,-(sp)
+	move.l	pos_sortie,a2
+	move.w	nm_code,(a2)+
+	move.l	valeur,(a2)+
+	move.w	naff,d0
+	move.w	d0,(a2)+
+	lea	journal,a0
+	bra.s	.js
+.j:	move.l	(a0)+,(a2)+
+.js:	dbra	d0,.j
+	move.w	nsons,(a2)+
+	move.l	a2,a3			; (nombre de changements)
+	addq.l	#4,a2
+	moveq	#0,d5
+	lea	origine,a0
+	lea	travail,a1
+	move.w	#$10000/4-1,d7
+.cmp:	cmpm.l	(a0)+,(a1)+
+	bne.s	.dif
+.cmps:	dbra	d7,.cmp
+	bra.s	.cmpf
+.dif:	move.l	a1,d0
+	sub.l	#travail+4,d0
+	move.w	d0,(a2)+
+	move.l	-4(a1),d0
+	move.l	d0,(a2)+
+	move.l	d0,-4(a0)
+	addq.l	#1,d5
+	bra.s	.cmps
+.cmpf:	move.l	d5,(a3)
+	move.l	a2,pos_sortie
+	sub.l	#sortie,a2
+	cmp.l	#SEUIL,a2
+	blt.s	.f
+	bsr	ecrire
+.f:	clr.w	naff
+	clr.w	nsons
+	clr.l	valeur
+	movem.l	(sp)+,d2-d7/a2-a4
+	rts
 
 ; sortie -> fichier
 ecrire:
@@ -237,6 +250,14 @@ op_fiche:
 	bra	F_2cacc
 op_radio:
 	bra	F_2d2b8
+op_continu:				; d0 = nombre de pas complets, chacun enregistre
+	move.l	d0,pas_n
+.p:	subq.l	#1,pas_n
+	bmi.s	.f
+	bsr	F_5515
+	bsr	enregistrer
+	bra.s	.p
+.f:	rts
 rendu:	move.l	d0,valeur
 	rts
 
@@ -256,6 +277,7 @@ snap:		ds.w	1
 args:		ds.l	6
 nombre:		ds.l	1
 num_cas:	ds.l	1
+pas_n:		ds.l	1
 etats:		ds.l	1
 pcas:		ds.l	1
 pos_sortie:	ds.l	1

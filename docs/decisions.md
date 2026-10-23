@@ -169,5 +169,15 @@ dans `CLAUDE.md` (Decisions d'architecture).
   +0xC des classes lu en mot (+0xE en 68000) ; equipe de l'objet -1 (mot haut de l'energie du
   vaisseau 9) ; equipe des objets 10-14 (octets des etapes des manoeuvres, lus a l'envers) ;
   octet ecrit apres une liste de 10 armes (dans le vaisseau suivant).
-- Suite : faire tourner le pas complet en continu (plusieurs pas, compares au modele), puis le
-  brancher sur la boucle du jeu (cadence, commandes du joueur, rendu).
+- Quatrieme etape (2026-10-24) : **pas complet en continu** (operation 21 de IAT.PRG) : depuis
+  chaque etat reel, 500 pas `0x5515` d'affilee en 68030, chaque pas enregistre (changements du
+  DGROUP, affichages, sons) et compare au modele qui joue la meme partie : 133 etats, avec et sans
+  generateurs au hasard modifies, 266 parties, **132 262 pas, 0 ecart** (`PAS=500
+  scripts/ia68_test.sh 1 21`, ~16 min ; `PAS=n` : longueur). Une branche non modelisee arrete la
+  partie des deux cotes (3 parties). Sans rendu ni commandes : le joueur vole droit, les champs
+  ecrits par le dessin (position a l'ecran `ACC4`, vecteurs vus de la camera `CE9A`) gardent leur
+  valeur de depart. Trouve : un tir qui touche le joueur avec un vecteur camera nul (`0x27262`
+  n'ecrit alors ni azimut ni elevation : variables non initialisees de l'original) : branche non
+  modelisee, dans le modele comme en 68030.
+- Suite : brancher la logique sur la boucle du jeu (cadence, commandes du joueur, rendu qui tient
+  a jour `ACC4` et `CE9A`).
