@@ -99,3 +99,26 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - Portes laissees ouvertes : le dessin garde une variante chunky (index dans un tampon : option
   `CHUNKY`) pour le TT (pas de true color : plans) et la CT60 (tampon en memoire rapide) ; donnees
   en index de palette (couleurs converties par une table de 256 mots au dessin).
+
+## 2026-10-23 : portage de la logique du vol en 68030, verifie contre le modele Python
+- Contexte : le modele Python (`tools-py/wc/vol.py`, `ia.py`) rejoue le pas complet de l'original
+  (`0x5515`) au bit pres (`docs/analyse.md` "Pas complet") ; il devient la reference du portage.
+- **Etat du vol** : un bloc de 64 Ko aux memes adresses que le segment des donnees de l'original
+  (DGROUP), en ordre 68000 (grand-boutiste). Le code 68030 suit le modele adresse par adresse ;
+  `tools-py/wc/etat68.py` convertit un DGROUP de l'original (carte des tailles des champs, a
+  completer au fil du portage). Tables (cosinus, arc cosinus, arbre des hypotenuses : 90 noeuds)
+  lues dans le `WC.EXE` du joueur, jamais diffusees.
+- **Exactitude** : chaque routine reproduit l'algorithme de l'original, debordements compris (ex. :
+  division longue de `0x89ec`, reste de 32 bits de la racine `0x8cd1`). Pas d'instruction absente
+  du 68060 (produits 64 bits en mots de 16 bits, divisions bit a bit).
+- **Cadence** : inchangee (decision du 2026-10-21) : la logique tourne sur `horloge50`, un pas de
+  l'original tous les 2 ticks (25 pas/s), separee du rendu.
+- **Verification** : `scripts/vol68_test.sh [N [GRAINE]]` : Python tire N cas par routine
+  (`build/data/volt.bin`), `VOLT.PRG` les calcule dans Hatari, Python compare au modele. Premiere
+  etape (`src/vol.i`) : fmul, fdiv, facteur d'hypotenuse, longueur, hasard, racine, cosinus /
+  sinus, arc cosinus / sinus, produits scalaire et vectoriel, normalisation : 33 000 cas, 0 ecart.
+- Effet de bord utile : le test a montre que le modele Python de `0x8cd1` (racine exacte) se
+  trompait de 1 ou 2 sur les grandes valeurs ; l'original, appele dans le banc, donne les valeurs
+  du 68030 (reste de 32 bits). Modele corrige ; pas complet toujours a 0 ecart.
+- Suite : les fonctions d'un objet (rotations, mouvement, actionneur), puis l'IA et les combats,
+  chaque couche verifiee de la meme facon, enfin le pas complet compare a l'etat du modele.

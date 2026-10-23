@@ -58,6 +58,9 @@ francais.
   entier compare a chaque pas ; 30 s a 1 min : DGROUP et valeur rendue de chaque
   fonction modelisee compares a l'original, 0 ecart attendu ; poignees du pilote du son `0xb343`
   relevees puis rendues au modele).
+  **Portage 68030 de la logique** (`src/vol.i`, etat du vol en ordre 68000 aux adresses du DGROUP :
+  `etat68.py`) : **`scripts/vol68_test.sh [N [GRAINE]]`** (VOLT.PRG dans Hatari, cas tires par
+  `test_vol68.py`, compares au modele : 0 ecart attendu ; `docs/decisions.md` 2026-10-23).
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.
 - Prototype du moteur (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`

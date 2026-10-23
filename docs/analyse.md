@@ -609,7 +609,8 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
     z)|), tangage = asin(y / longueur) (inverses si le point est derriere), ramenes dans
     -180..180 et ranges dans les angles restant a tourner ; mode 1 (octet `B84A + i`) : azimut /
     elevation (`0x27262`). Residents : `0x8cd1` racine exacte de a^2 + b^2 (somme 64 bits ; compteur
-    `3F52`), `0x8ba1` / `0x8bcb` arc sinus / arc cosinus par la table `3D48` (|x| > 1 : |x| rendu).
+    `3F52`), `0x8ba1` / `0x8bcb` arc sinus / arc cosinus par la table `3D48` (|x| > 1 : |x| rendu). Racine : reste
+    garde 32 bits (grandes valeurs : 1 ou 2 d'ecart avec la racine exacte, verifie dans le banc).
   - **Tir** (`0x45c3f` -> `0x2ea1d`) : l'ailier designe (`662C`) ne tire pas quand le joueur est
     dans son axe. Emplacements d'armes `C472 + 0x33 i` (nombre, puis 5 octets : type, point de
     depart dans `DGROUP:6302`, pret) ; fiche de la classe `49DC + 0x6F x type` (+2 categorie, +0xA

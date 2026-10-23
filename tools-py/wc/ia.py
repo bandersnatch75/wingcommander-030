@@ -3,7 +3,6 @@
 # decision ecrites d'apres le code, sur une copie du segment des donnees (DGROUP) ; verifiees une
 # a une contre l'original sur des pas reels (tools-py/wc/verif_ia.py : DGROUP entier et valeur
 # rendue identiques). Les noms F_xxxxx renvoient a l'offset de la fonction dans WC.EXE.
-import math
 import struct
 import vol
 from vol import fmul, fdiv, s32, m16, div16
@@ -871,12 +870,23 @@ def cdiv(a, b):                          # idiv 16 bits
 
 
 def F_8cd1(m, a, b):
-    """isqrt(a^2 + b^2) exacte (somme 64 bits) ; laisse 0 en DGROUP:3F4A-3F51 (somme decalee)
-    et compte les appels en 3F52."""
+    """Racine entiere de a^2 + b^2 (somme 64 bits) par paires de bits, le reste garde 32 bits
+    comme l'original (grandes valeurs : 1 ou 2 de plus ou de moins que la racine exacte) ; laisse
+    0 en DGROUP:3F4A-3F51 (somme decalee) et compte les appels en 3F52."""
     for k in range(4):
         m.sw(0x3F4A + 2 * k, 0)
     m.sw(0x3F52, m.w(0x3F52) + 1)
-    return s32(math.isqrt((a * a + b * b) & 0xFFFFFFFFFFFFFFFF))
+    n = (a * a + b * b) & 0xFFFFFFFFFFFFFFFF
+    racine, reste = 0, 0
+    for _ in range(32):
+        reste = ((reste << 2) | (n >> 62)) & 0xFFFFFFFF
+        n = (n << 2) & 0xFFFFFFFFFFFFFFFF
+        racine = (racine << 1) & 0xFFFFFFFF
+        essai = ((racine << 1) | 1) & 0xFFFFFFFF
+        if essai <= reste:
+            reste -= essai
+            racine = (racine + 1) & 0xFFFFFFFF
+    return s32(racine)
 
 
 def _angle_table(m, x):

@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
 JEU   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT
 
 all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -64,6 +64,12 @@ build/tests/ECHB.PRG: OPTS := -DECH_BPP=2 -DBENCH=1
 build/tests/ECHB.PRG: $(ECHT_DEPS)
 build/data/echt.bin:
 	$(PY) tools-py/wc/test_echelle.py cas $(ECHT_N) $(ECHT_GRAINE)
+
+# Test de src/vol.i (logique du vol, 68030) contre le modele Python (scripts/vol68_test.sh) : cas
+# et tables tires du WC.EXE de la copie GOG (build/data/volt.bin, jamais diffuse).
+build/tests/VOLT.PRG: src/volt.s src/vol.i src/falcon.i build/data/volt.bin
+build/data/volt.bin:
+	$(PY) tools-py/wc/test_vol68.py cas 500 1
 
 # Outils de test sur vraie machine (docs/tests-materiel.md, sections M et R)
 build/data/c2p8.i: tools-py/c2p_gen.py
