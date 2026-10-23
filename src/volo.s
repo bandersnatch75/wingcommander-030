@@ -1,0 +1,199 @@
+; volo.s - test des fonctions d'un objet de src/vol.i (rotations, mouvement, actionneur, consigne,
+; postcombustion) sur des etats tires de parties reelles : build/data/volo.bin (tools-py/wc/
+; test_objet68.py cas) : nombre d'etats (mot), etats (64 Ko chacun, ordre 68000), nombre de cas,
+; puis par cas : operation, etat, objet, etat force, minuteur force (mots ; 0x7FFF : sans), argument
+; (mot long). Chaque cas part d'une copie de son etat ; les champs de l'objet et l'etat global
+; touches (table zones) sont ecrits dans C:\VOLO.BIN (128 octets par cas).
+
+	include	"falcon.i"
+
+SANS	equ	$7fff
+
+main:
+	lea	donnees,a0
+	move.w	(a0)+,d0
+	move.l	a0,etats
+	moveq	#0,d1
+	move.w	d0,d1
+	swap	d1			; x 64 Ko
+	add.l	d1,a0
+	move.w	(a0)+,nombre
+	move.l	a0,pcas
+	lea	sortie,a3
+	move.l	a3,pos_sortie
+	move.w	nombre,d7
+	bra	.suite
+.cas:	move.w	d7,compte
+	move.l	pcas,a4
+	movem.w	(a4)+,d0-d4		; op, etat, objet, etat force, minuteur force
+	move.l	(a4)+,arg
+	move.l	a4,pcas
+	movem.w	d0-d4,op
+	move.l	etats,a0		; copie de l'etat
+	moveq	#0,d1
+	move.w	snap,d1
+	swap	d1
+	add.l	d1,a0
+	lea	travail,a1
+	move.w	#$10000/16-1,d1
+.cp:	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	dbra	d1,.cp
+	lea	travail,a5
+	move.w	objet,d1
+	add.w	d1,d1
+	cmp.w	#SANS,force_e
+	beq.s	.m
+	move.w	force_e,$CA56(a5,d1.w)
+.m:	cmp.w	#SANS,force_m
+	beq.s	.go
+	move.w	force_m,$C68A(a5,d1.w)
+.go:	move.w	op,d0
+	add.w	d0,d0
+	move.w	.ops(pc,d0.w),d0
+	jsr	.ops(pc,d0.w)
+	lea	travail,a5		; zones -> sortie
+	move.l	pos_sortie,a1
+	move.l	a1,a2
+	lea	zones(pc),a3
+.z:	move.l	(a3)+,d0		; adresse
+	beq.s	.zf
+	move.w	(a3)+,d1		; pas par objet
+	move.w	(a3)+,d2		; octets
+	mulu.w	objet,d1
+	add.l	d1,d0
+	lea	(a5,d0.l),a0
+	subq.w	#1,d2
+.zc:	move.b	(a0)+,(a1)+
+	dbra	d2,.zc
+	bra.s	.z
+.zf:	lea	128(a2),a2
+	move.l	a2,pos_sortie
+	move.w	compte,d7
+.suite:	dbra	d7,.cas
+	clr.w	-(sp)			; Fcreate("VOLO.BIN")
+	pea	nom
+	move.w	#$3c,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	tst.w	d0
+	bmi.s	.fin
+	move.w	d0,d7
+	pea	sortie			; Fwrite
+	move.l	pos_sortie,d0
+	sub.l	#sortie,d0
+	move.l	d0,-(sp)
+	move.w	d7,-(sp)
+	move.w	#$40,-(sp)
+	trap	#1
+	lea	12(sp),sp
+	move.w	d7,-(sp)		; Fclose
+	move.w	#$3e,-(sp)
+	trap	#1
+	addq.l	#4,sp
+.fin:	rts
+
+.ops:	dc.w	op_rien-.ops, op_rot-.ops, op_mvt-.ops, op_act-.ops, op_cons-.ops, op_versc-.ops
+	dc.w	op_pc-.ops, op_rotr-.ops, op_mvt364-.ops
+
+op_rien:
+	rts
+op_rot:	move.w	objet,d0
+	bra	vol_rotations
+op_mvt:	move.w	objet,d0
+	bra	vol_mouvement
+op_act:	move.w	objet,d0
+	bra	vol_actionneur
+op_cons:
+	move.w	objet,d0
+	bsr	vol_objet
+	move.l	arg,d0
+	bra	vol_consigne
+op_versc:
+	move.w	objet,d0
+	bsr	vol_objet
+	move.l	arg,d0
+	bra	vol_consigne_vers
+op_pc:	move.w	objet,d0
+	move.w	arg+2,d1
+	bra	vol_postcombustion
+op_rotr:				; roulis force a arg, puis rotations
+	move.w	objet,d0
+	add.w	d0,d0
+	move.w	arg+2,$D1AC(a5,d0.w)
+	move.w	objet,d0
+	bra	vol_rotations
+op_mvt364:				; C364 force a arg, puis mouvement
+	move.w	objet,d0
+	add.w	d0,d0
+	move.w	arg+2,$C364(a5,d0.w)
+	move.w	objet,d0
+	bra	vol_mouvement
+
+; zones ecrites : adresse (mot long), pas par objet, octets (memes zones : test_objet68.py)
+zones:	dc.l	$A9C2
+	dc.w	12,12
+	dc.l	$CAE2
+	dc.w	12,12
+	dc.l	$AEB6
+	dc.w	12,12
+	dc.l	$B1B6
+	dc.w	12,12
+	dc.l	$B4B6
+	dc.w	12,12
+	dc.l	$CA56
+	dc.w	2,2
+	dc.l	$C68A
+	dc.w	2,2
+	dc.l	$BF42
+	dc.w	2,2
+	dc.l	$BD9A
+	dc.w	2,2
+	dc.l	$D1AC
+	dc.w	2,2
+	dc.l	$C6BE
+	dc.w	2,2
+	dc.l	$C378
+	dc.w	2,2
+	dc.l	$B8E2
+	dc.w	2,2
+	dc.l	$BE6C
+	dc.w	4,4
+	dc.l	$B9F6
+	dc.w	4,4
+	dc.l	$C458
+	dc.w	1,1
+	dc.l	$3BD0
+	dc.w	0,4
+	dc.l	$9152
+	dc.w	0,4
+	dc.l	$BB82
+	dc.w	0,12
+	dc.l	$3F4A
+	dc.w	0,10
+	dc.l	0
+
+	include	"vol.i"
+
+	section	data
+nom:	dc.b	"VOLO.BIN",0
+	even
+donnees:
+	incbin	"volo.bin"
+
+	section	bss
+op:		ds.w	1
+snap:		ds.w	1
+objet:		ds.w	1
+force_e:	ds.w	1
+force_m:	ds.w	1
+arg:		ds.l	1
+compte:		ds.w	1
+nombre:		ds.w	1
+etats:		ds.l	1
+pcas:		ds.l	1
+pos_sortie:	ds.l	1
+travail:	ds.b	$10000
+sortie:		ds.b	128*12000

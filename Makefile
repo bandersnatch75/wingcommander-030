@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
 JEU   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO
 
 all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -70,6 +70,11 @@ build/data/echt.bin:
 build/tests/VOLT.PRG: src/volt.s src/vol.i src/falcon.i build/data/volt.bin
 build/data/volt.bin:
 	$(PY) tools-py/wc/test_vol68.py cas 500 1
+# Fonctions d'un objet sur des etats de parties reelles (scripts/vol68_objet.sh)
+build/tests/VOLO.PRG: src/volo.s src/vol.i src/falcon.i build/data/volo.bin
+build/data/volo.bin:
+	$(PY) tools-py/wc/test_objet68.py etats 6
+	$(PY) tools-py/wc/test_objet68.py cas 1
 
 # Outils de test sur vraie machine (docs/tests-materiel.md, sections M et R)
 build/data/c2p8.i: tools-py/c2p_gen.py

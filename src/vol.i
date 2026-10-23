@@ -479,3 +479,638 @@ vol_asin:
 	add.w	#360,d0
 .f:	ext.l	d0
 	rts
+
+; --- un objet : rotations, mouvement, actionneur, consigne, postcombustion -----------------------
+; Tableaux par objet (i de 0 a 61 ; 61 : la camera) aux adresses de l'original.
+O_POS		equ	$A9C2		; vecteurs (3 mots longs)
+O_VIT		equ	$CAE2
+O_DROITE	equ	$AEB6
+O_HAUT		equ	$B1B6
+O_AVANT		equ	$B4B6
+O_TYPE		equ	$BD1A		; mots
+O_ETAT		equ	$CA56
+O_C364		equ	$C364
+O_CLASSE	equ	$BFF8
+O_MINUTEUR	equ	$C68A
+O_VISE_T	equ	$C6BE
+O_VISE_L	equ	$C378
+O_VISE_R	equ	$B8E2
+O_TANGAGE	equ	$BF42
+O_LACET		equ	$BD9A
+O_ROULIS	equ	$D1AC
+O_DRAPEAUX	equ	$C38C
+O_VMAX		equ	$AE60
+O_BB8E		equ	$BB8E
+O_PILOTE	equ	$C94C
+O_ENERGIE	equ	$BE6C		; mots longs
+O_CONSIGNE	equ	$B9F6
+O_C458		equ	$C458		; octets
+O_D1A2		equ	$D1A2
+CLASSES		equ	$49DC		; fiches des classes, 0x6F octets
+G_SON_PC	equ	$9152		; poignee du son de la postcombustion (mot long)
+G_ACC		equ	$BB82		; pas d'acceleration du joueur (vecteur)
+
+; d0.w = objet -> vo_i, et pointeurs vo_pos, vo_vit, vo_droite, vo_haut, vo_avant ; a4 = fiche
+; de la classe. Detruit d0, d1.
+vol_objet:
+	move.w	d0,vo_i
+	move.w	d0,d1
+	mulu.w	#12,d1
+	lea	O_POS(a5,d1.l),a4
+	move.l	a4,vo_pos
+	lea	O_VIT(a5,d1.l),a4
+	move.l	a4,vo_vit
+	lea	O_DROITE(a5,d1.l),a4
+	move.l	a4,vo_droite
+	lea	O_HAUT(a5,d1.l),a4
+	move.l	a4,vo_haut
+	lea	O_AVANT(a5,d1.l),a4
+	move.l	a4,vo_avant
+vol_fiche:				; a4 = fiche de la classe de vo_i
+	move.w	vo_i,d0
+	add.w	d0,d0
+	move.w	O_CLASSE(a5,d0.w),d0
+	mulu.w	#$6f,d0
+	lea	CLASSES(a5,d0.l),a4
+	rts
+
+; Index de l'objet courant : mot (x 2) ou mot long (x 4) dans \1.
+IW	macro
+	move.w	vo_i,\1
+	add.w	\1,\1
+	endm
+IL	macro
+	move.w	vo_i,\1
+	add.w	\1,\1
+	add.w	\1,\1
+	endm
+
+; d0.w = angle, a0 = vecteur a, a1 = vecteur b, d1.w = 0 (tangage, roulis) ou 1 (lacet) :
+; a, b tournes (0x27641 / 0x277cc / 0x27957). Detruit d0-d7.
+vol_tourner:
+	move.w	d1,vt_lacet
+	move.w	d0,-(sp)
+	bsr	vol_cos
+	move.l	d0,vt_c
+	move.w	(sp)+,d0
+	bsr	vol_sin
+	move.l	d0,vt_s
+	moveq	#0,d7			; (composante ; vol_fmul garde d7)
+.k:	move.l	(a0,d7.w),d0		; a.c
+	move.l	vt_c,d1
+	bsr	vol_fmul
+	move.l	d0,vt_ac
+	move.l	(a1,d7.w),d0		; b.s
+	move.l	vt_s,d1
+	bsr	vol_fmul
+	move.l	d0,vt_bs
+	move.l	(a1,d7.w),d0		; b.c
+	move.l	vt_c,d1
+	bsr	vol_fmul
+	move.l	d0,vt_bc
+	move.l	(a0,d7.w),d0		; a.s
+	move.l	vt_s,d1
+	bsr	vol_fmul
+	tst.w	vt_lacet
+	bne.s	.lacet
+	move.l	vt_ac,d1		; a = a.c - b.s ; b = a.s + b.c
+	sub.l	vt_bs,d1
+	add.l	vt_bc,d0
+	bra.s	.ecrit
+.lacet:	move.l	vt_bc,d2		; a = a.c + b.s ; b = b.c - a.s
+	sub.l	d0,d2
+	move.l	vt_ac,d1
+	add.l	vt_bs,d1
+	move.l	d2,d0
+.ecrit:	move.l	d1,(a0,d7.w)
+	move.l	d0,(a1,d7.w)
+	addq.w	#4,d7
+	cmp.w	#12,d7
+	bne	.k
+	rts
+
+; Axes de l'objet courant reorthonormes (0x27c33). Detruit d0-d7, a0-a2.
+vol_reorthonormer:
+	move.l	vo_haut,a0		; droite = haut x avant
+	move.l	vo_avant,a1
+	move.l	vo_droite,a2
+	bsr	vol_vectoriel
+	move.l	vo_avant,a0		; haut = avant x droite
+	move.l	vo_droite,a1
+	move.l	vo_haut,a2
+	bsr	vol_vectoriel
+	move.l	vo_droite,a0
+	bsr	vol_normaliser
+	move.l	vo_haut,a0
+	bsr	vol_normaliser
+	move.l	vo_avant,a0
+	bra	vol_normaliser
+
+; d0.w = objet : rotations de tangage, lacet, roulis appliquees si non nulles, chacune ramenee de
+; 1 vers 0 (0x2b155).
+vol_rotations:
+	bsr	vol_objet
+	lea	rot_axes(pc),a3
+.axe:	moveq	#0,d2
+	move.w	(a3)+,d2		; tableau de la vitesse
+	beq.s	.fin
+	IW	d3
+	add.w	d3,d2			; (adresse >= 0x8000 : index long)
+	move.w	(a5,d2.l),d0
+	beq.s	.suiv
+	move.l	d2,-(sp)
+	move.w	(a3)+,d3
+	move.l	(a3)+,a0
+	move.l	(a0),a0			; vecteur a
+	move.l	(a3)+,a1
+	move.l	(a1),a1			; vecteur b
+	move.w	d3,d1
+	move.l	a3,-(sp)
+	bsr	vol_tourner
+	bsr	vol_reorthonormer
+	move.l	(sp)+,a3
+	move.l	(sp)+,d2
+	move.w	(a5,d2.l),d0		; ramenee de 1 vers 0
+	bpl.s	.pos
+	addq.w	#1,d0
+	bra.s	.ecr
+.pos:	subq.w	#1,d0
+.ecr:	move.w	d0,(a5,d2.l)
+	bra.s	.axe
+.suiv:	lea	10(a3),a3
+	bra.s	.axe
+.fin:	rts
+rot_axes:
+	dc.w	O_TANGAGE,0
+	dc.l	vo_haut,vo_avant
+	dc.w	O_LACET,1
+	dc.l	vo_droite,vo_avant
+	dc.w	O_ROULIS,0
+	dc.l	vo_droite,vo_haut
+	dc.w	0
+
+; Objet courant : d0 = acceleration de la classe (+0x1C), + un tiers pour les objets 0-9 dont
+; l'octet D1A2 depasse 8 (0x26bda). Detruit d1.
+vol_acceleration:
+	move.l	$1c(a4),d0
+	move.w	vo_i,d1
+	cmp.w	#10,d1
+	bge.s	.f
+	cmp.b	#8,O_D1A2(a5,d1.w)
+	ble.s	.f
+	move.l	d0,d1
+	divs.l	#3,d1
+	add.l	d1,d0
+.f:	rts
+
+; d0 = delta : consigne += delta, bornee par la vitesse maximale << 8 puis par 0 (0x2d09b).
+vol_consigne:
+	IL	d1
+	add.l	O_CONSIGNE(a5,d1.w),d0
+	IW	d2
+	move.w	O_VMAX(a5,d2.w),d2
+	ext.l	d2
+	lsl.l	#8,d2
+	cmp.l	d2,d0
+	ble.s	.m
+	move.l	d2,d0
+.m:	tst.l	d0
+	bpl.s	.p
+	moveq	#0,d0
+.p:	move.l	d0,O_CONSIGNE(a5,d1.w)
+	rts
+
+; d0 = vitesse voulue : consigne vers elle d'au plus l'acceleration (x 2 si drapeau 1) (0x2d124).
+vol_consigne_vers:
+	IL	d1
+	sub.l	O_CONSIGNE(a5,d1.w),d0	; d
+	move.l	d0,-(sp)
+	bsr	vol_acceleration	; a
+	IW	d1
+	btst	#0,O_DRAPEAUX+1(a5,d1.w)
+	beq.s	.d
+	add.l	d0,d0
+.d:	move.l	(sp)+,d1
+	move.w	d1,d2			; |mot bas de d|, 16 bits
+	bpl.s	.abs
+	neg.w	d2
+.abs:	ext.l	d2
+	cmp.l	d0,d2
+	ble.s	.ok
+	move.l	d0,d2			; d = fmul(signe(d), a)
+	moveq	#0,d0
+	tst.l	d1
+	beq.s	.sg
+	move.l	#256,d0
+	tst.l	d1
+	bpl.s	.sg
+	neg.l	d0
+.sg:	move.l	d2,d1
+	bsr	vol_fmul
+	move.l	d0,d1
+.ok:	move.l	d1,d0
+	bra	vol_consigne
+
+; d0.w = etat s : 0x4588f (etat < 7 ou < s -> s ; 8 avec drapeau 1 -> -1).
+vol_etat:
+	IW	d1
+	move.w	O_ETAT(a5,d1.w),d2
+	cmp.w	#7,d2
+	blt.s	.e
+	cmp.w	d0,d2
+	bge.s	.v
+.e:	move.w	d0,O_ETAT(a5,d1.w)
+.v:	cmp.w	#8,O_ETAT(a5,d1.w)
+	bne.s	.f
+	btst	#0,O_DRAPEAUX+1(a5,d1.w)
+	beq.s	.f
+	move.w	#-1,O_ETAT(a5,d1.w)
+.f:	rts
+
+; d0.w = objet, d1.w = n : postcombustion (0x2f80d) : si |vitesse| < 5 x vitesse de la classe
+; (+0x14, + un tiers si octet D1A2 > 8), etat 1 et minuteur n (0 si l'etat n'est pas 1).
+vol_postcombustion:
+	move.w	d1,-(sp)
+	bsr	vol_objet
+	move.l	vo_vit,a0
+	bsr	vol_longueur
+	move.l	d0,d7			; |vitesse|
+	move.w	$14(a4),d0
+	move.w	vo_i,d1
+	cmp.w	#10,d1
+	bge.s	.v
+	cmp.b	#8,O_D1A2(a5,d1.w)
+	ble.s	.v
+	move.w	d0,d1
+	ext.l	d1
+	divs.w	#3,d1
+	add.w	d1,d0
+.v:	ext.l	d0
+	lsl.l	#8,d0
+	move.l	d0,d1
+	add.l	d0,d0
+	add.l	d0,d0
+	add.l	d1,d0			; seuil = 5 x (v << 8)
+	move.w	(sp)+,d1
+	cmp.l	d0,d7
+	bcc.s	.f
+	move.w	d1,-(sp)
+	moveq	#1,d0
+	bsr	vol_etat
+	move.w	(sp)+,d1
+	IW	d2
+	cmp.w	#1,O_ETAT(a5,d2.w)
+	beq.s	.m
+	moveq	#0,d1
+.m:	move.w	d1,O_MINUTEUR(a5,d2.w)
+.f:	rts
+
+; d0.w = objet : vitesse puis position (0x2b1e0) : etats 5 (derive) et 6 (freinage) ; vaisseaux
+; (type >= 11, etat < 5, C364 != 1) : vitesse visee (postcombustion, etat 3, consigne), pas
+; d'acceleration borne ; pour tout objet, position += vitesse.
+vol_mouvement:
+	bsr	vol_objet
+	IW	d0
+	cmp.w	#11,O_TYPE(a5,d0.w)
+	blt	.pos
+	move.w	O_ETAT(a5,d0.w),d1
+	cmp.w	#5,d1
+	bne.s	.e6
+	move.w	vo_i,d1			; etat 5 : derive, fin une fois sur 10
+	clr.b	O_C458(a5,d1.w)
+	moveq	#100,d0
+	bsr	vol_hasard
+	cmp.w	#10,d0
+	bge.s	.vais
+	moveq	#-1,d0
+	bsr	vol_etat
+	bra.s	.vais
+.e6:	cmp.w	#6,d1
+	bne.s	.vais
+	moveq	#0,d0			; etat 6 : freinage
+	bsr	vol_consigne_vers
+	move.l	vo_vit,a0
+	bsr	vol_normaliser
+	IL	d1
+	move.l	O_CONSIGNE(a5,d1.w),vm_k
+	move.l	vo_vit,a0
+	moveq	#3-1,d7
+.f6:	move.l	(a0),d0
+	move.l	vm_k,d1
+	bsr	vol_fmul
+	move.l	d0,(a0)+
+	dbra	d7,.f6
+	tst.l	vm_k
+	bne.s	.vais
+	moveq	#-1,d0
+	bsr	vol_etat
+.vais:	IW	d0			; vaisseau en vol ?
+	clr.l	vm_acc
+	clr.l	vm_acc+4
+	clr.l	vm_acc+8
+	cmp.w	#11,O_TYPE(a5,d0.w)
+	blt	.pos
+	move.w	O_ETAT(a5,d0.w),d1
+	move.w	d1,vm_etat0
+	cmp.w	#5,d1
+	bge	.pos
+	cmp.w	#1,O_C364(a5,d0.w)
+	beq	.pos
+	cmp.w	#1,d1			; etats 1 (postcombustion), 3
+	beq.s	.e13
+	cmp.w	#3,d1
+	bne.s	.cons
+.e13:	subq.w	#1,O_MINUTEUR(a5,d0.w)
+	bne.s	.e13b
+	move.w	#-1,O_ETAT(a5,d0.w)
+	bra.s	.cons
+.e13b:	IL	d2
+	cmp.w	#1,d1
+	bne.s	.e3
+	move.w	$14(a4),d1		; visee = avant x ((v x 2 + 0x28) << 8)
+	add.w	d1,d1
+	add.w	#$28,d1
+	ext.l	d1
+	lsl.l	#8,d1
+	sub.l	#200,O_ENERGIE(a5,d2.w)
+	move.w	vo_i,d3
+	move.b	#3,O_C458(a5,d3.w)
+	bra.s	.visee
+.e3:	sub.l	#140,O_ENERGIE(a5,d2.w)
+	clr.l	vm_d			; visee nulle
+	clr.l	vm_d+4
+	clr.l	vm_d+8
+	bra.s	.ecart
+.cons:	IL	d2
+	move.l	O_CONSIGNE(a5,d2.w),d1
+.visee:	move.l	d1,vm_k
+	move.l	vo_avant,a0
+	lea	vm_d,a1
+	moveq	#3-1,d7
+.v:	move.l	(a0)+,d0
+	move.l	vm_k,d1
+	bsr	vol_fmul
+	move.l	d0,(a1)+
+	dbra	d7,.v
+.ecart:	lea	vm_d,a0			; d = visee - vitesse
+	move.l	vo_vit,a1
+	moveq	#3-1,d6
+.e:	move.l	(a1)+,d0
+	sub.l	d0,(a0)+
+	dbra	d6,.e
+	lea	vm_d,a0
+	bsr	vol_longueur
+	move.l	d0,vm_n
+	ble	.ajout			; (|d| <= 0, signe)
+	bsr	vol_acceleration
+	IW	d1
+	btst	#0,O_DRAPEAUX+1(a5,d1.w)
+	beq.s	.a1
+	cmp.l	#$500,d0
+	bge.s	.a1
+	move.l	#$500,d0
+.a1:	move.w	O_ETAT(a5,d1.w),d2
+	cmp.w	#1,d2
+	beq.s	.a2
+	cmp.w	#3,d2
+	bne.s	.a3
+.a2:	add.l	d0,d0
+.a3:	move.l	d0,vm_a
+	lea	vm_d,a0			; cos = (d . avant) / |d|
+	move.l	vo_avant,a1
+	bsr	vol_scalaire
+	move.l	vm_n,d1
+	bsr	vol_fdiv
+	add.l	#$200,d0
+	move.l	d0,d1
+	move.l	vm_a,d0
+	bsr	vol_fmul
+	lsr.l	#1,d0
+	move.l	vm_n,d1
+	bsr	vol_fdiv
+	cmp.l	#$100,d0
+	ble.s	.r
+	move.l	#$100,d0
+.r:	move.l	d0,vm_k
+	lea	vm_d,a0
+	lea	vm_acc,a1
+	moveq	#3-1,d7
+.acc:	move.l	(a0)+,d0
+	move.l	vm_k,d1
+	bsr	vol_fmul
+	move.l	d0,(a1)+
+	dbra	d7,.acc
+	IW	d1
+	cmp.w	#1,O_ETAT(a5,d1.w)
+	beq.s	.ajout
+	move.w	vo_i,d1
+	move.b	#2,O_C458(a5,d1.w)
+.ajout:	lea	vm_acc,a0		; vitesse += acc
+	move.l	vo_vit,a1
+	moveq	#3-1,d6
+.aj:	move.l	(a0)+,d0
+	add.l	d0,(a1)+
+	dbra	d6,.aj
+	cmp.w	#1,vm_etat0		; fin de la postcombustion : son arrete
+	bne.s	.joueur
+	IW	d1
+	cmp.w	#-1,O_ETAT(a5,d1.w)
+	bne.s	.joueur
+	clr.l	G_SON_PC(a5)
+.joueur:
+	tst.w	vo_i			; joueur : pas d'acceleration garde
+	bne.s	.pos
+	movem.l	vm_acc,d0-d2
+	movem.l	d0-d2,G_ACC(a5)
+.pos:	IW	d0			; position += vitesse (type > 3)
+	cmp.w	#3,O_TYPE(a5,d0.w)
+	ble.s	.f
+	move.l	vo_vit,a0
+	move.l	vo_pos,a1
+	moveq	#3-1,d6
+.p:	move.l	(a0)+,d0
+	add.l	d0,(a1)+
+	dbra	d6,.p
+.f:	rts
+
+; d0.w = vitesse, d1.w = angle vise, d2.w = effort, d3.w = maximum -> d0.w, d1.w (0x2cdd0).
+vol_asservir:
+	tst.w	d2
+	beq	.vise
+	cmp.w	#180,d1
+	ble.s	.a
+	sub.w	#360,d1
+.a:	cmp.w	#-180,d1
+	bge.s	.b
+	add.w	#360,d1
+.b:	move.w	d0,d4			; pas = max(|vitesse - vise| x maximum / effort, 1)
+	sub.w	d1,d4
+	bpl.s	.c
+	neg.w	d4
+.c:	muls.w	d3,d4
+	ext.l	d4			; (produit garde 16 bits)
+	divs.w	d2,d4
+	ext.l	d4
+	cmp.l	#1,d4
+	bge.s	.d
+	moveq	#1,d4
+.d:	cmp.w	d0,d1			; deja egale et |vitesse| <= pas : rien
+	bne.s	.e
+	move.w	d0,d5
+	ext.l	d5
+	bpl.s	.d1
+	neg.l	d5
+.d1:	cmp.l	d4,d5
+	ble.s	.vise
+.e:	move.w	d4,d5
+	neg.w	d5			; -pas
+	tst.w	d1
+	ble.s	.neg
+	move.w	d1,d6			; min(vise, pas) - vitesse, borne a [-pas, pas]
+	cmp.w	d4,d6
+	ble.s	.p1
+	move.w	d4,d6
+.p1:	sub.w	d0,d6
+	cmp.w	d4,d6
+	ble.s	.p2
+	move.w	d4,d6
+.p2:	cmp.w	d5,d6
+	bge.s	.ajd
+	move.w	d5,d6
+	bra.s	.ajd
+.neg:	move.w	d1,d6			; max(vise, -pas) - vitesse, borne a [-pas, pas]
+	cmp.w	d5,d6
+	bge.s	.n1
+	move.w	d5,d6
+.n1:	sub.w	d0,d6
+	cmp.w	d5,d6
+	bge.s	.n2
+	move.w	d5,d6
+.n2:	cmp.w	d4,d6
+	ble.s	.ajd
+	move.w	d4,d6
+.ajd:	add.w	d6,d0
+.vise:	tst.w	d1			; l'angle restant diminue sans changer de signe
+	beq.s	.f
+	bmi.s	.vn
+	sub.w	d0,d1
+	bpl.s	.f
+	moveq	#0,d1
+	rts
+.vn:	sub.w	d0,d1
+	ble.s	.f
+	moveq	#0,d1
+.f:	rts
+
+; d0.w = objet : actionneur de l'IA (0x2ceb6) : etat 8 (ebranle) ; sinon effort = somme des
+; |vitesse - angle vise|, chaque axe asservi (maxima de la classe +0x22, +0x20, +0x24).
+vol_actionneur:
+	bsr	vol_objet
+	IW	d0
+	cmp.w	#8,O_ETAT(a5,d0.w)
+	bne.s	.act
+	btst	#0,O_DRAPEAUX+1(a5,d0.w)
+	beq.s	.ebr
+	moveq	#-1,d0
+	bsr	vol_etat
+	bra.s	.act
+.ebr:	cmp.w	#-1,O_BB8E(a5,d0.w)
+	bne.s	.f
+	moveq	#7,d0			; 0x46036 : tenue du pilote > hasard(min(8, 7))
+	bsr	vol_hasard
+	move.w	d0,d2
+	bsr	vol_tenue
+	cmp.w	d2,d0
+	ble.s	.f
+	IW	d0
+	move.w	#-1,O_ETAT(a5,d0.w)
+.f:	rts
+.act:	IW	d3			; effort
+	moveq	#0,d2
+	lea	act_axes(pc),a3
+.ef:	moveq	#0,d0
+	move.w	(a3),d0
+	beq.s	.efok
+	add.w	d3,d0			; (adresse >= 0x8000 : index long)
+	move.w	(a5,d0.l),d4
+	moveq	#0,d0
+	move.w	2(a3),d0
+	add.w	d3,d0
+	sub.w	(a5,d0.l),d4
+	bpl.s	.ef1
+	neg.w	d4
+.ef1:	add.w	d4,d2
+	addq.l	#6,a3
+	bra.s	.ef
+.efok:	move.w	d2,vm_effort
+	lea	act_axes(pc),a3
+.ax:	moveq	#0,d6
+	move.w	(a3),d6
+	beq.s	.f
+	IW	d3
+	add.w	d3,d6
+	moveq	#0,d7
+	move.w	2(a3),d7
+	add.w	d3,d7
+	move.w	(a5,d6.l),d0
+	move.w	(a5,d7.l),d1
+	move.w	vm_effort,d2
+	move.w	4(a3),d3
+	move.w	(a4,d3.w),d3
+	movem.l	d6-d7/a3,-(sp)
+	bsr	vol_asservir
+	movem.l	(sp)+,d6-d7/a3
+	move.w	d0,(a5,d6.l)
+	move.w	d1,(a5,d7.l)
+	addq.l	#6,a3
+	bra.s	.ax
+act_axes:
+	dc.w	O_TANGAGE,O_VISE_T,$22
+	dc.w	O_LACET,O_VISE_L,$20
+	dc.w	O_ROULIS,O_VISE_R,$24
+	dc.w	0
+
+; Objet courant : d0.w = tenue du pilote face aux chocs (0x45fcd). Garde d2.
+vol_tenue:
+	IW	d0
+	move.w	O_PILOTE(a5,d0.w),d0
+	cmp.w	#4,d0
+	bgt.s	.a
+	cmp.w	#2,d0
+	bge.s	.f
+	moveq	#2,d0
+	rts
+.a:	cmp.w	#13,d0
+	bne.s	.b
+	moveq	#5,d0
+	rts
+.b:	cmp.w	#14,d0
+	bge.s	.c
+	subq.w	#5,d0
+	asr.w	#1,d0
+	addq.w	#4,d0
+	rts
+.c:	sub.w	#10,d0
+.f:	rts
+
+	section	bss
+vo_i:		ds.w	1
+vo_pos:		ds.l	1
+vo_vit:		ds.l	1
+vo_droite:	ds.l	1
+vo_haut:	ds.l	1
+vo_avant:	ds.l	1
+vt_c:		ds.l	1
+vt_s:		ds.l	1
+vt_ac:		ds.l	1
+vt_bs:		ds.l	1
+vt_bc:		ds.l	1
+vt_lacet:	ds.w	1
+vm_d:		ds.l	3
+vm_acc:		ds.l	3
+vm_n:		ds.l	1
+vm_a:		ds.l	1
+vm_etat0:	ds.w	1
+vm_effort:	ds.w	1
+vm_k:		ds.l	1
+	section	text

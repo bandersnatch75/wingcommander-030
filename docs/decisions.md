@@ -120,5 +120,19 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - Effet de bord utile : le test a montre que le modele Python de `0x8cd1` (racine exacte) se
   trompait de 1 ou 2 sur les grandes valeurs ; l'original, appele dans le banc, donne les valeurs
   du 68030 (reste de 32 bits). Modele corrige ; pas complet toujours a 0 ecart.
-- Suite : les fonctions d'un objet (rotations, mouvement, actionneur), puis l'IA et les combats,
-  chaque couche verifiee de la meme facon, enfin le pas complet compare a l'etat du modele.
+- Deuxieme etape (meme jour) : **fonctions d'un objet** (`src/vol.i`) : rotations (`0x2b155`),
+  mouvement (`0x2b1e0`, etats 1, 3, 5, 6 ; son de la postcombustion, pas d'acceleration du
+  joueur), actionneur (`0x2ceb6`, etat 8), consigne (`0x2d09b`, `0x2d124`), postcombustion
+  (`0x2f80d`). Verifiees sur des **etats de parties reelles** : `scripts/vol68_objet.sh [GRAINE]`
+  (`ETATS=n` : n instantanes par adversaire captures dans le banc, le joueur tirant) ; chaque
+  fonction appliquee a chaque objet concerne, plus des variantes forcees (etat, minuteur, roulis,
+  `C364`) pour les branches rares ; champs de l'objet et etat global touches compares : 48 etats,
+  2 378 cas, 0 ecart.
+- Carte de l'etat (`etat68.py`) : copie brute du segment (octets justes), puis mots et mots longs
+  retournes ; **taille de chaque tableau** a respecter (62 objets, camera comprise ; 10 pour les
+  tableaux des vaisseaux : etat, minuteur, angles vises, drapeaux, vitesse maximale, pilote,
+  energie, `C364`) : un tableau trop long retourne deux fois le debut du suivant.
+- Pieges du 68030 rencontres : index mot (`.w`) etendu en signe (adresses >= 0x8000 : index en mot
+  long) ; `vol_fmul` detruit d2-d6 (compteurs de boucle en d7).
+- Suite : l'IA et les combats (memes tests, fonctions de `ia.py`), puis le pas complet compare a
+  l'etat du modele.
