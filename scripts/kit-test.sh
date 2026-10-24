@@ -25,7 +25,8 @@ cp "$ROOT"/build/tests/PROTO16.PRG "$ROOT"/build/tests/PROTO8B.PRG "$ROOT"/build
 # vol avec le vrai cockpit (docs/tests-materiel.md section V) dans WC\ : programmes autonomes
 # (images.bin incluse : donnees de la copie GOG du proprietaire, kit personnel, jamais diffuse)
 mkdir -p "$OUT/WC"
-cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/VOLB.PRG "$OUT/WC/" || exit 1
+cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/VOLB.PRG \
+   "$ROOT"/build/tests/VOLD.PRG "$OUT/WC/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'FIN'
 Wing Commander - vol du TrainSim avec le vrai cockpit (tests V1 a V3 de TESTS.TXT)
 Programmes autonomes (aucun autre fichier necessaire), Falcon 14 Mo, RGB/TV puis VGA.
@@ -39,6 +40,9 @@ V2  VOL.PRG : jeu. Touches 1 a 4 dans les 2 premieres secondes (adversaire), Get
     Attendu : cockpit, vue, textes et instruments comme sur PC, pas de reste d'image.
 V3  V1 et V2 sur moniteur VGA.
 VOLA.PRG : comme VOL.PRG, commandes simulees, Echap automatique au tour 400.
+V4  VOLD.PRG : diagnostic de l'affichage. Au debut, 3 s : trois bandes rouge, vert, bleu
+    (les voit-on ?), puis comme VOLA (fin seule au tour 400, ~30 s, puis une touche).
+    Envoyer VOLDIAG.TXT (ecrit dans ce dossier) et dire ce que l'on a vu.
 FIN
 sed 's/$/\r/' "$ROOT/docs/tests-materiel.md" > "$OUT/TESTS.TXT"
 [ -f "$ROOT/readme.txt" ] && sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/README.TXT"

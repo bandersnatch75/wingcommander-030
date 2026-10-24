@@ -37,15 +37,22 @@ BENCH_TOURS	equ	300
 
 	include	"falcon.i"
 	include	"ikbd.i"
+	include	"diag.i"
 
 TOURS_MAX	equ	4		; tours rattrapes au plus par image
 CX		equ	160		; centre de la vue a l'ecran
 CY		equ	90
 
 main:
+	ifd	DIAG
+	move.l	sp,diag_pile		; (pieges : retour de main)
+	endc
 	bsr	installer_ikbd
 	bsr	activer_souris
 	move.l	a6,ecran_avant		; deux ecrans true color
+	ifd	DIAG
+	bsr	diag_debut
+	endc
 	move.l	#SCR_SIZE,d0
 	move.l	vga_marge,d1
 	bsr	alloc_marge_tt
@@ -104,6 +111,9 @@ main:
 .mg2:	lea	travail,a5		; ecran du jeu au demarrage (monde.init_ecran)
 	bsr	init_affichage
 	bsr	init_ecran
+	ifd	DIAG
+	bsr	diag_etat
+	endc
 	move.w	$8501(a5),si_6e29
 	endc
 	lea	F_etape_debut,a0	; preparation de la mission, debut du lancement
@@ -144,6 +154,18 @@ main:
 	move.l	ecran_avant,a0		; adresse redonnee au Videl a chaque image : le TOS 4.04 d'un
 	bsr	show_screen		; vrai Falcon ne garde pas celle de VsetScreen (ecran blanc,
 	bsr	vsync			; 2026-10-24 ; Hatari la garde)
+	ifd	DIAG
+	addq.l	#1,diag_img		; etat apres les images 1, 2, 50 et 200
+	move.l	diag_img,d0
+	cmp.l	#2,d0
+	bls.s	.dg
+	cmp.l	#50,d0
+	beq.s	.dg
+	cmp.l	#200,d0
+	bne.s	.dg2
+.dg:	bsr	diag_etat
+.dg2:
+	endc
 	bra	.boucle
 	endc
 	move.l	ecran_arriere,a0
@@ -178,6 +200,11 @@ main:
 .memoire:
 	move.l	#msg_memoire,exit_msg
 .sortie:
+	ifd	DIAG
+	NOTE	"fin : nm_code",nm_code
+	NOTE	"  tours",tours
+	bsr	pieges_rendre
+	endc
 	bsr	retirer_ikbd
 	rts
 
@@ -360,6 +387,98 @@ msg_b2:	dc.b	" tours : tour (logique, dessin) ",0
 msg_b3:	dc.b	" ms, conversion ",0
 msg_b4:	dc.b	" ms",0
 	even
+	endc
+
+	ifd	DIAG
+; Debut (VOLD) : VOLDIAG.TXT vide, pieges ; ecran, marge, adresse du Videl, Physbase, mode ;
+; trois bandes rouge, vert, bleu dans notre ecran, montrees 3 s (le Videl affiche-t-il notre
+; ecran en true color ?).
+diag_debut:
+	bsr	diag_vider
+	bsr	pieges_poser
+	NOTE	"debut : ecran (a6)",a6
+	NOTE	"  vga_marge",vga_marge
+	NOTE	"  vbl_60",vbl_60
+	NOTE	"  mode_videl",mode_videl
+	bsr	diag_videl
+	move.l	d0,diag_v
+	NOTE	"  Videl (adresse affichee)",diag_v
+	move.w	#2,-(sp)		; Physbase
+	trap	#14
+	addq.l	#2,sp
+	move.l	d0,diag_v
+	NOTE	"  Physbase",diag_v
+	move.w	#-1,-(sp)		; VsetMode(-1)
+	move.w	#88,-(sp)
+	trap	#14
+	addq.l	#4,sp
+	move.l	d0,diag_v
+	NOTE	"  VsetMode(-1)",diag_v
+	move.l	ecran_avant,a0		; bandes
+	move.w	#200-1,d1
+.y:	moveq	#107-1,d0
+.r:	move.w	#$f800,(a0)+
+	dbra	d0,.r
+	moveq	#106-1,d0
+.v:	move.w	#$07e0,(a0)+
+	dbra	d0,.v
+	moveq	#107-1,d0
+.b:	move.w	#$001f,(a0)+
+	dbra	d0,.b
+	dbra	d1,.y
+	move.l	ecran_avant,a0
+	bsr	show_screen
+	move.w	#150-1,d7
+.w:	bsr	vsync
+	dbra	d7,.w
+	bsr	diag_videl
+	move.l	d0,diag_v
+	NOTE	"bandes montrees : Videl",diag_v
+	move.w	#2,-(sp)
+	trap	#14
+	addq.l	#2,sp
+	move.l	d0,diag_v
+	NOTE	"  Physbase",diag_v
+	rts
+
+; etat de l'affichage : image, tours, Videl, sommes du DAC, de la palette RGB565, de l'ecran en
+; index et de l'ecran true color, premieres couleurs
+diag_etat:
+	NOTE	"image",diag_img
+	NOTE	"  tours",tours
+	bsr	diag_videl
+	move.l	d0,diag_v
+	NOTE	"  Videl",diag_v
+	lea	aff_dac,a0
+	move.l	#768,d1
+	bsr	diag_somme
+	move.l	d0,diag_v
+	NOTE	"  somme DAC",diag_v
+	NOTE	"  DAC 0-3",aff_dac
+	lea	aff_pal565,a0
+	move.l	#512,d1
+	bsr	diag_somme
+	move.l	d0,diag_v
+	NOTE	"  somme RGB565",diag_v
+	NOTE	"  RGB565 0-1",aff_pal565
+	move.l	aff_ecran,a0
+	move.l	#64000,d1
+	bsr	diag_somme
+	move.l	d0,diag_v
+	NOTE	"  somme index",diag_v
+	move.l	aff_ecran,a0
+	move.l	100*320+160(a0),diag_v
+	NOTE	"  index (160,100)",diag_v
+	move.l	ecran_avant,a0
+	move.l	#SCR_SIZE,d1
+	bsr	diag_somme
+	move.l	d0,diag_v
+	NOTE	"  somme ecran",diag_v
+	move.l	ecran_avant,a0
+	move.l	(100*320+160)*2(a0),diag_v
+	NOTE	"  ecran (160,100)",diag_v
+	NOTE	"  aff_dac_change",aff_dac_change
+	rts
 	endc
 
 ; Crochets hors modele : sons (poignee 0), affichages (sans effet, rendent 0).
@@ -579,6 +698,7 @@ msg_tours:	dc.b	", tours : ",0
 	include	"depart.i"
 	include	"afficher.i"
 	endc
+	include	"diag_code.i"
 
 	section	data
 msg_memoire:	dc.b	"Memoire insuffisante",13,10,0
@@ -608,6 +728,10 @@ ecran_idx:	ds.b	64000		; ecran du jeu en index (VGA du PC)
 vue_idx:	ds.b	320*81		; tampon de la vue (lignes de 320 octets)
 tas_loin:	ds.b	$10000		; tas lointain (segments $8000-$8FFF)
 carte_pc:	ds.w	$10000		; place de chaque octet du PC dans a5 (pc_mot)
+	endc
+	ifd	DIAG
+diag_v:		ds.l	1
+diag_img:	ds.l	1
 	endc
 	ifd	BENCH
 b_tour:		ds.l	1

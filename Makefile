@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
 JEU   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLB
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLB VOLD
 
 all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -91,6 +91,8 @@ build/tests/VOLA.PRG: OPTS := -DAUTOTEST=1
 build/tests/VOLA.PRG: $(VOL_DEPS)
 build/tests/VOLB.PRG: OPTS := -DBENCH=1
 build/tests/VOLB.PRG: $(VOL_DEPS)
+build/tests/VOLD.PRG: OPTS := -DAUTOTEST=1 -DDIAG=1
+build/tests/VOLD.PRG: $(VOL_DEPS) src/diag.i src/diag_code.i
 build/data/images.bin: tools-py/wc/make_images.py tools-py/wc/etat68.py
 	$(PY) tools-py/wc/make_images.py
 build/data/vol_etat.bin: tools-py/wc/make_vol.py tools-py/wc/etat68.py tools-py/wc/etat_depart.py
