@@ -40,7 +40,7 @@ class Mem:
             self.d[a] = v
         return e[2], e[3]
 
-    def affichage(self, off):
+    def affichage(self, off, *args):
         """Fonction d'affichage du cockpit (texte, voyants, voix : hors modele) : ses ecritures
         en memoire, relevees sur l'original, sont rejouees ; rend sa valeur."""
         e = next(self.affichages, None) if self.affichages is not None else None
@@ -51,9 +51,9 @@ class Mem:
         self.dx_affichage = e[3] if len(e) > 3 else 0
         return e[2]
 
-    def affichage_l(self, off):
+    def affichage_l(self, off, *args):
         """Comme affichage, pour une fonction qui rend un mot long (dx:ax)."""
-        ax = self.affichage(off)
+        ax = self.affichage(off, *args)
         return ((self.dx_affichage & 0xFFFF) << 16) | (ax & 0xFFFF)
 
     def son(self):
@@ -3453,18 +3453,19 @@ def F_30dfc(m, f):
     m.affichage(0x5363)
     for s in range(10):                  # 0x30771
         if m.o(TYPE, s) == 13:
-            m.affichage(0x70C4)
+            m.affichage(0x70C4, 0xC754 + 4 * s)
             m.so(0xBFE0, s, -1)
     for si in (1, 2):
         b = m.b(0xC13A + 0xD * si)
         if b != -1 and not any(m.w(f + 0x35 + 2 * k) == b for k in range(2)):
-            m.affichage(0x30AFB)
+            m.affichage(0x30AFB, si)
             m.sb(0xC13A + 0xD * si, -1)
     for d in range(2):
         w = m.w(f + 0x35 + 2 * d)
         if w != -1 and not any(m.b(0xC13A + 0xD * k) == w for k in range(4)):
-            if any(m.b(0xC13A + 0xD * k) == -1 for k in range(4)):
-                m.affichage(0x307F9)
+            libre = [k for k in range(4) if m.b(0xC13A + 0xD * k) == -1]
+            if libre:
+                m.affichage(0x307F9, w, libre[0])
     m.affichage(0x5386)
 
 
@@ -4485,6 +4486,82 @@ def F_556c(m):                           # secousse de l'ecran (vue cockpit)
         m.affichage(0x7A46)
 
 
+def F_2a9a6(m):
+    """Decor qui suit la camera (objets 0x22-0x30) : le premier sorti de l'ecran (ECRAN_X 0x8001)
+    est replace, un seul par appel. Type 2 (au loin) : direction au hasard du cote ou le joueur
+    tourne (tangage BF42, lacet BD9A), image au hasard. Type 4 (poussiere) : devant la camera, a
+    une distance au hasard (plus loin si elle avance vers la camera), decalage au hasard ; deux
+    chances sur huit seulement. Avant, un objet de type 0, 9 ou 0x21 redevient du decor (0x3B)."""
+    if m.w(0xC362):
+        raise NonModelise("decor de la mission (0x48f22)")
+    cam = CAMERA_OBJET
+    m.svec(0xB856, m.vec(0xBE1A))        # (point de reference de l'image precedente)
+    base = [s32(a + b) for a, b in zip([fmul(c, 0xC800) for c in m.vec(AVANT + 12 * cam)],
+                                       [fmul(c, 0x1400) for c in m.vec(VIT + 12 * cam)])]
+    m.svec(0xBE1A, base)
+    rel = [s32(a - b) for a, b in zip(base, m.vec(0xB856))]
+    for s in range(0x22, 0x31):
+        if m.o(ECRAN_X, s) != -0x7FFF:
+            continue
+        di = F_ae23(m, 7, 0)
+        if m.o(TYPE, s) in (9, 0x21, 0):
+            F_2cacc(m, s, 0x3B, -1)
+            di = 0
+        t = m.o(TYPE, s)
+        if t == 2:
+            if di != 0:
+                continue
+            if m.w(0xBF42) | m.w(0xBD9A) == 0:
+                continue
+            F_27bc4(m, 0x3D, 0x3F)
+            if m.w(0xBF42):
+                m.sw(0x914E, -45 if m.w(0xBF42) < 0 else 45)
+                m.sw(0x914C, F_44de3(m, 45))
+            if m.w(0xBD9A) and (m.w(0xBF42) == 0 or F_ae23(m, 1, 0)):
+                m.sw(0x914C, -45 if m.w(0xBD9A) < 0 else 45)
+                m.sw(0x914E, F_44de3(m, 45))
+            h, a = vol.tourner(m.t, m.w(0x914E), m.vec(0xB4AA), m.vec(0xB7AA))
+            m.svec(0xB4AA, h)
+            m.svec(0xB7AA, a)
+            d, a = vol.tourner(m.t, m.w(0x914C), m.vec(0xB1AA), m.vec(0xB7AA), lacet=True)
+            m.svec(0xB1AA, d)
+            m.svec(0xB7AA, a)
+            m.svec(pv(s), [fmul(c, 0x3A9800) for c in m.vec(0xB7AA)])
+            m.so(0xBB02, s, m16(F_ae23(m, 5, 0) + 0x20))
+            return
+        if t != 4 or di >= 2:
+            continue
+        v = [fmul(c, 0xA00) for c in _dans_repere(m, m.vec(VIT + 12 * cam), 0x3D)]
+        z = v[2]
+        if z >= 0:
+            r = F_ae23(m, m16(z >> 8), 0)
+            d = m16(2 * r + 2 * m.w(0xC42A))
+            d = m16(d + F_ae23(m, 0x15E, 0))
+        else:
+            d = m16(m.w(0xC42A) + F_ae23(m, 0x28, 0))
+        d &= 0xFFFF
+        a = F_44de3(m, m16(d >> 1))
+        b = F_44de3(m, m16(d >> 1))
+        k = 8 if z > 0 else 9
+        F_2a78b(m, s, rel, m16(d), s32((a << k) + v[0]), s32((b << k) + v[1]))
+        return
+
+
+def F_2a78b(m, s, p, d, r2, r1):
+    """Objet de decor s (classe 0x3B) : p + d x avant + r2 x droite + r1 x haut de la camera
+    (B792, B192, B492), + AC9E ; vitesse au hasard (+-2) ; angle au hasard."""
+    F_2cacc(m, s, 0x3B, -1)
+    for axe, k in ((0xB792, s32(d << 8)), (0xB192, r2), (0xB492, r1)):
+        t = [fmul(c, k) for c in m.vec(axe)]
+        p = [s32(a + b) for a, b in zip(p, t)] if axe == 0xB792 else [s32(b + a) for a, b in zip(p, t)]
+    m.svec(pv(s), [s32(a + b) for a, b in zip(p, m.vec(0xAC9E))])
+    m.svec(VIT + 12 * s, _vecteur_hasard(m, 2))
+    a = F_ae23(m, 3, 0)
+    b = F_ae23(m, 3, 0)
+    m.so(0xBEB2, s, m16(a + (maxi(m16(1 - b), 0) << 4)))
+
+
+
 def F_6b06(m):
     """Rendu, une image sur [B2] : secousse, projection ; poussiere (0x2a9a6), flammes des
     moteurs (0x2f8ea, 0x2fab7), tri et dessin, cockpit : hors modele (frontieres). Rend 1 si
@@ -4496,7 +4573,8 @@ def F_6b06(m):
     m.sw(0xB0, m.w(0xB2))
     m.sw(0xC752, m.w(0xC752) + 1)
     F_28d7b(m)
-    for off in (0x2A9A6, 0x2F8EA, 0x2FAB7, 0x8818, 0x8939):
+    F_2a9a6(m)
+    for off in (0x2F8EA, 0x2FAB7, 0x8818, 0x8939):
         m.affichage(off)
     if m.w(0x6624) == 0:
         m.affichage(0x23C9E)

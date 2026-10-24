@@ -73,7 +73,7 @@ def F_3f51e(m, a):
     m.sw(0x662E, -1)
     for k in range(4):
         m.sb(0xC13A + 0xD * k, -1)
-    m.affichage(0x3EEDA)
+    m.affichage(0x3EEDA, a)
     m.affichage(0x3F587)
 
 
@@ -142,7 +142,7 @@ def F_31c3e(m):
     m.sb(0xC684, 0)
     m.sb(0x660D, 0)
     if m.b(0xBD18):
-        while not m.affichage(0x229D5):  # (premier point selectionnable : hors modele)
+        while not m.affichage(0x229D5, m.b(0xC684)):  # (premier point selectionnable : hors modele)
             m.sb(0xC684, m.b(0xC684) + 1)
 
 
@@ -155,7 +155,7 @@ def F_30627(m):
     di = m.w(0x9560)
     f = 0x6E80 + 0x2A * di
     m.sw(0xC242, m.w(f))
-    m.affichage(0x307F9)                 # (images de la classe du joueur)
+    m.affichage(0x307F9, m.w(0xC242), 0)  # (images de la classe du joueur)
     ia.F_2cacc(m, 0, m.w(0xC242), -1)
     m.sb(f + 8, m.b(0x955C))
     if m.w(0x3077) == 0 and m.w(0xC0) != -1:
@@ -191,13 +191,14 @@ def F_305c7(m, a, b):
     """Preparation de la mission b de la serie a (TrainSim : depuis l'ecran du choix)."""
     F_3601a(m, a, b)
     F_3f51e(m, a)
-    r = m.affichage_l(0x3E96F)           # (images : rend un pointeur lointain, dx:ax)
+    r = m.affichage_l(0x3E96F, 0x2D22, 0, m.l(0x9D7E))   # (images, dans la memoire libre : rend
+                                                          #  ce qu'il en reste)
     m.sw(0x9D88, r & 0xFFFF)
     m.sw(0x9D8A, r >> 16)
     m.sw(0x5D57, m.w(0x5CE8))
     m.sw(0x5D59, m.w(0x5CEA))
     F_30627(m)
-    m.affichage(0x3F068)                 # (cockpit de la classe : hors modele)
+    m.affichage(0x3F068, 4 if a == 0 else m.w(0xC242))   # (cockpit de la classe : hors modele)
 
 
 # --- debut de la boucle du vol (0x6e29, avant le premier tour) ------------------------------------
@@ -283,7 +284,7 @@ def F_30e9f(m, v):
         if t >= 12 and m.o(0xAE4C, i) == 5:
             m.sb(0x6EA6 + 0x2A * m.o(0xC974, i), 3)
         if t == 13:
-            m.affichage(0x70C4)          # (memoire des images rendue)
+            m.affichage(0x70C4, 0xC754 + 4 * i)   # (memoire des images rendue)
         if m.o(ia.ECRAN_X, i) != -0x7FFF:
             ia.F_2e7c5(m, -1, i)
         else:
@@ -304,20 +305,6 @@ def F_30e9f(m, v):
     m.sb(0xC9C, 0)
 
 
-def F_2a78b(m, s, p, d, r2, r1):
-    """Objet de decor s (classe 0x3B) : p + d x avant + r2 x droite + r1 x haut de la camera
-    (B792, B192, B492), + AC9E ; vitesse au hasard (+-2) ; angle au hasard."""
-    ia.F_2cacc(m, s, 0x3B, -1)
-    for axe, k in ((0xB792, s32(d << 8)), (0xB192, r2), (0xB492, r1)):
-        t = [ia.fmul(c, k) for c in m.vec(axe)]
-        p = [s32(a + b) for a, b in zip(p, t)] if axe == 0xB792 else [s32(b + a) for a, b in zip(p, t)]
-    m.svec(ia.pv(s), [s32(a + b) for a, b in zip(p, m.vec(0xAC9E))])
-    m.svec(ia.VIT + 12 * s, ia._vecteur_hasard(m, 2))
-    a = ia.F_ae23(m, 3, 0)
-    b = ia.F_ae23(m, 3, 0)
-    m.so(0xBEB2, s, m16(a + (ia.maxi(m16(1 - b), 0) << 4)))
-
-
 def F_2a893(m):
     """Decor : objets 0x22-0x29 autour de la camera (0x2a78b), 0x2A-0x30 (type 2) au loin, dans
     une direction au hasard (axes de l'objet 63 tournes), image au hasard."""
@@ -327,7 +314,7 @@ def F_2a893(m):
             d = ia.F_ae23(m, 0x578, 0)
             r1 = s32(ia.F_44de3(m, d) << 8)
             r2 = s32(ia.F_44de3(m, d) << 8)
-            F_2a78b(m, s, p, d, r2, r1)
+            ia.F_2a78b(m, s, p, d, r2, r1)
         else:
             m.so(ia.TYPE, s, 2)
             m.sw(0x914E, ia.F_44de3(m, 0x2D))
@@ -358,7 +345,7 @@ def F_2a1bd(m, v, obj):
     m.sw(0x6624, v)
     m.sw(0xC42A, ia.maxi(m.o(ia.RAYON, obj), 10) if obj != -1 else 10)
     if 0 <= v <= 3:
-        m.affichage(0x3EA73)
+        m.affichage(0x3EA73, v)
     else:
         raise ia.NonModelise("vue %d (0x2a1bd)" % v)
     if m.w(0x3BCE) == 1:
@@ -387,7 +374,7 @@ def F_3b4ee(m):
     """Lancement : 40 pas (0x6d7d) depuis la vue du cockpit, le texte de la mission grossissant
     (0xc800 / taille, de 400 a 100 par pas de 10 ; 0x3e516, 0x53bb : hors modele) ; AC = 1
     pendant le lancement."""
-    r = m.affichage_l(0x72DB)
+    r = m.affichage_l(0x72DB, 9, 1)
     m.sw(0x9D60, r & 0xFFFF)
     m.sw(0x9D62, r >> 16)
     m.sw(0xAC, 1)

@@ -104,8 +104,8 @@ class MemSuivie(ia.Mem):
     def son(self):
         return 0 if self.boucle is not None else super().son()
 
-    def affichage(self, off):
-        return 0 if self.boucle is not None else super().affichage(off)
+    def affichage(self, off, *args):
+        return 0 if self.boucle is not None else super().affichage(off, *args)
 
     def entree(self, genre):
         if self.boucle is None:
@@ -272,3 +272,31 @@ def etat_initial(exe, adversaire, graines=None):
     n = struct.unpack_from("<H", d, 0x1E6E)[0]
     d[t + 16 * n:t + 16 * n + 11] = b"MODULE.000\0"
     return bytes(d)
+
+
+# Etat de la tete de l'etape tel que le Falcon le construit : le fichier, l'adversaire, les
+# graines, et les seules constantes de la machine de reference (PC de 1990 sous le DOSBox de GOG) ;
+# le cockpit et la vue sont faits par les frontieres du Falcon (frontieres.py).
+MACHINE = (
+    (0x80F8, "<h", 0x13, "mode video du PC (0x13)"),
+    (0x84C0, "<i", 20, "delai du double clic (tops)"),
+    (0x76D6, "<h", -1, "manette (-1 : absente)"),
+    (0x9D7E, "<i", 36555, "memoire libre pour les images (budget de 0x3e96f)"),
+)
+
+
+def etat_falcon(exe, adversaire, graines=None):
+    d = bytearray(dgroup_exe(exe))
+    struct.pack_into("<h", d, 0x3079, adversaire)
+    for a, f, v, _ in MACHINE:
+        struct.pack_into(f, d, a, v)
+    for (a, n), g in zip(GRAINES, graines or ()):
+        d[a:a + n] = g
+    t = 0xD846                           # table des fichiers (noms) : celle de l'original
+    struct.pack_into("<H", d, 0x8A54, t)
+    for n, nom in NOMS_FICHIERS.items():
+        d[t + 16 * n:t + 16 * n + len(nom) + 1] = nom.encode() + b"\0"
+    return bytes(d)
+
+
+NOMS_FICHIERS = {0xF: "MODULE.000", 0x15: "PCSHIP.V04", 3: "OBJECTS.VGA", 0xC: "PLANETS.VGA"}

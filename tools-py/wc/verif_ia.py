@@ -77,7 +77,8 @@ FONCTIONS = {
     0x460DC: (mission.F_460dc, 2, 16), 0x304A9: (mission.F_304a9, 0, 0),
     0x2A1BD: (mission.F_2a1bd, 2, 0), 0x2A893: (mission.F_2a893, 0, 0),
     0x3B4EE: (mission.F_3b4ee, 0, 0), 0x6D7D: (mission.F_6d7d, 0, 16),
-    0x2A1A4: (mission.F_2a1a4, 2, 0), 0x2F87D: (ia.F_2f87d, 1, 0), 0x44DE3: (ia.F_44de3, 1, 16),
+    0x2A1A4: (mission.F_2a1a4, 2, 0),
+    0x2A9A6: (ia.F_2a9a6, 0, 0), 0x2F87D: (ia.F_2f87d, 1, 0), 0x44DE3: (ia.F_44de3, 1, 16),
     0x26BDA: (ia.F_26bda, 1, 32), 0x4522E: (ia.F_4522e, 2, 0), 0x27F90: (ia.F_27f90, 2, 16),
     0x44018: (ia.F_44018, 3, 0), 0x440ED: (ia.F_440ed, 3, 0), 0x459AE: (ia.F_459ae, 3, 0),
     0x45299: (ia.F_45299, 1, 16), 0x4573C: (ia.F_4573c, 2, 0), 0x453A9: (ia.F_453a9, 1, 16),
@@ -136,7 +137,7 @@ FONCTIONS = {
 # musique (0x7eeb)
 AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
              # rendu et cockpit (dessin, poussiere 0x2a9a6, flammes des moteurs 0x2f8ea / 0x2fab7)
-             0x24C6D, 0x23AA2, 0x2A9A6, 0x2F8EA, 0x2FAB7, 0x8818, 0x8939, 0x23C9E, 0x221E2,
+             0x24C6D, 0x23AA2, 0x2F8EA, 0x2FAB7, 0x8818, 0x8939, 0x23C9E, 0x221E2,
              0x23DCC, 0x53BB, 0x23DE7, 0x8897, 0x24BBA, 0xD820, 0x6BAE, 0x2746, 0xD83E, 0x109B2,
              # preparation de la mission : fichiers, images, cockpit, point de navigation
              0x72DB, 0x10612, 0x3EEDA, 0x3F587, 0x3E96F, 0x3F068, 0x307F9, 0x229D5, 0x3EA73,
@@ -426,7 +427,15 @@ def main():
 
     def site_apres(mu, adr, taille, _):
         for cle, (off, avant, sp) in list(avant_site.items()):
-            if adresse(b, cle) == adr:
+            try:
+                a_ = adresse(b, cle)
+            except AssertionError:       # (overlay sorti du cache : position relue)
+                _CHARGES.clear()
+                try:
+                    a_ = adresse(b, cle)
+                except AssertionError:
+                    continue
+            if a_ == adr:
                 del avant_site[cle]
                 apres = bytes(mu.mem_read(ds, 0x10000))
                 lim = (sp - 0x1000) & 0xFFFF
