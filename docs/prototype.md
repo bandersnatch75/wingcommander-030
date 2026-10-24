@@ -490,3 +490,7 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
   cache d'instructions de 256 octets du 68030, emule par Hatari : la place du code dans la memoire
   change ce qui y tient) ; des gains de cet ordre ne se voient plus sous Hatari. La suite (logique
   ~8 ms sous Hatari, ~3 fois plus sur le vrai 030 ; textes) demande une mesure sur le vrai Falcon.
+- **Vrai Falcon apres les lots 1-3** : 030 62,0 ms par tour dessine (81,4 avant), 18,8 ms sans image ;
+  CT60 18,0 et 3,6. Sur 030 : 25 tours/s tenus avec une image sur 3 (~8 images/s) ; CT60 : chaque tour
+  dessine. Rapport vrai 030 / Hatari ~x2 (instruments, textes, recopie, objets, logique), x2,6 pour la
+  conversion, **x5,7 pour les etoiles (0x8818)** : cible suivante.
