@@ -531,3 +531,7 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
 - Limite de memprof68 : il compte chaque acces comme un acces au bus ; le cache de donnees du 68030
   (256 octets) rend presque gratuites les relectures de petites variables et du haut de la pile :
   les gains sur ces acces-la sont surestimes.
+- **Vrai Falcon apres les lots 4-6 (2026-10-25)** : 030 54,0 ms par tour dessine (62,0 avant, 81,4 au
+  depart), 17,2 sans image (18,8) ; CT60 16,8 et 3,4. Sur 030 : 25 tours/s avec une image sur 2
+  (~12 images/s). La logique ne gagne que 9 % sur la machine (memprof68 predisait 19 % : le cache
+  de donnees absorbait deja une part des sauvegardes et des appels supprimes).
