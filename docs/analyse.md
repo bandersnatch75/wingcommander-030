@@ -561,6 +561,30 @@ en DGROUP `84A4..8510`) :
   leurre ; `[6643]` = 1 : camera sur le leurre (`0x2a1bd`, non modelise). Modeles : `ia.F_2244c`,
   `ia.F_24fad` (0 ecart, `verif_ia.py -k`).
 
+### Preparation d'une mission du TrainSim (2026-10-24, banc : en cours)
+Pour que le Falcon construise lui-meme l'etat du premier pas (au lieu d'un etat capture), il faut
+ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce qu'il a fait avant.
+- **Ecarts mesures** (banc, `scripts/simulateur.txt`, DGROUP compare) : fichier WC.EXE -> programme
+  charge : 37 zones (pointeurs de segment reloges, zone non initialisee `D6B0-FFFF`, pile) ;
+  charge -> ecran du choix de l'adversaire : 8 779 octets (menus, campagne, et le vol scripte du
+  debut de campagne : explosion et "Game Over") ; choix -> premier pas : 4 436 octets. Parmi les
+  ~6 150 octets lus ou ecrits par la boucle du vol (modele, 40 etats x 40 tours) : 1 902 changes
+  par les menus, 1 336 par la preparation de la mission ; aucun par le chargement.
+- **Fichiers lus apres le clic** : `MODULE.000` (la mission : vagues et pilotes, `687C-95C3`),
+  `COMMUNIC.DAT`, et des images (`OBJECTS`, `SHIPTYPE.V29` / `V00`, `PCSHIP.V04`, `COCKPIT`,
+  `WINGMEN`) ; avant : `CAMP.000`, `BRIEFING.000`, autres `SHIPTYPE`.
+- **Enchainement** (fonction des missions, segment `03BE`, `0x503b..0x5344` : analyse d'une liste
+  de commandes en `DGROUP:89C6`, `0x17ad` = atoi) : TrainSim -> **`0x305c7(a, b)`** (preparation :
+  `0x4a0:0x43`, `0x4f8:0x25`, `0x4f8:0x39` -> `9D88`, `5D57` = `5CE8`, **`0x30627`** (vagues :
+  `0x2cacc` fiches, `0x314aa` placement, `0x307f9`...), `0x4f8:0x4d(classe C242, 4 sans a)`), puis
+  la boucle **`0x6e29([C0])`** : `B0` = 1, curseur, `0x3f6f7`, `0x30e9f(pilote)` (`[C0]` = -1 :
+  pilote de la fiche `9560`), `0x2a1bd(0, 0)` (vues de la camera), `0x27bc4(0, 0x3E)`, `0xb87:6`
+  (souris au centre), `C6` = `AE` = 0, puis les tours `0x6ec3`. Avant le premier tour compte,
+  `0x6d7d` joue un pas (`0x5515`) et un rendu (`0x6b06`).
+- Arbre des appels (`appels` de la trace) : ~110 fonctions sous la preparation, dont une part de
+  bibliotheque (copies `0xabcc`, lecture de fichiers `0x72db` / `0x10612` / `0xa03d`) et
+  d'affichage ; une vingtaine deja modelisees.
+
 ### IA des vaisseaux (2026-10-22)
 Deux couches, **modelisees toutes deux (0 ecart)** : l'actionneur, et la decision du combat du
 TrainSim de la racine `0x4310f` jusqu'aux tirs.
