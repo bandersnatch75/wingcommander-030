@@ -448,3 +448,6 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
 - Retour au bureau : la palette par `VsetRGB` / `VgetRGB` (et une sequence de sortie changee)
   faisait planter la sortie sur le vrai Falcon ; refait comme Beast (palette ecrite dans les
   registres du Videl, sauvee et rendue directement ; sortie d'origine de `falcon.i`) : OK.
+- **CT60 (68060), 2026-10-24** : ~16 ms de tour + ~12 ms de conversion (~28 ms), en 8 bits comme en
+  true color. Choix : **true color par defaut** (`-DECRAN8` : 8 bits). Objectif : le 68060 comme
+  reference haute (25 tours/s tenus), le 68030 a rendre acceptable.

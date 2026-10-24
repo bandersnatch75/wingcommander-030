@@ -29,13 +29,13 @@ cp "$ROOT"/build/tests/PROTO16.PRG "$ROOT"/build/tests/PROTO8B.PRG "$ROOT"/build
 mkdir -p "$OUT/WC"
 cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/VOLB.PRG \
    "$ROOT"/build/tests/VOLD.PRG "$ROOT"/build/tests/BORDT.PRG \
-   "$ROOT"/build/tests/VOLB16.PRG "$ROOT"/build/tests/VOLBD.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLB8.PRG "$ROOT"/build/tests/VOLBD.PRG "$OUT/WC/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'FIN'
 Wing Commander - vol du TrainSim avec le vrai cockpit (tests V1 a V6 de TESTS.TXT)
 Programmes autonomes (aucun autre fichier necessaire), Falcon 14 Mo, RGB/TV puis VGA.
 Ecran 8 bits (256 couleurs) depuis le 2026-10-24 : le Videl lit deux fois moins qu'en true color.
 
-V6  VOLB.PRG puis VOLB16.PRG : la meme mesure en 8 bits puis en true color. Noter la premiere
+V6  VOLB.PRG puis VOLB8.PRG : la meme mesure en 8 bits puis en true color. Noter la premiere
     ligne MESURE de chacun (tour, conversion). Hatari : 8 bits 30,5 + 14,2 = 44,7 ms ;
     true color 30,7 + 7,8 = 38,5 ms ; vrai Falcon en true color : 81 ms (V1).
 

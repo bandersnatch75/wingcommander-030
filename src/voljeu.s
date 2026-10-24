@@ -29,10 +29,11 @@
 AFFICHAGE	equ	1
 ECH_BPP		equ	1		; (echelle.i : un octet par pixel, lignes de 320 octets)
 ECH_LIGNE	equ	320
-	ifnd	ECRAN16			; (-DECRAN16 : ecran true color)
-ECRAN8		equ	1		; ecran 8 bits en plans (afficher.i) : le Videl lit deux fois
-VSETMODE_MODE	equ	$23		; moins qu'en true color (vrai Falcon : 81 ms par tour en true
-SCR_SIZE	equ	320*200		; color, 39 sous Hatari)
+	ifd	ECRAN8			; (-DECRAN8 : ecran 8 bits en plans, afficher.i ; mesure : pas
+VSETMODE_MODE	equ	$23		;  plus rapide, vrai 68030 84,8 ms par tour contre 81,4 en true
+SCR_SIZE	equ	320*200		;  color, 68060 ~28 ms pour les deux ; 2026-10-24)
+	else
+ECRAN16		equ	1		; ecran true color (defaut)
 	endc
 	endc
 	ifd	BENCH
