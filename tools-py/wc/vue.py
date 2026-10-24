@@ -117,3 +117,35 @@ def effacer_vue(m, ecran):
     appelee en fin de tour au lieu de 0x8897 quand [B4] est mis, et au changement de vague."""
     x0, y0, x1, y1 = decoupe(m)
     ecran[y0:y1 + 1, x0:x1 + 1] = m.b(FOND) & 0xFF
+
+
+# --- memes fonctions sur la memoire du PC (pc.MemPC, pilotes.py) : pour le monde du Falcon -----------
+def F_8897_pc(m):
+    import pilotes as P
+    coul = m.b(FOND) & 0xFF
+    for bx in objets(m):
+        t = w(m, TYPE + bx)
+        if w(m, X + bx) == 0x7D00 or t == 0:
+            continue
+        if t in (2, 4):
+            P.tm_effacer_image(m, DESC, m.w(EX + bx), m.w(EY + bx), m.l(IMG_DECOR), w(m, VUE + bx), coul)
+        else:
+            P.su_effacer(m, DESC, m.w(EX + bx), m.w(EY + bx), m.l(IMG + 2 * bx), w(m, VUE + bx),
+                         m.w(ANGLE + bx), w(m, ECH + bx), w(m, DRAP + bx), coul)
+
+
+def F_8939_pc(m):
+    import pilotes as P
+    for bx in objets(m):
+        t = w(m, TYPE + bx)
+        if t == 0:
+            continue
+        m.sw(COURANT, bx)
+        m.sw(EY + bx, m.w(Y + bx) + m.w(CY))
+        m.sw(EX + bx, m.w(X + bx) + m.w(CX))
+        x, y = m.w(EX + bx), m.w(EY + bx)
+        if t in (2, 4):
+            P.tm_image(m, DESC, x, y, m.l(IMG_DECOR), w(m, VUE + bx))
+        else:
+            P.su_dessiner(m, DESC, x, y, m.l(IMG + 2 * bx), w(m, VUE + bx), m.w(ANGLE + bx),
+                          w(m, ECH + bx), w(m, DRAP + bx))

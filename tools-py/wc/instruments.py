@@ -544,9 +544,26 @@ def F_2449b(m):
 
 
 def F_224e6(m):
+    """Arme qui part sur l'ecran des armes (76D : image dans [A864], -1 : rien) : fond rendu (TM 8,
+    tampon 769), l'image monte (ou descend : type 0x21) de 76E pixels (qui croit), fond sauve et
+    image dessinee si l'ecran 0 est en mode 1 ; fin quand elle sort de la zone (9F3C - 10, 9F40)."""
     if octet(m, 0x76D) == 0xFF:
         return
-    raise ia.NonModelise("0x224e6")
+    voir = 1 if m.w(0x6624) == 0 and ia.F_22029(m, 0) == 1 else 0
+    if m.b(0x76F) != 0:
+        P.tm_restituer(m, 0x9F36, m.w(0x769) & 0xFFFF, m.w(0x76B) & 0xFFFF, m.w(0x8CC2),
+                       m.w(0x8CC4), m.l(0xA864), s8(m.b(0x76D)))
+    if not (s16(m.w(0x9F3C) - 10) < m.w(0x8CC4) < m.w(0x9F40)):
+        m.sb(0x76D, 0xFF)
+        return
+    d = s8(m.b(0x76E))
+    m.sw(0x8CC4, m.w(0x8CC4) + (d if m.w(0x8D9E) == 0x21 else -d))
+    m.sb(0x76E, m.b(0x76E) + 1)
+    if voir:
+        P.tm_sauver(m, 0x9F36, m.w(0x769) & 0xFFFF, m.w(0x76B) & 0xFFFF, m.w(0x8CC2), m.w(0x8CC4),
+                    m.l(0xA864), s8(m.b(0x76D)))
+        P.tm_image(m, 0x9F36, m.w(0x8CC2), m.w(0x8CC4), m.l(0xA864), s8(m.b(0x76D)))
+    m.sb(0x76F, voir)
 
 
 def F_249ea(m):
@@ -698,5 +715,5 @@ def F_3ea73(m, v):
 def F_5386(m):
     """Tampon de la vue alloue (0xdc35) et rempli du fond, s'il n'existe pas."""
     if m.w(0xC2) != 0 and m.w(0xA812) == 0:
-        if m.frontiere(0xDC35) & 0xFFFF == 0:
+        if m.frontiere(0xDC35, 0xA812, octet(m, 0x2E25), 0x20) & 0xFFFF == 0:
             raise ia.NonModelise("memoire insuffisante (0x61bd)")

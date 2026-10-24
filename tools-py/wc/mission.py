@@ -385,8 +385,7 @@ def F_3b4ee(m):
     m.sw(0xB0, 1)
     for _ in range(0x28):                # (une touche arrete le lancement : hors modele)
         if F_6d7d(m):
-            ldiv(0xC800, si)
-            m.affichage(0x3E516)
+            m.affichage(0x3E516, ldiv(0xC800, si) & 0xFFFF)   # ("Get Ready" a l'echelle 0xc800 / si)
             m.affichage(0x53BB)
         if si > 0x64:
             si -= 10

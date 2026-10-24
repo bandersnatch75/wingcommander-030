@@ -63,13 +63,13 @@ def main():
     def etat_adr(ram):
         return struct.unpack_from("<H", ram, ds * 16 + 0x7A8C)[0] * 16 + 0x4AA
 
-    def entree(nom):
+    def entree(nom, verifier_code=True):
         off_ = cockpit.SITES[nom][0]
         msq = verif_ia._masque(off_, 16)
         attendu = verif_ia.EXE[off_:off_ + 16]
 
         def f(mu_, adr, taille, _):
-            if off_ >= 0x20BC0:              # (overlay deplace : autre code a cette adresse ?)
+            if off_ >= 0x20BC0 and verifier_code:   # (overlay deplace : autre code ici ?)
                 vu = bytes(mu.mem_read(adr, 16))
                 if any(k and vu[j] != attendu[j] for j, k in enumerate(msq)):
                     return
@@ -94,6 +94,9 @@ def main():
         if not 0 <= ((b.r('sp') - sp) & 0xFFFF) <= 0x20:
             return
         del attente[adr]
+        comparer(nom, ram0, args, sp, ss, n0, regs, f0, dac0)
+
+    def comparer(nom, ram0, args, sp, ss, n0, regs, f0, dac0):
         ram1 = bytes(mu.mem_read(0, 0x100000))
         m = pc.MemPC(bytearray(ram0), ds)
         m.etat_rot = struct.unpack_from("<H", ram0, etat_adr(ram0))[0]
@@ -189,13 +192,50 @@ def main():
                if x >= ds * 16]                 # (en dessous : code et etat des interruptions)
         fronts.append((off, ecr, (b.r('dx') << 16) | b.r('ax')))
     for off in cockpit.FRONTIERES:
-        a_ = b.base * 16 + off - 0x1200
-        mu.hook_add(UC_HOOK_CODE, fr_entree(off), None, a_, a_)
+        if off < 0x20BC0:
+            a_ = b.base * 16 + off - 0x1200
+            mu.hook_add(UC_HOOK_CODE, fr_entree(off), None, a_, a_)
     a_son = verif_ia.adresse(b, verif_ia.PILOTE_SON)
     mu.hook_add(UC_HOOK_CODE, son_entree, None, a_son, a_son)
 
+    def fr_entree_ovl(off):
+        g = fr_entree(off)
+        attendu, msq = verif_ia.EXE[off:off + 16], verif_ia._masque(off, 16)
+
+        def f(mu_, adr, taille, x):
+            vu = bytes(mu.mem_read(adr, 16))
+            if not any(k and vu[j] != attendu[j] for j, k in enumerate(msq)):
+                g(mu_, adr, taille, x)
+        return f
+    fr_poses = set()
+
+    def talon(off):
+        """Adresse lineaire du point d'entree resident (talon de VROOMM) de la fonction off d'un
+        overlay : passage oblige des appels lointains, a une adresse fixe."""
+        for o in verif_ia.OVS:
+            for k, e in enumerate(o["entrees"]):
+                if o["fichier"] + e == off:
+                    return b.base * 16 + o["seg"] * 16 + 0x20 + 5 * k
+        return None
+    for off in cockpit.FRONTIERES:
+        if off >= 0x20BC0 and talon(off):
+            mu.hook_add(UC_HOOK_CODE, fr_entree(off), None, talon(off), talon(off))
+    for nom in choix:
+        off = cockpit.SITES[nom][0]
+        if off >= 0x20BC0 and talon(off):
+            mu.hook_add(UC_HOOK_CODE, entree(nom, verifier_code=False), None, talon(off), talon(off))
+
     def accrocher():
         verif_ia._CHARGES.clear()
+        for off in cockpit.FRONTIERES:        # (frontieres dans un overlay)
+            if off >= 0x20BC0:
+                try:
+                    adr = verif_ia.adresse(b, off)
+                except AssertionError:
+                    continue
+                if (off, adr) not in fr_poses:
+                    fr_poses.add((off, adr))
+                    mu.hook_add(UC_HOOK_CODE, fr_entree_ovl(off), None, adr, adr)
         for nom in choix:
             off = cockpit.SITES[nom][0]
             try:
@@ -210,7 +250,42 @@ def main():
     accrocher()
     b.apres_lecture.append(lambda b_, chemin, *_: accrocher() if "WC.EXE" in str(chemin).upper() else None)
     if prep:
-        b.jouer("\n".join(lignes[k_clic:]).replace("clic 72 45", "clic %d %d" % ENNEMIS[ennemi]))
+        # pendant la preparation, les overlays se chargent et se deplacent : leurs fonctions
+        # (sites et frontieres) sont reconnues a chaque instruction, jusqu'au premier tour (0x6ec4)
+        signes = {}
+        fonctions_ovl = {n for n in choix if cockpit.SITES[n][0] >= 0x20BC0}
+        for off, f in ([(cockpit.SITES[n][0], entree(n, verifier_code=False)) for n in choix]
+                       + [(o, fr_entree(o)) for o in cockpit.FRONTIERES]):
+            if off >= 0x20BC0:
+                signes.setdefault(verif_ia.EXE[off:off + 6], []).append(
+                    (verif_ia.EXE[off:off + 24], verif_ia._masque(off), f))
+
+        def partout(mu_, adr, taille, x):
+            sp_ = b.r('sp')                 # retours (adresse corrigee si l'overlay a bouge : pile)
+            for cle, v in list(attente.items()):
+                if v[0] in fonctions_ovl and 4 <= ((sp_ - v[3]) & 0xFFFF) <= 0x20:
+                    del attente[cle]
+                    comparer(*v)
+            for cle, (o_, av_, s0) in list(att_fr.items()):
+                if 4 <= ((sp_ - s0) & 0xFFFF) <= 0x20:
+                    fr_retour(mu_, cle, taille, x)
+            if mu_.mem_read(adr, 1)[0] != 0x55:
+                return
+            for sig, masque, f in signes.get(bytes(mu_.mem_read(adr, 6)), ()):
+                lu = mu_.mem_read(adr, 24)
+                if all(lu[k] == sig[k] for k in range(24) if masque[k]):
+                    f(mu_, adr, taille, x)
+        h_glob = mu.hook_add(UC_HOOK_CODE, partout)
+        tour = [False]
+        a_tour = b.base * 16 + 0x6EC4 - 0x1200
+        h_tour = mu.hook_add(UC_HOOK_CODE, lambda *_: tour.__setitem__(0, True), None, a_tour, a_tour)
+        reste = "\n".join(lignes[k_clic:]).replace("clic 72 45", "clic %d %d" % ENNEMIS[ennemi])
+        b.jouer(reste.splitlines()[0])
+        while not tour[0] and b.fini is None:
+            b.tick()
+        mu.hook_del(h_glob)
+        mu.hook_del(h_tour)
+        b.jouer("\n".join(reste.splitlines()[1:]))
     p0, t0 = b.pas, b.ticks
     touches = ["haut", "bas", "gauche", "droite", "+", "-"]
     derniere = [None]

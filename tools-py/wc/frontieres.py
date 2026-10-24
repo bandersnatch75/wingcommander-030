@@ -14,8 +14,9 @@ import mission
 
 
 def poignee(fichier, bloc):
-    """Valeur non nulle d'un pointeur d'images (fichier, bloc)."""
-    return ((fichier & 0xFF) << 16) | ((bloc + 1) & 0xFFFF)
+    """Valeur non nulle d'un pointeur d'images (fichier, bloc) : segment 0x100 + fichier (jamais
+    nul, meme pour le fichier 0 des polices), offset bloc + 1."""
+    return (((fichier & 0xFF) | 0x100) << 16) | ((bloc + 1) & 0xFFFF)
 
 
 def taille_bloc(m, fichier, bloc):

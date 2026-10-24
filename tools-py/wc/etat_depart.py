@@ -282,6 +282,9 @@ MACHINE = (
     (0x84C0, "<i", 20, "delai du double clic (tops)"),
     (0x76D6, "<h", -1, "manette (-1 : absente)"),
     (0x9D7E, "<i", 36555, "memoire libre pour les images (budget de 0x3e96f)"),
+    (0x8CF6, "<B", 0xFF, "marques de la cible des communications : aucune (laisse par le jeu)"),
+    (0x76D, "<B", 0xFF, "0x224e6 : rien en cours (laisse par le jeu)"),
+    (0xB04, "<i", -1, "cible des communications : aucune (laisse par le jeu)"),
 )
 
 
@@ -292,11 +295,21 @@ def etat_falcon(exe, adversaire, graines=None):
         struct.pack_into(f, d, a, v)
     for (a, n), g in zip(GRAINES, graines or ()):
         d[a:a + n] = g
-    t = 0xD846                           # table des fichiers (noms) : celle de l'original
+    t = 0xD846                           # table des fichiers : celle de l'original
     struct.pack_into("<H", d, 0x8A54, t)
-    for n, nom in NOMS_FICHIERS.items():
-        d[t + 16 * n:t + 16 * n + len(nom) + 1] = nom.encode() + b"\0"
+    for n, r in table_fichiers().items():
+        d[t + 16 * n:t + 16 * n + 16] = r
     return bytes(d)
 
 
-NOMS_FICHIERS = {0xF: "MODULE.000", 0x15: "PCSHIP.V04", 3: "OBJECTS.VGA", 0xC: "PLANETS.VGA"}
+def table_fichiers():
+    """Table des fichiers du jeu ([8A54] + 16 n), faite au demarrage depuis INSTALL.DAT (copie du
+    joueur) : enregistrements de 16 octets (nom, disque..., numero + 1 dans le dernier octet ; 0xFF :
+    aucun), recopies tels quels a leur numero."""
+    d = (mission.GAMEDAT / "INSTALL.DAT").read_bytes()
+    t = {}
+    for k in range(0, len(d) - 15, 16):
+        r = d[k:k + 16]
+        if r[15] not in (0, 0xFF) and r[0]:
+            t[r[15] - 1] = r
+    return t

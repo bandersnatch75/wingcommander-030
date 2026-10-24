@@ -350,9 +350,209 @@ def F_221e2(m):
             raise ia.NonModelise("fin de la cible des communications (0x26004)")
 
 
+# --- lancement : "Get Ready" (0x3e516) ---------------------------------------------------------------
+def _boite_lettre(m, c, e):
+    tmp = 0xFFF0                               # (rectangle local de l'original : sur sa pile)
+    sauve = bytes(m.d[tmp:tmp + 8])
+    if not P.su_boite(m, VUE, 0, 0, m.l(0x9D60), c, 0, e, 0, tmp):
+        raise ia.NonModelise("lettre hors de la vue (0x3e490)")
+    x1 = m.w(tmp + 4)
+    m.d[tmp:tmp + 8] = sauve
+    return x1
+
+
+def F_3e490(m, s, e):
+    """Largeur du texte s (lettres A..z : images du bloc [9D60], echelle e ; espace 6 e / 256)."""
+    si = 0
+    for ch in s:
+        if ch == 10:
+            break
+        if 0x41 <= ch <= 0x7A:
+            si += _boite_lettre(m, ch - 0x41, e) + 1 + (s16(e * 2) >> 8)
+        elif ch == 0x20:
+            si += s16(e * 6) >> 8
+    return s16(si)
+
+
+def F_3e516(m, chaine, x, y, e):
+    """Texte (chaine proche) centre en x, a l'echelle e (SUPERTM, image = lettre - 'A')."""
+    s = T.chaine_proche(m, chaine)
+    si = s16(x - int(F_3e490(m, s, e) / 2))
+    yy = s16(y - (s16(e << 4) >> 9))
+    for ch in s:
+        if ch == 10:
+            break
+        if 0x41 <= ch <= 0x7A:
+            c = ch - 0x41
+            P.su_dessiner(m, VUE, si, yy, m.l(0x9D60), c, 0, e, 0)
+            si = s16(si + _boite_lettre(m, c, e) + 1 + (s16(e * 2) >> 8))
+        elif ch == 0x20:
+            si = s16(si + (s16(e * 6) >> 8))
+
+
+# --- au demarrage du jeu (0x3fd1b) ---------------------------------------------------------------
+def F_3fd1b(m):
+    """Contextes de texte poses au demarrage : A890 (ecran entier A83C, police 1, mise au point) et
+    9EE6 (textes de la vue A812 : police 1, couleurs [2E1A] / 0xFF, tampon A8A6, centre) ; A83C =
+    copie de 9EA2 (l'ecran, efface a la couleur [2E16])."""
+    P.tm_remplir(m, ECRAN, octet(m, 0x2E16))
+    m.d[0xA83C:0xA84C] = m.d[0x9EA2:0x9EB2]
+    m.sw(0xA890, 0xA83C)
+    m.sw(0xA89C, 0xA8A6)
+    F_74e5(m, 0xA890, 1, octet(m, 0x2E1C), octet(m, 0x2E16))
+    m.sw(0x9EE6, 0xA812)
+    m.sw(0x9EF2, 0xA8A6)
+    m.sb(0x9EF6, 2)
+    F_74e5(m, 0x9EE6, 1, octet(m, 0x2E1A), 0xFF)
+
+
+def F_e3cb(m, img):
+    """Curseur de la souris (au demarrage) : image img (bloc 0 d'ARROW.VGA), tampon de sauvegarde
+    (tas) a la taille de la plus grande de ses images (0xd268), image 1 au repos."""
+    from images import collection
+    m.sl(0x84F7, img)
+    n = max(taille_image(m, k, img) for k in range(len(collection(m.collection(img)))))
+    m.sl(0x84FD, m.frontiere(0x1058D, n, 0x10))
+    m.sw(0x84FB, 1)
+
+
+# --- chargement du cockpit (0x3f068) -------------------------------------------------------------
+def taille_image(m, n, img):
+    """0xd2c2 : octets d'une sauvegarde du rectangle de l'image n (largeur + 3 sous 12 pixels)."""
+    from images import collection, mot
+    if (img >> 16) & 0xFFFF == 0:
+        raise ia.NonModelise("bloc d'images absent (0xd2c2)")
+    bloc = m.collection(img)
+    offs = collection(bloc)
+    if n >= len(offs) or 4 * n >= mot(bloc, 4):
+        raise ia.NonModelise("image hors du bloc (0xd306)")
+    dr, ga, ha, ba = (mot(bloc, offs[n] + 2 * k, True) for k in range(4))
+    w = (dr + ga + 1) & 0xFFFF
+    if w < 0xC:
+        w += 3
+    return (w * ((ba + ha + 1) & 0xFFFF)) & 0xFFFFFFFF
+
+
+def F_74e5(m, c, police, c1, c2):
+    """Contexte de texte c : police n (bloc n du fichier 0 = FONTS.FNT, gardee en 9EB4 + 4 n),
+    couleurs 1 et 2 ; contexte courant."""
+    a = 0x9EB4 + 4 * police
+    if m.l(a) == 0:
+        m.sl(a, m.frontiere(0x72DB, 0, police, 0x10 if police == 1 else 0))
+    m.sl(c + 6, m.l(a))
+    m.sb(c + 0xA, c1)
+    m.sb(c + 0xB, c2)
+    T.F_d820(m, c)
+
+
+def F_3efc2(m):
+    """Ecrans de gauche (9F36, contexte 9F02, mode 1) et de droite (9F4A, 9F24, mode 3 / 5)."""
+    import frontieres
+    m.d[0x9F4A:0x9F5A] = m.d[0x9EA2:0x9EB2]
+    m.d[0x9F36:0x9F46] = m.d[0x9F4A:0x9F5A]
+    F_74e5(m, 0x9F02, 2, octet(m, 0x2E1C), octet(m, 0x2E16))
+    m.sw(0x9F02, 0x9F36)
+    m.sw(0x9F0E, 0xA8A6)
+    frontieres.f_22048(m, 0, 1)
+    m.sw(0xCA46, 0)
+    F_74e5(m, 0x9F24, 2, octet(m, 0x2E1C), octet(m, 0x2E16))
+    m.sw(0x9F24, 0x9F4A)
+    m.sw(0x9F30, 0xA8A6)
+    frontieres.f_22048(m, 1, 3 if m.w(0x3077) else 5)
+    m.sw(0xCA48, 0)
+
+
+def liste_images(m, liste, defaut):
+    """0x3e8f0 : images d'une liste (pointeur du champ, fichier (-1 : defaut), bloc ; fin 0)
+    chargees (0x72db) si le champ est nul."""
+    si = liste
+    while m.w(si):
+        p, f, b = (m.w(si + 2 * k) & 0xFFFF for k in range(3))
+        if m.l(p) == 0:
+            m.sl(p, m.frontiere(0x72DB, defaut if f == 0xFFFF else f, b, 0))
+            if m.l(p) == 0:
+                return 0
+        si += 6
+    return 1
+
+
+def F_3f068(m, cls):
+    """Cockpit de la classe cls (fichier classe + 0x11) : images (listes 2DD0, 2DB2), table des
+    vues (bloc 6), descripteurs des ecrans et des jauges, contextes de texte (polices de
+    FONTS.FNT), champs des nombres (vitesses, boucliers), tampons de sauvegarde (tas) ; textes
+    des communications (0x3118d)."""
+    import mission
+    if m.w(0x2E10) == 1:
+        if octet(m, 0xBFF4) == cls & 0xFF:
+            return
+        raise ia.NonModelise("autre cockpit (0x3f459)")
+    m.sw(0x2E10, 1)
+    m.sb(0xBFF4, cls)
+    m.sb(0x9D64, cls + 0x11)
+    for i in range(4):                        # 0x245ab
+        m.sw(0x8CB2 + 2 * i, 0)
+    mission.F_21aea(m)
+    for i in range(7):                        # 0x21ccb
+        m.sb(0x8CA8 + i, 0)
+        m.sb(0x8D8E + i, 0)
+    if F_221c4(m):                            # 0x5363
+        raise ia.NonModelise("fin de la cible des communications (0x26004)")
+    if m.w(0xA812) != 0:
+        m.frontiere(0xE101, 0xA812)
+    liste_images(m, 0x2DD0, s8(m.b(0x9D64)))
+    m.sw(0x9EB2, m.frontiere(0x724C, s8(m.b(0x9D64)), 6))
+    m.d[0xA854:0xA864] = m.d[0x9EA2:0x9EB2]
+    F_3efc2(m)
+    F_74e5(m, 0x9EC4, 2, octet(m, 0x2E1C), octet(m, 0x2E16))
+    m.sw(0x9EC4, 0x9EA2)
+    T.F_d820(m, 0x9EC4)
+    k = s8(m.b(0xBFF4))
+    for champ, t in ((4, 0x46BC), (5, 0x46D0), (2, 0x46E4), (3, 0x46F8)):
+        T.F_d83e(m, m.w(t + 2 + 4 * k), m.w(t + 4 * k))
+        __import__("instruments").F_21838(m, champ, 0x9EC4)
+    m.d[0x9F3A:0x9F42] = m.d[0x470C + 8 * k:0x470C + 8 * k + 8]
+    m.d[0x9F4E:0x9F56] = m.d[0x4734 + 8 * k:0x4734 + 8 * k + 8]
+    if m.l(0xA88C) != 0:
+        raise ia.NonModelise("0x3f20f")
+    liste_images(m, 0x2DB2, 0)
+    m.sw(0x8CBE, m.frontiere(0x4ADF, taille_image(m, 2, m.l(0xA84C)) & 0xFFFF))
+    m.sw(0x8CC0, m.ds)
+    m.sl(0x769, 0)
+    di = 0
+    for si in range(s8(m.b(0xC472))):
+        t = m.w(0xC473 + 5 * si)
+        if m.w(0x49DE + 0x6F * t) == 0xB:
+            di = max(di, s16(taille_image(m, s16((t - 0x18) * 2 + 1), m.l(0xA864))))
+    if di:
+        m.sl(0x769, m.frontiere(0x1058D, di, 0))
+    m.sl(0x75F, 0)
+    if m.l(0x763) != 0:
+        di = 0
+        for si in range(8):
+            di = max(di, s16(taille_image(m, si, m.l(0x763))))
+        if di:
+            m.sl(0x75F, m.frontiere(0x1058D, di, 0))
+    m.sl(0x926, 0)
+    di = 0
+    for si in range(9):
+        di = max(di, s16(taille_image(m, si, m.l(0xA864))))
+    if di:
+        m.sl(0x926, m.frontiere(0x1058D, di, 0))
+    for i in range(10, 0, -1):               # 0x22ff2
+        m.sw(0x8CC8 + 2 * i, 0)
+    m.sw(0x77B, -1)
+    m.frontiere(0x3118D)
+    m.sb(0xADE, 0)
+    m.sw(0x767, 8)
+    if m.w(0x9D86) == 2 or ia.s32(m.l(0x9D88)) > 0x59D8:
+        m.sb(0xAE0, 1)
+    else:
+        m.sb(0xAE0, 0)
+
+
 # fonctions de l'original hors modele, rejouees (pc.MemPC.frontiere) : chargement d'un bloc,
 # memoire rendue, tampon de la vue alloue / rendu
-FRONTIERES = (0x72DB, 0x10612, 0x70C4, 0xDC35, 0xE101)
+FRONTIERES = (0x72DB, 0x10612, 0x70C4, 0xDC35, 0xE101, 0x724C, 0x4ADF, 0x1058D, 0x3118D)
 
 # nom : (entree, sortie, modele) : morceau de code de l'original (offsets de WC.EXE)
 SITES = {
@@ -365,5 +565,7 @@ SITES = {
     "23de7": (0x6CC7, 0x6CCC, F_23de7),
     "d8de": (0xD8DE, None, lambda m, ch, *_: T.car(m, ch), "fonction"),
     "24bba": (0x6EE3, 0x6EE8, lambda m: __import__("instruments").F_24bba(m, m.regs["si"])),
+    "3e516": (0x3E516, None, lambda m, c, x, y, e, *_: F_3e516(m, c & 0xFFFF, x, y, e), "fonction"),
+    "3f068": (0x3F068, None, lambda m, c, *_: F_3f068(m, c), "fonction"),
     "3ea73": (0x3EA73, None, lambda m, v, *_: __import__("instruments").F_3ea73(m, v), "fonction"),
 }

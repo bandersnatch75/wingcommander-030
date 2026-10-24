@@ -2,7 +2,7 @@
 ; frontieres.py ; memes noms F_xxxxx) : preparation de la mission (0x305c7 : fichier des missions,
 ; objets remis a zero, vaisseaux, points de navigation), lancement (0x3b4ee, 40 pas), debut de la
 ; boucle (0x30e9f, vue 0x2a1bd, decor), et les frontieres a la maniere du Falcon : pointeurs
-; d'images = poignees non nulles (fichier << 16 | bloc + 1), budget d'images de la machine de
+; d'images = poignees non nulles ((fichier | 0x100) << 16 | bloc + 1), budget d'images de la machine de
 ; reference, geometrie de la vue dans le fichier du cockpit. A inclure apres vol.i, ia.i,
 ; combat.i, boucle.i.
 ; Donnees (tools-py/wc/make_mission.py, depuis la copie du joueur), a l'etiquette donnees_mission :
@@ -17,6 +17,7 @@ poignee	macro				; \1 = fichier, \2 = bloc -> \3 (registre de donnees,
 	moveq	#0,\3
 	move.w	\1,\3
 	and.w	#$ff,\3
+	or.w	#$100,\3		; (segment 0x1nn : jamais nul, meme pour le fichier 0)
 	swap	\3
 	move.w	\2,\3
 	addq.w	#1,\3
