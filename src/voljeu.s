@@ -518,7 +518,10 @@ bord_noir:
 	move.l	a0,-(sp)
 	move.l	adr_palette,a0
 	clr.l	(a0)
-	move.l	(sp)+,a0
+	tst.w	machine_tt		; (et le registre 0 de la palette du ST : bord encore blanc
+	bne.s	.f			; sur vrai Falcon avec $ff9800 seul ; BORDT.PRG pour trancher)
+	clr.w	$ffff8240.w
+.f:	move.l	(sp)+,a0
 	rts
 	endc
 

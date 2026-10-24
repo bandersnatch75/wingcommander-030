@@ -26,7 +26,7 @@ cp "$ROOT"/build/tests/PROTO16.PRG "$ROOT"/build/tests/PROTO8B.PRG "$ROOT"/build
 # (images.bin incluse : donnees de la copie GOG du proprietaire, kit personnel, jamais diffuse)
 mkdir -p "$OUT/WC"
 cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/VOLB.PRG \
-   "$ROOT"/build/tests/VOLD.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLD.PRG "$ROOT"/build/tests/BORDT.PRG "$OUT/WC/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'FIN'
 Wing Commander - vol du TrainSim avec le vrai cockpit (tests V1 a V3 de TESTS.TXT)
 Programmes autonomes (aucun autre fichier necessaire), Falcon 14 Mo, RGB/TV puis VGA.
@@ -43,6 +43,8 @@ VOLA.PRG : comme VOL.PRG, commandes simulees, Echap automatique au tour 400.
 V4  VOLD.PRG : diagnostic de l'affichage. Au debut, 3 s : trois bandes rouge, vert, bleu
     (les voit-on ?), puis comme VOLA (fin seule au tour 400, ~30 s, puis une touche).
     Envoyer VOLDIAG.TXT (ecrit dans ce dossier) et dire ce que l'on a vu.
+V5  BORDT.PRG : couleur du bord de l'ecran (15 s). Ecran noir, trois phases de 5 s :
+    noter la couleur du BORD a chaque phase (rouge ? vert ? bleu ? blanc ?).
 FIN
 sed 's/$/\r/' "$ROOT/docs/tests-materiel.md" > "$OUT/TESTS.TXT"
 [ -f "$ROOT/readme.txt" ] && sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/README.TXT"
