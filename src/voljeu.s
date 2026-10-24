@@ -52,6 +52,13 @@ main:
 	move.l	a6,ecran_avant		; deux ecrans true color
 	ifd	DIAG
 	bsr	diag_debut
+	else
+	ifd	AFFICHAGE
+	move.l	a6,a0			; notre ecran au Videl des le debut (vrai Falcon : apres
+	bsr	show_screen		; VsetScreen, il montrait encore celui du TOS ; VOLDIAG.TXT,
+	bsr	vsync			; 2026-10-24), pris a la VBL suivante
+	bsr	vsync
+	endc
 	endc
 	move.l	#SCR_SIZE,d0
 	move.l	vga_marge,d1
