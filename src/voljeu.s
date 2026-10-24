@@ -50,6 +50,11 @@ main:
 	bsr	installer_ikbd
 	bsr	activer_souris
 	move.l	a6,ecran_avant		; deux ecrans true color
+	ifd	AFFICHAGE
+	move.l	adr_palette,a0		; bord de l'ecran au noir : en true color, le Videl le prend
+	move.l	(a0),bord_ancien	; dans le registre de couleur 0 (blanc, celui du bureau :
+	clr.l	(a0)			; vrai Falcon, 2026-10-24 ; Hatari ne montre pas le bord)
+	endc
 	ifd	DIAG
 	bsr	diag_debut
 	else
@@ -207,6 +212,10 @@ main:
 .memoire:
 	move.l	#msg_memoire,exit_msg
 .sortie:
+	ifd	AFFICHAGE
+	move.l	adr_palette,a0		; (couleur 0 du bureau rendue)
+	move.l	bord_ancien,(a0)
+	endc
 	ifd	DIAG
 	NOTE	"fin : nm_code",nm_code
 	NOTE	"  tours",tours
@@ -729,6 +738,9 @@ tours:		ds.l	1		; tours joues (lancement compris)
 lancement:	ds.w	1		; pas de lancement restants
 msg:		ds.b	1024
 	even
+	ifd	AFFICHAGE
+bord_ancien:	ds.l	1		; registre de couleur 0 du bureau
+	endc
 travail:	ds.b	$10000		; segment des donnees de l'original (ordre 68000), a5
 	ifd	AFFICHAGE
 ecran_idx:	ds.b	64000		; ecran du jeu en index (VGA du PC)
