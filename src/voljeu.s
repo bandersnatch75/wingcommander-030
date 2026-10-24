@@ -255,9 +255,9 @@ dessiner:
 	add.w	d6,d6
 	move.w	O_ECRAN_X(a5,d6.w),d0
 	cmp.w	#-$7fff,d0
-	beq.s	.os
+	beq	.os
 	move.w	O_TYPE(a5,d6.w),d7
-	beq.s	.os
+	beq	.os
 	move.w	$ad44(a5,d6.w),d1
 	move.w	$b8f6(a5,d6.w),d2	; echelle -> cote 2 a 12
 	lsr.w	#8,d2
@@ -275,10 +275,19 @@ dessiner:
 	and.w	#15,d7			; couleur selon le type
 	add.w	d7,d7
 	move.w	couleurs(pc,d7.w),d4
-	bsr	carre
+	cmp.w	#12*2,d7		; vaisseaux : selon la classe (adversaires du TrainSim)
+	blt.s	.k
+	move.w	O_CLASSE(a5,d6.w),d7
+	sub.w	#9,d7
+	cmp.w	#3,d7
+	bhi.s	.k
+	add.w	d7,d7
+	lea	couleurs_adv(pc),a0
+	move.w	(a0,d7.w),d4
+.k:	bsr	carre
 .os:	addq.w	#1,d5
 	cmp.w	#$3d,d5
-	blt.s	.obj
+	blt	.obj
 	move.w	#20,d0			; manche : cadre, crans lacet / tangage (point), roulis (barre)
 	move.w	#150,d1
 	moveq	#41,d2
@@ -308,7 +317,18 @@ dessiner:
 	moveq	#2,d3
 	move.w	#$f800,d4
 	bsr	carre
-	tst.w	lancement		; lancement : nom de la mission (barre de sa taille)
+	move.w	$3079(a5),d0		; adversaire choisi : carre de sa couleur en haut a droite
+	cmp.w	#3,d0
+	bhi.s	.na
+	add.w	d0,d0
+	lea	couleurs_adv(pc),a0
+	move.w	(a0,d0.w),d4
+	move.w	#300,d0
+	moveq	#8,d1
+	moveq	#12,d2
+	moveq	#12,d3
+	bsr	carre
+.na:	tst.w	lancement		; lancement : nom de la mission (barre de sa taille)
 	beq.s	.nl
 	move.w	lancement_taille,d2
 	lsr.w	#1,d2
@@ -331,6 +351,8 @@ dessiner:
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
+couleurs_adv:				; Salthi (rouge), Dralthi (orange), Krant (vert), Gratha (violet)
+	dc.w	$f800,$fc00,$07e0,$f81f
 couleurs:				; RGB565 par type d'objet (0-15)
 	dc.w	$ffff,$ffff,$841f,$841f,$8410,$f800,$fc00,$ffff
 	dc.w	$ffe0,$f81f,$ffff,$07ff,$07ff,$07ff,$ffff,$ffff
