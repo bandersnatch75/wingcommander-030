@@ -1122,12 +1122,18 @@ F_28434:
 	OW	O_TYPE,d5,d6
 	cmp.w	#8,d6
 	blt	.n
-	OV	O_POS,d5,a0,d0
+	OV	O_POS,d5,a0,d0		; G_COLLISION = pos(j) - pos(i) (v_copie puis v_moins de
+	OV	O_POS,d4,a2,d0		;  l'original, ecrits sur place : chaque position lue une fois)
 	lea	G_COLLISION(a5),a1
-	bsr	v_copie
-	OV	O_POS,d4,a0,d0
-	lea	G_COLLISION(a5),a1
-	bsr	v_moins
+	move.l	(a0)+,d0
+	sub.l	(a2)+,d0
+	move.l	d0,(a1)+
+	move.l	(a0)+,d0
+	sub.l	(a2)+,d0
+	move.l	d0,(a1)+
+	move.l	(a0),d0
+	sub.l	(a2),d0
+	move.l	d0,(a1)
 	OW	O_RAYON,d5,d0
 	OW	O_RAYON,d4,d1
 	add.w	d1,d0

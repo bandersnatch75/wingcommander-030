@@ -955,16 +955,25 @@ F_28d7b:
 	clr.w	$b862(a5,d6.w)
 	cmp.w	#1,d5
 	beq	.cache
-	OV	O_POS,d4,a0,d0		; v (-12)
-	lea	-12(a6),a1
-	bsr	v_copie
-	cmp.w	#2,d5
-	beq	.v
+	OV	O_POS,d4,a0,d0		; v (-12) : position, moins la camera (ac9e) sauf types 2, 3
+	cmp.w	#2,d5			; (v_copie, v_moins de l'original, ecrits sur place)
+	beq.s	.v0
 	cmp.w	#3,d5
-	beq	.v
-	lea	$ac9e(a5),a0
-	lea	-12(a6),a1
-	bsr	v_moins
+	beq.s	.v0
+	lea	$ac9e(a5),a1
+	move.l	(a0)+,d0
+	sub.l	(a1)+,d0
+	move.l	d0,-12(a6)
+	move.l	(a0)+,d0
+	sub.l	(a1)+,d0
+	move.l	d0,-8(a6)
+	move.l	(a0),d0
+	sub.l	(a1),d0
+	move.l	d0,-4(a6)
+	bra.s	.v
+.v0:	move.l	(a0)+,-12(a6)
+	move.l	(a0)+,-8(a6)
+	move.l	(a0),-4(a6)
 .v:	lea	-12(a6),a0
 	bsr	m_long
 	move.l	d0,a2			; d

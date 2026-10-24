@@ -441,6 +441,8 @@ v_div:					; a0 = fdiv(a0, d0) composante par composante
 	rts
 ; d0.w = objet, a0 = vecteur (monde) -> a1 = ses composantes sur les axes de l'objet (0x27cc0).
 v_repere:
+	tst.b	vol_rapide
+	bne	v_repere_r
 	movem.l	d4/a2-a4,-(sp)
 	move.l	a0,a2
 	move.l	a1,a3
@@ -458,6 +460,33 @@ v_repere:
 	bsr	m_scal
 	move.l	d0,8(a3)
 	movem.l	(sp)+,d4/a2-a4
+	rts
+; v_repere sur 68030 / 68040 : les trois m_scal ecrits sur place (FM_SOMME), deux registres
+; gardes au lieu de quatre (memoire). Comme v_repere : a0 garde, a1 sur le troisieme axe.
+v_repere_r:
+	movem.l	d4/a2,-(sp)
+	move.l	a1,a2			; sortie
+	move.w	d0,d4
+	muls.w	#12,d4
+	lea	O_DROITE(a5,d4.l),a1
+	moveq	#0,d4
+	FM_SOMME	0
+	FM_SOMME	4
+	FM_SOMME	8
+	move.l	d4,(a2)
+	lea	O_HAUT-O_DROITE(a1),a1
+	moveq	#0,d4
+	FM_SOMME	0
+	FM_SOMME	4
+	FM_SOMME	8
+	move.l	d4,4(a2)
+	lea	O_AVANT-O_HAUT(a1),a1
+	moveq	#0,d4
+	FM_SOMME	0
+	FM_SOMME	4
+	FM_SOMME	8
+	move.l	d4,8(a2)
+	movem.l	(sp)+,d4/a2
 	rts
 ; 0x26cb5 : a0 = point (modifie), a1 = vecteur (garde), d0.w = k : point += v normalise x k.
 v_decaler:

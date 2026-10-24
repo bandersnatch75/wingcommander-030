@@ -521,3 +521,13 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
   `vol_longueur_r` (table des facteurs : produit ecrit sur place, valeurs intermediaires dans a1 et
   la pile, sans sauvegarde de registres ; aussi a l'entree de `vol_longueur`).
 - Logique 17 055 -> 15 373 mots par tour ; tour dessine 60 000 (debut du lot 4) -> 52 400.
+
+## Optimisation du vol, lot 6 (2026-10-25)
+- Sites d'appel les plus frequents (Unicorn, adresse de retour) : `F_28434` (collisions : 35
+  `v_copie` + 35 `v_moins` par tour) et la projection `F_28d7b` (21 + 14, 20 `v_repere`) : la
+  difference de positions ecrite sur place ; `v_repere_r` (trois `FM_SOMME`, deux registres
+  gardes au lieu de quatre).
+- Logique 15 373 -> 13 784 mots par tour (17 055 au debut du lot 5) ; tour dessine 52 400 -> 50 640.
+- Limite de memprof68 : il compte chaque acces comme un acces au bus ; le cache de donnees du 68030
+  (256 octets) rend presque gratuites les relectures de petites variables et du haut de la pile :
+  les gains sur ces acces-la sont surestimes.
