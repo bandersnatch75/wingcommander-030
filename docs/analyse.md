@@ -604,6 +604,11 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   `BD18` ; le premier choisi par `0x229d5` (carte de navigation : hors modele pour l'instant).
 - **Decor** (`0x2a893`, a chaque changement de vue) : objets `0x22-0x29` (classe `0x3B`) autour de
   la camera, au hasard ; `0x2A-0x30` (type 2) au loin dans une direction au hasard.
+- **Poussiere d'espace** (`0x2a9a6`, a chaque image rendue) : sauve le point de reference de
+  l'image precedente (`B856` <- `BE1A`), nouveau point = avant de la camera x 200 + sa vitesse x
+  20 ; puis le premier objet de decor 0x22-0x30 sorti de l'ecran est replace (un seul par appel) :
+  type 2 au loin du cote ou le joueur tourne, type 4 devant la camera (distance au hasard, plus
+  loin quand elle avance), deux chances sur huit. Elle tire au hasard : partie de la logique.
 - **Overlays, pour l'analyse** : dans le code d'un overlay, le segment d'un appel lointain est un
   indice dans la **table des segments** (image + `0x10640`, un mot par entree de 8 octets) :
   `0x478` -> talon `1135`, `0x438` -> `10F0`, `0x430` -> `10C8`... Le gestionnaire charge et

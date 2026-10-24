@@ -128,7 +128,7 @@ main:
 	dc.w	op_tir-.ops, op_degats-.ops, op_destruction-.ops, op_vague-.ops, op_pilote-.ops
 	dc.w	op_situation-.ops, op_menace-.ops, op_missile-.ops, op_explosion-.ops
 	dc.w	op_debris-.ops, op_pas-.ops, op_fiche-.ops, op_radio-.ops, op_continu-.ops
-	dc.w	op_boucle-.ops
+	dc.w	op_boucle-.ops, op_etape-.ops
 
 	ifd	ARRET_HATARI
 nf_id:	dc.w	$7300
@@ -267,13 +267,13 @@ op_manoeuvre:
 op_tirs:
 	bra	F_2ea1d
 op_tir:	bsr	F_2f228
-	bra.s	rendu
+	bra	rendu
 op_degats:
 	bsr	p_degats
-	bra.s	rendu
+	bra	rendu
 op_destruction:
 	bsr	F_2e7c5
-	bra.s	rendu
+	bra	rendu
 op_vague:
 	bra	F_312dd
 op_pilote:
@@ -282,13 +282,13 @@ op_situation:
 	bra	F_449d4
 op_menace:
 	bsr	F_43e01
-	bra.s	rendu
+	bra	rendu
 op_missile:
 	bsr	F_2f782
-	bra.s	rendu
+	bra	rendu
 op_explosion:
 	bsr	F_2e449
-	bra.s	rendu
+	bra	rendu
 op_debris:
 	bra	F_2e03b
 op_pas:	bra	F_5515
@@ -305,6 +305,13 @@ op_boucle:				; d0 = nombre de tours de boucle, chacun enregistre
 	bsr	enregistrer
 	bra.s	.p
 .f:	rts
+op_etape:				; d0 = 1 + nombre de tours : etape du TrainSim, puis
+	subq.l	#1,d0			; tours de boucle, chacun enregistre
+	move.l	d0,-(sp)
+	bsr	F_etape_trainsim
+	bsr	enregistrer
+	move.l	(sp)+,d0
+	bra	op_boucle
 op_continu:				; d0 = nombre de pas complets, chacun enregistre
 	move.l	d0,pas_n
 .p:	subq.l	#1,pas_n
@@ -320,12 +327,16 @@ rendu:	move.l	d0,valeur
 	include	"ia.i"
 	include	"combat.i"
 	include	"boucle.i"
+	include	"mission.i"
 
 	section	data
 nom:	dc.b	"IAT.BIN",0
 	even
 donnees:
 	incbin	"iat.bin"
+	even
+donnees_mission:
+	incbin	"mission.bin"
 
 	section	bss
 op:		ds.w	1

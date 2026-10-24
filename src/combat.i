@@ -3703,13 +3703,18 @@ F_30dfc:
 	move.l	d0,d4			; f
 	move.l	#$5363,d0
 	bsr	appel_affichage
-	moveq	#0,d0
-.t13:	move.w	d0,d1
+	moveq	#0,d5			; types 13 : memoire des images rendue (0x30771)
+.t13:	move.w	d5,d1
 	add.w	d1,d1
 	cmp.w	#13,O_TYPE(a5,d1.w)
-	beq	.nm1
-	addq.w	#1,d0
-	cmp.w	#10,d0
+	bne	.t13n
+	move.w	d5,d0
+	lsl.w	#2,d0
+	add.w	#$c754,d0
+	bsr	f_70c4
+	OWS	$bfe0,d5,#-1,d0
+.t13n:	addq.w	#1,d5
+	cmp.w	#10,d5
 	blt	.t13
 	moveq	#1,d5			; si
 .e1:	move.w	d5,d0
@@ -3727,7 +3732,11 @@ F_30dfc:
 	sub.w	#$33,d1			; (+ 2)
 	and.l	#$ffff,d1
 	dbra	d6,.e1k
-	bra	.nm2
+	move.w	d5,d0			; escorte que la vague n'emploie plus
+	bsr	f_30afb
+	move.w	d5,d0
+	mulu.w	#$d,d0
+	st	$c13a(a5,d0.w)
 .e1n:	addq.w	#1,d5
 	cmp.w	#2,d5
 	ble	.e1
@@ -3750,7 +3759,17 @@ F_30dfc:
 	addq.w	#1,d6
 	cmp.w	#4,d6
 	blt	.e2k
-	bra	.nm3
+	moveq	#0,d6			; images chargees a la premiere place libre
+.e2l:	move.w	d6,d1
+	mulu.w	#$d,d1
+	cmp.b	#-1,$c13a(a5,d1.w)
+	beq	.e2c
+	addq.w	#1,d6
+	cmp.w	#4,d6
+	blt	.e2l
+	bra	.e2n
+.e2c:	move.w	d6,d1
+	bsr	f_307f9
 .e2n:	addq.w	#1,d5
 	cmp.w	#2,d5
 	blt	.e2
@@ -3758,9 +3777,6 @@ F_30dfc:
 	bsr	appel_affichage
 	movem.l	(sp)+,d4-d6
 	rts
-.nm1:	NONMOD	72
-.nm2:	NONMOD	73
-.nm3:	NONMOD	74
 F_6b50:					; bonus de temps (mot long 9D9C)
 	move.w	$307b(a5),d0
 	ext.l	d0

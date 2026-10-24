@@ -32,6 +32,7 @@ def taille_bloc(m, fichier, bloc):
 
 class Falcon:
     """Mixin d'une memoire du modele (ia.Mem) : frontieres faites a la maniere du Falcon."""
+    falcon = True
 
     def affichage(self, off, *args):
         f = FRONTIERES.get(off)
@@ -229,5 +230,5 @@ def f_30afb(m, place):
 
 FRONTIERES = {
     0x72DB: f_72db, 0x3EEDA: f_3eeda, 0x3F587: f_3f587, 0x3E96F: f_3e96f, 0x307F9: f_307f9,
-    0x70C4: f_70c4, 0x3F068: f_3f068, 0x3EA73: f_3ea73, 0x229D5: f_229d5, 0x30AFB: f_30afb,
+    0x70C4: f_70c4, 0x10612: lambda m, *a: 0, 0x3F068: f_3f068, 0x3EA73: f_3ea73, 0x229D5: f_229d5, 0x30AFB: f_30afb,
 }

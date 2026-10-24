@@ -1,13 +1,13 @@
 ; boucle.i - boucle du vol de Wing Commander en 68030, au bit pres comme l'original (modele :
 ; tools-py/wc/ia.py, memes noms F_xxxxx) : commandes du joueur (0x6347 : file d'evenements, manche,
 ; tir, consigne, postcombustion), rendu minimal (0x6b06 : projection 0x28d7b, vues des vaisseaux,
-; temps du TrainSim 0x6bfa / 0x6ca0) et tour de boucle (0x6ec3). A inclure apres vol.i, ia.i,
-; combat.i (memes conventions).
+; decor qui suit la camera 0x2a9a6 / 0x2a893, temps du TrainSim 0x6bfa / 0x6ca0) et tour de
+; boucle (0x6ec3). A inclure apres vol.i, ia.i, combat.i (memes conventions).
 ; Hors modele, par crochets du programme : module d'entrees (crochet_entree : d0 = genre, d1 / d2
 ; = arguments, a0 = evenement a remplir (8 mots : classe, code, ecart y, temps (mot long),
-; boutons, x, y) -> d0), dessin et cockpit (crochet_affichage), sons (crochet_son). Poussiere
-; d'espace et flammes des moteurs (0x2a9a6, 0x2f8ea, 0x2fab7) : appels d'affichage, a faire avec
-; le vrai rendu.
+; boutons, x, y) -> d0), dessin et cockpit (crochet_affichage), sons (crochet_son). Flammes des
+; moteurs (0x2f8ea, 0x2fab7) : appels d'affichage, a faire avec le vrai rendu (la poussiere
+; d'espace, 0x2a9a6, tire au hasard : modelisee).
 
 ENT_CLAVIER	equ	0		; -> octets 0, 1, 2 de l'evenement : Ctrl, Alt, Maj
 ENT_PEEK	equ	1		; etat courant (0xcfc:0x7d0) -> d0 = classe, evenement
@@ -1115,6 +1115,7 @@ F_6b06:
 	move.w	$b2(a5),$b0(a5)
 	addq.w	#1,$c752(a5)
 	bsr	F_28d7b
+	bsr	F_2a9a6
 	lea	.aff(pc),a0
 .a:	move.l	(a0)+,d0
 	beq	.b
@@ -1130,7 +1131,303 @@ F_6b06:
 	rts
 .non:	moveq	#0,d0
 	rts
-.aff:	dc.l	$2a9a6,$2f8ea,$2fab7,$8818,$8939,0	; poussiere, flammes, tri, dessin
+.aff:	dc.l	$2f8ea,$2fab7,$8818,$8939,0	; flammes, tri, dessin
+
+; --- decor qui suit la camera (objets 0x22-0x30) -------------------------------------------------
+B_POINT		equ	$be1a		; point de reference de l'image (B856 : le precedent)
+DROITE63	equ	O_DROITE+12*$3f	; axes de l'objet de travail 63
+HAUT63		equ	O_HAUT+12*$3f
+AVANT63		equ	O_AVANT+12*$3f
+
+; d0.w = s, a0 = point p, d1.w = d, d2.l = r2, d3.l = r1 : objet de decor s (classe 0x3B) en
+; p + d x avant + r2 x droite + r1 x haut de la camera, + AC9E ; vitesse et angle au hasard
+; (0x2a78b).
+F_2a78b:
+	ENTREE_L 12
+	move.w	d0,d4
+	move.w	d1,d5
+	move.l	d2,d6
+	move.l	d3,d7
+	lea	-12(a6),a1
+	bsr	v_copie
+	move.w	d4,d0
+	moveq	#$3b,d1
+	moveq	#-1,d2
+	bsr	F_2cacc
+	lea	-12(a6),a0
+	lea	O_AVANT+12*CAMERA_OBJET(a5),a1
+	move.w	d5,d0
+	ext.l	d0
+	asl.l	#8,d0
+	bsr	v_ajout_fois
+	lea	-12(a6),a0
+	lea	O_DROITE+12*CAMERA_OBJET(a5),a1
+	move.l	d6,d0
+	bsr	v_ajout_fois
+	lea	-12(a6),a0
+	lea	O_HAUT+12*CAMERA_OBJET(a5),a1
+	move.l	d7,d0
+	bsr	v_ajout_fois
+	OV	O_POS,d4,a1,d0
+	lea	-12(a6),a0
+	bsr	v_copie
+	lea	$ac9e(a5),a0
+	bsr	v_plus
+	OV	O_VIT,d4,a0,d0
+	moveq	#2,d0
+	bsr	vecteur_hasard
+	moveq	#3,d0
+	moveq	#0,d1
+	bsr	F_ae23
+	move.w	d0,d6			; a
+	moveq	#3,d0
+	moveq	#0,d1
+	bsr	F_ae23
+	moveq	#1,d1
+	sub.w	d0,d1			; 1 - b
+	bpl	.p
+	moveq	#0,d1
+.p:	lsl.w	#4,d1
+	add.w	d6,d1
+	OWS	$beb2,d4,d1,d0
+	SORTIE_L
+; Objet lointain s (type 2) dans une direction au hasard : axes de la camera copies dans l'objet
+; 63, tournes de 914E (tangage) puis 914C (lacet) quand tangage est vrai (d0 = 1), sinon dans
+; l'ordre inverse ; position = avant x 0x3A9800, image au hasard.
+p_lointain:
+	movem.l	d4-d5,-(sp)
+	move.w	d1,d4			; s
+	move.w	d0,d5
+	beq	.l
+	move.w	$914e(a5),d0
+	lea	HAUT63(a5),a0
+	lea	AVANT63(a5),a1
+	moveq	#0,d1
+	bsr	m_tourner
+	move.w	$914c(a5),d0
+	lea	DROITE63(a5),a0
+	lea	AVANT63(a5),a1
+	moveq	#1,d1
+	bsr	m_tourner
+	bra	.p
+.l:	move.w	$914c(a5),d0
+	lea	DROITE63(a5),a0
+	lea	AVANT63(a5),a1
+	moveq	#1,d1
+	bsr	m_tourner
+	move.w	$914e(a5),d0
+	lea	HAUT63(a5),a0
+	lea	AVANT63(a5),a1
+	moveq	#0,d1
+	bsr	m_tourner
+.p:	OV	O_POS,d4,a1,d0
+	lea	AVANT63(a5),a0
+	bsr	v_copie
+	move.l	a1,a0
+	move.l	#$3a9800,d0
+	bsr	v_fois
+	moveq	#5,d0
+	moveq	#0,d1
+	bsr	F_ae23
+	add.w	#$20,d0
+	OWS	$bb02,d4,d0,d1
+	movem.l	(sp)+,d4-d5
+	rts
+; Decor au debut d'une vue (0x2a893) : objets 0x22-0x29 autour du point C9F (0x2a78b, distance
+; et decalages au hasard), 0x2A-0x30 (type 2) au loin.
+F_2a893:
+	ENTREE_L 12
+	lea	$c9f(a5),a0
+	lea	-12(a6),a1
+	bsr	v_copie
+	moveq	#$22,d4
+.a:	move.w	#$578,d0
+	moveq	#0,d1
+	bsr	F_ae23
+	move.w	d0,d5			; d
+	bsr	F_44de3
+	ext.l	d0
+	asl.l	#8,d0
+	move.l	d0,d7			; r1
+	move.w	d5,d0
+	bsr	F_44de3
+	ext.l	d0
+	asl.l	#8,d0
+	move.l	d0,d2			; r2
+	move.l	d7,d3
+	move.w	d5,d1
+	move.w	d4,d0
+	lea	-12(a6),a0
+	bsr	F_2a78b
+	addq.w	#1,d4
+	cmp.w	#$2a,d4
+	blt	.a
+.b:	OWS	O_TYPE,d4,#2,d0
+	moveq	#45,d0
+	bsr	F_44de3
+	move.w	d0,$914e(a5)
+	moveq	#45,d0
+	bsr	F_44de3
+	move.w	d0,$914c(a5)
+	moveq	#CAMERA_OBJET,d0
+	moveq	#$3f,d1
+	bsr	F_27bc4
+	moveq	#0,d0			; (lacet puis tangage)
+	move.w	d4,d1
+	bsr	p_lointain
+	addq.w	#1,d4
+	cmp.w	#$31,d4
+	blt	.b
+	SORTIE_L
+; Decor qui suit la camera, a chaque image rendue (0x2a9a6) : le premier objet 0x22-0x30 sorti
+; de l'ecran est replace, un seul par appel. Type 2 : au loin du cote ou le joueur tourne (BF42,
+; BD9A) ; type 4 (poussiere) : devant la camera, deux chances sur huit. Un objet de type 0, 9
+; ou 0x21 redevient du decor (0x3B).
+F_2a9a6:
+	ENTREE_L 24
+	tst.w	$c362(a5)
+	beq	.c
+	NONMOD	110			; decor de la mission (0x48f22)
+.c:	lea	B_POINT(a5),a0
+	lea	$b856(a5),a1
+	bsr	v_copie
+	lea	O_AVANT+12*CAMERA_OBJET(a5),a0
+	lea	B_POINT(a5),a1
+	bsr	v_copie
+	move.l	a1,a0
+	move.l	#$c800,d0
+	bsr	v_fois
+	lea	B_POINT(a5),a0
+	lea	O_VIT+12*CAMERA_OBJET(a5),a1
+	move.l	#$1400,d0
+	bsr	v_ajout_fois
+	lea	B_POINT(a5),a0		; rel = point - precedent
+	lea	-12(a6),a1
+	bsr	v_copie
+	lea	$b856(a5),a0
+	bsr	v_moins
+	moveq	#$22,d4
+.s:	OW	O_ECRAN_X,d4,d0
+	cmp.w	#SANS_ECRAN,d0
+	bne	.n
+	moveq	#7,d0
+	moveq	#0,d1
+	bsr	F_ae23
+	move.w	d0,d5			; di
+	OW	O_TYPE,d4,d0
+	beq	.d
+	cmp.w	#9,d0
+	beq	.d
+	cmp.w	#$21,d0
+	bne	.t
+.d:	move.w	d4,d0
+	moveq	#$3b,d1
+	moveq	#-1,d2
+	bsr	F_2cacc
+	moveq	#0,d5
+.t:	OW	O_TYPE,d4,d0
+	cmp.w	#2,d0
+	bne	.t4
+	tst.w	d5
+	bne	.n
+	move.w	$bf42(a5),d0
+	or.w	$bd9a(a5),d0
+	beq	.n
+	moveq	#CAMERA_OBJET,d0
+	moveq	#$3f,d1
+	bsr	F_27bc4
+	move.w	$bf42(a5),d0
+	beq	.l
+	moveq	#45,d1
+	tst.w	d0
+	bpl	.l1
+	moveq	#-45,d1
+.l1:	move.w	d1,$914e(a5)
+	moveq	#45,d0
+	bsr	F_44de3
+	move.w	d0,$914c(a5)
+.l:	tst.w	$bd9a(a5)
+	beq	.r
+	tst.w	$bf42(a5)
+	beq	.l2
+	moveq	#1,d0
+	moveq	#0,d1
+	bsr	F_ae23
+	tst.w	d0
+	beq	.r
+.l2:	moveq	#45,d1
+	tst.w	$bd9a(a5)
+	bpl	.l3
+	moveq	#-45,d1
+.l3:	move.w	d1,$914c(a5)
+	moveq	#45,d0
+	bsr	F_44de3
+	move.w	d0,$914e(a5)
+.r:	moveq	#1,d0			; (tangage puis lacet)
+	move.w	d4,d1
+	bsr	p_lointain
+	bra	.f
+.t4:	cmp.w	#4,d0
+	bne	.n
+	cmp.w	#2,d5
+	bge	.n
+	moveq	#CAMERA_OBJET,d0	; v = vitesse de la camera sur ses axes x 0xA00
+	lea	O_VIT+12*CAMERA_OBJET(a5),a0
+	lea	-24(a6),a1
+	bsr	v_repere
+	lea	-24(a6),a0
+	move.l	#$a00,d0
+	bsr	v_fois
+	move.l	-16(a6),d6		; z
+	bmi	.zn
+	move.l	d6,d0
+	asr.l	#8,d0
+	moveq	#0,d1
+	bsr	F_ae23
+	add.w	d0,d0
+	move.w	$c42a(a5),d5
+	add.w	d5,d5
+	add.w	d0,d5
+	move.w	#$15e,d0
+	moveq	#0,d1
+	bsr	F_ae23
+	add.w	d0,d5			; d
+	bra	.dd
+.zn:	moveq	#$28,d0
+	moveq	#0,d1
+	bsr	F_ae23
+	move.w	$c42a(a5),d5
+	add.w	d0,d5
+.dd:	move.w	d5,d0
+	lsr.w	#1,d0
+	bsr	F_44de3
+	move.w	d0,d7			; a
+	move.w	d5,d0
+	lsr.w	#1,d0
+	bsr	F_44de3			; b
+	moveq	#9,d1
+	tst.l	d6
+	ble	.k
+	moveq	#8,d1
+.k:	ext.l	d0
+	asl.l	d1,d0
+	add.l	-20(a6),d0
+	move.l	d0,d3			; r1 = (b << k) + v[1]
+	move.w	d7,d0
+	ext.l	d0
+	asl.l	d1,d0
+	add.l	-24(a6),d0
+	move.l	d0,d2			; r2 = (a << k) + v[0]
+	move.w	d5,d1
+	move.w	d4,d0
+	lea	-12(a6),a0
+	bsr	F_2a78b
+	bra	.f
+.n:	addq.w	#1,d4
+	cmp.w	#$31,d4
+	blt	.s
+.f:	SORTIE_L
+
 ; TrainSim (0x6bfa) : temps - 1 et un point par image rendue, fin a 0 ; pause entre les vagues :
 ; affichage seul.
 F_6bfa:

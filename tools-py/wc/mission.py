@@ -180,8 +180,14 @@ def F_30627(m):
     m.sw(0xD92, 0)
     F_31c3e(m)
     n = 0
-    while m.w(0x6E80 + 0x2A * n) != 8:
-        n += 1
+    if getattr(m, "falcon", False):      # Falcon : parmi les 32 fiches de la mission (l'original
+        while n < 32 and m.w(0x6E80 + 0x2A * n) != 8:   # va au-dela, jusqu'a faire le tour du
+            n += 1                                      # segment ; 8CF4 ne sert pas au TrainSim)
+        if n == 32:
+            n = -1
+    else:
+        while m.w(0x6E80 + 0x2A * n) != 8:
+            n += 1
     m.sw(0x8CF4, n)
     m.sb(0xC9C, 0)
     m.sw(0x6641, 0)
@@ -193,10 +199,8 @@ def F_305c7(m, a, b):
     F_3f51e(m, a)
     r = m.affichage_l(0x3E96F, 0x2D22, 0, m.l(0x9D7E))   # (images, dans la memoire libre : rend
                                                           #  ce qu'il en reste)
-    m.sw(0x9D88, r & 0xFFFF)
-    m.sw(0x9D8A, r >> 16)
-    m.sw(0x5D57, m.w(0x5CE8))
-    m.sw(0x5D59, m.w(0x5CEA))
+    m.sl(0x9D88, r)
+    m.sl(0x5D57, m.l(0x5CE8))
     F_30627(m)
     m.affichage(0x3F068, 4 if a == 0 else m.w(0xC242))   # (cockpit de la classe : hors modele)
 
@@ -374,9 +378,7 @@ def F_3b4ee(m):
     """Lancement : 40 pas (0x6d7d) depuis la vue du cockpit, le texte de la mission grossissant
     (0xc800 / taille, de 400 a 100 par pas de 10 ; 0x3e516, 0x53bb : hors modele) ; AC = 1
     pendant le lancement."""
-    r = m.affichage_l(0x72DB, 9, 1)
-    m.sw(0x9D60, r & 0xFFFF)
-    m.sw(0x9D62, r >> 16)
+    m.sl(0x9D60, m.affichage_l(0x72DB, 9, 1))
     m.sw(0xAC, 1)
     F_2a1a4(m, 0, 0)
     si = 0x190

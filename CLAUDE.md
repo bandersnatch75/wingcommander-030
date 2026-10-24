@@ -75,10 +75,14 @@ francais.
   complet en continu, `PAS=n` pas par partie, compares a chaque pas : `PAS=500
   scripts/ia68_test.sh 1 21`, ~16 min ; operation 22 : tours de la boucle du vol `0x6ec3`
   (`src/boucle.i` : commandes, pas, rendu minimal) avec des entrees scriptees, `TOURS=n` :
-  `TOURS=300 scripts/ia68_test.sh 1 22`).
+  `TOURS=300 scripts/ia68_test.sh 1 22` ; operation 23 : etape du TrainSim depuis WC.EXE puis
+  `TOURS` tours, `src/mission.i`).
   **Boucle du vol sur le Falcon** : `VOL.PRG` (`src/voljeu.s`, interactif : 25 pas/s sur horloge50,
   clavier et souris par `src/entrees.i` a la maniere du module d'entrees `0xcfc`, rendu minimal
-  des objets projetes ; depuis un etat capture, `make VOL_ETAT=n -B build/data/vol_etat.bin`) ;
+  des objets projetes ; part de la tete d'une etape du TrainSim construite depuis WC.EXE
+  (`make_vol.py`, `make VOL_ETAT="capture n" -B build/data/vol_etat.bin` : un etat capture),
+  adversaire choisi par 1 a 4 dans les 2 premieres secondes, preparation de la mission et
+  lancement en 68030 : `src/mission.i`, donnees `make_mission.py` -> `mission.bin`) ;
   `VOLA.PRG` (`-DAUTOTEST=1` : commandes simulees, Echap au tour 400 : `scripts/shot.sh VOLA.PRG
   600`, message de fin vers VBL 1250).
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une

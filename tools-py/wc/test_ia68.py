@@ -18,6 +18,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import ia
 import etat68
+import etat_depart
+import frontieres
+import mission
 import test_vol
 
 RACINE = Path(__file__).resolve().parents[2]
@@ -28,6 +31,7 @@ TABLES = test_vol.TABLES
 
 
 class MemT(ia.Mem):
+    falcon = True                        # (8CF4 : recherche bornee, comme mission.i)
     """Memoire du modele : acces releves (carte), sons et affichages simules comme dans IAT.PRG.
     Pas releves : les lectures de _lire_objet et les ecritures qui ne changent rien (le modele,
     comme l'original, relit puis reecrit etat, minuteur, energie... de tous les objets jusqu'a
@@ -42,9 +46,16 @@ class MemT(ia.Mem):
         self.muet = 0
         self.num = num                   # numero du cas : parite des valeurs des affichages
 
-    def affichage(self, off):
+    def affichage(self, off, *args):
+        f = frontieres.FRONTIERES.get(off)
+        if f:                            # (frontieres faites par le Falcon : mission.i)
+            return f(self, *args) or 0
         self.journal.append(off)
         return (len(self.journal) - 1 + self.num) & 1
+
+    def affichage_l(self, off, *args):
+        f = frontieres.FRONTIERES.get(off)
+        return (f(self, *args) or 0) if f else self.affichage(off)
 
     def tour(self, entrees):
         """Entrees scriptees d'un tour de boucle (clavier, peek, etats, evenements)."""
@@ -152,8 +163,9 @@ OPS = {
     20: ("radio 0x2d2b8", lambda m, a: ia.F_2d2b8(m, a[0], a[1])),
     21: ("pas en continu 0x5515", None),     # (a[0] pas d'affilee, compares a chaque pas)
     22: ("boucle en continu 0x6ec3", None),  # (a[0] tours de boucle, entrees scriptees)
-}
-CONTINU, BOUCLE = 21, 22
+    23: ("etape du TrainSim 0x41adb", None),  # (etat construit depuis WC.EXE : etape, puis
+}                                            #  a[0] - 1 tours)
+CONTINU, BOUCLE, ETAPE = 21, 22, 23
 TOURS = int(__import__("os").environ.get("TOURS", "300"))
 TOUCHES_VOL = [0x48, 0x50, 0x4B, 0x4D, 0x34, 0x33, 0x52, 0x53, 0x4C, 0x47, 0x49, 0x4F, 0x51, 0x39,
                0x0F, 0x37, 0x0C, 0x0D, 0x4A, 0x4E, 0x0E, 0x11, 0x14, 0x22, 0x1C]
@@ -216,12 +228,21 @@ def mot(d, a):
 
 def charger_etats():
     """Etats des parties de combat, plus un sur quatre des parties de test_objet68.py (memoire
-    du Falcon : 64 Ko par etat)."""
+    du Falcon : 64 Ko par etat), puis ceux de la tete d'une etape du TrainSim construits depuis
+    WC.EXE (ETAPES : adversaire, graines)."""
     etats = []
     for k, f in enumerate(ETATS):
         if f.exists():
             etats += [bytes(d) for d in np.load(f)["dgroup"]][::4 if k else 1]
+    exe = (RACINE / "orig/gog/WC.EXE").read_bytes()
+    for adv, g in ETAPES:
+        r = random.Random(g)
+        graines = [bytes(r.getrandbits(8) for _ in range(n)) for _, n in etat_depart.GRAINES]
+        etats.append(etat_depart.etat_falcon(exe, adv, graines))
     return etats
+
+
+ETAPES = [(adv, g) for g in (1, 2) for adv in range(4)]
 
 
 # --- forcages (sur l'etat petit-boutiste, avec les fonctions du modele) -------------------------
@@ -300,6 +321,10 @@ def lister_cas(etats, rnd, ops):
     def hasard():
         return (f_hasard, tuple(rnd.getrandbits(16) for _ in range(4)))
     for s, d in enumerate(etats):
+        if s >= len(etats) - len(ETAPES):        # (tete d'une etape : l'etape seulement)
+            if ETAPE in ops:
+                liste.append((ETAPE, s, [], [TOURS + 1, rnd.getrandbits(16), 0, 0, 0, 0]))
+            continue
         types = [mot(d, ia.TYPE + 2 * i) for i in range(61)]
         vaisseaux = [i for i in range(10) if types[i] >= 12]
         ajouter(1, s, [])
@@ -668,7 +693,7 @@ def jouable(etats, c):
     def alarme(*_):
         raise TropLong()
     op, s, forcages, args = c
-    if op in (CONTINU, BOUCLE):          # (partie entiere : comparee pas a pas)
+    if op in (CONTINU, BOUCLE, ETAPE):   # (partie entiere : comparee pas a pas)
         return True
     signal.signal(signal.SIGALRM, alarme)
     signal.setitimer(signal.ITIMER_REAL, 2)
@@ -714,7 +739,8 @@ def cas(graine, ops):
         if s not in lot[0]:
             lot[0].append(s)
             taille += 0x10000
-        script = coder_script(script_entrees(random.Random(args[1]), args[0])) if op == BOUCLE else b""
+        script = coder_script(script_entrees(random.Random(args[1]), args[0])) if op in (BOUCLE, ETAPE) \
+            else b""
         lot[1].append(struct.pack(">HH6iH", op, lot[0].index(s), *[ia.s32(x) for x in args],
                                   len(corr) // 4) + corr + struct.pack(">I", len(script)) + script)
         taille += 34 + len(corr) + len(script)
@@ -773,7 +799,11 @@ ALIAS = {(etat68.CLASSES + etat68.TCLASSE * k + 0xC, 2) for k in range(etat68.NC
     (0xBE94 + 2 * i, 2) for i in range(10, 15)} | {
     # etat des objets 10-60 (dans les places en formation, CA6A) : lu avant le type, sans effet
     # sur le resultat (0x2d349 : objets de type < 11 ; 0x2e7c5 : type < 12)
-    (0xCA56 + 2 * i, 2) for i in range(10, 61)}
+    (0xCA56 + 2 * i, 2) for i in range(10, 61)} | {
+    # pointeur d'images 769 (mot long ecrit par 0x3f068, lu en deux mots par 0x2244c)
+    (0x769, 4)} | {
+    # pointeur +0x18 des classes (script : un mot ; images des capitaux : mot long, deux mots)
+    (etat68.CLASSES + etat68.TCLASSE * k + 0x18, 4) for k in range(etat68.NCLASSES)}
 
 
 NOMS_CHAMPS = None
@@ -823,7 +853,7 @@ def continu(m, image, sortie, r, npas, stats, exemples, ident, op=CONTINU):
     l'enregistrement du 68030 (etat : celui du pas precedent + ses changements). Une branche non
     modelisee arrete la partie (des deux cotes). Rend l'indice de l'enregistrement suivant."""
     st = stats.setdefault(op, [0, 0, 0, 0])
-    script = script_entrees(random.Random(ident[1][1]), npas) if op == BOUCLE else None
+    script = script_entrees(random.Random(ident[1][1]), npas) if op in (BOUCLE, ETAPE) else None
     st[0] += 1
     final = bytearray(image)
     faux = []
@@ -842,8 +872,10 @@ def continu(m, image, sortie, r, npas, stats, exemples, ident, op=CONTINU):
         m.journal, m.nsons = [], 0
         nm = None
         try:
-            if op == BOUCLE:
-                m.tour(script[k])
+            if op == ETAPE and k == 0:
+                mission.F_etape_trainsim(m)
+            elif op in (BOUCLE, ETAPE):
+                m.tour(script[k - (op == ETAPE)])
                 if ia.tour_de_boucle(m) != val and not faux:
                     faux.append(("valeur", k, val))
             else:
@@ -913,7 +945,7 @@ def comparer():
             # modele : etat force (les forcages sont rejoues depuis l'image, reconvertie en
             # petit-boutiste)
             m = MemT(etat68.inverser(bytes(origine)) if corr else etats[s], c)
-            if op in (CONTINU, BOUCLE):
+            if op in (CONTINU, BOUCLE, ETAPE):
                 r = continu(m, origine, sortie, r, args[0], stats, exemples, (s, args, corr[:4]), op)
                 releve_carte(m, tailles, manquants, conflits, op)
                 continue
@@ -952,7 +984,7 @@ def comparer():
                 if len(exemples) < 12:
                     exemples.append((OPS[op][0], s, args, corr[:4], faux))
     for op, (nb, f, nm, *fin) in sorted(stats.items()):
-        if op in (CONTINU, BOUCLE):
+        if op in (CONTINU, BOUCLE, ETAPE):
             print(f"  {op:2d} {OPS[op][0]:24s} {nb:6d} parties, {nm} pas compares, {f} ecart(s)"
                   + f" ({fin[0]} arretees par une branche non modelisee"
                   + "".join(f" ; {n} : {x}" for x, n in sorted(ARRETS.items())) + ")")

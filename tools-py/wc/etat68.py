@@ -68,6 +68,22 @@ GLOBALES = (
     (0xA816, 4, 2),                                # rectangle de la vue
     (0xB8F6, 64, 2), (0xC8C2, 64, 2),
     (0xC3AA, 2, 2), (0xD19A, 3, 2),                # crans du manche (et ceux du pas precedent)
+    # poussiere d'espace et decor (0x2a9a6, 0x2a893)
+    (0xB856, 3, 4), (0xBE1A, 3, 4), (0x914C, 2, 2), (0xC362, 1, 2), (0xC9F, 3, 4),
+    # preparation d'une mission (mission.i) : poignees d'images, cockpit, points de navigation
+    (0x2CDA, 34, 2), (0x2D22, 13, 2), (0x2DD0, 22, 2),   # listes d'images (champ, fichier, bloc)
+    (0x64CE, 0x40, 2), (0xBFE0, 10, 2), (0x1E6E, 2, 2), (0x8A54, 1, 2), (0x9D90, 1, 2),
+    (0x470C, 20, 2), (0x4734, 20, 2),             # points d'accroche des cockpits (8 octets)
+    (0x9D88, 1, 4), (0x9D60, 1, 4), (0x9F46, 1, 4), (0x75B, 1, 4), (0x9EF8, 1, 4),
+    (0xA864, 1, 4), (0x9D66, 4, 4), (0x9D7E, 1, 4), (0x5D57, 1, 4),
+    (0x3BE0, 6, 2), (0x3BEC, 1, 2), (0x8DE6, 2, 2), (0x9EB2, 1, 2), (0x9F3A, 4, 2), (0x9F4E, 4, 2),
+    (0xE464, 0x118, 2),                            # table des vues du cockpit (PCSHIP.V04, bloc 6)
+    (0x955C, 1, 2), (0x9156, 16 * 0x20, 2),        # fiche de la mission, points de navigation
+    (0x8D2B, 2, 2), (0x8D3A, 2, 2), (0x9D94, 1, 2), (0x9E16, 1, 2), (0x9E12, 1, 2), (0x9E42, 1, 2),
+    (0x9E2C, 1, 2), (0xC27E, 1, 2), (0x662C, 1, 2), (0x8CF4, 1, 2), (0x6641, 1, 2), (0x6647, 1, 2),
+    (0x2E10, 2, 2), (0x65A, 1, 2), (0x656, 1, 2), (0x658, 1, 2), (0x39A4, 1, 2), (0x31C2, 1, 2),
+    (0xBFF6, 1, 2), (0x8501, 1, 2), (0x1114, 1, 2), (0xC9D, 1, 2), (0xC2, 1, 2), (0x6643, 1, 2),
+    (0xCA46, 2, 2), (0x3004, 1, 2), (0xC178, 1, 2), (0x6626, 1, 2), (0x662E, 1, 2),
 ) + tuple((a, 1, 2) for a in (
     0xAC, 0xAE, 0xB8, 0xBA, 0xBC, 0xC4, 0x654, 0x65A, 0x7A6, 0xC9D, 0x3077, 0x3079, 0x307B,
     0x3BCE, 0x6601, 0x6603, 0x6605, 0x6607, 0x660B, 0x6624, 0x6626, 0x662C, 0x662E, 0x6630,
@@ -77,9 +93,9 @@ GLOBALES = (
     0x8D9E, 0x8CC2, 0x8CC4, 0x8DE6, 0x8DE8, 0x769, 0x76B, 0x6643))
 # (BD18, C3AE : objet -1 des types et des rayons ; 8D9E... : depart d'une arme du joueur au cockpit)
 CLASSES, NCLASSES, TCLASSE = 0x49DC, 0x3A, 0x6F             # (0x3B, 0x3C : speciales)
-CLASSE_MOTS = (2, 4, 6, 8, 0xA, 0x10, 0x12, 0x14, 0x16, 0x18, 0x20, 0x22, 0x24, 0x26, 0x5B, 0x5D,
+CLASSE_MOTS = (2, 4, 6, 8, 0xA, 0x10, 0x12, 0x14, 0x16, 0x18, 0x1A, 0x20, 0x22, 0x24, 0x26, 0x5B, 0x5D,
                0x5F, 0x61, 0x63, 0x65) + tuple(0x29 + 5 * k + d for k in range(10) for d in (0, 2))
-CLASSE_LONGS = (0xC, 0x1C, 0x67)
+CLASSE_LONGS = (0xC, 0x1C, 0x67, 0x6B)
 PILOTES, NPILOTES, TPILOTE = 0x6E80, 0x20, 0x2A
 PILOTE_MOTS = (0, 2, 6, 0x15, 0x17, 0x19, 0x1C, 0x20)
 PILOTE_LONGS = (9, 0xD, 0x11)                                      # decalage (vecteur)
@@ -127,7 +143,9 @@ def construire(d):
     for base, nb, taille, mots, longs in (
             (CLASSES, NCLASSES, TCLASSE, CLASSE_MOTS, CLASSE_LONGS),
             (PILOTES, NPILOTES, TPILOTE, PILOTE_MOTS, PILOTE_LONGS),
-            (VAGUES, NVAGUES, TVAGUE, VAGUE_MOTS, VAGUE_LONGS)):
+            (VAGUES, NVAGUES, TVAGUE, VAGUE_MOTS, VAGUE_LONGS),
+            (0xC13A, 4, 0xD, (), (1, 5, 9)),                   # places d'images (pointeurs)
+            (0xD256, 16, 0x19, (0, 2, 5, 9, 0xB), (0xD, 0x11, 0x15))):   # points de navigation
         for k in range(nb):
             for c in mots:
                 ajouter(base + taille * k + c, 1, 2)

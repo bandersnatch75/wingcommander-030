@@ -277,3 +277,37 @@ dans `CLAUDE.md` (Decisions d'architecture).
   tour 0, des octets pas encore reecrits.
 - Suite : etape C, le portage 68030 (etat initial depuis WC.EXE, preparation, lancement), et les
   valeurs du cockpit calculees au lieu d'etre relevees.
+
+## 2026-10-24 : l'etape du TrainSim construite et jouee par le Falcon (etape C)
+
+- **Poussiere d'espace** (`0x2a9a6`, a chaque image rendue) : elle tire au hasard (generateurs
+  `3BD0`, `7728`) et replace les objets de decor 0x22-0x30 ; laissee en frontiere, le hasard du
+  Falcon divergeait des le premier tour. Modelisee (`ia.F_2a9a6`, avec `0x2a78b` et le decor
+  initial `0x2a893`) : 0 ecart contre l'original (4 adversaires, ~3 600 appels en vol, 640 au
+  lancement), puis en 68030 (`boucle.i`).
+- **Frontieres a la maniere du Falcon** (`tools-py/wc/frontieres.py`, `src/mission.i`) : les
+  fonctions d'images, de cockpit et de fichiers font ce dont la logique a besoin. Pointeurs
+  lointains du PC (images chargees) -> poignees non nulles (fichier << 16 | bloc + 1) : la
+  logique ne fait que les tester a zero (`0x2cacc` : classe voisine si l'image manque) et les
+  recopier. Les images de la liste `2D22` sont chargees dans la limite de la memoire libre du PC
+  (`[9D7E]` = 36 555 octets dans le DOSBox de GOG) : seules les deux premieres (classes 57, 49)
+  tiennent ; reproduit tel quel (constante de la machine de reference, comme le mode video).
+  Geometrie de la vue (`3BE0`.., rectangle `A816`..) lue dans la table des vues du cockpit
+  (`PCSHIP.V04`, bloc 6, `0x87c1`), depart des armes (`8DE6`) depuis les tables `470C` / `64CE`,
+  modes des ecrans (`0x3efc2`).
+- **Etat initial** (`etat_depart.etat_falcon`) : le DGROUP de WC.EXE, l'adversaire, les graines,
+  et quatre constantes de la machine de reference (mode video, double clic, pas de manette,
+  memoire libre). Controle : l'etape et 400 tours joues par le modele depuis cet etat, avec ces
+  frontieres, contre l'original (restes d'historique a 0) : memes parties (4 adversaires, memes
+  longueurs), memes champs de logique ; seuls different les pointeurs, l'affichage et l'etat
+  propre au module d'entrees.
+- **Ecart assume** : `8CF4` (premiere fiche de pilote de type 8) : l'original la cherche au-dela
+  des 32 fiches de la mission, jusqu'a faire le tour du segment (des milliers de mots, dont
+  l'ordre des octets differe entre le PC et le 68030) ; sans usage dans le TrainSim. Le Falcon la
+  cherche parmi les 32 (-1 sinon).
+- **68030** (`src/mission.i`, donnees `make_mission.py` -> `build/data/mission.bin` : les blocs
+  de MODULE.000 des 4 missions, la table des vues, la taille des blocs d'images, deja dans l'ordre
+  du 68000) : operation 23 de IAT.PRG (etat construit depuis WC.EXE, 4 adversaires x 2 graines :
+  l'etape puis des tours de boucle, DGROUP entier compare au modele a chaque tour) : 0 ecart.
+- **VOL.PRG** part de cet etat (`make_vol.py`), adversaire choisi par 1 a 4 au lancement,
+  preparation, lancement de 40 pas montre (un par tour), puis la boucle.

@@ -1,11 +1,15 @@
 ; voljeu.s - boucle du vol de Wing Commander sur le Falcon (VOL.PRG) : la logique 68030 (vol.i,
 ; ia.i, combat.i, boucle.i, au bit pres comme l'original) tourne a 25 pas par seconde sur
 ; horloge50 (un tour de boucle 0x6ec3 tous les deux ticks de 50 Hz, 4 au plus rattrapes), avec
-; les commandes du joueur (clavier, souris : entrees.i, a la maniere du module 0xcfc), depuis un
-; etat de partie du TrainSim capture dans l'original (build/data/vol_etat.bin, make_vol.py).
+; les commandes du joueur (clavier, souris : entrees.i, a la maniere du module 0xcfc). Depart :
+; la tete d'une etape du TrainSim construite depuis le WC.EXE du joueur (build/data/vol_etat.bin,
+; make_vol.py ; donnees de la mission : mission.bin, make_mission.py) ; adversaire choisi par les
+; touches 1 a 4 dans les deux premieres secondes (1 Salthi, 2 Dralthi, 3 Krant, 4 Gratha) ; puis
+; preparation de la mission et lancement de 40 pas (mission.i), un pas par tour.
 ; Rendu minimal, separe de la logique : les objets projetes par le tour (ECRAN_X ACC4, AD44,
 ; echelle B8F6 ; repere de la camera CE9A) en carres colores, le curseur de la souris, le temps du
-; TrainSim (9D96) ; le cockpit, la poussiere et les flammes sont des frontieres sans effet.
+; TrainSim (9D96), le nom de la mission (barre) pendant le lancement ; le cockpit et les flammes
+; sont des frontieres sans effet.
 ; Ecran true color 320x200 (falcon.i par defaut).
 ;
 ; Commandes (celles de l'original, codes PC) : fleches / pave numerique = manche, Espace = tir,
@@ -45,6 +49,25 @@ main:
 	move.w	#CY,ent_y
 	move.w	#CX,ent_px
 	move.w	#CY,ent_py
+	ifnd	AUTOTEST
+	moveq	#100-1,d4		; adversaire : touches 1 a 4 (2 secondes)
+.ch:	bsr	vsync
+	lea	touches+2,a0
+	moveq	#4-1,d0
+.ct:	tst.b	(a0,d0.w)
+	bne.s	.cc
+	dbra	d0,.ct
+	dbra	d4,.ch
+	bra.s	.cf
+.cc:	lea	travail,a5
+	move.w	d0,$3079(a5)
+.cf:
+	endc
+	lea	F_etape_debut,a0	; preparation de la mission, debut du lancement
+	bsr	logique
+	cmp.l	#-1,d0
+	beq	.fin
+	move.w	#LANCEMENT_PAS,lancement
 	bsr	horloge50
 	move.l	d0,derniere
 
@@ -107,22 +130,43 @@ copier:	move.b	(a1)+,(a0)+		; chaine a1 -> a0 (sans le 0)
 	subq.l	#1,a0
 	rts
 
-; Un tour de la boucle du vol -> d0 = 0, AE (fin du vol), ou -1 (branche non modelisee : code
-; dans nm_code). Garde d1.
+; Un tour : pendant le lancement, un pas de lancement (puis la fin de l'etape), ensuite un tour de
+; la boucle du vol -> d0 = 0, AE (fin du vol), ou -1 (branche non modelisee : code dans
+; nm_code). Garde d1.
 un_tour:
 	move.l	d1,-(sp)
 	ifd	AUTOTEST
 	bsr	autotest
 	endc
+	addq.l	#1,tours
+	tst.w	lancement
+	beq.s	.b
+	lea	F_3b4ee_pas,a0
+	bsr	logique
+	cmp.l	#-1,d0
+	beq.s	.f
+	subq.w	#1,lancement
+	bne.s	.z
+	lea	F_etape_fin,a0
+	bsr	logique
+	cmp.l	#-1,d0
+	beq.s	.f
+.z:	moveq	#0,d0
+	bra.s	.f
+.b:	lea	tour_de_boucle,a0
+	bsr	logique
+.f:	move.l	(sp)+,d1
+	rts
+
+; a0 = routine de la logique -> d0 (0 si rien), -1 pour une branche non modelisee.
+logique:
 	move.l	sp,nm_sp
 	move.l	#.nm,nm_retour
 	lea	travail,a5
-	bsr	tour_de_boucle
-	addq.l	#1,tours
-	move.l	(sp)+,d1
+	jsr	(a0)
+	ext.l	d0
 	rts
 .nm:	moveq	#-1,d0
-	move.l	(sp)+,d1
 	rts
 
 	ifd	AUTOTEST
@@ -264,7 +308,19 @@ dessiner:
 	moveq	#2,d3
 	move.w	#$f800,d4
 	bsr	carre
-	move.w	ent_x,d0		; curseur de la souris
+	tst.w	lancement		; lancement : nom de la mission (barre de sa taille)
+	beq.s	.nl
+	move.w	lancement_taille,d2
+	lsr.w	#1,d2
+	move.w	#CX,d0
+	move.w	d2,d1
+	lsr.w	#1,d1
+	sub.w	d1,d0
+	moveq	#30,d1
+	moveq	#6,d3
+	move.w	#$ffff,d4
+	bsr	carre
+.nl:	move.w	ent_x,d0		; curseur de la souris
 	subq.w	#1,d0
 	move.w	ent_y,d1
 	subq.w	#1,d1
@@ -332,6 +388,7 @@ msg_tours:	dc.b	", tours : ",0
 	include	"ia.i"
 	include	"combat.i"
 	include	"boucle.i"
+	include	"mission.i"
 	include	"entrees.i"
 
 	section	data
@@ -339,12 +396,16 @@ msg_memoire:	dc.b	"Memoire insuffisante",13,10,0
 	even
 donnees:
 	incbin	"vol_etat.bin"
+	even
+donnees_mission:
+	incbin	"mission.bin"
 
 	section	bss
 ecran_avant:	ds.l	1		; affiche
 ecran_arriere:	ds.l	1		; en cours de dessin
 derniere:	ds.l	1		; horloge50 du dernier tour (pas de 2 ticks)
-tours:		ds.l	1		; tours de boucle joues
+tours:		ds.l	1		; tours joues (lancement compris)
+lancement:	ds.w	1		; pas de lancement restants
 msg:		ds.b	80
 	even
 travail:	ds.b	$10000		; segment des donnees de l'original (ordre 68000), a5
