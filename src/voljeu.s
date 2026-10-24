@@ -51,14 +51,23 @@ main:
 	bsr	activer_souris
 	move.l	a6,ecran_avant		; deux ecrans true color
 	ifd	AFFICHAGE
-	move.l	adr_palette,a0		; bord de l'ecran au noir (blanc, celui du bureau : vrai
-	move.l	(a0),bord_ancien	; Falcon, 2026-10-24 ; Hatari ne montre pas le bord) : registre
-	clr.l	(a0)			; de couleur 0 du Videl, et celui de la palette du ST ($ff8240,
-	tst.w	machine_tt		; le registre 0 seul ne suffisait pas)
+	move.l	adr_palette,a0		; bord de l'ecran au noir (bord_noir)
+	move.l	(a0),bord_ancien
+	tst.w	machine_tt
 	bne.s	.bt
-	move.w	$ffff8240.w,bord_st
-	clr.w	$ffff8240.w
-.bt:
+	pea	bord_rgb		; Falcon : couleur 0 de la palette du TOS lue (VgetRGB),
+	move.w	#1,-(sp)		; puis mise au noir (VsetRGB) : le TOS 4.04 recopie sa
+	clr.w	-(sp)			; palette dans le Videl (apres Setscreen : show_screen a
+	move.w	#94,-(sp)		; chaque image), sa couleur 0 blanche redonnait un bord blanc
+	trap	#14			; (vrai Falcon, 2026-10-24 ; BORDT : le bord suit $ff9800)
+	lea	10(sp),sp
+	pea	bord_noir_rgb
+	move.w	#1,-(sp)
+	clr.w	-(sp)
+	move.w	#93,-(sp)
+	trap	#14
+	lea	10(sp),sp
+.bt:	bsr	bord_noir
 	endc
 	ifd	DIAG
 	bsr	diag_debut
@@ -219,11 +228,16 @@ main:
 	move.l	#msg_memoire,exit_msg
 .sortie:
 	ifd	AFFICHAGE
-	move.l	adr_palette,a0		; (couleurs 0 du bureau rendues)
+	move.l	adr_palette,a0		; (couleur 0 du bureau rendue)
 	move.l	bord_ancien,(a0)
 	tst.w	machine_tt
 	bne.s	.st
-	move.w	bord_st,$ffff8240.w
+	pea	bord_rgb		; (et dans la palette du TOS : VsetRGB)
+	move.w	#1,-(sp)
+	clr.w	-(sp)
+	move.w	#93,-(sp)
+	trap	#14
+	lea	10(sp),sp
 .st:
 	endc
 	ifd	DIAG
@@ -511,18 +525,19 @@ diag_etat:
 
 	ifd	AFFICHAGE
 ; Bord de l'ecran au noir : en true color, le Videl le prend dans son registre de couleur 0
-; (Hatari --borders on : $ff9800 rouge -> bord rouge ; $ff8240 sans effet). Le TOS 4.04 d'un vrai
-; Falcon le remet au blanc du bureau apres notre ecriture du debut (palette en attente du
-; changement de mode, appliquee a une VBL) : redit apres chaque VBL. Garde les registres.
+; ($ff9800 : BORDT.PRG sur vrai Falcon, 2026-10-24 ; Hatari --borders on). Ecrit aussi apres
+; chaque VBL (la palette du TOS, mise au noir au debut, est celle qu'il y recopie). Garde les
+; registres.
 bord_noir:
 	move.l	a0,-(sp)
 	move.l	adr_palette,a0
 	clr.l	(a0)
-	tst.w	machine_tt		; (et le registre 0 de la palette du ST : bord encore blanc
-	bne.s	.f			; sur vrai Falcon avec $ff9800 seul ; BORDT.PRG pour trancher)
-	clr.w	$ffff8240.w
-.f:	move.l	(sp)+,a0
+	move.l	(sp)+,a0
 	rts
+
+	section	data
+bord_noir_rgb:	dc.l	0		; (VsetRGB : $00RRGGBB)
+	section	text
 	endc
 
 ; Crochets hors modele : sons (poignee 0), affichages (sans effet, rendent 0).
@@ -768,7 +783,7 @@ msg:		ds.b	1024
 	even
 	ifd	AFFICHAGE
 bord_ancien:	ds.l	1		; registre de couleur 0 du bureau
-bord_st:	ds.w	1		; registre 0 de la palette du ST ($ff8240) du bureau
+bord_rgb:	ds.l	1		; couleur 0 de la palette du TOS (VgetRGB) du bureau
 	endc
 travail:	ds.b	$10000		; segment des donnees de l'original (ordre 68000), a5
 	ifd	AFFICHAGE
