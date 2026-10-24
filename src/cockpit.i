@@ -42,47 +42,59 @@ coul_fond:
 ; 0 ; retenus : X <> $7D00, type <> 0, et type <= 4 (non signe) ou echelle > 4 (signee).
 aff_8818:
 	ENTREE
-	lea	V_PRIS(a5),a0
-	moveq	#64-1,d0
-.z:	clr.w	(a0)+
-	dbra	d0,.z
-	lea	V_LISTE(a5),a2
-.b:	moveq	#0,d4
-.f1:	cmp.w	#128,d4
-	bhs.s	.fin
-	tst.w	V_PRIS(a5,d4.w)
-	beq.s	.t1
-	addq.w	#2,d4
-	bra.s	.f1
-.t1:	move.w	d4,d5			; cx
-	move.w	V_PROF(a5,d4.w),d6	; dx
-	addq.w	#2,d4
-.f2:	cmp.w	#128,d4
-	bhs.s	.ch
-	tst.w	V_PRIS(a5,d4.w)
-	bne.s	.n2
+	lea	-64*4(sp),sp		; (cles triees : profondeur << 16 | 255 - bx, decroissantes)
+	move.l	sp,a3
+	moveq	#0,d7			; nombre de cles
+	moveq	#0,d4			; bx
+.c:	moveq	#0,d0
 	move.w	V_PROF(a5,d4.w),d0
-	cmp.w	d6,d0
-	bls.s	.n2
-	move.w	d4,d5
-	move.w	d0,d6
-.n2:	addq.w	#2,d4
-	bra.s	.f2
-.ch:	tst.w	d6
-	beq.s	.fin
+	beq.s	.z
+	move.w	#-1,V_PRIS(a5,d4.w)	; (pris : toute profondeur non nulle, comme l'original)
+	swap	d0
+	move.w	#255,d1
+	sub.w	d4,d1
+	move.w	d1,d0
+	move.w	d7,d2
+	lea	(a3,d7.w*4),a0
+.i:	subq.w	#1,d2			; insertion (cles toutes differentes)
+	bmi.s	.p
+	cmp.l	-4(a0),d0
+	bls.s	.p
+	move.l	-4(a0),(a0)
+	subq.l	#4,a0
+	bra.s	.i
+.p:	move.l	d0,(a0)
+	addq.w	#1,d7
+	bra.s	.s
+.z:	clr.w	V_PRIS(a5,d4.w)
+.s:	addq.w	#2,d4
+	cmp.w	#128,d4
+	blo.s	.c
+	lea	V_LISTE(a5),a2		; objets a dessiner, du plus profond au moins profond
+	move.l	a3,a0
+.o:	subq.w	#1,d7
+	bmi.s	.fin
+	move.l	(a0)+,d0
+	move.w	#255,d5
+	sub.w	d0,d5			; bx
 	cmp.w	#$7D00,V_X(a5,d5.w)
-	beq.s	.pris
+	beq.s	.o
 	move.w	V_TYPE(a5,d5.w),d0
-	beq.s	.pris
+	beq.s	.o
 	cmp.w	#4,d0
 	bls.s	.ret
 	cmp.w	#4,V_ECH(a5,d5.w)
-	ble.s	.pris
+	ble.s	.o
 .ret:	move.w	d5,(a2)+
-.pris:	move.w	#-1,V_PRIS(a5,d5.w)
-	bra.s	.b
+	bra.s	.o
 .fin:	move.w	#-1,(a2)
+	lea	64*4(sp),sp
 	SORTIE
+
+; (0x8818 de l'original : tant qu'il en reste, la plus grande profondeur parmi les 64 objets non
+; pris, a egalite le plus petit indice ; fin a profondeur nulle : 4 096 lectures au pire. Ici un
+; seul passage et un tri par insertion des profondeurs non nulles : meme liste, memes marques
+; V_PRIS ; vrai 030 : 2,15 ms par tour, 5,7 fois Hatari, 2026-10-24.)
 
 ; parametres de l'objet bx = d4 (vue, angle, echelle, drapeaux, image)
 param_objet:
