@@ -18,6 +18,8 @@ SEUIL	equ	TAMPON-$20000
 	endc
 
 main:
+	cmp.w	#60,type_cpu		; (multiplication et division 64 bits sauf sur 68060 : vol.i)
+	slo	vol_rapide
 	move.l	a6,-(sp)
 	clr.w	-(sp)			; Fcreate("IAT.BIN")
 	pea	nom

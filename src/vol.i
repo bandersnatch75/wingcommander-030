@@ -5,7 +5,9 @@
 ; Etat du vol : bloc de 64 Ko pointe par a5, aux memes adresses que le segment des donnees de
 ; l'original (DGROUP), mais en ordre 68000 (mots et mots longs grand-boutistes). Tables lues dans
 ; le WC.EXE du joueur : cosinus (3C92), arc cosinus (3D48), arbre des hypotenuses (3F54, 4008,
-; 4060, 40BC, 416E). Pas d'instruction absente du 68060 (mulu.l / divu.l 64 bits).
+; 4060, 40BC, 416E). Pas d'instruction absente du 68060 (mulu.l / divu.l 64 bits), sauf dans les
+; chemins rapides de vol_fmul / vol_fdiv, pris seulement si vol_rapide (mis par le programme sur
+; 68030 / 68040 ; meme resultat au bit pres : 200 000 cas, bords compris, 2026-10-24).
 ;
 ; Conventions : arguments et resultat dans d0 / d1 (vecteurs : a0, a1 ; sortie a2) ; d2-d6
 ; detruits sauf mention ; a5 = etat.
@@ -23,6 +25,8 @@ E_HASARD	equ	$3BD0		; mot long : etat du registre a decalage (haut, bas)
 
 ; d0 = a, d1 = b (24.8) -> d0 = (|a| x |b|) >> 8 (32 bits gardes), signe remis (0x8a7a).
 vol_fmul:
+	tst.b	vol_rapide
+	bne	vol_fmul_r
 	move.l	d0,d4
 	eor.l	d1,d4			; bit 31 : signes differents
 	tst.l	d0
@@ -64,6 +68,9 @@ vol_fmul:
 ; d0 = a, d1 = b -> d0 = (|a| x 256) / |b|, signe remis (0x89ec : division longue de l'original,
 ; zeros de tete sautes, 32 tours puis 8, le reste garde 32 bits).
 vol_fdiv:
+	tst.b	vol_rapide
+	bne	vol_fdiv_r
+vol_fdiv_l:
 	move.l	d0,d4
 	eor.l	d1,d4
 	tst.l	d0
@@ -101,6 +108,54 @@ vol_fdiv:
 	bpl.s	.f
 	neg.l	d0
 .f:	rts
+
+; vol_fmul par mulu.l 64 bits (68030 / 68040) : produit d5:d0, bits 8 a 39.
+vol_fmul_r:
+	move.l	d0,d4
+	eor.l	d1,d4
+	tst.l	d0
+	bpl.s	.a
+	neg.l	d0
+.a:	tst.l	d1
+	bpl.s	.b
+	neg.l	d1
+.b:	mulu.l	d1,d5:d0
+	lsr.l	#8,d0
+	ror.l	#8,d5
+	and.l	#$ff000000,d5
+	or.l	d5,d0
+	tst.l	d4
+	bpl.s	.s
+	neg.l	d0
+.s:	rts
+
+; vol_fdiv par divu.l 64 bits (68030 / 68040) : (|a| << 8) / |b| ; b nul ou quotient de plus de 32
+; bits : la division de l'original (vol_fdiv_l), avec les arguments d'origine.
+vol_fdiv_r:
+	tst.l	d1
+	beq	vol_fdiv_l
+	movem.l	d0-d1,-(sp)
+	move.l	d0,d4
+	eor.l	d1,d4
+	tst.l	d0
+	bpl.s	.a
+	neg.l	d0
+.a:	tst.l	d1
+	bpl.s	.b
+	neg.l	d1
+.b:	move.l	d0,d3			; dividende 64 bits d3:d0 = |a| << 8
+	rol.l	#8,d3
+	and.l	#$ff,d3
+	lsl.l	#8,d0
+	divu.l	d1,d3:d0
+	bvs.s	.v
+	addq.l	#8,sp
+	tst.l	d4
+	bpl.s	.f
+	neg.l	d0
+.f:	rts
+.v:	movem.l	(sp)+,d0-d1
+	bra	vol_fdiv_l
 
 ; d0 = A, d1 = B (non signes) -> d0.w = facteur (8.8) tel que hyp(A, B) ~ A x f >> 8 (0x8d72) :
 ; rapport B / A en 8.8 (division 16 bits), puis le plus proche des cles de l'arbre.
@@ -1094,6 +1149,8 @@ vol_tenue:
 .f:	rts
 
 	section	bss
+vol_rapide:	ds.b	1		; 1 : mulu.l / divu.l 64 bits (68030, 68040 ; pas le 68060)
+	even
 vo_i:		ds.w	1
 vo_pos:		ds.l	1
 vo_vit:		ds.l	1

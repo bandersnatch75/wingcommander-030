@@ -141,10 +141,16 @@ tx_car:
 .rec:	moveq	#0,d3
 .lig:	subq.w	#1,d6
 	bmi.s	.x
-	move.w	d5,d0			; lignes y a y + h - 1 marquees (afficher.i)
+	movem.l	d2-d3,-(sp)		; zone du caractere marquee : lignes y a y + h - 1, colonnes
+	move.w	d5,d0			; x a x + largeur - 1 (afficher.i, recopie de la vue)
 	move.w	d5,d1
 	add.w	d6,d1
-	bsr	marquer_lignes
+	move.w	2(a1),d2
+	move.w	d2,d3
+	add.w	d4,d3
+	subq.w	#1,d3
+	bsr	marquer_zone
+	movem.l	(sp)+,d2-d3
 	move.l	a6,-(sp)
 	move.l	s_table,a6
 	move.w	2(a1),d7		; x

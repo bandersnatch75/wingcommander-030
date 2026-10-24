@@ -201,6 +201,31 @@ aff_convertir:
 	movem.l	(sp)+,d2-d7/a2-a4
 	rts
 
+	ifd	VERIF_TC
+; (verification) ecran true color a0 recalcule depuis l'ecran en index : pixels differents
+; ajoutes a verif_tc (une ombre a jour n'est pas exigee : seule l'image compte)
+aff_verifier:
+	movem.l	d0-d3/a0-a3,-(sp)
+	tst.w	aff_dac_change		; (palette changee, pas encore convertie : rien)
+	bne.s	.f
+	move.l	aff_ecran,a1
+	lea	aff_pal565,a2
+	move.l	#64000-1,d2
+	moveq	#0,d1
+.p:	move.b	(a1)+,d1
+	move.w	(a2,d1.w*2),d3
+	cmp.w	(a0)+,d3
+	beq.s	.n
+	addq.l	#1,verif_tc
+.n:	subq.l	#1,d2
+	bpl.s	.p
+.f:	movem.l	(sp)+,d0-d3/a0-a3
+	rts
+	section	bss
+verif_tc:	ds.l	1
+	section	text
+	endc
+
 ; aff_dac (256 x 3 octets de 6 bits) -> aff_pal565
 aff_palette565:
 	lea	aff_dac,a0

@@ -451,3 +451,23 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
 - **CT60 (68060), 2026-10-24** : ~16 ms de tour + ~12 ms de conversion (~28 ms), en 8 bits comme en
   true color. Choix : **true color par defaut** (`-DECRAN8` : 8 bits). Objectif : le 68060 comme
   reference haute (25 tours/s tenus), le 68030 a rendre acceptable.
+
+## Optimisation du vol, lot 1 (2026-10-24, sous Hatari)
+Profileur de Hatari (`scripts/profil_vol.sh`, `-DIMAGE_SUR=1`), exactitude gardee : `aff68.py`
+(ecran en index, avec `SAUT=n`), `-DVERIF_TC` (image true color = ecran en index, 0 pixel faux ;
+une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
+- Recopie de la vue directe en true color (`su_recopier`, `aff_tc`) : chaque groupe de 4 pixels
+  compare a l'ecran en index, ecrit (index et RGB565) s'il a change ; ces lignes ne passent plus
+  par la conversion : conversion 7,3 -> 3,0 ms.
+- Etendues ecrites par ligne de la vue (`vz_x0` / `vz_x1`, `marquer_zone`) au lieu de lignes
+  entieres : la recopie ne relit que ce qui a ete ecrit (2,6 -> 1,5 ms de travail par tour), mais
+  le marquage coute ~0,5 ms de plus ; une seule zone par image (`tm_image`, etendues de l'en-tete).
+- `surface` gardee tant que le descripteur ne change pas (12 octets compares).
+- `vol_fmul` / `vol_fdiv` par `mulu.l` / `divu.l` 64 bits sur 68030 / 68040 (`vol_rapide`, pas
+  sur 68060) ; division de l'original gardee pour b = 0 et les quotients de plus de 32 bits ; 0
+  ecart sur 200 000 cas (Unicorn, modele 68030) et `vol68_test.sh`. Sous Hatari : fdiv 0,59 ->
+  0,37 ms ; fmul egal (Hatari compte peu les `mulu.w` ; le vrai 030 non).
+- Hatari : tour dessine 38,8 -> ~33,5 ms ; tour sans image ~10 ms. Hatari est deja en mode exact
+  (`--cpu-exact`, `--data-cache` : memes chiffres) ; sur le vrai Falcon la logique coute ~3 fois
+  plus que sous Hatari (bus 16 bits de la ST-RAM, defauts du cache d'instructions) : seul le vrai
+  Falcon dira le gain de ce lot.

@@ -7,6 +7,8 @@
 	include	"falcon.i"
 
 main:
+	cmp.w	#60,type_cpu		; (multiplication et division 64 bits sauf sur 68060 : vol.i)
+	slo	vol_rapide
 	lea	etat,a5
 	lea	cas,a4
 	lea	sortie,a3

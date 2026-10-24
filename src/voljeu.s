@@ -51,6 +51,8 @@ CX		equ	160		; centre de la vue a l'ecran
 CY		equ	90
 
 main:
+	cmp.w	#60,type_cpu		; (multiplication et division 64 bits du 68030 / 68040 : vol.i)
+	slo	vol_rapide
 	ifd	DIAG
 	move.l	sp,diag_pile		; (pieges : retour de main)
 	endc
@@ -103,6 +105,10 @@ main:
 	move.l	#vue_idx,aff_vue
 	move.l	#tas_loin,aff_tas
 	move.l	#carte_pc,aff_carte
+	ifd	ECRAN16
+	move.l	ecran_avant,aff_tc	; (recopie de la vue directement en true color : pilotes.i)
+	move.l	#aff_pal565,aff_tc_pal
+	endc
 	else
 	move.l	#c_affichage,crochet_affichage
 	endc
@@ -194,6 +200,10 @@ main:
 	ifd	AFFICHAGE
 	move.l	ecran_avant,a0		; (un seul ecran, comme le VGA)
 	bsr	aff_convertir
+	ifd	VERIF_TC
+	move.l	ecran_avant,a0		; (verification : image = ecran en index)
+	bsr	aff_verifier
+	endc
 	move.l	ecran_avant,a0		; adresse redonnee au Videl a chaque image : le TOS 4.04 d'un
 	bsr	show_screen		; vrai Falcon ne garde pas celle de VsetScreen (ecran blanc,
 	bsr	vsync			; 2026-10-24 ; Hatari la garde)
@@ -240,6 +250,15 @@ main:
 	bsr	copier
 	move.l	tours,d0
 	bsr	utoa
+	ifd	VERIF_TC
+	lea	msg_vt(pc),a1
+	bsr	copier
+	move.l	verif_tc,d0
+	cmp.l	#$ffff,d0
+	bls.s	.vt
+	move.l	#$ffff,d0
+.vt:	bsr	utoa
+	endc
 	move.b	#13,(a0)+
 	move.b	#10,(a0)+
 	clr.b	(a0)
@@ -817,6 +836,9 @@ carre:
 msg_nm:		dc.b	"Branche non modelisee ",0
 msg_ae:		dc.b	"Fin du vol : AE = ",0
 msg_tours:	dc.b	", tours : ",0
+	ifd	VERIF_TC
+msg_vt:		dc.b	", pixels faux : ",0
+	endc
 	even
 
 	include	"vol.i"

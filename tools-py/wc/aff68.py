@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 from unicorn import Uc, UcError, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_HOOK_MEM_WRITE
-from unicorn.m68k_const import (UC_CPU_M68K_M68040, UC_M68K_REG_A5, UC_M68K_REG_A7,
+from unicorn.m68k_const import (UC_CPU_M68K_M68030, UC_M68K_REG_A5, UC_M68K_REG_A7,
                                 UC_M68K_REG_D0, UC_M68K_REG_PC)
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -31,7 +31,7 @@ DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "echelle.i", "pilotes.i",
            "texte.i", "cockpit.i", "instruments.i", "depart.i"]
 SYMS = ["aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
-        "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter"]
+        "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0x500000)
 PILE, RETOUR = 0xFFFF0, 0xF00
@@ -146,7 +146,7 @@ class Aff68:
         code = assembler()
         assert 0x1000 + len(code) < DGROUP
         self.mu = mu = Uc(UC_ARCH_M68K, UC_MODE_BIG_ENDIAN)
-        mu.ctl_set_cpu_model(UC_CPU_M68K_M68040)
+        mu.ctl_set_cpu_model(UC_CPU_M68K_M68030)
         mu.mem_map(0, 0x1000000)
         mu.mem_write(0x1000, code)
         self.adr = dict(zip(SYMS, struct.unpack(f">{len(SYMS)}L", code[4:4 + 4 * len(SYMS)])))
@@ -156,6 +156,8 @@ class Aff68:
                        ("aff_tas", TAS), ("aff_carte", CARTE)):
             mu.mem_write(self.adr[nom], struct.pack(">L", v))
         mu.mem_write(DGROUP, dgroup68)
+        rapide = __import__("os").environ.get("RAPIDE", "1") == "1"   # chemins 64 bits (68030)
+        mu.mem_write(self.adr["vol_rapide"], bytes([1 if rapide else 0]))
         mu.mem_write(RETOUR, b"\x4e\x71")
         self.pas = 0
         garde = __import__("os").environ.get("GARDE")       # GARDE=debut-fin (DGROUP) : ecritures

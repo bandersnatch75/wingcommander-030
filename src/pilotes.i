@@ -118,7 +118,27 @@ surface:
 	moveq	#0,d0
 	move.w	p_desc,d0
 	lea	(a5,d0.l),a1
-	moveq	#0,d1
+	tst.w	p_dclip			; meme descripteur, contenu inchange : resultat precedent
+	bne.s	.c			; (s_* gardes ; sf_desc remis a 0 par init_affichage)
+	cmp.w	sf_desc,d0
+	bne.s	.c
+	move.l	(a1),d1
+	cmp.l	sf_copie,d1
+	bne.s	.c
+	move.l	4(a1),d1
+	cmp.l	sf_copie+4,d1
+	bne.s	.c
+	move.l	8(a1),d1
+	cmp.l	sf_copie+8,d1
+	beq.s	.r
+.c:	move.w	d0,sf_desc
+	move.l	(a1),sf_copie
+	move.l	4(a1),sf_copie+4
+	move.l	8(a1),sf_copie+8
+	tst.w	p_dclip
+	beq.s	.k
+	clr.w	sf_desc			; (decoupe imposee : pas gardee)
+.k:	moveq	#0,d1
 	move.w	2(a1),d1
 	lea	(a5,d1.l),a0
 	move.l	a0,s_table
@@ -135,10 +155,10 @@ surface:
 	lea	p_clip,a1
 .d:	move.l	(a1)+,s_clip
 	move.l	(a1),s_clip+4
-	rts
+.r:	rts
 
-; d1.w = x, d2.w = y -> a0 = adresse du pixel (surface) ; ligne marquee (ecran ou vue :
-; marquer_lignes). Modifie d0.
+; d1.w = x, d2.w = y -> a0 = adresse du pixel (surface) ; ligne marquee (ecran ; vue : de x a la
+; fin de la ligne, marquer_zone). Modifie d0.
 pixel_adr:
 	move.l	s_base,a0
 	cmp.l	aff_ecran,a0
@@ -146,12 +166,17 @@ pixel_adr:
 	lea	aff_lignes,a0
 	st	(a0,d2.w)
 	st	ECR_ECRIT(a0,d2.w)
-	bra.s	.n
+	bra.s	pixel_adr_brut
 .v:	cmp.l	aff_vue,a0
-	bne.s	.n
-	lea	vue_lignes,a0
-	st	(a0,d2.w)
-.n:	move.l	s_table,a0
+	bne.s	pixel_adr_brut
+	lea	vz_x0,a0
+	cmp.w	(a0,d2.w*2),d1
+	bge.s	.x
+	move.w	d1,(a0,d2.w*2)
+.x:	move.w	#$7000,512(a0,d2.w*2)
+; meme chose, sans marque
+pixel_adr_brut:
+	move.l	s_table,a0
 	moveq	#0,d0
 	move.w	(a0,d2.w*2),d0
 	add.w	d1,d0			; (decalage 16 bits dans le segment, comme l'original)
@@ -196,9 +221,11 @@ su_dessiner:
 	move.w	(sp)+,ech_etat
 	tst.w	ech_nboite
 	beq.s	.d
-	move.w	ech_brute+2,d0
-	move.w	ech_brute+6,d1
-	bsr	marquer_lignes
+	movem.w	ech_brute,d2-d3/d6-d7	; (x0, y0, x1, y1)
+	move.w	d3,d0
+	move.w	d7,d1
+	move.w	d6,d3
+	bsr	marquer_zone
 .d:	move.l	p_img,d0
 	move.w	p_idx,d1
 	bsr	image_adr
@@ -209,10 +236,20 @@ su_dessiner:
 .f:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
-; lignes d0.w a d1.w (comprises) de la surface marquees : ecran (aff_lignes : a convertir,
-; ECR_ECRIT : ecrites autrement que par la recopie de la vue) ou vue (vue_lignes : a recopier).
+; lignes d0.w a d1.w (comprises) de la surface marquees, sur toute leur largeur (marquer_zone).
 ; Garde les registres.
 marquer_lignes:
+	movem.l	d2-d3,-(sp)
+	moveq	#0,d2
+	move.w	#$7000,d3
+	bsr.s	marquer_zone
+	movem.l	(sp)+,d2-d3
+	rts
+
+; lignes d0.w a d1.w, colonnes d2.w a d3.w (comprises) de la surface marquees : ecran (aff_lignes :
+; lignes a convertir, ECR_ECRIT : ecrites autrement que par la recopie de la vue) ou vue (etendue
+; de chaque ligne, vz_x0 / vz_x1 : a recopier). Garde les registres.
+marquer_zone:
 	movem.l	d0-d1/a1,-(sp)
 	tst.w	d0
 	bpl.s	.a
@@ -238,11 +275,33 @@ marquer_lignes:
 	move.w	#255,d1
 .c:	sub.w	d0,d1
 	bmi.s	.f
-	lea	vue_lignes,a1
+	lea	vz_x0,a1
 	add.w	d0,a1
-.m:	st	(a1)+
+	add.w	d0,a1
+.m:	cmp.w	(a1),d2
+	bge.s	.m1
+	move.w	d2,(a1)
+.m1:	cmp.w	512(a1),d3
+	ble.s	.m2
+	move.w	d3,512(a1)
+.m2:	addq.l	#2,a1
 	dbra	d1,.m
 .f:	movem.l	(sp)+,d0-d1/a1
+	rts
+
+; etendues de la vue toutes vides (vz_x0 = $7FFF, vz_x1 = -$8000). Garde les registres.
+vz_effacer:
+	movem.l	d0-d1/a0,-(sp)
+	lea	vz_x0,a0
+	move.l	#$7FFF7FFF,d1
+	moveq	#256/2-1,d0
+.e:	move.l	d1,(a0)+
+	dbra	d0,.e
+	move.l	#$80008000,d1
+	moveq	#256/2-1,d0
+.e2:	move.l	d1,(a0)+
+	dbra	d0,.e2
+	movem.l	(sp)+,d0-d1/a0
 	rts
 
 ; Boite englobante du dessin (0x708) non decoupee -> ech_brute, ech_nboite = 1 (0 : hors de la
@@ -524,12 +583,31 @@ su_recopier:
 	sub.w	d5,d6
 	tst.b	rc_tout
 	bne.s	.o
-	lea	vue_lignes,a0
-	tst.b	(a0,d6.w)
-	bne.s	.o
 	lea	aff_lignes+ECR_ECRIT,a0
 	tst.b	(a0,d2.w)
-	beq	.s			; (ligne deja a l'ecran)
+	bne.s	.o			; (ligne de l'ecran ecrite par autre chose : tout le segment)
+	lea	vz_x0,a0		; etendue ecrite de la ligne de la vue, en x de l'ecran
+	move.w	(a0,d6.w*2),d7
+	move.w	512(a0,d6.w*2),d0
+	cmp.w	d7,d0
+	blt	.s			; (rien d'ecrit : deja a l'ecran)
+	add.w	d4,d7
+	add.w	d4,d0
+	cmp.w	d1,d7			; debut : max(x, x0)
+	ble.s	.i1
+	sub.w	d7,d3
+	add.w	d1,d3
+	move.w	d7,d1
+.i1:	move.w	d1,d7			; fin : min(x + n - 1, x1)
+	add.w	d3,d7
+	subq.w	#1,d7
+	cmp.w	d7,d0
+	bge.s	.i2
+	move.w	d0,d3
+	sub.w	d1,d3
+	addq.w	#1,d3
+.i2:	tst.w	d3
+	ble	.s
 .o:	moveq	#0,d0
 	move.w	(a3,d6.w*2),d0
 	move.w	d1,d7
@@ -542,6 +620,8 @@ su_recopier:
 	lea	(a4,d0.l),a5		; destination (a5 rendu a la sortie)
 	cmp.l	aff_ecran,a4
 	bne.s	.e
+	tst.l	aff_tc
+	bne	.dir
 	move.l	a3,-(sp)
 	lea	aff_lignes,a3
 	st	(a3,d2.w)
@@ -556,10 +636,54 @@ su_recopier:
 .c:	move.b	(a0)+,(a5)+
 .c2:	dbra	d3,.c
 	bra	.s
-.f:	lea	vue_lignes,a0		; marques effacees
-	moveq	#256/4-1,d0
-.z:	clr.l	(a0)+
-	dbra	d0,.z
+; vers l'ecran avec un ecran true color (aff_tc) : chaque groupe de 4 pixels compare a l'ecran
+; en index, ecrit (index et true color, palette aff_tc_pal) seulement s'il a change ; ligne non
+; marquee pour la conversion (deja faite : un octet lu de moins par pixel inchange)
+.dir:	movem.l	a3/a6,-(sp)
+	move.l	a5,d0
+	sub.l	a4,d0
+	add.l	d0,d0
+	move.l	aff_tc,a3
+	add.l	d0,a3			; pixels true color
+	move.l	aff_tc_pal,a6
+	move.w	d3,d0
+	lsr.w	#2,d0
+	bra.s	.dl2
+.dl:	cmpm.l	(a0)+,(a5)+
+	bne.s	.dd
+	addq.l	#8,a3
+.dl2:	dbra	d0,.dl
+	bra.s	.dr
+.dd:	move.l	-4(a0),d6
+	move.l	d6,-4(a5)
+	moveq	#0,d7
+	rol.l	#8,d6
+	move.b	d6,d7
+	move.w	(a6,d7.w*2),(a3)+
+	rol.l	#8,d6
+	move.b	d6,d7
+	move.w	(a6,d7.w*2),(a3)+
+	rol.l	#8,d6
+	move.b	d6,d7
+	move.w	(a6,d7.w*2),(a3)+
+	rol.l	#8,d6
+	move.b	d6,d7
+	move.w	(a6,d7.w*2),(a3)+
+	dbra	d0,.dl
+.dr:	and.w	#3,d3
+	moveq	#0,d7
+	bra.s	.db2
+.db:	move.b	(a0)+,d6
+	cmp.b	(a5)+,d6
+	beq.s	.db3
+	move.b	d6,-1(a5)
+	move.b	d6,d7
+	move.w	(a6,d7.w*2),(a3)
+.db3:	addq.l	#2,a3
+.db2:	dbra	d3,.db
+	movem.l	(sp)+,a3/a6
+	bra	.s
+.f:	bsr	vz_effacer		; marques effacees
 	lea	aff_lignes+ECR_ECRIT,a0
 	moveq	#200/4-1,d0
 .z2:	clr.l	(a0)+
@@ -587,12 +711,19 @@ remplir_rect:
 	cmp.w	d1,d3
 	blt.s	.f
 	movem.l	d4-d5,-(sp)
+	movem.l	d0-d3,-(sp)		; zone : lignes d1 a d3, colonnes d0 a d0 + d2
+	exg	d0,d1			; (d0 = y0, d1 = x0)
+	exg	d1,d3			; (d1 = y1, d3 = x0)
+	add.w	d3,d2			; (d2 = x1)
+	exg	d2,d3			; (d2 = x0, d3 = x1)
+	bsr	marquer_zone
+	movem.l	(sp)+,d0-d3
 	move.b	p_coul+1,d5
 	move.w	d1,d4
 .l:	movem.w	d0/d2,-(sp)
 	move.w	d0,d1
 	move.w	d4,d2
-	bsr	pixel_adr
+	bsr	pixel_adr_brut
 	movem.w	(sp)+,d0/d2
 	move.w	d2,d1
 .p:	move.b	d5,(a0)+
@@ -613,6 +744,16 @@ tm_image:
 	move.w	p_idx,d1
 	bsr	image_adr
 	beq	.f
+	movem.w	(a0),d4-d7		; zone de l'image marquee une fois (etendues : droite,
+	move.w	p_y,d0			; gauche, haut, bas autour de (p_x, p_y))
+	move.w	d0,d1
+	sub.w	d6,d0
+	add.w	d7,d1
+	move.w	p_x,d2
+	move.w	d2,d3
+	sub.w	d5,d2
+	add.w	d4,d3
+	bsr	marquer_zone
 	lea	8(a0),a2		; segments
 	movem.w	s_clip,d4-d7		; x0, y0, x1, y1
 	move.l	s_table,a3
@@ -645,17 +786,7 @@ tm_image:
 	move.w	d6,d1
 .dr:	sub.w	d0,d1
 	bmi	.s
-	cmp.l	aff_ecran,a4
-	bne.s	.v
-	lea	aff_lignes,a0
-	st	(a0,d2.w)
-	st	ECR_ECRIT(a0,d2.w)
-	bra.s	.e
-.v:	cmp.l	aff_vue,a4
-	bne.s	.e
-	lea	vue_lignes,a0
-	st	(a0,d2.w)
-.e:	moveq	#0,d3
+	moveq	#0,d3
 	move.w	(a3,d2.w*2),d3
 	add.w	d0,d3
 	lea	(a4,d3.l),a0
@@ -717,7 +848,13 @@ tm_point:
 	blt.s	.f
 	cmp.w	4(a1),d1
 	bgt.s	.f
-	bsr	pixel_adr
+	move.w	d2,d0			; (zone d'un pixel)
+	move.w	d1,d3
+	exg	d1,d2
+	move.w	d0,d1
+	bsr	marquer_zone
+	exg	d1,d2			; (d1 = x, d2 = y)
+	bsr	pixel_adr_brut
 	move.b	p_coul+1,(a0)
 .f:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
@@ -1155,10 +1292,15 @@ sv_xs:		ds.w	1
 sv_ys:		ds.w	1
 aff_lignes:	ds.b	200		; lignes de l'ecran ecrites depuis la derniere conversion
 		ds.b	200		; (ECR_ECRIT) ... autrement que par la recopie de la vue
-vue_lignes:	ds.b	256		; lignes de la vue ecrites depuis la derniere recopie
+vz_x0:		ds.w	256		; etendue ecrite de chaque ligne de la vue depuis la derniere
+vz_x1:		ds.w	256		;  recopie (x0 > x1 : rien ; vz_x1 = vz_x0 + 512)
 rc_rect:	ds.w	1		; entree de la derniere recopie (su_recopier)
+sf_desc:	ds.w	1		; surface : dernier descripteur (0 : aucun) et ses 12 octets
+sf_copie:	ds.l	3
 rc_tout:	ds.b	1
 	even
+aff_tc:		ds.l	1		; ecran true color (0 : aucun ; recopie de la vue directe)
+aff_tc_pal:	ds.l	1		; sa palette (256 mots RGB565, afficher.i)
 aff_ecran:	ds.l	1		; tampons en index
 aff_vue:	ds.l	1
 aff_tas:	ds.l	1		; tas lointain (segments $8000-$8FFF)
