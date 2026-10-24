@@ -217,7 +217,9 @@ m_fdiv:	tst.b	vol_rapide		; (68030 / 68040 : divu.l 64 bits, comme vol_fdiv_r, s
 	bsr	vol_fdiv_l
 	move.l	(sp)+,d4
 	rts
-m_long:	movem.l	d4-d6,-(sp)		; a0 -> d0 (longueur, non signee)
+m_long:	tst.b	fac_pret		; a0 -> d0 (longueur, non signee) ; (table des facteurs :
+	bne	vol_longueur		;  vol_longueur n'y detruit que d0-d3)
+	movem.l	d4-d6,-(sp)
 	bsr	vol_longueur
 	movem.l	(sp)+,d4-d6
 	rts
@@ -242,10 +244,32 @@ m_scal:	tst.b	vol_rapide		; a0, a1 -> d0
 	add.l	d4,d0
 	move.l	(sp)+,d4
 	rts
-m_norm:	movem.l	d4-d7/a0,-(sp)		; a0 normalise sur place ; d0 = 0 si nul
+m_norm:	tst.b	fac_pret		; a0 normalise sur place ; d0 = 0 si nul
+	beq.s	.l
+	tst.b	vol_rapide
+	bne.s	.r
+.l:	movem.l	d4-d7/a0,-(sp)
 	bsr	vol_normaliser
 	movem.l	(sp)+,d4-d7/a0
 	rts
+.r:	bsr	vol_longueur		; (68030 / 68040, table des facteurs : comme vol_normaliser,
+	tst.l	d0			;  sans registre a garder ; d0-d3 detruits)
+	beq.s	.f
+	move.l	d0,-(sp)		; (longueur)
+	move.l	(a0),d0
+	move.l	(sp),d1
+	bsr	m_fdiv
+	move.l	d0,(a0)
+	move.l	4(a0),d0
+	move.l	(sp),d1
+	bsr	m_fdiv
+	move.l	d0,4(a0)
+	move.l	8(a0),d0
+	move.l	(sp)+,d1
+	bsr	m_fdiv
+	move.l	d0,8(a0)
+	moveq	#1,d0
+.f:	rts
 m_vect:	movem.l	d4-d7,-(sp)		; a0 x a1 -> a2
 	bsr	vol_vectoriel
 	movem.l	(sp)+,d4-d7

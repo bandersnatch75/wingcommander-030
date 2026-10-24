@@ -482,3 +482,11 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
   - `vol_facteur` : table des 65 536 quotients (`vol_facteurs_prets`, au lancement, par le code de
     l'arbre de l'original : meme resultat par construction ; 128 Ko) : 0,83 -> 0,51 ms.
 - Profil du travail par tour dessine : 22,8 ms (debut du lot 1) -> ~20,4 ms.
+
+## Optimisation du vol, lot 3 (2026-10-24) et limite de la mesure sous Hatari
+- `m_long` saute dans `vol_longueur` sans registre a garder (table des facteurs : d0-d3 seuls) ;
+  `m_norm` fait la normalisation par `vol_longueur` et trois `m_fdiv` sans registre a garder.
+- Mesure : le profil varie de ~5 % d'un assemblage a l'autre sans changement du code mesure (le
+  cache d'instructions de 256 octets du 68030, emule par Hatari : la place du code dans la memoire
+  change ce qui y tient) ; des gains de cet ordre ne se voient plus sous Hatari. La suite (logique
+  ~8 ms sous Hatari, ~3 fois plus sur le vrai 030 ; textes) demande une mesure sur le vrai Falcon.
