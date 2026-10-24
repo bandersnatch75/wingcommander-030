@@ -39,6 +39,7 @@ main:
 	move.l	#sortie,pos_sortie
 	move.l	#c_son,crochet_son
 	move.l	#c_affichage,crochet_affichage
+	move.l	#c_entree,crochet_entree
 .cas:	tst.l	nombre
 	beq	.tout
 	subq.l	#1,nombre
@@ -49,6 +50,14 @@ main:
 	movem.l	(a4)+,d0-d5
 	movem.l	d0-d5,args
 	move.w	(a4)+,d6		; correctifs
+	move.w	d6,d0
+	ext.l	d0
+	lsl.l	#2,d0
+	move.l	(a4,d0.l),d1		; (puis le script des entrees : longueur, octets)
+	lea	4(a4,d0.l),a0
+	move.l	a0,script
+	add.l	d1,a0
+	move.l	a0,script_fin
 	move.l	etats,a0		; copie de l'etat -> origine
 	moveq	#0,d1
 	move.w	snap,d1
@@ -68,7 +77,7 @@ main:
 	move.b	(a4)+,(a1,d1.l)
 	addq.l	#1,a4
 .cs:	dbra	d6,.cor
-	move.l	a4,pcas
+	move.l	script_fin,pcas
 	lea	origine,a0		; origine -> travail
 	lea	travail,a1
 	move.w	#$10000/16-1,d1
@@ -119,6 +128,7 @@ main:
 	dc.w	op_tir-.ops, op_degats-.ops, op_destruction-.ops, op_vague-.ops, op_pilote-.ops
 	dc.w	op_situation-.ops, op_menace-.ops, op_missile-.ops, op_explosion-.ops
 	dc.w	op_debris-.ops, op_pas-.ops, op_fiche-.ops, op_radio-.ops, op_continu-.ops
+	dc.w	op_boucle-.ops
 
 	ifd	ARRET_HATARI
 nf_id:	dc.w	$7300
@@ -203,6 +213,42 @@ c_affichage:				; (rend la parite de l'appel + numero du cas)
 	and.w	d1,d0
 	rts
 
+; Module d'entrees (op 22) : lu dans le script du cas ; d8d et curseur : journalises.
+c_entree:
+	move.l	script,a1
+	cmp.w	#ENT_CLAVIER,d0
+	bne	.p
+	move.l	(a1)+,(a0)		; Ctrl, Alt, Maj
+	moveq	#0,d0
+	bra	.f
+.p:	cmp.w	#ENT_PEEK,d0
+	beq	.ev
+	cmp.w	#ENT_POLL,d0
+	bne	.e
+.ev:	move.l	(a1)+,(a0)+
+	move.l	(a1)+,(a0)+
+	move.l	(a1)+,(a0)+
+	move.l	(a1)+,(a0)+
+	move.w	-16(a1),d0		; classe
+	bra	.f
+.e:	cmp.w	#ENT_ETAT,d0
+	bne	.j
+	move.w	(a1)+,d0
+	bra	.f
+.j:	move.l	#$ead0,d1		; (d8d, curseur)
+	cmp.w	#ENT_D8D,d0
+	beq	.j1
+	move.l	#$ca76,d1
+.j1:	moveq	#0,d0
+	move.w	naff,d0
+	lea	journal,a0
+	move.l	d1,(a0,d0.l*4)
+	addq.w	#1,naff
+	moveq	#0,d0
+	rts
+.f:	move.l	a1,script
+	rts
+
 ; Operations : d0-d3 = arguments 0 a 3, a0 -> arguments 3 a 5 (vecteur) ; valeur rendue : d0.
 op_rien:
 	rts
@@ -250,6 +296,15 @@ op_fiche:
 	bra	F_2cacc
 op_radio:
 	bra	F_2d2b8
+op_boucle:				; d0 = nombre de tours de boucle, chacun enregistre
+	move.l	d0,pas_n
+.p:	subq.l	#1,pas_n
+	bmi.s	.f
+	bsr	tour_de_boucle
+	move.l	d0,valeur
+	bsr	enregistrer
+	bra.s	.p
+.f:	rts
 op_continu:				; d0 = nombre de pas complets, chacun enregistre
 	move.l	d0,pas_n
 .p:	subq.l	#1,pas_n
@@ -264,6 +319,7 @@ rendu:	move.l	d0,valeur
 	include	"vol.i"
 	include	"ia.i"
 	include	"combat.i"
+	include	"boucle.i"
 
 	section	data
 nom:	dc.b	"IAT.BIN",0
@@ -278,6 +334,8 @@ args:		ds.l	6
 nombre:		ds.l	1
 num_cas:	ds.l	1
 pas_n:		ds.l	1
+script:		ds.l	1		; entrees scriptees du cas (op 22)
+script_fin:	ds.l	1
 etats:		ds.l	1
 pcas:		ds.l	1
 pos_sortie:	ds.l	1

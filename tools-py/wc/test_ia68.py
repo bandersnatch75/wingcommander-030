@@ -9,6 +9,7 @@
 # Chaque cas part d'un etat, eventuellement force (manoeuvre, cible, etat, degats... : ecrits
 # avec le modele puis convertis : correctifs en ordre 68000). Verifie aussi que la carte de l'etat
 # (etat68.py) couvre chaque mot et mot long lu ou ecrit par le modele.
+import os
 import random
 import struct
 import sys
@@ -44,6 +45,21 @@ class MemT(ia.Mem):
     def affichage(self, off):
         self.journal.append(off)
         return (len(self.journal) - 1 + self.num) & 1
+
+    def tour(self, entrees):
+        """Entrees scriptees d'un tour de boucle (clavier, peek, etats, evenements)."""
+        clavier, peek, etats, evs = entrees
+        self.file = [("clavier", clavier, None), ("peek", peek[0], peek)] + [
+            ("etat", e, None) for e in etats] + [("poll", e[0], e) for e in evs]
+
+    def entree(self, genre):
+        if genre in ("d8d", "curseur"):      # (journalises, comme dans IAT.PRG)
+            self.journal.append(0xEAD0 if genre == "d8d" else 0xCA76)
+            return 0, None
+        if not self.file or self.file[0][0] != genre:
+            raise ia.NonModelise("entree %s (script)" % genre)
+        _, v, ev = self.file.pop(0)
+        return v, ev
 
     def son(self):
         self.nsons += 1
@@ -135,8 +151,62 @@ OPS = {
     19: ("fiche 0x2cacc", lambda m, a: ia.F_2cacc(m, a[0], a[1], a[2])),
     20: ("radio 0x2d2b8", lambda m, a: ia.F_2d2b8(m, a[0], a[1])),
     21: ("pas en continu 0x5515", None),     # (a[0] pas d'affilee, compares a chaque pas)
+    22: ("boucle en continu 0x6ec3", None),  # (a[0] tours de boucle, entrees scriptees)
 }
-CONTINU = 21
+CONTINU, BOUCLE = 21, 22
+TOURS = int(__import__("os").environ.get("TOURS", "300"))
+TOUCHES_VOL = [0x48, 0x50, 0x4B, 0x4D, 0x34, 0x33, 0x52, 0x53, 0x4C, 0x47, 0x49, 0x4F, 0x51, 0x39,
+               0x0F, 0x37, 0x0C, 0x0D, 0x4A, 0x4E, 0x0E, 0x11, 0x14, 0x22, 0x1C]
+
+
+def script_entrees(rnd, tours):
+    """Entrees de tours de boucle, comme les rendrait le module d'entrees de l'original : par
+    tour, Ctrl / Alt / Maj, etat courant (peek), 5 etats, evenements (souris, boutons, touches,
+    manette) termines par la classe 0. Rend [(clavier, peek, etats, [evenements])]."""
+    x, y, boutons, t = 160, 80, 0, 1000
+    tenue = None                         # touche tenue
+    res = []
+    for _ in range(tours):
+        t += rnd.randint(2, 4)
+        evs = []
+        if rnd.random() < 0.5:                         # souris
+            dx, dy = rnd.randint(-40, 40), rnd.randint(-30, 30)
+            x, y = max(0, min(319, x + dx)), max(0, min(199, y + dy))
+            evs.append((13, dx, dy, t & 0xFFFF, t >> 16, boutons, x, y))
+        if rnd.random() < 0.15:                        # boutons (1 gauche, 2 droit)
+            b = rnd.choice([1, 2, 2, 3])
+            boutons = rnd.choice([0, 1, 4, 5])
+            evs.append((2, b, 0, t & 0xFFFF, t >> 16, boutons, x, y))
+        elif rnd.random() < 0.1:
+            boutons = 0
+        if rnd.random() < 0.3:                         # touches : appui, repetition, relachement
+            if tenue is not None and rnd.random() < 0.4:
+                evs.append((3, tenue | 0x80, 0, t & 0xFFFF, t >> 16, boutons, x, y))
+                tenue = None
+            else:
+                tenue = rnd.choice(TOUCHES_VOL)
+                evs.append((3, tenue, 0, t & 0xFFFF, t >> 16, boutons, x, y))
+        if rnd.random() < 0.03:                        # manette
+            evs.append((6, 0, 0, t & 0xFFFF, t >> 16, 0, x, y))
+        rnd.shuffle(evs)
+        evs.append((0, 0, 0, t & 0xFFFF, t >> 16, boutons, x, y))
+        clavier = (0, 0, 1 if rnd.random() < 0.15 else 0)
+        peek = (0, 0, 0, t & 0xFFFF, t >> 16, boutons, x, y)
+        etats = (6 if rnd.random() < 0.05 else 0, 13 if evs[0][0] == 13 or rnd.random() < 0.2 else 0,
+                 3 if tenue is not None else 0, 0, 2 if boutons else 0)
+        res.append((clavier, peek, etats, evs))
+    return res
+
+
+def coder_script(sc):
+    out = bytearray()
+    for clavier, peek, etats, evs in sc:
+        out += bytes(clavier) + b"\0"
+        out += struct.pack(">8h", *[ia.m16(v) for v in peek])
+        out += struct.pack(">5h", *etats)
+        for e in evs:
+            out += struct.pack(">8h", *[ia.m16(v) for v in e])
+    return bytes(out)
 PAS_CONTINU = int(__import__("os").environ.get("PAS", "300"))
 
 
@@ -240,6 +310,8 @@ def lister_cas(etats, rnd, ops):
         ajouter(18, s, [])
         ajouter(CONTINU, s, [PAS_CONTINU])
         ajouter(CONTINU, s, [PAS_CONTINU], [hasard()])
+        if BOUCLE in ops:
+            liste.append((BOUCLE, s, [hasard()], [TOURS, rnd.getrandbits(16), 0, 0, 0, 0]))
         for i in range(61):
             t = types[i]
             if t >= 8:
@@ -596,7 +668,7 @@ def jouable(etats, c):
     def alarme(*_):
         raise TropLong()
     op, s, forcages, args = c
-    if op == CONTINU:                    # (partie entiere : comparee pas a pas)
+    if op in (CONTINU, BOUCLE):          # (partie entiere : comparee pas a pas)
         return True
     signal.signal(signal.SIGALRM, alarme)
     signal.setitimer(signal.ITIMER_REAL, 2)
@@ -642,9 +714,10 @@ def cas(graine, ops):
         if s not in lot[0]:
             lot[0].append(s)
             taille += 0x10000
+        script = coder_script(script_entrees(random.Random(args[1]), args[0])) if op == BOUCLE else b""
         lot[1].append(struct.pack(">HH6iH", op, lot[0].index(s), *[ia.s32(x) for x in args],
-                                  len(corr) // 4) + corr)
-        taille += 30 + len(corr)
+                                  len(corr) // 4) + corr + struct.pack(">I", len(script)) + script)
+        taille += 34 + len(corr) + len(script)
     LOTS.mkdir(parents=True, exist_ok=True)
     for f in LOTS.glob("*"):
         f.unlink()
@@ -745,11 +818,12 @@ def sauter(sortie, r, n):
     return r
 
 
-def continu(m, image, sortie, r, npas, stats, exemples, ident):
+def continu(m, image, sortie, r, npas, stats, exemples, ident, op=CONTINU):
     """Pas en continu : le modele joue npas pas complets a la suite ; chaque pas est compare a
     l'enregistrement du 68030 (etat : celui du pas precedent + ses changements). Une branche non
     modelisee arrete la partie (des deux cotes). Rend l'indice de l'enregistrement suivant."""
-    st = stats.setdefault(CONTINU, [0, 0, 0, 0])
+    st = stats.setdefault(op, [0, 0, 0, 0])
+    script = script_entrees(random.Random(ident[1][1]), npas) if op == BOUCLE else None
     st[0] += 1
     final = bytearray(image)
     faux = []
@@ -768,7 +842,12 @@ def continu(m, image, sortie, r, npas, stats, exemples, ident):
         m.journal, m.nsons = [], 0
         nm = None
         try:
-            ia.F_5515(m)
+            if op == BOUCLE:
+                m.tour(script[k])
+                if ia.tour_de_boucle(m) != val and not faux:
+                    faux.append(("valeur", k, val))
+            else:
+                ia.F_5515(m)
         except ia.NonModelise as e:
             nm = str(e)
         except Exception as e:
@@ -799,7 +878,7 @@ def continu(m, image, sortie, r, npas, stats, exemples, ident):
     if faux:
         st[1] += 1
         if len(exemples) < 12:
-            exemples.append((OPS[CONTINU][0],) + ident + (faux[:3],))
+            exemples.append((OPS[op][0],) + ident + (faux[:3],))
     return r
 
 
@@ -826,6 +905,7 @@ def comparer():
             k += 30
             corr = [struct.unpack_from(">HB", data, k + 4 * j) for j in range(npat)]
             k += 4 * npat
+            k += 4 + struct.unpack_from(">I", data, k)[0]       # (script des entrees)
             s = ets[sl]
             origine = bytearray(data[2 + 0x10000 * sl:2 + 0x10000 * (sl + 1)])
             for a, v in corr:
@@ -833,8 +913,8 @@ def comparer():
             # modele : etat force (les forcages sont rejoues depuis l'image, reconvertie en
             # petit-boutiste)
             m = MemT(etat68.inverser(bytes(origine)) if corr else etats[s], c)
-            if op == CONTINU:
-                r = continu(m, origine, sortie, r, args[0], stats, exemples, (s, args, corr[:4]))
+            if op in (CONTINU, BOUCLE):
+                r = continu(m, origine, sortie, r, args[0], stats, exemples, (s, args, corr[:4]), op)
                 releve_carte(m, tailles, manquants, conflits, op)
                 continue
             code, val, affs, nson, diffs = sortie[r]
@@ -872,7 +952,7 @@ def comparer():
                 if len(exemples) < 12:
                     exemples.append((OPS[op][0], s, args, corr[:4], faux))
     for op, (nb, f, nm, *fin) in sorted(stats.items()):
-        if op == CONTINU:
+        if op in (CONTINU, BOUCLE):
             print(f"  {op:2d} {OPS[op][0]:24s} {nb:6d} parties, {nm} pas compares, {f} ecart(s)"
                   + f" ({fin[0]} arretees par une branche non modelisee"
                   + "".join(f" ; {n} : {x}" for x, n in sorted(ARRETS.items())) + ")")
@@ -883,7 +963,7 @@ def comparer():
         print("  ex.", x)
     if manquants:
         print(f"  carte : {len(manquants)} champs absents ou de taille differente :")
-        for (a, t), op in sorted(manquants.items())[:40]:
+        for (a, t), op in sorted(manquants.items())[:None if os.environ.get("TOUT") else 40]:
             print(f"    {nom_adresse(a)} taille {t} (carte : {tailles.get(a)}) op {op}")
     if conflits:
         print(f"  carte : {len(conflits)} octets lus dans un mot de la carte :")

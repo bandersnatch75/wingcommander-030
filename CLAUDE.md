@@ -67,7 +67,14 @@ francais.
   sur les etats de `capture_combat.py` et des variantes forcees ; DGROUP entier compare au
   modele, par lots ; Hatari arrete par NatFeats ; `ETATS=1` : recapturer ; operation 21 : pas
   complet en continu, `PAS=n` pas par partie, compares a chaque pas : `PAS=500
-  scripts/ia68_test.sh 1 21`, ~16 min).
+  scripts/ia68_test.sh 1 21`, ~16 min ; operation 22 : tours de la boucle du vol `0x6ec3`
+  (`src/boucle.i` : commandes, pas, rendu minimal) avec des entrees scriptees, `TOURS=n` :
+  `TOURS=300 scripts/ia68_test.sh 1 22`).
+  **Boucle du vol sur le Falcon** : `VOL.PRG` (`src/voljeu.s`, interactif : 25 pas/s sur horloge50,
+  clavier et souris par `src/entrees.i` a la maniere du module d'entrees `0xcfc`, rendu minimal
+  des objets projetes ; depuis un etat capture, `make VOL_ETAT=n -B build/data/vol_etat.bin`) ;
+  `VOLA.PRG` (`-DAUTOTEST=1` : commandes simulees, Echap au tour 400 : `scripts/shot.sh VOLA.PRG
+  600`, message de fin vers VBL 1250).
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.
 - Prototype du moteur (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`

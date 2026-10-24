@@ -5,7 +5,10 @@
 ; - les paquets joystick 1 ($ff + etat : bit 0 haut, 1 bas, 2 gauche, 3 droite, 7 feu) -> joy1
 ; - les appuis/relachements de touches (code < $f6, bit 7 = relache) -> table `touches`
 ;   (un octet par code de touche, $ff = enfoncee)
-; Les autres paquets (souris, horloge, etat) sont ignores. Le TOS ne recoit plus le clavier
+; - les paquets souris relative ($f8-$fb + dx, dy) -> souris_dx / souris_dy (cumules, a remettre
+;   a zero par le jeu), souris_boutons (bit 0 gauche, bit 1 droit) ; activer_souris : souris
+;   relative (sans elle, la commande joystick $14 la coupe)
+; Les autres paquets (horloge, etat) sont ignores. Le TOS ne recoit plus le clavier
 ; pendant que la routine est installee : tester les touches avec `touches`.
 ;
 ; installer_ikbd / retirer_ikbd : a appeler en superviseur.
@@ -102,6 +105,15 @@ retirer_ikbd:
 	addq.l	#8,sp
 .fin:	rts
 
+; Souris relative en plus des evenements du joystick 1 (a appeler apres installer_ikbd)
+activer_souris:
+	pea	ikbd_cmd_souris		; Ikbdws : $08
+	clr.w	-(sp)
+	move.w	#25,-(sp)
+	trap	#14
+	addq.l	#8,sp
+	rts
+
 ; d0.b = commandes du jeu (a chaque tick) : celles du moment et celles relevees par la VBL depuis la derniere
 ; lecture, remises a zero
 commandes_lire:
@@ -182,9 +194,29 @@ ikbd_octet:
 .paquet:
 	subq.b	#1,ikbd_restant
 	cmp.b	#$ff,ikbd_type
-	bne.s	.fin
+	bne.s	.s
 	move.b	d0,joy1
 .fin:	rts
+.s:	move.b	ikbd_type,d1		; souris relative : $f8-$fb (bit 0 droit, bit 1 gauche)
+	and.b	#$fc,d1
+	cmp.b	#$f8,d1
+	bne.s	.fin
+	ext.w	d0
+	tst.b	ikbd_restant
+	beq.s	.dy
+	add.w	d0,souris_dx		; (premier octet)
+	move.b	ikbd_type,d1
+	moveq	#0,d0
+	lsr.b	#1,d1			; droit
+	bcc.s	.b1
+	moveq	#2,d0
+.b1:	lsr.b	#1,d1			; gauche
+	bcc.s	.b2
+	addq.b	#1,d0
+.b2:	move.b	d0,souris_boutons
+	rts
+.dy:	add.w	d0,souris_dy
+	rts
 .touche:
 	moveq	#0,d1
 	move.b	d0,d1
@@ -285,6 +317,9 @@ pad:		ds.b	1		; joypad du port A, au format de joy1 (lire_pad)
 pad_boutons:	ds.b	1
 	even
 pad_touches:	ds.w	1
+souris_dx:	ds.w	1		; deplacements cumules de la souris (remis a zero par le jeu)
+souris_dy:	ds.w	1
+souris_boutons:	ds.b	1		; bit 0 gauche, bit 1 droit
 ikbd_restant:	ds.b	1
 ikbd_type:	ds.b	1
 	even

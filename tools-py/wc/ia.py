@@ -25,6 +25,20 @@ class Mem:
         self.t = tables                  # vol.Tables (WC.EXE)
         self.sons = None                 # poignees rendues par le pilote du son (iterateur)
         self.affichages = None           # ecritures des fonctions d'affichage (iterateur)
+        self.entrees = None              # rendus du module d'entrees (iterateur)
+        self.clavier = (0, 0, 0)         # Ctrl, Alt, Maj (table des touches de l'int 9)
+
+    def entree(self, genre):
+        """Module d'entrees de l'original (0xcfc : file d'evenements, etats des commandes, curseur ;
+        hors modele) : enregistrement suivant, du genre attendu ; ses ecritures en memoire (son
+        etat) sont rejouees ; rend (valeur, evenement). Genres : clavier, peek (0xcfc:0x7d0),
+        poll (0xd8e:0xa), etat (0xcfc:0x795), d8d (0xd8d:0), curseur (0xb87:6)."""
+        e = next(self.entrees, None) if self.entrees is not None else None
+        if e is None or e[0] != genre:
+            raise NonModelise("entree %s" % genre)
+        for a, v in e[1]:
+            self.d[a] = v
+        return e[2], e[3]
 
     def affichage(self, off):
         """Fonction d'affichage du cockpit (texte, voyants, voix : hors modele) : ses ecritures
@@ -1260,8 +1274,6 @@ def F_2f67e(m, i):                       # tir de la premiere arme de categorie 
     k = 0
     while k < m.b(_arme(i, 0)):
         if m.w(_classe(m.w(_arme(i, k) + 1)) + 2) == 11:
-            if i == 0:
-                raise NonModelise("leurre du joueur (0x2f67e)")
             return F_2f228(m, i, k)
         k += 1
     return -1
@@ -1978,9 +1990,10 @@ def F_2c972(m, b, cat):                  # une arme prete de la categorie cat ?
 
 def F_2c9c0(m, i, k):
     """Retire l'arme k de la liste de i ; joueur : si plus aucune arme de cette categorie n'est
-    prete, nouvelle selection au cockpit (0x24f77 canons, 0x24fad missiles : hors modele)."""
+    prete, nouvelle selection (0x24f77 canons : hors modele ; 0x24fad missiles, leurres)."""
     b = _arme(i, 0)
-    cat = m.w(_classe(m.w(b + 1 + 5 * k)) + 2)
+    typ = m.w(b + 1 + 5 * k)
+    cat = m.w(_classe(typ) + 2)
     n = m.b(b)
     if n - 1 > k:
         for d in range(k, n - 1):
@@ -1995,9 +2008,73 @@ def F_2c9c0(m, i, k):
                 m.affichage(0x24F77)
             else:
                 m.sw(0x6632, -1)
-                m.affichage(0x24FAD)
+                F_24fad(m, typ)
         if F_22029(m, 0) == 1:
             m.affichage(0x221A9)
+
+
+def F_24fad(m, t):
+    """Arme choisie du joueur (6632) : sans choix, la premiere de type t (t = -1 : aucun), sinon
+    la premiere qui n'est pas un canon ; avec un choix, la suivante (en boucle) qui n'est ni un
+    canon ni du meme type (octet +5 : 1 l'ancienne, 0 la nouvelle) ; affichage (0x221a9) si
+    l'ecran est en mode 1."""
+    n = m.b(_arme(0, 0))
+    j = _octet(m.b(0x6632) + 1)
+    if j >= n:
+        j = 0
+    if m.w(0x6632) == -1:
+        if t != -1:
+            j = 0
+            while j < n:
+                if m.w(_arme(0, j) + 1) == t:
+                    m.sb(_arme(0, j) + 5, 0)
+                    m.sw(0x6632, j)
+                    break
+                j += 1
+        if m.w(0x6632) == -1:
+            j = 0
+            while j < n:
+                if m.w(_classe(m.w(_arme(0, j) + 1)) + 2) != 8:
+                    m.sb(_arme(0, j) + 5, 0)
+                    m.sw(0x6632, j)
+                    break
+                j += 1
+    else:
+        debut = j
+        while j != m.w(0x6632):
+            typ = m.w(_arme(0, j) + 1)
+            if m.w(_classe(typ) + 2) != 8 and m.w(_arme(0, m.w(0x6632)) + 1) != typ:
+                m.sb(_arme(0, m.w(0x6632)) + 5, 1)
+                m.sb(_arme(0, j) + 5, 0)
+                m.sw(0x6632, j)
+                break
+            j = _octet(j + 1)
+            if j >= n:
+                j = 0
+            if j == debut:
+                break
+    if F_22029(m, 0) == 1:
+        m.affichage(0x221A9)
+
+
+def F_2244c(m, k):
+    """Arme k du joueur lancee : depart de l'arme au cockpit (8D9E type, 76D image (-1 sans
+    cockpit : 769 | 76B = 0), 8CC2 / 8CC4 position : point d'accroche 6452 + 4 x accroche, + 8DE6
+    / 8DE8 ; 76E = 3, 76F = 0), arme retiree (0x2c9c0), plus d'arme choisie (6632 = -1)."""
+    a = _arme(0, k)
+    typ = m.w(a + 1)
+    m.sw(0x8D9E, typ)
+    m.sb(0x76D, ((typ & 0xFF) + 0xE8) * 2 + 1)
+    h = m.w(a + 3)
+    m.sw(0x8CC2, m.w(0x8DE6) + m.w(0x6452 + 4 * h))
+    m.sw(0x8CC4, m.w(0x8DE8) + m.w(0x6454 + 4 * h))
+    m.sb(0x76E, 3)
+    m.sb(0x76F, 0)
+    if m.w(0x769) | m.w(0x76B) == 0:
+        m.sb(0x76D, 0xFF)
+    F_2c9c0(m, 0, k)
+    m.sw(0x6632, -1)
+    F_24fad(m, typ)
 
 
 def F_84b2(m, son, s, prio):
@@ -2067,7 +2144,10 @@ def F_2f228(m, i, k):
     if cat == 11:
         v = [fmul(c, 0xA00) for c in m.vec(HAUT + 12 * i)]
         m.svec(VIT + 12 * s, [s32(x + y) for x, y in zip(v, m.vec(VIT + 12 * s))])
-        F_2c9c0(m, i, k)
+        if i == 0:
+            F_2244c(m, k)
+        else:
+            F_2c9c0(m, i, k)
         m.so(ETAT, s, -1)
         m.so(MANOEUVRE, s, -1)
         m.so(0xC364, s, 1)
@@ -3965,3 +4045,510 @@ def F_5515(m):
     F_2988d(m)
     m.affichage(0x8247)
     m.sw(0xC0B8, m.w(0xC0B8) + 1)
+
+
+# --- commandes du joueur (03BE, 1135) -----------------------------------------------------------
+# Evenement du module d'entrees (8 mots) : classe (2 bouton, 3 touche, 5, 6 manette, 13 souris),
+# code (bouton, touche ; souris : ecart x), ecart y, temps (mot long), boutons, x, y.
+CLASSE_JOUEUR = 0xC242
+MANCHE_T, MANCHE_L, MANCHE_R = 0xC3AA, 0xC3AC, 0xC3AE
+
+
+def F_5725(m):
+    """Manche au clavier (vol.manche_clavier) ; pave 5 : curseur recentre (0xb87:6)."""
+    o = {"touche": m.b(0x6609), "precedente": m.b(0x660A), "maj": m.clavier[2],
+         "manche_tangage": m.w(MANCHE_T), "manche_lacet": m.w(MANCHE_L),
+         "manche_roulis": m.w(MANCHE_R), "c6": m.w(0xC6)}
+    if o["touche"] == 0x4C:
+        m.entree("curseur")
+    o = vol.manche_clavier(o)
+    m.sw(MANCHE_T, o["manche_tangage"])
+    m.sw(MANCHE_L, o["manche_lacet"])
+    m.sw(MANCHE_R, o["manche_roulis"])
+    m.sw(0xC6, o["c6"])
+    return o["rendu"]
+
+
+def F_5a2e(m):
+    """Vitesses de rotation du joueur depuis le manche (vol.rotations_joueur)."""
+    o = {"classe": m.w(CLASSE_JOUEUR), "manche_tangage": m.w(MANCHE_T),
+         "manche_lacet": m.w(MANCHE_L), "manche_roulis": m.w(MANCHE_R), "etat": m.o(ETAT, 0),
+         "bb8e": m.o(0xBB8E, 0), "tangage": m.w(0xBF42), "lacet": m.w(0xBD9A),
+         "roulis": m.w(0xD1AC)}
+    o = vol.rotations_joueur(m.t, o)
+    m.so(ETAT, 0, o["etat"])
+    m.sw(0xBF42, o["tangage"])
+    m.sw(0xBD9A, o["lacet"])
+    m.sw(0xD1AC, o["roulis"])
+
+
+def F_2f726(m, i):
+    """Tir de toutes les armes pretes de categorie 8 (canons) de i ; -1 si un tir echoue."""
+    k = 0
+    while k < m.b(_arme(i, 0)):
+        if m.w(_classe(m.w(_arme(i, k) + 1)) + 2) == 8 and m.b(_arme(i, k) + 5) == 0:
+            if F_2f228(m, i, k) == -1:
+                return -1
+        k += 1
+    return None
+
+
+def F_59ea(m):
+    """Tir du joueur : delai ecoule (BB8E = -1) et energie des canons ; affichage de la cible."""
+    if m.o(0xBB8E, 0) != -1 or m.o(0xBE3A, 0) <= 0:
+        return
+    F_2f726(m, 0)
+    if m.b(CIBLE) != -1 and F_22029(m, 1) == 5:
+        m.affichage(0x24C6D)
+
+
+def F_2fe2e(m, d):
+    """Consigne du joueur + d x 256 (commande en panne : d - 2, et un son un pas sur trois)."""
+    if F_222c0(m, 0):
+        d = m16(d - 2)
+        if m.w(0xC0B8) - int(m.w(0xC0B8) / 3) * 3 == 0:
+            m.son()
+    F_2d09b(m, 0, s32(d << 8))
+
+
+def F_2fe88(m):
+    """Tab : postcombustion du joueur s'il reste de l'energie (prolongee de 2 si le minuteur est
+    a 2 ou moins) ; commande en panne : un son ; son de la postcombustion (9152)."""
+    if m.l(0xBE6C) <= 0:
+        return
+    if F_222c0(m, 0):
+        m.son()
+        return
+    if m.o(ETAT, 0) != 1:
+        n = 8
+    elif m.o(MINUTEUR, 0) == 0:
+        n = 8
+    elif m.o(MINUTEUR, 0) <= 2:
+        n = 2
+    else:
+        return
+    F_2f80d(m, 0, n)
+    if m.l(0x9152) != 0 and m.w(0xC0B8) != 0:
+        return
+    m.sl(0x9152, m.son())
+
+
+def _souris(m, ev, boutons0):            # 0x5aed, classe 13 : curseur -> manche
+    roul = 1 if boutons0 & 4 else 0
+    if roul and m.o(ETAT, 0) == 1:
+        roul = 0
+    if m.w(0xC6) == 0:
+        m.entree("curseur")
+        m.sw(0xC6, 1)
+        m.sw(0x84FB, 2)
+    x, y = ev[6], ev[7]
+    rect = [m.w(0xA816 + 2 * k) for k in range(4)]
+    m.sw(0x84EE, x)
+    m.sw(0x84F0, y)
+    sx, sy = vol.manche_souris(m.t, x, y, rect)
+    if roul:
+        m.sw(0xCF, 1)
+        m.sw(0xEF, sx)
+        m.sw(MANCHE_R, sx)
+        m.sw(0xF1, -sy)
+        F_2fe2e(m, div16(m16(-sy), 2))
+    elif m.w(0xCF) == 1:
+        m.sw(0xCF, 0)
+        m.sw(MANCHE_R, 0)
+        m.sw(0xEF, 0)
+        m.sw(MANCHE_L, 0)
+        m.sw(0xF1, 0)
+        m.sw(MANCHE_T, 0)
+        m.entree("curseur")
+    else:
+        m.sw(MANCHE_R, 0)
+        m.sw(0xEF, sx)
+        m.sw(MANCHE_L, sx)
+        m.sw(0xF1, sy)
+        m.sw(MANCHE_T, sy)
+
+
+def _manette(m):                         # 0x5aed, classe 6 : manette (C9, CB axes ; CD boutons)
+    m.sw(0xCF, 0)
+    m.sw(0xC6, 0)
+    cd = m.w(0xCD)
+    if cd & 3 == 3:
+        if m.o(ETAT, 0) == 1:
+            F_59ea(m)
+        else:
+            m.sb(0x6609, 0x1C)
+    elif cd & 1:
+        F_59ea(m)
+    roul = 1 if m.w(0xCD) & 2 else 0
+    if roul and m.o(ETAT, 0) == 1:
+        roul = 0
+    if roul:
+        m.sw(MANCHE_R, m.w(0xC9))
+        F_2fe2e(m, div16(m16(-m.w(0xCB)), 2))
+    else:
+        if m.w(MANCHE_R) != 0 and m.b(0xED) == 0:
+            m.sw(MANCHE_R, 0)
+            m.sw(0x89B6, -1)
+        if m.w(0xC9) != m.w(0x89B6) or m.w(0xCB) != m.w(0x89B8):
+            m.sw(MANCHE_L, m.w(0xC9))
+            m.sw(MANCHE_T, m16(-m.w(0xCB)))
+    if m.w(0x80BC + 2 * m.w(0x76D6)) != 0:
+        m.sb(0x6609, 0xF)
+    if m.b(0x660A) == 0xF and m.w(0xCD) & 2:
+        m.sb(0x6609, 0xF)
+
+
+def _boutons(m, ev):                     # 0x5aed, classe 2 : boutons (1 tir, 3 Entree, 2 Tab au
+    code = ev[1]                         # double clic)
+    temps = s32((ev[3] & 0xFFFF) | (ev[4] << 16))
+    if code == 1:
+        m.sb(0x6609, 0x39)
+        if ev[5] & 4:
+            if m.o(ETAT, 0) == 1:
+                F_59ea(m)
+            else:
+                m.sb(0x6609, 0x1C)
+    if code == 3:
+        m.sb(0x6609, 0x1C)
+    if code == 2 and m.b(0xEE) == 0:
+        if (s32(temps - m.l(0xE9)) & 0xFFFFFFFF) <= (m.l(0x84C0) & 0xFFFFFFFF):
+            m.sb(0x6609, 0xF)
+        m.sb(0xEE, 1)
+    if m.b(0x660A) == 0xF and code == 2:
+        m.sb(0x6609, 0xF)
+    m.sl(0xE9, temps)
+
+
+def F_5aed(m):
+    """File d'evenements -> manche (C3AA tangage, C3AC lacet, C3AE roulis), touche du pas (6609 ;
+    660A : celle du pas precedent) : souris (curseur relatif au centre de la vue ; bouton droit
+    au debut du pas : roulis et consigne), boutons, touches (0x5725), manette."""
+    m.sb(0x660A, m.b(0x6609))
+    m.sw(0xD19C, m.w(MANCHE_L))
+    m.sw(0xD19A, m.w(MANCHE_T))
+    m.sw(0xD19E, m.w(MANCHE_R))
+    _, ev = m.entree("peek")
+    m.sw(0x84DA, ev[5])
+    boutons0 = ev[5]
+    m.entree("d8d")
+    e6 = m.entree("etat")[0]
+    ed = m.entree("etat")[0]
+    e35 = m16(m.entree("etat")[0] | m.entree("etat")[0])
+    e2 = m.entree("etat")[0]
+    m.sw(0x89C4, e6)
+    m.sw(0x89BC, ed)
+    m.sw(0x89BE, e35)
+    m.sw(0x89C0, e2)
+    if ed == 0:
+        m.sb(0x6609, m.b(0x6609) | 0x80)
+    if e35 == 0:
+        m.sb(0x6609, m.b(0x6609) | 0x80)
+        if e6 == 0 and m.w(0xC6) == 0:
+            m.sb(0xED, 0)
+            for a in (MANCHE_R, MANCHE_T, MANCHE_L):
+                m.sw(a, 0)
+    if e2 == 0:
+        m.sb(0xEE, 0)
+    while True:
+        classe, ev = m.entree("poll")
+        if classe == 0:
+            break
+        if classe == 13:
+            _souris(m, ev, boutons0)
+        elif classe == 6:
+            _manette(m)
+        elif classe == 2:
+            _boutons(m, ev)
+        elif classe in (3, 5):
+            m.sw(0xCF, 0)
+            m.sb(0x6609, ev[1])
+            F_5725(m)
+    m.d[0x89B6:0x89BC] = m.d[0xC9:0xCF]
+
+
+def F_6347(m):
+    """Commandes du pas (TrainSim) : file d'evenements, manche, vitesses de rotation, puis la touche
+    du pas : Espace tir, Tab / pave * postcombustion, + / - consigne, Retour arriere consigne 0,
+    Entree missile ou leurre, Echap fin (-1) ; W, G, T, D : affichages du cockpit."""
+    m.clavier = m.entree("clavier")[0]
+    F_5aed(m)
+    F_5a2e(m)
+    si = 1 if m.b(0x660A) != m.b(0x6609) else 0
+    ctrl = m.clavier[0]
+    if m.w(0x6624) == 8:
+        raise NonModelise("vue 8 (0x5fce)")
+    if m.w(0x3077) == 0:
+        raise NonModelise("commandes hors TrainSim (0x6347)")
+    k = m.b(0x6609)
+    if k in (0x11, 0x14, 0x20, 0x22):        # cockpit (0x24c6d)
+        if si:
+            m.affichage(0x24C6D)
+    elif k == 1:                             # Echap : fin du TrainSim
+        return -1
+    elif k in (0x0C, 0x4A, 0x0D, 0x4E):
+        if ctrl:
+            raise NonModelise("Ctrl + / - (cadence du rendu, 0x630f)")
+        F_2fe2e(m, -1 if k in (0x0C, 0x4A) else 1)
+    elif k == 0x0E:
+        m.sl(CONSIGNE, 0)
+    elif k in (0x0F, 0x37):
+        F_2fe88(m)
+    elif k == 0x19:
+        raise NonModelise("pause (0x62af)")
+    elif k == 0x1C:
+        if si and m.w(0x6632) != -1:
+            if m.w(_arme(0, m.w(0x6632)) + 1) == 0x21:
+                raise NonModelise("missile du joueur (0x303cf)")
+            if m.w(0x6626) == -1:
+                s = F_2f67e(m, 0)            # leurre du joueur
+                m.sw(0x6626, s)
+                if m.w(0x6643) == 1 and s != -1:
+                    raise NonModelise("camera sur le leurre (0x2a1bd)")
+    elif k == 0x26:
+        if si:
+            raise NonModelise("son (L, 0x6993)")
+    elif k in (0x2F, 0x32):
+        if si and ctrl:
+            raise NonModelise("Ctrl %x" % k)
+    elif k == 0x39:
+        F_59ea(m)
+    if m.w(0xB6) and k in (0x32, 0x24, 0x2C, 0x53):
+        raise NonModelise("touches de mise au point (B6)")
+    return 0
+
+
+# --- rendu minimal : projection (110B), temps du TrainSim (03BE) ----------------------------------
+CAMERA_HAUT = HAUT + 12 * CAMERA_OBJET    # B492
+OBJ63 = 0x3F                               # (objet de travail des vues)
+
+
+def _vue_objet(m, i, v):                 # 0x29178 (type 3) : angle de l'objet vu de la camera
+    v = [s32(-c) for c in v]
+    L, az, el = _spherique(m, v)
+    if L == 0:
+        raise NonModelise("vue d'un objet sur la camera (0x29178)")
+    F_27ae2(m, OBJ63)
+    _tourner_objet(m, OBJ63, m16(-az), "lacet")
+    _tourner_objet(m, OBJ63, m16(-el), "tangage")
+    x = vol.normaliser(m.t, [vol.scalaire(m.vec(CAMERA_HAUT), m.vec(DROITE + 12 * OBJ63)),
+                             vol.scalaire(m.vec(CAMERA_HAUT), m.vec(HAUT + 12 * OBJ63)), 0])
+    a = F_8bcb(m, x[1])
+    r = a - int(a / 360) * 360
+    if x[0] >= 0:
+        r = m16(360 - r)
+    m.so(0xBEB2, i, r)
+    m.so(0xB8F6, i, 0xFF)
+
+
+def F_29246(m, i, v):
+    """Vue d'un vaisseau (types 11 a 13) : bande d'elevation (30 degres) et direction (12) vues
+    de la camera -> vue logique (62) ; image BB02 = octet 4174 + vue, drapeaux B7CA = octet 422E +
+    vue << 4 (jeux +0x3E : type 11 ou classe 0x1B ; +0x7C : classe 0x15), angle BEB2 (roulis vu
+    de la camera, tables des vues 9F5A / A242). Type 13 (images chargees) : non modelise."""
+    A, B, C = m.vec(0xC74), m.vec(0xC80), m.vec(0xC8C)
+    v = [s32(-c) for c in v]
+    L, az, el = _spherique(m, v)
+    if L == 0:
+        raise NonModelise("vaisseau sur la camera (0x29246)")
+    A, C = vol.tourner(m.t, m16(-az), A, C, lacet=True)
+    B, C = vol.tourner(m.t, m16(-el), B, C)
+    B = vol.normaliser(m.t, B)
+    C = vol.normaliser(m.t, C)
+    w1 = _dans_repere(m, C, i)
+    w2 = _dans_repere(m, m.vec(CAMERA_HAUT), i)
+    L, a2, e2 = _spherique(m, w1)
+    if L == 0:
+        raise NonModelise("vue d'un vaisseau (0x29246)")
+    az, el = a2, e2
+    bande = int(el / 30) + 3
+    r = el - int(el / 30) * 30
+    if r > 15:
+        bande = mini(bande + 1, 6)
+    elif r < -15:
+        bande = maxi(bande - 1, 0)
+    q = 12 - int(az / 30)
+    direction = q - int(q / 12) * 12
+    r = az - int(az / 30) * 30
+    if r > 15:
+        q = direction + 11
+        direction = q - int(q / 12) * 12
+    elif r < -15:
+        q = direction + 1
+        direction = q - int(q / 12) * 12
+    if bande == 0:
+        vue = 0
+    elif bande == 6:
+        vue = 0x3D
+    else:
+        vue = m16((bande - 1) * 12 + direction + 1)
+    x = vol.normaliser(m.t, [vol.scalaire(w2, m.vec(0x9F5A + 12 * vue)),
+                             vol.scalaire(w2, m.vec(0xA242 + 12 * vue)), 0])
+    ang = F_8bcb(m, x[1])
+    if x[0] >= 0:
+        ang = m16(360 - ang)
+    t = m.o(TYPE, i)
+    if t == 11 or m.o(CLASSE, i) == 0x1B:
+        vue += 0x3E
+    elif m.o(CLASSE, i) == 0x15:
+        vue += 0x7C
+    img = m.b(0x4174 + vue)
+    if img == 0:
+        ang = m16(ang + 0x5A)
+    if img == 0x24 and t != 11:
+        ang = m16(ang - 0x5A)
+    m.so(0xB7CA, i, m16(m.b(0x422E + vue) << 4))
+    ang = ang - int(ang / 360) * 360
+    if ang < 0:
+        ang += 360
+    m.so(0xBEB2, i, ang)
+    if t == 13:
+        raise NonModelise("images d'un vaisseau de type 13 (0x29246)")
+    m.so(0xBB02, i, img)
+
+
+def F_28d7b(m):
+    """Projection des objets 0-60 (rendu) : vecteur dans le repere de la camera (CE9A + 12 i),
+    position a l'ecran (ACC4 x, AD44 y ; 0x8001 : non dessine), profondeur (B862 ; precedente
+    C8C2), echelle (B8F6) ; types 3, 4, 11-13 : angle, image, drapeaux. Debut : verrouillage de
+    la cible du cockpit (0x23aa2, hors modele)."""
+    m.sw(0x662A, -1)
+    m.affichage(0x23AA2)
+    l2 = m.w(0x3BE0) >> 1
+    for i in range(0x3D):
+        t = m.o(TYPE, i)
+        if t == 0 or t == 7 or i == m.w(0x7A6):
+            continue
+        m.so(0xC8C2, i, m.o(0xB862, i))
+        m.so(0xB862, i, 0)
+        if t == 1:
+            m.so(ECRAN_X, i, -0x7FFF)
+            continue
+        p = m.vec(pv(i))
+        v = p if t in (2, 3) else [s32(a - b) for a, b in zip(p, m.vec(0xAC9E))]
+        d = s32(m.t.longueur(v))
+        lim = s32(m.w(0xC42A) << 8)
+        cache = lim > d or (t == 4 and d > 0x57800)
+        if not cache:
+            c = _dans_repere(m, v, CAMERA_OBJET)
+            m.svec(CAMERA + 12 * i, c)
+            cache = lim > c[2] or fdiv(c[2], d) < 0x94
+        if not cache:
+            r = s32(m.o(RAYON, i) << 8)
+            if r >= d:
+                d = s32(r + 1)
+            if t >= 5:
+                e = m16(fmul(fdiv(s32(l2 << 16), s32(d - r)), m.o(0xC6D2, i) & 0xFFFF) >> 8)
+                e = maxi(mini(e, 0x2000), 0)
+                m.so(0xB8F6, i, e)
+                cache = e <= 4
+        if cache:
+            m.so(ECRAN_X, i, -0x7FFF)
+            continue
+        m.so(0xB862, i, m16(d >> 8))
+        m.so(ECRAN_X, i, m16(fdiv(fmul(s32(l2 << 8), c[0]), c[2]) >> 8))
+        m.so(0xAD44, i, m16(fdiv(fmul(s32(l2 << 8), c[1]), c[2]) >> 8))
+        if t == 3:
+            if m.o(0xB8F6, i) == 0xFF:
+                _vue_objet(m, i, v)
+        elif t == 4:
+            e = m16(fmul(fdiv(s32(m.w(0xC42A) << 8), d), 0x900) >> 8)
+            if e > 3:
+                e = 3
+            e = m16((m.o(0xBEB2, i) & 0x10) + (3 - e) * 4)
+            m.so(0xBB02, i, m16(e + ((m.o(0xBB8E, i) + m.w(0xC0B8)) & 3)))
+        elif 11 <= t <= 13:
+            F_29246(m, i, v)
+
+
+def F_556c(m):                           # secousse de l'ecran (vue cockpit)
+    if m.w(0x9EFC) == 0:
+        return
+    a = m.w(0x80F8)
+    if a in (9, 0xD):
+        m.affichage(0x7A5E)
+        m.sw(0xB4, 1)
+        m.sw(0x9EFC, 0)
+    elif a == 0x13:
+        m.sw(0x9EFC, m.w(0x9EFC) - 4)
+        m.affichage(0x7A46)
+
+
+def F_6b06(m):
+    """Rendu, une image sur [B2] : secousse, projection ; poussiere (0x2a9a6), flammes des
+    moteurs (0x2f8ea, 0x2fab7), tri et dessin, cockpit : hors modele (frontieres). Rend 1 si
+    l'image est rendue."""
+    F_556c(m)
+    m.sw(0xB0, m.w(0xB0) - 1)
+    if m.w(0xB0) > 0:
+        return 0
+    m.sw(0xB0, m.w(0xB2))
+    m.sw(0xC752, m.w(0xC752) + 1)
+    F_28d7b(m)
+    for off in (0x2A9A6, 0x2F8EA, 0x2FAB7, 0x8818, 0x8939):
+        m.affichage(off)
+    if m.w(0x6624) == 0:
+        m.affichage(0x23C9E)
+    return 1
+
+
+def F_6bfa(m):
+    """TrainSim, une fois par image rendue : temps (9D96) - 1 et un point (9D98), fin a 0 (AE =
+    4) ; pendant la pause entre les vagues (C4 > 0) : affichage seul (0xd820, 0x6bae, 0x2746,
+    0xd83e, 0x109b2 : hors modele)."""
+    if m.w(0x3077) == 0:
+        return
+    m.affichage(0xD820)
+    m.affichage(0x6BAE)
+    if m.w(0xC4) > 0:
+        for off in (0x2746, 0xD83E, 0x109B2):
+            m.affichage(off)
+        return
+    m.sl(0x9D98, s32(m.l(0x9D98) + 1))
+    m.sw(0x9D96, m.w(0x9D96) - 1)
+    if m.w(0x9D96) <= 0:
+        m.sw(0xAE, 4)
+
+
+def F_6ca0(m):
+    """Fin d'un tour de boucle : rendu (0x6b06) ; TrainSim : temps (0x6bfa), pause entre les vagues
+    (C4) : a son terme, joueur ramene au centre s'il est trop loin, bonus de temps, vague
+    suivante (307B) ou fin (AE = 1). Dessin et cockpit : frontieres."""
+    if not F_6b06(m):
+        return
+    m.affichage(0x221E2)
+    F_6bfa(m)
+    m.affichage(0x23DCC)
+    m.affichage(0x53BB)
+    if m.w(0x6624) == 0:
+        m.affichage(0x23DE7)
+    if m.w(0x3077):
+        m.affichage(0x7A76)
+        if m.w(0xC4) != 0:
+            m.sw(0xC4, m.w(0xC4) - 1)
+            if m.w(0xC4) == 0:
+                if s32(m.t.longueur(m.vec(pv(0)))) > 0x271000:
+                    m.svec(pv(0), [0, 0, 0])
+                m.sl(0x9D98, s32(m.l(0x9D98) + m.l(0x9D9C)))
+                if m.w(0x660B) == -1:
+                    m.sw(0xAE, 1)
+                else:
+                    m.sw(0x307B, m.w(0x307B) + 1)
+                m.affichage(0x7A5E)
+    if m.w(0xB4):
+        m.sw(0xB4, 0)
+        m.affichage(0x7A5E)
+    else:
+        m.affichage(0x8897)
+
+
+def tour_de_boucle(m):
+    """Un tour de la boucle du vol (0x6ec3) : commandes, pas, rendu ; cockpit (0x24bba, hors
+    modele). Rend 0, ou la nouvelle valeur de AE (fin du vol)."""
+    if F_6347(m) == -1:
+        m.sw(0xAE, 5)
+        return 5
+    if m.w(0xAE) == 0:
+        F_5515(m)
+        F_6ca0(m)
+        m.affichage(0x24BBA)
+    return m.w(0xAE)

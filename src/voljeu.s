@@ -1,0 +1,350 @@
+; voljeu.s - boucle du vol de Wing Commander sur le Falcon (VOL.PRG) : la logique 68030 (vol.i,
+; ia.i, combat.i, boucle.i, au bit pres comme l'original) tourne a 25 pas par seconde sur
+; horloge50 (un tour de boucle 0x6ec3 tous les deux ticks de 50 Hz, 4 au plus rattrapes), avec
+; les commandes du joueur (clavier, souris : entrees.i, a la maniere du module 0xcfc), depuis un
+; etat de partie du TrainSim capture dans l'original (build/data/vol_etat.bin, make_vol.py).
+; Rendu minimal, separe de la logique : les objets projetes par le tour (ECRAN_X ACC4, AD44,
+; echelle B8F6 ; repere de la camera CE9A) en carres colores, le curseur de la souris, le temps du
+; TrainSim (9D96) ; le cockpit, la poussiere et les flammes sont des frontieres sans effet.
+; Ecran true color 320x200 (falcon.i par defaut).
+;
+; Commandes (celles de l'original, codes PC) : fleches / pave numerique = manche, Espace = tir,
+; Entree = leurre, + / - = vitesse, Retour arriere = vitesse 0, Tab = postcombustion, souris =
+; manche (bouton gauche : tir, droit : roulis), Echap = fin.
+; Sortie : message (fin du vol et AE, ou branche non modelisee et son code ; nombre de tours).
+; -DAUTOTEST=1 (VOLT... ) : commandes simulees (captures sans intervention), Echap au tour 400.
+
+	include	"falcon.i"
+	include	"ikbd.i"
+
+TOURS_MAX	equ	4		; tours rattrapes au plus par image
+CX		equ	160		; centre de la vue a l'ecran
+CY		equ	90
+
+main:
+	bsr	installer_ikbd
+	bsr	activer_souris
+	move.l	a6,ecran_avant		; deux ecrans true color
+	move.l	#SCR_SIZE,d0
+	move.l	vga_marge,d1
+	bsr	alloc_marge_tt
+	beq	.memoire
+	move.l	d0,ecran_arriere
+	lea	donnees,a0		; etat de depart
+	lea	travail,a1
+	move.w	#$10000/16-1,d0
+.cp:	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	dbra	d0,.cp
+	move.l	#c_son,crochet_son
+	move.l	#c_affichage,crochet_affichage
+	move.l	#ent_crochet,crochet_entree
+	move.w	#CX,ent_x		; (souris au centre)
+	move.w	#CY,ent_y
+	move.w	#CX,ent_px
+	move.w	#CY,ent_py
+	bsr	horloge50
+	move.l	d0,derniere
+
+.boucle:
+	bsr	horloge50		; un tour tous les deux ticks de 50 Hz
+	move.l	d0,d1
+	sub.l	derniere,d1
+	lsr.l	#1,d1
+	beq.s	.rendu
+	cmp.l	#TOURS_MAX,d1
+	bls.s	.n
+	move.l	d0,derniere		; (trop de retard : on repart de maintenant)
+	moveq	#TOURS_MAX,d1
+	bra.s	.t0
+.n:	move.l	d1,d0
+	add.l	d0,d0
+	add.l	d0,derniere
+.t0:	subq.w	#1,d1
+.tour:	bsr	un_tour
+	tst.l	d0
+	bne.s	.fin
+	dbra	d1,.tour
+.rendu:	move.l	ecran_arriere,a0
+	bsr	dessiner
+	move.l	ecran_arriere,a0
+	bsr	show_screen
+	bsr	vsync
+	move.l	ecran_avant,d0
+	move.l	ecran_arriere,ecran_avant
+	move.l	d0,ecran_arriere
+	bra	.boucle
+
+.fin:	lea	msg,a0			; message de sortie
+	lea	msg_nm(pc),a1
+	cmp.l	#-1,d0
+	beq.s	.m1
+	lea	msg_ae(pc),a1
+	move.w	d0,nm_code
+.m1:	bsr	copier
+	move.w	nm_code,d0
+	bsr	utoa
+	lea	msg_tours(pc),a1
+	bsr	copier
+	move.l	tours,d0
+	bsr	utoa
+	move.b	#13,(a0)+
+	move.b	#10,(a0)+
+	clr.b	(a0)
+	move.l	#msg,exit_msg
+	move.w	#1,sortie_attente	; (message lu avant le retour au bureau)
+	bra.s	.sortie
+.memoire:
+	move.l	#msg_memoire,exit_msg
+.sortie:
+	bsr	retirer_ikbd
+	rts
+
+copier:	move.b	(a1)+,(a0)+		; chaine a1 -> a0 (sans le 0)
+	bne.s	copier
+	subq.l	#1,a0
+	rts
+
+; Un tour de la boucle du vol -> d0 = 0, AE (fin du vol), ou -1 (branche non modelisee : code
+; dans nm_code). Garde d1.
+un_tour:
+	move.l	d1,-(sp)
+	ifd	AUTOTEST
+	bsr	autotest
+	endc
+	move.l	sp,nm_sp
+	move.l	#.nm,nm_retour
+	lea	travail,a5
+	bsr	tour_de_boucle
+	addq.l	#1,tours
+	move.l	(sp)+,d1
+	rts
+.nm:	moveq	#-1,d0
+	move.l	(sp)+,d1
+	rts
+
+	ifd	AUTOTEST
+; Commandes simulees, selon le tour : rien, haut, tir, droite + vitesse, roulis, Echap (400).
+autotest:
+	lea	touches,a0
+	move.l	tours,d0
+	sf	TOUCHE_HAUT(a0)
+	sf	TOUCHE_ESPACE(a0)
+	sf	TOUCHE_DROITE(a0)
+	sf	$4e(a0)
+	sf	$53(a0)
+	cmp.l	#400,d0
+	blo.s	.a
+	st	TOUCHE_ECHAP(a0)
+	rts
+.a:	cmp.l	#50,d0
+	blo.s	.f
+	cmp.l	#100,d0
+	bhs.s	.b
+	st	TOUCHE_HAUT(a0)
+	rts
+.b:	cmp.l	#150,d0
+	bhs.s	.c
+	st	TOUCHE_ESPACE(a0)
+	rts
+.c:	cmp.l	#250,d0
+	bhs.s	.d
+	st	TOUCHE_DROITE(a0)
+	st	$4e(a0)			; + (pave)
+	rts
+.d:	cmp.l	#300,d0
+	bhs.s	.f
+	st	$53(a0)			; Suppr : roulis
+.f:	rts
+	endc
+
+; Crochets hors modele : sons (poignee 0), affichages (sans effet, rendent 0).
+c_son:
+c_affichage:
+	moveq	#0,d0
+	rts
+
+; --- rendu (true color 320x200) : a0 = ecran --------------------------------------------------
+dessiner:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	a0,a6
+	lea	SCR_SIZE(a0),a1		; effacer
+	moveq	#0,d0
+	moveq	#0,d1
+	moveq	#0,d2
+	moveq	#0,d3
+	moveq	#0,d4
+	moveq	#0,d5
+	moveq	#0,d6
+	moveq	#0,d7
+	sub.l	a2,a2
+	move.w	#SCR_SIZE/32-1,d0
+.e:	movem.l	d1-d7/a2,-(a1)		; (a2 : 0)
+	dbra	d0,.e
+	lea	travail,a5
+	move.w	$9d96(a5),d2		; temps du TrainSim : barre en haut (1 px pour 16)
+	asr.w	#4,d2
+	ble.s	.o
+	cmp.w	#320,d2
+	ble.s	.t
+	move.w	#320,d2
+.t:	moveq	#0,d0
+	moveq	#2,d1
+	moveq	#2,d3
+	move.w	#$4208,d4		; gris
+	bsr	carre
+.o:	move.w	#CX-6,d0		; reticule au centre
+	move.w	#CY,d1
+	moveq	#13,d2
+	moveq	#1,d3
+	move.w	#$07e0,d4		; vert
+	bsr	carre
+	move.w	#CX,d0
+	move.w	#CY-6,d1
+	moveq	#1,d2
+	moveq	#13,d3
+	bsr	carre
+	moveq	#0,d5			; objets 0 a 60 projetes par le tour
+.obj:	move.w	d5,d6
+	add.w	d6,d6
+	move.w	O_ECRAN_X(a5,d6.w),d0
+	cmp.w	#-$7fff,d0
+	beq.s	.os
+	move.w	O_TYPE(a5,d6.w),d7
+	beq.s	.os
+	move.w	$ad44(a5,d6.w),d1
+	move.w	$b8f6(a5,d6.w),d2	; echelle -> cote 2 a 12
+	lsr.w	#8,d2
+	addq.w	#2,d2
+	cmp.w	#12,d2
+	bls.s	.c
+	moveq	#12,d2
+.c:	move.w	d2,d3
+	lsr.w	#1,d3
+	add.w	#CX,d0
+	sub.w	d3,d0
+	add.w	#CY,d1
+	sub.w	d3,d1
+	move.w	d2,d3
+	and.w	#15,d7			; couleur selon le type
+	add.w	d7,d7
+	move.w	couleurs(pc,d7.w),d4
+	bsr	carre
+.os:	addq.w	#1,d5
+	cmp.w	#$3d,d5
+	blt.s	.obj
+	move.w	#20,d0			; manche : cadre, crans lacet / tangage (point), roulis (barre)
+	move.w	#150,d1
+	moveq	#41,d2
+	moveq	#41,d3
+	move.w	#$2104,d4
+	bsr	carre
+	move.w	MANCHE_L(a5),d0
+	add.w	d0,d0
+	add.w	#20+20-1,d0
+	move.w	MANCHE_T(a5),d1
+	add.w	d1,d1
+	add.w	#150+20-1,d1
+	moveq	#3,d2
+	moveq	#3,d3
+	move.w	#$ffff,d4
+	bsr	carre
+	move.w	MANCHE_R(a5),d2
+	move.w	#40,d0
+	tst.w	d2
+	bpl.s	.r
+	add.w	d2,d0
+	add.w	d2,d0
+	neg.w	d2
+.r:	add.w	d2,d2
+	addq.w	#1,d2
+	move.w	#194,d1
+	moveq	#2,d3
+	move.w	#$f800,d4
+	bsr	carre
+	move.w	ent_x,d0		; curseur de la souris
+	subq.w	#1,d0
+	move.w	ent_y,d1
+	subq.w	#1,d1
+	moveq	#3,d2
+	moveq	#3,d3
+	move.w	#$ffe0,d4		; jaune
+	bsr	carre
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+couleurs:				; RGB565 par type d'objet (0-15)
+	dc.w	$ffff,$ffff,$841f,$841f,$8410,$f800,$fc00,$ffff
+	dc.w	$ffe0,$f81f,$ffff,$07ff,$07ff,$07ff,$ffff,$ffff
+
+; Carre plein decoupe a l'ecran : a6 = ecran, d0.w = x, d1.w = y, d2.w = largeur, d3.w =
+; hauteur, d4.w = couleur. Garde les registres.
+carre:
+	movem.l	d0-d3/d5/a0,-(sp)
+	tst.w	d0			; decoupe
+	bge.s	.x0
+	add.w	d0,d2
+	moveq	#0,d0
+.x0:	tst.w	d1
+	bge.s	.y0
+	add.w	d1,d3
+	moveq	#0,d1
+.y0:	move.w	d0,d5
+	add.w	d2,d5
+	sub.w	#SCR_W,d5
+	ble.s	.x1
+	sub.w	d5,d2
+.x1:	move.w	d1,d5
+	add.w	d3,d5
+	sub.w	#SCR_H,d5
+	ble.s	.y1
+	sub.w	d5,d3
+.y1:	tst.w	d2
+	ble.s	.f
+	tst.w	d3
+	ble.s	.f
+	mulu.w	#SCR_W*2,d1
+	move.l	a6,a0
+	add.l	d1,a0
+	ext.l	d0
+	add.l	d0,a0
+	add.l	d0,a0
+	subq.w	#1,d3
+.l:	move.w	d2,d5
+	subq.w	#1,d5
+	move.l	a0,-(sp)
+.p:	move.w	d4,(a0)+
+	dbra	d5,.p
+	move.l	(sp)+,a0
+	lea	SCR_W*2(a0),a0
+	dbra	d3,.l
+.f:	movem.l	(sp)+,d0-d3/d5/a0
+	rts
+
+msg_nm:		dc.b	"Branche non modelisee ",0
+msg_ae:		dc.b	"Fin du vol : AE = ",0
+msg_tours:	dc.b	", tours : ",0
+	even
+
+	include	"vol.i"
+	include	"ia.i"
+	include	"combat.i"
+	include	"boucle.i"
+	include	"entrees.i"
+
+	section	data
+msg_memoire:	dc.b	"Memoire insuffisante",13,10,0
+	even
+donnees:
+	incbin	"vol_etat.bin"
+
+	section	bss
+ecran_avant:	ds.l	1		; affiche
+ecran_arriere:	ds.l	1		; en cours de dessin
+derniere:	ds.l	1		; horloge50 du dernier tour (pas de 2 ticks)
+tours:		ds.l	1		; tours de boucle joues
+msg:		ds.b	80
+	even
+travail:	ds.b	$10000		; segment des donnees de l'original (ordre 68000), a5

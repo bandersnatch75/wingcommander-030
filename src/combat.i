@@ -465,6 +465,7 @@ F_2c9c0:
 	move.w	d5,d0
 	muls.w	#5,d0
 	move.w	1(a2,d0.l),d0
+	move.w	d0,a3			; type
 	bsr	fiche_classe
 	move.w	2(a0),d6		; cat
 	move.b	(a2),d7
@@ -506,8 +507,8 @@ F_2c9c0:
 	bsr	appel_affichage
 	bra	.c
 .m:	move.w	#-1,$6632(a5)
-	move.l	#$24fad,d0
-	bsr	appel_affichage
+	move.w	a3,d0
+	bsr	F_24fad
 .c:	moveq	#0,d0
 	bsr	F_22029
 	cmp.w	#1,d0
@@ -515,6 +516,122 @@ F_2c9c0:
 	move.l	#$221a9,d0
 	bsr	appel_affichage
 .f:	SORTIE
+; d0.w = t : arme choisie du joueur (6632, 0x24fad) : sans choix, la premiere de type t (t = -1 :
+; aucun), sinon la premiere qui n'est pas un canon ; avec un choix, la suivante (en boucle) qui
+; n'est ni un canon ni du meme type (octet +5 : 1 l'ancienne, 0 la nouvelle) ; affichage 0x221a9
+; si l'ecran est en mode 1.
+F_24fad:
+	ENTREE
+	move.w	d0,d4			; t
+	lea	O_ARMES(a5),a2
+	move.b	(a2),d7
+	ext.w	d7			; n
+	move.b	$6633(a5),d6		; (octet bas du mot 6632)
+	addq.b	#1,d6
+	ext.w	d6			; j
+	cmp.w	d7,d6
+	blt	.j
+	moveq	#0,d6
+.j:	cmp.w	#-1,$6632(a5)
+	bne	.suiv
+	cmp.w	#-1,d4
+	beq	.p2
+	moveq	#0,d6
+.l1:	cmp.w	d7,d6
+	bge	.p2
+	move.w	d6,d0
+	mulu.w	#5,d0
+	cmp.w	1(a2,d0.l),d4
+	bne	.n1
+	clr.b	5(a2,d0.l)
+	move.w	d6,$6632(a5)
+	bra	.p2
+.n1:	addq.w	#1,d6
+	bra	.l1
+.p2:	cmp.w	#-1,$6632(a5)
+	bne	.fin
+	moveq	#0,d6
+.l2:	cmp.w	d7,d6
+	bge	.fin
+	move.w	d6,d5
+	mulu.w	#5,d5
+	move.w	1(a2,d5.l),d0
+	bsr	fiche_classe
+	cmp.w	#8,2(a0)
+	beq	.n2
+	clr.b	5(a2,d5.l)
+	move.w	d6,$6632(a5)
+	bra	.fin
+.n2:	addq.w	#1,d6
+	bra	.l2
+.suiv:	move.w	d6,d4			; debut
+.l3:	cmp.w	$6632(a5),d6
+	beq	.fin
+	move.w	d6,d5
+	mulu.w	#5,d5
+	move.w	1(a2,d5.l),d0
+	move.w	d0,a3			; type de j
+	bsr	fiche_classe
+	cmp.w	#8,2(a0)
+	beq	.n3
+	move.w	$6632(a5),d0
+	mulu.w	#5,d0
+	cmp.w	1(a2,d0.l),a3
+	beq	.n3
+	move.b	#1,5(a2,d0.l)
+	clr.b	5(a2,d5.l)
+	move.w	d6,$6632(a5)
+	bra	.fin
+.n3:	addq.w	#1,d6
+	cmp.w	d7,d6
+	blt	.w
+	moveq	#0,d6
+.w:	cmp.w	d4,d6
+	bne	.l3
+.fin:	moveq	#0,d0
+	bsr	F_22029
+	cmp.w	#1,d0
+	bne	.f
+	move.l	#$221a9,d0
+	bsr	appel_affichage
+.f:	SORTIE
+; d0.w = k : arme k du joueur lancee (0x2244c) : depart de l'arme au cockpit (8D9E type, 76D image,
+; -1 sans cockpit : 769 | 76B = 0 ; 8CC2 / 8CC4 position : point d'accroche 6452 + 4 x accroche,
+; + 8DE6 / 8DE8 ; 76E = 3, 76F = 0), arme retiree (0x2c9c0), nouveau choix (0x24fad).
+F_2244c:
+	ENTREE
+	move.w	d0,d5
+	mulu.w	#5,d0
+	lea	O_ARMES(a5,d0.l),a2
+	move.w	1(a2),d4		; type
+	move.w	d4,$8d9e(a5)
+	move.b	d4,d0
+	add.b	#$e8,d0
+	add.b	d0,d0
+	addq.b	#1,d0
+	move.b	d0,$76d(a5)
+	move.w	3(a2),d0		; accroche
+	lsl.w	#2,d0
+	and.l	#$ffff,d0
+	move.w	$8de6(a5),d1
+	add.w	$6452(a5,d0.l),d1
+	move.w	d1,$8cc2(a5)
+	move.w	$8de8(a5),d1
+	add.w	$6454(a5,d0.l),d1
+	move.w	d1,$8cc4(a5)
+	move.b	#3,$76e(a5)
+	clr.b	$76f(a5)
+	move.w	$769(a5),d0
+	or.w	$76b(a5),d0
+	bne	.a
+	st	$76d(a5)
+.a:	moveq	#0,d0
+	move.w	d5,d1
+	bsr	F_2c9c0
+	move.w	#-1,$6632(a5)
+	move.w	d4,d0
+	bsr	F_24fad
+	SORTIE
 F_22029:				; d0.w = i -> mode de l'ecran (BF32 + 8 i + 2 x octet D1A0)
 	move.b	O_D1A0(a5,d0.w),d1
 	ext.w	d1
@@ -700,10 +817,15 @@ F_2f228:
 	OV	O_HAUT,d4,a1,d1
 	move.l	#$a00,d0
 	bsr	v_ajout_fois
-	move.w	d4,d0
+	move.w	d5,d0
+	tst.w	d4
+	bne	.ret
+	bsr	F_2244c			; (joueur : depart de l'arme au cockpit)
+	bra	.ret0
+.ret:	move.w	d4,d0
 	move.w	d5,d1
 	bsr	F_2c9c0
-	move.w	-16(a6),d5		; s (k n'est plus utile)
+.ret0:	move.w	-16(a6),d5		; s (k n'est plus utile)
 	move.w	d5,d0
 	add.w	d0,d0
 	move.w	#-1,O_ETAT(a5,d0.w)

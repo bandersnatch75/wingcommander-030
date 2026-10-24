@@ -181,3 +181,37 @@ dans `CLAUDE.md` (Decisions d'architecture).
   modelisee, dans le modele comme en 68030.
 - Suite : brancher la logique sur la boucle du jeu (cadence, commandes du joueur, rendu qui tient
   a jour `ACC4` et `CE9A`).
+
+## 2026-10-24 : boucle du vol en 68030 sur le Falcon (VOL.PRG)
+
+- **Boucle** (`src/boucle.i`, memes noms que le modele `ia.py`) : tour `0x6ec3` = commandes
+  `0x6347` (file d'evenements `0x5aed`, manche clavier `0x5725` et souris, vitesses de rotation
+  `0x5a2e`, tir `0x59ea` / `0x2f726`, consigne `0x2fe2e`, postcombustion `0x2fe88`, leurre), pas
+  `0x5515`, rendu minimal `0x6ca0` / `0x6b06` (secousse `0x556c`, projection `0x28d7b` : `ACC4`,
+  `AD44`, `CE9A`, `B862`, `B8F6`, vues des vaisseaux `0x29178` / `0x29246`), temps du TrainSim
+  `0x6bfa`. Hors modele, par crochets : module d'entrees (`crochet_entree`), dessin et cockpit,
+  sons. Poussiere d'espace et flammes des moteurs (`0x2a9a6`, `0x2f8ea`, `0x2fab7`) lisent des
+  donnees hors du DGROUP : restent des frontieres, a faire avec le vrai rendu.
+- **Leurre du joueur** et **choix de l'arme** (`0x2244c`, `0x24fad`) modelises (ils etaient
+  hors modele) : 0 ecart contre l'original (`verif_ia.py -k`, 3 adversaires ; le 4e, Dralthi,
+  s'arrete dans le banc, avec ou sans eux, sur un saut hors du code a ff40:0b60 : cause a chercher).
+- **Verification** (operation 22 de IAT.PRG) : chaque etat reel joue N tours d'affilee avec des
+  entrees scriptees (souris dans et hors de la vue, boutons, double clics, touches du vol tenues et
+  relachees, Ctrl / Alt / Maj, etats des commandes), DGROUP entier, valeur, sons et affichages
+  compares au modele a chaque tour : 133 parties x 50 tours, **6 650 tours, 0 ecart**, aucune
+  branche non modelisee ; suite complete (graine 1) : 133 parties x 300 tours, **39 900 tours, 0
+  ecart**, et toutes les autres operations a 0 ecart (~20 min). Le module d'entrees, lui, est
+  une frontiere (le script remplace celui de l'original des deux cotes).
+- **Module d'entrees du Falcon** (`src/entrees.i`) : refait la file a chaque tour comme `0xcfc`
+  (desassemble, `docs/analyse.md`) depuis `touches` et la souris d'`ikbd.i` (paquets relatifs,
+  `activer_souris` : la commande joystick `$14` coupe la souris). Codes du PC = codes Atari pour
+  les touches du vol, sauf le pave numerique (table `pc_atari`). Temps a 60 tops/s (horloge50 x
+  6 / 5 : delai du double clic). Joystick (classe 6) : pas encore.
+- **Cadence** : un tour tous les deux ticks de `horloge50` (25 pas/s, decision du 2026-10-21), 4
+  tours rattrapes au plus ; rendu a chaque VBL, separe (il lit `ACC4`, `AD44`, `B8F6`, le manche,
+  le temps). Etat de depart : un etat du TrainSim capture dans l'original (`make_vol.py`) ; plus
+  tard : l'etat construit par le lancement du jeu.
+- Mesures (Hatari) : `VOLA.PRG` joue 400 tours (tir, manche, vitesse, roulis), Echap au tour 400
+  : "Fin du vol : AE = 5, tours : 401" ; touches verifiees par `keytest.sh` (temoin A : manche au
+  centre ; haut : tangage 9 ; droite : lacet 8 ; Suppr : roulis). Souris : sur vraie machine
+  (`docs/tests-materiel.md` F4).

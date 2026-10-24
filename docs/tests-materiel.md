@@ -70,6 +70,8 @@ Prepare par `scripts/kit-test.sh` dans `kit-test/` (a copier dans un meme dossie
 | F1 | Joystick (port 1, IKBD) | directions, diagonales, feu | reponse immediate | - |
 | F2 | Joypad Jaguar/STE (port A) | boutons, directions | **non simulable sous Hatari** | - |
 | F3 | Clavier | touches du jeu, Echap | comme dans Hatari | - |
+| F4 | Souris dans le vol (`VOL.PRG`) | deplacer la souris : le curseur jaune suit, le point blanc du manche (cadre en bas a gauche) s'ecarte ; bouton gauche : tir (points jaunes) ; bouton droit tenu : roulis (barre rouge) ; double clic : postcombustion | souris relative active malgre le mode joystick (`activer_souris` : commande IKBD `$08` apres `$14`) ; **non simulable sous Hatari sans fenetre** | - |
+| F5 | Clavier dans le vol (`VOL.PRG`) | fleches, pave numerique (7 8 9 4 5 6 1 2 3 0 .), Suppr / Inser, + / -, Tab, Espace, Entree, Maj tenu, Echap | manche (cadre en bas a gauche) comme dans `VOLA.PRG` ; Entree : leurre ; Echap : message de fin | - |
 
 ## G. Carte acceleratrice (CT60 / CT63, 68060)
 

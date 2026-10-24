@@ -2860,9 +2860,6 @@ F_2f67e:
 	bsr	fiche_classe
 	cmp.w	#11,2(a0)
 	bne	.n
-	tst.w	d4
-	bne	.tir
-	NONMOD	3
 .tir:	move.w	d4,d0
 	move.w	d5,d1
 	bsr	F_2f228

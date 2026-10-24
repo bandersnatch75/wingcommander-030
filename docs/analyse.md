@@ -528,6 +528,39 @@ bouton, consigne, postcombustion, rotations du joueur dont roulis).
   teste une adresse constante au lieu de la valeur : la vitesse maximale n'y est jamais recalculee
   (a reproduire).
 
+### Module d'entrees `0xcfc` et boucle du vol (2026-10-24, desassemble)
+La boucle `0x6ec3` appelle a chaque tour `0x6347` (commandes : `0x5aed` puis `0x5a2e`, aiguillage
+sur la touche), `0x5515` (pas), `0x6ca0` (rendu `0x6b06`, temps du TrainSim `0x6bfa`, pause entre
+les vagues `C4`), puis le cockpit `0x24bba`. `0x5aed` lit le module d'entrees (segment `0CFC`,
+en DGROUP `84A4..8510`) :
+- **File d'evenements** de 16 octets (8 mots : classe, code, ecart y, temps (2 mots, compteur
+  `84B4` du gestionnaire de l'horloge), boutons, x, y ; tete `84E0`, queue `84E2`, bornes
+  `84E4..84E6`, nombre `84AE` ; file pleine : le plus ancien est perdu).
+- **`0xcfc:0x7d0`** (drapeaux `0xff`, appele en tete de `0x5aed`) : vide la file, puis la refait
+  depuis l'etat du moment : une classe 3 par touche enfoncee (table de l'int 9, segment `08EE`
+  `+0x122 + code`, du code `0x7F` a 1 ; pas Ctrl `0x1D` ni Alt `0x38`, mais Maj oui) ; souris
+  (`0xe5a1`, int 33h fonction 3, x / 2) : boutons changes -> classe 2 (appui) ou 1 (relachement),
+  code 1 gauche, 2 droit, 3 milieu (la position est alors notee : pas de deplacement ce pas-ci),
+  deplacement -> classe 13 (code = ecart x, ecart y) ; rappels du joystick (classe 6) ; puis
+  retire le premier evenement (`0xd8e:0xa`) et le rend. File vide : seuls la classe (0) et x, y
+  sont ecrits, les autres mots restent ceux du tampon (pile de `0x5aed`).
+- **`0xd8d:0`** (`0xe456`, poste un evenement) : `0x5aed` y remet en fin de file l'evenement retire
+  (classe, code, ecart y ; temps, boutons et position du moment). Boutons (`84DA | 84DE`) : bit 0 un
+  bouton, bits 1-3 gauche, droit, milieu ; bit 4 double clic (appui moins de `[84C0]` = 20 tops
+  apres le precedent, l'ecart y devient le code de l'appui precedent).
+- **`0xcfc:0x795`** (etat de la commande n) : n si un evenement de la file est de classe n
+  (octet bas), sinon 0. `0x5aed` demande 6, 13, 3 | 5, 2.
+- **`0xb87:6`** (curseur replace, int 33h fonction 4) : la souris est mise au centre de la vue ; le
+  deplacement apparait au pas suivant.
+- Leurre du joueur (Entree, `0x6347`) : `0x2f67e(0)` -> `0x2f228` -> **`0x2244c`** (arme lancee
+  au cockpit : `8D9E` type, `76D` image ((type + 0xE8) x 2 + 1, -1 sans cockpit), `8CC2` / `8CC4`
+  position : point d'accroche `6452 + 4 x accroche` + `8DE6` / `8DE8`, `76E` = 3) -> `0x2c9c0`
+  (retrait), `6632` = -1, **`0x24fad`** (choix de l'arme : la premiere du meme type, sinon la
+  premiere qui n'est pas un canon ; avec un choix, la suivante ni canon ni du meme type ; octet +5
+  de l'arme : 0 choisie, 1 l'ancienne ; puis `0x221a9` si l'ecran est en mode 1). `6626` = le
+  leurre ; `[6643]` = 1 : camera sur le leurre (`0x2a1bd`, non modelise). Modeles : `ia.F_2244c`,
+  `ia.F_24fad` (0 ecart, `verif_ia.py -k`).
+
 ### IA des vaisseaux (2026-10-22)
 Deux couches, **modelisees toutes deux (0 ecart)** : l'actionneur, et la decision du combat du
 TrainSim de la racine `0x4310f` jusqu'aux tirs.
