@@ -584,6 +584,35 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
 - Arbre des appels (`appels` de la trace) : ~110 fonctions sous la preparation, dont une part de
   bibliotheque (copies `0xabcc`, lecture de fichiers `0x72db` / `0x10612` / `0xa03d`) et
   d'affichage ; une vingtaine deja modelisees.
+- **Le TrainSim ne passe pas par la fonction des missions** : sa fonction (overlay `11C4`,
+  `0x419ee`) joue 4 etapes (`[3079]` = 0 a 3) ; chacune (`0x41adb`) : `3077` = 1, `0x6b9b` (temps),
+  **`0x305c7(0, [3079])`**, **`0x3b4ee`** (lancement : bloc 1 du fichier 9, `AC` = 1, vue 0 imposee
+  `0x2a1a4`, jusqu'a 40 pas `0x6d7d` = `0x5515` + rendu `0x6b06`, le nom de la mission
+  grossissant : `0xc800 / taille`, taille de 400 a 100 par pas de 10 ; une touche l'arrete),
+  `0x221a9` (0, 1), puis la boucle **`0x6e29([307B])`** dont le debut joue `0x3f6f7`,
+  **`0x30e9f(vague)`** (vaisseaux 1-9 liberes, `0x487be`, `0x30dfc`, vaisseaux de la vague
+  `0x3166d`, etat des vagues suivantes, positions des points de navigation `0x22b25`, ailier
+  `0x304a9`), `0x2a1bd(0, 0)` (deja la vue 0 : sans effet), `0x27bc4(0, 0x3E)`, curseur au centre.
+  Etape gagnee : `[3079]` + 1 ; perdue : `AE` = 4.
+- **Fichier des missions** (`0x3601a(a, b)`) : numero en `1E6E + 2 x [9D90]` (`0xF` : MODULE.000),
+  nom dans la table des fichiers (`[8A54] + 16 n`) ; blocs 0 a 5 copies : fiche de la mission
+  (`955C`, `0x18`, a l'indice `4a + b`), 16 vagues (`687C`, `0x4D` chacune, `64a + 16b`), `9156`
+  (points de navigation : fiches de 0x40 octets, fin -1, `0x400`), 32 fiches de pilotes (`6E80`,
+  `0x2A`), `959C` (`0x28`), `9574` (`0x28`, par serie).
+- **Points de navigation** (`0x31c3e`) : table de 0x19 octets en `D256` (x, y de la carte =
+  position / 100 / 256, type, indice, pointeurs, position), selectionnables en `C462`, nombre
+  `BD18` ; le premier choisi par `0x229d5` (carte de navigation : hors modele pour l'instant).
+- **Decor** (`0x2a893`, a chaque changement de vue) : objets `0x22-0x29` (classe `0x3B`) autour de
+  la camera, au hasard ; `0x2A-0x30` (type 2) au loin dans une direction au hasard.
+- **Overlays, pour l'analyse** : dans le code d'un overlay, le segment d'un appel lointain est un
+  indice dans la **table des segments** (image + `0x10640`, un mot par entree de 8 octets) :
+  `0x478` -> talon `1135`, `0x438` -> `10F0`, `0x430` -> `10C8`... Le gestionnaire charge et
+  **deplace** les overlays en cours de partie (adresses de retour corrigees dans la pile).
+- **Champs lus par la boucle mais ecrits par des fonctions d'images ou de cockpit** (a fournir par
+  le Falcon) : `0x3ea73` (vue : echelle `3BE0`, rectangle `A816..A81C`, decalages du cockpit
+  `8DE6` / `8DE8`, secousse `9EFC`, rectangles `A868..A886`), `0x3f068` (cockpit de la classe :
+  `0769..076C`, modes de l'ecran `BF32` / `BF3A`, `D1A0`), images des classes (mot long +0x67 :
+  teste a zero et recopie par la logique ; `0x3f587`, `0x307f9`, `0x3e96f`).
 
 ### IA des vaisseaux (2026-10-22)
 Deux couches, **modelisees toutes deux (0 ecart)** : l'actionneur, et la decision du combat du

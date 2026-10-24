@@ -7,7 +7,8 @@
 # (offsets en hexa ; defaut : toutes). -m : a chaque entree dans 0x477e8, manoeuvre forcee (etape
 # 0) si le vaisseau en a une autre : pour verifier celles que le TrainSim ne choisit pas ; -t : le
 # joueur vise l'adversaire (souris sur sa position a l'ecran) et tire (bouton tenu) ; -c : tous les
-# 60 pas, l'adversaire est place contre le joueur (choc de vaisseaux).
+# 60 pas, l'adversaire est place contre le joueur (choc de vaisseaux) ; -p : crochets poses avant
+# le clic sur l'adversaire (preparation de la mission, 0x305c7, puis PAS pas).
 import random
 import struct
 import sys
@@ -15,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import banc
 import ia
+import mission
 import test_vol
 from overlays import overlays
 from unicorn import UC_HOOK_CODE
@@ -65,7 +67,17 @@ FONCTIONS = {
     0x471A4: (ia.F_471a4, 2, 0), 0x47420: (ia.F_47420, 2, 0), 0x474AC: (ia.F_474ac, 2, 0),
     0x47617: (ia.F_47617, 2, 0), 0x46722: (ia.F_46722, 2, 0), 0x4762D: (ia.F_4762d, 2, 0),
     0x4661E: (ia.F_4661e, 2, 0), 0x46834: (ia.F_46834, 2, 0),
-    0x2F67E: (ia.F_2f67e, 1, 16), 0x24FAD: (ia.F_24fad, 1, 16), 0x2F87D: (ia.F_2f87d, 1, 0), 0x44DE3: (ia.F_44de3, 1, 16),
+    0x2F67E: (ia.F_2f67e, 1, 16), 0x24FAD: (ia.F_24fad, 1, 16),
+    # preparation de la mission (mission.py, -p)
+    0x305C7: (mission.F_305c7, 2, 0), 0x3601A: (mission.F_3601a, 2, 0),
+    0x3F51E: (mission.F_3f51e, 1, 0), 0x30627: (mission.F_30627, 0, 0),
+    0x31C3E: (mission.F_31c3e, 0, 0), 0x46068: (mission.F_46068, 1, 16),
+    0x3F6F7: (mission.F_3f6f7, 0, 0), 0x30E9F: (mission.F_30e9f, 1, 0),
+    0x487BE: (mission.F_487be, 0, 0), 0x22B25: (mission.F_22b25, 1, 16),
+    0x460DC: (mission.F_460dc, 2, 16), 0x304A9: (mission.F_304a9, 0, 0),
+    0x2A1BD: (mission.F_2a1bd, 2, 0), 0x2A893: (mission.F_2a893, 0, 0),
+    0x3B4EE: (mission.F_3b4ee, 0, 0), 0x6D7D: (mission.F_6d7d, 0, 16),
+    0x2A1A4: (mission.F_2a1a4, 2, 0), 0x2F87D: (ia.F_2f87d, 1, 0), 0x44DE3: (ia.F_44de3, 1, 16),
     0x26BDA: (ia.F_26bda, 1, 32), 0x4522E: (ia.F_4522e, 2, 0), 0x27F90: (ia.F_27f90, 2, 16),
     0x44018: (ia.F_44018, 3, 0), 0x440ED: (ia.F_440ed, 3, 0), 0x459AE: (ia.F_459ae, 3, 0),
     0x45299: (ia.F_45299, 1, 16), 0x4573C: (ia.F_4573c, 2, 0), 0x453A9: (ia.F_453a9, 1, 16),
@@ -125,7 +137,10 @@ FONCTIONS = {
 AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
              # rendu et cockpit (dessin, poussiere 0x2a9a6, flammes des moteurs 0x2f8ea / 0x2fab7)
              0x24C6D, 0x23AA2, 0x2A9A6, 0x2F8EA, 0x2FAB7, 0x8818, 0x8939, 0x23C9E, 0x221E2,
-             0x23DCC, 0x53BB, 0x23DE7, 0x8897, 0x24BBA, 0xD820, 0x6BAE, 0x2746, 0xD83E, 0x109B2)
+             0x23DCC, 0x53BB, 0x23DE7, 0x8897, 0x24BBA, 0xD820, 0x6BAE, 0x2746, 0xD83E, 0x109B2,
+             # preparation de la mission : fichiers, images, cockpit, point de navigation
+             0x72DB, 0x10612, 0x3EEDA, 0x3F587, 0x3E96F, 0x3F068, 0x307F9, 0x229D5, 0x3EA73,
+             0x70C4, 0x5415, 0x3E516, 0x83F6, 0x30AFB)
 # idem, relevees au site d'appel (overlay 10F0 charge a l'appel puis libere) : site -> (fonction,
 # instruction suivante)
 SITES = {0x2CA96: (0x24F77, 0x2CA9B),
@@ -148,20 +163,42 @@ LONGS = {0x2D09B: (1,), 0x2D124: (1,), 0x8CD1: (0, 1), 0x8BA1: (0,), 0x8BCB: (0,
 ENNEMIS = {"salthi": (72, 45), "dralthi": (72, 88), "krant": (248, 45), "gratha": (248, 88)}
 
 
+_CHARGES = {}                            # overlay -> adresse (vide a chaque pose des crochets)
+_LUS = {}                                # overlay -> adresse ou il vient d'etre lu (banc)
+
+
+def _masque(off, n=24):
+    """Octets a comparer dans le code charge : pas le segment d'un appel lointain (9A off seg),
+    reloge au chargement."""
+    return [not any(EXE[off + k - j] == 0x9A for j in (3, 4) if k >= j) for k in range(n)]
+
+
 def adresse(b, off):
     if off < 0x20BC0:
         return b.base * 16 + off - 0x1200
     for o in OVS:
         if o["fichier"] <= off < o["fichier"] + o["taille"]:
-            return test_vol.charge(b, o["fichier"]) + off - o["fichier"]
+            if o["fichier"] not in _CHARGES and o["fichier"] in _LUS:
+                _CHARGES[o["fichier"]] = _LUS[o["fichier"]]
+            if o["fichier"] not in _CHARGES:
+                try:
+                    _CHARGES[o["fichier"]] = test_vol.charge(b, o["fichier"])
+                except AssertionError:
+                    _CHARGES[o["fichier"]] = None
+            if _CHARGES[o["fichier"]] is None:
+                raise AssertionError("overlay absent")
+            return _CHARGES[o["fichier"]] + off - o["fichier"]
     raise ValueError(hex(off))
 
 
 def main():
     a = sys.argv[1:]
-    force, tir, choc, cmd = None, False, False, False
-    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"]):
-        if a[0] == "-t":                 # le joueur vise l'objet 1 et tire
+    force, tir, choc, cmd, prep = None, False, False, False, False
+    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"]):
+        if a[0] == "-p":                 # preparation de la mission comprise
+            prep = True
+            a = a[1:]
+        elif a[0] == "-t":               # le joueur vise l'objet 1 et tire
             tir = True
             a = a[1:]
         elif a[0] == "-k":               # le joueur se sert de toutes les commandes
@@ -183,7 +220,11 @@ def main():
         choix.append(0x477E8)
     b = banc.Banc()
     script = (banc.RACINE / "tools-py/wc/scripts/simulateur.txt").read_text()
-    b.jouer(script.replace("clic 72 45", "clic %d %d" % ENNEMIS[ennemi]))
+    if prep:                             # (jusqu'a l'ecran du choix de l'adversaire)
+        lignes = script.splitlines()
+        b.jouer("\n".join(lignes[:[k for k, x in enumerate(lignes) if "clic 72 45" in x][0]]))
+    else:
+        b.jouer(script.replace("clic 72 45", "clic %d %d" % ENNEMIS[ennemi]))
     ds = (b.base + banc.DGROUP) * 16
     stats = {off: [0, 0, None] for off in choix}
     attente = {}
@@ -204,6 +245,7 @@ def main():
                 return
             if attente_aff or avant_site:   # (appele par une autre : deja dans son releve)
                 return
+
             sp = b.r('sp')
             ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
             ret = cs * 16 + ip
@@ -218,7 +260,8 @@ def main():
         off, avant, sp = attente_aff.pop(adr)
         apres = bytes(mu.mem_read(ds, 0x10000))
         lim = (sp - 0x1000) & 0xFFFF
-        affs.append((off, [(x, apres[x]) for x in range(lim) if avant[x] != apres[x]], b.r('ax')))
+        affs.append((off, [(x, apres[x]) for x in range(lim) if avant[x] != apres[x]], b.r('ax'),
+                     b.r('dx')))
 
     def son_entree(mu, adr, taille, _):
         if attente_aff or avant_site or attente_son:   # (son joue par l'affichage, ou par un
@@ -342,8 +385,13 @@ def main():
                         (r, b.r('ax'), b.r('dx')) if rendu else None)
     fonc_adr = set()
 
+    glob = [False]                       # (-p : fonctions des overlays reconnues a chaque instruction)
+
     def accrocher_fonctions():           # (overlays charges en cours de partie : 114B...)
+        _CHARGES.clear()
         for off in choix:
+            if glob[0] and off >= 0x20BC0:
+                continue
             try:
                 adr = adresse(b, off)
             except AssertionError:
@@ -358,7 +406,10 @@ def main():
     aff_adr = set()
 
     def accrocher_affichage():           # (overlays charges en cours de partie : 10F0)
+        _CHARGES.clear()
         for off in AFFICHAGE:
+            if glob[0] and off >= 0x20BC0:
+                continue
             try:
                 adr = adresse(b, off)
             except AssertionError:
@@ -381,11 +432,113 @@ def main():
                 lim = (sp - 0x1000) & 0xFFFF
                 affs.append((off, [(x, apres[x]) for x in range(lim) if avant[x] != apres[x]],
                              b.r('ax')))
-    for site, (off, apres) in SITES.items():
-        a1, a2 = adresse(b, site), adresse(b, apres)
-        b.mu.hook_add(UC_HOOK_CODE, site_avant(off, apres), None, a1, a1)
-        b.mu.hook_add(UC_HOOK_CODE, site_apres, None, a2, a2)
+    sites_adr = set()
+
+    def accrocher_sites():               # (overlays absents a l'ecran du choix : -p)
+        _CHARGES.clear()
+        for site, (off, apres) in SITES.items():
+            try:
+                a1, a2 = adresse(b, site), adresse(b, apres)
+            except AssertionError:
+                continue
+            if (site, a1) not in sites_adr:
+                sites_adr.add((site, a1))
+                b.mu.hook_add(UC_HOOK_CODE, site_avant(off, apres), None, a1, a1)
+                b.mu.hook_add(UC_HOOK_CODE, site_apres, None, a2, a2)
+    accrocher_sites()
+
+    def lecture(b_, chemin, pos, lin, n):    # overlay lu dans WC.EXE : crochets a sa place
+        if chemin.name.upper() != "WC.EXE":
+            return
+        lus = [o for o in OVS if pos <= o["fichier"] < pos + n]
+        for o in lus:
+            _LUS[o["fichier"]] = lin + o["fichier"] - pos
+        if lus:
+            accrocher_affichage()
+            accrocher_fonctions()
+            accrocher_sites()
+            for o in lus:
+                del _LUS[o["fichier"]]
+    b.apres_lecture.append(lecture)
     rnd = random.Random(graine)
+    if prep:
+        # Les overlays se chargent et se deplacent pendant la preparation : leurs fonctions sont
+        # reconnues a chaque instruction (debut de 6 octets, puis le controle de chaque crochet).
+        glob[0] = True
+        signes = {}
+        for off, crochet in [(o, entree) for o in choix] + [(o, aff_entree) for o in AFFICHAGE]:
+            if off < 0x20BC0:
+                continue
+            masque = _masque(off)
+            signes.setdefault(EXE[off:off + 6], []).append((off, EXE[off:off + 24], masque,
+                                                            crochet(off)))
+
+        def partout(mu, adr, taille, _):
+            # retours (adresse de retour corrigee si l'overlay a bouge : pile seule)
+            sp = b.r('sp')
+            for (ret, s), v in list(attente.items()):
+                if v and s == sp:
+                    retour(mu, ret, taille, _)
+            for ret, (o_, av_, s0) in list(attente_aff.items()):
+                if 4 <= ((sp - s0) & 0xFFFF) <= 16:
+                    aff_retour(mu, ret, taille, _)
+            if mu.mem_read(adr, 1)[0] != 0x55:
+                return
+            for off, sig, masque, f in signes.get(bytes(mu.mem_read(adr, 6)), ()):
+                if (off, adr) in fonc_adr or (off, adr) in aff_adr:   # (deja un crochet fixe)
+                    continue
+                lu = mu.mem_read(adr, 24)
+                if all(lu[k] == sig[k] for k in range(24) if masque[k]):
+                    f(mu, adr, taille, _)
+        h_glob = b.mu.hook_add(UC_HOOK_CODE, partout)
+        # Etape entiere (mission.F_etape_trainsim) : DGROUP a la tete de l'etape (0x41adb,
+        # overlay 11C4) et au premier tour de la boucle (0x6ec4), frontieres rejouees.
+        etape = {}
+        sig_e = EXE[0x41ADB:0x41ADB + 24]
+        msq_e = _masque(0x41ADB)
+
+        def tete(mu, adr, taille, _):
+            if etape or mu.mem_read(adr, 1)[0] != sig_e[0]:
+                return
+            lu = mu.mem_read(adr, 24)
+            if all(lu[k] == sig_e[k] for k in range(24) if msq_e[k]):
+                etape["avant"] = (bytes(mu.mem_read(ds, 0x10000)), len(sons), len(affs),
+                                  len(entrees), b.r('sp'))
+        h_tete = b.mu.hook_add(UC_HOOK_CODE, tete)
+        b.clic(*ENNEMIS[ennemi])
+        tour = [False]                   # (jusqu'au premier tour de la boucle : 0x6ec4)
+        a_tour = b.base * 16 + 0x6EC4 - 0x1200
+        def au_tour(mu, adr, taille, _):
+            if not tour[0]:
+                tour[0] = True
+                etape["apres"] = bytes(mu.mem_read(ds, 0x10000))
+        h_tour = b.mu.hook_add(UC_HOOK_CODE, au_tour, None, a_tour, a_tour)
+        while not tour[0] and b.fini is None:
+            b.tick()
+        b.mu.hook_del(h_tour)
+        b.mu.hook_del(h_tete)
+        if "avant" in etape:
+            avant, n0, a0, e0, sp0 = etape["avant"]
+            apres = etape["apres"]
+            m = ia.Mem(avant, test_vol.TABLES)
+            m.sons, m.affichages, m.entrees = iter(sons[n0:]), iter(affs[a0:]), iter(entrees[e0:])
+            try:
+                mission.F_etape_trainsim(m)
+                lim = (sp0 - 0x1000) & 0xFFFF
+                diff = [x for x in range(lim) if m.d[x] != apres[x]
+                        and not any(d <= x < f for d, f in HORS)]
+                print(f"  etape du TrainSim (0x41adb -> premier tour) : {len(diff)} octet(s) d'ecart"
+                      + (f" {[(hex(x), avant[x], apres[x], m.d[x]) for x in diff[:8]]}" if diff else ""))
+            except ia.NonModelise as e:
+                print("  etape du TrainSim : non modelise :", e)
+        b.mu.hook_del(h_glob)
+        if "DEBUG" in __import__("os").environ:
+            print("  attente_aff :", [(hex(k), hex(v[0])) for k, v in attente_aff.items()],
+                  "attente :", [(hex(k[0]), [hex(x[0]) for x in v]) for k, v in attente.items() if v])
+        glob[0] = False
+        accrocher_affichage()
+        accrocher_fonctions()
+        accrocher_sites()
     p0, t0 = b.pas, b.ticks
     touches = ["haut", "bas", "gauche", "droite", "+", "-", "tab"]
     def attente_vide():                  # (vrai si un appel verifie est en cours)
@@ -403,6 +556,7 @@ def main():
         if b.ticks % 50 == 0:
             accrocher_affichage()
             accrocher_fonctions()
+            accrocher_sites()
         if tir:
             d = b.dgroup()                # (ecran : relatif au centre de la vue, 3BE4 / 3BE6)
             ex, ey, cx, cy = (struct.unpack_from("<h", d, a)[0]

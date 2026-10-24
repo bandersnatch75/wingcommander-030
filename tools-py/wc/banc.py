@@ -114,6 +114,8 @@ class Banc:
         self.pas = 0                # pas du vol (appels de la mise a jour)
         self.au_pas = []            # fonctions appelees a chaque pas (banc) avant la mise a jour
         self.au_tick = []           # fonctions appelees a la fin de chaque tick (banc)
+        self.apres_lecture = []     # f(banc, chemin, position, adresse lineaire, taille) apres
+                                    # chaque lecture DOS (overlays charges : verif_ia.py)
         a = self.base * 16 + MAJ_VOL
         mu.hook_add(UC_HOOK_CODE, self._pas, None, a, a)
         mu.hook_add(UC_HOOK_INSN, self._in, None, 1, 0, UC_X86_INS_IN)
@@ -536,7 +538,10 @@ class Banc:
                 return
             f = self.fichiers[h]
             data = f[1][f[2]: f[2] + n]
-            self.mu.mem_write(self.lin(self.r('ds'), self.r('dx')), bytes(data))
+            lin = self.lin(self.r('ds'), self.r('dx'))
+            self.mu.mem_write(lin, bytes(data))
+            for g in self.apres_lecture:
+                g(self, f[0], f[2], lin, len(data))
             f[2] += len(data)
             ok()
             self.w('ax', len(data))

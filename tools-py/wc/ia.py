@@ -48,7 +48,13 @@ class Mem:
             raise NonModelise("affichage 0x%x" % off)
         for a, v in e[1]:
             self.d[a] = v
+        self.dx_affichage = e[3] if len(e) > 3 else 0
         return e[2]
+
+    def affichage_l(self, off):
+        """Comme affichage, pour une fonction qui rend un mot long (dx:ax)."""
+        ax = self.affichage(off)
+        return ((self.dx_affichage & 0xFFFF) << 16) | (ax & 0xFFFF)
 
     def son(self):
         """Poignee rendue par le pilote du son (0xb343, hors modele : il n'ecrit que dans son
@@ -3440,19 +3446,25 @@ def F_312a4(m, k, dmin, dmax):           # placement au hasard autour du joueur
 
 
 def F_30dfc(m, f):
-    """Debut d'une vague (fiche de vague f) : affichage, memoire des types 13, escortes."""
+    """Debut d'une vague (fiche de vague f) : images des types 13 rendues (0x30771), classes des
+    escortes (places 1-2 de C13A, 0xD octets) : celles que la vague n'emploie plus dechargees
+    (0x30afb), les siennes (f + 0x35, 2) chargees a la premiere place libre (0x307f9). Memoire et
+    images : hors modele."""
     m.affichage(0x5363)
-    for s in range(10):
+    for s in range(10):                  # 0x30771
         if m.o(TYPE, s) == 13:
-            raise NonModelise("memoire d'un type 13 rendue (0x70c4)")
+            m.affichage(0x70C4)
+            m.so(0xBFE0, s, -1)
     for si in (1, 2):
         b = m.b(0xC13A + 0xD * si)
         if b != -1 and not any(m.w(f + 0x35 + 2 * k) == b for k in range(2)):
-            raise NonModelise("escorte (0x30afb)")
+            m.affichage(0x30AFB)
+            m.sb(0xC13A + 0xD * si, -1)
     for d in range(2):
         w = m.w(f + 0x35 + 2 * d)
         if w != -1 and not any(m.b(0xC13A + 0xD * k) == w for k in range(4)):
-            raise NonModelise("escorte (0x307f9)")
+            if any(m.b(0xC13A + 0xD * k) == -1 for k in range(4)):
+                m.affichage(0x307F9)
     m.affichage(0x5386)
 
 

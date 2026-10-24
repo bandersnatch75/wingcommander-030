@@ -216,3 +216,30 @@ dans `CLAUDE.md` (Decisions d'architecture).
   centre ; haut : tangage 9 ; droite : lacet 8 ; Suppr : roulis). Souris : essayee a la main
   dans Hatari en fenetre (`scripts/run.sh VOL.PRG`) par le proprietaire : correcte ; reste la vraie machine
   (`docs/tests-materiel.md` F4).
+
+## 2026-10-24 : preparation d'une mission du TrainSim modelisee (etape A)
+
+- But : que le Falcon construise l'etat du premier tour au lieu d'un etat capture. Etape A :
+  modele Python (`tools-py/wc/mission.py`) de ce que l'original fait de la tete d'une etape du
+  TrainSim (`0x41adb`) au premier tour de la boucle : preparation (`0x305c7` : fichier des
+  missions, objets remis a zero, vaisseaux, points de navigation), lancement (`0x3b4ee`, 40 pas),
+  debut de la boucle (`0x30e9f`, vue `0x2a1bd`, decor `0x2a893`). `docs/analyse.md`.
+- **Frontieres** (ecritures relevees sur l'original puis rejouees, comme les affichages) :
+  chargement des blocs des fichiers (`0x72db`, `0x10612`), images des classes et du cockpit
+  (`0x307f9`, `0x30afb`, `0x3eeda`, `0x3f587`, `0x3e96f`, `0x3f068`, `0x3ea73`), memoire
+  (`0x70c4`), ecran (`0x5415`, `0x3e516`), son (`0x83f6`), carte de navigation (`0x229d5`). Le
+  modele lit les donnees de la mission dans le fichier du joueur (`GAMEDAT/MODULE.000`).
+- **Verification** (`verif_ia.py -p`) : les crochets sont poses avant le clic sur l'adversaire.
+  Les overlays se chargent et se deplacent pendant la preparation : leurs fonctions y sont
+  reconnues a chaque instruction (24 octets, sans le segment des appels lointains, reloge), et
+  leurs retours au pointeur de pile (l'adresse de retour est corrigee quand l'overlay bouge).
+  Controle d'ensemble : DGROUP a la tete de l'etape et au premier tour, compare au modele joue
+  d'un bloc (`mission.F_etape_trainsim`). **0 octet d'ecart contre les 4 adversaires** ; chaque
+  fonction aussi (`0x305c7`, `0x3601a`, `0x3f51e`, `0x30627`, `0x31c3e`, `0x3b4ee`, 40 x `0x6d7d`,
+  `0x30e9f`, `0x2a1bd`, `0x2a893`).
+- `ia.F_30dfc` (debut d'une vague, en vol aussi) : les escortes ne sont plus une branche non
+  modelisee (dechargement `0x30afb`, chargement `0x307f9` : frontieres).
+- Reste : seule la premiere etape est controlee (les suivantes demandent de gagner la
+  precedente) ; etape B : l'etat d'avant le choix de l'adversaire (menus, vol du debut de
+  campagne) ; etape C : portage 68030, et les champs des frontieres lus par la boucle (vue,
+  cockpit, images des classes) a fournir par le Falcon.

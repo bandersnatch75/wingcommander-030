@@ -1,0 +1,436 @@
+#!/usr/bin/env python3
+# Preparation d'une mission du TrainSim (docs/analyse.md, "Preparation d'une mission") : modele des
+# fonctions de l'original, memes noms (F_xxxxx) et memes conventions que ia.py (Mem : DGROUP en
+# petit-boutiste). Verifie par verif_ia.py -p (crochets poses avant le clic sur l'adversaire).
+# Hors modele (frontieres, ecritures relevees puis rejouees comme les affichages) : chargement et
+# liberation des blocs des fichiers (0x72db, 0x10612), images des classes et du cockpit (0x307f9,
+# 0x3eeda, 0x3f587, 0x3e96f, 0x3f068), choix du point de navigation (0x229d5).
+import struct
+from pathlib import Path
+
+import ia
+import vol
+from ia import m16, s32, ldiv
+from conteneur import blocs
+
+GAMEDAT = Path(__file__).resolve().parents[2] / "orig/gog/GAMEDAT"
+_BLOCS = {}
+
+
+def bloc(nom, n):
+    """Bloc n (decompresse) du fichier nom de GAMEDAT (copie du joueur)."""
+    nom = nom.upper()
+    if nom not in _BLOCS:
+        _BLOCS[nom] = [b[3] for b in blocs((GAMEDAT / nom).read_bytes())]
+    return _BLOCS[nom][n]
+
+
+def chaine(m, a):
+    s = bytearray()
+    while m.d[a & 0xFFFF]:
+        s.append(m.d[a & 0xFFFF])
+        a += 1
+    return s.decode("latin-1")
+
+
+def fichier(m, n):
+    """Nom du fichier n : table des fichiers (DGROUP, [8A54] + 16 n : nom, puis disque...)."""
+    return chaine(m, m.w(0x8A54) + 16 * n)
+
+
+def F_3601a(m, a, b):
+    """Donnees de la mission b de la serie a, lues dans le fichier des missions (nom en DGROUP,
+    numero en 1E6E + 2 x [9D90] : MODULE.000...) : fiche (955C, 0x18), 16 vagues (687C, 0x4D
+    chacune), 9156 (0x400), 32 pilotes (6E80, 0x2A chacun), 959C (0x28), 9574 (0x28, par serie)."""
+    nom = fichier(m, m.w(0x1E6E + 2 * m.w(0x9D90)))
+    for k, (off, n, dest) in enumerate((
+            ((4 * a + b) * 0x18, 0x18, 0x955C),
+            ((64 * a + 16 * b) * 0x4D, 0x4D0, 0x687C),
+            ((a << 12) + (b << 10), 0x400, 0x9156),
+            ((128 * a + 32 * b) * 0x2A, 0x540, 0x6E80),
+            ((4 * a + b) * 0x28, 0x28, 0x959C),
+            (a * 0x28, 0x28, 0x9574))):
+        m.affichage(0x72DB)              # (chargement du bloc k)
+        d = bloc(nom, k)[off:off + n]
+        m.d[dest:dest + n] = d
+        m.affichage(0x10612)             # (liberation)
+
+
+def F_3f51e(m, a):
+    """Objets remis a zero (0x286e6, 0 a 63) et variables du vol ; images (hors modele)."""
+    if m.w(0x2E12) == 1:
+        return
+    m.sw(0x2E12, 1)
+    m.sb(0x3BEE, -1)
+    for i in range(0x40):
+        ia.F_286e6(m, i)
+    m.sw(0xC752, 0)
+    m.sw(0xC0B8, 0)
+    m.sw(0x3BCE, 0)
+    m.sw(0x6643, 0)
+    m.sw(0x6626, -1)
+    m.sw(0x662A, -1)
+    m.sw(0x662E, -1)
+    for k in range(4):
+        m.sb(0xC13A + 0xD * k, -1)
+    m.affichage(0x3EEDA)
+    m.affichage(0x3F587)
+
+
+def F_46068(m, p):
+    """Vague de la mission qui contient la fiche de pilote p : la premiere active (octet +0x1E =
+    1), sinon la vague active qui precede la premiere qui la contient ; -1 si aucune."""
+    prem = -1
+    for v in range(16):
+        f = 0x687C + 0x4D * v
+        for k in range(10):
+            if m.w(f + 0x39 + 2 * k) == p:
+                if m.b(f + 0x1E) == 1:
+                    return v
+                if prem == -1:
+                    prem = v
+    if prem == -1:
+        return -1
+    v = prem
+    while m.b(0x687C + 0x4D * v + 0x1E) > 1:
+        v -= 1
+    return v
+
+
+def F_319f2(m, ax, ay, x, z):           # point de la carte (x / 100 / 256, z / 100 / 256)
+    m.sw(ax, m16(ldiv(x, 100) >> 8))
+    m.sw(ay, m16(ldiv(z, 100) >> 8))
+    if m.w(0x1114):
+        raise ia.NonModelise("carte agrandie (0x319c3)")
+
+
+def F_31c3e(m):
+    """Points de navigation de la mission (fiches de 0x40 octets en 9156, fin : -1) -> table de
+    0x19 octets en D256 (x, y de la carte, type, indice, pointeurs, position) ; points
+    selectionnables en C462 ; choix du premier (0x229d5)."""
+    m.sw(0x1114, 0)                      # 0x3198e(0)
+    m.sb(0xBD18, 0)
+    si, di = 0, 0x9156
+    loc = [0, 0, 0]
+    bp6 = 0
+    while m.w(di) != -1:
+        t = m.w(di)
+        p = m.w(di + 2)
+        n = m.b(0xBD18)
+        r = 0x19 * n
+        m.sb(0xD25E + r, 0)
+        if 0 <= t <= 4:
+            if t == 0:
+                loc = m.vec(0x689B + 0x4D * p)
+                bp6 = 0x687C + 0x4D * p
+            else:
+                f = 0x6E80 + 0x2A * p
+                bp6 = m.w(0x49DC + 0x6F * m.w(f))
+                loc = [s32(u + v) for u, v in zip(m.vec(0x689B + 0x4D * m.b(f + 8)), m.vec(f + 9))]
+            m.sb(0xC462 + si, n)
+            si += 1
+        m.sw(0xD25B + r, t)
+        m.sb(0xD25D + r, m.b(di + 2))
+        m.sw(0xD261 + r, di + 4)
+        m.svec(0xD263 + r, loc)
+        F_319f2(m, 0xD256 + r, 0xD258 + r, loc[0], loc[2])
+        m.sw(0xD25F + r, bp6)
+        m.sb(0xBD18, m.b(0xBD18) + 1)
+        di += 0x40
+    m.sb(0xC462 + si, -1)
+    m.sw(0xD25B + 0x19 * m.b(0xBD18), -1)
+    m.sb(0xC684, 0)
+    m.sb(0x660D, 0)
+    if m.b(0xBD18):
+        while not m.affichage(0x229D5):  # (premier point selectionnable : hors modele)
+            m.sb(0xC684, m.b(0xC684) + 1)
+
+
+def F_30627(m):
+    """Vaisseaux de la mission : le joueur (fiche 9560), puis les fiches 9562.. (8) dont le
+    pilote est disponible et la vague active ; points de navigation ; 8CF4 = premiere fiche de
+    type 8."""
+    for a in (0xC27E, 0x9D94, 0x9E16, 0x9E12, 0x9E42, 0x9E2C):
+        m.sw(a, 0)
+    di = m.w(0x9560)
+    f = 0x6E80 + 0x2A * di
+    m.sw(0xC242, m.w(f))
+    m.affichage(0x307F9)                 # (images de la classe du joueur)
+    ia.F_2cacc(m, 0, m.w(0xC242), -1)
+    m.sb(f + 8, m.b(0x955C))
+    if m.w(0x3077) == 0 and m.w(0xC0) != -1:
+        m.sb(f + 8, m.b(0xC0))
+    ia.F_314aa(m, 0, di, -1)
+    for k in range(9):
+        m.sb(0xD24C + k, 0)
+    m.sw(0xD92, 1)
+    m.sw(0x662C, -1)
+    for k in range(8):
+        p = m.w(0x9562 + 2 * k)
+        if p == -1:
+            continue
+        v = m.w(0x6E80 + 0x2A * p + 0x20)
+        if not ia.F_30538(m, v):
+            continue
+        if F_46068(m, p) != -1:
+            continue
+        ia.F_3166d(m, p, m.w(0x955C))
+        if m.w(0x662C) == -1 and 4 < v < 14:
+            m.sw(0x662C, m.w(0x6607))
+    m.sw(0xD92, 0)
+    F_31c3e(m)
+    n = 0
+    while m.w(0x6E80 + 0x2A * n) != 8:
+        n += 1
+    m.sw(0x8CF4, n)
+    m.sb(0xC9C, 0)
+    m.sw(0x6641, 0)
+
+
+def F_305c7(m, a, b):
+    """Preparation de la mission b de la serie a (TrainSim : depuis l'ecran du choix)."""
+    F_3601a(m, a, b)
+    F_3f51e(m, a)
+    r = m.affichage_l(0x3E96F)           # (images : rend un pointeur lointain, dx:ax)
+    m.sw(0x9D88, r & 0xFFFF)
+    m.sw(0x9D8A, r >> 16)
+    m.sw(0x5D57, m.w(0x5CE8))
+    m.sw(0x5D59, m.w(0x5CEA))
+    F_30627(m)
+    m.affichage(0x3F068)                 # (cockpit de la classe : hors modele)
+
+
+# --- debut de la boucle du vol (0x6e29, avant le premier tour) ------------------------------------
+def F_3f6f7(m):
+    m.sw(0x65A, 1)
+    m.sw(0x656, 1)
+    m.sw(0x658, 0)
+
+
+def F_4879a(m, s):                       # objet s libere (0x286e6), un de moins en 39A4
+    ia.F_286e6(m, s)
+    m.sw(0x39A4, ia.maxi(0, m16(m.w(0x39A4) - 1)))
+
+
+def F_487be(m):                          # objets de 6610 (20 octets) liberes
+    for k in range(0x14):
+        F_4879a(m, m.b(0x6610 + k))
+        m.sb(0x6610 + k, -1)
+    m.sw(0xC362, 0)
+
+
+def F_22fc2(m, n):                       # point de navigation n : un vaisseau (types 1 a 4) ?
+    return 1 if m.w(0xD25B + 0x19 * n) in (1, 2, 3, 4) else 0
+
+
+def F_45f74(m, p):                       # fiche de pilote p absente ou detruite (+0x26 = 3)
+    return 1 if p == -1 or m.b(0x6E80 + 0x2A * p + 0x26) == 3 else 0
+
+
+def F_460dc(m, p, out):
+    """Position du vaisseau de la fiche p : le vaisseau en vol, sinon le point de navigation de
+    sa vague + son decalage (1), sinon (absent, ou dans aucune vague) 0 et un vecteur nul."""
+    s = ia.F_45353(m, p)
+    if s != -1:
+        m.svec(out, m.vec(ia.pv(s)))
+        return 1
+    if F_45f74(m, p):
+        return 0
+    v = F_46068(m, p)
+    if v != -1:
+        m.svec(out, [s32(a + b) for a, b in zip(m.vec(0x689B + 0x4D * v), m.vec(0x6E89 + 0x2A * p))])
+        return 1
+    m.svec(out, [0, 0, 0])
+    return 0
+
+
+def F_22b25(m, n):                       # position du point de navigation n (vaisseaux)
+    if F_22fc2(m, n):
+        return F_460dc(m, m.b(0xD25D + 0x19 * n), 0xD263 + 0x19 * n)
+    return -1
+
+
+def F_21aea(m):
+    for a in (0x8D2B, 0x8D2D, 0x8D3A, 0x8D3C):
+        m.sw(a, 0)
+    m.sb(0x8D2A, 0)
+    m.sb(0x8D39, 0)
+
+
+def F_304a9(m):                          # ailier : ordre 8 (vole avec le joueur)
+    m.sw(0x6641, 0)
+    m.sb(0xC284, -1)
+    c = m.w(0x662C)
+    if c != -1:
+        m.sb(0xC284 + c, -1)
+        m.sw(0x6647, -1)
+        ia.F_457a6(m, c, 8)
+    F_21aea(m)
+
+
+def F_30e9f(m, v):
+    """Debut de la vague v (point de navigation C178) : vaisseaux 1-9 liberes (detruits s'ils
+    sont a l'ecran), objets de 6610 liberes, vague (0x30dfc), ses vaisseaux (0x3166d), etat des
+    vagues suivantes, positions des points de navigation, ailier."""
+    m.sw(0xC178, v)
+    f = 0x687C + 0x4D * v
+    m.sw(0x660B, 2 if m.b(f + 0x6B) == 2 else -1)
+    m.sw(0x31C2, 0x7FFF)
+    for i in range(1, 10):
+        t = m.o(ia.TYPE, i)
+        if t == 0 or m.b(0xC16E + i) == -1:
+            continue
+        if t >= 12 and m.o(0xAE4C, i) == 5:
+            m.sb(0x6EA6 + 0x2A * m.o(0xC974, i), 3)
+        if t == 13:
+            m.affichage(0x70C4)          # (memoire des images rendue)
+        if m.o(ia.ECRAN_X, i) != -0x7FFF:
+            ia.F_2e7c5(m, -1, i)
+        else:
+            ia.F_286e6(m, i)
+    F_487be(m)
+    m.sw(0xBFF6, 0)
+    ia.F_30dfc(m, f)
+    for k in range(10):
+        p = m.w(f + 0x39 + 2 * k)
+        if p != -1:
+            ia.F_3166d(m, p, v)
+    for k in range(0, 8, 2):
+        if m.b(f + 0x2D + k) != -1:
+            m.sb(0x687C + 0x4D * m.b(f + 0x2E + k) + 0x1E, m.b(f + 0x2D + k))
+    for n in range(m.b(0xBD18)):
+        F_22b25(m, n)
+    F_304a9(m)
+    m.sb(0xC9C, 0)
+
+
+def F_2a78b(m, s, p, d, r2, r1):
+    """Objet de decor s (classe 0x3B) : p + d x avant + r2 x droite + r1 x haut de la camera
+    (B792, B192, B492), + AC9E ; vitesse au hasard (+-2) ; angle au hasard."""
+    ia.F_2cacc(m, s, 0x3B, -1)
+    for axe, k in ((0xB792, s32(d << 8)), (0xB192, r2), (0xB492, r1)):
+        t = [ia.fmul(c, k) for c in m.vec(axe)]
+        p = [s32(a + b) for a, b in zip(p, t)] if axe == 0xB792 else [s32(b + a) for a, b in zip(p, t)]
+    m.svec(ia.pv(s), [s32(a + b) for a, b in zip(p, m.vec(0xAC9E))])
+    m.svec(ia.VIT + 12 * s, ia._vecteur_hasard(m, 2))
+    a = ia.F_ae23(m, 3, 0)
+    b = ia.F_ae23(m, 3, 0)
+    m.so(0xBEB2, s, m16(a + (ia.maxi(m16(1 - b), 0) << 4)))
+
+
+def F_2a893(m):
+    """Decor : objets 0x22-0x29 autour de la camera (0x2a78b), 0x2A-0x30 (type 2) au loin, dans
+    une direction au hasard (axes de l'objet 63 tournes), image au hasard."""
+    p = m.vec(0xC9F)
+    for s in range(0x22, 0x31):
+        if s < 0x2A:
+            d = ia.F_ae23(m, 0x578, 0)
+            r1 = s32(ia.F_44de3(m, d) << 8)
+            r2 = s32(ia.F_44de3(m, d) << 8)
+            F_2a78b(m, s, p, d, r2, r1)
+        else:
+            m.so(ia.TYPE, s, 2)
+            m.sw(0x914E, ia.F_44de3(m, 0x2D))
+            m.sw(0x914C, ia.F_44de3(m, 0x2D))
+            ia.F_27bc4(m, 0x3D, 0x3F)
+            d, a = vol.tourner(m.t, m.w(0x914C), m.vec(0xB1AA), m.vec(0xB7AA), lacet=True)
+            m.svec(0xB1AA, d)
+            m.svec(0xB7AA, a)
+            h, a = vol.tourner(m.t, m.w(0x914E), m.vec(0xB4AA), m.vec(0xB7AA))
+            m.svec(0xB4AA, h)
+            m.svec(0xB7AA, a)
+            m.svec(ia.pv(s), [ia.fmul(c, 0x3A9800) for c in m.vec(0xB7AA)])
+            m.so(0xBB02, s, m16(ia.F_ae23(m, 5, 0) + 0x20))
+
+
+def F_2a1bd(m, v, obj):
+    """Vue v (6624) sur l'objet obj (6600) ; distance de coupure C42A = max(10, rayon) ; images
+    de la vue (0x3ea73, hors modele) ; camera (0x2988d) ; decor (0x2a893)."""
+    if v == m.w(0x6624):
+        if v == 4:
+            m.sw(0xC9D, 1 - m.w(0xC9D))
+        return
+    if v == 6 and m.w(0x6626) == -1:
+        return
+    m.sb(0x6600, obj)
+    if v == 4 and m.o(ia.TYPE, ia._octet(obj)) == 13:
+        v = 8
+    m.sw(0x6624, v)
+    m.sw(0xC42A, ia.maxi(m.o(ia.RAYON, obj), 10) if obj != -1 else 10)
+    if 0 <= v <= 3:
+        m.affichage(0x3EA73)
+    else:
+        raise ia.NonModelise("vue %d (0x2a1bd)" % v)
+    if m.w(0x3BCE) == 1:
+        m.sw(0x3BCE, 0)
+        ia.F_2988d(m)
+        m.sw(0x3BCE, 1)
+    else:
+        ia.F_2988d(m)
+    F_2a893(m)
+
+
+# --- lancement (0x3b4ee) et etape du TrainSim (0x419ee) -------------------------------------------
+def F_6d7d(m):                           # pas, ecran recopie (B0 <= 1), rendu
+    ia.F_5515(m)
+    if m.w(0xB0) <= 1:
+        m.affichage(0x5415)
+    return ia.F_6b06(m)
+
+
+def F_2a1a4(m, v, obj):                  # vue v imposee (meme si c'est deja la vue courante)
+    m.sw(0x6624, -1)
+    F_2a1bd(m, v, obj)
+
+
+def F_3b4ee(m):
+    """Lancement : 40 pas (0x6d7d) depuis la vue du cockpit, le texte de la mission grossissant
+    (0xc800 / taille, de 400 a 100 par pas de 10 ; 0x3e516, 0x53bb : hors modele) ; AC = 1
+    pendant le lancement."""
+    r = m.affichage_l(0x72DB)
+    m.sw(0x9D60, r & 0xFFFF)
+    m.sw(0x9D62, r >> 16)
+    m.sw(0xAC, 1)
+    F_2a1a4(m, 0, 0)
+    si = 0x190
+    m.sw(0xB0, 1)
+    for _ in range(0x28):                # (une touche arrete le lancement : hors modele)
+        if F_6d7d(m):
+            ldiv(0xC800, si)
+            m.affichage(0x3E516)
+            m.affichage(0x53BB)
+        if si > 0x64:
+            si -= 10
+    m.affichage(0x10612)
+    m.affichage(0x5415)
+    m.sw(0xAC, 0)
+    m.affichage(0x83F6)
+
+
+def F_debut_boucle(m, di):
+    """Debut de la boucle du vol (0x6e29, avant le premier tour) : vague di (-1 : celle de la
+    fiche du joueur), vue du cockpit, camera, curseur au centre de la vue."""
+    m.sw(0xB0, 1)
+    m.sw(0x8501, 0xA812)
+    F_3f6f7(m)
+    if di == -1:
+        di = m.b(0x6E88 + 0x2A * m.w(0x9560))
+    F_30e9f(m, di)
+    F_2a1bd(m, 0, 0)
+    ia.F_27bc4(m, 0, 0x3E)
+    m.entree("curseur")
+    m.sw(0xC6, 0)
+    m.sw(0xAE, 0)
+
+
+def F_etape_trainsim(m):
+    """Une etape du TrainSim (0x41adb, [3079] = 0 a 3), jusqu'au premier tour de la boucle."""
+    m.sw(0x3077, 1)
+    ia.F_6b9b(m)
+    F_305c7(m, 0, m.w(0x3079))
+    F_3b4ee(m)
+    if m.w(0x3004):
+        raise ia.NonModelise("etape avec vague imposee ([3004], 0x41b00)")
+    m.affichage(0x221A9)
+    m.affichage(0x221A9)
+    F_debut_boucle(m, m.w(0x307B))
