@@ -1,0 +1,1168 @@
+; pilotes.i - entrees des pilotes graphiques de Wing Commander (TM.DRV, SUPERTM.DRV, bloc 0 : VGA)
+; utilisees par l'affichage du vol, en 68030, au pixel pres comme le modele (tools-py/wc/pilotes.py,
+; lui-meme verifie contre le code original). A inclure apres echelle.i (ECH_BPP = 1, ECH_LIGNE =
+; 320).
+;
+; Memoire du PC : a5 = DGROUP (ordre 68000). Tampons en index (un octet par pixel), lignes de PAS
+; octets : l'ecran (segment $A000, 320 x 200) et la vue (segment VUE_SEG, 232 x 81) ; un
+; descripteur (adresse dans le DGROUP) donne le segment, la table des lignes (mots du DGROUP :
+; decalage de chaque ligne) et la decoupe x0, y0, x1, y1. Pointeurs lointains (seg:off, mots
+; longs) -> adresses : loin_adr (poignees d'images : segment $100 + fichier, offset bloc + 1 ->
+; images.bin ; $A000, VUE_SEG ; tas lointain $8000-$8FFF ; DGROUP).
+; Parametres : variables p_xxx (p_desc, p_x, p_y, p_img, p_idx, p_angle, p_ech, p_drap, p_coul ;
+; p_dclip <> 0 : decoupe p_clip au lieu de celle du descripteur, copie faite par l'appelant). Les
+; routines gardent d4-d7/a2-a6.
+
+VUE_SEG		equ	$9000
+SEG_DS		equ	$1231
+PAS		equ	320
+ECR_ECRIT	equ	200		; (aff_lignes + ECR_ECRIT : lignes ecrites hors recopie de la vue)
+
+	section	text
+
+; --- adresses ------------------------------------------------------------------------------------
+; d0.l = pointeur lointain -> a0 = adresse (branche non modelisee si inconnu). Modifie d0-d1.
+loin_adr:
+	move.l	d0,d1
+	swap	d1			; segment
+	cmp.w	#$100,d1
+	blo.s	.s
+	cmp.w	#$200,d1
+	blo	poignee_adr
+.s:	and.l	#$ffff,d0		; offset
+	cmp.w	#$A000,d1
+	bne.s	.v
+	move.l	aff_ecran,a0
+	add.l	d0,a0
+	rts
+.v:	cmp.w	#VUE_SEG,d1
+	bne.s	.d
+	move.l	aff_vue,a0
+	add.l	d0,a0
+	rts
+.d:	cmp.w	#SEG_DS,d1
+	bne.s	.t
+	lea	(a5,d0.l),a0
+	rts
+.t:	cmp.w	#$8000,d1
+	blo.s	.nm
+	cmp.w	#VUE_SEG,d1
+	bhs.s	.nm
+	sub.w	#$8000,d1
+	and.l	#$ffff,d1
+	lsl.l	#4,d1
+	add.l	d1,d0
+	move.l	aff_tas,a0
+	add.l	d0,a0
+	rts
+.nm:	NONMOD	60
+
+; d0.l = poignee ($100 + fichier : offset bloc + 1) -> a0 = debut du bloc (images.bin). Modifie
+; d0-d1.
+poignee_adr:
+	cmp.l	aff_derp,d0
+	bne.s	.c
+	move.l	aff_dera,a0
+	rts
+.c:	move.l	d0,aff_derp
+	move.l	d2,-(sp)
+	move.l	d0,d1
+	swap	d1
+	and.w	#$ff,d1			; fichier
+	subq.w	#1,d0			; bloc
+	move.l	aff_images,a0
+	move.w	(a0)+,d2
+	subq.w	#1,d2
+.e:	cmp.w	(a0),d1
+	bne.s	.n
+	cmp.w	2(a0),d0
+	beq.s	.ok
+.n:	lea	16(a0),a0
+	dbra	d2,.e
+	move.l	(sp)+,d2
+	clr.l	aff_derp
+	NONMOD	61
+.ok:	move.l	8(a0),d0
+	move.l	aff_images,a0
+	add.l	d0,a0
+	move.l	a0,aff_dera
+	move.l	(sp)+,d2
+	rts
+
+; d0.l = pointeur d'un bloc d'images, d1.w = indice -> a0 = image preparee, Z = 1 si absente
+; (pointeur de segment nul, indice hors du bloc). Modifie d0-d1.
+image_adr:
+	move.l	d0,-(sp)
+	swap	d0
+	tst.w	d0
+	beq.s	.non
+	move.l	(sp),d0
+	move.w	d1,-(sp)
+	bsr	loin_adr
+	move.w	(sp)+,d1
+	and.l	#$ffff,d1
+	cmp.l	(a0),d1
+	bhs.s	.non
+	move.l	4(a0,d1.l*4),d0
+	add.l	d0,a0
+	addq.l	#4,sp
+	moveq	#1,d0			; Z = 0
+	rts
+.non:	addq.l	#4,sp
+	moveq	#0,d0			; Z = 1
+	rts
+
+; p_desc -> s_base (adresse du segment), s_table (adresse de la table des lignes dans a5),
+; s_clip (decoupe du descripteur, ou p_clip si p_dclip). Modifie d0-d1/a0-a1.
+surface:
+	moveq	#0,d0
+	move.w	p_desc,d0
+	lea	(a5,d0.l),a1
+	moveq	#0,d1
+	move.w	2(a1),d1
+	lea	(a5,d1.l),a0
+	move.l	a0,s_table
+	move.w	(a1),d0
+	swap	d0
+	clr.w	d0
+	bsr	loin_adr
+	move.l	a0,s_base
+	moveq	#0,d0
+	move.w	p_desc,d0
+	lea	4(a5,d0.l),a1
+	tst.w	p_dclip
+	beq.s	.d
+	lea	p_clip,a1
+.d:	move.l	(a1)+,s_clip
+	move.l	(a1),s_clip+4
+	rts
+
+; d1.w = x, d2.w = y -> a0 = adresse du pixel (surface) ; ligne marquee (ecran ou vue :
+; marquer_lignes). Modifie d0.
+pixel_adr:
+	move.l	s_base,a0
+	cmp.l	aff_ecran,a0
+	bne.s	.v
+	lea	aff_lignes,a0
+	st	(a0,d2.w)
+	st	ECR_ECRIT(a0,d2.w)
+	bra.s	.n
+.v:	cmp.l	aff_vue,a0
+	bne.s	.n
+	lea	vue_lignes,a0
+	st	(a0,d2.w)
+.n:	move.l	s_table,a0
+	moveq	#0,d0
+	move.w	(a0,d2.w*2),d0
+	add.w	d1,d0			; (decalage 16 bits dans le segment, comme l'original)
+	move.l	s_base,a0
+	add.l	d0,a0
+	rts
+
+; --- SUPERTM.DRV ---------------------------------------------------------------------------------
+; parametres d'echelle.i depuis p_x, p_y, p_ech, p_angle, p_drap, la surface ; a0 = image
+ech_params:
+	move.w	p_x,ech_x
+	move.w	p_y,ech_y
+	move.w	p_ech,ech_s
+	move.w	p_angle,d0
+	bpl.s	.a
+	add.w	#360,d0
+.a:	move.w	d0,ech_angle
+	move.w	p_drap,d0
+	and.w	#$30,d0
+	move.w	d0,ech_drap
+	move.l	s_clip,ech_clip
+	move.l	s_clip+4,ech_clip+4
+	move.l	s_table,a1
+	moveq	#0,d0
+	move.w	(a1),d0
+	move.l	s_base,a1
+	add.l	d0,a1
+	move.l	a1,ech_cible
+	rts
+
+; Entree 0 (0x15e9) : image p_img / p_idx mise a l'echelle et tournee (etat de la rotation garde
+; dans ech_etat). Lignes de sa boite (0x708, celle de l'effacement) marquees.
+su_dessiner:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	move.l	p_img,d0
+	move.w	p_idx,d1
+	bsr	image_adr
+	beq.s	.f
+	move.w	ech_etat,-(sp)
+	bsr	su_boite_brute
+	move.w	(sp)+,ech_etat
+	tst.w	ech_nboite
+	beq.s	.d
+	move.w	ech_brute+2,d0
+	move.w	ech_brute+6,d1
+	bsr	marquer_lignes
+.d:	move.l	p_img,d0
+	move.w	p_idx,d1
+	bsr	image_adr
+	move.l	a0,-(sp)
+	bsr	ech_params
+	move.l	(sp)+,a0
+	bsr	ech_dessiner
+.f:	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; lignes d0.w a d1.w (comprises) de la surface marquees : ecran (aff_lignes : a convertir,
+; ECR_ECRIT : ecrites autrement que par la recopie de la vue) ou vue (vue_lignes : a recopier).
+; Garde les registres.
+marquer_lignes:
+	movem.l	d0-d1/a1,-(sp)
+	tst.w	d0
+	bpl.s	.a
+	moveq	#0,d0
+.a:	move.l	s_base,a1
+	cmp.l	aff_vue,a1
+	beq.s	.v
+	cmp.l	aff_ecran,a1
+	bne.s	.f
+	cmp.w	#199,d1
+	ble.s	.b
+	move.w	#199,d1
+.b:	sub.w	d0,d1
+	bmi.s	.f
+	lea	aff_lignes,a1
+	add.w	d0,a1
+.l:	st	ECR_ECRIT(a1)
+	st	(a1)+
+	dbra	d1,.l
+	bra.s	.f
+.v:	cmp.w	#255,d1
+	ble.s	.c
+	move.w	#255,d1
+.c:	sub.w	d0,d1
+	bmi.s	.f
+	lea	vue_lignes,a1
+	add.w	d0,a1
+.m:	st	(a1)+
+	dbra	d1,.m
+.f:	movem.l	(sp)+,d0-d1/a1
+	rts
+
+; Boite englobante du dessin (0x708) non decoupee -> ech_brute, ech_nboite = 1 (0 : hors de la
+; decoupe, ou image absente). Surface faite.
+su_boite_brute:
+	movem.l	d2-d7/a2-a6,-(sp)
+	clr.w	ech_nboite
+	move.l	p_img,d0
+	move.w	p_idx,d1
+	bsr	image_adr
+	beq	.f
+	move.l	a0,-(sp)
+	bsr	ech_params
+	move.l	(sp)+,a0
+	move.w	ech_angle,d0		; angle 0-179 (demi-tour = deux miroirs)
+	move.w	ech_drap,d1
+	cmp.w	#180,d0
+	blo.s	.a
+	sub.w	#180,d0
+	eor.w	#$30,d1
+.a:	tst.w	d0
+	beq.s	.droit
+	cmp.w	#90,d0
+	beq.s	.droit
+	move.w	#1,ech_seule
+	cmp.w	#$100,ech_s
+	bhs.s	.ag
+	bsr	rot_reduite
+	bra.s	.r
+.ag:	bsr	rot_agrandie
+.r:	clr.w	ech_seule
+	bra	.f
+.droit:	bsr	boite_droite
+.f:	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; Boite des angles 0 et 90 (0x7f8, 0x8be en reduction, produits 8 bits ; 0xdea, 0x11b5 en
+; agrandissement) : a0 = image, d0 = angle (0 / 90), d1 = drapeaux (apres le demi-tour).
+; Comme echelle.boite.
+boite_droite:
+	move.w	(a0),d2			; dr
+	move.w	2(a0),d3		; ga
+	move.w	4(a0),d4		; ha
+	move.w	6(a0),d5		; ba
+	move.w	d3,bd_W
+	add.w	d2,bd_W
+	addq.w	#1,bd_W
+	move.w	d4,bd_H
+	add.w	d5,bd_H
+	addq.w	#1,bd_H
+	tst.w	d0
+	bne.s	.q90
+	move.w	d3,d6			; ex = ga (dr si miroir $10)
+	btst	#4,d1
+	beq.s	.e1
+	move.w	d2,d6
+.e1:	move.w	d4,d7			; ey = ha (ba si $20)
+	btst	#5,d1
+	beq.s	.e2
+	move.w	d5,d7
+.e2:	move.w	bd_W,bd_lx
+	move.w	bd_H,bd_ly
+	clr.w	bd_q90
+	bra.s	.ech
+.q90:	move.w	d5,d6			; ex = ba (f 0, $20) / ha ($10, $30)
+	btst	#4,d1
+	beq.s	.e3
+	move.w	d4,d6
+.e3:	move.w	d3,d7			; ey = ga (0, $10) / dr ($20, $30)
+	btst	#5,d1
+	beq.s	.e4
+	move.w	d2,d7
+.e4:	move.w	bd_H,bd_lx
+	move.w	bd_W,bd_ly
+	move.w	#1,bd_q90
+.ech:	lea	ech_clip,a1
+	moveq	#0,d5
+	move.w	ech_s,d5
+	cmp.w	#$100,d5
+	bhs	.agr
+	; reduction : produits 8 bits
+	move.w	ech_x,d0
+	move.w	d6,d2
+	bsr	.bord8			; d0 = x0, d3 = fx
+	cmp.w	4(a1),d0
+	bgt	.non
+	move.w	d0,bd_x0
+	move.w	d3,bd_fx
+	move.w	ech_y,d0
+	move.w	d7,d2
+	bsr	.bord8
+	cmp.w	6(a1),d0
+	bgt	.non
+	move.w	d0,bd_y0
+	move.w	d3,bd_fy
+	tst.w	bd_q90
+	bne.s	.r90
+	move.w	bd_lx,d2
+	move.w	bd_fx,d3
+	bsr	.long8
+	add.w	bd_x0,d0
+	cmp.w	(a1),d0
+	blt	.non
+	move.w	d0,bd_x1
+	move.w	bd_ly,d2
+	move.w	bd_fy,d3
+	bsr	.long8
+	add.w	bd_y0,d0
+	cmp.w	2(a1),d0
+	blt	.non
+	move.w	d0,bd_y1
+	bra	.oui
+.r90:	move.w	bd_ly,d2		; (0x8be : y d'abord)
+	move.w	bd_fy,d3
+	bsr	.long8
+	add.w	bd_y0,d0
+	cmp.w	2(a1),d0
+	blt	.non
+	move.w	d0,bd_y1
+	move.w	bd_lx,d2
+	move.w	bd_fx,d3
+	bsr	.long8
+	add.w	bd_x0,d0
+	cmp.w	(a1),d0
+	blt	.non
+	move.w	d0,bd_x1
+	bra	.oui
+	; agrandissement : produits 16 bits ; 90 degres : etendue x + 1, fraction non inversee
+.agr:	tst.w	bd_q90
+	beq.s	.g0
+	addq.w	#1,d6
+.g0:	move.w	ech_x,d0
+	move.w	d6,d2
+	bsr	.bord16
+	cmp.w	4(a1),d0
+	bgt	.non
+	move.w	d0,bd_x0
+	move.w	d3,bd_fx
+	move.w	ech_y,d0
+	move.w	d7,d2
+	bsr	.bord16
+	cmp.w	6(a1),d0
+	bgt	.non
+	move.w	d0,bd_y0
+	move.w	d3,bd_fy
+	move.w	bd_lx,d2
+	move.w	bd_fx,d3
+	bsr	.long16
+	tst.w	d0
+	bmi	.non
+	add.w	bd_x0,d0
+	cmp.w	(a1),d0
+	blt	.non
+	move.w	d0,bd_x1
+	move.w	bd_ly,d2
+	move.w	bd_fy,d3
+	bsr	.long16
+	tst.w	d0
+	bmi	.non
+	add.w	bd_y0,d0
+	cmp.w	2(a1),d0
+	blt	.non
+	move.w	d0,bd_y1
+.oui:	lea	ech_brute,a1
+	move.w	bd_x0,(a1)+
+	move.w	bd_y0,(a1)+
+	move.w	bd_x1,(a1)+
+	move.w	bd_y1,(a1)
+	move.w	#1,ech_nboite
+	rts
+.non:	clr.w	ech_nboite
+	rts
+; d0 = p, d2 = e -> d0 = p - ((e & $ff) x s >> 8), d3 = (-produit) & $ff
+.bord8:	moveq	#0,d3
+	move.b	d2,d3
+	mulu	d5,d3
+	move.w	d3,d2
+	lsr.w	#8,d2
+	sub.w	d2,d0
+	neg.w	d3
+	and.w	#$ff,d3
+	rts
+; d2 = n, d3 = fraction -> d0 = ((n & $ff) x s >> 8 + retenue de l'octet bas + fraction) & $ff + 1
+.long8:	moveq	#0,d0
+	move.b	d2,d0
+	mulu	d5,d0
+	moveq	#0,d2
+	move.b	d0,d2
+	add.w	d3,d2
+	lsr.w	#8,d2			; retenue
+	lsr.w	#8,d0
+	add.w	d2,d0
+	and.w	#$ff,d0
+	addq.w	#1,d0
+	rts
+; d0 = p, d2 = e -> d0 = p - (e x s >> 8 sur 16 bits), d3 = fraction (0 deg : -produit, 90 : produit)
+.bord16:
+	moveq	#0,d3
+	move.w	d2,d3
+	mulu.l	d5,d3			; (s < $10000)
+	move.l	d3,d2
+	lsr.l	#8,d2
+	sub.w	d2,d0
+	tst.w	bd_q90
+	bne.s	.b9
+	neg.l	d3
+.b9:	and.l	#$ff,d3
+	rts
+; d2 = n, d3 = fraction -> d0 = ((n x s + fraction) >> 8 sur 16 bits) - 1
+.long16:
+	moveq	#0,d0
+	move.w	d2,d0
+	mulu.l	d5,d0
+	add.l	d3,d0
+	lsr.l	#8,d0
+	subq.w	#1,d0
+	rts
+
+; Entree 1 (0x1532) : boite englobante du dessin, decoupee, remplie de p_coul.
+su_effacer:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	bsr	su_boite_brute
+	tst.w	ech_nboite
+	beq.s	.f
+	movem.w	ech_brute,d0-d3
+	bsr	remplir_rect
+.f:	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; Entree 2 (0x14ec) : boite non decoupee -> d0 = 1 (boite dans ech_brute : 4 mots), ou 0 (rien).
+; (l'original la range dans un rectangle de sa pile)
+su_boite:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	bsr	su_boite_brute
+	moveq	#0,d0
+	tst.w	ech_nboite
+	beq.s	.f
+	moveq	#1,d0
+.f:	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; Entree 3 (0x7454) : vue (p_desc) recopiee a l'ecran (p_desc2) par les segments de l'entree p_rect
+; de la table des vues (+4 : origine x, +6 : origine y de la vue a l'ecran, puis (x, y, n), fin -1).
+; Vue vers l'ecran, meme entree que la fois precedente : seuls les segments dont la ligne de la vue
+; (vue_lignes) ou celle de l'ecran (ECR_ECRIT) a ete ecrite depuis sont recopies (les autres sont
+; deja a l'ecran) ; marques effaces ensuite.
+su_recopier:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	move.l	s_base,a2
+	move.l	s_table,a3
+	move.w	p_desc2,p_desc
+	bsr	surface
+	move.l	s_base,a4
+	move.l	s_table,a6
+	moveq	#0,d0
+	move.w	p_rect,d0
+	lea	(a5,d0.l),a1
+	sf	rc_tout
+	cmp.l	aff_vue,a2
+	bne.s	.t
+	cmp.l	aff_ecran,a4
+	bne.s	.t
+	cmp.w	rc_rect,d0
+	beq.s	.t0
+.t:	st	rc_tout
+.t0:	move.w	d0,rc_rect
+	move.w	4(a1),d4		; ox
+	move.w	6(a1),d5		; oy
+	addq.l	#8,a1
+.s:	move.w	(a1)+,d1		; x
+	cmp.w	#-1,d1
+	beq	.f
+	move.w	(a1)+,d2		; y
+	move.w	(a1)+,d3		; n
+	move.w	d2,d6
+	sub.w	d5,d6
+	tst.b	rc_tout
+	bne.s	.o
+	lea	vue_lignes,a0
+	tst.b	(a0,d6.w)
+	bne.s	.o
+	lea	aff_lignes+ECR_ECRIT,a0
+	tst.b	(a0,d2.w)
+	beq	.s			; (ligne deja a l'ecran)
+.o:	moveq	#0,d0
+	move.w	(a3,d6.w*2),d0
+	move.w	d1,d7
+	sub.w	d4,d7
+	add.w	d7,d0
+	lea	(a2,d0.l),a0		; source
+	moveq	#0,d0
+	move.w	(a6,d2.w*2),d0
+	add.w	d1,d0
+	lea	(a4,d0.l),a5		; destination (a5 rendu a la sortie)
+	cmp.l	aff_ecran,a4
+	bne.s	.e
+	move.l	a3,-(sp)
+	lea	aff_lignes,a3
+	st	(a3,d2.w)
+	move.l	(sp)+,a3
+.e:	move.w	d3,d0			; par mots longs, puis le reste
+	lsr.w	#2,d0
+	bra.s	.cl2
+.cl:	move.l	(a0)+,(a5)+
+.cl2:	dbra	d0,.cl
+	and.w	#3,d3
+	bra.s	.c2
+.c:	move.b	(a0)+,(a5)+
+.c2:	dbra	d3,.c
+	bra	.s
+.f:	lea	vue_lignes,a0		; marques effacees
+	moveq	#256/4-1,d0
+.z:	clr.l	(a0)+
+	dbra	d0,.z
+	lea	aff_lignes+ECR_ECRIT,a0
+	moveq	#200/4-1,d0
+.z2:	clr.l	(a0)+
+	dbra	d0,.z2
+	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; (d0, d1) - (d2, d3) limite a s_clip, rempli de p_coul (rien si vide). Modifie d0-d3/a0-a1.
+remplir_rect:
+	lea	s_clip,a1
+	cmp.w	(a1),d0
+	bge.s	.a
+	move.w	(a1),d0
+.a:	cmp.w	2(a1),d1
+	bge.s	.b
+	move.w	2(a1),d1
+.b:	cmp.w	4(a1),d2
+	ble.s	.c
+	move.w	4(a1),d2
+.c:	cmp.w	6(a1),d3
+	ble.s	.d
+	move.w	6(a1),d3
+.d:	sub.w	d0,d2			; largeur - 1
+	bmi.s	.f
+	cmp.w	d1,d3
+	blt.s	.f
+	movem.l	d4-d5,-(sp)
+	move.b	p_coul+1,d5
+	move.w	d1,d4
+.l:	movem.w	d0/d2,-(sp)
+	move.w	d0,d1
+	move.w	d4,d2
+	bsr	pixel_adr
+	movem.w	(sp)+,d0/d2
+	move.w	d2,d1
+.p:	move.b	d5,(a0)+
+	dbra	d1,.p
+	addq.w	#1,d4
+	cmp.w	d3,d4
+	ble.s	.l
+	movem.l	(sp)+,d4-d5
+.f:	rts
+
+; --- TM.DRV --------------------------------------------------------------------------------------
+; Entree 6 (0xe86) : image p_img / p_idx sans echelle en (p_x, p_y) : segments de l'image (pixels
+; opaques), decoupes ; segment de pointeur nul ou indice hors du bloc : rien.
+tm_image:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	move.l	p_img,d0
+	move.w	p_idx,d1
+	bsr	image_adr
+	beq	.f
+	lea	8(a0),a2		; segments
+	movem.w	s_clip,d4-d7		; x0, y0, x1, y1
+	move.l	s_table,a3
+	move.l	s_base,a4
+.s:	move.w	(a2)+,d3		; n
+	beq	.f
+	move.w	(a2)+,d0		; x
+	move.w	(a2)+,d2		; y
+	move.l	a2,a1			; pixels
+	move.w	d3,d1
+	addq.w	#1,d1
+	and.w	#-2,d1
+	add.w	d1,a2
+	add.w	p_y,d2
+	cmp.w	d5,d2
+	blt	.s
+	cmp.w	d7,d2
+	bgt	.s
+	add.w	p_x,d0			; X0
+	move.w	d0,d1
+	add.w	d3,d1
+	subq.w	#1,d1			; X1
+	cmp.w	d4,d0
+	bge.s	.g
+	sub.w	d0,a1			; (X0 < x0 : pixels sautes)
+	add.w	d4,a1
+	move.w	d4,d0
+.g:	cmp.w	d6,d1
+	ble.s	.dr
+	move.w	d6,d1
+.dr:	sub.w	d0,d1
+	bmi	.s
+	cmp.l	aff_ecran,a4
+	bne.s	.v
+	lea	aff_lignes,a0
+	st	(a0,d2.w)
+	st	ECR_ECRIT(a0,d2.w)
+	bra.s	.e
+.v:	cmp.l	aff_vue,a4
+	bne.s	.e
+	lea	vue_lignes,a0
+	st	(a0,d2.w)
+.e:	moveq	#0,d3
+	move.w	(a3,d2.w*2),d3
+	add.w	d0,d3
+	lea	(a4,d3.l),a0
+.c:	move.b	(a1)+,(a0)+
+	dbra	d1,.c
+	bra	.s
+.f:	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; etendues de l'image p_img / p_idx -> d2 = dr, d3 = ga, d4 = ha, d5 = ba ; Z = 1 : image absente
+etendues:
+	move.l	p_img,d0
+	move.w	p_idx,d1
+	bsr	image_adr
+	beq.s	.f
+	movem.w	(a0),d2-d5
+	moveq	#1,d0
+.f:	rts
+
+; Entree 9 (0x17cc) : rectangle des etendues de l'image en (p_x, p_y), decoupe, rempli de p_coul.
+tm_effacer_image:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	bsr	etendues
+	beq.s	.f
+	move.w	p_x,d0
+	sub.w	d3,d0			; x - ga
+	move.w	p_y,d1
+	sub.w	d4,d1			; y - ha
+	move.w	p_x,d6
+	add.w	d2,d6			; x + dr
+	move.w	p_y,d3
+	add.w	d5,d3			; y + ba
+	move.w	d6,d2
+	bsr	remplir_rect
+.f:	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; Entree 11 (0x192f) : toute la decoupe remplie de p_coul.
+tm_remplir:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	movem.w	s_clip,d0-d3
+	bsr	remplir_rect
+	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; Entree 12 (0x3762) : point (p_x, p_y) de couleur p_coul s'il est dans la decoupe.
+tm_point:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	movem.w	p_x,d1-d2		; (p_x, p_y consecutifs)
+	lea	s_clip,a1
+	cmp.w	2(a1),d2
+	blt.s	.f
+	cmp.w	6(a1),d2
+	bgt.s	.f
+	cmp.w	(a1),d1
+	blt.s	.f
+	cmp.w	4(a1),d1
+	bgt.s	.f
+	bsr	pixel_adr
+	move.b	p_coul+1,(a0)
+.f:	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; Entree 13 (0x37b4) : -> d0 = $FF00 + couleur du point (p_x, p_y), $FFFF hors de la decoupe.
+tm_lire_point:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	movem.w	p_x,d1-d2
+	move.l	#$ffff,d3
+	lea	s_clip,a1
+	cmp.w	2(a1),d2
+	blt.s	.f
+	cmp.w	6(a1),d2
+	bgt.s	.f
+	cmp.w	(a1),d1
+	blt.s	.f
+	cmp.w	4(a1),d1
+	bgt.s	.f
+	bsr	pixel_adr
+	move.b	(a0),d3
+.f:	move.l	d3,d0
+	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; Entree 17 (0x37f2) : rectangle plein (p_x, p_y) - (p_x2, p_y2) : x decoupe (rien si xa > x1 ou
+; xb < x0) ; lignes ya a yb (une seule si yb < ya), sautees au-dessus de y0, arret sous y1.
+tm_rectangle:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	movem.w	s_clip,d4-d7
+	move.w	p_x,d0
+	move.w	p_x2,d2
+	cmp.w	d6,d0
+	bgt.s	.f
+	cmp.w	d4,d2
+	blt.s	.f
+	cmp.w	d4,d0
+	bge.s	.a
+	move.w	d4,d0
+.a:	cmp.w	d6,d2
+	ble.s	.b
+	move.w	d6,d2
+.b:	sub.w	d0,d2			; largeur - 1
+	move.w	p_y,d3			; y
+	move.w	p_y2,d6
+	sub.w	d3,d6			; k = yb - ya
+	move.b	p_coul+1,d1
+.l:	cmp.w	d7,d3
+	bgt.s	.f
+	cmp.w	d5,d3
+	blt.s	.n
+	movem.w	d0-d2,-(sp)
+	move.w	d0,d1
+	move.w	d3,d2
+	bsr	pixel_adr
+	movem.w	(sp)+,d0-d2
+	move.w	d2,d4
+.p:	move.b	d1,(a0)+
+	dbra	d4,.p
+.n:	addq.w	#1,d3
+	subq.w	#1,d6
+	bpl.s	.l
+.f:	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; ligne horizontale d0..d2 (bornes comprises, dans la decoupe) en y d3, couleur d5.b
+ligne_h:
+	movem.w	d0-d2,-(sp)
+	move.w	d0,d1
+	move.w	d3,d2
+	bsr	pixel_adr
+	movem.w	(sp)+,d0-d2
+	sub.w	d0,d2
+	bmi.s	.f
+.p:	move.b	d5,(a0)+
+	dbra	d2,.p
+.f:	rts
+
+; point (d1, d2) dans la decoupe, couleur d5.b
+point_c:
+	bsr	pixel_adr
+	move.b	d5,(a0)
+	rts
+
+; Entree 18 (0x3896) : contour (p_x, p_y) - (p_x2, p_y2), y compares doubles (16 bits).
+tm_cadre:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	move.b	p_coul+1,d5
+	lea	s_clip,a1
+	move.w	p_x,d0
+	cmp.w	4(a1),d0
+	bgt	.f
+	move.w	p_x2,d2
+	cmp.w	(a1),d2
+	blt	.f
+	cmp.w	(a1),d0			; xs, xe
+	bge.s	.a
+	move.w	(a1),d0
+.a:	cmp.w	4(a1),d2
+	ble.s	.b
+	move.w	4(a1),d2
+.b:	move.w	d0,cd_xs
+	move.w	d2,cd_xe
+	move.w	p_y,d6
+	add.w	d6,d6
+	move.w	6(a1),d7
+	add.w	d7,d7
+	cmp.w	d7,d6
+	bgt	.f			; 2 ya > 2 y1
+	move.w	p_y2,d6
+	add.w	d6,d6
+	move.w	2(a1),d7
+	add.w	d7,d7
+	cmp.w	d7,d6
+	blt	.f			; 2 yb < 2 y0
+	move.w	p_y,d6			; haut
+	move.w	d6,d4
+	add.w	d4,d4
+	move.w	2(a1),d7
+	add.w	d7,d7
+	cmp.w	d7,d4
+	blt.s	.h
+	move.w	cd_xs,d0
+	move.w	cd_xe,d2
+	move.w	d6,d3
+	bsr	ligne_h
+	lea	s_clip,a1
+	addq.w	#1,d6
+	bra.s	.h2
+.h:	move.w	2(a1),d6
+.h2:	move.w	p_y2,d7			; bas
+	move.w	d7,d4
+	add.w	d4,d4
+	move.w	6(a1),d3
+	add.w	d3,d3
+	cmp.w	d3,d4
+	bgt.s	.bs
+	move.w	cd_xs,d0
+	move.w	cd_xe,d2
+	move.w	d7,d3
+	bsr	ligne_h
+	lea	s_clip,a1
+	subq.w	#1,d7
+	bra.s	.bs2
+.bs:	move.w	6(a1),d7
+.bs2:	move.w	p_x,d1			; cote gauche
+	cmp.w	(a1),d1
+	blt.s	.dr
+	cmp.w	d7,d6
+	bgt.s	.f
+	move.w	d6,d4
+.cg:	move.w	d4,d2
+	bsr	point_c
+	addq.w	#1,d4
+	cmp.w	d7,d4
+	ble.s	.cg
+	lea	s_clip,a1
+.dr:	move.w	p_x2,d1			; cote droit
+	cmp.w	4(a1),d1
+	bgt.s	.f
+	move.w	d6,d4
+	cmp.w	d7,d4
+	bgt.s	.f
+.cd:	move.w	d4,d2
+	bsr	point_c
+	addq.w	#1,d4
+	cmp.w	d7,d4
+	ble.s	.cd
+.f:	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; Entree 14 (0x3a12) : segment (p_x, p_y) - (p_x2, p_y2) ; horizontal et vertical decoupes ;
+; oblique dans la decoupe : pas de l'original (0x3c32) ; oblique a decouper : non modelise.
+tm_ligne:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	move.b	p_coul+1,d5
+	lea	s_clip,a1
+	movem.w	p_x,d0-d1		; xa, ya
+	movem.w	p_x2,d2-d3		; xb, yb
+	cmp.w	d3,d1			; ya >= yb : echange
+	blt.s	.o
+	exg	d0,d2
+	exg	d1,d3
+.o:	move.w	d1,d4
+	add.w	d4,d4
+	move.w	6(a1),d6
+	add.w	d6,d6
+	cmp.w	d6,d4
+	bgt	.f
+	move.w	d3,d4
+	add.w	d4,d4
+	move.w	2(a1),d6
+	add.w	d6,d6
+	cmp.w	d6,d4
+	blt	.f
+	move.w	d0,d6			; mi, ma
+	move.w	d2,d7
+	cmp.w	d7,d6
+	ble.s	.m
+	exg	d6,d7
+.m:	cmp.w	4(a1),d6
+	bgt	.f
+	cmp.w	(a1),d7
+	blt	.f
+	cmp.w	d3,d1
+	bne.s	.v
+	cmp.w	(a1),d6			; horizontale
+	bge.s	.h1
+	move.w	(a1),d6
+.h1:	cmp.w	4(a1),d7
+	ble.s	.h2
+	move.w	4(a1),d7
+.h2:	move.w	d6,d0
+	move.w	d7,d2
+	move.w	d1,d3
+	bsr	ligne_h
+	bra	.f
+.v:	cmp.w	d2,d0
+	bne.s	.ob
+	cmp.w	(a1),d0			; verticale
+	blt	.f
+	cmp.w	4(a1),d0
+	bgt	.f
+	move.w	d1,d4
+	cmp.w	2(a1),d4
+	bge.s	.v1
+	move.w	2(a1),d4
+.v1:	move.w	d3,d7
+	cmp.w	6(a1),d7
+	ble.s	.v2
+	move.w	6(a1),d7
+.v2:	move.w	d0,d1
+.vl:	cmp.w	d7,d4
+	bgt	.f
+	move.w	d4,d2
+	bsr	point_c
+	addq.w	#1,d4
+	bra.s	.vl
+.ob:	cmp.w	(a1),d0			; oblique : entierement dans la decoupe ?
+	blt	.nm
+	cmp.w	4(a1),d0
+	bgt	.nm
+	cmp.w	(a1),d2
+	blt	.nm
+	cmp.w	4(a1),d2
+	bgt	.nm
+	cmp.w	6(a1),d3
+	bgt	.nm
+	cmp.w	2(a1),d1
+	blt	.nm
+	move.w	d0,d6
+	sub.w	d2,d6			; e6a = xa - xb
+	moveq	#1,d7			; pas en x
+	tst.w	d6
+	ble.s	.ps
+	moveq	#-1,d7
+	bra.s	.ab
+.ps:	neg.w	d6
+.ab:	move.w	d3,d4
+	sub.w	d1,d4			; dy
+	move.w	d0,cd_xs		; x
+	move.w	d1,cd_xe		; y
+	cmp.w	d4,d6
+	bhs.s	.xm
+	move.w	d4,d3			; dy > dx : n = dy, acc = dy >> 1
+	move.w	d4,d0
+	lsr.w	#1,d0
+.yl:	movem.w	d0/d3,-(sp)
+	movem.w	cd_xs,d1-d2
+	bsr	point_c
+	movem.w	(sp)+,d0/d3
+	subq.w	#1,d3
+	bmi.s	.f
+	addq.w	#1,cd_xe
+	add.w	d6,d0
+	cmp.w	d4,d0
+	blt.s	.yl
+	sub.w	d4,d0
+	add.w	d7,cd_xs
+	bra.s	.yl
+.xm:	move.w	d6,d3			; n = dx, acc = dx >> 1
+	move.w	d6,d0
+	lsr.w	#1,d0
+.xl:	movem.w	d0/d3,-(sp)
+	movem.w	cd_xs,d1-d2
+	bsr	point_c
+	movem.w	(sp)+,d0/d3
+	subq.w	#1,d3
+	bmi.s	.f
+	add.w	d7,cd_xs
+	add.w	d4,d0
+	cmp.w	d6,d0
+	blt.s	.xl
+	sub.w	d6,d0
+	addq.w	#1,cd_xe
+	bra.s	.xl
+.f:	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+.nm:	movem.l	(sp)+,d2-d7/a2-a6
+	NONMOD	62
+
+; Entree 7 (0x14a0) / 8 (0x1636, p_rest <> 0) : rectangle de l'image p_img / p_idx en (p_x, p_y),
+; decoupe, copie de l'ecran dans le tampon lointain p_buf (lignes de la largeur de l'image), ou
+; l'inverse.
+tm_sauver:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	bsr	etendues
+	beq	.f
+	lea	s_clip,a1
+	move.w	d3,d6
+	add.w	d2,d6
+	addq.w	#1,d6			; W
+	move.w	d4,d7
+	add.w	d5,d7
+	addq.w	#1,d7			; H
+	movem.w	d6-d7,sv_W
+	move.w	d6,d0			; w = W
+	move.w	d7,d1			; h = H
+	move.w	p_x,d6
+	sub.w	d3,d6			; x0 = x - ga
+	cmp.w	4(a1),d6
+	bgt	.f
+	move.w	d6,sv_x0
+	move.w	d6,sv_xs
+	move.w	(a1),d7
+	sub.w	d6,d7
+	blt.s	.a
+	sub.w	d7,d0
+	move.w	(a1),sv_xs
+.a:	move.w	p_y,d6
+	sub.w	d4,d6			; y0 = y - ha
+	cmp.w	6(a1),d6
+	bgt	.f
+	move.w	d6,sv_y0
+	move.w	d6,sv_ys
+	move.w	2(a1),d7
+	sub.w	d6,d7
+	blt.s	.b
+	sub.w	d7,d1
+	move.w	2(a1),sv_ys
+.b:	move.w	p_x,d6
+	add.w	d2,d6			; x + dr
+	cmp.w	(a1),d6
+	blt	.f
+	sub.w	4(a1),d6
+	ble.s	.c
+	sub.w	d6,d0
+.c:	move.w	p_y,d6
+	add.w	d5,d6			; y + ba
+	cmp.w	2(a1),d6
+	blt	.f
+	sub.w	6(a1),d6
+	ble.s	.d
+	sub.w	d6,d1
+.d:	movem.w	d0-d1,sv_w
+	move.l	p_buf,d0
+	bsr	loin_adr
+	move.w	sv_ys,d0
+	sub.w	sv_y0,d0
+	mulu	sv_W,d0
+	move.w	sv_xs,d1
+	sub.w	sv_x0,d1
+	add.w	d1,d0			; (decalage 16 bits)
+	and.l	#$ffff,d0
+	add.l	d0,a0
+	move.l	a0,a2			; tampon
+	move.w	sv_h,d7
+	subq.w	#1,d7
+	move.w	sv_ys,d4
+.l:	move.w	sv_xs,d1
+	move.w	d4,d2
+	bsr	pixel_adr		; ecran
+	move.l	a2,a1
+	move.w	sv_w,d3
+	subq.w	#1,d3
+	bmi.s	.n
+	tst.w	p_rest
+	bne.s	.r
+.cs:	move.b	(a0)+,(a1)+
+	dbra	d3,.cs
+	bra.s	.n
+.r:	move.b	(a1)+,(a0)+
+	dbra	d3,.r
+.n:	add.w	sv_W,a2
+	addq.w	#1,d4
+	dbra	d7,.l
+.f:	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+	section	bss
+p_desc:		ds.w	1
+p_desc2:	ds.w	1
+p_x:		ds.w	1		; (p_x, p_y consecutifs)
+p_y:		ds.w	1
+p_x2:		ds.w	1
+p_y2:		ds.w	1
+p_img:		ds.l	1
+p_buf:		ds.l	1
+p_idx:		ds.w	1
+p_angle:	ds.w	1
+p_ech:		ds.w	1
+p_drap:		ds.w	1
+p_coul:		ds.w	1
+p_rect:		ds.w	1
+p_rest:		ds.w	1
+p_dclip:	ds.w	1
+p_clip:		ds.w	4
+s_base:		ds.l	1
+s_table:	ds.l	1
+s_clip:		ds.w	4
+bd_W:		ds.w	1
+bd_H:		ds.w	1
+bd_lx:		ds.w	1
+bd_ly:		ds.w	1
+bd_q90:		ds.w	1
+bd_x0:		ds.w	1
+bd_y0:		ds.w	1
+bd_x1:		ds.w	1
+bd_y1:		ds.w	1
+bd_fx:		ds.w	1
+bd_fy:		ds.w	1
+cd_xs:		ds.w	1
+cd_xe:		ds.w	1
+sv_W:		ds.w	1		; (sv_W, sv_H consecutifs)
+sv_H:		ds.w	1
+sv_w:		ds.w	1		; (sv_w, sv_h consecutifs)
+sv_h:		ds.w	1
+sv_x0:		ds.w	1
+sv_y0:		ds.w	1
+sv_xs:		ds.w	1
+sv_ys:		ds.w	1
+aff_lignes:	ds.b	200		; lignes de l'ecran ecrites depuis la derniere conversion
+		ds.b	200		; (ECR_ECRIT) ... autrement que par la recopie de la vue
+vue_lignes:	ds.b	256		; lignes de la vue ecrites depuis la derniere recopie
+rc_rect:	ds.w	1		; entree de la derniere recopie (su_recopier)
+rc_tout:	ds.b	1
+	even
+aff_ecran:	ds.l	1		; tampons en index
+aff_vue:	ds.l	1
+aff_tas:	ds.l	1		; tas lointain (segments $8000-$8FFF)
+aff_images:	ds.l	1		; images.bin
+aff_derp:	ds.l	1		; derniere poignee resolue
+aff_dera:	ds.l	1
+	section	text

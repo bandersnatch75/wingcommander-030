@@ -116,6 +116,16 @@ mesure affiche ses resultats a la fin (ms par image) puis attend une touche : no
 | P6 | `PROT16RB.PRG` (16 bits, vaisseaux reduits tournes) | RGB/TV, laisser tourner (~1 min) | chiffres notes ; Hatari : vaisseaux 22,6 ms, rendu complet 36,1 ms (moyenne), 38,0 ms au pas PIRE_R ; a comparer a P2 (cout de la rotation sur la vraie machine) | - |
 | P7 | `PROT16SB.PRG` (P6 + rectangles sales ; tous les vaisseaux tournes, agrandis compris) | idem | Hatari : rendu complet 41,0 ms (moyenne), 48,9 ms (pire pas) | - |
 
+## V. Vol avec le vrai cockpit (`VOL.PRG`, `VOLB.PRG`, `docs/prototype.md` R3)
+
+Kit personnel (images.bin : donnees de la copie GOG du proprietaire, dans les PRG).
+
+| N° | Test | Comment | Attendu | Resultat |
+|---|---|---|---|---|
+| V1 | `VOLB.PRG` (mesure) | RGB/TV, laisser tourner (~15 s), lire les lignes MESURE puis une touche | chiffres notes ; Hatari : tour 31,5 ms + conversion 7,5 ms = 39,0 ms (budget 40) ; **l'ecart mesure le vol de bus du Videl en true color** | - |
+| V2 | `VOL.PRG` (interactif) | choisir 1 a 4, Get Ready, voler 1 min (fleches, Espace, + / -, souris) | cockpit, vue, instruments, textes comme le jeu sur PC ; pas de reste d'image dans la vue ; cadence reguliere | - |
+| V3 | V1 et V2 sur moniteur VGA | idem | chiffres notes ; affichage identique | - |
+
 ## R. Effets raster du Videl (`RASTEST.PRG`)
 
 Touches 1 a 6 : test ; C : compensation du defilement fin ; Echap : sortie. Photo ou video.

@@ -134,7 +134,9 @@ rot_agrandie:
 	sub.w	ev_hb,d1
 	bra.s	.by2
 .by:	add.w	ev_hb,d3
-.by2:	bsr	ech_boite_rect		; rejet (Z = 0 : rien) / decoupe (d4) / ech_boite
+.by2:	tst.w	ech_seule
+	bne	ech_brute_rend
+	bsr	ech_boite_rect		; rejet (Z = 0 : rien) / decoupe (d4) / ech_boite
 	bne	.fin
 	move.b	(a5)+,d0		; boucle des lignes (0 a 3 : A a D)
 	ext.w	d0

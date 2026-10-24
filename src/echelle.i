@@ -129,6 +129,25 @@ ech_boite_rect:
 	moveq	#1,d0			; Z = 0
 	rts
 
+; Mode "boite seule" (ech_seule <> 0, SUPERTM entrees 1 et 2) : boite (d0, d1) - (d2, d3) non
+; decoupee -> ech_brute, ech_nboite = 0 si elle est entierement hors du rectangle, 1 sinon ; rien
+; n'est dessine.
+ech_brute_rend:
+	lea	ech_brute,a1
+	movem.w	d0-d3,(a1)
+	clr.w	ech_nboite
+	lea	ech_clip,a1
+	cmp.w	4(a1),d0
+	bgt.s	.f
+	cmp.w	(a1),d2
+	blt.s	.f
+	cmp.w	6(a1),d1
+	bgt.s	.f
+	cmp.w	2(a1),d3
+	blt.s	.f
+	move.w	#1,ech_nboite
+.f:	rts
+
 ; ech_angle, ech_drap -> d0 = angle (0-179 : demi-tour = deux miroirs), d1 = gestionnaire
 ; (quadrant 91-179 : +4, + drapeaux / $10).
 ech_gestionnaire:
@@ -264,6 +283,8 @@ rot_reduite:
 	bra.s	.by2
 .by:	add.w	ev_hb,d3
 .by2:	; (d0, d1) - (d2, d3) : rejet si hors du rectangle, decoupe s'il deborde
+	tst.w	ech_seule
+	bne	ech_brute_rend
 	lea	ech_clip,a1
 	cmp.w	4(a1),d0
 	bgt	.fin
@@ -974,6 +995,8 @@ ech_etat:	ds.w	1
 ech_cible:	ds.l	1
 ech_trig:	ds.l	1
 ech_palette:	ds.l	1
+ech_seule:	ds.w	1		; boite seule (ech_brute_rend)
+ech_brute:	ds.w	4		; boite non decoupee
 ech_nboite:	ds.w	1
 ech_manque:	ds.w	1
 ech_boite:	ds.w	4

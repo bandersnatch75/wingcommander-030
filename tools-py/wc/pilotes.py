@@ -176,9 +176,11 @@ def _rect_image(m, s, x, y, img, index):
     return x0, y0, xs, ys, w_, h_, W
 
 
-def tm_sauver(m, desc, buf, bufseg, x, y, img, index, restituer=False):
+def tm_sauver(m, desc, bufp, x, y, img, index, restituer=False):
     """Entree 7 (0x14a0) : le rectangle de l'image (sans echelle, decoupe) copie de l'ecran dans le
-    tampon bufseg:buf (lignes de la largeur de l'image) ; entree 8 (0x1636, restituer) : l'inverse."""
+    tampon bufp (pointeur lointain ; lignes de la largeur de l'image) ; entree 8 (0x1636,
+    restituer) : l'inverse."""
+    buf, bufseg = bufp & 0xFFFF, (bufp >> 16) & 0xFFFF
     s = Surface(m, desc)
     r = _rect_image(m, s, x, y, img, index)
     if r is None:
@@ -194,8 +196,8 @@ def tm_sauver(m, desc, buf, bufseg, x, y, img, index, restituer=False):
         t += W
 
 
-def tm_restituer(m, desc, buf, bufseg, x, y, img, index):
-    tm_sauver(m, desc, buf, bufseg, x, y, img, index, restituer=True)
+def tm_restituer(m, desc, bufp, x, y, img, index):
+    tm_sauver(m, desc, bufp, x, y, img, index, restituer=True)
 
 
 def _s16(v):

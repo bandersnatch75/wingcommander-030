@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+# Affichage du vol en 68030 (src/pilotes.i, texte.i, cockpit.i, instruments.i, depart.i, avec la
+# logique : vol.i, ia.i, combat.i, boucle.i, mission.i, et echelle.i en 8 bits) execute dans
+# Unicorn et compare au monde du Falcon en Python (monde.py) : meme etat de depart (WC.EXE du
+# joueur), memes entrees ; apres l'etape du TrainSim puis apres chaque tour : DGROUP (ordre 68000,
+# etat68.convertir), ecran et tampon de la vue (index), tas lointain, DAC.
+#   aff68.py [ADVERSAIRE [TOURS [GRAINE]]] [-i FICHIER.png] (ecran du 68030 a la fin)
+# Binaire brut (une seule section, a $1000) dans build/u68/ ; images.bin : make_images.py.
+import random
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+from unicorn import Uc, UcError, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_HOOK_MEM_WRITE
+from unicorn.m68k_const import (UC_CPU_M68K_M68040, UC_M68K_REG_A5, UC_M68K_REG_A7,
+                                UC_M68K_REG_D0, UC_M68K_REG_PC)
+
+sys.path.insert(0, str(Path(__file__).parent))
+import etat68  # noqa: E402
+import etat_depart  # noqa: E402
+import ia  # noqa: E402
+import mission  # noqa: E402
+import monde  # noqa: E402
+import test_ia68  # noqa: E402
+import vol  # noqa: E402
+
+RACINE = Path(__file__).resolve().parents[2]
+DOSSIER = RACINE / "build/u68"
+MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "echelle.i", "pilotes.i",
+           "texte.i", "cockpit.i", "instruments.i", "depart.i"]
+SYMS = ["aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
+        "nm_code", "aff_script", "aff_proche", "aff_loin"]
+DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
+                                                  0x240000, 0x300000, 0x500000)
+PILE, RETOUR = 0xFFFF0, 0xF00
+OPS = {"init": 0, "etape": 1, "tour": 2}
+
+ENTREE = """
+	org	$1000
+	bra.w	aff_entree
+	dc.l	{syms}
+; d0 = operation : 0 init (init_affichage, init_ecran), 1 etape du TrainSim, 2 tour de boucle
+aff_entree:
+	move.l	sp,nm_sp
+	move.l	#.r,nm_retour
+	clr.w	nm_code
+	move.l	#.son,crochet_son
+	move.l	#aff_crochet,crochet_affichage
+	move.l	#.ent,crochet_entree
+	tst.w	d0
+	bne.s	.e
+	bsr	init_affichage
+	bsr	init_ecran
+	move.w	$8501(a5),si_6e29
+	rts
+.e:	cmp.w	#1,d0
+	bne.s	.t
+	bra	F_etape_trainsim
+.t:	bra	tour_de_boucle
+.r:	rts
+.son:	moveq	#0,d0
+	rts
+.ent:	move.l	aff_script,a1		; (comme IAT : entrees scriptees)
+	cmp.w	#ENT_CLAVIER,d0
+	bne.s	.p
+	move.l	(a1)+,(a0)
+	moveq	#0,d0
+	bra.s	.f
+.p:	cmp.w	#ENT_PEEK,d0
+	beq.s	.ev
+	cmp.w	#ENT_POLL,d0
+	bne.s	.x
+.ev:	move.l	(a1)+,(a0)+
+	move.l	(a1)+,(a0)+
+	move.l	(a1)+,(a0)+
+	move.l	(a1)+,(a0)+
+	move.w	-16(a1),d0
+	bra.s	.f
+.x:	cmp.w	#ENT_ETAT,d0
+	bne.s	.j
+	move.w	(a1)+,d0
+	bra.s	.f
+.j:	moveq	#0,d0
+	rts
+.f:	move.l	a1,aff_script
+	rts
+"""
+
+
+def sans_sections(f, bss):
+    out, dans_bss = [], False
+    for ligne in Path(f).read_text().splitlines():
+        if ligne.startswith("\tsection"):
+            dans_bss = "bss" in ligne
+            continue
+        if ligne.startswith("\tinclude\t"):
+            out += sans_sections(RACINE / "src" / ligne.split('"')[1], bss)
+            continue
+        (bss if dans_bss else out).append(ligne)
+    return out
+
+
+def assembler():
+    DOSSIER.mkdir(parents=True, exist_ok=True)
+    bss = ["aff_script:\tds.l\t1"]
+    corps = []
+    for m in MODULES:
+        corps += sans_sections(RACINE / "src" / m, bss)
+    src = ("AFFICHAGE\tequ\t1\nECH_BPP\tequ\t1\nECH_LIGNE\tequ\t320\n"
+           + ENTREE.format(syms=",".join(SYMS)) + "\n".join(corps)
+           + "\n\tdata\ndonnees_mission:\n\tincbin\t\"mission.bin\"\n\teven\n" + "\n".join(bss) + "\n\teven\nfin_binaire:\n")
+    (DOSSIER / "aff_u.s").write_text(src.replace("\tdata\n", "\teven\n"))
+    r = subprocess.run([str(RACINE / "tools/bin/vasmm68k_mot"), "-m68030", "-Fbin", "-quiet",
+                        "-I", str(RACINE / "build/data"), "-L", str(DOSSIER / "aff_u.lst"),
+                        "-o", str(DOSSIER / "aff_u.bin"), str(DOSSIER / "aff_u.s")],
+                       capture_output=True, text=True)
+    if r.returncode:
+        print(r.stdout[-6000:], r.stderr[-6000:])
+        sys.exit(1)
+    return (DOSSIER / "aff_u.bin").read_bytes()
+
+
+def symboles():
+    """Etiquettes du listing (adresse, nom), par adresse : pour situer un PC."""
+    t, dans = [], False
+    for ligne in (DOSSIER / "aff_u.lst").read_text(errors="replace").splitlines():
+        if ligne.startswith("Symbols by value:"):
+            dans = True
+        elif dans and len(ligne) > 9 and ligne[8] == " ":
+            a = int(ligne[:8], 16)
+            if 0x1000 <= a < DGROUP:
+                t.append((a, ligne[9:]))
+    return sorted(t)
+
+
+def lieu(syms, pc):
+    import bisect
+    k = bisect.bisect_right(syms, (pc, "\xff")) - 1
+    return f"{syms[k][1]}+{pc - syms[k][0]:#x}" if k >= 0 else hex(pc)
+
+
+class Aff68:
+    def __init__(self, dgroup68):
+        code = assembler()
+        assert 0x1000 + len(code) < DGROUP
+        self.mu = mu = Uc(UC_ARCH_M68K, UC_MODE_BIG_ENDIAN)
+        mu.ctl_set_cpu_model(UC_CPU_M68K_M68040)
+        mu.mem_map(0, 0x1000000)
+        mu.mem_write(0x1000, code)
+        self.adr = dict(zip(SYMS, struct.unpack(f">{len(SYMS)}L", code[4:4 + 4 * len(SYMS)])))
+        images = (RACINE / "build/data/images.bin").read_bytes()
+        mu.mem_write(IMAGES, images)
+        for nom, v in (("aff_images", IMAGES), ("aff_ecran", ECRAN), ("aff_vue", VUE),
+                       ("aff_tas", TAS), ("aff_carte", CARTE)):
+            mu.mem_write(self.adr[nom], struct.pack(">L", v))
+        mu.mem_write(DGROUP, dgroup68)
+        mu.mem_write(RETOUR, b"\x4e\x71")
+        self.pas = 0
+        garde = __import__("os").environ.get("GARDE")       # GARDE=debut-fin (DGROUP) : ecritures
+        if garde:
+            lo, hi = (int(x, 16) for x in garde.split("-"))
+            syms = symboles()
+
+            def ecrit(mu, acces, a, n, v, _):
+                pc = mu.reg_read(UC_M68K_REG_PC)
+                print(f"  ecriture {a - DGROUP:04X} ({n}) = {v & ((1 << 8 * n) - 1):x} : {lieu(syms, pc)}")
+            mu.hook_add(UC_HOOK_MEM_WRITE, ecrit, begin=DGROUP + lo, end=DGROUP + hi)
+
+    def appel(self, op, script=b""):
+        mu = self.mu
+        mu.mem_write(SCRIPT, script + bytes(64))
+        mu.mem_write(self.adr["aff_script"], struct.pack(">L", SCRIPT))
+        mu.mem_write(PILE, struct.pack(">L", RETOUR))
+        mu.reg_write(UC_M68K_REG_A7, PILE)
+        mu.reg_write(UC_M68K_REG_A5, DGROUP)
+        mu.reg_write(UC_M68K_REG_D0, OPS[op])
+        try:
+            mu.emu_start(0x1000, RETOUR, count=200_000_000)
+        except UcError as e:
+            raise RuntimeError(f"{op} : {e} (pc {mu.reg_read(UC_M68K_REG_PC):#x})")
+        return struct.unpack(">h", mu.mem_read(self.adr["nm_code"], 2))[0]
+
+    def fonction(self, nom, **regs):
+        """Appel direct d'une routine (registres d0..a6 donnes en mots longs) -> d0."""
+        from unicorn import m68k_const as K
+        mu = self.mu
+        if not hasattr(self, "syms"):
+            self.syms = {n: a for a, n in symboles()}
+        mu.mem_write(PILE, struct.pack(">L", RETOUR))
+        mu.reg_write(UC_M68K_REG_A7, PILE)
+        mu.reg_write(UC_M68K_REG_A5, DGROUP)
+        for r, v in regs.items():
+            mu.reg_write(getattr(K, "UC_M68K_REG_" + r.upper()), v & 0xFFFFFFFF)
+        mu.emu_start(self.syms[nom], RETOUR, count=50_000_000)
+        return mu.reg_read(UC_M68K_REG_D0)
+
+    def ecrire_var(self, nom, v, f=">h"):
+        if not hasattr(self, "syms"):
+            self.syms = {n: a for a, n in symboles()}
+        self.mu.mem_write(self.syms[nom], struct.pack(f.upper(), v & (0xFFFF if "h" in f.lower() else 0xFFFFFFFF)))
+
+    def lire(self, a, n):
+        return bytes(self.mu.mem_read(a, n))
+
+
+def ecarts(nom, a, b, sortie, base=0, pas=None):
+    d = [k for k in range(min(len(a), len(b))) if a[k] != b[k]]
+    if d:
+        if pas:
+            ex = ", ".join(f"({(k % pas)},{k // pas}) {a[k]:02x}/{b[k]:02x}" for k in d[:8])
+        else:
+            ex = ", ".join(f"{base + k:04X} {a[k]:02x}/{b[k]:02x}" for k in d[:12])
+        sortie.append(f"  {nom} : {len(d)} octets ({ex})")
+    return len(d)
+
+
+def comparer(m, u, quand):
+    """Ecarts entre le monde Python m et le 68030 u (68030 / Python)."""
+    s = []
+    attendu = etat68.convertir(bytes(m.d[:0x10000]))
+    obtenu = u.lire(DGROUP, 0x10000)
+    ecarts("DGROUP", obtenu, attendu, s)
+    ecarts("ecran", u.lire(ECRAN, 64000), bytes(m.ram[0xA0000:0xA0000 + 64000]), s, pas=320)
+    v = monde.VUE_SEG * 16
+    ecarts("vue", u.lire(VUE, 320 * 81), bytes(m.ram[v:v + 320 * 81]), s, pas=320)
+    t = monde.TAS_LOIN * 16
+    ecarts("tas lointain", u.lire(TAS, 0x10000), bytes(m.ram[t:t + 0x10000]), s, base=t)
+    ecarts("DAC", u.lire(u.adr["aff_dac"], 768), bytes(m.dac), s)
+    if s:
+        print(f"{quand} :")
+        print("\n".join(s))
+    return not s
+
+
+def main():
+    a = sys.argv[1:]
+    image = None
+    if "-i" in a:                       # -i FICHIER.png : ecran du 68030 a la fin
+        k = a.index("-i")
+        image = a[k + 1]
+        del a[k:k + 2]
+    adv = int(a[0]) if a else 0
+    tours = int(a[1]) if len(a) > 1 else 20
+    graine = int(a[2]) if len(a) > 2 else 1
+    exe = (RACINE / "orig/gog/WC.EXE").read_bytes()
+    m = monde.Monde(etat_depart.etat_falcon(exe, adv), vol.Tables.depuis_exe(exe))
+    u = Aff68(etat68.convertir(bytes(m.d[:0x10000])))
+    monde.init_ecran(m)
+    m.si_6e29 = m.w(0x8501) & 0xFFFF
+    nm = u.appel("init")
+    if nm or not comparer(m, u, "init"):
+        print("init : branche non modelisee", nm) if nm else None
+        return 1
+    print("init : 0 ecart")
+    mission.F_etape_trainsim(m)
+    nm = u.appel("etape")
+    if nm or not comparer(m, u, "etape"):
+        print("etape : branche non modelisee", nm) if nm else None
+        return 1
+    print("etape : 0 ecart")
+    script = test_ia68.script_entrees(random.Random(graine), tours)
+    for t in range(tours):
+        m.tour(script[t])
+        try:
+            r = ia.tour_de_boucle(m)
+        except ia.NonModelise as e:
+            print(f"tour {t} : modele : {e}")
+            return 0
+        nm = u.appel("tour", test_ia68.coder_script([script[t]]))
+        if nm or not comparer(m, u, f"tour {t}"):
+            print(f"tour {t} : branche non modelisee {nm}") if nm else None
+            return 1
+        if r:
+            print("fin du vol, AE =", r)
+            break
+    print(f"{t + 1} tours : 0 ecart")
+    if image:
+        from PIL import Image
+        im = Image.frombytes("P", (320, 200), u.lire(ECRAN, 64000))
+        im.putpalette(bytes(min(255, v * 4 + v // 16) for v in u.lire(u.adr["aff_dac"], 768)))
+        im.resize((640, 400)).save(image)
+        print(image)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -657,7 +657,11 @@ F_305c7:
 	tst.w	d4
 	beq	.c
 	move.w	$c242(a5),d0
-.c:	bsr	f_3f068
+.c:	ifd	AFFICHAGE
+	bsr	aff_3f068		; (cockpit dessine : depart.i)
+	else
+	bsr	f_3f068
+	endc
 	SORTIE
 
 ; --- debut de la boucle du vol (0x6e29) ----------------------------------------------------------
@@ -895,7 +899,11 @@ F_2a1bd:
 	bls	.v
 	NONMOD	131			; autre vue (0x2a1bd)
 .v:	move.w	d4,d0
+	ifd	AFFICHAGE
+	bsr	aff_3ea73		; (cockpit a l'ecran : depart.i)
+	else
 	bsr	f_3ea73
+	endc
 	cmp.w	#1,$3bce(a5)
 	bne	.k
 	clr.w	$3bce(a5)

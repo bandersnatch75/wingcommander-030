@@ -308,7 +308,7 @@ def F_23013(m):
         P.tm_point(m, ECRAN, m.w(PX + 2 * c), m.w(PY + 2 * c), m.w(SOUS + 2 * c))
         m.sw(PX + 2 * c, 0)
     if m.w(0x8CDC) != 0:
-        P.tm_restituer(m, ECRAN, m.w(0x8CBE) & 0xFFFF, m.w(0x8CC0) & 0xFFFF, m.w(0x8CDC),
+        P.tm_restituer(m, ECRAN, m.l(0x8CBE), m.w(0x8CDC),
                        m.w(0x8CF2), m.l(0xA84C), 2)
         m.sw(0x8CDC, 0)
     for i in range(9, 0, -1):
@@ -531,7 +531,7 @@ def F_2472c(m):
     if m.w(0x767) == 3:
         raise ia.NonModelise("curseur des messages (0x24660)")
     if F_215d3(m) and m.l(0x763) != 0 and m.l(0x75F) != 0:
-        P.tm_sauver(m, ECRAN, m.w(0x75F) & 0xFFFF, m.w(0x761) & 0xFFFF, m.w(0x8D3E), m.w(0x8D40),
+        P.tm_sauver(m, ECRAN, m.l(0x75F), m.w(0x8D3E), m.w(0x8D40),
                     m.l(0x763), m.w(0x767))
         P.tm_image(m, ECRAN, m.w(0x8D3E), m.w(0x8D40), m.l(0x763), m.w(0x767))
         m.sb(0x712, 0xFF)
@@ -551,7 +551,7 @@ def F_224e6(m):
         return
     voir = 1 if m.w(0x6624) == 0 and ia.F_22029(m, 0) == 1 else 0
     if m.b(0x76F) != 0:
-        P.tm_restituer(m, 0x9F36, m.w(0x769) & 0xFFFF, m.w(0x76B) & 0xFFFF, m.w(0x8CC2),
+        P.tm_restituer(m, 0x9F36, m.l(0x769), m.w(0x8CC2),
                        m.w(0x8CC4), m.l(0xA864), s8(m.b(0x76D)))
     if not (s16(m.w(0x9F3C) - 10) < m.w(0x8CC4) < m.w(0x9F40)):
         m.sb(0x76D, 0xFF)
@@ -560,7 +560,7 @@ def F_224e6(m):
     m.sw(0x8CC4, m.w(0x8CC4) + (d if m.w(0x8D9E) == 0x21 else -d))
     m.sb(0x76E, m.b(0x76E) + 1)
     if voir:
-        P.tm_sauver(m, 0x9F36, m.w(0x769) & 0xFFFF, m.w(0x76B) & 0xFFFF, m.w(0x8CC2), m.w(0x8CC4),
+        P.tm_sauver(m, 0x9F36, m.l(0x769), m.w(0x8CC2), m.w(0x8CC4),
                     m.l(0xA864), s8(m.b(0x76D)))
         P.tm_image(m, 0x9F36, m.w(0x8CC2), m.w(0x8CC4), m.l(0xA864), s8(m.b(0x76D)))
     m.sb(0x76F, voir)

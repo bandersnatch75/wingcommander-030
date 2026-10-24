@@ -6,17 +6,34 @@
 ; make_vol.py ; donnees de la mission : mission.bin, make_mission.py) ; adversaire choisi par les
 ; touches 1 a 4 dans les deux premieres secondes (1 Salthi, 2 Dralthi, 3 Krant, 4 Gratha) ; puis
 ; preparation de la mission et lancement de 40 pas (mission.i), un pas par tour.
-; Rendu minimal, separe de la logique : les objets projetes par le tour (ECRAN_X ACC4, AD44,
-; echelle B8F6 ; repere de la camera CE9A) en carres colores, le curseur de la souris, le temps du
-; TrainSim (9D96), le nom de la mission (barre) pendant le lancement ; le cockpit et les flammes
-; sont des frontieres sans effet.
+; Affichage (par defaut) : celui de l'original, au pixel pres, en 68030 (echelle.i,
+; pilotes.i, texte.i, cockpit.i, instruments.i, depart.i : vue, cockpit, textes, instruments,
+; "Get Ready") dans un ecran en index comme le VGA du PC, converti en true color (afficher.i : les
+; pixels changes) ; images, polices et tables tirees des fichiers du joueur (images.bin,
+; make_images.py) ; flammes des reacteurs : sans effet (R4).
+; -DSANS_AFFICHAGE : rendu minimal, separe de la logique : les objets projetes par le tour
+; (ECRAN_X ACC4, AD44, echelle B8F6) en carres colores, le curseur de la souris, le temps du
+; TrainSim (9D96), le nom de la mission (barre) pendant le lancement.
 ; Ecran true color 320x200 (falcon.i par defaut).
+; -DBENCH=1 (VOLB) : commandes simulees, BENCH_TOURS tours d'affilee sans attendre la VBL ; temps
+; moyen d'un tour (logique et dessin en index) et de la conversion, sur la console (MESURE).
 ;
 ; Commandes (celles de l'original, codes PC) : fleches / pave numerique = manche, Espace = tir,
 ; Entree = leurre, + / - = vitesse, Retour arriere = vitesse 0, Tab = postcombustion, souris =
 ; manche (bouton gauche : tir, droit : roulis), Echap = fin.
 ; Sortie : message (fin du vol et AE, ou branche non modelisee et son code ; nombre de tours).
-; -DAUTOTEST=1 (VOLT... ) : commandes simulees (captures sans intervention), Echap au tour 400.
+; -DAUTOTEST=1 (VOLT... ) : commandes simulees (captures sans intervention), Echap au tour 400
+; (-DPROFIL : sans fin, scripts/profil_vol.sh).
+
+	ifnd	SANS_AFFICHAGE
+AFFICHAGE	equ	1
+ECH_BPP		equ	1		; (echelle.i : un octet par pixel, lignes de 320 octets)
+ECH_LIGNE	equ	320
+	endc
+	ifd	BENCH
+AUTOTEST	equ	1
+BENCH_TOURS	equ	300
+	endc
 
 	include	"falcon.i"
 	include	"ikbd.i"
@@ -43,7 +60,16 @@ main:
 	move.l	(a0)+,(a1)+
 	dbra	d0,.cp
 	move.l	#c_son,crochet_son
+	ifd	AFFICHAGE
+	move.l	#aff_crochet,crochet_affichage
+	move.l	#images_bin,aff_images
+	move.l	#ecran_idx,aff_ecran
+	move.l	#vue_idx,aff_vue
+	move.l	#tas_loin,aff_tas
+	move.l	#carte_pc,aff_carte
+	else
 	move.l	#c_affichage,crochet_affichage
+	endc
 	move.l	#ent_crochet,crochet_entree
 	move.w	#CX,ent_x		; (souris au centre)
 	move.w	#CY,ent_y
@@ -63,11 +89,21 @@ main:
 	move.w	d0,$3079(a5)
 .cf:
 	endc
+	ifd	AFFICHAGE
+	lea	travail,a5		; ecran du jeu au demarrage (monde.init_ecran)
+	bsr	init_affichage
+	bsr	init_ecran
+	move.w	$8501(a5),si_6e29
+	endc
 	lea	F_etape_debut,a0	; preparation de la mission, debut du lancement
 	bsr	logique
 	cmp.l	#-1,d0
 	beq	.fin
 	move.w	#LANCEMENT_PAS,lancement
+	ifd	BENCH
+	bsr	mesurer
+	bra	.sortie
+	endc
 	bsr	horloge50
 	move.l	d0,derniere
 
@@ -90,7 +126,14 @@ main:
 	tst.l	d0
 	bne.s	.fin
 	dbra	d1,.tour
-.rendu:	move.l	ecran_arriere,a0
+.rendu:
+	ifd	AFFICHAGE
+	move.l	ecran_avant,a0		; (un seul ecran, comme le VGA)
+	bsr	aff_convertir
+	bsr	vsync
+	bra	.boucle
+	endc
+	move.l	ecran_arriere,a0
 	bsr	dessiner
 	move.l	ecran_arriere,a0
 	bsr	show_screen
@@ -179,10 +222,12 @@ autotest:
 	sf	TOUCHE_DROITE(a0)
 	sf	$4e(a0)
 	sf	$53(a0)
+	ifnd	PROFIL
 	cmp.l	#400,d0
 	blo.s	.a
 	st	TOUCHE_ECHAP(a0)
 	rts
+	endc
 .a:	cmp.l	#50,d0
 	blo.s	.f
 	cmp.l	#100,d0
@@ -202,6 +247,104 @@ autotest:
 	bhs.s	.f
 	st	$53(a0)			; Suppr : roulis
 .f:	rts
+	endc
+
+	ifd	BENCH
+; BENCH_TOURS tours d'affilee (lancement compris) : Timer C (200 Hz) cumule pendant les tours et
+; pendant les conversions -> msg (MESURE, centiemes de ms par tour). d0 = 0 (ou fin du vol).
+mesurer:
+	clr.l	b_tour
+	clr.l	b_conv
+	move.w	#BENCH_TOURS-1,b_n
+.t:	move.l	$4ba.w,b_t0
+	bsr	un_tour
+	move.l	$4ba.w,d1
+	sub.l	b_t0,d1
+	add.l	d1,b_tour
+	tst.l	d0
+	bne.s	.f
+	move.l	$4ba.w,b_t0
+	move.l	ecran_avant,a0
+	bsr	aff_convertir
+	move.l	$4ba.w,d1
+	sub.l	b_t0,d1
+	add.l	d1,b_conv
+	subq.w	#1,b_n
+	bpl.s	.t
+.f:	lea	msg,a0
+	lea	msg_b1(pc),a1
+	bsr	copier
+	move.l	tours,d0
+	bsr	utoa
+	lea	msg_b2(pc),a1
+	bsr	copier
+	move.l	b_tour,d0
+	bsr	.cms
+	lea	msg_b3(pc),a1
+	bsr	copier
+	move.l	b_conv,d0
+	bsr	.cms
+	lea	msg_b4(pc),a1
+	bsr	copier
+	lea	aff_table,a2		; temps de chaque affichage (offset de l'original : ms)
+	lea	aff_prof,a3
+.p:	move.l	(a2),d0
+	beq.s	.pf
+	move.l	(a3),d2
+	addq.l	#8,a2
+	addq.l	#8,a3
+	tst.l	d2
+	beq.s	.p
+	move.b	#13,(a0)+
+	move.b	#10,(a0)+
+	lea	msg_b1(pc),a1
+	bsr	copier
+	bsr	hex
+	move.b	#' ',(a0)+
+	move.l	d2,d0
+	bsr	.cms
+	bra.s	.p
+.pf:	move.b	#13,(a0)+
+	move.b	#10,(a0)+
+	clr.b	(a0)
+	move.l	#msg,exit_msg
+	move.w	#1,sortie_attente	; (vraie machine : chiffres lus avant le retour au bureau)
+	rts
+.cms:	mulu.l	#500,d0			; ticks de 5 ms -> centiemes de ms par tour
+	divu.l	tours,d0
+	divu	#100,d0			; ms, puis 2 decimales
+	move.l	d0,-(sp)
+	bsr	utoa
+	move.b	#'.',(a0)+
+	move.l	(sp)+,d0
+	swap	d0
+	cmp.w	#10,d0
+	bhs.s	.c2
+	move.b	#'0',(a0)+
+.c2:	bra	utoa
+; d0.l -> chiffres hexadecimaux en a0 (sans les zeros de tete)
+hex:	movem.l	d1-d3,-(sp)
+	moveq	#8-1,d1
+	moveq	#0,d3
+.h:	rol.l	#4,d0
+	moveq	#$f,d2
+	and.w	d0,d2
+	bne.s	.e
+	tst.w	d3
+	bne.s	.e
+	tst.w	d1
+	bne.s	.s
+.e:	moveq	#1,d3
+	move.b	.chif(pc,d2.w),(a0)+
+.s:	dbra	d1,.h
+	movem.l	(sp)+,d1-d3
+	rts
+.chif:	dc.b	"0123456789ABCDEF"
+msg_b1:	dc.b	"MESURE ",0
+msg_b2:	dc.b	" tours : tour (logique, dessin) ",0
+msg_b3:	dc.b	" ms, conversion ",0
+msg_b4:	dc.b	" ms",0
+	even
 	endc
 
 ; Crochets hors modele : sons (poignee 0), affichages (sans effet, rendent 0).
@@ -412,6 +555,15 @@ msg_tours:	dc.b	", tours : ",0
 	include	"boucle.i"
 	include	"mission.i"
 	include	"entrees.i"
+	ifd	AFFICHAGE
+	include	"echelle.i"
+	include	"pilotes.i"
+	include	"texte.i"
+	include	"cockpit.i"
+	include	"instruments.i"
+	include	"depart.i"
+	include	"afficher.i"
+	endc
 
 	section	data
 msg_memoire:	dc.b	"Memoire insuffisante",13,10,0
@@ -421,6 +573,11 @@ donnees:
 	even
 donnees_mission:
 	incbin	"mission.bin"
+	ifd	AFFICHAGE
+	cnop	0,4
+images_bin:
+	incbin	"images.bin"		; (make_images.py : fichiers du joueur)
+	endc
 
 	section	bss
 ecran_avant:	ds.l	1		; affiche
@@ -428,6 +585,18 @@ ecran_arriere:	ds.l	1		; en cours de dessin
 derniere:	ds.l	1		; horloge50 du dernier tour (pas de 2 ticks)
 tours:		ds.l	1		; tours joues (lancement compris)
 lancement:	ds.w	1		; pas de lancement restants
-msg:		ds.b	80
+msg:		ds.b	1024
 	even
 travail:	ds.b	$10000		; segment des donnees de l'original (ordre 68000), a5
+	ifd	AFFICHAGE
+ecran_idx:	ds.b	64000		; ecran du jeu en index (VGA du PC)
+vue_idx:	ds.b	320*81		; tampon de la vue (lignes de 320 octets)
+tas_loin:	ds.b	$10000		; tas lointain (segments $8000-$8FFF)
+carte_pc:	ds.w	$10000		; place de chaque octet du PC dans a5 (pc_mot)
+	endc
+	ifd	BENCH
+b_tour:		ds.l	1
+b_conv:		ds.l	1
+b_t0:		ds.l	1
+b_n:		ds.w	1
+	endc

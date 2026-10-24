@@ -30,8 +30,7 @@ def ctx(m):
 
 
 def police(m):
-    c = ctx(m)
-    return ((m.w(c + 8) & 0xFFFF) << 16) | (m.w(c + 6) & 0xFFFF)
+    return m.l(ctx(m) + 6) & 0xFFFFFFFF
 
 
 def F_d820(m, c):

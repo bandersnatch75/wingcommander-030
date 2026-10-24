@@ -375,3 +375,51 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
 - **0 ecart** : `echelle68.py` (Unicorn) 10 000 cas en 8 bits (echelles 2 a 2048, angles droits
   compris, 70 % pres d'un bord : traces decoupes), `echelle_test.sh` (Hatari) 800 agrandissements
   en 8 bits et 600 cas en 16 bits (pas de regression).
+
+## Affichage du vol en 68030 : le vrai cockpit dans VOL.PRG (R3, 2026-10-24)
+- **Code** : `src/pilotes.i` (pointeurs lointains et poignees, SUPERTM.DRV autour d'`echelle.i`,
+  TM.DRV : images, rectangles, points, lignes, sauvegardes), `src/texte.i` (contextes, caracteres,
+  printf, paragraphes), `src/cockpit.i` (vue, textes du TrainSim, verrouillage et marques de la
+  cible, aiguillage `aff_crochet` des affichages appeles par la logique), `src/instruments.i`
+  (jauges, voyants, vitesses, radar, ecrans de gauche et de droite), `src/depart.i` (tas,
+  contextes du demarrage, chargement du cockpit `0x3f068`, cockpit a l'ecran `0x3ea73`, carte des
+  octets du PC pour `pc_mot`), `src/afficher.i` (index -> true color). Sous `AFFICHAGE`,
+  `mission.i` appelle les versions qui dessinent (`aff_3f068`, `aff_3ea73`).
+- **Donnees** : `tools-py/wc/make_images.py` -> `build/data/images.bin` (66 blocs, ~800 Ko, tires
+  des fichiers du joueur : images au format prepare d'`echelle.i`, polices, table de recoloriage
+  des caracteres de TM.DRV, palette GAME.PAL, carte du DGROUP, trigonometrie de SUPERTM).
+- **Verification** : `tools-py/wc/aff68.py [ADVERSAIRE [TOURS [GRAINE]]]` assemble tout le code du
+  vol et de l'affichage en binaire brut, l'execute dans Unicorn depuis le meme etat que le monde
+  du Falcon en Python (`monde.py`, verifie contre l'original) avec les memes entrees, et compare
+  apres l'etape puis a chaque tour : DGROUP, ecran et vue en index, tas lointain, DAC. **0 ecart** :
+  4 adversaires x 3 graines, 1 000 tours chacun (une partie finie au tour 532), ~15 s par partie.
+  `-i FICHIER.png` : ecran du 68030 a la fin ; `GARDE=debut-fin` : ecritures dans le DGROUP (PC,
+  routine). Erreurs trouvees ainsi : d0 detruit par `tx_desc`, fraction en mot long de la boite
+  agrandie a 0 degre (`and.w` au lieu de `and.l`), champs de la carte qui debordaient sur des
+  chaines (`64CE`, `9EB4`), pointeur `80E2` en deux mots du PC.
+- **Affichage** : un seul ecran true color (le jeu dessine directement dans le VGA du PC) ; seules
+  les lignes ecrites depuis l'image precedente sont comparees a une copie d'ombre et leurs mots
+  longs changes convertis (palette du DAC en RGB565). Les primitives marquent les lignes ecrites
+  (`pixel_adr`, `tm_image`, boite de `su_dessiner`, caracteres) ; la recopie de la vue (`0x53bb`,
+  la plus chere) ne recopie que les lignes de la vue ecrites depuis, ou celles de l'ecran ecrites
+  par autre chose (meme entree de la table des vues ; sinon tout).
+- **Mesures** (Hatari, `scripts/bench.sh VOLB.PRG 3000` : 300 tours d'affilee, lancement
+  compris, adversaire 0, commandes simulees ; ms par tour, budget 40 ms = 25 tours/s) :
+
+  | etape | premiere version | lignes marquees | + recopie partielle | + caracteres |
+  |---|---|---|---|---|
+  | tour : logique et dessin en index | 34,9 | 33,9 | 32,4 | **31,5** |
+  | dont recopie de la vue `0x53bb` | 7,1 | 6,1 | 3,9 | 4,1 |
+  | dont textes du TrainSim `0x6bae` | 4,7 | 5,4 | 5,0 | 3,4 |
+  | dont instruments `0x24bba` | 4,4 | 4,8 | 4,9 | 4,5 |
+  | conversion en true color | 16,8 | 9,8 | 7,8 | **7,5** |
+  | **total** | 51,7 | 43,7 | 40,1 | **39,0** |
+
+  Profil en vol (`scripts/profil_vol.sh`, VBL 600-1100, apres le lancement) : 15 % d'attente de la
+  VBL, conversion 12 %, recopie de la vue 9 %, caracteres 8 % ; logique du vol ~25 %.
+- **Limite** : Hatari n'emule pas le vol de bus du Videl ; en true color 320x200 il lit 6,4 Mo/s en
+  ST-RAM : la vraie machine sera plus lente (test V1, `docs/tests-materiel.md`). Pistes si le
+  budget n'y tient pas : etendue en x des lignes marquees (conversion), cache des poignees
+  (`poignee_adr`), et surtout un ecran 8 bits (le Videl lit deux fois moins ; les index du jeu
+  sont deja ceux d'une palette de 256 couleurs, mais il faut des plans : conversion des seules
+  lignes marquees).

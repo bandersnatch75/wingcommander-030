@@ -312,7 +312,7 @@ def F_23c9e(m):
     if m.l(0x70A) != 0:
         F_235b0(m, m.w(0x70A), m.w(0x70C), m.w(0x8CB0))
     if m.w(0xC6) == 1:
-        P.tm_sauver(m, m.w(0x8501), m.w(0x84FD) & 0xFFFF, m.w(0x84FF) & 0xFFFF, m.w(0x84EE),
+        P.tm_sauver(m, m.w(0x8501), m.l(0x84FD), m.w(0x84EE),
                     m.w(0x84F0), m.l(0x84F7), m.w(0x84FB))
         P.tm_image(m, m.w(0x8501), m.w(0x84EE), m.w(0x84F0), m.l(0x84F7), m.w(0x84FB))
 
@@ -321,7 +321,7 @@ def F_23de7(m):
     """Apres la recopie de la vue : fond du curseur rendu (TM 8), marques effacees (couleur du
     fond), message 70E, curseur des ecrans du cockpit (75F, a l'ecran)."""
     if m.w(0xC6) == 1:
-        P.tm_restituer(m, m.w(0x8501), m.w(0x84FD) & 0xFFFF, m.w(0x84FF) & 0xFFFF, m.w(0x84EE),
+        P.tm_restituer(m, m.w(0x8501), m.l(0x84FD), m.w(0x84EE),
                        m.w(0x84F0), m.l(0x84F7), m.w(0x84FB))
     if octet(m, 0x8CF6) != 0xFF:
         F_23753(m, octet(m, FOND), octet(m, 0x8CF6), 0, 0, 2, 0x79E)
@@ -330,7 +330,7 @@ def F_23de7(m):
     if m.l(0x70E) != m.l(0x70A) and m.l(0x70E) != 0:
         raise ia.NonModelise("message 70E efface (0x2372e)")
     if F_215d3(m) and m.l(0x75F) != 0:
-        P.tm_sauver(m, ECRAN, m.w(0x75F) & 0xFFFF, m.w(0x761) & 0xFFFF, m.w(0x8D3E), m.w(0x8D40),
+        P.tm_sauver(m, ECRAN, m.l(0x75F), m.w(0x8D3E), m.w(0x8D40),
                     m.l(0x763), m.w(0x767))
         P.tm_image(m, ECRAN, m.w(0x8D3E), m.w(0x8D40), m.l(0x763), m.w(0x767))
         m.sb(0x712, 0xFF)
@@ -339,7 +339,7 @@ def F_23de7(m):
 def F_23dcc(m):
     """Fond sous le curseur des ecrans du cockpit rendu (0x246e6, TM 8)."""
     if F_215d3(m) and m.l(0x75F) != 0 and m.l(0x763) != 0:
-        P.tm_restituer(m, ECRAN, m.w(0x75F) & 0xFFFF, m.w(0x761) & 0xFFFF, m.w(0x8D3E), m.w(0x8D40),
+        P.tm_restituer(m, ECRAN, m.l(0x75F), m.w(0x8D3E), m.w(0x8D40),
                        m.l(0x763), m.w(0x767))
 
 
@@ -515,8 +515,7 @@ def F_3f068(m, cls):
     if m.l(0xA88C) != 0:
         raise ia.NonModelise("0x3f20f")
     liste_images(m, 0x2DB2, 0)
-    m.sw(0x8CBE, m.frontiere(0x4ADF, taille_image(m, 2, m.l(0xA84C)) & 0xFFFF))
-    m.sw(0x8CC0, m.ds)
+    m.sl(0x8CBE, (m.ds << 16) | m.frontiere(0x4ADF, taille_image(m, 2, m.l(0xA84C)) & 0xFFFF))
     m.sl(0x769, 0)
     di = 0
     for si in range(s8(m.b(0xC472))):

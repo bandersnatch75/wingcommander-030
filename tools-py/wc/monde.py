@@ -32,8 +32,9 @@ import vue  # noqa: E402
 
 RACINE = Path(__file__).resolve().parents[2]
 DS = 0x1231                  # segment du DGROUP : celui de WC.EXE sans relogement (pointeurs lointains du DGROUP)
-VUE_SEG = 0x9B28             # tampon de la vue (232 x 81)
-TABLE_VUE = 0xE6E2           # table des lignes de la vue (DGROUP)
+VUE_SEG = 0x9000             # tampon de la vue (232 x 81, lignes de PAS_VUE octets)
+PAS_VUE = 320                # (comme l'ecran : memes pilotes 68030 pour les deux tampons)
+TABLE_VUE = 0xF100           # table des lignes de la vue (DGROUP, hors du tas proche)
 TM_SEG = 0x3DD4              # pilote TM.DRV (table de recoloriage des caracteres)
 TABLE_VGA = 0x830C           # table des lignes de l'ecran (DGROUP, 200 mots)
 TAS_PROCHE = 0xE464          # allocations dans le DGROUP (table des vues, sauvegardes)
@@ -116,9 +117,9 @@ class Monde(frontieres.Falcon, pc.MemPC):
             self.sw(desc + 0xC, 0)
             self.sw(desc + 0xE, VUE_SEG)
             for y in range(y1 + 1):
-                self.sw(TABLE_VUE + 2 * y, larg * y)
-            a = VUE_SEG * 16
-            self.ram[a:a + larg * (y1 + 1)] = bytes([coul & 0xFF]) * (larg * (y1 + 1))
+                self.sw(TABLE_VUE + 2 * y, PAS_VUE * y)
+                a = VUE_SEG * 16 + PAS_VUE * y
+                self.ram[a:a + larg] = bytes([coul & 0xFF]) * larg
             return 1
         if off == 0xE101:                     # tampon de la vue rendu
             self.sw(args[0], 0)

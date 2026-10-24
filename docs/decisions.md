@@ -311,3 +311,18 @@ dans `CLAUDE.md` (Decisions d'architecture).
   l'etape puis des tours de boucle, DGROUP entier compare au modele a chaque tour) : 0 ecart.
 - **VOL.PRG** part de cet etat (`make_vol.py`), adversaire choisi par 1 a 4 au lancement,
   preparation, lancement de 40 pas montre (un par tour), puis la boucle.
+
+## 2026-10-24 : affichage de l'original en 68030 dans VOL.PRG (R3)
+- **Rendu en index comme le PC** : vue (232 x 81) et ecran (320 x 200) en tampons d'un octet par
+  pixel, lignes de 320 octets, memes descripteurs, tables de lignes et pointeurs lointains que
+  l'original (segments du PC traduits par `loin_adr` : A000 -> ecran, VUE_SEG -> vue, 8000-8FFF
+  -> tas lointain, DGROUP -> a5, poignees -> images.bin). Les routines de l'affichage sont des
+  ports des fonctions de WC.EXE et des pilotes (SUPERTM, TM), au pixel pres, sur l'etat du jeu en
+  ordre 68000 ; un mot du PC lu a une adresse quelconque (cos / sin hors de leur table, comme
+  l'original) passe par `pc_mot` et la carte des octets.
+- **Reference** : le monde du Falcon en Python (`monde.py`, lui-meme egal a l'original dans le
+  banc) ; le 68030 lui est compare dans Unicorn (`aff68.py`), etat entier et pixels, a chaque tour.
+- **Affichage true color** par conversion des lignes marquees (copie d'ombre, palette du DAC),
+  un seul ecran comme le VGA ; recopie de la vue limitee aux lignes changees. 39 ms par tour sous
+  Hatari (budget 40) : marge a confirmer sur vrai Falcon (test V1 ; si elle manque : ecran 8 bits,
+  `docs/prototype.md`).

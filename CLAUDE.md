@@ -86,13 +86,22 @@ francais.
   `TOURS=300 scripts/ia68_test.sh 1 22` ; operation 23 : etape du TrainSim depuis WC.EXE puis
   `TOURS` tours, `src/mission.i`).
   **Boucle du vol sur le Falcon** : `VOL.PRG` (`src/voljeu.s`, interactif : 25 pas/s sur horloge50,
-  clavier et souris par `src/entrees.i` a la maniere du module d'entrees `0xcfc`, rendu minimal
-  des objets projetes ; part de la tete d'une etape du TrainSim construite depuis WC.EXE
+  clavier et souris par `src/entrees.i` a la maniere du module d'entrees `0xcfc`, affichage de
+  l'original en 68030 : vue, cockpit, textes, instruments (`src/pilotes.i`, `texte.i`, `cockpit.i`,
+  `instruments.i`, `depart.i`, `echelle.i` en 8 bits ; ecran en index converti en true color par
+  `src/afficher.i`, lignes marquees ; images, polices et tables : `make_images.py` ->
+  `build/data/images.bin`) ; `-DSANS_AFFICHAGE` : rendu minimal des objets projetes ; part de la tete d'une etape du TrainSim construite depuis WC.EXE
   (`make_vol.py`, `make VOL_ETAT="capture n" -B build/data/vol_etat.bin` : un etat capture),
   adversaire choisi par 1 a 4 dans les 2 premieres secondes, preparation de la mission et
   lancement en 68030 : `src/mission.i`, donnees `make_mission.py` -> `mission.bin`) ;
   `VOLA.PRG` (`-DAUTOTEST=1` : commandes simulees, Echap au tour 400 : `scripts/shot.sh VOLA.PRG
-  600`, message de fin vers VBL 1250).
+  600`, message de fin vers VBL 1250) ; `VOLB.PRG` (`-DBENCH=1` : 300 tours d'affilee, temps du tour
+  et de la conversion, puis de chaque affichage : `scripts/bench.sh VOLB.PRG 3000` ; budget 40 ms) ;
+  `scripts/profil_vol.sh [DEBUT [FIN [N]]]` : profileur de Hatari en vol (`-DPROFIL`).
+  **Affichage 68030 contre le monde du Falcon en Python** : `tools-py/wc/aff68.py [ADVERSAIRE
+  [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 tours : DGROUP, ecran, vue, tas,
+  DAC compares a `monde.py` apres l'etape et chaque tour ; `GARDE=debut-fin` : ecritures dans le
+  DGROUP avec la routine). A lancer apres chaque changement de l'affichage ou de la logique.
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.
 - Prototype du moteur (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`
