@@ -423,3 +423,18 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
   (`poignee_adr`), et surtout un ecran 8 bits (le Videl lit deux fois moins ; les index du jeu
   sont deja ceux d'une palette de 256 couleurs, mais il faut des plans : conversion des seules
   lignes marquees).
+
+## Ecran 8 bits pour VOL (2026-10-24, apres la mesure sur vrai Falcon)
+- Vrai Falcon (V1) : **81 ms par tour en true color** (tour 66,9 + conversion 14,2), 2,1 fois
+  Hatari : le Videl lit 128 000 octets par trame en true color et ralentit chaque acces du 68030
+  a la ST-RAM. VOL passe en **8 bits en plans** (`ECRAN8`, defaut ; `-DECRAN16` : true color) :
+  le Videl lit deux fois moins.
+- `afficher.i` : dans les lignes marquees, chaque bloc de 32 pixels change (8 mots longs compares
+  a l'ombre) est converti par `c2p8.i` (kit) au meme decalage (32 octets d'index = 2 groupes de
+  16 pixels). Palette : celle du DAC donnee au TOS (`VsetRGB`, appliquee a la VBL, et aussi quand
+  le TOS recopie sa palette apres `Setscreen`) ; plus de reconversion de tout l'ecran ; bord =
+  couleur 0 du jeu (noire). Palette du bureau gardee (`VgetRGB`) et rendue a la sortie.
+- Hatari : conversion 14,2 ms (au lieu de 7,8 en true color : le c2p est plus long que la table
+  RGB565, et ne tient pas avec sa boucle dans le cache d'instructions de 256 octets ; derouler la
+  comparaison : 18,3 ms, abandonne) ; total 44,7 ms contre 38,5. Hatari ne compte pas le vol de
+  bus du Videl : c'est le vrai Falcon qui tranche (test V6 : `VOLB` 8 bits et `VOLB16` true color).

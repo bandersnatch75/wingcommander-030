@@ -88,8 +88,9 @@ francais.
   **Boucle du vol sur le Falcon** : `VOL.PRG` (`src/voljeu.s`, interactif : 25 pas/s sur horloge50,
   clavier et souris par `src/entrees.i` a la maniere du module d'entrees `0xcfc`, affichage de
   l'original en 68030 : vue, cockpit, textes, instruments (`src/pilotes.i`, `texte.i`, `cockpit.i`,
-  `instruments.i`, `depart.i`, `echelle.i` en 8 bits ; ecran en index converti en true color par
-  `src/afficher.i`, lignes marquees ; images, polices et tables : `make_images.py` ->
+  `instruments.i`, `depart.i`, `echelle.i` en 8 bits ; ecran en index converti par `src/afficher.i`,
+  lignes marquees : 8 bits en plans par `c2p8.i`, palette par VsetRGB (defaut) ou true color avec
+  `-DECRAN16` (`VOLB16.PRG`) ; images, polices et tables : `make_images.py` ->
   `build/data/images.bin`) ; `-DSANS_AFFICHAGE` : rendu minimal des objets projetes ; part de la tete d'une etape du TrainSim construite depuis WC.EXE
   (`make_vol.py`, `make VOL_ETAT="capture n" -B build/data/vol_etat.bin` : un etat capture),
   adversaire choisi par 1 a 4 dans les 2 premieres secondes, preparation de la mission et

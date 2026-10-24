@@ -29,6 +29,11 @@
 AFFICHAGE	equ	1
 ECH_BPP		equ	1		; (echelle.i : un octet par pixel, lignes de 320 octets)
 ECH_LIGNE	equ	320
+	ifnd	ECRAN16			; (-DECRAN16 : ecran true color)
+ECRAN8		equ	1		; ecran 8 bits en plans (afficher.i) : le Videl lit deux fois
+VSETMODE_MODE	equ	$23		; moins qu'en true color (vrai Falcon : 81 ms par tour en true
+SCR_SIZE	equ	320*200		; color, 39 sous Hatari)
+	endc
 	endc
 	ifd	BENCH
 AUTOTEST	equ	1
@@ -50,7 +55,18 @@ main:
 	bsr	installer_ikbd
 	bsr	activer_souris
 	move.l	a6,ecran_avant		; deux ecrans true color
-	ifd	AFFICHAGE
+	ifd	ECRAN8
+	tst.w	machine_tt		; palette du TOS gardee (VgetRGB), rendue a la sortie : le
+	bne.s	.pt			; jeu y met la sienne (afficher.i)
+	pea	pal_tos
+	move.w	#256,-(sp)
+	clr.w	-(sp)
+	move.w	#94,-(sp)
+	trap	#14
+	lea	10(sp),sp
+.pt:
+	endc
+	ifd	ECRAN16
 	move.l	adr_palette,a0		; bord de l'ecran au noir (bord_noir)
 	move.l	(a0),bord_ancien
 	tst.w	machine_tt
@@ -181,7 +197,9 @@ main:
 	move.l	ecran_avant,a0		; adresse redonnee au Videl a chaque image : le TOS 4.04 d'un
 	bsr	show_screen		; vrai Falcon ne garde pas celle de VsetScreen (ecran blanc,
 	bsr	vsync			; 2026-10-24 ; Hatari la garde)
+	ifd	ECRAN16
 	bsr	bord_noir
+	endc
 	ifd	DIAG
 	addq.l	#1,diag_img		; etat apres les images 1, 2, 50 et 200
 	move.l	diag_img,d0
@@ -228,7 +246,19 @@ main:
 .memoire:
 	move.l	#msg_memoire,exit_msg
 .sortie:
-	ifd	AFFICHAGE
+	ifd	ECRAN8
+	tst.w	machine_tt
+	bne.s	.pr
+	pea	pal_tos			; (palette du bureau rendue)
+	move.w	#256,-(sp)
+	clr.w	-(sp)
+	move.w	#93,-(sp)
+	trap	#14
+	lea	10(sp),sp
+	bsr	vsync			; (appliquee a la VBL, avant le retour au mode du bureau)
+.pr:
+	endc
+	ifd	ECRAN16
 	move.l	adr_palette,a0		; (couleur 0 du bureau rendue)
 	move.l	bord_ancien,(a0)
 	tst.w	machine_tt
@@ -338,7 +368,9 @@ mesurer:
 	move.l	ecran_avant,a0		; (adresse donnee au Videl : voir .rendu de main)
 	bsr	show_screen
 	bsr	vsync
+	ifd	ECRAN16
 	bsr	bord_noir
+	endc
 	clr.l	b_tour
 	clr.l	b_conv
 	move.w	#BENCH_TOURS-1,b_n
@@ -499,12 +531,21 @@ diag_etat:
 	move.l	d0,diag_v
 	NOTE	"  somme DAC",diag_v
 	NOTE	"  DAC 0-3",aff_dac
+	ifd	ECRAN16
 	lea	aff_pal565,a0
 	move.l	#512,d1
 	bsr	diag_somme
 	move.l	d0,diag_v
 	NOTE	"  somme RGB565",diag_v
 	NOTE	"  RGB565 0-1",aff_pal565
+	else
+	lea	aff_rgb,a0
+	move.l	#1024,d1
+	bsr	diag_somme
+	move.l	d0,diag_v
+	NOTE	"  somme palette (VsetRGB)",diag_v
+	NOTE	"  palette 0",aff_rgb
+	endc
 	move.l	aff_ecran,a0
 	move.l	#64000,d1
 	bsr	diag_somme
@@ -525,7 +566,7 @@ diag_etat:
 	rts
 	endc
 
-	ifd	AFFICHAGE
+	ifd	ECRAN16
 ; Bord de l'ecran au noir : en true color, le Videl le prend dans son registre de couleur 0
 ; ($ff9800 : BORDT.PRG sur vrai Falcon, 2026-10-24 ; Hatari --borders on). Ecrit apres chaque
 ; VBL, avec le registre 0 de la palette du ST ($ff8240 : sans effet dans BORDT, mais c'est avec
@@ -787,7 +828,10 @@ tours:		ds.l	1		; tours joues (lancement compris)
 lancement:	ds.w	1		; pas de lancement restants
 msg:		ds.b	1024
 	even
-	ifd	AFFICHAGE
+	ifd	ECRAN8
+pal_tos:	ds.l	256		; palette du TOS (VgetRGB) du bureau
+	endc
+	ifd	ECRAN16
 bord_ancien:	ds.l	1		; registre de couleur 0 du bureau
 bord_rgb:	ds.l	1		; couleur 0 de la palette du TOS (VgetRGB) du bureau
 bord_st:	ds.w	1		; registre 0 de la palette du ST ($ff8240) du bureau

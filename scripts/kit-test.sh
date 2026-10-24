@@ -26,14 +26,20 @@ cp "$ROOT"/build/tests/PROTO16.PRG "$ROOT"/build/tests/PROTO8B.PRG "$ROOT"/build
 # (images.bin incluse : donnees de la copie GOG du proprietaire, kit personnel, jamais diffuse)
 mkdir -p "$OUT/WC"
 cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/VOLB.PRG \
-   "$ROOT"/build/tests/VOLD.PRG "$ROOT"/build/tests/BORDT.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLD.PRG "$ROOT"/build/tests/BORDT.PRG \
+   "$ROOT"/build/tests/VOLB16.PRG "$OUT/WC/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'FIN'
-Wing Commander - vol du TrainSim avec le vrai cockpit (tests V1 a V3 de TESTS.TXT)
+Wing Commander - vol du TrainSim avec le vrai cockpit (tests V1 a V6 de TESTS.TXT)
 Programmes autonomes (aucun autre fichier necessaire), Falcon 14 Mo, RGB/TV puis VGA.
+Ecran 8 bits (256 couleurs) depuis le 2026-10-24 : le Videl lit deux fois moins qu'en true color.
+
+V6  VOLB.PRG puis VOLB16.PRG : la meme mesure en 8 bits puis en true color. Noter la premiere
+    ligne MESURE de chacun (tour, conversion). Hatari : 8 bits 30,5 + 14,2 = 44,7 ms ;
+    true color 30,7 + 7,8 = 38,5 ms ; vrai Falcon en true color : 81 ms (V1).
 
 V1  VOLB.PRG : mesure. Laisser tourner ~15 s (300 tours, commandes simulees), puis noter
     les lignes MESURE (ms par tour : tour, conversion, puis chaque affichage). Une touche
-    pour revenir au bureau. Hatari : tour 31,46 + conversion 7,51 = 39 ms (budget 40).
+    pour revenir au bureau. Budget : 40 ms par tour.
 V2  VOL.PRG : jeu. Touches 1 a 4 dans les 2 premieres secondes (adversaire), Get Ready,
     puis voler 1 min : fleches / pave = manche, Espace = tir, + / - = vitesse,
     Retour arriere = vitesse 0, Tab = postcombustion, souris. Echap = fin.
