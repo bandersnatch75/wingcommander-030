@@ -42,7 +42,11 @@ francais.
   `overlays.py` (overlays VROOMM de WC.EXE), `appels.py ADRESSE...` (appelants d'une fonction).
   `supertm.py` (code original de mise a l'echelle de SUPERTM.DRV execute dans Unicorn : reference
   exacte), `echelle.py [N]` (reimplementation comparee a l'original, N cas par domaine : 0 ecart
-  attendu ; ~1 min pour 5000), `agrandi_decoupe.py` (traces decoupes de l'agrandissement tourne).
+  attendu ; ~1 min pour 5000 ; avec l'effacement de SUPERTM et les images sans echelle de TM.DRV),
+  `agrandi_decoupe.py` (traces decoupes de l'agrandissement tourne). Vue du vol : `vue.py` (tri
+  0x8818, effacement 0x8897, dessin 0x8939), **`verif_vue.py [-i DOSSIER] [ADVERSAIRE] [PAS
+  [GRAINE]]`** (~1 min / 100 pas : DGROUP et tampon de la vue compares a l'original a chaque appel,
+  0 ecart attendu ; `-i` : images du modele et des ecarts).
   **`banc.py [TICKS] [-s script] [-p etats.npz] [-i dossier]`** : WC.EXE entier dans Unicorn
   (DOS/BIOS minimaux, horloge 60 Hz deterministe, clavier et souris scriptes, captures VGA) ;
   `-p` : DGROUP a chaque pas du vol, lu par `etat.py etats.npz [PAS...]` ; parcours jusqu'au

@@ -29,7 +29,8 @@ L, H = 320, 200
 
 
 class Pilote:
-    def __init__(self, chemin_drv, bloc=0):
+    def __init__(self, chemin_drv, bloc=0, rappel=0xC):
+        """rappel : place du pointeur du rappel de verrouillage (SUPERTM : cs:[0xC], TM : cs:[0x2E])."""
         self.code = blocs(Path(chemin_drv).read_bytes())[bloc][3]
         self.mu = Uc(UC_ARCH_X86, UC_MODE_16)
         self.mu.mem_map(0, 0x100000)
@@ -37,7 +38,7 @@ class Pilote:
         # talon : push bp / mov bp,sp / mov ax,[bp+6] / mov dx,[bp+8] / pop bp / retf ; puis hlt
         talon = bytes.fromhex("55 8b ec 8b 46 06 8b 56 08 5d cb".replace(" ", "")) + b"\xf4"
         self.mu.mem_write(SEG_TALON * 16, talon)
-        self.mu.mem_write(SEG_PILOTE * 16 + 0xC, struct.pack("<HH", 0, SEG_TALON))
+        self.mu.mem_write(SEG_PILOTE * 16 + rappel, struct.pack("<HH", 0, SEG_TALON))
         self.fin = SEG_TALON * 16 + len(talon) - 1      # hlt = adresse de retour
         # descripteur et table des lignes
         self.desc = 0x100
@@ -45,9 +46,11 @@ class Pilote:
         self.mu.mem_write(SEG_DONNEES * 16 + self.table, struct.pack(f"<{H}H", *[L * y for y in range(H)]))
 
     def dessiner(self, bloc_images, index, x, y, echelle=0x100, angle=0, drapeaux=0,
-                 clip=(0, 0, L - 1, H - 1), fond=0xFF, ecran=None, etat=None):
+                 clip=(0, 0, L - 1, H - 1), fond=0xFF, ecran=None, etat=None, couleur=None, tm=None):
         """etat : valeur a mettre dans cs:[0x4aa] avant l'appel (indicateur de pas secondaire de la
-        rotation, garde d'un appel a l'autre par l'original) ; self.etat : sa valeur apres."""
+        rotation, garde d'un appel a l'autre par l'original) ; self.etat : sa valeur apres.
+        couleur : entree d'effacement ; tm : adresse d'une entree de TM.DRV (pilote construit avec
+        rappel=0x2E) : image sans echelle (0xe86) ou effacement de son rectangle (0x17cc)."""
         mu = self.mu
         assert len(bloc_images) < 0x10000
         mu.mem_write(SEG_IMAGE * 16, bytes(bloc_images))
@@ -59,6 +62,12 @@ class Pilote:
         if etat is not None:
             mu.mem_write(SEG_PILOTE * 16 + 0x4AA, struct.pack("<H", etat))
         args = [self.desc, x, y, 0, SEG_IMAGE, index, angle, echelle, drapeaux]
+        if couleur is not None:             # entree 1 (0x1532) : effacement de la boite
+            args.append(couleur)
+        entree = 0x15E9 if couleur is None else 0x1532
+        if tm is not None:                  # pilote TM.DRV : (desc, x, y, image, index[, couleur])
+            entree = tm
+            args = args[:6] + ([] if couleur is None else [couleur])
         sp = 0xFF00
         self._args = args
         pile = struct.pack("<HH", (self.fin - SEG_TALON * 16), SEG_TALON) + \
@@ -69,7 +78,7 @@ class Pilote:
                      (UC_X86_REG_ES, SEG_DONNEES), (UC_X86_REG_SS, SEG_DONNEES),
                      (UC_X86_REG_SP, sp), (UC_X86_REG_BP, 0)):
             mu.reg_write(r, v)
-        mu.emu_start(SEG_PILOTE * 16 + 0x15E9, self.fin, count=20_000_000)
+        mu.emu_start(SEG_PILOTE * 16 + entree, self.fin, count=20_000_000)
         self.etat = struct.unpack("<H", mu.mem_read(SEG_PILOTE * 16 + 0x4AA, 2))[0]
         return np.frombuffer(mu.mem_read(SEG_ECRAN * 16, L * H), np.uint8).reshape(H, L).copy()
 

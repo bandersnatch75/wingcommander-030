@@ -345,6 +345,37 @@ Code statique, verifie en partie (tables lues dans WC.EXE). Tableaux par objet (
   (grands vaisseaux) : jeu d'images charge selon la vue (`[bx-0x4020]`).
 - Ces tables sont des donnees du jeu : lues dans le `WC.EXE` du joueur, jamais recopiees.
 
+### Modele du dessin de la vue (2026-10-24, R1 : 0 ecart)
+`tools-py/wc/vue.py`, verifie par `verif_vue.py` : a chaque appel de l'original dans le banc, le
+modele part du DGROUP et du tampon de la vue a l'entree et rend le meme DGROUP (champs ecrits) et le
+meme tampon au retour. **0 ecart sur 4 x 1000 pas** (4 adversaires, ~12 000 appels), pixels et
+memoire.
+- **Tampon de la vue** : descripteur `A812` = segment, table des lignes (DS), decoupe ; TrainSim :
+  232 x 81 (decoupe 0, 0, 231, 80), lignes de 232 octets, hors de l'ecran VGA (recopie a l'ecran
+  plus tard dans le tour). Fond `[2E25]` (191 ; change au choc).
+- **Tri `0x8818`** : selection du plus profond (`[B862]`, non signe ; le premier en cas
+  d'egalite) parmi les 64 objets non marques (marques : mots en `3C0F`, impair) ; arret a la
+  profondeur 0 ; retenus : X `[ACC4]` != 0x7D00, type `[BD1A]` != 0, et type <= 4 ou echelle
+  `[B8F6]` > 4 (signee). Liste en `42E8` (bx = 2 i), fin -1.
+- **Dessin `0x8939`** : `[3C8F]` = objet courant ; EX `[BC0E]` = X + `[3BE4]`, EY `[BC8E]` = Y
+  `[AD44]` + `[3BE6]` (gardes pour l'effacement) ; types 2 et 4 (objets lointains, poussiere) :
+  image `[BB02]` du bloc `[9F46]` sans echelle (TM entree 6, `0xe86` : meme regle que SUPERTM a
+  l'echelle 1) ; les autres : SUPERTM entree 0 (image `[C754 + 4 i]`, vue `[BB02]`, angle `[BEB2]`,
+  echelle, drapeaux `[B7CA]`).
+- **Effacement `0x8897`** (fin du tour, `0x6d76` ; sinon `[B4]` mis : toute la vue, TM entree 11
+  `[7A5E]`, `0x192f`) : liste du dernier tri, objets a EX, EY : SUPERTM entree 1 (`0x1532`) =
+  **boite englobante** du dessin (`0x708`, table `cs:0x4ec` : 0 et 90 degres en reduction
+  `0x7f8` / `0x8be`, produits 8 bits ; en agrandissement `0xdea` / `0x11b5` ; rotations : les
+  preparations du trace) decoupee et remplie du fond ; types 2 et 4 : TM entree 9 (`0x17cc`) =
+  rectangle des etendues de l'image. `echelle.boite`, `effacer`, `effacer_tm` :
+  `echelle.verifier_effacements` (0 ecart, positions hors de la vue comprises).
+- **Etat de la rotation** (`cs:[0x4aa]` de SUPERTM) : passe d'un dessin a l'autre, compare aussi.
+- **Autres ecritures dans la vue** (cockpit, pour R2) : viseur (`0x2efa6` : TM entree 6, et entree
+  8 = restitution d'un bloc), marques de la cible (`0x2ea1d` : lignes, TM entree 14), textes du
+  TrainSim (`0xd8de` : TM entree 0, ~5 pixels par appel), bande du haut remplie du fond avant eux
+  (`0x6ca0` : TM entree 17 `[7A76]`, (10, 10) a (`[A81A]`, 17)). Pilotes : entree k de TM.DRV =
+  mot k + 1 de sa table (6 = `0xe86`, 9 = `0x17cc`, 11 = `0x192f`, 14 = `0x3a12`, 17 = `0x37f2`).
+
 ## Banc de l'original (2026-10-22)
 `tools-py/wc/banc.py` : **WC.EXE entier execute dans Unicorn** (x86 16 bits, mode reel), avec un
 DOS et un BIOS minimaux ecrits en Python ; reference pour la reimplementation de la logique (et

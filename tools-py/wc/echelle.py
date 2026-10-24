@@ -13,6 +13,10 @@
 # ecrit par retenue d'un accumulateur 8 bits), sinon agrandissement ; s = 0x100 sans angle ni
 # drapeau : copie directe (meme resultat que la regle).
 #
+# Effacement (entree 1, 0x1532) : boite englobante de 0x708 (boite()) remplie ; TM.DRV (images sans
+# echelle de la poussiere et des objets lointains) : entree 6 = dessiner() a s = 0x100, entree 9 =
+# effacer_tm() (verifier_effacements : 0 ecart).
+#
 # Etat : la rotation garde d'un appel a l'autre un indicateur (cs:[0x4aa] : pas secondaire de la
 # ligne precedente) ; dessiner() le prend et le rend (etat).
 import sys
@@ -175,7 +179,7 @@ _ROT = {
 }
 
 
-def _rotation_reduite(ecran, bloc, o, x, y, s, angle, f, clip, etat):
+def _rotation_reduite(ecran, bloc, o, x, y, s, angle, f, clip, etat, boite_seule=False):
     """Angle 1..89 ou 91..179, s < 0x100, drapeaux f. Trace en avant par accumulateurs 8 bits,
     cos' = |cos|*s >> 8, sin' de meme :
     - preparation (0x9f8 ... 0xd6c) : coin de depart = point chaud +- haut*sin' +- gauche*cos' (x),
@@ -246,6 +250,8 @@ def _rotation_reduite(ecran, bloc, o, x, y, s, angle, f, clip, etat):
         hh = bp - m8(wn, ch) - 1
         boite = (bx, hh, bx + lb, hh + hb)
         rejet = bx > cx1 or bx + lb < cx0 or hh > cy1 or hh + hb < cy0
+    if boite_seule:
+        return None if rejet else boite
     if rejet:
         return etat
     decoupe = not (boite[0] >= cx0 and boite[2] <= cx1 and boite[1] >= cy0 and boite[3] <= cy1)
@@ -537,7 +543,7 @@ COL = {
 }
 
 
-def _rotation_agrandie(ecran, bloc, o, x, y, s, angle, f, clip, etat):
+def _rotation_agrandie(ecran, bloc, o, x, y, s, angle, f, clip, etat, boite_seule=False):
     """Angle 1..89 ou 91..179, s >= 0x100 : voir l'en-tete de la section."""
     COS, SIN = tables_trigo()
     dr, ga, ha, ba = (mot(bloc, o + 2 * j, True) for j in range(4))
@@ -584,7 +590,10 @@ def _rotation_agrandie(ecran, bloc, o, x, y, s, angle, f, clip, etat):
         hh = bp - m16(Wn, Sp) - 1
         boite = (bx, hh, bx + lb, hh + hb)
     # rejet : la boite est entierement hors du rectangle (meme test que chaque preparation)
-    if boite[0] > cx1 or boite[2] < cx0 or boite[1] > cy1 or boite[3] < cy0:
+    rejet = boite[0] > cx1 or boite[2] < cx0 or boite[1] > cy1 or boite[3] < cy0
+    if boite_seule:
+        return None if rejet else boite
+    if rejet:
         return etat
     decoupe = not (boite[0] >= cx0 and boite[2] <= cx1 and boite[1] >= cy0 and boite[3] <= cy1)
     (sgx, sgy), rseg, rcol = TRACES[trace]
@@ -827,6 +836,116 @@ def dessiner(ecran, bloc, index, x, y, s, angle=0, drapeaux=0, clip=(0, 0, L - 1
     return _rotation_agrandie(ecran, bloc, o, x, y, s, a, f, clip, etat)
 
 
+def boite(bloc, index, x, y, s, angle=0, drapeaux=0, clip=(0, 0, L - 1, H - 1)):
+    """Boite englobante (x0, y0, x1, y1, bornes comprises) calculee par 0x708 de SUPERTM.DRV (table
+    cs:0x4ec), ou None si elle est hors du rectangle de decoupe (rejet). Angles 0 et 90 : 0x7f8,
+    0x8be (reduction : produits 8 bits), 0xdea, 0x11b5 (agrandissement) ; rotations : les
+    preparations du trace (_rotation_reduite, _rotation_agrandie)."""
+    o = collection(bloc)[index]
+    dr, ga, ha, ba = (mot(bloc, o + 2 * k, True) for k in range(4))
+    a = angle + 360 if angle < 0 else angle
+    f = drapeaux & 0x30
+    if a >= 180:
+        a -= 180
+        f ^= 0x30
+    if a not in (0, 90):
+        r = _rotation_reduite if s < 0x100 else _rotation_agrandie
+        return r(None, bloc, o, x, y, s, a, f, clip, 0, boite_seule=True)
+    cx0, cy0, cx1, cy1 = clip
+    W, Hh = (dr + ga + 1) & 0xFFFF, (ha + ba + 1) & 0xFFFF
+    s16 = lambda v: (v & 0xFFFF) - 0x10000 if v & 0x8000 else v & 0xFFFF
+    if a == 0:      # (etendue x, etendue y, longueur x, longueur y)
+        ex, ey = (dr if f & 0x10 else ga), (ba if f & 0x20 else ha)
+        lx, ly = W, Hh
+    else:
+        ex = {0: ba, 0x10: ha, 0x20: ba, 0x30: ha}[f]
+        ey = {0: ga, 0x10: ga, 0x20: dr, 0x30: dr}[f]
+        lx, ly = Hh, W
+    if s < 0x100:
+        def bord(p, e):
+            m = (e & 0xFF) * s
+            return s16(p - (m >> 8)), (-m) & 0xFF
+
+        def long_(n, fr):
+            v = (n & 0xFF) * s
+            ah = ((v >> 8) + (((v & 0xFF) + fr) >> 8)) & 0xFF
+            return ah + 1
+        x0, fx = bord(x, ex)
+        if x0 > cx1:
+            return None
+        y0, fy = bord(y, ey)
+        if y0 > cy1:
+            return None
+        if a == 0:
+            x1 = s16(x0 + long_(lx, fx))
+            if x1 < cx0:
+                return None
+            y1 = s16(y0 + long_(ly, fy))
+            if y1 < cy0:
+                return None
+        else:       # 0x8be : y d'abord, avec la fraction de x (4a7 vient de y : voir 0x940)
+            y1 = s16(y0 + long_(ly, fy))
+            if y1 < cy0:
+                return None
+            x1 = s16(x0 + long_(lx, fx))
+            if x1 < cx0:
+                return None
+        return (x0, y0, x1, y1)
+    if a == 0:      # 0xdea
+        def bord(p, e):
+            m = (e & 0xFFFF) * s
+            return s16(p - ((m >> 8) & 0xFFFF)), (-m) & 0xFF
+    else:           # 0x11b5 : etendue x + 1, fraction non inversee
+        def bord(p, e):
+            m = (e & 0xFFFF) * s
+            return s16(p - ((m >> 8) & 0xFFFF)), m & 0xFF
+        ex += 1
+
+    def long_(n, fr):
+        return s16((((n & 0xFFFF) * s + fr) >> 8) - 1)
+    x0, fx = bord(x, ex)
+    if x0 > cx1:
+        return None
+    y0, fy = bord(y, ey)
+    if y0 > cy1:
+        return None
+    n = long_(lx, fx)
+    if n < 0:
+        return None
+    x1 = s16(x0 + n)
+    if x1 < cx0:
+        return None
+    n = long_(ly, fy)
+    if n < 0:
+        return None
+    y1 = s16(y0 + n)
+    if y1 < cy0:
+        return None
+    return (x0, y0, x1, y1)
+
+
+def effacer(ecran, bloc, index, x, y, s, angle=0, drapeaux=0, clip=(0, 0, L - 1, H - 1), couleur=0):
+    """Comme l'entree 0x1532 de SUPERTM.DRV : la boite englobante, decoupee, remplie de couleur."""
+    b = boite(bloc, index, x, y, s, angle, drapeaux, clip)
+    if b is None:
+        return
+    x0, y0, x1, y1 = b
+    x0, x1 = max(x0, clip[0]), min(x1, clip[2])
+    y0, y1 = max(y0, clip[1]), min(y1, clip[3])
+    ecran[y0:y1 + 1, x0:x1 + 1] = couleur
+
+
+def effacer_tm(ecran, bloc, index, x, y, clip=(0, 0, L - 1, H - 1), couleur=0):
+    """Comme l'entree 9 de TM.DRV (0x17cc) : rectangle de l'image sans echelle (etendues de son
+    en-tete autour du point chaud), decoupe, rempli de couleur. (L'image sans echelle, entree 6,
+    0xe86 : dessiner() avec s = 0x100, angle 0, drapeaux 0.)"""
+    o = collection(bloc)[index]
+    dr, ga, ha, ba = (mot(bloc, o + 2 * k, True) for k in range(4))
+    x0, y0, x1, y1 = max(x - ga, clip[0]), max(y - ha, clip[1]), min(x + dr, clip[2]), min(y + ba, clip[3])
+    if x0 <= x1 and y0 <= y1:
+        ecran[y0:y1 + 1, x0:x1 + 1] = couleur
+
+
 # --- verification -------------------------------------------------------------------------------
 
 DOMAINES = {   # nom : (echelles, angles, drapeaux) ; "bords" : rectangle et position pres d'un bord
@@ -885,7 +1004,43 @@ def verifier(nom, n=100, graine=1, decoupe=True):
     return faux
 
 
+def verifier_effacements(n=100, graine=1):
+    """effacer() contre SUPERTM entree 1 (0x1532), dessiner() (s = 0x100) et effacer_tm() contre
+    TM.DRV entrees 6 (0xe86) et 9 (0x17cc) : tirages au hasard, positions hors de la vue comprises."""
+    from supertm import Pilote
+    G = _RACINE / "orig/gog/GAMEDAT"
+    sup, tm = Pilote(G / "SUPERTM.DRV"), Pilote(G / "TM.DRV", rappel=0x2E)
+    bls = [b for f in ["SHIP.V04", "SHIP.V07", "SHIP.V15", "SHIP.V05", "OBJECTS.VGA", "PLANETS.VGA"]
+           for _, _, _, b, _ in blocs((G / f).read_bytes())
+           if b and collection(b) and all(image(b, o)[0].shape[1] < 256 for o in collection(b))]
+    rng = np.random.default_rng(graine)
+    faux = [0, 0, 0]
+    for k in range(n):
+        b = bls[rng.integers(len(bls))]
+        idx = int(rng.integers(len(collection(b))))
+        s = int(rng.choice([rng.integers(1, 256), rng.integers(256, 0x600)]))
+        a = int(rng.choice([0, 90, 180, 270, int(rng.integers(0, 360))]))
+        f = int(rng.choice([0, 0x10, 0x20, 0x30]))
+        clip = (int(rng.integers(0, 100)), int(rng.integers(0, 60)), int(rng.integers(200, 320)),
+                int(rng.integers(120, 200)))
+        x, y = int(rng.integers(-60, 380)), int(rng.integers(-60, 260))
+        cas = ((sup.dessiner(b, idx, x, y, echelle=s, angle=a, drapeaux=f, clip=clip, fond=0, couleur=7),
+                lambda e: effacer(e, b, idx, x, y, s, a, f, clip, 7)),
+               (tm.dessiner(b, idx, x, y, clip=clip, fond=0, tm=0xE86),
+                lambda e: dessiner(e, b, idx, x, y, 0x100, 0, 0, clip)),
+               (tm.dessiner(b, idx, x, y, clip=clip, fond=0, tm=0x17CC, couleur=9),
+                lambda e: effacer_tm(e, b, idx, x, y, clip, 9)))
+        for j, (ref, moi) in enumerate(cas):
+            e = np.zeros((H, L), np.uint8)
+            moi(e)
+            faux[j] += bool((ref != e).any())
+    print(f"effacements et images sans echelle : {n} cas, ecarts : SUPERTM 1 {faux[0]}, "
+          f"TM 6 {faux[1]}, TM 9 {faux[2]}")
+    return faux
+
+
 if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 100
     for nom in DOMAINES:
         verifier(nom, n=n)
+    verifier_effacements(n)
