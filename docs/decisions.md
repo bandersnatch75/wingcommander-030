@@ -213,5 +213,6 @@ dans `CLAUDE.md` (Decisions d'architecture).
   tard : l'etat construit par le lancement du jeu.
 - Mesures (Hatari) : `VOLA.PRG` joue 400 tours (tir, manche, vitesse, roulis), Echap au tour 400
   : "Fin du vol : AE = 5, tours : 401" ; touches verifiees par `keytest.sh` (temoin A : manche au
-  centre ; haut : tangage 9 ; droite : lacet 8 ; Suppr : roulis). Souris : sur vraie machine
+  centre ; haut : tangage 9 ; droite : lacet 8 ; Suppr : roulis). Souris : essayee a la main
+  dans Hatari en fenetre (`scripts/run.sh VOL.PRG`) par le proprietaire : correcte ; reste la vraie machine
   (`docs/tests-materiel.md` F4).
