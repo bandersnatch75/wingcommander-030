@@ -520,6 +520,10 @@ def main():
         if "avant" in etape:
             avant, n0, a0, e0, sp0 = etape["avant"]
             apres = etape["apres"]
+            if __import__("os").environ.get("ETAPE"):    # (etat de tete et frontieres : analyse)
+                import pickle
+                with open(__import__("os").environ["ETAPE"], "wb") as f:
+                    pickle.dump((avant, apres, sons[n0:], affs[a0:], entrees[e0:]), f)
             m = ia.Mem(avant, test_vol.TABLES)
             m.sons, m.affichages, m.entrees = iter(sons[n0:]), iter(affs[a0:]), iter(entrees[e0:])
             try:

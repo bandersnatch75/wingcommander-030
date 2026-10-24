@@ -243,3 +243,37 @@ dans `CLAUDE.md` (Decisions d'architecture).
   precedente) ; etape B : l'etat d'avant le choix de l'adversaire (menus, vol du debut de
   campagne) ; etape C : portage 68030, et les champs des frontieres lus par la boucle (vue,
   cockpit, images des classes) a fournir par le Falcon.
+
+## 2026-10-24 : etat d'avant l'etape du TrainSim (etape B)
+
+- Question : de l'etat laisse par les menus et le vol du debut de campagne, que lisent la
+  preparation de la mission et la boucle ? Mesure (`tools-py/wc/etat_depart.py`, etat de la tete
+  de l'etape releve par `ETAPE=f.pkl verif_ia.py -p`) : le modele joue l'etape puis 400 tours
+  (entrees scriptees) dans une memoire qui note chaque octet **lu avant d'avoir ete ecrit** :
+  3 710 octets, dont 3 287 egaux au DGROUP de WC.EXE (fichier ; zone non initialisee `D6B0..` a
+  0 ; aucune relocation en jeu), 423 differents.
+- Les 423, essayes famille par famille (remis a leur valeur du fichier, partie rejouee) :
+  - **sans effet** sur 300 a 400 tours : restes d'anciens objets, `8A82`, `AE60`, `B84C`,
+    `BB90`, `C310`... ;
+  - **`8CF4`** seulement : `0x30627` cherche la premiere fiche de pilote de type 8 au-dela des 32
+    de la mission (debordement de l'original) ; sans usage dans le TrainSim ;
+  - **dependants de ce qui a ete joue avant** : vecteurs de vue de l'image precedente
+    (`9F5A..A52A`, lus par `0x29246`), reste de la racine (`3F4A..`) : ils donnent l'angle d'image
+    `BEB2` d'un vaisseau, qui entre ensuite dans son vol (Krant : ecart au tour ~357, Gratha
+    ~49). L'original depend ici du vol scripte du debut de campagne (ou d'une mission jouee
+    avant). **Decision : pris a 0**, comme dans un programme qui vient d'etre charge ; la
+    logique reste exacte, seul le point de depart differe ;
+  - **necessaires** : l'adversaire choisi (`3079` : 0 Salthi, 1 Dralthi, 2 Krant, 3 Gratha ; une
+    etape gagnee passe au suivant), les graines des trois generateurs au hasard (`3BD0`, `7728`,
+    `87F2` : libres), et sept valeurs du PC, du module d'entrees et du cockpit : mode video
+    `80F8` = 0x13, delai du double clic `84C0` = 20, manette absente `76D6` = -1, echelle de
+    projection `3BE0` = 0xE8, rectangle de la vue `A816..A81C` = (0, 0, 231, 80), decalage du
+    cockpit `8DE6` / `8DE8` = (0x30, 0x8E), mode de l'ecran `BF32` = 1 (les quatre dernieres sont
+    ecrites par les fonctions du cockpit `0x3ea73` / `0x3f068` : a calculer par le Falcon,
+    etape C) ; plus le nom du fichier des missions (le Falcon lit `MODULE.000` lui-meme).
+- **Controle** : `etat_depart.etat_initial(exe, adversaire, graines)` (WC.EXE + ces champs) contre
+  l'original dont les restes d'historique sont remis a 0 : aucun octet lu avant ecriture ne
+  differe, memes parties (401, 401, 401, 315 tours ; les 4 adversaires) ; seuls different, au
+  tour 0, des octets pas encore reecrits.
+- Suite : etape C, le portage 68030 (etat initial depuis WC.EXE, preparation, lancement), et les
+  valeurs du cockpit calculees au lieu d'etre relevees.

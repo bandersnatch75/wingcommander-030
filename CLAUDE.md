@@ -59,7 +59,11 @@ francais.
   fonction modelisee compares a l'original, 0 ecart attendu ; poignees du pilote du son `0xb343`
   relevees puis rendues au modele ; `-p` : crochets poses avant le clic sur l'adversaire,
   preparation de la mission et lancement compris (`tools-py/wc/mission.py`), plus le controle
-  d'ensemble de l'etape du TrainSim jusqu'au premier tour, ~15 s).
+  d'ensemble de l'etape du TrainSim jusqu'au premier tour, ~15 s ; `ETAPE=f.pkl` : etat de la
+  tete de l'etape et frontieres sauves). **`etat_depart.py ETAPE.pkl... [-n TOURS]`** : octets de
+  l'etat de depart lus avant ecriture par l'etape et la boucle, compares a WC.EXE ;
+  `etat_depart.etat_initial(exe, adversaire, graines)` : etat de la tete de l'etape construit
+  depuis WC.EXE (docs/decisions.md, etape B).
   **Portage 68030 de la logique** (`src/vol.i`, etat du vol en ordre 68000 aux adresses du DGROUP :
   `etat68.py`) : **`scripts/vol68_test.sh [N [GRAINE]]`** (VOLT.PRG dans Hatari, cas tires par
   `test_vol68.py`, compares au modele : 0 ecart attendu ; `docs/decisions.md` 2026-10-23) ;
