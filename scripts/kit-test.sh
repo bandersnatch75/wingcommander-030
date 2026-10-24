@@ -1,10 +1,12 @@
 #!/bin/bash
-# Prepare le kit de test pour une vraie machine (docs/tests-materiel.md) dans kit-test/ (ou
-# DOSSIER) : le programme, ses variantes de test, les outils, les .DAT, le readme et la liste
-# des tests (texte CR/LF), et VERSION.TXT (md5 + version git).
+# Prepare le kit de test pour une vraie machine (docs/tests-materiel.md) dans le kit commun a
+# tous les projets, ~/Projets/kit-test/WING/ (ou DOSSIER ; tout le kit : ~/Projets/kit-test.sh,
+# jamais dans le depot) : prototypes, vol (WC\), readme, liste des tests (texte CR/LF) et
+# VERSION.TXT (etiquette du kit, md5, version git). Outils BANCMEM, RASTEST : dossier VIDEO du kit.
 # Usage : scripts/kit-test.sh [DOSSIER]
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="${1:-$ROOT/kit-test}"
+OUT="${1:-$ROOT/../kit-test/WING}"
+KIT_ID="${KIT_ID:-KIT $(date '+%Y-%m-%d %H:%M')}"	# (donne par ~/Projets/kit-test.sh : le meme partout)
 JEU="${JEU:-DEMO}"; PRINCIPAL="${PRINCIPAL:-demo.s}"
 VASM="$ROOT/tools/bin/vasmm68k_mot -m68030 -Ftos -nosym -quiet -I $ROOT/src -I $ROOT/build/data"
 make -C "$ROOT" -s || exit 1
@@ -54,5 +56,5 @@ V5  BORDT.PRG : couleur du bord de l'ecran (15 s). Ecran noir, trois phases de 5
 FIN
 sed 's/$/\r/' "$ROOT/docs/tests-materiel.md" > "$OUT/TESTS.TXT"
 [ -f "$ROOT/readme.txt" ] && sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/README.TXT"
-( cd "$OUT" && md5 -r *.PRG WC/*.PRG > VERSION.TXT; git -C "$ROOT" describe --tags --always --dirty >> VERSION.TXT )
+( cd "$OUT" && echo "$KIT_ID" > VERSION.TXT; md5 -r *.PRG WC/*.PRG >> VERSION.TXT; git -C "$ROOT" describe --tags --always --dirty >> VERSION.TXT )
 ls -la "$OUT" "$OUT/WC"; du -sh "$OUT"

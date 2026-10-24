@@ -24,7 +24,7 @@ francais.
   **Profiler avant d'optimiser.**
 - `scripts/son.sh PROG.PRG [VBL] [out.wav]` : enregistre le son (AVI de Hatari -> WAV).
 - `scripts/memtrace.sh PROG.PRG VBL...` : memoire `$3e0-$3ff` d'une version `-DDEBUG_MEM`.
-- `scripts/kit-test.sh` : kit pour une vraie machine dans `kit-test/` ; **tests sur vrai materiel :
+- `scripts/kit-test.sh` : dossier WING du kit commun `~/Projets/kit-test/` (tout le kit : `~/Projets/kit-test.sh`, a exporter en une fois) ; **tests sur vrai materiel :
   `docs/tests-materiel.md`, a enrichir a chaque fonction qui depend du materiel**.
 - `scripts/amiga.sh` : l'original dans FS-UAE (si Amiga) ; F12 > Save state pour l'analyse.
 - `scripts/setup-tools.sh` : reinstalle les outils (vasm, vlink, a56, EmuTOS, venv Python).
