@@ -511,11 +511,11 @@ hex:	movem.l	d1-d3,-(sp)
 	rts
 .chif:	dc.b	"0123456789ABCDEF"
 msg_b1:	dc.b	"MESURE ",0
-msg_b2:	dc.b	" tours : tour (logique, dessin) ",0
-msg_b3:	dc.b	" ms, conversion ",0
-msg_b4:	dc.b	" ms",0
+msg_b2:	dc.b	" : tour ",0		; (lignes courtes : bureau en 40 colonnes)
+msg_b3:	dc.b	" conv ",0
+msg_b4:	dc.b	0
 msg_b5:	dc.b	"MESURE ",0
-msg_b6:	dc.b	" tours sans image (logique, cible, pannes, verrouillage) : ",0
+msg_b6:	dc.b	" sans image ",0
 	even
 	endc
 
