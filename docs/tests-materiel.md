@@ -118,7 +118,7 @@ mesure affiche ses resultats a la fin (ms par image) puis attend une touche : no
 
 ## V. Vol avec le vrai cockpit (`VOL.PRG`, `VOLB.PRG`, `docs/prototype.md` R3)
 
-Kit personnel (images.bin : donnees de la copie GOG du proprietaire, dans les PRG).
+Dossier `WC\` du kit (`scripts/kit-test.sh`, avec `LISEZMOI.TXT`) ; kit personnel (images.bin : donnees de la copie GOG du proprietaire, dans les PRG).
 
 | N° | Test | Comment | Attendu | Resultat |
 |---|---|---|---|---|
