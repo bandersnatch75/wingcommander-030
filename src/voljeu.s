@@ -90,7 +90,18 @@ main:
 .cf:
 	endc
 	ifd	AFFICHAGE
-	lea	travail,a5		; ecran du jeu au demarrage (monde.init_ecran)
+	move.l	ecran_avant,a0		; marges du VGA au noir (le TOS a pu les ecrire au changement
+	move.l	vga_marge,d0		; de mode)
+	beq.s	.mg2
+	move.l	a0,a1
+	sub.l	d0,a1
+	lea	SCR_SIZE(a0),a0
+	lsr.l	#2,d0
+.mg:	clr.l	(a1)+
+	clr.l	(a0)+
+	subq.l	#1,d0
+	bne.s	.mg
+.mg2:	lea	travail,a5		; ecran du jeu au demarrage (monde.init_ecran)
 	bsr	init_affichage
 	bsr	init_ecran
 	move.w	$8501(a5),si_6e29
@@ -130,7 +141,9 @@ main:
 	ifd	AFFICHAGE
 	move.l	ecran_avant,a0		; (un seul ecran, comme le VGA)
 	bsr	aff_convertir
-	bsr	vsync
+	move.l	ecran_avant,a0		; adresse redonnee au Videl a chaque image : le TOS 4.04 d'un
+	bsr	show_screen		; vrai Falcon ne garde pas celle de VsetScreen (ecran blanc,
+	bsr	vsync			; 2026-10-24 ; Hatari la garde)
 	bra	.boucle
 	endc
 	move.l	ecran_arriere,a0
@@ -253,6 +266,8 @@ autotest:
 ; BENCH_TOURS tours d'affilee (lancement compris) : Timer C (200 Hz) cumule pendant les tours et
 ; pendant les conversions -> msg (MESURE, centiemes de ms par tour). d0 = 0 (ou fin du vol).
 mesurer:
+	move.l	ecran_avant,a0		; (adresse donnee au Videl : voir .rendu de main)
+	bsr	show_screen
 	clr.l	b_tour
 	clr.l	b_conv
 	move.w	#BENCH_TOURS-1,b_n

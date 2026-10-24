@@ -122,8 +122,8 @@ Dossier `WC\` du kit (`scripts/kit-test.sh`, avec `LISEZMOI.TXT`) ; kit personne
 
 | N° | Test | Comment | Attendu | Resultat |
 |---|---|---|---|---|
-| V1 | `VOLB.PRG` (mesure) | RGB/TV, laisser tourner (~15 s), lire les lignes MESURE puis une touche | chiffres notes ; Hatari : tour 31,5 ms + conversion 7,5 ms = 39,0 ms (budget 40) ; **l'ecart mesure le vol de bus du Videl en true color** | - |
-| V2 | `VOL.PRG` (interactif) | choisir 1 a 4, Get Ready, voler 1 min (fleches, Espace, + / -, souris) | cockpit, vue, instruments, textes comme le jeu sur PC ; pas de reste d'image dans la vue ; cadence reguliere | - |
+| V1 | `VOLB.PRG` (mesure) | RGB/TV, laisser tourner (~15 s), lire les lignes MESURE puis une touche | chiffres notes ; Hatari : tour 31,5 ms + conversion 7,5 ms = 39,0 ms (budget 40) ; **l'ecart mesure le vol de bus du Videl en true color** | 2026-10-24, Falcon, moniteur NEC (VGA ?) : **tour 66,91 + conversion 14,16 = 81 ms** (x2,1 / Hatari) ; 5415 1,68 ; 8818 2,06 ; 8939 3,25 ; 8897 1,85 ; 23C9E 1,40 ; 6BAE 6,65 ; 53BB 6,35 ; 23DE7 0,25 ; 7A76 1,18 ; 24BBA 8,61 ; 3E516 2,15 |
+| V2 | `VOL.PRG` (interactif) | choisir 1 a 4, Get Ready, voler 1 min (fleches, Espace, + / -, souris) | cockpit, vue, instruments, textes comme le jeu sur PC ; pas de reste d'image dans la vue ; cadence reguliere | 2026-10-24 : **KO, ecran blanc** (VOL, VOLA et VOLB pendant la mesure ; les programmes tournaient : chiffres de VOLB justes). Cause probable : un seul ecran, adresse jamais redonnee au Videl apres VsetScreen / VsetMode (le TOS 4.04 ne la garde pas ; EmuTOS si). Corrige (`show_screen` a chaque image, marges VGA au noir), a refaire |
 | V3 | V1 et V2 sur moniteur VGA | idem | chiffres notes ; affichage identique | - |
 
 ## R. Effets raster du Videl (`RASTEST.PRG`)
