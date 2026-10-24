@@ -67,6 +67,7 @@ main:
 	move.w	#93,-(sp)
 	trap	#14
 	lea	10(sp),sp
+	move.w	$ffff8240.w,bord_st
 .bt:	bsr	bord_noir
 	endc
 	ifd	DIAG
@@ -238,6 +239,7 @@ main:
 	move.w	#93,-(sp)
 	trap	#14
 	lea	10(sp),sp
+	move.w	bord_st,$ffff8240.w
 .st:
 	endc
 	ifd	DIAG
@@ -525,14 +527,18 @@ diag_etat:
 
 	ifd	AFFICHAGE
 ; Bord de l'ecran au noir : en true color, le Videl le prend dans son registre de couleur 0
-; ($ff9800 : BORDT.PRG sur vrai Falcon, 2026-10-24 ; Hatari --borders on). Ecrit aussi apres
-; chaque VBL (la palette du TOS, mise au noir au debut, est celle qu'il y recopie). Garde les
-; registres.
+; ($ff9800 : BORDT.PRG sur vrai Falcon, 2026-10-24 ; Hatari --borders on). Ecrit apres chaque
+; VBL, avec le registre 0 de la palette du ST ($ff8240 : sans effet dans BORDT, mais c'est avec
+; les deux que le bord de VOLA est devenu noir sur le vrai Falcon) ; la palette du TOS, mise au
+; noir au debut (VsetRGB), est celle qu'il recopie. Garde les registres.
 bord_noir:
 	move.l	a0,-(sp)
 	move.l	adr_palette,a0
 	clr.l	(a0)
-	move.l	(sp)+,a0
+	tst.w	machine_tt
+	bne.s	.f
+	clr.w	$ffff8240.w
+.f:	move.l	(sp)+,a0
 	rts
 
 	section	data
@@ -784,6 +790,7 @@ msg:		ds.b	1024
 	ifd	AFFICHAGE
 bord_ancien:	ds.l	1		; registre de couleur 0 du bureau
 bord_rgb:	ds.l	1		; couleur 0 de la palette du TOS (VgetRGB) du bureau
+bord_st:	ds.w	1		; registre 0 de la palette du ST ($ff8240) du bureau
 	endc
 travail:	ds.b	$10000		; segment des donnees de l'original (ordre 68000), a5
 	ifd	AFFICHAGE
