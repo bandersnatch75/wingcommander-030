@@ -97,7 +97,10 @@ francais.
   lancement en 68030 : `src/mission.i`, donnees `make_mission.py` -> `mission.bin`) ;
   `VOLA.PRG` (`-DAUTOTEST=1` : commandes simulees, Echap au tour 400 : `scripts/shot.sh VOLA.PRG
   600`, message de fin vers VBL 1250) ; `VOLB.PRG` (`-DBENCH=1` : 300 tours d'affilee, temps du tour
-  et de la conversion, puis de chaque affichage : `scripts/bench.sh VOLB.PRG 3000` ; budget 40 ms) ;
+  et de la conversion, puis des tours sans image, puis de chaque affichage : `scripts/bench.sh VOLB.PRG 6000` ;
+  budget 40 ms). Images sautees : quand plusieurs tours sont dus, tous sauf le dernier passent sans image
+  (`aff_sauter`, `cockpit.i` ; `monde.py` : `m.sauter`) ; `-DIMAGE_SUR=n` : une image tous les n tours
+  (test) ; `SAUT=n tools-py/wc/aff68.py ...` : verification ;
   `scripts/profil_vol.sh [DEBUT [FIN [N]]]` : profileur de Hatari en vol (`-DPROFIL`).
   **Affichage 68030 contre le monde du Falcon en Python** : `tools-py/wc/aff68.py [ADVERSAIRE
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 tours : DGROUP, ecran, vue, tas,

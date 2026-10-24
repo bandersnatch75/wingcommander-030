@@ -956,7 +956,9 @@ aff_221a9:
 ; --- aiguillage des affichages (crochet_affichage) -----------------------------------------------
 ; d0 = offset de la fonction de l'original -> d0 (0)
 aff_crochet:
-	lea	aff_table,a0
+	tst.b	aff_sauter
+	bne.s	.saut
+.t:	lea	aff_table,a0
 .c:	move.l	(a0)+,d1
 	beq.s	.z
 	move.l	(a0)+,a1
@@ -979,10 +981,41 @@ aff_crochet:
 .z:	moveq	#0,d0
 	rts
 
+; tour sans image (aff_sauter, voljeu.s : rattrapage) : les affichages qui ne font que dessiner
+; sont sautes ; les instruments sont reduits au choix de la cible (0x240b1) et aux pannes (0x2deda),
+; 0x23c9e au verrouillage (0x234a7, minuterie 6638) : ce qu'ils changent de l'etat du jeu (monde.py,
+; 1 000 tours, 4 adversaires, une image sur 2, 3 ou 4 : logique identique). Le reste passe.
+.saut:	cmp.l	#$24BBA,d0
+	beq.s	.si
+	cmp.l	#$23C9E,d0
+	beq.s	.sv
+	lea	aff_sautes,a0
+.s:	move.l	(a0)+,d1
+	beq.s	.t
+	cmp.l	d1,d0
+	bne.s	.s
+	moveq	#0,d0
+	rts
+.si:	movem.l	d4-d7/a2-a4,-(sp)
+	bsr	cible_240b1
+	move.w	si_6e29,d0
+	bsr	pannes_2deda
+	movem.l	(sp)+,d4-d7/a2-a4
+	moveq	#0,d0
+	rts
+.sv:	movem.l	d4-d7/a2-a4,-(sp)
+	move.b	$C284(a5),d0
+	bsr	aff_234a7
+	movem.l	(sp)+,d4-d7/a2-a4
+	moveq	#0,d0
+	rts
+
 aff_rien:
 	rts
 
 	section	data
+aff_sautes:				; (tours sans image : rien)
+	dc.l	$8818,$8939,$6BAE,$23DCC,$53BB,$23DE7,$7A76,$8897,0
 aff_table:
 	dc.l	$5415,aff_remplir_vue
 	dc.l	$7A5E,aff_remplir_vue
@@ -1015,6 +1048,8 @@ am_px:		ds.w	1
 am_py:		ds.w	1
 am_loc:		ds.w	4
 aff_nb:		ds.b	16
+aff_sauter:	ds.b	1		; 1 : tour sans image (voljeu.s)
+	even
 	ifd	BENCH
 aff_prof:	ds.l	2*32		; (mesure : ticks du Timer C par entree d'aff_table, 1 sur 2)
 	endc

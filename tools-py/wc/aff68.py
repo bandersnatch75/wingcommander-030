@@ -4,7 +4,8 @@
 # Unicorn et compare au monde du Falcon en Python (monde.py) : meme etat de depart (WC.EXE du
 # joueur), memes entrees ; apres l'etape du TrainSim puis apres chaque tour : DGROUP (ordre 68000,
 # etat68.convertir), ecran et tampon de la vue (index), tas lointain, DAC.
-#   aff68.py [ADVERSAIRE [TOURS [GRAINE]]] [-i FICHIER.png] (ecran du 68030 a la fin)
+#   aff68.py [ADVERSAIRE [TOURS [GRAINE]]] [-i FICHIER.png] (ecran du 68030 a la fin) ; SAUT=n : une
+#   image sur n tours (tours sans image : m.sauter / aff_sauter des deux cotes)
 # Binaire brut (une seule section, a $1000) dans build/u68/ ; images.bin : make_images.py.
 import random
 import struct
@@ -30,7 +31,7 @@ DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "echelle.i", "pilotes.i",
            "texte.i", "cockpit.i", "instruments.i", "depart.i"]
 SYMS = ["aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
-        "nm_code", "aff_script", "aff_proche", "aff_loin"]
+        "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0x500000)
 PILE, RETOUR = 0xFFFF0, 0xF00
@@ -260,7 +261,10 @@ def main():
         return 1
     print("etape : 0 ecart")
     script = test_ia68.script_entrees(random.Random(graine), tours)
+    saut = int(__import__("os").environ.get("SAUT", "1"))   # SAUT=n : une image sur n tours
     for t in range(tours):
+        m.sauter = t % saut != saut - 1
+        u.mu.mem_write(u.adr["aff_sauter"], bytes([1 if m.sauter else 0]))
         m.tour(script[t])
         try:
             r = ia.tour_de_boucle(m)

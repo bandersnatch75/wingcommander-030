@@ -152,6 +152,16 @@ class Monde(frontieres.Falcon, pc.MemPC):
         return v, ev
 
     def affichage(self, off, *args):
+        if getattr(self, "sauter", False):        # tour sans image (VOL.PRG : rattrapage)
+            if off == 0x24BBA:                   # instruments : cible et pannes seulement
+                instruments.F_240b1(self)
+                instruments.F_2deda(self, self.si_6e29)
+                return 0
+            if off == 0x23C9E:                   # verrouillage (minuterie 6638) seulement
+                cockpit.F_234a7(self, self.b(0xC284) & 0xFF)
+                return 0
+            if off in SAUTES:
+                return 0
         f = AFFICHAGES.get(off)
         if f is not None:
             return f(self, *args) or 0
@@ -206,6 +216,12 @@ def _83f6(m, *a):
 def _get_ready(m, e):                        # (0x3b4ee : echelle 0xc800 / taille)
     cockpit.F_3e516(m, 0x2514, m.w(0x3BE4), m.w(0x3BE6), e)
 
+
+# Tour sans image (rattrapage de VOL.PRG quand le dessin ne tient pas dans le temps d'un tour) :
+# affichages qui ne font que dessiner, sautes ; 0x24bba et 0x23c9e reduits a ce qu'ils changent
+# de l'etat du jeu (Monde.affichage). Verifie : 1 000 tours, 4 adversaires, une image sur 2, 3 ou
+# 4 : etat du jeu identique a celui des tours tous dessines.
+SAUTES = {0x8818, 0x8939, 0x6BAE, 0x23DCC, 0x53BB, 0x23DE7, 0x7A76, 0x8897}
 
 AFFICHAGES = {
     0x3F068: lambda m, c: cockpit.F_3f068(m, c),

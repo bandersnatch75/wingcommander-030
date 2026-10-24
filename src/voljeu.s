@@ -45,7 +45,8 @@ BENCH_TOURS	equ	300
 	include	"ikbd.i"
 	include	"diag.i"
 
-TOURS_MAX	equ	4		; tours rattrapes au plus par image
+TOURS_MAX	equ	8		; tours rattrapes au plus par image (tous sans image sauf le
+					;  dernier : aff_sauter ; 68030 : logique ~30 ms par tour)
 CX		equ	160		; centre de la vue a l'ecran
 CY		equ	90
 
@@ -171,7 +172,21 @@ main:
 	add.l	d0,d0
 	add.l	d0,derniere
 .t0:	subq.w	#1,d1
-.tour:	bsr	un_tour
+.tour:
+	ifd	AFFICHAGE
+	ifd	IMAGE_SUR		; (test : -DIMAGE_SUR=n, une image tous les n tours, imposee)
+	move.l	tours,d0
+	addq.l	#1,d0
+	divu	#IMAGE_SUR,d0
+	swap	d0
+	cmp.w	#IMAGE_SUR-1,d0
+	sne	aff_sauter
+	else
+	tst.w	d1			; (d'autres tours suivent : celui-ci sans image ; le
+	sne	aff_sauter		;  dernier dessine : cockpit.i, aff_crochet)
+	endc
+	endc
+	bsr	un_tour
 	tst.l	d0
 	bne	.fin
 	dbra	d1,.tour
@@ -313,10 +328,12 @@ autotest:
 	sf	$4e(a0)
 	sf	$53(a0)
 	ifnd	PROFIL
+	ifnd	BENCH
 	cmp.l	#400,d0
 	blo.s	.a
 	st	TOUCHE_ECHAP(a0)
 	rts
+	endc
 	endc
 .a:	cmp.l	#50,d0
 	blo.s	.f
@@ -370,10 +387,25 @@ mesurer:
 	add.l	d1,b_conv
 	subq.w	#1,b_n
 	bpl.s	.t
-.f:	lea	msg,a0
+	move.l	tours,b_div		; puis BENCH_TOURS tours sans image (logique seule, rattrapage)
+	move.l	tours,b_n1
+	clr.l	b_saut
+	st	aff_sauter
+	move.w	#BENCH_TOURS-1,b_n
+.s:	move.l	$4ba.w,b_t0
+	bsr	un_tour
+	move.l	$4ba.w,d1
+	sub.l	b_t0,d1
+	add.l	d1,b_saut
+	tst.l	d0
+	bne.s	.f
+	subq.w	#1,b_n
+	bpl.s	.s
+.f:	sf	aff_sauter
+	lea	msg,a0
 	lea	msg_b1(pc),a1
 	bsr	copier
-	move.l	tours,d0
+	move.l	b_div,d0
 	bsr	utoa
 	lea	msg_b2(pc),a1
 	bsr	copier
@@ -385,6 +417,24 @@ mesurer:
 	bsr	.cms
 	lea	msg_b4(pc),a1
 	bsr	copier
+	move.b	#13,(a0)+		; tours sans image
+	move.b	#10,(a0)+
+	lea	msg_b5(pc),a1
+	bsr	copier
+	move.l	tours,d0
+	sub.l	b_div,d0
+	move.l	d0,-(sp)
+	bsr	utoa
+	lea	msg_b6(pc),a1
+	bsr	copier
+	move.l	(sp)+,d0
+	beq.s	.s0
+	move.l	d0,b_div
+	move.l	b_saut,d0
+	bsr	.cms
+.s0:	lea	msg_b4(pc),a1
+	bsr	copier
+	move.l	b_n1,b_div		; (temps des affichages : sur les tours dessines)
 	lea	aff_table,a2		; temps de chaque affichage (offset de l'original : ms)
 	lea	aff_prof,a3
 .p:	move.l	(a2),d0
@@ -409,8 +459,8 @@ mesurer:
 	move.l	#msg,exit_msg
 	move.w	#1,sortie_attente	; (vraie machine : chiffres lus avant le retour au bureau)
 	rts
-.cms:	mulu.l	#500,d0			; ticks de 5 ms -> centiemes de ms par tour
-	divu.l	tours,d0
+.cms:	mulu.l	#500,d0			; ticks de 5 ms -> centiemes de ms par tour (b_div tours)
+	divu.l	b_div,d0
 	divu	#100,d0			; ms, puis 2 decimales
 	move.l	d0,-(sp)
 	bsr	utoa
@@ -443,6 +493,8 @@ msg_b1:	dc.b	"MESURE ",0
 msg_b2:	dc.b	" tours : tour (logique, dessin) ",0
 msg_b3:	dc.b	" ms, conversion ",0
 msg_b4:	dc.b	" ms",0
+msg_b5:	dc.b	"MESURE ",0
+msg_b6:	dc.b	" tours sans image (logique, cible, pannes, verrouillage) : ",0
 	even
 	endc
 
@@ -826,6 +878,9 @@ diag_img:	ds.l	1
 	endc
 	ifd	BENCH
 b_tour:		ds.l	1
+b_saut:		ds.l	1
+b_div:		ds.l	1
+b_n1:		ds.l	1
 b_conv:		ds.l	1
 b_t0:		ds.l	1
 b_n:		ds.w	1

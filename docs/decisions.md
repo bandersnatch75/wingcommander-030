@@ -326,3 +326,17 @@ dans `CLAUDE.md` (Decisions d'architecture).
   un seul ecran comme le VGA ; recopie de la vue limitee aux lignes changees. 39 ms par tour sous
   Hatari (budget 40) : marge a confirmer sur vrai Falcon (test V1 ; si elle manque : ecran 8 bits,
   `docs/prototype.md`).
+
+## 2026-10-24 : images sautees quand le dessin ne tient pas (VOL.PRG)
+- Vrai 68030 : ~81 ms par tour dessine pour 40 ms (25 tours par seconde) ; 68060 : ~28 ms. Choix
+  du proprietaire : la logique garde ses 25 tours par seconde, l'image est sautee si besoin (le
+  68030 « acceptable », le 68060 reference haute), puis on optimise le dessin.
+- Quand plusieurs tours sont dus (`voljeu.s`, jusqu'a `TOURS_MAX` = 8), tous sauf le dernier
+  passent sans image (`aff_sauter`, `cockpit.i` / `aff_crochet`) : les affichages qui ne font que
+  dessiner sont sautes (vue, objets, etoiles, textes, recopie, bande) ; trois affichages changent
+  pourtant l'etat du jeu et en gardent cette part : les instruments `0x24bba` (choix de la cible
+  `0x240b1`, pannes `0x2deda`, qui tirent au hasard) et `0x23c9e` (verrouillage du missile
+  `0x234a7` : minuterie `6638`, perception qui laisse `G_COS_J` lu ensuite par la logique).
+- Verifie : `monde.py` (`m.sauter`) 1 000 tours, 4 adversaires, une image sur 2, 3 ou 4 : etat du
+  jeu identique aux tours tous dessines ; `aff68.py` avec `SAUT=n` : 68030 = Python. A l'ecran
+  (`-DIMAGE_SUR=n` : une image tous les n tours, imposee), cockpit correct ; meme fin de partie.
