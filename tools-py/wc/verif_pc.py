@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+# Verifie les modeles de l'affichage du vol (cockpit, textes, instruments : cockpit.py) contre
+# l'original execute dans le banc (banc.py). Un "site" = un morceau de code de l'original, de son
+# entree a sa sortie (appel d'une fonction : de l'instruction d'appel a celle qui suit ; ou fonction
+# entiere, de son entree a son retour). A l'entree, le premier Mo entier est copie dans une memoire
+# du modele (pc.MemPC) et le modele du site l'execute ; a la sortie, la memoire de l'original doit
+# etre la meme : le DGROUP (hors pile et hors etat du pilote du son, change par les interruptions),
+# l'ecran VGA, et tout octet que le modele a ecrit. Etat de la rotation de SUPERTM : cs:[0x4aa].
+# Usage : verif_pc.py [-i DOSSIER] [ADVERSAIRE] [PAS [GRAINE]] [SITE...]
+import random
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+from unicorn import UC_HOOK_CODE
+
+sys.path.insert(0, str(Path(__file__).parent))
+import banc  # noqa: E402
+import cockpit  # noqa: E402
+import ia  # noqa: E402
+import pc  # noqa: E402
+import verif_ia  # noqa: E402
+
+ENNEMIS = {"salthi": (72, 45), "dralthi": (72, 150), "krant": (250, 45), "gratha": (250, 150)}
+VGA = (0xA0000, 0xA0000 + 64000)
+# octets du DGROUP changes par les interruptions (horloge, musique, souris) pendant un site
+BRUIT = set(range(0x7700, 0x7A00)) | set(range(0x84B0, 0x84BC)) | set(range(0xD400, 0xD500))
+
+
+def main():
+    a = sys.argv[1:]
+    dossier = None
+    tir = prep = pause = False
+    while a[:1] in (["-t"], ["-p"], ["-w"]):
+        tir = tir or a[0] == "-t"        # la souris vise l'objet 1 et tire
+        prep = prep or a[0] == "-p"      # depuis la preparation de la mission
+        pause = pause or a[0] == "-w"    # pause entre les vagues forcee (C4 = 40) tous les 150 pas
+        a = a[1:]
+    if a[:1] == ["-i"]:
+        dossier = Path(a[1])
+        dossier.mkdir(parents=True, exist_ok=True)
+        a = a[2:]
+    ennemi = a.pop(0) if a and a[0] in ENNEMIS else "salthi"
+    npas = int(a[0]) if a and a[0].isdigit() else 200
+    if a and a[0].isdigit():
+        a.pop(0)
+    rnd = random.Random(int(a.pop(0)) if a and a[0].isdigit() else 1)
+    choix = a or list(cockpit.SITES)
+    b = banc.Banc()
+    script = (banc.RACINE / "tools-py/wc/scripts/simulateur.txt").read_text()
+    lignes = script.splitlines()
+    k_clic = [k for k, x in enumerate(lignes) if "clic 72 45" in x][0]
+    if prep:                             # (crochets poses avant le clic sur l'adversaire)
+        b.jouer("\n".join(lignes[:k_clic]))
+    else:
+        b.jouer(script.replace("clic 72 45", "clic %d %d" % ENNEMIS[ennemi]))
+    mu = b.mu
+    ds = b.base + banc.DGROUP
+    stats = {nom: [0, 0, 0, None, 0] for nom in choix}  # appels, ecarts, non modelises, exemple, musique
+    attente = {}
+
+    def etat_adr(ram):
+        return struct.unpack_from("<H", ram, ds * 16 + 0x7A8C)[0] * 16 + 0x4AA
+
+    def entree(nom):
+        off_ = cockpit.SITES[nom][0]
+        msq = verif_ia._masque(off_, 16)
+        attendu = verif_ia.EXE[off_:off_ + 16]
+
+        def f(mu_, adr, taille, _):
+            if off_ >= 0x20BC0:              # (overlay deplace : autre code a cette adresse ?)
+                vu = bytes(mu.mem_read(adr, 16))
+                if any(k and vu[j] != attendu[j] for j, k in enumerate(msq)):
+                    return
+            ram = bytearray(mu.mem_read(0, 0x100000))
+            sp = b.r('sp')
+            if cockpit.SITES[nom][0] >= 0x20BC0 or len(cockpit.SITES[nom]) > 3:   # fonction entiere
+                ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
+                sortie = cs * 16 + ip
+                args = struct.unpack("<8h", mu.mem_read(b.r('ss') * 16 + sp + 4, 16))
+            else:
+                sortie = b.base * 16 + cockpit.SITES[nom][1] - 0x1200
+                args = ()
+            attente[sortie] = (nom, ram, args, sp, b.r('ss'), len(sons), {r: b.r(r) for r in ('si', 'di', 'bp')}, len(fronts), list(b.dac))
+            if ("s", sortie) not in crochets:
+                crochets["s", sortie] = mu.hook_add(UC_HOOK_CODE, sortie_, None, sortie, sortie)
+        return f
+
+    def sortie_(mu_, adr, taille, _):
+        if adr not in attente:
+            return
+        nom, ram0, args, sp, ss, n0, regs, f0, dac0 = attente[adr]
+        if not 0 <= ((b.r('sp') - sp) & 0xFFFF) <= 0x20:
+            return
+        del attente[adr]
+        ram1 = bytes(mu.mem_read(0, 0x100000))
+        m = pc.MemPC(bytearray(ram0), ds)
+        m.etat_rot = struct.unpack_from("<H", ram0, etat_adr(ram0))[0]
+        m.sons = iter(sons[n0:])
+        m.regs = regs
+        m.frontieres = iter(fronts[f0:])
+        m.dac = list(dac0)
+        m.t = verif_ia.test_vol.TABLES
+        st = stats[nom]
+        st[0] += 1
+        try:
+            cockpit.SITES[nom][2](m, *args)
+        except ia.NonModelise as e:
+            st[2] += 1
+            st[3] = st[3] or str(e)
+            if "frontiere" in str(e):
+                print(f"  {nom} : frontieres relevees {[(hex(f[0]), len(f[1]), hex(f[2])) for f in fronts[f0:]]}"
+                      f" A812 {struct.unpack_from('<6H', ram0, ds * 16 + 0xA812)} -> "
+                      f"{struct.unpack_from('<6H', ram1, ds * 16 + 0xA812)} C2 {struct.unpack_from('<h', ram1, ds * 16 + 0xC2)}")
+            return
+        r = m.ram
+        bas, haut = ss * 16 + ((sp - 0x800) & 0xFFFF), ss * 16 + sp + 0x40
+        ecarts = [x for x in range(ds * 16, ds * 16 + 0x10000)
+                  if r[x] != ram1[x] and x - ds * 16 not in BRUIT and not bas <= x < haut]
+        v = np.frombuffer(ram1, np.uint8)
+        mo = np.frombuffer(bytes(r), np.uint8)
+        av = np.frombuffer(bytes(ram0), np.uint8)
+        hors = np.nonzero((mo != av) & (mo != v))[0]
+        ecarts += [int(x) for x in hors if not ds * 16 <= x < ds * 16 + 0x10000 and not bas <= x < haut]
+        ecarts += [int(x) for x in np.nonzero(mo[VGA[0]:VGA[1]] != v[VGA[0]:VGA[1]])[0] + VGA[0]
+                   if not (mo[x] != av[x])]
+        if getattr(m, "musiques", None):   # (pilote de la musique : frontiere ; seules les ecritures
+            st[4] += 1                      # du modele sont comparees)
+            ecarts = [x for x in ecarts if r[x] != ram0[x]]
+        if m.dac != list(b.dac):
+            ecarts.append("dac")
+        if m.etat_rot != struct.unpack_from("<H", ram1, etat_adr(ram1))[0]:
+            ecarts.append("etat")
+        if ecarts:
+            st[1] += 1
+            if st[1] <= 3:
+                desc = [(hex(x - ds * 16) if isinstance(x, int) and ds * 16 <= x < ds * 16 + 0x10000
+                         else (hex(x) if isinstance(x, int) else x),
+                         ram1[x] if isinstance(x, int) else "", r[x] if isinstance(x, int) else "")
+                        for x in ecarts[:10]]
+                print(f"  {nom} (pas {b.pas}) : {len(ecarts)} octets d'ecart (adresse, original, modele) {desc}")
+                if dossier:
+                    from PIL import Image
+                    pal = bytes(min(255, v_ * 4 + v_ // 16) for v_ in b.dac)
+                    for n_, im in (("original", ram1), ("modele", bytes(r))):
+                        i = Image.frombytes("P", (320, 200), bytes(im[VGA[0]:VGA[1]]))
+                        i.putpalette(pal)
+                        i.save(dossier / f"{nom}_{st[1]}_{n_}.png")
+
+    crochets = {}
+    poses = set()
+    sons, att_son = [], set()               # poignees rendues par le pilote du son (0xb343)
+
+    def son_entree(mu_, adr, taille, _):
+        sp = b.r('sp')
+        ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
+        ret = cs * 16 + ip
+        att_son.add((ret, (sp + 4) & 0xFFFF))
+        if ("son", ret) not in crochets:
+            crochets["son", ret] = mu.hook_add(UC_HOOK_CODE, son_retour, None, ret, ret)
+
+    def son_retour(mu_, adr, taille, _):
+        if (adr, b.r('sp')) in att_son:
+            att_son.discard((adr, b.r('sp')))
+            sons.append(ia.s32((b.r('dx') << 16) | b.r('ax')))
+    fronts, att_fr = [], {}                 # frontieres rejouees : (off, ecritures, dx:ax)
+
+    def fr_entree(off):
+        def f(mu_, adr, taille, _):
+            if att_fr:                      # (appelee par une autre frontiere : dans son releve)
+                return
+            sp = b.r('sp')
+            ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
+            att_fr[cs * 16 + ip] = (off, bytes(mu.mem_read(0, 0x100000)), sp)
+            if ("fr", cs * 16 + ip) not in crochets:
+                crochets["fr", cs * 16 + ip] = mu.hook_add(UC_HOOK_CODE, fr_retour, None, cs * 16 + ip,
+                                                           cs * 16 + ip)
+        return f
+
+    def fr_retour(mu_, adr, taille, _):
+        if adr not in att_fr or not 4 <= ((b.r('sp') - att_fr[adr][2]) & 0xFFFF) <= 0x20:
+            return                          # (retf ou retf n)
+        off, avant, _ = att_fr.pop(adr)
+        apres = bytes(mu.mem_read(0, 0x100000))
+        a0 = np.frombuffer(avant, np.uint8)
+        a1 = np.frombuffer(apres, np.uint8)
+        ecr = [(int(x), int(a1[x])) for x in np.nonzero(a0 != a1)[0]
+               if x >= ds * 16]                 # (en dessous : code et etat des interruptions)
+        fronts.append((off, ecr, (b.r('dx') << 16) | b.r('ax')))
+    for off in cockpit.FRONTIERES:
+        a_ = b.base * 16 + off - 0x1200
+        mu.hook_add(UC_HOOK_CODE, fr_entree(off), None, a_, a_)
+    a_son = verif_ia.adresse(b, verif_ia.PILOTE_SON)
+    mu.hook_add(UC_HOOK_CODE, son_entree, None, a_son, a_son)
+
+    def accrocher():
+        verif_ia._CHARGES.clear()
+        for nom in choix:
+            off = cockpit.SITES[nom][0]
+            try:
+                adr = verif_ia.adresse(b, off)
+            except AssertionError:
+                continue
+            if bytes(mu.mem_read(adr, 3)) != verif_ia.EXE[off:off + 3]:
+                continue
+            if (nom, adr) not in poses:
+                poses.add((nom, adr))
+                mu.hook_add(UC_HOOK_CODE, entree(nom), None, adr, adr)
+    accrocher()
+    b.apres_lecture.append(lambda b_, chemin, *_: accrocher() if "WC.EXE" in str(chemin).upper() else None)
+    if prep:
+        b.jouer("\n".join(lignes[k_clic:]).replace("clic 72 45", "clic %d %d" % ENNEMIS[ennemi]))
+    p0, t0 = b.pas, b.ticks
+    touches = ["haut", "bas", "gauche", "droite", "+", "-"]
+    derniere = [None]
+    while b.pas < p0 + npas and b.ticks < t0 + 8 * npas and b.fini is None:
+        if pause and b.pas % 150 == 75 and derniere[0] != b.pas and not attente:
+            derniere[0] = b.pas
+            d = b.dgroup()
+            if struct.unpack_from("<h", d, 0xC4)[0] == 0:
+                mu.mem_write(ds * 16 + 0xC4, struct.pack("<h", 40))
+        if b.ticks % 50 == 0:
+            accrocher()
+        if tir:
+            d = b.dgroup()
+            ex, ey, cx, cy = (struct.unpack_from("<h", d, a_)[0]
+                              for a_ in (ia.ECRAN_X + 2, 0xAD44 + 2, 0x3BE4, 0x3BE6))
+            ex, ey = ex + cx, ey + cy
+            if ex != -0x7FFF + cx and 0 <= ex < 320 and 0 <= ey < 200:
+                b.souris[0], b.souris[1], b.souris[2] = ex, ey, 1 if b.ticks % 30 < 20 else 0
+            else:
+                b.souris[2] = 0
+                if b.ticks % 20 == 0:
+                    b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
+        elif b.ticks % 20 == 0:
+            b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
+        if b.ticks % 41 == 0:
+            b.appuyer(rnd.choice(touches), rnd.randint(4, 30))
+        b.tick()
+    print(f"{ennemi} : {b.pas - p0} pas")
+    for nom, (n, f, nm, ex, mus) in stats.items():
+        print(f"  {nom:<14} {n:5d} appels, {f} avec ecart" + (f", {nm} non modelises ({ex})" if nm else "")
+              + (f", {mus} avec la musique" if mus else ""))
+    import pilotes
+    print("  pilotes :", dict(pilotes.COMPTE))
+
+
+if __name__ == "__main__":
+    main()

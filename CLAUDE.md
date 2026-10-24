@@ -46,7 +46,11 @@ francais.
   `agrandi_decoupe.py` (traces decoupes de l'agrandissement tourne). Vue du vol : `vue.py` (tri
   0x8818, effacement 0x8897, dessin 0x8939), **`verif_vue.py [-i DOSSIER] [ADVERSAIRE] [PAS
   [GRAINE]]`** (~1 min / 100 pas : DGROUP et tampon de la vue compares a l'original a chaque appel,
-  0 ecart attendu ; `-i` : images du modele et des ecarts).
+  0 ecart attendu ; `-i` : images du modele et des ecarts). Cockpit, textes, instruments :
+  `cockpit.py`, `instruments.py`, `texte.py`, `pilotes.py`, `pc.py` ; **`verif_pc.py [-p] [-t] [-w]
+  [-i DOSSIER] [ADVERSAIRE] [PAS] [SITE...]`** (~2 s par pas : memoire du PC, ecran, DAC compares
+  apres chaque morceau de l'original ; `-p` depuis la preparation, `-t` la souris vise et tire,
+  `-w` pauses entre les vagues ; 0 ecart attendu ; docs/analyse.md "Cockpit").
   **`banc.py [TICKS] [-s script] [-p etats.npz] [-i dossier]`** : WC.EXE entier dans Unicorn
   (DOS/BIOS minimaux, horloge 60 Hz deterministe, clavier et souris scriptes, captures VGA) ;
   `-p` : DGROUP a chaque pas du vol, lu par `etat.py etats.npz [PAS...]` ; parcours jusqu'au

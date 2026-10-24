@@ -376,6 +376,60 @@ memoire.
   (`0x6ca0` : TM entree 17 `[7A76]`, (10, 10) a (`[A81A]`, 17)). Pilotes : entree k de TM.DRV =
   mot k + 1 de sa table (6 = `0xe86`, 9 = `0x17cc`, 11 = `0x192f`, 14 = `0x3a12`, 17 = `0x37f2`).
 
+### Cockpit, textes et instruments (2026-10-24, R2 : 0 ecart)
+Modeles : `tools-py/wc/cockpit.py` (vue, viseur, marques, textes du TrainSim, depart de l'etape),
+`instruments.py` (0x24bba), `texte.py` (polices, printf du jeu, paragraphes), `pilotes.py` (entrees
+de TM.DRV et SUPERTM.DRV sur la memoire du PC), `pc.py` (le premier Mo, descripteurs de tampons).
+Verification : **`verif_pc.py [-p] [-t] [-w] ADVERSAIRE PAS [SITE...]`** : a chaque morceau de
+l'original (appel d'une fonction : de l'instruction d'appel a la suivante, ou fonction entiere), le
+premier Mo est copie dans le modele ; au retour, DGROUP (hors pile et etat du pilote du son), ecran
+VGA, palette (DAC), etat de la rotation de SUPERTM et tout octet ecrit par le modele doivent etre
+ceux de l'original. `-p` : depuis la preparation de la mission (lancement, depart de l'etape), `-t`
+: la souris vise l'adversaire et tire, `-w` : pause entre les vagues forcee. Sons (0xb343) et
+fonctions hors modele (chargement d'un bloc 0x72db, memoire 0x10612 / 0x70c4, tampon de la vue
+0xdc35 / 0xe101) : releves sur l'original et rejoues (`MemPC.frontiere`) ; musique (0x7eeb) :
+frontiere sans effet (seules les ecritures du modele sont alors comparees).
+**0 ecart** : 4 adversaires x 600 pas (souris qui vise et tire), depart de l'etape, pauses.
+
+- **Ordre d'une image** (0x6ca0) : rendu 0x6b06 (objets, puis **0x23c9e** : verrouillage d'un
+  missile 0x234a7, marques de la cible des communications et de la cible, viseur, curseur de la
+  souris avec son fond sauve) ; 0x221e2 (duree de la cible des communications) ; **0x6bfa** (TrainSim
+  : "Score: ... Time: ... 1 UP" dans la vue, contexte 9EE6 ; pause : "Wave n complete. Bonus
+  Points" en paragraphe centre) ; 0x23dcc ; **0x53bb** (vue recopiee a l'ecran par segments : la
+  table des vues du cockpit donne la forme de la fenetre) ; **0x23de7** (fond du curseur rendu,
+  marques effacees a la couleur du fond, curseur des messages) ; bande du haut de la vue remplie
+  (0x6cd6, TM 17). Puis, a chaque tour de la boucle (0x6ee3), **0x24bba** : choix de la cible
+  (0x240b1 : candidats 0x23f78, la plus proche des ennemies), pannes au hasard (0x2deda, 1 / 250),
+  jauges (0x21636 : deux images, vide et pleine, decoupees par le descripteur A854 ; carburant,
+  canons, boucliers et blindage), voyants (0x21d42, redessines au changement ; clignotants
+  0x21ce6), radar (0x231de : couleur sous chaque point lue, TM 13, et rendue au tour suivant),
+  vitesses (champs de texte 0x21889 : texte puis fond jusqu'a la fin du precedent), ecrans de gauche
+  et de droite par modes (0x24a1f : mode 1 armes 0x225d3, mode 3 "AUTO TARGETTING" 0x25480 /
+  0x2575d : cible, distance, silhouette en 4 parties et boucliers).
+- **Depart de l'etape** (0x3ea73, vue 0) : ecran efface (2E16), image 0 du bloc 0 de PCSHIP.Vnn
+  (classe + 0x11) a l'origine, couleurs des voyants et du fond de la vue (DAC, 0x3e9f7), quatre
+  voyants fixes (bloc 4, 0x245c7), ecrans de gauche et de droite, radar, geometrie de la vue,
+  tampon de la vue (232 x 81) alloue.
+- **Textes** : contexte [80CC] (descripteur, x, y, police, couleurs 1 et 2, tampon, alignement) ;
+  printf du jeu 0x10990 (%X %Y position, %F %B couleurs, %d %u %D %U %x %c %s %S, %P paragraphe ;
+  0x109b2 : vers le tampon du contexte) ; caractere 0xd8f2 (TM entree 0 : copie directe si les
+  couleurs du contexte sont celles de la police, sinon recoloriage par la table du pilote,
+  0xFF transparent ; passage a la ligne avant x1) ; paragraphe 0xd5a9 (lignes coupees aux espaces,
+  gauche / droite / centre ; justifie : hors modele).
+- **Pilotes** (TM.DRV, entree k = mot k + 1 de sa table) : 0 caractere, 5 registre du DAC, 6 image
+  sans echelle, 7 / 8 sauvegarde / restitution du rectangle d'une image, 9 effacement de ce
+  rectangle, 11 decoupe remplie, 12 point, 13 lecture d'un point (0xFF00 + couleur, 0xFFFF
+  dehors), 14 segment (horizontal, vertical, oblique non decoupe ; oblique decoupe : hors modele),
+  17 rectangle plein, 18 cadre ; SUPERTM : 0 dessin, 1 effacement, 2 boite englobante, 3 recopie de
+  la vue par segments.
+- **Particularites reproduites** : `si` non initialise lu par 0x2deda (registre de 0x6e29 : [8501]
+  avant la boucle) ; produits 16 bits (x^2 + y^2 du verrouillage) ; indices negatifs (cible -1) ;
+  0x8b45 / 0x8ae9 hors de 0..359 lisent hors de la table ; marques de la cible en coins (un sixieme
+  des cotes + 1) ou en cadre (verrouillage manuel 6641).
+- Hors modele (rares, a faire au besoin) : messages du cockpit (0x219d1, 0x21b81), navigation
+  (0x22d87, 0x230d2), modes 0, 2, 4 a 8 des ecrans, curseur des messages (0x24660), alarmes et fin
+  de mission de la campagne, vues 1 a 7.
+
 ## Banc de l'original (2026-10-22)
 `tools-py/wc/banc.py` : **WC.EXE entier execute dans Unicorn** (x86 16 bits, mode reel), avec un
 DOS et un BIOS minimaux ecrits en Python ; reference pour la reimplementation de la logique (et
