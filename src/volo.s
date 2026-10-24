@@ -44,6 +44,10 @@ main:
 	move.l	(a0)+,(a1)+
 	dbra	d1,.cp
 	lea	travail,a5
+	tst.b	fac_pret		; (table des facteurs, une fois : vol.i)
+	bne.s	.fp
+	bsr	vol_facteurs_prets
+.fp:
 	move.w	objet,d1
 	add.w	d1,d1
 	cmp.w	#SANS,force_e

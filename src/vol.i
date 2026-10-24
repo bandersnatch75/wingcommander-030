@@ -182,7 +182,7 @@ vol_facteur:
 .rcl:	lsr.l	d2,d0
 	bra.s	.div
 .a16:	tst.l	d0
-	beq	.f0
+	beq	vol_facteur_f0
 	move.l	d1,d3
 	clr.w	d3
 	tst.l	d3
@@ -195,9 +195,17 @@ vol_facteur:
 	subq.w	#1,d2
 	bra.s	.norm
 .div:	tst.l	d0
-	beq	.f0
+	beq	vol_facteur_f0
 	and.l	#$ffff,d1
 	divu.w	d0,d1			; q = B / A (A < 2^16, B < 2^16)
+	tst.b	fac_pret		; (table des 65 536 quotients : vol_facteurs_prets)
+	beq.s	fac_arbre
+	moveq	#0,d0
+	move.w	d1,d0
+	move.w	(fac_table,d0.l*2),d0
+	rts
+; d1.w = q -> d0.l = facteur du noeud le plus proche (arbre de l'original). Detruit d2-d6.
+fac_arbre:
 	moveq	#$2a,d5			; meilleur noeud
 	move.w	T_CLE0(a5),d3
 	move.w	d1,d6
@@ -233,7 +241,26 @@ vol_facteur:
 	moveq	#0,d0
 	move.w	T_FACTEURS(a5,d5.w),d0
 	rts
-.f0:	moveq	#0,d0
+
+; Table des facteurs pour les 65 536 quotients (fac_arbre de chacun), une fois au lancement (tables
+; de l'arbre dans a5) : vol_facteur n'y fait plus qu'une lecture. Meme resultat par construction.
+vol_facteurs_prets:
+	movem.l	d0-d7/a0,-(sp)
+	lea	fac_table,a0
+	moveq	#0,d7			; (fac_arbre detruit d2-d6)
+.q:	move.w	d7,d1
+	move.l	a0,-(sp)
+	bsr	fac_arbre
+	move.l	(sp)+,a0
+	move.w	d0,(a0)+
+	addq.l	#1,d7
+	cmp.l	#$10000,d7
+	blo.s	.q
+	st	fac_pret
+	movem.l	(sp)+,d0-d7/a0
+	rts
+vol_facteur_f0:
+	moveq	#0,d0
 	move.w	T_FACTEUR0(a5),d0
 	rts
 
@@ -1150,6 +1177,9 @@ vol_tenue:
 
 	section	bss
 vol_rapide:	ds.b	1		; 1 : mulu.l / divu.l 64 bits (68030, 68040 ; pas le 68060)
+fac_pret:	ds.b	1		; 1 : fac_table remplie (vol_facteurs_prets)
+	even
+fac_table:	ds.w	$10000		; facteur de chaque quotient (vol_facteur)
 	even
 vo_i:		ds.w	1
 vo_pos:		ds.l	1

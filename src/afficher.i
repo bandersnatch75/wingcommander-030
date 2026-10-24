@@ -1,5 +1,5 @@
 ; afficher.i - ecran du jeu en index (aff_ecran : 320 x 200, un octet par pixel, comme le VGA du
-; PC) montre par le Falcon, dans les lignes ecrites depuis la conversion precedente (aff_lignes,
+; PC) montre par le Falcon, dans les etendues ecrites depuis la conversion precedente (ec_x0 / ec_x1,
 ; marquees par pilotes.i), seulement ce qui a change (copie d'ombre aff_ombre).
 ; - ECRAN8 (defaut de VOL) : ecran 8 bits en plans entrelaces ; blocs de 32 pixels changes
 ;   convertis par c2p8.i (kit : tools-py/c2p_gen.py) au meme decalage ; palette du DAC ecrite
@@ -27,22 +27,37 @@ aff_convertir:
 	bne	.d
 	st	c8_fait
 	st	c8_tout
-.d:	move.l	aff_ecran,a3
-	lea	aff_ombre,a4
-	lea	aff_lignes,a5
+.d:	move.l	aff_ecran,a3		; lignes : seulement l'etendue ecrite (ec_x0 / ec_x1, par blocs
+	lea	aff_ombre,a4		; de 32 pixels)
+	lea	ec_x0,a5
 	move.w	#200-1,c8_y
-.y:	tst.b	(a5)+
-	bne	.ly
+.y:	move.w	(a5),d0
+	move.w	400(a5),d1
+	move.w	#$7FFF,(a5)
+	move.w	#-$8000,400(a5)
+	addq.l	#2,a5
 	tst.b	c8_tout
-	bne	.ly
-	lea	320(a2),a2		; ligne non ecrite
-	lea	320(a3),a3
-	lea	320(a4),a4
-	subq.w	#1,c8_y
-	bpl	.y
-	bra	.fin
-.ly:	clr.b	-1(a5)
-	move.w	#320/32-1,c8_x
+	beq.s	.y1
+	moveq	#0,d0
+	move.w	#319,d1
+.y1:	cmp.w	d0,d1
+	blt	.ny			; (rien d'ecrit)
+	tst.w	d0
+	bpl.s	.k0
+	moveq	#0,d0
+.k0:	cmp.w	#319,d1
+	ble.s	.k1
+	move.w	#319,d1
+.k1:	lsr.w	#5,d0
+	lsr.w	#5,d1
+	sub.w	d0,d1
+	bmi	.ny
+	move.w	d1,c8_x
+	movem.l	a2-a4,c8_lig		; (debut de la ligne)
+	lsl.w	#5,d0
+	add.w	d0,a2
+	add.w	d0,a3
+	add.w	d0,a4
 .x:	tst.b	c8_tout
 	bne	.cv
 	move.l	a3,a0			; bloc de 32 pixels change ?
@@ -61,6 +76,10 @@ aff_convertir:
 	lea	32(a4),a4
 	subq.w	#1,c8_x
 	bpl	.x
+	movem.l	c8_lig,a2-a4
+.ny:	lea	320(a2),a2
+	lea	320(a3),a3
+	lea	320(a4),a4
 	subq.w	#1,c8_y
 	bpl	.y
 .fin:	movem.l	(sp)+,d2-d7/a2-a6
@@ -99,6 +118,7 @@ aff_palette_ecrire:
 aff_pal_v:	ds.l	256		; palette du jeu au format du Videl
 aff_ombre:	ds.b	64000		; index deja convertis
 c8_y:		ds.w	1
+c8_lig:		ds.l	3		; (debut de la ligne : ecran, index, ombre)
 c8_x:		ds.w	1
 c8_tout:	ds.b	1
 c8_fait:	ds.b	1
@@ -109,7 +129,7 @@ c8_fait:	ds.b	1
 
 ; a0 = ecran true color (320 x 200 x 2)
 aff_convertir:
-	movem.l	d2-d7/a2-a4,-(sp)
+	movem.l	d2-d7/a2-a6,-(sp)
 	move.l	a0,a2
 	lea	aff_pal565,a3
 	tst.w	aff_dac_change
@@ -117,50 +137,41 @@ aff_convertir:
 	clr.w	aff_dac_change
 	bsr	aff_palette565
 	bra	.tout
-.d:	move.l	aff_ecran,a0
+.d:	move.l	aff_ecran,a0		; lignes : seulement l'etendue ecrite (ec_x0 / ec_x1, par 4 pixels)
 	lea	aff_ombre,a1
-	lea	aff_lignes,a4
+	moveq	#0,d4			; (2 y)
 	move.w	#200-1,d5
-.y:	tst.b	(a4)+
-	bne.s	.ly
-	lea	320(a0),a0		; ligne non ecrite
-	lea	320(a1),a1
-	lea	640(a2),a2
-	dbra	d5,.y
-	bra.s	.fin
-.ly:	clr.b	-1(a4)
-	move.l	a4,-(sp)
-	moveq	#320/16-1,d7		; 4 mots longs par tour
-.l:	cmpm.l	(a0)+,(a1)+
-	bne.s	.c0
-.r0:	cmpm.l	(a0)+,(a1)+
-	bne.s	.c1
-.r1:	cmpm.l	(a0)+,(a1)+
-	bne.s	.c2
-.r2:	cmpm.l	(a0)+,(a1)+
-	bne.s	.c3
-.r3:	lea	32(a2),a2
-	dbra	d7,.l
-	move.l	(sp)+,a4
-	dbra	d5,.y
-.fin:	movem.l	(sp)+,d2-d7/a2-a4
-	rts
-.c0:	moveq	#0,d6
-	bsr.s	.conv
-	bra.s	.r0
-.c1:	moveq	#8,d6
-	bsr.s	.conv
-	bra.s	.r1
-.c2:	moveq	#16,d6
-	bsr.s	.conv
-	bra.s	.r2
-.c3:	moveq	#24,d6
-	bsr.s	.conv
-	bra.s	.r3
-; mot long -4(a0) (4 pixels) -> 4 mots en d6(a2) ; ombre -4(a1) mise a jour
-.conv:	move.l	-4(a0),d0
-	move.l	d0,-4(a1)
-	lea	(a2,d6.w),a4
+.y:	lea	ec_x0,a4
+	move.w	(a4,d4.l),d2
+	move.w	400(a4,d4.l),d3
+	cmp.w	d2,d3
+	blt.s	.n			; (rien d'ecrit)
+	move.w	#$7FFF,(a4,d4.l)
+	move.w	#-$8000,400(a4,d4.l)
+	tst.w	d2
+	bpl.s	.k0
+	moveq	#0,d2
+.k0:	cmp.w	#319,d3
+	ble.s	.k1
+	move.w	#319,d3
+.k1:	lsr.w	#2,d2
+	lsr.w	#2,d3
+	sub.w	d2,d3			; (mots longs - 1)
+	bmi.s	.n
+	moveq	#0,d0
+	move.w	d2,d0
+	lsl.l	#2,d0
+	lea	(a0,d0.l),a5
+	lea	(a1,d0.l),a6
+	add.l	d0,d0
+	lea	(a2,d0.l),a4
+.l:	cmpm.l	(a5)+,(a6)+
+	bne.s	.cv
+	addq.l	#8,a4
+	dbra	d3,.l
+	bra.s	.n
+.cv:	move.l	-4(a5),d0		; 4 pixels changes : ombre et true color
+	move.l	d0,-4(a6)
 	moveq	#0,d1
 	rol.l	#8,d0
 	move.b	d0,d1
@@ -173,12 +184,16 @@ aff_convertir:
 	move.w	(a3,d1.w*2),(a4)+
 	rol.l	#8,d0
 	move.b	d0,d1
-	move.w	(a3,d1.w*2),(a4)
+	move.w	(a3,d1.w*2),(a4)+
+	dbra	d3,.l
+.n:	lea	320(a0),a0
+	lea	320(a1),a1
+	lea	640(a2),a2
+	addq.l	#2,d4
+	dbra	d5,.y
+.fin:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
-.tout:	lea	aff_lignes,a0		; tout l'ecran (palette changee)
-	moveq	#200/4-1,d0
-.z:	clr.l	(a0)+
-	dbra	d0,.z
+.tout:	bsr	ec_effacer		; tout l'ecran (palette changee)
 	move.l	aff_ecran,a0
 	lea	aff_ombre,a1
 	move.w	#64000/4-1,d7
@@ -198,7 +213,7 @@ aff_convertir:
 	move.b	d0,d1
 	move.w	(a3,d1.w*2),(a2)+
 	dbra	d7,.t
-	movem.l	(sp)+,d2-d7/a2-a4
+	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
 	ifd	VERIF_TC

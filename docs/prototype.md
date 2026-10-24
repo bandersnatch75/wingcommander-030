@@ -471,3 +471,14 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
   (`--cpu-exact`, `--data-cache` : memes chiffres) ; sur le vrai Falcon la logique coute ~3 fois
   plus que sous Hatari (bus 16 bits de la ST-RAM, defauts du cache d'instructions) : seul le vrai
   Falcon dira le gain de ce lot.
+
+## Optimisation du vol, lot 2 (2026-10-24, sous Hatari)
+- Etendues ecrites par ligne de l'ecran aussi (`ec_x0` / `ec_x1`) : la conversion ne compare plus
+  que ce qui a ete ecrit (par 4 pixels en true color, 32 en 8 bits) : 2,3 -> 0,76 ms de travail par
+  tour.
+- `tx_ctx` garde l'adresse de la police (meme pointeur lointain) ; descripteur lu en ligne.
+- Logique (profil d'un vol presque sans images, `-DIMAGE_SUR=1000`) : 9,1 -> 8,0 ms par tour
+  - `m_fmul`, `m_fdiv`, `m_scal` sans registres sauves sur 68030 / 68040 (`fm_r` : d0-d3) ;
+  - `vol_facteur` : table des 65 536 quotients (`vol_facteurs_prets`, au lancement, par le code de
+    l'arbre de l'original : meme resultat par construction ; 128 Ko) : 0,83 -> 0,51 ms.
+- Profil du travail par tour dessine : 22,8 ms (debut du lot 1) -> ~20,4 ms.

@@ -97,6 +97,8 @@ main:
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	dbra	d0,.cp
+	lea	travail,a5		; table des facteurs (vol.i, tables de l'arbre dans l'etat)
+	bsr	vol_facteurs_prets
 	move.l	#c_son,crochet_son
 	ifd	AFFICHAGE
 	move.l	#aff_crochet,crochet_affichage

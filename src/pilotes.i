@@ -164,8 +164,12 @@ pixel_adr:
 	cmp.l	aff_ecran,a0
 	bne.s	.v
 	lea	aff_lignes,a0
-	st	(a0,d2.w)
 	st	ECR_ECRIT(a0,d2.w)
+	lea	ec_x0,a0
+	cmp.w	(a0,d2.w*2),d1
+	bge.s	.xe
+	move.w	d1,(a0,d2.w*2)
+.xe:	move.w	#$7000,400(a0,d2.w*2)
 	bra.s	pixel_adr_brut
 .v:	cmp.l	aff_vue,a0
 	bne.s	pixel_adr_brut
@@ -246,9 +250,9 @@ marquer_lignes:
 	movem.l	(sp)+,d2-d3
 	rts
 
-; lignes d0.w a d1.w, colonnes d2.w a d3.w (comprises) de la surface marquees : ecran (aff_lignes :
-; lignes a convertir, ECR_ECRIT : ecrites autrement que par la recopie de la vue) ou vue (etendue
-; de chaque ligne, vz_x0 / vz_x1 : a recopier). Garde les registres.
+; lignes d0.w a d1.w, colonnes d2.w a d3.w (comprises) de la surface marquees : ecran (etendue de
+; chaque ligne, ec_x0 / ec_x1 : a convertir ; ECR_ECRIT : ecrites autrement que par la recopie de la
+; vue) ou vue (vz_x0 / vz_x1 : a recopier). Garde les registres.
 marquer_zone:
 	movem.l	d0-d1/a1,-(sp)
 	tst.w	d0
@@ -264,11 +268,22 @@ marquer_zone:
 	move.w	#199,d1
 .b:	sub.w	d0,d1
 	bmi.s	.f
-	lea	aff_lignes,a1
+	move.l	a0,-(sp)
+	lea	aff_lignes+ECR_ECRIT,a1
 	add.w	d0,a1
-.l:	st	ECR_ECRIT(a1)
-	st	(a1)+
+	lea	ec_x0,a0
+	add.w	d0,a0
+	add.w	d0,a0
+.l:	st	(a1)+
+	cmp.w	(a0),d2
+	bge.s	.l1
+	move.w	d2,(a0)
+.l1:	cmp.w	400(a0),d3
+	ble.s	.l2
+	move.w	d3,400(a0)
+.l2:	addq.l	#2,a0
 	dbra	d1,.l
+	move.l	(sp)+,a0
 	bra.s	.f
 .v:	cmp.w	#255,d1
 	ble.s	.c
@@ -287,6 +302,22 @@ marquer_zone:
 .m2:	addq.l	#2,a1
 	dbra	d1,.m
 .f:	movem.l	(sp)+,d0-d1/a1
+	rts
+
+; etendues ecrites de l'ecran (ec_x0 / ec_x1 : a convertir, afficher.i) toutes vides. Garde
+; les registres.
+ec_effacer:
+	movem.l	d0-d1/a0,-(sp)
+	lea	ec_x0,a0
+	move.l	#$7FFF7FFF,d1
+	moveq	#200/2-1,d0
+.e:	move.l	d1,(a0)+
+	dbra	d0,.e
+	move.l	#$80008000,d1
+	moveq	#200/2-1,d0
+.e2:	move.l	d1,(a0)+
+	dbra	d0,.e2
+	movem.l	(sp)+,d0-d1/a0
 	rts
 
 ; etendues de la vue toutes vides (vz_x0 = $7FFF, vz_x1 = -$8000). Garde les registres.
@@ -622,9 +653,10 @@ su_recopier:
 	bne.s	.e
 	tst.l	aff_tc
 	bne	.dir
-	move.l	a3,-(sp)
-	lea	aff_lignes,a3
-	st	(a3,d2.w)
+	move.l	a3,-(sp)		; (ligne entiere a convertir)
+	lea	ec_x0,a3
+	clr.w	(a3,d2.w*2)
+	move.w	#$7000,400(a3,d2.w*2)
 	move.l	(sp)+,a3
 .e:	move.w	d3,d0			; par mots longs, puis le reste
 	lsr.w	#2,d0
@@ -1290,8 +1322,10 @@ sv_x0:		ds.w	1
 sv_y0:		ds.w	1
 sv_xs:		ds.w	1
 sv_ys:		ds.w	1
-aff_lignes:	ds.b	200		; lignes de l'ecran ecrites depuis la derniere conversion
-		ds.b	200		; (ECR_ECRIT) ... autrement que par la recopie de la vue
+aff_lignes:	ds.b	200		; (inutilise ; ECR_ECRIT : en +200)
+		ds.b	200		; (ECR_ECRIT) lignes de l'ecran ecrites autrement que par la recopie
+ec_x0:		ds.w	200		; etendue ecrite de chaque ligne de l'ecran depuis la derniere
+ec_x1:		ds.w	200		;  conversion (x0 > x1 : rien ; ec_x1 = ec_x0 + 400)
 vz_x0:		ds.w	256		; etendue ecrite de chaque ligne de la vue depuis la derniere
 vz_x1:		ds.w	256		;  recopie (x0 > x1 : rien ; vz_x1 = vz_x0 + 512)
 rc_rect:	ds.w	1		; entree de la derniere recopie (su_recopier)

@@ -10,6 +10,7 @@ main:
 	cmp.w	#60,type_cpu		; (multiplication et division 64 bits sauf sur 68060 : vol.i)
 	slo	vol_rapide
 	lea	etat,a5
+	bsr	vol_facteurs_prets	; (table des facteurs : vol.i)
 	lea	cas,a4
 	lea	sortie,a3
 	move.w	nombre,d7

@@ -665,8 +665,10 @@ init_affichage:
 	clr.l	aff_derp
 	clr.w	ech_etat
 	clr.l	tx_cle_p
+	clr.l	tx_pol_cle
 	clr.w	sf_desc
 	bsr	vz_effacer
+	bsr	ec_effacer
 	movem.l	(sp)+,d2-d4/a2
 	rts
 

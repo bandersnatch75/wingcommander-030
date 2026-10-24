@@ -93,6 +93,10 @@ main:
 	clr.w	nm_code
 	clr.l	valeur
 	lea	travail,a5
+	tst.b	fac_pret		; (table des facteurs, une fois : vol.i)
+	bne.s	.fp
+	bsr	vol_facteurs_prets
+.fp:
 	move.l	sp,nm_sp
 	move.l	#.apres,nm_retour
 	move.w	op,d0

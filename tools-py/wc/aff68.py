@@ -51,6 +51,7 @@ aff_entree:
 	move.l	#.ent,crochet_entree
 	tst.w	d0
 	bne.s	.e
+	bsr	vol_facteurs_prets
 	bsr	init_affichage
 	bsr	init_ecran
 	move.w	$8501(a5),si_6e29

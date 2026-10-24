@@ -163,21 +163,84 @@ appel_affichage:			; d0 = offset ; registres d1-d7/a2-a6 gardes
 	rts
 
 ; --- primitives de vol.i aux conventions ci-dessus ----------------------------------------------
-m_fmul:	movem.l	d4-d6,-(sp)
+m_fmul:	tst.b	vol_rapide
+	bne	fm_r
+	movem.l	d4-d6,-(sp)
 	bsr	vol_fmul
 	movem.l	(sp)+,d4-d6
 	rts
-m_fdiv:	move.l	d4,-(sp)
-	bsr	vol_fdiv
+; vol_fmul_r sans registre a garder (68030 / 68040 : mulu.l 64 bits) : d0 x d1 >> 8 -> d0 ;
+; detruit d1-d3.
+fm_r:	move.l	d0,d2
+	eor.l	d1,d2
+	tst.l	d0
+	bpl.s	.a
+	neg.l	d0
+.a:	tst.l	d1
+	bpl.s	.b
+	neg.l	d1
+.b:	mulu.l	d1,d3:d0
+	lsr.l	#8,d0
+	ror.l	#8,d3
+	and.l	#$ff000000,d3
+	or.l	d3,d0
+	tst.l	d2
+	bpl.s	.s
+	neg.l	d0
+.s:	rts
+m_fdiv:	tst.b	vol_rapide		; (68030 / 68040 : divu.l 64 bits, comme vol_fdiv_r, sans
+	beq.s	.l			;  registre a garder ; b nul ou quotient de plus de 32 bits :
+	tst.l	d1			;  la division de l'original)
+	beq.s	.l
+	movem.l	d0-d1,-(sp)
+	move.l	d0,d2
+	eor.l	d1,d2
+	tst.l	d0
+	bpl.s	.a
+	neg.l	d0
+.a:	tst.l	d1
+	bpl.s	.b
+	neg.l	d1
+.b:	move.l	d0,d3
+	rol.l	#8,d3
+	and.l	#$ff,d3
+	lsl.l	#8,d0
+	divu.l	d1,d3:d0
+	bvs.s	.v
+	addq.l	#8,sp
+	tst.l	d2
+	bpl.s	.f
+	neg.l	d0
+.f:	rts
+.v:	movem.l	(sp)+,d0-d1
+.l:	move.l	d4,-(sp)
+	bsr	vol_fdiv_l
 	move.l	(sp)+,d4
 	rts
 m_long:	movem.l	d4-d6,-(sp)		; a0 -> d0 (longueur, non signee)
 	bsr	vol_longueur
 	movem.l	(sp)+,d4-d6
 	rts
-m_scal:	movem.l	d4-d7,-(sp)		; a0, a1 -> d0
+m_scal:	tst.b	vol_rapide		; a0, a1 -> d0
+	bne.s	.r
+	movem.l	d4-d7,-(sp)
 	bsr	vol_scalaire
 	movem.l	(sp)+,d4-d7
+	rts
+.r:	move.l	d4,-(sp)		; (68030 / 68040 : somme des trois fm_r)
+	move.l	(a0),d0
+	move.l	(a1),d1
+	bsr	fm_r
+	move.l	d0,d4
+	move.l	4(a0),d0
+	move.l	4(a1),d1
+	bsr	fm_r
+	add.l	d0,d4
+	move.l	8(a0),d0
+	move.l	8(a1),d1
+	bsr	fm_r
+	add.l	d4,d0
+	move.l	(sp)+,d4
 	rts
 m_norm:	movem.l	d4-d7/a0,-(sp)		; a0 normalise sur place ; d0 = 0 si nul
 	bsr	vol_normaliser

@@ -22,8 +22,14 @@ tx_ctx:
 	move.w	TX_CTX(a5),d0
 	lea	(a5,d0.l),a1
 	move.l	6(a1),d0
+	cmp.l	tx_pol_cle,d0		; (meme police que la fois precedente : adresse gardee)
+	bne.s	.c
+	move.l	tx_pol_adr,a2
+	rts
+.c:	move.l	d0,tx_pol_cle
 	bsr	loin_adr
 	move.l	a0,a2
+	move.l	a0,tx_pol_adr
 	rts
 
 ; hauteur de la police a2 -> d0.w
@@ -80,7 +86,9 @@ tx_car:
 	movem.l	d2-d7/a2-a4,-(sp)
 	move.w	d0,d7			; caractere
 .r:	bsr	tx_ctx
-	bsr	tx_desc
+	moveq	#0,d0			; (tx_desc)
+	move.w	(a1),d0
+	lea	(a5,d0.l),a0
 	move.w	2(a1),d0
 	add.w	TX_LARG(a5),d0
 	subq.w	#1,d0
@@ -576,6 +584,8 @@ txt_nombre:	ds.b	16
 tx_table:	ds.b	256
 tx_cle_p:	ds.l	1		; police et couleurs de tx_table
 tx_cle_c:	ds.w	1
+tx_pol_cle:	ds.l	1		; police (pointeur lointain) et son adresse (tx_ctx)
+tx_pol_adr:	ds.l	1
 aff_recol:	ds.b	256		; recoloriage des caracteres (TM.DRV cs:0x4819)
 	even
 	section	text
