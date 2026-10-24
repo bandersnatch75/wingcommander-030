@@ -438,3 +438,13 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
   RGB565, et ne tient pas avec sa boucle dans le cache d'instructions de 256 octets ; derouler la
   comparaison : 18,3 ms, abandonne) ; total 44,7 ms contre 38,5. Hatari ne compte pas le vol de
   bus du Videl : c'est le vrai Falcon qui tranche (test V6 : `VOLB` 8 bits et `VOLB16` true color).
+- **Mesure sur vrai Falcon (V6, 2026-10-24)** : 8 bits 63,2 + 21,6 = **84,8 ms** ; true color
+  66,2 + 15,2 = **81,4 ms** (Hatari : 44,7 et 38,5). Le vol de bus du Videl ne coute que ~3 ms
+  par tour ; le facteur 2,1 entre Hatari et le vrai Falcon vient du processeur et de la memoire
+  (Hatari 2.6 trop optimiste sur le 68030 a 16 MHz : caches, etats d'attente de la ST-RAM).
+  **Conclusion : l'ecran 8 bits n'aide pas ; le gain doit venir du code** (logique ~25 %, textes,
+  recopie de la vue, instruments), en mesurant sur le vrai Falcon. Le true color reste le
+  meilleur des deux ; VOL repasse en true color par defaut serait le choix logique.
+- Retour au bureau : la palette par `VsetRGB` / `VgetRGB` (et une sequence de sortie changee)
+  faisait planter la sortie sur le vrai Falcon ; refait comme Beast (palette ecrite dans les
+  registres du Videl, sauvee et rendue directement ; sortie d'origine de `falcon.i`) : OK.
