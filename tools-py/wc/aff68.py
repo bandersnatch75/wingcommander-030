@@ -48,6 +48,7 @@ aff_entree:
 	clr.w	nm_code
 	move.l	#.son,crochet_son
 	move.l	#aff_crochet,crochet_affichage
+	move.l	#aff_crochet_r,crochet_rapide
 	move.l	#.ent,crochet_entree
 	tst.w	d0
 	bne.s	.e

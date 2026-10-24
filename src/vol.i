@@ -278,6 +278,8 @@ mul32x16_8:
 ; a0 -> vecteur (3 mots longs) ; d0 = longueur approchee (0x8e41) : hypotenuses successives
 ; depuis la plus grande composante (x max : z puis y ; y max : x puis z ; z max : x puis y).
 vol_longueur:
+	tst.b	fac_pret		; (table des facteurs : vol_longueur_r, qui garde plus de
+	bne	vol_longueur_r		;  registres que celle-ci)
 	movem.l	d7/a1,-(sp)
 	move.l	(a0),d0
 	bpl.s	.x
@@ -316,6 +318,59 @@ vol_longueur:
 	move.l	d7,d0
 	bsr	mul32x16_8
 	movem.l	(sp)+,d7/a1
+	rts
+
+; vol_longueur avec la table des facteurs (fac_pret) : meme calcul, sans sauvegarde de registres
+; ni appel de mul32x16_8 (memoire : chaque mot de bus compte sur le vrai 030). Garde d4-d7/a0-a1 ;
+; d0-d3 detruits. (m_long, m_norm.)
+MUL16_8	macro				; d0 x d1.w >> 8 -> d0 (comme mul32x16_8) ; detruit d2
+	move.w	d0,d2
+	mulu.w	d1,d2
+	swap	d0
+	mulu.w	d1,d0
+	lsr.l	#8,d2
+	lsl.l	#8,d0
+	add.l	d2,d0
+	endm
+vol_longueur_r:
+	move.l	a1,-(sp)
+	move.l	(a0),d0
+	bpl.s	.rx
+	neg.l	d0
+.rx:	move.l	4(a0),d1
+	bpl.s	.ry
+	neg.l	d1
+.ry:	move.l	8(a0),d2
+	bpl.s	.rz
+	neg.l	d2
+.rz:	cmp.l	d1,d0			; x > y ?
+	bls.s	.yx
+	cmp.l	d0,d2			; z > x ?
+	bls.s	.xz
+	exg	d0,d2			; (z, x, y)
+	exg	d1,d2
+	bra.s	.ordre
+.xz:	exg	d1,d2			; (x, z, y)
+	bra.s	.ordre
+.yx:	cmp.l	d1,d2			; z > y ?
+	bls.s	.yxz
+	exg	d0,d2			; (z, x, y)
+	exg	d1,d2
+	bra.s	.ordre
+.yxz:	exg	d0,d1			; (y, x, z)
+.ordre:	move.l	d2,-(sp)		; b2
+	move.l	d0,a1			; m
+	bsr	vol_facteur		; facteur(m, b1)
+	move.w	d0,d1
+	move.l	a1,d0
+	MUL16_8				; h
+	move.l	d0,a1
+	move.l	(sp)+,d1
+	bsr	vol_facteur		; facteur(h, b2)
+	move.w	d0,d1
+	move.l	a1,d0
+	MUL16_8
+	move.l	(sp)+,a1
 	rts
 
 ; a0, a1 -> vecteurs ; d0 = somme des fmul des composantes (0x273f4). Detruit d1-d7.

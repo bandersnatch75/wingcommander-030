@@ -156,7 +156,11 @@ appel_son:
 	move.l	crochet_son,a0
 	jmp	(a0)
 appel_affichage:			; d0 = offset ; registres d1-d7/a2-a6 gardes
-	movem.l	d1-d3/a0-a1,-(sp)
+	tst.l	crochet_rapide		; (crochet qui garde lui-meme d1-d3/a0-a1 : saut direct)
+	beq.s	.l
+	move.l	crochet_rapide,-(sp)
+	rts
+.l:	movem.l	d1-d3/a0-a1,-(sp)
 	move.l	crochet_affichage,a0
 	jsr	(a0)
 	movem.l	(sp)+,d1-d3/a0-a1
@@ -218,30 +222,45 @@ m_fdiv:	tst.b	vol_rapide		; (68030 / 68040 : divu.l 64 bits, comme vol_fdiv_r, s
 	move.l	(sp)+,d4
 	rts
 m_long:	tst.b	fac_pret		; a0 -> d0 (longueur, non signee) ; (table des facteurs :
-	bne	vol_longueur		;  vol_longueur n'y detruit que d0-d3)
+	bne	vol_longueur_r		;  sans registre a garder)
 	movem.l	d4-d6,-(sp)
 	bsr	vol_longueur
 	movem.l	(sp)+,d4-d6
 	rts
+; d4 += fm_r(\1(a0), \1(a1)) (68030 / 68040 : mulu.l 64 bits). Detruit d0-d3.
+FM_SOMME	macro
+	move.l	\1(a0),d0
+	move.l	\1(a1),d1
+	move.l	d0,d2
+	eor.l	d1,d2
+	tst.l	d0
+	bpl.s	.a\@
+	neg.l	d0
+.a\@:	tst.l	d1
+	bpl.s	.b\@
+	neg.l	d1
+.b\@:	mulu.l	d1,d3:d0
+	lsr.l	#8,d0
+	ror.l	#8,d3
+	and.l	#$ff000000,d3
+	or.l	d3,d0
+	tst.l	d2
+	bpl.s	.s\@
+	neg.l	d0
+.s\@:	add.l	d0,d4
+	endm
 m_scal:	tst.b	vol_rapide		; a0, a1 -> d0
 	bne.s	.r
 	movem.l	d4-d7,-(sp)
 	bsr	vol_scalaire
 	movem.l	(sp)+,d4-d7
 	rts
-.r:	move.l	d4,-(sp)		; (68030 / 68040 : somme des trois fm_r)
-	move.l	(a0),d0
-	move.l	(a1),d1
-	bsr	fm_r
-	move.l	d0,d4
-	move.l	4(a0),d0
-	move.l	4(a1),d1
-	bsr	fm_r
-	add.l	d0,d4
-	move.l	8(a0),d0
-	move.l	8(a1),d1
-	bsr	fm_r
-	add.l	d4,d0
+.r:	move.l	d4,-(sp)		; (68030 / 68040 : somme des trois fm_r, ecrits sur place :
+	moveq	#0,d4			;  pas d'appel, chaque appel coute 4 mots de bus)
+	FM_SOMME	0
+	FM_SOMME	4
+	FM_SOMME	8
+	move.l	d4,d0
 	move.l	(sp)+,d4
 	rts
 m_norm:	tst.b	fac_pret		; a0 normalise sur place ; d0 = 0 si nul
@@ -252,7 +271,7 @@ m_norm:	tst.b	fac_pret		; a0 normalise sur place ; d0 = 0 si nul
 	bsr	vol_normaliser
 	movem.l	(sp)+,d4-d7/a0
 	rts
-.r:	bsr	vol_longueur		; (68030 / 68040, table des facteurs : comme vol_normaliser,
+.r:	bsr	vol_longueur_r		; (68030 / 68040, table des facteurs : comme vol_normaliser,
 	tst.l	d0			;  sans registre a garder ; d0-d3 detruits)
 	beq.s	.f
 	move.l	d0,-(sp)		; (longueur)
@@ -4403,6 +4422,7 @@ F_44d53:				; d0.w = k : pilote nomme tue
 	section	bss
 crochet_son:		ds.l	1	; pilote du son (hors modele)
 crochet_affichage:	ds.l	1	; affichages du cockpit (hors modele)
+crochet_rapide:	ds.l	1		; (0, ou crochet qui garde d1-d3/a0-a1 lui-meme)
 nm_sp:			ds.l	1	; branche non modelisee : pile et retour
 nm_retour:		ds.l	1
 nm_code:		ds.w	1

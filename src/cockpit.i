@@ -1026,6 +1026,32 @@ aff_crochet:
 	moveq	#0,d0
 	rts
 
+; (crochet_rapide, ia.i) comme aff_crochet, mais garde lui-meme d1-d3/a0-a1 (appel_affichage n'a
+; plus rien a sauver) : rien pour un affichage saute ou sans effet, tout pour un vrai affichage.
+aff_crochet_r:
+	movem.l	d1/a0,-(sp)		; entree de la table de hachage (aff_hache_init)
+	move.l	d0,d1
+	lsr.l	#5,d1
+	eor.l	d0,d1
+	and.w	#63,d1
+	lsl.w	#4,d1
+	lea	aff_hache,a0
+	add.w	d1,a0
+	cmp.l	(a0),d0
+	bne.s	.vide			; (affichage sans effet)
+	tst.b	aff_sauter
+	beq.s	.p0
+	tst.w	10(a0)			; (tour sans image : 1 = saute)
+	beq.s	.p0
+.vide:	movem.l	(sp)+,d1/a0
+	moveq	#0,d0
+	rts
+.p0:	movem.l	(sp)+,d1/a0
+	movem.l	d1-d3/a0-a1,-(sp)
+	bsr	aff_crochet
+	movem.l	(sp)+,d1-d3/a0-a1
+	rts
+
 aff_rien:
 	rts
 
@@ -1053,6 +1079,14 @@ aff_hache_init:
 	move.l	d0,(a0)
 	move.l	4(a1),4(a0)
 	move.w	d2,8(a0)
+	movem.l	a1,-(sp)		; (sautee dans un tour sans image : dans aff_sautes)
+	lea	aff_sautes,a1
+.sa:	move.l	(a1)+,d1
+	beq.s	.sa2
+	cmp.l	d1,d0
+	bne.s	.sa
+	move.w	#1,10(a0)
+.sa2:	movem.l	(sp)+,a1
 	addq.l	#8,a1
 	addq.w	#8,d2
 	bra.s	.e

@@ -508,3 +508,16 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
 - 60 000 -> 53 700 mots par tour (caracteres 9 100 -> 5 200). Reste en tete : la recopie de la vue
   (8 500 : 1 280 groupes de 4 pixels compares par tour, 156 changes, surtout la ligne du score
   effacee et redessinee a l'identique a chaque tour), les caracteres, `tm_image`, le marquage.
+
+## Optimisation du vol, lot 5 : la logique et les appels (2026-10-25)
+- Ligne du score : essai de la sauter a la recopie quand elle est inchangee, abandonne (le temps
+  du TrainSim change a chaque tour, le score souvent : elle n'est jamais inchangee).
+- La logique tourne a chaque tour (25 par seconde), le dessin un tour sur 3 environ sur 030 : elle
+  pese autant. `memprof68.py ... 1000` (tours sans image) : 17 055 mots par tour (~16 ms predits,
+  18,8 mesures).
+- `m_scal` : les trois produits ecrits sur place (macro `FM_SOMME`) ; `appel_affichage` saute au
+  `crochet_rapide` (VOL : `aff_crochet_r`, qui ne sauve que ce qu'il touche ; affichage saute ou
+  inconnu : une lecture de la table de hachage, marque `sautee` dans l'entree) ;
+  `vol_longueur_r` (table des facteurs : produit ecrit sur place, valeurs intermediaires dans a1 et
+  la pile, sans sauvegarde de registres ; aussi a l'entree de `vol_longueur`).
+- Logique 17 055 -> 15 373 mots par tour ; tour dessine 60 000 (debut du lot 4) -> 52 400.

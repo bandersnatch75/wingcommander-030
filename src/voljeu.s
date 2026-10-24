@@ -102,6 +102,7 @@ main:
 	move.l	#c_son,crochet_son
 	ifd	AFFICHAGE
 	move.l	#aff_crochet,crochet_affichage
+	move.l	#aff_crochet_r,crochet_rapide
 	move.l	#images_bin,aff_images
 	move.l	#ecran_idx,aff_ecran
 	move.l	#vue_idx,aff_vue
