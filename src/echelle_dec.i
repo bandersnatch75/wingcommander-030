@@ -103,7 +103,7 @@ DC_SUIV	macro
 DC_COUL	macro
 	moveq	#0,d0
 	move.b	(a1),d0
-	move.w	(a3,d0.w*2),a6
+	ECH_COUL6
 	endm
 
 ; colonne vers le haut depuis (a2) : \1 = registre du nombre (octet : 1 a 128 pixels, sinon 1,
@@ -117,7 +117,7 @@ DC_COLONNE	macro
 	bls.s	.n\@
 .u\@:	moveq	#1,d0
 .n\@:	subq.w	#1,d0
-.w\@:	move.w	a6,(a4)
+.w\@:	ECH_ECR
 	lea	-ECH_LIGNE(a4),a4
 	dbra	d0,.w\@
 	endm
@@ -126,7 +126,7 @@ DC_COLONNE	macro
 DC_LIGNE	macro
 	subq.w	#1,d0
 	bmi.s	.f\@
-.w\@:	move.w	a6,(a4)+
+.w\@:	ECH_ECRP
 	dbra	d0,.w\@
 .f\@:
 	endm
@@ -249,7 +249,7 @@ DC_REGS	macro
 	move.w	d0,a5
 	ext.l	d0
 	add.l	d0,a2
-	add.l	d0,a2
+	ECH_X2	d0
 	endc
 	endm
 
@@ -270,7 +270,7 @@ dc_reg_c:
 	move.w	d0,a5
 	ext.l	d0
 	add.l	d0,a2
-	add.l	d0,a2
+	ECH_X2	d0
 	rts
 
 ; tete 5c en registres : \1 = 0 segments (a3 = y567), 1 colonnes (a3 = x565)
@@ -509,7 +509,7 @@ dec_s41:
 .p1r:	move.w	(a0),d0
 	sub.w	a5,d0			; x0 - X
 	ble	.p1s2
-	lea	(a2,d0.w*2),a4
+	lea	(a2,d0.w*ECH_BPP),a4
 	sub.w	d7,d0
 	neg.w	d0			; cl - (x0 - X) pixels depuis x0
 	DC_LIGNE
@@ -517,7 +517,7 @@ dec_s41:
 .p1a:	add.b	d1,d3
 	bcc	.p1a1
 	subq.b	#1,d7
-	addq.l	#2,a2
+	addq.l	#ECH_BPP,a2
 	addq.w	#1,a5
 .p1a1:	add.b	d2,d4
 	bcc	.p1a
@@ -553,7 +553,7 @@ dec_s41:
 .p2a:	add.b	d1,d3
 	bcc	.p2a1
 	subq.b	#1,d7
-	addq.l	#2,a2
+	addq.l	#ECH_BPP,a2
 	addq.w	#1,a5
 .p2a1:	add.b	d2,d4
 	bcc	.p2a
@@ -593,7 +593,7 @@ dec_s41:
 .p3a:	add.b	d1,d3
 	bcc	.p3a1
 	subq.b	#1,d7
-	addq.l	#2,a2
+	addq.l	#ECH_BPP,a2
 	addq.w	#1,a5
 	cmp.w	4(a0),a5
 	bgt	dc_ret			; X > x1
@@ -743,7 +743,7 @@ dec_c41:
 	move.w	a5,d0
 	ext.l	d0
 	add.l	d0,a2
-	add.l	d0,a2
+	ECH_X2	d0
 	bra	.p3e
 .p_:	sub.w	d7,d0			; bp = Y - (cl - 1)
 	addq.w	#1,d0
@@ -762,7 +762,7 @@ dec_c41:
 	add.w	d7,d0
 	move.b	d0,dc_k
 	DC_COLONNE	dc_k
-	addq.l	#2,a2
+	addq.l	#ECH_BPP,a2
 	addq.w	#1,a5
 .p1a:	add.b	d2,d4
 	bcc	.p1a1
@@ -794,7 +794,7 @@ dec_c41:
 	DC_SUIV	ea_Cp,ea_f55e,1
 .p2px:	DC_COUL
 .p2r:	DC_COLONNE	d7
-	addq.l	#2,a2
+	addq.l	#ECH_BPP,a2
 .p2a:	add.b	d2,d4
 	bcc	.p2a1
 	add.l	#$10000,d6
@@ -830,7 +830,7 @@ dec_c41:
 	DC_SUIV	ea_Cp,ea_f55e,1
 .p3px:	DC_COUL
 .p3r:	DC_COLONNE	d7
-	addq.l	#2,a2
+	addq.l	#ECH_BPP,a2
 	addq.w	#1,dc_bp
 	move.w	dc_bp,d0
 	cmp.w	4(a0),d0
@@ -943,7 +943,7 @@ dec_s42:
 	sub.w	(a0),d0
 	bgt	.p1e
 	neg.w	d0
-	lea	(a2,d0.w*2),a2
+	lea	(a2,d0.w*ECH_BPP),a2
 	move.b	d4,-(sp)
 	move.w	(sp)+,d1		; (d1 = ch:cl)
 	move.b	d7,d1
@@ -970,7 +970,7 @@ dec_s42:
 	bcc	.p1a1
 	addq.b	#1,d7
 	subq.w	#1,a5
-	subq.l	#2,a2
+	subq.l	#ECH_BPP,a2
 	add.l	#$10000,d5
 .p1a1:	add.b	d2,d4
 	bcc	.p1a
@@ -1005,7 +1005,7 @@ dec_s42:
 	add.l	#$10000,d5
 	bpl	.p2a1
 	addq.b	#1,d7
-	subq.l	#2,a2
+	subq.l	#ECH_BPP,a2
 .p2a1:	add.b	d2,d4
 	bcc	.p2a
 .p2b:	add.b	d1,d5
@@ -1163,7 +1163,7 @@ dec_c42:
 	ble	.p1v
 	move.b	d0,dc_k
 	DC_COLONNE	dc_k
-.p1v:	subq.l	#2,a2
+.p1v:	subq.l	#ECH_BPP,a2
 .p1a:	add.b	d2,d4
 	bcc	.p1a1
 	subq.b	#1,d7
@@ -1195,7 +1195,7 @@ dec_c42:
 	DC_SUIV	ea_Cp,ea_f55e,1
 .p2px:	DC_COUL
 .p2r:	DC_COLONNE	d7
-	subq.l	#2,a2
+	subq.l	#ECH_BPP,a2
 .p2a:	add.b	d2,d4
 	bcc	.p2a1
 	add.l	#$10000,d6
@@ -1242,10 +1242,10 @@ dec_c42:
 .p3m:	move.l	a2,a4
 	subq.w	#1,d0
 	bmi	.p3v
-.p3w:	move.w	a6,(a4)
+.p3w:	ECH_ECR
 	lea	-ECH_LIGNE(a4),a4
 	dbra	d0,.p3w
-.p3v:	subq.l	#2,a2
+.p3v:	subq.l	#ECH_BPP,a2
 	add.l	#$10000,d5
 	bpl	dc_ret
 .p3a:	add.b	d2,d4
@@ -1331,7 +1331,7 @@ dec_s5c:
 	bcc	.p1a1
 	addq.b	#1,d7
 	subq.w	#1,a5
-	subq.l	#2,a2
+	subq.l	#ECH_BPP,a2
 	add.l	#$10000,d5
 .p1a1:	add.b	d2,d4
 	bcc	.p1a
@@ -1366,7 +1366,7 @@ dec_s5c:
 	add.l	#$10000,d5
 	bpl	.p2a1
 	addq.b	#1,d7
-	subq.l	#2,a2
+	subq.l	#ECH_BPP,a2
 .p2a1:	add.b	d2,d4
 	bcc	.p2a
 .p2b:	add.b	d1,d5
@@ -1490,7 +1490,7 @@ dec_c5c:
 	move.w	a5,d0
 	ext.l	d0
 	add.l	d0,a2
-	add.l	d0,a2
+	ECH_X2	d0
 	bra	.p3e
 .p_:	sub.w	d7,d0			; bp = Y - (cl - 1)
 	addq.w	#1,d0
@@ -1509,7 +1509,7 @@ dec_c5c:
 	add.w	d7,d0
 	move.b	d0,dc_k
 	DC_COLONNE	dc_k
-	subq.l	#2,a2
+	subq.l	#ECH_BPP,a2
 	subq.w	#1,a5
 .p1a:	add.b	d2,d4
 	bcc	.p1a1
@@ -1541,7 +1541,7 @@ dec_c5c:
 	DC_SUIV	ea_Cp,ea_f55e,1
 .p2px:	DC_COUL
 .p2r:	DC_COLONNE	d7
-	subq.l	#2,a2
+	subq.l	#ECH_BPP,a2
 .p2a:	add.b	d2,d4
 	bcc	.p2a1
 	add.l	#$10000,d6
@@ -1578,7 +1578,7 @@ dec_c5c:
 	DC_SUIV	ea_Cp,ea_f55e,1
 .p3px:	DC_COUL
 .p3r:	DC_COLONNE	d7
-	subq.l	#2,a2
+	subq.l	#ECH_BPP,a2
 	subq.w	#1,dc_bp
 	move.w	dc_bp,d0
 	cmp.w	(a0),d0
@@ -1729,7 +1729,7 @@ dec_s5e:
 .p1r:	move.w	(a0),d0
 	sub.w	a5,d0			; x0 - X
 	ble	.p1s2
-	lea	(a2,d0.w*2),a4
+	lea	(a2,d0.w*ECH_BPP),a4
 	sub.w	d7,d0
 	neg.w	d0			; cl - (x0 - X) pixels depuis x0
 	DC_LIGNE
@@ -1737,7 +1737,7 @@ dec_s5e:
 .p1a:	add.b	d1,d3
 	bcc	.p1a1
 	subq.b	#1,d7
-	addq.l	#2,a2
+	addq.l	#ECH_BPP,a2
 	addq.w	#1,a5
 .p1a1:	add.b	d2,d4
 	bcc	.p1a
@@ -1773,7 +1773,7 @@ dec_s5e:
 .p2a:	add.b	d1,d3
 	bcc	.p2a1
 	subq.b	#1,d7
-	addq.l	#2,a2
+	addq.l	#ECH_BPP,a2
 	addq.w	#1,a5
 .p2a1:	add.b	d2,d4
 	bcc	.p2a
@@ -1813,7 +1813,7 @@ dec_s5e:
 .p3a:	add.b	d1,d3
 	bcc	.p3a1
 	subq.b	#1,d7
-	addq.l	#2,a2
+	addq.l	#ECH_BPP,a2
 	addq.w	#1,a5
 	cmp.w	4(a0),a5
 	bgt	dc_ret			; X > x1
@@ -1972,7 +1972,7 @@ dec_c5e:
 	ble	.p1v
 	move.b	d0,dc_k
 	DC_COLONNE	dc_k
-.p1v:	addq.l	#2,a2
+.p1v:	addq.l	#ECH_BPP,a2
 .p1a:	add.b	d2,d4
 	bcc	.p1a1
 	subq.b	#1,d7
@@ -2004,7 +2004,7 @@ dec_c5e:
 	DC_SUIV	ea_Cp,ea_f55e,1
 .p2px:	DC_COUL
 .p2r:	DC_COLONNE	d7
-	addq.l	#2,a2
+	addq.l	#ECH_BPP,a2
 .p2a:	add.b	d2,d4
 	bcc	.p2a1
 	add.l	#$10000,d6
@@ -2051,10 +2051,10 @@ dec_c5e:
 .p3m:	move.l	a2,a4
 	subq.w	#1,d0
 	bmi	.p3v
-.p3w:	move.w	a6,(a4)
+.p3w:	ECH_ECR
 	lea	-ECH_LIGNE(a4),a4
 	dbra	d0,.p3w
-.p3v:	addq.l	#2,a2
+.p3v:	addq.l	#ECH_BPP,a2
 	add.l	#$10000,d5
 	bpl	dc_ret
 .p3a:	add.b	d2,d4

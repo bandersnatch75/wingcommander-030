@@ -37,6 +37,36 @@ ECH_PIX	macro
 	endc
 	endm
 
+; agrandissement tourne (echelle_agr.i, echelle_dec.i) : couleur du pixel courant (index d0.w) dans
+; a6 (16 bits), ou rangee a l'octet (a3) = ea_col (8 bits : a3 ne sert pas a la palette) ; ecritures
+; en (a4) ; second ajout de x a l'adresse (16 bits : 2 octets par pixel).
+ECH_COUL6	macro
+	ifeq	ECH_BPP-1
+	move.b	d0,(a3)
+	else
+	move.w	(a3,d0.w*2),a6
+	endc
+	endm
+ECH_ECRP	macro
+	ifeq	ECH_BPP-1
+	move.b	(a3),(a4)+
+	else
+	move.w	a6,(a4)+
+	endc
+	endm
+ECH_ECR	macro
+	ifeq	ECH_BPP-1
+	move.b	(a3),(a4)
+	else
+	move.w	a6,(a4)
+	endc
+	endm
+ECH_X2	macro
+	ifeq	ECH_BPP-2
+	add.l	\1,a2
+	endc
+	endm
+
 	section	text
 
 ; Point d'entree : comme l'entree 0x15e9 de SUPERTM.DRV (echelle < $100 : rot_reduite ; sinon
@@ -50,14 +80,7 @@ ech_dessiner:
 	tst.w	d0
 	beq	rot_droit		; 0, 90, 180, 270
 	cmp.w	#$100,ech_s
-	ifeq	ECH_BPP-2
 	bhs	rot_agrandie
-	else
-	blo	rot_reduite
-	clr.w	ech_nboite		; (8 bits : agrandissement tourne pas encore ecrit)
-	move.w	#1,ech_manque
-	rts
-	endc
 	bra	rot_reduite
 
 ; Boite (d0, d1) - (d2, d3) contre ech_clip : Z = 0 si entierement dehors (rien a dessiner) ;
@@ -987,6 +1010,4 @@ ev_dh:		ds.b	1
 	section	text
 
 	include	"echelle_droit.i"
-	ifeq	ECH_BPP-2
 	include	"echelle_agr.i"
-	endc

@@ -1,6 +1,6 @@
 ; echelle_agr.i - agrandissement tourne de SUPERTM.DRV (echelle >= $100, angle hors 0/90/180/270,
-; quatre miroirs), au pixel pres (inclus par echelle.i ; 16 bits seulement pour l'instant : la
-; couleur d'un pixel est gardee dans a6). Specification : tools-py/wc/echelle.py
+; quatre miroirs), au pixel pres (inclus par echelle.i ; 16 bits : la couleur d'un pixel est gardee
+; dans a6 ; 8 bits : son index dans l'octet ea_col, pointe par a3). Specification : tools-py/wc/echelle.py
 ; (_rotation_agrandie, _segments, _colonnes) et agrandi_decoupe.py (traces decoupes).
 ;
 ; rot_agrandie : memes variables et meme format d'image que rot_reduite. Chaque pixel de l'image
@@ -10,12 +10,15 @@
 ; sin' et cos' = |sin| x s >> 8 et |cos| x s >> 8, sur 16 bits). Huit gestionnaires (table
 ; ech_agr : signes, boite, boucle A a D, famille de trace 41, 42, 5c, 5e) ; huit routines de
 ; trace (AGR_SEG, AGR_COL : parametres fixes a l'assemblage).
-; Sortie : ech_nboite / ech_boite comme rot_reduite ; ech_manque = 1 si l'image deborde du
-; rectangle (trace decoupe : pas encore ecrit, rien n'est dessine).
+; Sortie : ech_nboite / ech_boite comme rot_reduite ; image qui deborde du rectangle : traces
+; decoupes (echelle_dec.i).
 
 	section	text
 
 rot_agrandie:
+	ifeq	ECH_BPP-1
+	move.l	#ea_col,ech_palette	; (a3 -> index du pixel courant)
+	endc
 	clr.w	ech_nboite
 	clr.w	ech_manque
 	move.l	a0,ev_img
@@ -346,7 +349,7 @@ AGR_SEG	macro
 	move.w	d5,d7
 	ext.l	d7
 	add.l	d7,a2
-	add.l	d7,a2			; (X, Y)
+	ECH_X2	d7			; (X, Y)
 	move.l	ech_palette-ech_vars(a5),a3
 	move.w	ea_Sp-ech_vars(a5),d0		; f55f = f4a7 + Sp & $ff, c559 = Sp >> 8 + retenue
 	move.b	d4,ea_f55f-ech_vars(a5)
@@ -414,23 +417,23 @@ AGR_SEG	macro
 	bra.s	.su\@
 .px\@:	moveq	#0,d0
 	move.b	(a1),d0
-	move.w	(a3,d0.w*2),a6		; couleur
+	ECH_COUL6		; couleur
 .li\@:	move.l	a2,a4			; cl pixels a droite
 	moveq	#0,d0
 	move.b	d7,d0
 	subq.w	#1,d0
 	bmi.s	.v\@
-.w\@:	move.w	a6,(a4)+
+.w\@:	ECH_ECRP
 	dbra	d0,.w\@
 .v\@:	lea	\7*ECH_LIGNE(a2),a2	; Y += dy
 .a\@:	add.b	d1,d3			; dl += bl
 	bcc.s	.a1\@
 	ifgt	\8
 	subq.b	#1,d7			; cl -= dx, X += dx
-	addq.l	#2,a2
+	addq.l	#ECH_BPP,a2
 	else
 	addq.b	#1,d7
-	subq.l	#2,a2
+	subq.l	#ECH_BPP,a2
 	endc
 .a1\@:	add.b	d2,d4			; ch += bh
 	bcc.s	.a\@
@@ -485,7 +488,7 @@ AGR_COL	macro
 	move.w	d5,d7
 	ext.l	d7
 	add.l	d7,a2
-	add.l	d7,a2
+	ECH_X2	d7
 	move.l	ech_palette-ech_vars(a5),a3
 	move.w	ea_Cp-ech_vars(a5),d0		; f55e = dl + Cp & $ff, c558 = Cp >> 8 + retenue
 	move.b	d3,ea_f55e-ech_vars(a5)
@@ -544,7 +547,7 @@ AGR_COL	macro
 	bra.s	.su\@
 .px\@:	moveq	#0,d0
 	move.b	(a1),d0
-	move.w	(a3,d0.w*2),a6
+	ECH_COUL6
 .co\@:	move.l	a2,a4			; colonne vers le haut : cl pixels (au moins 1)
 	moveq	#0,d0
 	move.b	d7,d0
@@ -553,13 +556,13 @@ AGR_COL	macro
 	bls.s	.n\@
 .un\@:	moveq	#1,d0
 .n\@:	subq.w	#1,d0
-.w\@:	move.w	a6,(a4)
+.w\@:	ECH_ECR
 	lea	-ECH_LIGNE(a4),a4
 	dbra	d0,.w\@
 	ifgt	\5
-	addq.l	#2,a2			; X += dx
+	addq.l	#ECH_BPP,a2			; X += dx
 	else
-	subq.l	#2,a2
+	subq.l	#ECH_BPP,a2
 	endc
 .a\@:	add.b	d2,d4			; ch += bh
 	bcc.s	.a1\@
@@ -650,6 +653,7 @@ ea_f55f:	ds.b	1
 ea_c559:	ds.b	1
 ea_f55e:	ds.b	1
 ea_c558:	ds.b	1
+ea_col:		ds.b	1		; index du pixel courant (8 bits)
 	even
 	section	text
 

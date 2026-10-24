@@ -213,7 +213,8 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   phases + retour dans la routine simple, par "routine + 4") ; **angles 0, 90, 180, 270**
   (`src/echelle_droit.i`, 8 et 16 bits : tables d'intervalles par axe, miroirs, quart de tour,
   et le defaut de l'original a 90 degres agrandi qui ne trace pas les segments de 128 pixels et
-  plus). En 8 bits, l'agrandissement tourne n'est pas encore ecrit (`ech_manque`).
+  plus). En 8 bits, l'agrandissement tourne n'etait pas encore ecrit (`ech_manque`) : fait le 2026-10-24
+  (voir plus bas).
 - Verification, **0 ecart** : Unicorn (`tools-py/wc/echelle68.py`, plus de 40 000 cas : chaque
   famille decoupee seule, segments et colonnes ; angles droits en 8 et 16 bits ; 54 cas du defaut
   des 128 pixels) ; Hatari (`scripts/echelle_test.sh`, `S="2 1024 1"` : 1 600 cas). Erreurs
@@ -363,3 +364,14 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
 - Programmes : `PROTO8`, `PROTO16`, `PROTO816` (interactifs, Echap), `PROTO8B`, `PROTO16B`,
   `PROT816B` (mesures ; nom 8.3 : `PROTO816B` serait tronque en `PROTO816` par le GEMDOS !).
   `make PROTO_OPTS=-DFIGE=n -B build/tests/PROTO16.PRG` : capture figee du pas n.
+
+## Agrandissement tourne en 8 bits (2026-10-24)
+- Le rendu de reference du vol se fait en index (tampons chunky comme ceux du PC : vue 232 x 81,
+  ecran 320 x 200), converti en true color pour l'affichage : l'agrandissement tourne
+  (`echelle_agr.i`) et ses traces decoupes (`echelle_dec.i`) ecrivent maintenant aussi en 8 bits.
+  En 8 bits, `a3` (palette) ne sert plus : il pointe l'octet `ea_col`, index du pixel courant ;
+  les ecritures deviennent `move.b (a3),(a4)+` (macros `ECH_COUL6`, `ECH_ECRP`, `ECH_ECR`, pas en x
+  par `ECH_BPP`, second ajout de x `ECH_X2`) : aucun registre a liberer dans les boucles.
+- **0 ecart** : `echelle68.py` (Unicorn) 10 000 cas en 8 bits (echelles 2 a 2048, angles droits
+  compris, 70 % pres d'un bord : traces decoupes), `echelle_test.sh` (Hatari) 800 agrandissements
+  en 8 bits et 600 cas en 16 bits (pas de regression).
