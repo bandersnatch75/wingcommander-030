@@ -2,9 +2,9 @@
 ; PC) montre par le Falcon, dans les lignes ecrites depuis la conversion precedente (aff_lignes,
 ; marquees par pilotes.i), seulement ce qui a change (copie d'ombre aff_ombre).
 ; - ECRAN8 (defaut de VOL) : ecran 8 bits en plans entrelaces ; blocs de 32 pixels changes
-;   convertis par c2p8.i (kit : tools-py/c2p_gen.py) au meme decalage ; palette du DAC donnee au
-;   TOS (VsetRGB : appliquee a la VBL, aussi quand le TOS recopie sa palette) a chaque changement,
-;   sans reconversion. Le Videl lit deux fois moins qu'en true color.
+;   convertis par c2p8.i (kit : tools-py/c2p_gen.py) au meme decalage ; palette du DAC ecrite
+;   dans les registres du Videl a chaque changement (et redite apres chaque VBL par le programme :
+;   aff_palette_ecrire), sans reconversion. Le Videl lit deux fois moins qu'en true color.
 ; - sinon (ECRAN16) : true color, mots longs (4 pixels) changes convertis en RGB565 ; palette
 ;   changee : tout l'ecran.
 ; A inclure apres depart.i.
@@ -16,7 +16,7 @@
 ; groupes de 16 pixels ont le meme decalage)
 aff_convertir:
 	movem.l	d2-d7/a2-a6,-(sp)
-	move.l	a0,-(sp)		; (ecran : VsetRGB detruit d1-d2/a0-a2 sur un vrai Falcon)
+	move.l	a0,-(sp)		; (ecran)
 	tst.w	aff_dac_change
 	beq	.p
 	clr.w	aff_dac_change
@@ -66,35 +66,37 @@ aff_convertir:
 .fin:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
-; aff_dac (256 x 3 octets de 6 bits) -> palette du TOS (VsetRGB : $00RRGGBB, 8 bits :
-; v << 2 | v >> 4). Modifie d0-d4/a0-a2.
+; aff_dac (256 x 3 octets de 6 bits) -> aff_pal_v (format du Videl : RRRRRRxx GGGGGGxx 00000000
+; BBBBBBxx), puis ecrite dans les registres (comme Beast : jamais VsetRGB, le retour au bureau
+; plantait sur le vrai Falcon avec). Modifie d0-d3/a0-a1.
 aff_palette_tos:
 	lea	aff_dac,a0
-	lea	aff_rgb,a1
+	lea	aff_pal_v,a1
 	move.w	#256-1,d2
 .l:	moveq	#0,d0
-	moveq	#3-1,d3
-.k:	lsl.l	#8,d0
+	move.b	(a0)+,d0		; rouge
+	lsl.w	#8,d0
+	move.b	(a0)+,d0		; vert
+	swap	d0
 	moveq	#0,d1
-	move.b	(a0)+,d1
-	lsl.w	#2,d1
-	move.w	d1,d4
-	lsr.w	#6,d4
-	or.w	d4,d1
-	or.b	d1,d0
-	dbra	d3,.k
+	move.b	(a0)+,d1		; bleu
+	or.w	d1,d0
+	lsl.l	#2,d0
 	move.l	d0,(a1)+
 	dbra	d2,.l
-	pea	aff_rgb			; VsetRGB(0, 256, aff_rgb)
-	move.w	#256,-(sp)
-	clr.w	-(sp)
-	move.w	#93,-(sp)
-	trap	#14
-	lea	10(sp),sp
+; aff_pal_v -> registres de couleur (adr_palette). Garde les registres.
+aff_palette_ecrire:
+	movem.l	d0/a0-a1,-(sp)
+	lea	aff_pal_v,a0
+	move.l	adr_palette,a1
+	move.w	#256-1,d0
+.e:	move.l	(a0)+,(a1)+
+	dbra	d0,.e
+	movem.l	(sp)+,d0/a0-a1
 	rts
 
 	section	bss
-aff_rgb:	ds.l	256
+aff_pal_v:	ds.l	256		; palette du jeu au format du Videl
 aff_ombre:	ds.b	64000		; index deja convertis
 c8_y:		ds.w	1
 c8_x:		ds.w	1

@@ -42,6 +42,7 @@ BENCH_TOURS	equ	300
 
 	include	"falcon.i"
 	include	"ikbd.i"
+	include	"diag.i"
 
 TOURS_MAX	equ	4		; tours rattrapes au plus par image
 CX		equ	160		; centre de la vue a l'ecran
@@ -55,33 +56,17 @@ main:
 	bsr	activer_souris
 	move.l	a6,ecran_avant		; deux ecrans true color
 	ifd	ECRAN8
-	tst.w	machine_tt		; palette du TOS gardee (VgetRGB), rendue a la sortie : le
-	bne.s	.pt			; jeu y met la sienne (afficher.i)
-	pea	pal_tos
-	move.w	#256,-(sp)
-	clr.w	-(sp)
-	move.w	#94,-(sp)
-	trap	#14
-	lea	10(sp),sp
-.pt:
+	move.l	adr_palette,a0		; palette du systeme gardee, rendue a la sortie (comme Beast,
+	lea	pal_sauve,a1		; qui revient au bureau sur le vrai Falcon : registres ecrits
+	move.w	#256-1,d0		; directement, jamais VsetRGB / VgetRGB)
+.ps:	move.l	(a0)+,(a1)+
+	dbra	d0,.ps
 	endc
 	ifd	ECRAN16
-	move.l	adr_palette,a0		; bord de l'ecran au noir (bord_noir)
-	move.l	(a0),bord_ancien
+	move.l	adr_palette,a0		; bord de l'ecran au noir (bord_noir) ; registres du bureau
+	move.l	(a0),bord_ancien	; gardes, rendus a la sortie
 	tst.w	machine_tt
 	bne.s	.bt
-	pea	bord_rgb		; Falcon : couleur 0 de la palette du TOS lue (VgetRGB),
-	move.w	#1,-(sp)		; puis mise au noir (VsetRGB) : le TOS 4.04 recopie sa
-	clr.w	-(sp)			; palette dans le Videl (apres Setscreen : show_screen a
-	move.w	#94,-(sp)		; chaque image), sa couleur 0 blanche redonnait un bord blanc
-	trap	#14			; (vrai Falcon, 2026-10-24 ; BORDT : le bord suit $ff9800)
-	lea	10(sp),sp
-	pea	bord_noir_rgb
-	move.w	#1,-(sp)
-	clr.w	-(sp)
-	move.w	#93,-(sp)
-	trap	#14
-	lea	10(sp),sp
 	move.w	$ffff8240.w,bord_st
 .bt:	bsr	bord_noir
 	endc
@@ -199,6 +184,9 @@ main:
 	ifd	ECRAN16
 	bsr	bord_noir
 	endc
+	ifd	ECRAN8
+	bsr	aff_palette_ecrire	; (palette du jeu redite apres chaque VBL : le TOS 4.04 peut
+	endc				;  y remettre la sienne)
 	ifd	DIAG
 	addq.l	#1,diag_img		; etat apres les images 1, 2, 50 et 200
 	move.l	diag_img,d0
@@ -246,28 +234,17 @@ main:
 	move.l	#msg_memoire,exit_msg
 .sortie:
 	ifd	ECRAN8
-	tst.w	machine_tt
-	bne.s	.pr
-	pea	pal_tos			; (palette du bureau rendue)
-	move.w	#256,-(sp)
-	clr.w	-(sp)
-	move.w	#93,-(sp)
-	trap	#14
-	lea	10(sp),sp
-	bsr	vsync			; (appliquee a la VBL, avant le retour au mode du bureau)
-.pr:
+	lea	pal_sauve,a0		; (palette du systeme rendue)
+	move.l	adr_palette,a1
+	move.w	#256-1,d0
+.pr:	move.l	(a0)+,(a1)+
+	dbra	d0,.pr
 	endc
 	ifd	ECRAN16
 	move.l	adr_palette,a0		; (couleur 0 du bureau rendue)
 	move.l	bord_ancien,(a0)
 	tst.w	machine_tt
 	bne.s	.st
-	pea	bord_rgb		; (et dans la palette du TOS : VsetRGB)
-	move.w	#1,-(sp)
-	clr.w	-(sp)
-	move.w	#93,-(sp)
-	trap	#14
-	lea	10(sp),sp
 	move.w	bord_st,$ffff8240.w
 .st:
 	endc
@@ -370,6 +347,9 @@ mesurer:
 	bsr	vsync
 	ifd	ECRAN16
 	bsr	bord_noir
+	endc
+	ifd	ECRAN8
+	bsr	aff_palette_ecrire
 	endc
 	clr.l	b_tour
 	clr.l	b_conv
@@ -539,12 +519,12 @@ diag_etat:
 	NOTE	"  somme RGB565",diag_v
 	NOTE	"  RGB565 0-1",aff_pal565
 	else
-	lea	aff_rgb,a0
+	lea	aff_pal_v,a0
 	move.l	#1024,d1
 	bsr	diag_somme
 	move.l	d0,diag_v
-	NOTE	"  somme palette (VsetRGB)",diag_v
-	NOTE	"  palette 0",aff_rgb
+	NOTE	"  somme palette (Videl)",diag_v
+	NOTE	"  palette 0",aff_pal_v
 	endc
 	move.l	aff_ecran,a0
 	move.l	#64000,d1
@@ -569,9 +549,9 @@ diag_etat:
 	ifd	ECRAN16
 ; Bord de l'ecran au noir : en true color, le Videl le prend dans son registre de couleur 0
 ; ($ff9800 : BORDT.PRG sur vrai Falcon, 2026-10-24 ; Hatari --borders on). Ecrit apres chaque
-; VBL, avec le registre 0 de la palette du ST ($ff8240 : sans effet dans BORDT, mais c'est avec
-; les deux que le bord de VOLA est devenu noir sur le vrai Falcon) ; la palette du TOS, mise au
-; noir au debut (VsetRGB), est celle qu'il recopie. Garde les registres.
+; VBL (le TOS 4.04 le remet au blanc du bureau), avec le registre 0 de la palette du ST ($ff8240 :
+; sans effet dans BORDT, mais c'est avec les deux que le bord de VOLA est devenu noir sur le vrai
+; Falcon). Garde les registres.
 bord_noir:
 	move.l	a0,-(sp)
 	move.l	adr_palette,a0
@@ -582,9 +562,6 @@ bord_noir:
 .f:	move.l	(sp)+,a0
 	rts
 
-	section	data
-bord_noir_rgb:	dc.l	0		; (VsetRGB : $00RRGGBB)
-	section	text
 	endc
 
 ; Crochets hors modele : sons (poignee 0), affichages (sans effet, rendent 0).
@@ -829,11 +806,10 @@ lancement:	ds.w	1		; pas de lancement restants
 msg:		ds.b	1024
 	even
 	ifd	ECRAN8
-pal_tos:	ds.l	256		; palette du TOS (VgetRGB) du bureau
+pal_sauve:	ds.l	256		; palette du systeme (registres du Videl) du bureau
 	endc
 	ifd	ECRAN16
 bord_ancien:	ds.l	1		; registre de couleur 0 du bureau
-bord_rgb:	ds.l	1		; couleur 0 de la palette du TOS (VgetRGB) du bureau
 bord_st:	ds.w	1		; registre 0 de la palette du ST ($ff8240) du bureau
 	endc
 travail:	ds.b	$10000		; segment des donnees de l'original (ordre 68000), a5
