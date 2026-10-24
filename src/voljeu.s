@@ -162,7 +162,7 @@ main:
 .t0:	subq.w	#1,d1
 .tour:	bsr	un_tour
 	tst.l	d0
-	bne.s	.fin
+	bne	.fin
 	dbra	d1,.tour
 .rendu:
 	ifd	AFFICHAGE
@@ -171,6 +171,7 @@ main:
 	move.l	ecran_avant,a0		; adresse redonnee au Videl a chaque image : le TOS 4.04 d'un
 	bsr	show_screen		; vrai Falcon ne garde pas celle de VsetScreen (ecran blanc,
 	bsr	vsync			; 2026-10-24 ; Hatari la garde)
+	bsr	bord_noir
 	ifd	DIAG
 	addq.l	#1,diag_img		; etat apres les images 1, 2, 50 et 200
 	move.l	diag_img,d0
@@ -320,6 +321,8 @@ autotest:
 mesurer:
 	move.l	ecran_avant,a0		; (adresse donnee au Videl : voir .rendu de main)
 	bsr	show_screen
+	bsr	vsync
+	bsr	bord_noir
 	clr.l	b_tour
 	clr.l	b_conv
 	move.w	#BENCH_TOURS-1,b_n
@@ -503,6 +506,19 @@ diag_etat:
 	move.l	(100*320+160)*2(a0),diag_v
 	NOTE	"  ecran (160,100)",diag_v
 	NOTE	"  aff_dac_change",aff_dac_change
+	rts
+	endc
+
+	ifd	AFFICHAGE
+; Bord de l'ecran au noir : en true color, le Videl le prend dans son registre de couleur 0
+; (Hatari --borders on : $ff9800 rouge -> bord rouge ; $ff8240 sans effet). Le TOS 4.04 d'un vrai
+; Falcon le remet au blanc du bureau apres notre ecriture du debut (palette en attente du
+; changement de mode, appliquee a une VBL) : redit apres chaque VBL. Garde les registres.
+bord_noir:
+	move.l	a0,-(sp)
+	move.l	adr_palette,a0
+	clr.l	(a0)
+	move.l	(sp)+,a0
 	rts
 	endc
 
