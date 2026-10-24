@@ -42,7 +42,6 @@ BENCH_TOURS	equ	300
 
 	include	"falcon.i"
 	include	"ikbd.i"
-	include	"diag.i"
 
 TOURS_MAX	equ	4		; tours rattrapes au plus par image
 CX		equ	160		; centre de la vue a l'ecran
@@ -277,6 +276,7 @@ main:
 	NOTE	"  tours",tours
 	bsr	pieges_rendre
 	endc
+	NOTE	"sortie : palette rendue",d0
 	bsr	retirer_ikbd
 	rts
 

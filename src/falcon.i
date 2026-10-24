@@ -20,6 +20,8 @@
 	ifnd	VSETMODE_MODE
 VSETMODE_MODE	equ	$24		; BPS16 (4) | PAL (32), 40 colonnes, ecran RGB
 	endc
+	include	"diag.i"		; (macro NOTE : etapes dans VOLDIAG.TXT avec -DDIAG, sinon rien)
+
 SCR_W		equ	320
 SCR_H		equ	200
 	ifnd	SCR_SIZE		; (taille de l'ecran alloue ici : true color par defaut)
@@ -129,11 +131,41 @@ start:
 
 .main:	move.l	screen,a6
 	bsr	main
+	NOTE	"retour de main (exit_msg)",exit_msg
 
 	tst.w	machine_tt
-	beq.s	.vrest
+	beq.s	.vf
 	bsr	tt_fin
-.vrest:	; restaurer la video : VsetScreen(log, phys, 3, mode) ; TT : Setscreen(log, phys, rez)
+	bra.s	.vrest
+.vf:	; Falcon (repris de tempest-falcon, vrai Falcon 2026-10-24) : VsetScreen(.., 3, mode) du TOS
+	; 4.04 garde des bits du mode courant et efface un ecran de la taille de celui du bureau a
+	; l'adresse donnee (bureau en overscan : erreur de bus en haut de la ST-RAM). Donc
+	; VsetMode(mode du bureau), VsetScreen sur notre ecran (alloue a la taille du bureau au moins :
+	; alloc_screen), puis l'adresse du bureau seule.
+	move.w	old_mode,-(sp)		; VsetMode(mode du bureau)
+	move.w	#88,-(sp)
+	trap	#14
+	addq.l	#4,sp
+	move.w	old_mode,-(sp)		; VsetScreen(ecran, ecran, 3, mode du bureau)
+	move.w	#3,-(sp)
+	move.l	screen,d0
+	sub.l	vga_marge,d0
+	move.l	d0,-(sp)
+	move.l	d0,-(sp)
+	move.w	#5,-(sp)
+	trap	#14
+	lea	14(sp),sp
+	NOTE	"VsetScreen (mode du bureau, notre ecran)",d0
+	move.w	#-1,-(sp)		; puis VsetScreen(bureau, bureau, -1, -1) : adresses seules
+	move.w	#-1,-(sp)
+	move.l	old_phys,-(sp)
+	move.l	old_log,-(sp)
+	move.w	#5,-(sp)
+	trap	#14
+	lea	14(sp),sp
+	NOTE	"VsetScreen (adresse du bureau)",d0
+	bra.s	.vr2
+.vrest:	; TT : Setscreen(log, phys, rez)
 	move.w	old_mode,-(sp)
 	move.w	old_rez,-(sp)
 	move.l	old_phys,-(sp)
@@ -141,6 +173,7 @@ start:
 	move.w	#5,-(sp)
 	trap	#14
 	lea	14(sp),sp
+.vr2:
 	tst.w	machine_tt
 	beq.s	.pr
 	bsr	tt_palette_rendre
@@ -150,6 +183,7 @@ start:
 	trap	#1
 	addq.l	#6,sp
 
+	NOTE	"mode utilisateur",d0
 	dc.w	$a009			; Line-A : montrer la souris
 
 	move.l	exit_msg,d0		; message de fin (capture par Hatari --conout 2)
@@ -158,6 +192,7 @@ start:
 	move.w	#9,-(sp)		; Cconws
 	trap	#1
 	addq.l	#6,sp
+	NOTE	"message ecrit",d0
 	tst.w	sortie_attente		; (outils de test : le temps de lire, avant que le bureau
 	beq.s	sys_exit		;  ne redessine l'ecran)
 	bsr	wait_key
@@ -167,9 +202,21 @@ sys_exit:
 
 ; Allouer un ecran en ST-RAM, aligne sur 256 octets, avec vga_marge octets noirs avant et apres.
 ; Sortie : d0 = adresse (0 si echec, drapeau Z positionne)
+; Falcon : au moins la taille de l'ecran du bureau (VgetSize de son mode) : au retour au bureau, le
+; TOS 4.04 efface un ecran de cette taille a l'adresse du notre (voir .vf ; bureau en overscan sur
+; un vrai Falcon : plus grand qu'un ecran 8 bits 320x200, erreur au retour, 2026-10-24).
 alloc_screen:
 	move.l	#SCR_SIZE,d0
-	move.l	vga_marge,d1
+	tst.w	machine_tt
+	bne.s	.a
+	move.w	old_mode,-(sp)		; VgetSize(mode du bureau)
+	move.w	#91,-(sp)
+	trap	#14
+	addq.l	#4,sp
+	cmp.l	#SCR_SIZE,d0
+	bhs.s	.a
+	move.l	#SCR_SIZE,d0
+.a:	move.l	vga_marge,d1
 
 ; Allouer d0 octets en ST-RAM, avec d1 octets de marge noire avant et apres (aligne sur 256).
 ; alloc_marge_tt : pareil, en memoire rapide si possible sur TT (ecran jamais affiche par la
