@@ -110,45 +110,8 @@ tx_car:
 	movem.l	(sp)+,a1-a2
 	moveq	#0,d4
 	move.b	4(a2,d7.w),d4		; largeur
-	moveq	#0,d0
-	move.b	$204(a2,d7.w),d0
-	lsl.w	#8,d0
-	move.b	$104(a2,d7.w),d0
-	lea	(a2,d0.l),a3		; dessin du caractere
-	lea	tx_table,a4		; table de recoloriage du moment (refaite si la police ou les
-	move.w	$a(a1),d0		; couleurs du contexte changent)
-	cmp.l	tx_cle_p,a2
-	bne.s	.tn
-	cmp.w	tx_cle_c,d0
-	beq.s	.tk
-.tn:	move.l	a2,tx_cle_p
-	move.w	d0,tx_cle_c
-	lea	aff_recol,a0
-	moveq	#64-1,d0
-.t:	move.l	(a0)+,(a4)+
-	dbra	d0,.t
-	lea	tx_table,a4
-	moveq	#0,d0
-	move.b	2(a2),d0
-	move.b	$a(a1),(a4,d0.w)
-	moveq	#0,d1
-	move.b	3(a2),d1
-	move.b	$b(a1),(a4,d1.w)
-.tk:	moveq	#0,d0
-	move.b	2(a2),d0
-	moveq	#0,d1
-	move.b	3(a2),d1
-	move.b	$a(a1),d2
-	cmp.b	d0,d2
-	bne.s	.rec
-	move.b	$b(a1),d2
-	cmp.b	d1,d2
-	bne.s	.rec
-	moveq	#1,d3			; copie directe
-	bra.s	.lig
-.rec:	moveq	#0,d3
-.lig:	subq.w	#1,d6
-	bmi.s	.x
+	subq.w	#1,d6			; (hauteur - 1)
+	bmi	.x
 	movem.l	d2-d3,-(sp)		; zone du caractere marquee : lignes y a y + h - 1, colonnes
 	move.w	d5,d0			; x a x + largeur - 1 (afficher.i, recopie de la vue)
 	move.w	d5,d1
@@ -159,33 +122,43 @@ tx_car:
 	subq.w	#1,d3
 	bsr	marquer_zone
 	movem.l	(sp)+,d2-d3
-	move.l	a6,-(sp)
-	move.l	s_table,a6
-	move.w	2(a1),d7		; x
-.row:	moveq	#0,d0			; (comme pixel_adr : decalage 16 bits)
-	move.w	(a6,d5.w*2),d0
-	add.w	d7,d0
+	move.w	$a(a1),d0		; glyphe compile deja la ? (jeu police / couleurs, puis
+	lea	txg_jeux,a4		;  caractere ; sans sauvegarde de registres)
+	moveq	#TXG_JEUX-1,d1
+.gj:	cmp.l	(a4),a2
+	bne.s	.gn
+	cmp.w	4(a4),d0
+	beq.s	.gt
+.gn:	addq.l	#8,a4
+	dbra	d1,.gj
+	bra.s	.gl
+.gt:	move.l	a4,d1
+	sub.l	#txg_jeux,d1
+	lsl.l	#7,d1
+	lea	txg_ptrs,a3
+	add.l	d1,a3
+	move.l	(a3,d7.w*4),d1
+	beq.s	.gl
+	move.l	d1,a3
+	bra.s	.gd
+.gl:	bsr	tx_glyphe		; -> a3 : glyphe compile (points opaques, ligne par ligne)
+.gd:
+	moveq	#0,d0
+	move.l	s_table,a0
+	move.w	(a0,d5.w*2),d0
+	add.w	2(a1),d0		; (comme pixel_adr : decalage 16 bits)
 	move.l	s_base,a0
-	add.l	d0,a0
-	move.w	d4,d0
-	subq.w	#1,d0
-	bmi.s	.nx
-	tst.w	d3
-	beq.s	.pr
-.pc:	move.b	(a3)+,(a0)+
-	dbra	d0,.pc
-	bra.s	.nx
-.pr:	moveq	#0,d1
-.pr2:	move.b	(a3)+,d1
-	move.b	(a4,d1.w),d2
-	cmp.b	#$ff,d2
-	beq.s	.tr
-	move.b	d2,(a0)
-.tr:	addq.l	#1,a0
-	dbra	d0,.pr2
-.nx:	addq.w	#1,d5
+	add.l	d0,a0			; premiere ligne ; les suivantes a PAS octets (tables lineaires)
+.row:	move.w	(a3)+,d1		; nombre de points opaques de la ligne
+	bra.s	.p2
+.p:	move.w	(a3)+,d0		; colonne << 8 | couleur
+	move.w	d0,d2
+	lsr.w	#8,d2
+	move.b	d0,(a0,d2.w)
+.p2:	dbra	d1,.p
+	lea	PAS(a0),a0
+	addq.w	#1,d5
 	dbra	d6,.row
-	move.l	(sp)+,a6
 .x:	move.w	2(a1),d0		; x += largeur, borne a x1
 	add.w	d4,d0
 	bsr	tx_desc
@@ -194,6 +167,144 @@ tx_car:
 	move.w	8(a0),d0
 .b:	move.w	d0,2(a1)
 .f:	movem.l	(sp)+,d2-d7/a2-a4
+	rts
+
+; Glyphes compiles (memoire : le vrai 030 paie chaque acces) : pour une police, deux couleurs de
+; contexte et un caractere, les seuls points opaques, ligne par ligne : (nombre, puis colonne << 8 |
+; couleur par point), en mots. Couleur : celle de la police si les couleurs du contexte sont celles
+; de la police (copie directe, tous les points), sinon la table de recoloriage de TM.DRV (couleurs
+; 1 et 2 de la police remplacees, $FF transparent), comme 0x4925 : memes points par construction.
+; TXG_JEUX jeux (police, couleurs) gardes, remplaces tour a tour ; reserve TXG_RESERVE octets (tout
+; efface quand elle est pleine).
+TXG_JEUX	equ	4
+TXG_RESERVE	equ	32768
+
+; a1 = contexte, a2 = police, d7.w = caractere, d4.w = largeur, d6.w = hauteur - 1 -> a3 = glyphe
+; compile. Garde les autres registres.
+tx_glyphe:
+	movem.l	d0-d7/a0-a2/a4,-(sp)
+.deb:	move.w	$a(a1),d0		; couleurs du contexte
+	lea	txg_jeux,a4
+	moveq	#TXG_JEUX-1,d1
+.j:	cmp.l	(a4),a2
+	bne.s	.jn
+	cmp.w	4(a4),d0
+	beq.s	.jt
+.jn:	addq.l	#8,a4
+	dbra	d1,.j
+	bsr	txg_nouveau		; -> a4 : jeu (police, couleurs) neuf
+.jt:	move.l	a4,d1			; jeu k : pointeurs txg_ptrs + 1024 k, table txg_tables + 256 k
+	sub.l	#txg_jeux,d1
+	move.l	d1,d2
+	lsl.l	#7,d1
+	lsl.l	#5,d2
+	lea	txg_ptrs,a3
+	add.l	d1,a3
+	move.l	(a3,d7.w*4),d3
+	bne	.ok
+	move.l	txg_libre,a0		; compiler : place pour (1 + largeur) x hauteur mots au plus
+	move.w	d4,d1
+	addq.w	#1,d1
+	move.w	d6,d0
+	addq.w	#1,d0
+	mulu	d0,d1
+	add.l	d1,d1
+	add.l	a0,d1
+	cmp.l	#txg_reserve+TXG_RESERVE,d1
+	bls.s	.place
+	bsr	txg_vider		; (reserve pleine : tout recommence)
+	bra	.deb
+.place:	move.l	a0,(a3,d7.w*4)
+	move.l	a0,d3
+	lea	txg_tables,a3
+	add.l	d2,a3			; table de recoloriage du jeu
+	moveq	#0,d0			; dessin du caractere dans la police
+	move.b	$204(a2,d7.w),d0
+	lsl.w	#8,d0
+	move.b	$104(a2,d7.w),d0
+	lea	(a2,d0.l),a1
+	move.w	6(a4),d5		; 1 : copie directe
+.l:	move.l	a0,a2			; (nombre de points de la ligne, rempli a la fin)
+	addq.l	#2,a0
+	moveq	#0,d2			; compte
+	moveq	#0,d7			; colonne
+	bra.s	.c2
+.c:	moveq	#0,d0
+	move.b	(a1)+,d0
+	tst.w	d5
+	bne.s	.cp
+	move.b	(a3,d0.w),d0
+	cmp.b	#$ff,d0
+	beq.s	.cn
+.cp:	move.w	d7,d1
+	lsl.w	#8,d1
+	move.b	d0,d1
+	move.w	d1,(a0)+
+	addq.w	#1,d2
+.cn:	addq.w	#1,d7
+.c2:	cmp.w	d4,d7
+	blo.s	.c
+	move.w	d2,(a2)
+	dbra	d6,.l
+	move.l	a0,txg_libre
+.ok:	move.l	d3,txg_res
+	movem.l	(sp)+,d0-d7/a0-a2/a4
+	move.l	txg_res,a3
+	rts
+
+; nouveau jeu (police a2, couleurs du contexte a1) a la place suivante -> a4. Detruit d0-d1/a0.
+txg_nouveau:
+	moveq	#0,d0
+	move.w	txg_tour,d0
+	addq.w	#1,txg_tour
+	and.w	#TXG_JEUX-1,txg_tour
+	move.l	d0,d1
+	lsl.l	#3,d0
+	lea	txg_jeux,a4
+	add.l	d0,a4
+	move.l	a2,(a4)
+	move.w	$a(a1),4(a4)
+	lsl.l	#7,d0			; (8 k << 7 = 1024 k) : pointeurs du jeu effaces
+	lea	txg_ptrs,a0
+	add.l	d0,a0
+	move.w	#256-1,d0
+.z:	clr.l	(a0)+
+	dbra	d0,.z
+	lsl.l	#8,d1			; table de recoloriage : celle de TM.DRV, couleurs 1 et 2 de la
+	lea	txg_tables,a0		; police remplacees par celles du contexte
+	add.l	d1,a0
+	move.l	a0,-(sp)
+	lea	aff_recol,a3
+	moveq	#64-1,d0
+.t:	move.l	(a3)+,(a0)+
+	dbra	d0,.t
+	move.l	(sp)+,a0
+	moveq	#0,d0
+	move.b	2(a2),d0
+	move.b	$a(a1),(a0,d0.w)
+	moveq	#0,d0
+	move.b	3(a2),d0
+	move.b	$b(a1),(a0,d0.w)
+	clr.w	6(a4)			; copie directe si les couleurs sont celles de la police
+	move.b	$a(a1),d0
+	cmp.b	2(a2),d0
+	bne.s	.f
+	move.b	$b(a1),d0
+	cmp.b	3(a2),d0
+	bne.s	.f
+	move.w	#1,6(a4)
+.f:	rts
+
+; tous les jeux et la reserve effaces (init_affichage, reserve pleine). Garde les registres.
+txg_vider:
+	movem.l	d0/a0,-(sp)
+	lea	txg_jeux,a0
+	moveq	#TXG_JEUX*2-1,d0
+.z:	clr.l	(a0)+
+	dbra	d0,.z
+	move.l	#txg_reserve,txg_libre
+	clr.w	txg_tour
+	movem.l	(sp)+,d0/a0
 	rts
 
 ; caractere d0.b ajoute au tampon du contexte (0xd8bc). Garde les registres sauf d0.
@@ -584,6 +695,14 @@ txt_nombre:	ds.b	16
 tx_table:	ds.b	256
 tx_cle_p:	ds.l	1		; police et couleurs de tx_table
 tx_cle_c:	ds.w	1
+txg_jeux:	ds.l	TXG_JEUX*2	; (police.l, couleurs.w, copie.w) par jeu
+txg_ptrs:	ds.l	TXG_JEUX*256	; glyphe compile de chaque caractere (0 : pas encore)
+txg_tables:	ds.b	TXG_JEUX*256	; table de recoloriage de chaque jeu
+txg_libre:	ds.l	1
+txg_res:	ds.l	1
+txg_tour:	ds.w	1
+txg_reserve:	ds.b	TXG_RESERVE
+	even
 tx_pol_cle:	ds.l	1		; police (pointeur lointain) et son adresse (tx_ctx)
 tx_pol_adr:	ds.l	1
 aff_recol:	ds.b	256		; recoloriage des caracteres (TM.DRV cs:0x4819)

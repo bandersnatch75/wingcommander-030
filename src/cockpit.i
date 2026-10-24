@@ -969,23 +969,27 @@ aff_221a9:
 ; d0 = offset de la fonction de l'original -> d0 (0)
 aff_crochet:
 	tst.b	aff_sauter
-	bne.s	.saut
-.t:	lea	aff_table,a0
-.c:	move.l	(a0)+,d1
-	beq.s	.z
-	move.l	(a0)+,a1
-	cmp.l	d1,d0
-	bne.s	.c
+	bne	.saut
+.t:	move.l	d0,d1			; entree de la table de hachage (aff_hache_init) : une lecture
+	lsr.l	#5,d1			; au lieu de parcourir aff_table (memoire : le vrai 030 paie
+	eor.l	d0,d1			; chaque acces)
+	and.w	#63,d1
+	lsl.w	#4,d1
+	lea	aff_hache,a0
+	add.w	d1,a0
+	cmp.l	(a0),d0
+	bne.s	.z			; (affichage sans effet)
+	move.l	4(a0),a1
 	movem.l	d4-d7/a2-a4,-(sp)
 	ifd	BENCH
-	move.l	a0,-(sp)		; (mesure : Timer C cumule par affichage, aff_prof)
+	move.w	8(a0),-(sp)		; (mesure : Timer C cumule par affichage, aff_prof)
 	move.l	$4ba.w,-(sp)
 	jsr	(a1)
 	move.l	$4ba.w,d0
 	sub.l	(sp)+,d0
-	move.l	(sp)+,a0
-	sub.l	#aff_table+8,a0
-	add.l	d0,aff_prof(a0)
+	move.w	(sp)+,d1
+	lea	aff_prof,a0
+	add.l	d0,(a0,d1.w)
 	else
 	jsr	(a1)
 	endc
@@ -1025,6 +1029,36 @@ aff_crochet:
 aff_rien:
 	rts
 
+; table de hachage des affichages (64 entrees de 16 octets : offset, routine, rang * 8 dans
+; aff_table ; vide : 0), cle (offset ^ offset >> 5) & 63, sans collision pour aff_table (verifie ici :
+; collision -> NONMOD 200).
+aff_hache_init:
+	lea	aff_hache,a0
+	move.w	#64*4-1,d0
+.z:	clr.l	(a0)+
+	dbra	d0,.z
+	lea	aff_table,a1
+	moveq	#0,d2			; rang * 8
+.e:	move.l	(a1),d0
+	beq.s	.f
+	move.l	d0,d1
+	lsr.l	#5,d1
+	eor.l	d0,d1
+	and.w	#63,d1
+	lsl.w	#4,d1
+	lea	aff_hache,a0
+	add.w	d1,a0
+	tst.l	(a0)
+	bne.s	.nm
+	move.l	d0,(a0)
+	move.l	4(a1),4(a0)
+	move.w	d2,8(a0)
+	addq.l	#8,a1
+	addq.w	#8,d2
+	bra.s	.e
+.f:	rts
+.nm:	NONMOD	200
+
 	section	data
 aff_sautes:				; (tours sans image : rien)
 	dc.l	$8818,$8939,$6BAE,$23DCC,$53BB,$23DE7,$7A76,$8897,0
@@ -1062,6 +1096,7 @@ am_loc:		ds.w	4
 aff_nb:		ds.b	16
 aff_sauter:	ds.b	1		; 1 : tour sans image (voljeu.s)
 	even
+aff_hache:	ds.l	64*4		; (aff_hache_init)
 	ifd	BENCH
 aff_prof:	ds.l	2*32		; (mesure : ticks du Timer C par entree d'aff_table, 1 sur 2)
 	endc

@@ -494,3 +494,17 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
   CT60 18,0 et 3,6. Sur 030 : 25 tours/s tenus avec une image sur 3 (~8 images/s) ; CT60 : chaque tour
   dessine. Rapport vrai 030 / Hatari ~x2 (instruments, textes, recopie, objets, logique), x2,6 pour la
   conversion, **x5,7 pour les etoiles (0x8818)** : cible suivante.
+
+## Optimisation du vol, lot 4 : les acces memoire (2026-10-24)
+- Le vrai 030 paie ~15 cycles par mot de 16 bits transfere (bus de la ST-RAM, vol du Videl) et
+  presque rien par instruction : `tools-py/wc/memprof68.py` (Unicorn, meme binaire qu'aff68) compte
+  les mots par routine et par tour ; total 60 000 mots par tour dessine ~ 56 ms a 15 cycles, pour
+  62 ms mesures sur la machine : bon predicteur.
+- Remplissages par mots longs (`remplir_octets` : rectangles, effacements, lignes), copie des
+  segments d'images par mots longs (sur place), table de hachage des affichages (`aff_hache`, une
+  lecture au lieu du parcours d'`aff_table`), table directe des poignees (`poig_table`), glyphes
+  compiles (`tx_glyphe` : seuls les points opaques, (colonne << 8 | couleur) en mots, ligne par
+  ligne ; 4 jeux police / couleurs ; recherche sans sauvegarde de registres dans `tx_car`).
+- 60 000 -> 53 700 mots par tour (caracteres 9 100 -> 5 200). Reste en tete : la recopie de la vue
+  (8 500 : 1 280 groupes de 4 pixels compares par tour, 156 changes, surtout la ligne du score
+  effacee et redessinee a l'identique a chaque tour), les caracteres, `tm_image`, le marquage.

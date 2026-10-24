@@ -60,7 +60,24 @@ loin_adr:
 ; d0.l = poignee ($100 + fichier : offset bloc + 1) -> a0 = debut du bloc (images.bin). Modifie
 ; d0-d1.
 poignee_adr:
-	cmp.l	aff_derp,d0
+	move.l	d0,d1			; table directe (poignees_init) : fichier < 64, bloc < 64
+	swap	d1
+	and.w	#$ff,d1
+	cmp.w	#64,d1
+	bhs.s	.l
+	subq.w	#1,d0
+	cmp.w	#64,d0
+	bhs.s	.l0
+	lsl.w	#6,d1
+	add.w	d0,d1
+	addq.w	#1,d0
+	lea	poig_table,a0
+	move.l	(a0,d1.w*4),d1
+	beq.s	.l
+	move.l	d1,a0
+	rts
+.l0:	addq.w	#1,d0
+.l:	cmp.l	aff_derp,d0		; (hors de la table : recherche dans images.bin)
 	bne.s	.c
 	move.l	aff_dera,a0
 	rts
@@ -87,6 +104,34 @@ poignee_adr:
 	add.l	d0,a0
 	move.l	a0,aff_dera
 	move.l	(sp)+,d2
+	rts
+
+; table directe des poignees (fichier < 64, bloc < 64 -> adresse dans images.bin, 0 : absent)
+; depuis l'en-tete d'images.bin. Garde les registres.
+poignees_init:
+	movem.l	d0-d2/a0-a2,-(sp)
+	lea	poig_table,a0
+	move.w	#64*64-1,d0
+.z:	clr.l	(a0)+
+	dbra	d0,.z
+	move.l	aff_images,a1
+	move.w	(a1)+,d2
+	subq.w	#1,d2
+	lea	poig_table,a2
+.e:	move.w	(a1),d0			; fichier
+	cmp.w	#64,d0
+	bhs.s	.n
+	move.w	2(a1),d1		; bloc
+	cmp.w	#64,d1
+	bhs.s	.n
+	lsl.w	#6,d0
+	add.w	d1,d0
+	move.l	8(a1),d1
+	add.l	aff_images,d1
+	move.l	d1,(a2,d0.w*4)
+.n:	lea	16(a1),a1
+	dbra	d2,.e
+	movem.l	(sp)+,d0-d2/a0-a2
 	rts
 
 ; d0.l = pointeur d'un bloc d'images, d1.w = indice -> a0 = image preparee, Z = 1 si absente
@@ -723,6 +768,53 @@ su_recopier:
 	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
+; a0 = destination, d0.w + 1 octets (rien si d0 < 0) de la couleur d1.b, par mots longs (bus de
+; la ST-RAM : 4 octets par acces au lieu d'un). a0 avance ; d0-d1 detruits.
+remplir_octets:
+	addq.w	#1,d0
+	ble.s	.f
+	move.l	d2,-(sp)
+	and.l	#$ff,d1			; couleur dans les 4 octets
+	move.w	d1,d2
+	lsl.w	#8,d2
+	or.w	d2,d1
+	move.w	d1,d2
+	swap	d1
+	move.w	d2,d1
+	move.l	a0,d2			; (adresse paire d'abord)
+	btst	#0,d2
+	beq.s	.p
+	move.b	d1,(a0)+
+	subq.w	#1,d0
+.p:	move.w	d0,d2
+	lsr.w	#2,d2
+	bra.s	.l2
+.l:	move.l	d1,(a0)+
+.l2:	dbra	d2,.l
+	and.w	#3,d0
+	bra.s	.b2
+.b:	move.b	d1,(a0)+
+.b2:	dbra	d0,.b
+	move.l	(sp)+,d2
+.f:	rts
+
+; d1.w + 1 octets (rien si d1 < 0) de a1 vers a0, par mots longs (le 68030 accepte les adresses
+; impaires) puis le reste. a0, a1 avancent ; d1 detruit.
+copier_octets:
+	addq.w	#1,d1
+	ble.s	.f
+	move.w	d1,-(sp)
+	lsr.w	#2,d1
+	bra.s	.l2
+.l:	move.l	(a1)+,(a0)+
+.l2:	dbra	d1,.l
+	move.w	(sp)+,d1
+	and.w	#3,d1
+	bra.s	.b2
+.b:	move.b	(a1)+,(a0)+
+.b2:	dbra	d1,.b
+.f:	rts
+
 ; (d0, d1) - (d2, d3) limite a s_clip, rempli de p_coul (rien si vide). Modifie d0-d3/a0-a1.
 remplir_rect:
 	lea	s_clip,a1
@@ -757,9 +849,11 @@ remplir_rect:
 	move.w	d4,d2
 	bsr	pixel_adr_brut
 	movem.w	(sp)+,d0/d2
-	move.w	d2,d1
-.p:	move.b	d5,(a0)+
-	dbra	d1,.p
+	move.w	d0,-(sp)
+	move.w	d2,d0
+	move.b	d5,d1
+	bsr	remplir_octets
+	move.w	(sp)+,d0
 	addq.w	#1,d4
 	cmp.w	d3,d4
 	ble.s	.l
@@ -822,8 +916,16 @@ tm_image:
 	move.w	(a3,d2.w*2),d3
 	add.w	d0,d3
 	lea	(a4,d3.l),a0
-.c:	move.b	(a1)+,(a0)+
-	dbra	d1,.c
+	addq.w	#1,d1			; (copie sur place : segments courts, pas d'appel)
+	move.w	d1,d3
+	lsr.w	#2,d3
+	bra.s	.cl2
+.cl:	move.l	(a1)+,(a0)+
+.cl2:	dbra	d3,.cl
+	and.w	#3,d1
+	bra.s	.cb2
+.cb:	move.b	(a1)+,(a0)+
+.cb2:	dbra	d1,.cb
 	bra	.s
 .f:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
@@ -944,9 +1046,10 @@ tm_rectangle:
 	move.w	d3,d2
 	bsr	pixel_adr
 	movem.w	(sp)+,d0-d2
-	move.w	d2,d4
-.p:	move.b	d1,(a0)+
-	dbra	d4,.p
+	movem.w	d0-d1,-(sp)
+	move.w	d2,d0
+	bsr	remplir_octets
+	movem.w	(sp)+,d0-d1
 .n:	addq.w	#1,d3
 	subq.w	#1,d6
 	bpl.s	.l
@@ -962,8 +1065,11 @@ ligne_h:
 	movem.w	(sp)+,d0-d2
 	sub.w	d0,d2
 	bmi.s	.f
-.p:	move.b	d5,(a0)+
-	dbra	d2,.p
+	movem.w	d0-d1,-(sp)
+	move.w	d2,d0
+	move.b	d5,d1
+	bsr	remplir_octets
+	movem.w	(sp)+,d0-d1
 .f:	rts
 
 ; point (d1, d2) dans la decoupe, couleur d5.b
@@ -1267,13 +1373,13 @@ tm_sauver:
 	move.w	sv_w,d3
 	subq.w	#1,d3
 	bmi.s	.n
+	move.w	d3,d1
 	tst.w	p_rest
 	bne.s	.r
-.cs:	move.b	(a0)+,(a1)+
-	dbra	d3,.cs
+	exg	a0,a1			; (ecran -> tampon)
+	bsr	copier_octets
 	bra.s	.n
-.r:	move.b	(a1)+,(a0)+
-	dbra	d3,.r
+.r:	bsr	copier_octets		; (tampon -> ecran)
 .n:	add.w	sv_W,a2
 	addq.w	#1,d4
 	dbra	d7,.l
@@ -1339,6 +1445,7 @@ aff_ecran:	ds.l	1		; tampons en index
 aff_vue:	ds.l	1
 aff_tas:	ds.l	1		; tas lointain (segments $8000-$8FFF)
 aff_images:	ds.l	1		; images.bin
+poig_table:	ds.l	64*64		; (poignees_init)
 aff_derp:	ds.l	1		; derniere poignee resolue
 aff_dera:	ds.l	1
 	section	text

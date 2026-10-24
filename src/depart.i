@@ -666,9 +666,12 @@ init_affichage:
 	clr.w	ech_etat
 	clr.l	tx_cle_p
 	clr.l	tx_pol_cle
+	bsr	txg_vider
 	clr.w	sf_desc
 	bsr	vz_effacer
 	bsr	ec_effacer
+	bsr	aff_hache_init
+	bsr	poignees_init
 	movem.l	(sp)+,d2-d4/a2
 	rts
 
