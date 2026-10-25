@@ -229,16 +229,18 @@ aff_ld:
 
 ; 0x6bae : "Score: %s0 %XTime: %u %X1 UP" (format 0x2c7) en (10, 10) : score [9D98].
 	ifd	SCORE_ECRAN
-; Variante Performance (comme Beast) : la ligne est ecrite sur l'ecran, sur le mur au-dessus de la
-; vue (memes police et coordonnees, bande a elle remplie une fois), et seule la fin changee du
+; Variante Performance (comme Beast) : la ligne est ecrite sur l'ecran, centree sur le mur au-dessus
+; du cadre de la vue (meme police, bande a elle remplie une fois), et seule la fin changee du
 ; score et du temps est refaite a chaque image (positions par la table des largeurs de la police).
 ; Une autre ecriture dans la bande (sc_salir : marquer_zone, pixel_adr, su_recopier) la fait
 ; refaire entiere. Plus de bande ni de texte dans la vue ; le contexte du texte est laisse comme
 ; l'original le laisse (la vue, apres "1 UP", y = 10).
-SC_X0		equ	8
-SC_X1		equ	239
-SC_Y0		equ	9
-SC_Y1		equ	18
+SC_DX		equ	44		; decalage de la ligne (10 - fin de "1 UP" ~222 : centree sur 160)
+SC_TY		equ	5		; y du texte
+SC_X0		equ	50		; bande : centree, dans le mur (le cadre blanc commence en y 16)
+SC_X1		equ	270
+SC_Y0		equ	3
+SC_Y1		equ	14
 aff_6bae:
 	movem.l	d2-d7/a2-a4,-(sp)
 	move.l	$9D98(a5),d0		; score : "%s0"
@@ -268,19 +270,19 @@ aff_6bae:
 	move.w	#SC_Y1,p_y2
 	bsr	sc_rect
 	lea	sc_l1(pc),a0
-	moveq	#10,d0
+	moveq	#10+SC_DX,d0
 	bsr	sc_texte
 	move.w	d0,sc_xs
 	lea	sc_ns,a0
 	bsr	sc_texte
 	lea	sc_l2(pc),a0
-	move.w	#10+$82,d0
+	move.w	#10+$82+SC_DX,d0
 	bsr	sc_texte
 	move.w	d0,sc_xt
 	lea	sc_nt,a0
 	bsr	sc_texte
 	lea	sc_l3(pc),a0
-	move.w	#10+$BE,d0
+	move.w	#10+$BE+SC_DX,d0
 	bsr	sc_texte
 	move.w	d0,sc_xf
 	st	sc_ok
@@ -302,6 +304,7 @@ aff_6bae:
 	sf	sc_proprio
 	move.w	(sp)+,(a3)		; contexte comme apres l'original
 	move.w	sc_xf,d0
+	sub.w	#SC_DX,d0
 	moveq	#0,d1
 	move.w	(a3),d1
 	cmp.w	8(a5,d1.l),d0
@@ -347,12 +350,12 @@ sc_rect:
 	movem.l	(sp)+,d2-d4/a2
 	rts
 
-; chaine a0 ecrite en (d0.w, 10) par le contexte a3 -> d0.w = x de fin. Garde d2-d7/a2-a6.
+; chaine a0 ecrite en (d0.w, SC_TY) par le contexte a3 -> d0.w = x de fin. Garde d2-d7/a2-a6.
 sc_texte:
 	move.l	a4,-(sp)
 	move.l	a0,a4
 	move.w	d0,2(a3)
-	move.w	#10,4(a3)
+	move.w	#SC_TY,4(a3)
 .c:	moveq	#0,d0
 	move.b	(a4)+,d0
 	beq.s	.f
@@ -405,12 +408,12 @@ sc_champ:
 .m:	tst.w	d7
 	beq.s	.f
 	move.w	d6,p_x
-	move.w	#10,p_y
+	move.w	#SC_TY,p_y
 	move.w	d6,d0
 	add.w	d7,d0
 	subq.w	#1,d0
 	move.w	d0,p_x2
-	move.w	#17,p_y2
+	move.w	#SC_TY+7,p_y2
 	bsr	sc_rect
 	move.l	a4,a0
 	move.w	d6,d0

@@ -629,7 +629,7 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
 
 ## Variante Performance : score du TrainSim hors de la vue (2026-10-25, `-DSCORE_ECRAN`)
 - Comme Beast en mode Performance : la ligne "Score / Time / 1 UP" est ecrite sur l'ecran, sur le
-  mur au-dessus de la vue (memes police et coordonnees 10, 10 ; bande a elle, x 8-239, y 9-18,
+  mur au-dessus du cadre de la vue, centree (decalage de 44 pixels ; bande a elle, x 50-270, y 3-14,
   couleur du fond de la vue, remplie une fois). A chaque image, seuls deux petits rectangles sont
   refaits : sous la fin changee du score et sous celle du temps (positions par la table des
   largeurs de la police), puis ces caracteres ecrits. Une autre ecriture dans la bande
