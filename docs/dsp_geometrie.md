@@ -81,3 +81,40 @@ Le 68030 : ~140 us par objet (3,3 ms / 23).
    de Tempest, `docs/dsp_calcul.md`).
 
 Cout estime : 2 a 3 jours. Gain : ~4,5 ms par paire de tours sur 030 (a confirmer sur la machine).
+
+## Integration (2026-10-25) : `-DDSP_GEOM` (VOLG, VOLAG, VOLBG)
+
+- `geom.a56`, commande 7 (un tour) : en-tete (LIM, K, L16, axes de la camera), puis par objet type,
+  v, R, taille ; reponse : etat (visible, repere, echelle), repere `G_CAMERA[i]`, echelle,
+  profondeur, x, y, image d'un eclat. Toute la suite de calculs et de rejets de `F_28d7b`, valeurs de
+  32 bits ramenees a 32 bits signes entre deux operations (`st32`) : memes debordements que le 68030.
+- Port hote du DSP par interruptions : reception rapide dans un anneau (X:$1000), emission par
+  interruption depuis un anneau (X:$1400), arretee quand il est vide : le DSP calcule pendant que le
+  68030 envoie et lit.
+- 68030 (`F_28d7b_dsp`, boucle.i ; `dsp_geom` mis au lancement sauf sur TT) : passe A (envoi, objet
+  par objet) et passe B (toutes les ecritures de l'original, dans l'ordre des objets, des que le
+  resultat d'un objet est la) entrelacees. Passe B possible plus tard que la lecture des entrees :
+  `F_29246` et `p_vue_objet` n'ecrivent que dans l'objet i et l'objet 63 (verifie dans le code).
+- Pieges : a56 code `jclr #n,x:adresse` en adresse courte (6 bits) : la variable d'etat est en
+  X:$1F ; le type envoye doit avoir le haut de d0 a zero (le mot long ecrit fournit les 24 bits).
+
+## Verification
+
+1. Programme DSP contre le modele : `scripts/geom_test.sh 5000` : **0 ecart sur 5 000
+   projections** (tous les etats : rejete, repere seul, visible, echelle).
+2. Cote 68030 et ordre des ecritures : `DEFS=DSP_GEOM aff68.py` (port hote emule, modele du DSP) :
+   **0 ecart**, 4 adversaires, SAUT 1 et 3, 200 tours (~5 000 objets projetes chacun).
+3. De bout en bout, vrai DSP (Hatari) : `scripts/geom_bout.sh` (VOLA sans / avec, somme du DGROUP
+   apres chaque tour, `-DSOMME_ETAT`) : **identique a chacun des 401 tours**, une image par tour, sur 2
+   et sur 3. VERIF_TC 0.
+
+## Mesures (Hatari ; a refaire sur la machine : VOLB / VOLBG, DSPT)
+
+VOLB -> VOLBG : tour sans image 8,15 -> 7,03 ms (-14 %), tour dessine 25,0 -> 23,8. Profil de
+Hatari : la projection et ses calculs (~8 % des cycles) remplaces par le chemin du DSP cote 68030
+(envoi, lecture, ecritures : 5,5 %, attente du port hote comprise). Le vrai 030 paie la memoire
+environ deux fois plus que Hatari : le gain devrait y etre plus grand, si le DSP suit (son calcul
+par objet, ~60 us, n'a pas encore ete optimise : registres au lieu de la memoire).
+
+Limite connue : en sortie, le DSP fait encore tourner geom.a56 ; un programme qui appelle
+`Dsp_ExecProg` sans `Dsp_ExecBoot` bloquerait (comme Tempest, CLAUDE.md).

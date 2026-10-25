@@ -110,6 +110,10 @@ francais.
   le profil de Hatari sous-estime.
   Variante Performance du TrainSim : `-DSCORE_ECRAN` (score sur le mur au-dessus de la vue, seules les fins
   changees refaites) : `VOLP.PRG`, `VOLAP.PRG`, `VOLBP.PRG` ; `DEFS=SCORE_ECRAN` pour aff68 / memprof68.
+  Projection sur le DSP (`-DDSP_GEOM`, `src/geom.a56` charge par `src/chargeur.a56`, docs/dsp_geometrie.md) :
+  `VOLG.PRG`, `VOLAG.PRG`, `VOLBG.PRG` ; `scripts/geom_test.sh [N]` (DSPT.PRG : calculs et projection du DSP
+  contre le modele, temps), `scripts/geom_bout.sh` (sommes du DGROUP par tour, avec / sans DSP, `-DSOMME_ETAT`),
+  `DEFS=DSP_GEOM aff68.py` (port hote emule par le modele). a56 : `jclr #n,x:adr` en adresse courte.
   `scripts/profil_vol.sh [DEBUT [FIN [N]]]` : profileur de Hatari en vol (`-DPROFIL`).
   **Affichage 68030 contre le monde du Falcon en Python** : `tools-py/wc/aff68.py [ADVERSAIRE
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 tours : DGROUP, ecran, vue, tas,

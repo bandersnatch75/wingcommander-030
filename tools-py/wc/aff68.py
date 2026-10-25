@@ -149,6 +149,61 @@ def lieu(syms, pc):
     return f"{syms[k][1]}+{pc - syms[k][0]:#x}" if k >= 0 else hex(pc)
 
 
+class ModeleDSP:
+    """Port hote du DSP pour DEFS=DSP_GEOM : le programme geom.a56 (commande 7, un tour de projection)
+    remplace par son modele (test_geom.projeter) ; le 68030 lit et ecrit HOTE_ISR / HOTE_DATA."""
+
+    def __init__(self):
+        import collections
+        import test_geom
+        self.tg = test_geom
+        self.t = test_geom.tables()
+        self.sortie = collections.deque()
+        self.mots, self.etat = [], "cmd"
+        self.n = 0                                  # objets projetes
+
+    @staticmethod
+    def valeur(h, b):
+        return vol_s32(((h & 0xFF) << 24) | b)
+
+    def recevoir(self, w):
+        if self.etat == "cmd":
+            if w == 7:
+                self.etat, self.mots = "entete", []
+            return
+        self.mots.append(w)
+        if self.etat == "entete" and len(self.mots) == 24:
+            v = [self.valeur(self.mots[2 * k], self.mots[2 * k + 1]) for k in range(12)]
+            self.lim, self.k, self.l16, self.cam = v[0], v[1], v[2], v[3:]
+            self.etat, self.mots = "obj", []
+        elif self.etat == "obj":
+            if len(self.mots) == 1 and w == 0xFFFFFF:
+                self.etat = "cmd"
+            elif len(self.mots) == 10:
+                m = self.mots
+                v = [self.valeur(m[1 + 2 * k], m[2 + 2 * k]) for k in range(4)]
+                rep = self.tg.projeter(self.t, m[0], v[:3], v[3], m[9], self.lim, self.k, self.l16, self.cam)
+                self.sortie.extend(x & 0xFFFFFF for x in rep)
+                self.n += 1
+                self.mots = []
+
+    def ecrire(self, mu, acces, a, n, v, _):
+        if a == 0xFFFFA204 and n == 4:
+            self.recevoir(v & 0xFFFFFF)
+
+    def lire(self, mu, acces, a, n, v, _):
+        if a == 0xFFFFA202:
+            mu.mem_write(0xFFFFA202, bytes([2 | (1 if self.sortie else 0)]))
+        elif a == 0xFFFFA204:
+            w = self.sortie.popleft() if self.sortie else 0
+            mu.mem_write(0xFFFFA204, struct.pack(">L", w))
+
+
+def vol_s32(x):
+    x &= 0xFFFFFFFF
+    return x - (1 << 32) if x & 0x80000000 else x
+
+
 class Aff68:
     def __init__(self, dgroup68):
         code = assembler()
@@ -167,6 +222,14 @@ class Aff68:
         rapide = __import__("os").environ.get("RAPIDE", "1") == "1"   # chemins 64 bits (68030)
         mu.mem_write(self.adr["vol_rapide"], bytes([1 if rapide else 0]))
         mu.mem_write(RETOUR, b"\x4e\x71")
+        if "DSP_GEOM" in __import__("os").environ.get("DEFS", ""):     # projection sur le DSP (modele)
+            from unicorn import UC_HOOK_MEM_READ
+            mu.mem_map(0xFFFFA000, 0x1000)
+            self.dsp = ModeleDSP()
+            mu.hook_add(UC_HOOK_MEM_READ, self.dsp.lire, begin=0xFFFFA202, end=0xFFFFA207)
+            mu.hook_add(UC_HOOK_MEM_WRITE, self.dsp.ecrire, begin=0xFFFFA204, end=0xFFFFA207)
+            dg = {n: a for a, n in symboles()}["dsp_geom"]
+            mu.mem_write(dg, b"\x01")
         self.pas = 0
         garde = __import__("os").environ.get("GARDE")       # GARDE=debut-fin (DGROUP) : ecritures
         if garde:
@@ -288,7 +351,7 @@ def main():
         if r:
             print("fin du vol, AE =", r)
             break
-    print(f"{t + 1} tours : 0 ecart")
+    print(f"{t + 1} tours : 0 ecart" + (f" ({u.dsp.n} objets projetes par le modele du DSP)" if hasattr(u, "dsp") else ""))
     if image:
         from PIL import Image
         im = Image.frombytes("P", (320, 200), u.lire(ECRAN, 64000))

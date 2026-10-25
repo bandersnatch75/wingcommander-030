@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
 JEU   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLB VOLD BORDT VOLB8 VOLBD VOLP VOLAP VOLBP DSPT
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLB VOLD BORDT VOLB8 VOLBD VOLP VOLAP VOLBP DSPT VOLG VOLAG VOLBG
 
 all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -111,6 +111,16 @@ build/tests/VOLBD.PRG: OPTS := -DBENCH=1 -DDIAG=1
 build/tests/VOLBD.PRG: $(VOL_DEPS) src/diag.i src/diag_code.i
 build/tests/VOLB8.PRG: $(VOL_DEPS)
 build/tests/VOLD.PRG: $(VOL_DEPS) src/diag.i src/diag_code.i
+# projection sur le DSP (-DDSP_GEOM, docs/dsp_geometrie.md)
+GEOM_DEPS := $(VOL_DEPS) build/data/geom.dsp build/data/chargeur.boot build/data/geom_tab.bin
+build/tests/VOLG.PRG: OPTS := -DDSP_GEOM=1
+build/tests/VOLG.PRG: $(GEOM_DEPS)
+build/tests/VOLAG.PRG: OPTS := -DAUTOTEST=1 -DDSP_GEOM=1
+build/tests/VOLAG.PRG: $(GEOM_DEPS)
+build/tests/VOLBG.PRG: OPTS := -DBENCH=1 -DDSP_GEOM=1
+build/tests/VOLBG.PRG: $(GEOM_DEPS)
+build/data/geom_tab.bin: tools-py/wc/test_geom.py
+	$(PY) tools-py/wc/test_geom.py tables
 # variante Performance : score du TrainSim hors de la vue (-DSCORE_ECRAN)
 build/tests/VOLP.PRG: OPTS := -DSCORE_ECRAN=1
 build/tests/VOLP.PRG: $(VOL_DEPS)

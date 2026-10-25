@@ -935,6 +935,10 @@ F_29246:
 ; non dessine), B862 (profondeur ; C8C2 : la precedente), B8F6 (echelle) ; vues des types 3, 4,
 ; 11-13. Debut : verrouillage de la cible du cockpit (0x23aa2, crochet).
 F_28d7b:
+	ifd	DSP_GEOM
+	tst.b	dsp_geom
+	bne	F_28d7b_dsp
+	endc
 	ENTREE_L 20
 	move.w	#-1,$662a(a5)
 	move.l	#$23aa2,d0
@@ -1095,6 +1099,232 @@ F_28d7b:
 	cmp.w	#$3d,d4
 	blt	.s
 	SORTIE_L
+;
+	ifd	DSP_GEOM
+; F_28d7b avec la projection sur le DSP (commande 7 de geom.a56, docs/dsp_geometrie.md) : passe A
+; (objet par objet, memes tests que l'original) : type, v, rayon, taille envoyes ; passe B (dans
+; l'ordre des objets, entrelacee avec A des qu'un resultat est arrive) : toutes les ecritures de
+; l'original, dans le meme ordre (F_29246 et p_vue_objet n'ecrivent que dans l'objet i et l'objet
+; 63 : les entrees des objets suivants, lues plus tot par la passe A, sont les memes).
+; Entree de la liste : i, type, sur le DSP (0 : type 1, cache), 0, v (3 mots longs).
+PL_T	equ	20
+F_28d7b_dsp:
+	ENTREE_L 0
+	move.w	#-1,$662a(a5)
+	move.l	#$23aa2,d0
+	bsr	appel_affichage
+	move.w	$3be0(a5),d7
+	asr.w	#1,d7			; l2 (demi-largeur de la vue)
+	moveq	#7,d0			; tour : LIM, K, L16, axes de la camera
+	bsr	dg_ecrire
+	move.w	$c42a(a5),d0
+	ext.l	d0
+	asl.l	#8,d0
+	bsr	dg_ecrire32
+	move.w	d7,d0
+	ext.l	d0
+	asl.l	#8,d0
+	bsr	dg_ecrire32
+	move.w	d7,d0
+	ext.l	d0
+	swap	d0
+	clr.w	d0
+	bsr	dg_ecrire32
+	lea	O_DROITE+12*CAMERA_OBJET(a5),a0
+	bsr	dg_ecrire_v
+	lea	O_HAUT+12*CAMERA_OBJET(a5),a0
+	bsr	dg_ecrire_v
+	lea	O_AVANT+12*CAMERA_OBJET(a5),a0
+	bsr	dg_ecrire_v
+	lea	pl_liste,a3		; a3 : ecriture, a4 : lecture (passe B)
+	move.l	a3,a4
+	moveq	#0,d4			; i
+.s:	OW	O_TYPE,d4,d5		; t
+	tst.w	d5
+	beq	.n
+	cmp.w	#7,d5
+	beq	.n
+	cmp.w	$7a6(a5),d4
+	beq	.n
+	move.w	d4,(a3)
+	move.w	d5,2(a3)
+	clr.l	4(a3)
+	cmp.w	#1,d5
+	beq	.e
+	move.w	#1,4(a3)
+	moveq	#0,d0			; type (mot de 24 bits : haut de d0 a zero)
+	move.w	d5,d0
+	bsr	dg_ecrire
+	OV	O_POS,d4,a0,d0		; v : position, moins la camera (ac9e) sauf types 2, 3
+	lea	8(a3),a1
+	cmp.w	#2,d5
+	beq.s	.v0
+	cmp.w	#3,d5
+	beq.s	.v0
+	lea	$ac9e(a5),a2
+	move.l	(a0)+,d0
+	sub.l	(a2)+,d0
+	move.l	d0,(a1)+
+	move.l	(a0)+,d0
+	sub.l	(a2)+,d0
+	move.l	d0,(a1)+
+	move.l	(a0),d0
+	sub.l	(a2),d0
+	move.l	d0,(a1)
+	bra.s	.v
+.v0:	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0),(a1)
+.v:	lea	8(a3),a0
+	bsr	dg_ecrire_v
+	move.w	d4,d6
+	add.w	d6,d6
+	move.w	O_RAYON(a5,d6.w),d0	; R = rayon << 8
+	ext.l	d0
+	asl.l	#8,d0
+	bsr	dg_ecrire32
+	moveq	#0,d0			; taille (non signee)
+	move.w	O_TAILLE(a5,d6.w),d0
+	bsr	dg_ecrire
+.e:	lea	PL_T(a3),a3
+.b:	cmp.l	a3,a4			; passe B des objets dont le resultat est la
+	beq.s	.n
+	tst.w	4(a4)
+	beq.s	.b1
+	btst	#0,HOTE_ISR.w
+	beq.s	.n
+.b1:	bsr	dg_objet
+	lea	PL_T(a4),a4
+	bra.s	.b
+.n:	addq.w	#1,d4
+	cmp.w	#$3d,d4
+	blt	.s
+	moveq	#-1,d0			; fin du tour
+	bsr	dg_ecrire
+.r:	cmp.l	a3,a4			; passe B des derniers
+	beq.s	.f
+	bsr	dg_objet
+	lea	PL_T(a4),a4
+	bra.s	.r
+.f:	SORTIE_L
+
+; passe B de l'entree a4 (resultat du DSP lu si elle y est passee). Garde d4-d7/a2-a4.
+dg_objet:
+	movem.l	d4-d6,-(sp)
+	move.w	(a4),d4			; i
+	move.w	2(a4),d5		; t
+	move.w	d4,d6
+	add.w	d6,d6
+	move.w	$b862(a5,d6.w),$c8c2(a5,d6.w)
+	clr.w	$b862(a5,d6.w)
+	tst.w	4(a4)
+	beq	.cache			; (type 1)
+	bsr	dg_lire			; etat
+	move.l	d0,-(sp)
+	btst	#1,d0			; repere de la camera
+	beq.s	.a
+	OV	G_CAMERA,d4,a0,d0
+	bsr	dg_lire32
+	move.l	d0,(a0)+
+	bsr	dg_lire32
+	move.l	d0,(a0)+
+	bsr	dg_lire32
+	move.l	d0,(a0)
+.a:	btst	#2,3(sp)		; echelle
+	beq.s	.b
+	bsr	dg_lire
+	move.w	d0,$b8f6(a5,d6.w)
+.b:	btst	#0,3(sp)
+	beq	.c0
+	addq.l	#4,sp
+	bsr	dg_lire			; profondeur, position a l'ecran
+	move.w	d0,$b862(a5,d6.w)
+	bsr	dg_lire
+	move.w	d0,O_ECRAN_X(a5,d6.w)
+	bsr	dg_lire
+	move.w	d0,$ad44(a5,d6.w)
+	cmp.w	#3,d5			; vues
+	bne.s	.t4
+	cmp.w	#$ff,$b8f6(a5,d6.w)
+	bne	.f
+	move.w	d4,d0
+	lea	8(a4),a0
+	bsr	p_vue_objet
+	bra	.f
+.t4:	cmp.w	#4,d5
+	bne.s	.t11
+	bsr	dg_lire			; image d'un eclat selon la distance
+	cmp.w	#3,d0
+	ble.s	.t4a
+	moveq	#3,d0
+.t4a:	moveq	#3,d1
+	sub.w	d0,d1
+	lsl.w	#2,d1
+	move.w	O_BEB2(a5,d6.w),d0
+	and.w	#$10,d0
+	add.w	d1,d0
+	move.w	O_BB8E(a5,d6.w),d1
+	add.w	G_PAS(a5),d1
+	and.w	#3,d1
+	add.w	d1,d0
+	move.w	d0,O_IMAGE(a5,d6.w)
+	bra.s	.f
+.t11:	cmp.w	#11,d5
+	blt.s	.f
+	cmp.w	#13,d5
+	bgt.s	.f
+	move.w	d4,d0
+	lea	8(a4),a0
+	bsr	F_29246
+	bra.s	.f
+.c0:	addq.l	#4,sp
+.cache:	move.w	#SANS_ECRAN,O_ECRAN_X(a5,d6.w)
+.f:	movem.l	(sp)+,d4-d6
+	rts
+
+; port hote du DSP (le 68030 attend : interruptions du DSP de son cote)
+HOTE_ISR	equ	$ffffa202	; bit 0 mot recu, bit 1 emetteur libre
+HOTE_DATA	equ	$ffffa204	; (mot long : octets 1-3 = le mot de 24 bits)
+dg_ecrire:
+	btst	#1,HOTE_ISR.w
+	beq.s	dg_ecrire
+	move.l	d0,HOTE_DATA.w
+	rts
+dg_ecrire32:				; bits 24-31 (signe etendu), puis 0-23
+	move.l	d0,-(sp)
+	asr.l	#8,d0
+	asr.l	#8,d0
+	asr.l	#8,d0
+	bsr.s	dg_ecrire
+	move.l	(sp)+,d0
+	and.l	#$ffffff,d0
+	bra.s	dg_ecrire
+dg_ecrire_v:				; vecteur a0 (3 mots longs)
+	move.l	(a0)+,d0
+	bsr.s	dg_ecrire32
+	move.l	(a0)+,d0
+	bsr.s	dg_ecrire32
+	move.l	(a0),d0
+	bra.s	dg_ecrire32
+dg_lire:
+	btst	#0,HOTE_ISR.w
+	beq.s	dg_lire
+	move.l	HOTE_DATA.w,d0
+	and.l	#$ffffff,d0
+	rts
+dg_lire32:
+	move.l	d1,-(sp)
+	bsr.s	dg_lire
+	move.l	d0,d1
+	lsl.l	#8,d1
+	lsl.l	#8,d1
+	lsl.l	#8,d1
+	bsr.s	dg_lire
+	or.l	d1,d0
+	move.l	(sp)+,d1
+	rts
+	endc
+
 ; Secousse de l'ecran (0x556c).
 F_556c:
 	tst.w	$9efc(a5)
@@ -1526,6 +1756,11 @@ tour_de_boucle:
 	rts
 
 	section	bss
+dsp_geom:	ds.b	1		; 1 : projection sur le DSP (F_28d7b_dsp)
+	even
+	ifd	DSP_GEOM
+pl_liste:	ds.b	62*PL_T
+	endc
 crochet_entree:	ds.l	1		; module d'entrees (hors modele)
 bc_ev:		ds.w	8		; evenement rendu par le module d'entrees
 bc_clavier:	ds.b	4		; Ctrl, Alt, Maj

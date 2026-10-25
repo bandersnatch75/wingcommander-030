@@ -50,7 +50,10 @@ main:
 	lea	tics,a2
 	moveq	#1,d6			; operation
 .lot:	move.l	(a4)+,d7		; nombre
-	beq	.m68
+	bne.s	.lot0
+	move.l	a4,proj_cas		; (puis le lot des projections)
+	bra	.m68
+.lot0:
 	bsr	tic
 	move.l	d0,(a2)
 	bra.s	.s2
@@ -162,6 +165,7 @@ main:
 	sub.l	(sp)+,d0
 	move.l	d0,(a3)+
 	move.l	(sp)+,a3
+	bsr	projections
 	move.l	tics,(a3)+
 	move.l	tics+4,(a3)+
 	move.l	tics+8,(a3)+
@@ -172,6 +176,14 @@ main:
 	move.l	bancs+4,(a3)+
 	move.l	bancs+8,(a3)+
 	move.l	bancs+12,(a3)+
+	lea	sortie_p,a0		; projections : 12 mots par cas, puis les tics
+	move.l	proj_n,d0
+	mulu.l	#12,d0
+	bra.s	.p2
+.p1:	move.l	(a0)+,(a3)+
+.p2:	subq.l	#1,d0
+	bpl.s	.p1
+	move.l	proj_tics,(a3)+
 	clr.w	-(sp)			; Fcreate("DSPT.BIN")
 	pea	nom
 	move.w	#$3c,-(sp)
@@ -193,6 +205,66 @@ main:
 	trap	#1
 	addq.l	#4,sp
 .fin:	rts
+
+; projections (commande 7) : un objet par cas -> sortie_p (12 mots par cas), proj_tics
+projections:
+	move.l	a3,-(sp)
+	move.l	proj_cas,a4
+	move.l	(a4)+,d7
+	move.l	d7,proj_n
+	lea	sortie_p,a3
+	bsr	tic
+	move.l	d0,proj_tics
+	bra	.s2
+.s:	moveq	#7,d0
+	bsr	dsp_ecrire
+	moveq	#3+9-1,d5		; LIM, K, L16, camera
+.e:	move.l	(a4)+,d0
+	bsr	ecrire32
+	dbra	d5,.e
+	move.l	(a4)+,d0		; type
+	bsr	dsp_ecrire
+	moveq	#4-1,d5			; v, R
+.v:	move.l	(a4)+,d0
+	bsr	ecrire32
+	dbra	d5,.v
+	move.l	(a4)+,d0		; taille
+	bsr	dsp_ecrire
+	moveq	#-1,d0			; fin du tour
+	and.l	#$ffffff,d0
+	bsr	dsp_ecrire
+	move.l	a3,a1			; reponse : etat, puis selon ses bits
+	moveq	#12-1,d5
+.z:	clr.l	(a1)+
+	dbra	d5,.z
+	bsr	dsp_lire
+	move.l	d0,(a3)+
+	move.l	d0,d4
+	moveq	#0,d3			; (mots lus apres l'etat)
+	btst	#1,d4
+	beq.s	.r1
+	addq.w	#6,d3
+.r1:	btst	#2,d4
+	beq.s	.r2
+	addq.w	#1,d3
+.r2:	btst	#0,d4
+	beq.s	.r3
+	addq.w	#3,d3
+	cmp.l	#4,-24(a4)		; (type : eclat, un mot de plus)
+	bne.s	.r3
+	addq.w	#1,d3
+.r3:	bra.s	.l2
+.l:	bsr	dsp_lire
+	move.l	d0,(a3)+
+.l2:	dbra	d3,.l
+	move.l	a1,a3
+.s2:	subq.l	#1,d7
+	bpl	.s
+	bsr	tic
+	sub.l	proj_tics,d0
+	move.l	d0,proj_tics
+	move.l	(sp)+,a3
+	rts
 
 ; d0 = tics de 200 Hz
 tic:	move.l	$4ba.w,d0
@@ -237,5 +309,9 @@ cas:	incbin	"dspt.bin"	; (nom d'etiquette : avertissement de vasm sans effet)
 
 	section	bss
 tics:		ds.l	6
+proj_cas:	ds.l	1
+proj_n:		ds.l	1
+proj_tics:	ds.l	1
+sortie_p:	ds.l	12*20000
 bancs:		ds.l	4
 sortie:		ds.l	3*40000+8

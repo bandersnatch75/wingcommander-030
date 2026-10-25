@@ -99,6 +99,13 @@ main:
 	dbra	d0,.cp
 	lea	travail,a5		; table des facteurs (vol.i, tables de l'arbre dans l'etat)
 	bsr	vol_facteurs_prets
+	ifd	DSP_GEOM
+	tst.w	machine_tt		; projection sur le DSP (Falcon, CT60 ; pas le TT)
+	bne.s	.pas_dsp
+	bsr	dg_charger
+	st	dsp_geom
+.pas_dsp:
+	endc
 	move.l	#c_son,crochet_son
 	ifd	AFFICHAGE
 	move.l	#aff_crochet,crochet_affichage
@@ -265,6 +272,28 @@ main:
 	move.b	#13,(a0)+
 	move.b	#10,(a0)+
 	clr.b	(a0)
+	ifd	SOMME_ETAT
+	clr.w	-(sp)			; Fcreate("SOMME.BIN"), Fwrite, Fclose
+	pea	nom_somme
+	move.w	#$3c,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	tst.w	d0
+	bmi.s	.sf
+	move.w	d0,-(sp)
+	pea	sommes
+	move.l	sommes_n,d1
+	lsl.l	#2,d1
+	move.l	d1,-(sp)
+	move.w	d0,-(sp)
+	move.w	#$40,-(sp)
+	trap	#1
+	lea	12(sp),sp
+	move.w	#$3e,-(sp)
+	trap	#1
+	addq.l	#4,sp
+.sf:
+	endc
 	move.l	#msg,exit_msg
 	move.w	#1,sortie_attente	; (message lu avant le retour au bureau)
 	bra.s	.sortie
@@ -325,7 +354,24 @@ un_tour:
 	bra.s	.f
 .b:	lea	tour_de_boucle,a0
 	bsr	logique
-.f:	move.l	(sp)+,d1
+.f:
+	ifd	SOMME_ETAT		; (test : somme du DGROUP apres chaque tour -> SOMME.BIN)
+	movem.l	d0-d2/a0-a1,-(sp)
+	lea	travail,a0
+	moveq	#0,d0
+	move.w	#$10000/4-1,d1
+.so:	rol.l	#1,d0
+	add.l	(a0)+,d0
+	dbra	d1,.so
+	move.l	tours,d1
+	cmp.l	#2000,d1
+	bhs.s	.so2
+	lea	sommes,a1
+	move.l	d0,-4(a1,d1.l*4)
+	move.l	d1,sommes_n
+.so2:	movem.l	(sp)+,d0-d2/a0-a1
+	endc
+	move.l	(sp)+,d1
 	rts
 
 ; a0 = routine de la logique -> d0 (0 si rien), -1 pour une branche non modelisee.
@@ -860,9 +906,48 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"afficher.i"
 	endc
 	include	"diag_code.i"
+	ifd	DSP_GEOM
+; DSP : chargeur par Dsp_ExecBoot (remet le DSP a zero), geom.a56 par le port hote, type 3 (fin),
+; puis les tables des facteurs (commande 4 ; docs/dsp_geometrie.md)
+dg_charger:
+	movem.l	d0-d2/a0-a2,-(sp)
+	clr.w	-(sp)
+	move.l	#DSP_CHARGEUR_BOOT_MOTS,-(sp)
+	pea	dg_chargeur
+	move.w	#110,-(sp)
+	trap	#14
+	lea	12(sp),sp
+	lea	dg_code,a0		; (apres un appel au systeme : registres recharges)
+	move.w	#DSP_GEOM_MOTS-1,d1
+.c:	moveq	#0,d0
+	move.b	(a0)+,d0
+	lsl.l	#8,d0
+	move.b	(a0)+,d0
+	lsl.l	#8,d0
+	move.b	(a0)+,d0
+	bsr	dg_ecrire
+	dbra	d1,.c
+	moveq	#3,d0
+	bsr	dg_ecrire
+	moveq	#4,d0
+	bsr	dg_ecrire
+	lea	dg_tables,a0
+	move.w	(a0)+,d1
+	subq.w	#1,d1
+.t:	move.l	(a0)+,d0
+	bsr	dg_ecrire
+	dbra	d1,.t
+	movem.l	(sp)+,d0-d2/a0-a2
+	rts
+	include	"chargeur_dsp.i"
+	include	"geom_dsp.i"
+	endc
 
 	section	data
 msg_memoire:	dc.b	"Memoire insuffisante",13,10,0
+	ifd	SOMME_ETAT
+nom_somme:	dc.b	"SOMME.BIN",0
+	endc
 	even
 donnees:
 	incbin	"vol_etat.bin"
@@ -874,8 +959,21 @@ donnees_mission:
 images_bin:
 	incbin	"images.bin"		; (make_images.py : fichiers du joueur)
 	endc
+	ifd	DSP_GEOM
+	even
+dg_chargeur:	incbin	"chargeur.boot"
+	even
+dg_code:	incbin	"geom.dsp"
+	even
+dg_tables:	incbin	"geom_tab.bin"
+	even
+	endc
 
 	section	bss
+	ifd	SOMME_ETAT
+sommes:		ds.l	2000
+sommes_n:	ds.l	1
+	endc
 ecran_avant:	ds.l	1		; affiche
 ecran_arriere:	ds.l	1		; en cours de dessin
 derniere:	ds.l	1		; horloge50 du dernier tour (pas de 2 ticks)

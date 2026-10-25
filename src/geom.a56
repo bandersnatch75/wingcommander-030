@@ -8,6 +8,17 @@
 ;   4 = tables : facteur de A = 0, NSEG debuts, NSEG facteurs, 256 index (segment du quotient
 ;       16 q ; q >= 4096 : celui de 4080)      5 = echo : renvoie le mot recu
 ;   6 = banc : R, operation (1-3), ses arguments : l'operation R fois sur le DSP -> r (une fois)
+;   7 = un tour de projection (F_28d7b, boucle.i) : LIM (C42A << 8), K (demi-largeur << 8),
+;       L16 (demi-largeur << 16), axes de la camera (droite, haut, avant : 9 valeurs) ; puis par
+;       objet : type (-1 : fin), v (3 valeurs), R (rayon << 8), taille (mot non signe) ; reponse
+;       par objet : etat (bit 0 visible, bit 1 repere ecrit, bit 2 echelle ecrite), repere (3
+;       valeurs) si bit 1, echelle (mot) si bit 2, profondeur, x, y (mots) si bit 0, et pour un
+;       eclat (type 4) visible le mot de son image.
+;
+; Port hote par interruptions : reception rapide dans un anneau (X:$1000, r7 : ecriture, r3 :
+; lecture), emission depuis un anneau (X:$1400, r2 : ecriture, r6 : lecture par l'interruption,
+; arretee quand il est vide) : le DSP calcule pendant que le 68030 envoie l'objet suivant et lit
+; les resultats du precedent.
 ;
 ; Division (fdiv) : floor(|a| x 256 / |b|) modulo 2^32, signe remis (= la division longue de
 ; l'original, verifie en Python) ; b = 0 : 2^(bits(|a|) + 8) - 1. Quotient < 2^23 : estime par
@@ -16,7 +27,11 @@
 ; X:$80 facteurs, Y:0-$FF index.
 
 PBC	equ	$ffe0
+HCR	equ	$ffe8		; bit 0 : HRIE, bit 1 : HTIE
 HSR	equ	$ffe9
+IPR	equ	$ffff
+ANE	equ	$1000		; anneaux (modulo 1024)
+ANS	equ	$1400
 HRX	equ	$ffeb
 HTX	equ	$ffeb
 BCR	equ	$fffe
@@ -59,13 +74,60 @@ BBH	equ	$da
 BBL	equ	$db
 BCH	equ	$dc
 BCL	equ	$dd
+WP	equ	$de		; ecriture de l'anneau de sortie (pour l'interruption)
+SA2	equ	$e0		; sauvegardes de l'interruption d'emission
+SA1	equ	$e1
+SA0	equ	$e2
+SX0	equ	$e3
+T32	equ	$e4
+OM	equ	$e5		; longueur : composantes ordonnees (m, b1, b2 : haut, bas)
+OB1	equ	$e7
+OB2	equ	$e9
+; projection (X externe)
+PLIM	equ	$800
+PK	equ	$802
+PL16	equ	$804
+PCAM	equ	$806		; 9 valeurs (18 mots)
+PV	equ	$818
+PR	equ	$81e
+PT	equ	$820
+PTA	equ	$821
+PD	equ	$822
+PG	equ	$824		; 3 valeurs
+PA2	equ	$82a
+PT1	equ	$82c
+PT2	equ	$82e
+PTM	equ	$830
+PS	equ	$832
+PDEP	equ	$833
+PX	equ	$834
+PY	equ	$835
+PQ	equ	$836
+PE	equ	$1f		; (X interne bas : jclr de a56 en adresse courte)
 
 	org	p:$0
 	jmp	debut
+	org	p:$20		; port hote : reception (rapide), emission (longue)
+	movep	x:HRX,x:(r7)+
+	nop
+	jsr	htx			; (2 mots : $22-$23)
 
 	org	p:$40
 debut	movep	#0,x:BCR
 	movep	#1,x:PBC
+	move	#ANE,r7
+	move	#ANE,r3
+	move	#ANS,r2
+	move	#ANS,r6
+	movec	#$3ff,m7
+	movec	#$3ff,m3
+	movec	#$3ff,m2
+	movec	#$3ff,m6
+	move	#ANS,x0
+	move	x0,x:WP
+	movep	#$0800,x:IPR	; port hote : niveau 1
+	bset	#0,x:HCR		; HRIE
+	andi	#$fc,mr
 boucle	jsr	lire1
 	move	#>1,x0
 	cmp	x0,a
@@ -85,6 +147,9 @@ boucle	jsr	lire1
 	move	#>6,x0
 	cmp	x0,a
 	jeq	c_banc
+	move	#>7,x0
+	cmp	x0,a
+	jeq	c_tour
 	jmp	boucle
 
 c_banc	jsr	lire1			; R
@@ -126,15 +191,15 @@ cb2	move	#>2,x0
 	move	x:BBL,a0
 	jsr	fdiv
 	jmp	cb9
-cb3	move	#LX,r5
+cb3	move	#LX,r0
 	move	x:BAH,a
 	move	x:BAL,a0
 	jsr	labs2
-	move	#LY,r5
+	move	#LY,r0
 	move	x:BBH,a
 	move	x:BBL,a0
 	jsr	labs2
-	move	#LZ,r5
+	move	#LZ,r0
 	move	x:BCH,a
 	move	x:BCL,a0
 	jsr	labs2
@@ -151,25 +216,48 @@ cb9	move	a1,x:BRH
 	jsr	ecr32
 	jmp	boucle
 
-; --- port hote
-lire1	jclr	#0,x:HSR,lire1
-	movep	x:HRX,a
+; --- port hote (anneaux)
+lire1	move	r7,x0			; -> a1 : mot suivant (attente)
+	move	r3,a
+	cmp	x0,a
+	jeq	lire1
+	move	x:(r3)+,a
 	rts
-lire32	jclr	#0,x:HSR,lire32
-	movep	x:HRX,a
-l32b	jclr	#0,x:HSR,l32b
-	movep	x:HRX,x0
+lire32	jsr	lire1
+	move	a1,x:T32
+	jsr	lire1
+	move	a1,x0
+	move	x:T32,a
 	move	x0,a0
 	rts
-ecr32	jclr	#1,x:HSR,ecr32
-	movep	a1,x:HTX
-e32b	jclr	#1,x:HSR,e32b
-	movep	a0,x:HTX
+ecr1	move	x0,x:(r2)+		; mot x0 emis
+	move	r2,x:WP
+	bset	#1,x:HCR		; HTIE
 	rts
+ecr32	move	a1,x0
+	move	x0,x:(r2)+
+	move	a0,x0
+	jmp	ecr1
+htx	move	a2,x:SA2		; interruption d'emission : mot suivant, ou arret (anneau vide)
+	move	a1,x:SA1
+	move	a0,x:SA0
+	move	x0,x:SX0
+	move	r6,a
+	move	x:WP,x0
+	cmp	x0,a
+	jeq	htx_v
+	movep	x:(r6)+,x:HTX
+	jmp	htx_f
+htx_v	bclr	#1,x:HCR
+htx_f	move	x:SX0,x0
+	move	x:SA2,a2
+	move	x:SA1,a1
+	move	x:SA0,a0
+	rti
 
 c_echo	jsr	lire1
-e1	jclr	#1,x:HSR,e1
-	movep	a1,x:HTX
+	move	a1,x0
+	jsr	ecr1
 	jmp	boucle
 
 c_fmul	jsr	lire32
@@ -526,11 +614,11 @@ mul16	move	a0,x1
 	rts
 
 ; --- longueur (vol.py Tables.longueur)
-c_long	move	#LX,r5
+c_long	move	#LX,r0
 	jsr	labs
-	move	#LY,r5
+	move	#LY,r0
 	jsr	labs
-	move	#LZ,r5
+	move	#LZ,r0
 	jsr	labs
 	jsr	long_calc
 	jsr	ecr32
@@ -546,44 +634,347 @@ long_calc	move	x:LX,a			; x > y ?
 	move	x:LZ+1,b0
 	cmp	a,b
 	jle	o_xzy
-o_zxy	move	#LZ,r5
-	move	#LX,r6
-	move	#LY,r7
+o_zxy	move	#LZ,r0
+	move	#LX,r1
+	move	#LY,r4
 	jmp	o_ok
-o_xzy	move	#LX,r5
-	move	#LZ,r6
-	move	#LY,r7
+o_xzy	move	#LX,r0
+	move	#LZ,r1
+	move	#LY,r4
 	jmp	o_ok
 ly	move	x:LZ,a			; z > y : (z, x, y) ; sinon (y, x, z)
 	move	x:LZ+1,a0
 	cmp	b,a
 	jgt	o_zxy
-	move	#LY,r5
-	move	#LX,r6
-	move	#LZ,r7
+	move	#LY,r0
+	move	#LX,r1
+	move	#LZ,r4
 o_ok	nop
-	move	x:(r5)+,a		; m
-	move	x:(r5)-,a0
-	move	x:(r6)+,b		; b1
-	move	x:(r6),b0
+	move	x:(r0)+,x0		; copies (facteur prend r1, r4)
+	move	x0,x:OM
+	move	x:(r0),x0
+	move	x0,x:OM+1
+	move	x:(r1)+,x0
+	move	x0,x:OB1
+	move	x:(r1),x0
+	move	x0,x:OB1+1
+	move	x:(r4)+,x0
+	move	x0,x:OB2
+	move	x:(r4),x0
+	move	x0,x:OB2+1
+	move	x:OM,a			; m
+	move	x:OM+1,a0
+	move	x:OB1,b			; b1
+	move	x:OB1+1,b0
 	jsr	facteur
-	move	x:(r5)+,a
-	move	x:(r5),a0
+	move	x:OM,a
+	move	x:OM+1,a0
 	jsr	mul16			; h
 	move	a1,x:MH
 	move	a0,x:ML
-	move	x:(r7)+,b		; b2
-	move	x:(r7),b0
+	move	x:OB2,b			; b2
+	move	x:OB2+1,b0
 	jsr	facteur
 	move	x:MH,a
 	move	x:ML,a0
 	jsr	mul16
 	rts
 
-labs	jsr	lire32			; |valeur| -> x:(r5), x:(r5 + 1)
+labs	jsr	lire32			; |valeur| -> x:(r0), x:(r0 + 1)
 labs2	tst	a
 	jge	lab1
 	neg	a
-lab1	move	a1,x:(r5)+
-	move	a0,x:(r5)
+lab1	move	a1,x:(r0)+
+	move	a0,x:(r0)-
 	rts
+
+; --- valeurs de 32 bits en memoire (haut : bits 24-31 au signe etendu, bas : bits 0-23)
+st32	move	a1,b			; a (ramenee a 32 bits signes) -> x:(r0), x:(r0 + 1) ; detruit b, x0
+	move	#>$ff,x0
+	and	x0,b
+	jclr	#7,b1,st1
+	move	#>$ffff00,x0
+	or	x0,b
+st1	move	b1,x:(r0)+
+	move	a0,x:(r0)-
+	rts
+lda	move	x:(r0)+,a		; x:(r0) -> a
+	move	x:(r0)-,a0
+	rts
+ldb	move	x:(r0)+,b		; x:(r0) -> b
+	move	x:(r0)-,b0
+	rts
+ecrv	move	x:(r0)+,x0		; valeur x:(r0) emise
+	jsr	ecr1
+	move	x:(r0)-,x0
+	jmp	ecr1
+lirev	jsr	lire32			; valeur recue -> x:(r0) ; r0 += 2
+	jsr	st32
+	move	(r0)+
+	move	(r0)+
+	rts
+
+; --- un tour de projection (F_28d7b, boucle.i)
+c_tour	move	#PLIM,r0
+	jsr	lirev
+	jsr	lirev			; PK
+	jsr	lirev			; PL16
+	do	#9,ct_c			; PCAM
+	jsr	lirev
+	nop
+ct_c
+ct_o	jsr	lire1			; type (-1 : fin)
+	move	a1,x:PT
+	tst	a
+	jlt	boucle
+	move	#PV,r0
+	jsr	lirev
+	jsr	lirev
+	jsr	lirev
+	jsr	lirev			; PR
+	jsr	lire1
+	move	a1,x:PTA
+	jsr	projeter
+	jmp	ct_o
+
+projeter
+	clr	a
+	move	a1,x:PE
+	move	#PV,r0			; d = longueur(v)
+	jsr	lda
+	move	#LX,r0
+	jsr	labs2
+	move	#PV+2,r0
+	jsr	lda
+	move	#LY,r0
+	jsr	labs2
+	move	#PV+4,r0
+	jsr	lda
+	move	#LZ,r0
+	jsr	labs2
+	jsr	long_calc
+	move	#PD,r0
+	jsr	st32
+	move	#PLIM,r0		; LIM > d : cache
+	jsr	lda
+	move	#PD,r0
+	jsr	ldb
+	sub	b,a
+	jgt	pr_fin
+	move	x:PT,a			; eclat (4) et d > $57800 : cache
+	move	#>4,x0
+	cmp	x0,a
+	jne	pr1
+	move	#PD,r0
+	jsr	lda
+	move	#0,x1
+	move	#>$57800,x0
+	sub	x,a
+	jgt	pr_fin
+pr1	move	#PCAM,r1		; repere de la camera : G[k] = somme fmul(v[j], axe k [j])
+	move	#PG,r5
+	do	#3,pr_g
+	move	#PV,r0
+	jsr	ldb
+	move	r1,r0
+	jsr	lda
+	jsr	fmul
+	move	#PT1,r0
+	jsr	st32
+	move	#PV+2,r0
+	jsr	ldb
+	move	(r1)+
+	move	(r1)+
+	move	r1,r0
+	jsr	lda
+	jsr	fmul
+	move	#PT2,r0
+	jsr	st32
+	move	#PV+4,r0
+	jsr	ldb
+	move	(r1)+
+	move	(r1)+
+	move	r1,r0
+	jsr	lda
+	jsr	fmul
+	move	#PT1,r0
+	jsr	ldb
+	add	b,a
+	move	#PT2,r0
+	jsr	ldb
+	add	b,a
+	move	r5,r0
+	jsr	st32
+	move	(r5)+
+	move	(r5)+
+	move	(r1)+
+	move	(r1)+
+pr_g
+	bset	#1,x:PE
+	move	#PLIM,r0		; LIM > G.z : cache
+	jsr	lda
+	move	#PG+4,r0
+	jsr	ldb
+	sub	b,a
+	jgt	pr_fin
+	move	#PG+4,r0		; fdiv(G.z, d) < $94 : cache
+	jsr	ldb
+	move	#PD,r0
+	jsr	lda
+	jsr	fdiv
+	move	#PTM,r0
+	jsr	st32
+	jsr	lda
+	move	#0,x1
+	move	#>$94,x0
+	sub	x,a
+	jlt	pr_fin
+	move	#PD,r0			; A2 = d, ou R + 1 si R >= d
+	jsr	lda
+	move	#PA2,r0
+	jsr	st32
+	move	#PR,r0
+	jsr	lda
+	move	#PD,r0
+	jsr	ldb
+	cmp	b,a
+	jlt	pr2
+	move	#PR,r0
+	jsr	lda
+	move	#0,x1
+	move	#>1,x0
+	add	x,a
+	move	#PA2,r0
+	jsr	st32
+pr2	move	x:PT,a			; type >= 5 : echelle
+	move	#>5,x0
+	cmp	x0,a
+	jlt	pr_p
+	move	#PA2,r0			; fdiv(L16, A2 - R)
+	jsr	lda
+	move	#PR,r0
+	jsr	ldb
+	sub	b,a
+	move	#PTM,r0
+	jsr	st32
+	jsr	lda
+	move	#PL16,r0
+	jsr	ldb
+	jsr	fdiv
+	move	#PTM,r0
+	jsr	st32
+	clr	b			; fmul(., taille)
+	move	x:PTA,x0
+	move	x0,b0
+	move	#PTM,r0
+	jsr	lda
+	jsr	fmul
+	move	#PTM,r0
+	jsr	st32
+	jsr	lda
+	rep	#8
+	asr	a			; >> 8 : mot bas w (signe), borne a [0, $2000]
+	move	a0,b
+	move	#>$ffff,x0
+	and	x0,b
+	move	b1,b			; (b2 : signe de b1, bit 23 nul)
+	jset	#15,b1,pr_s0
+	move	#>$2000,x0
+	cmp	x0,b
+	jle	pr_s1
+	move	x0,b
+	jmp	pr_s1
+pr_s0	clr	b
+pr_s1	move	b1,x:PS
+	bset	#2,x:PE
+	move	#>4,x0			; <= 4 : cache
+	cmp	x0,b
+	jle	pr_fin
+pr_p	move	#PA2,r0			; visible : profondeur, x, y
+	jsr	lda
+	rep	#8
+	asr	a
+	move	a0,x:PDEP
+	move	#PK,r0
+	jsr	ldb
+	move	#PG,r0
+	jsr	lda
+	jsr	fmul
+	move	#PTM,r0
+	jsr	st32
+	jsr	ldb
+	move	#PG+4,r0
+	jsr	lda
+	jsr	fdiv
+	move	#PTM,r0
+	jsr	st32
+	jsr	lda
+	rep	#8
+	asr	a
+	move	a0,x:PX
+	move	#PK,r0
+	jsr	ldb
+	move	#PG+2,r0
+	jsr	lda
+	jsr	fmul
+	move	#PTM,r0
+	jsr	st32
+	jsr	ldb
+	move	#PG+4,r0
+	jsr	lda
+	jsr	fdiv
+	move	#PTM,r0
+	jsr	st32
+	jsr	lda
+	rep	#8
+	asr	a
+	move	a0,x:PY
+	bset	#0,x:PE
+	move	x:PT,a			; eclat : fmul(fdiv(LIM, A2), $900) >> 8
+	move	#>4,x0
+	cmp	x0,a
+	jne	pr_fin
+	move	#PLIM,r0
+	jsr	ldb
+	move	#PA2,r0
+	jsr	lda
+	jsr	fdiv
+	move	#PTM,r0
+	jsr	st32
+	jsr	ldb
+	clr	a
+	move	#>$900,x0
+	move	x0,a0
+	jsr	fmul
+	move	#PTM,r0
+	jsr	st32
+	jsr	lda
+	rep	#8
+	asr	a
+	move	a0,x:PQ
+pr_fin	move	x:PE,x0			; reponse
+	jsr	ecr1
+	jclr	#1,x:PE,po1
+	move	#PG,r0
+	jsr	ecrv
+	move	#PG+2,r0
+	jsr	ecrv
+	move	#PG+4,r0
+	jsr	ecrv
+po1	jclr	#2,x:PE,po2
+	move	x:PS,x0
+	jsr	ecr1
+po2	jclr	#0,x:PE,po3
+	move	x:PDEP,x0
+	jsr	ecr1
+	move	x:PX,x0
+	jsr	ecr1
+	move	x:PY,x0
+	jsr	ecr1
+	move	x:PT,a
+	move	#>4,x0
+	cmp	x0,a
+	jne	po3
+	move	x:PQ,x0
+	jsr	ecr1
+po3	rts
