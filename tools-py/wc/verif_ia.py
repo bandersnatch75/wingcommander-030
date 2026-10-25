@@ -141,7 +141,7 @@ AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
              0x24C6D, 0x23AA2, 0x2F8EA, 0x2FAB7, 0x8818, 0x8939, 0x23C9E, 0x221E2,
              0x23DCC, 0x53BB, 0x23DE7, 0x8897, 0x24BBA, 0xD820, 0x6BAE, 0x2746, 0xD83E, 0x109B2,
              # preparation de la mission : fichiers, images, cockpit, point de navigation
-             0x72DB, 0x10612, 0x3EEDA, 0x3F587, 0x3E96F, 0x3F068, 0x307F9, 0x229D5, 0x3EA73,
+             0x72DB, 0x10612, 0x3EEDA, 0x3F587, 0x3E96F, 0x3F068, 0x307F9, 0x3EA73,
              0x70C4, 0x5415, 0x3E516, 0x83F6, 0x30AFB,
              # lancement d'une mission de la campagne (tube de lancement)
              0x3C000)
@@ -579,7 +579,8 @@ def main():
             if __import__("os").environ.get("ETAPE"):    # (etat de tete et frontieres : analyse)
                 import pickle
                 with open(__import__("os").environ["ETAPE"], "wb") as f:
-                    pickle.dump((avant, apres, sons[n0:], affs[a0:], entrees[e0:]), f)
+                    pickle.dump((avant, apres, sons[n0:], affs[a0:], entrees[e0:])
+                                + ((etape["mission"],) if fichier else ()), f)
             m = ia.Mem(avant, test_vol.TABLES)
             m.sons, m.affichages, m.entrees = iter(sons[n0:]), iter(affs[a0:]), iter(entrees[e0:])
             try:

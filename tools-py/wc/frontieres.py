@@ -58,7 +58,7 @@ class MemFalcon(Falcon, ia.Mem):
 
 
 # --- fichiers et images -----------------------------------------------------------------------------
-def f_72db(m, fichier=0, bloc=0):             # chargement d'un bloc : poignee
+def f_72db(m, fichier=0, bloc=0, *_):         # chargement d'un bloc : poignee
     return poignee(fichier, bloc)
 
 
@@ -87,11 +87,40 @@ def f_3e96f(m, liste, _, budget):
     return budget & 0xFFFFFFFF
 
 
+def f_3ede9(m, e, k):
+    """Objet de decor k (type 3) de l'entree e (image de PLANETS.VGA, lacet, tangage, roulis) : a
+    0x753000 devant, dans la direction donnee par les trois angles (axes de l'objet 63)."""
+    m.so(ia.TYPE, k, 3)
+    ia.F_27ae2(m, 0x3F)
+    ia._tourner_objet(m, 0x3F, -e[1], "lacet")
+    ia._tourner_objet(m, 0x3F, -e[2], "tangage")
+    ia._tourner_objet(m, 0x3F, e[3], "roulis")
+    m.svec(ia.pv(k), [ia.fmul(c, 0x753000) for c in m.vec(ia.AVANT + 12 * 0x3F)])
+    m.so(0xBEB2, k, 0)
+    m.so(0xBB02, k, 0)
+    m.so(ia.CLASSE, k, 0)
+    m.so(0xB8F6, k, 0xFF)
+    m.sl(0xC754 + 4 * k, poignee(0xC, e[0] + 1))
+
+
 def f_3eeda(m, a):
-    if m.l(0x9F46) == 0:
-        m.sl(0x9F46, poignee(0xC, 0))
-        if m.w(0x3077) == 0 and a - 1 >= 0:
-            raise ia.NonModelise("images de la campagne (0x3eeda)")
+    """Images des planetes ; campagne (serie a > 0) : jusqu'a 4 objets de decor de la serie (table
+    de CAMP.000, bloc 0, chargee par l'original dans le tas proche : [9A68] ; 4 entrees de 8
+    octets par serie, -1 : aucune), objets dans 2E08."""
+    if m.l(0x9F46) != 0:
+        return
+    m.sl(0x9F46, poignee(0xC, 0))
+    if m.w(0x3077) or a - 1 < 0:
+        return
+    t = mission.bloc("CAMP.000", 0)
+    for si in range(4):
+        e = struct.unpack_from("<4h", t, 32 * (a - 1) + 8 * si)
+        k = -1
+        if e[0] != -1:
+            k = ia.F_286b8(m)
+            if k != -1:
+                f_3ede9(m, e, k)
+        m.sw(0x2E08 + 2 * si, k)
 
 
 def f_3f587(m):
@@ -221,15 +250,11 @@ def f_3ea73(m, v):
         m.sw(0xA816 + 2 * k, val)
 
 
-def f_229d5(m, n):
-    raise ia.NonModelise("choix du point de navigation (0x229d5)")
-
-
 def f_30afb(m, place):
     raise ia.NonModelise("images d'une escorte dechargees (0x30afb)")
 
 
 FRONTIERES = {
     0x72DB: f_72db, 0x3EEDA: f_3eeda, 0x3F587: f_3f587, 0x3E96F: f_3e96f, 0x307F9: f_307f9,
-    0x70C4: f_70c4, 0x10612: lambda m, *a: 0, 0x3F068: f_3f068, 0x3EA73: f_3ea73, 0x229D5: f_229d5, 0x30AFB: f_30afb,
+    0x70C4: f_70c4, 0x10612: lambda m, *a: 0, 0x3F068: f_3f068, 0x3EA73: f_3ea73, 0x30AFB: f_30afb,
 }

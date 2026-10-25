@@ -118,11 +118,19 @@ class MemSuivie(ia.Mem):
         return v, ev
 
 
+def etape_jouer(m, etape):
+    """L'etape : celle du TrainSim, ou la mission (a, b) de la campagne (6e element du releve)."""
+    if len(etape) > 5:
+        mission.F_mission(m, *etape[5])
+    else:
+        mission.F_etape_trainsim(m)
+
+
 def lectures(etape, tours, graine):
-    avant, apres, sons, affs, entrees = etape
+    avant, apres, sons, affs, entrees = etape[:5]
     m = MemSuivie(avant, test_vol.TABLES)
     m.sons, m.affichages, m.entrees = iter(sons), iter(affs), iter(entrees)
-    mission.F_etape_trainsim(m)
+    etape_jouer(m, etape)
     assert bytes(m.d) == bytes(bytearray(apres)[:len(m.d)]) or True
     prep = set(m.lus)
     script = test_ia68.script_entrees(random.Random(graine), tours)
@@ -191,12 +199,12 @@ if __name__ == "__main__":
 def jouer(etape, depart, tours, graine):
     """Etape + tours depuis l'etat depart (frontieres et entrees de l'etape) -> etats apres
     l'etape puis apres chaque tour (s'arrete a une branche non modelisee)."""
-    _, _, sons, affs, entrees = etape
+    _, _, sons, affs, entrees = etape[:5]
     m = MemSuivie(depart, test_vol.TABLES)
     m.sons, m.affichages, m.entrees = iter(sons), iter(affs), iter(entrees)
     etats = []
     try:
-        mission.F_etape_trainsim(m)
+        etape_jouer(m, etape)
     except ia.NonModelise as e:
         return etats, str(e)
     etats.append(bytes(m.d))
@@ -289,8 +297,14 @@ MACHINE = (
 
 
 def etat_falcon(exe, adversaire, graines=None):
+    """Tete d'une etape du TrainSim (adversaire 0 a 3), ou d'une mission de la campagne
+    (adversaire None : la mission (serie, numero) est donnee a mission.F_mission ; mesure du
+    2026-10-25 : des 204 octets lus avant d'etre ecrits qui different du fichier, seuls comptent
+    les graines, les constantes de la machine et les restes du jeu d'avant : vecteurs de vue de
+    l'image precedente et delais de tir des objets 1-4 (BB8E), pris a 0)."""
     d = bytearray(dgroup_exe(exe))
-    struct.pack_into("<h", d, 0x3079, adversaire)
+    if adversaire is not None:
+        struct.pack_into("<h", d, 0x3079, adversaire)
     for a, f, v, _ in MACHINE:
         struct.pack_into(f, d, a, v)
     for (a, n), g in zip(GRAINES, graines or ()):

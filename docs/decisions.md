@@ -340,3 +340,33 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - Verifie : `monde.py` (`m.sauter`) 1 000 tours, 4 adversaires, une image sur 2, 3 ou 4 : etat du
   jeu identique aux tours tous dessines ; `aff68.py` avec `SAUT=n` : 68030 = Python. A l'ecran
   (`-DIMAGE_SUR=n` : une image tous les n tours, imposee), cockpit correct ; meme fin de partie.
+
+## 2026-10-25 : etat de depart d'une mission de la campagne (Enyo 1)
+
+- Meme methode que l'etape B du TrainSim : etat de la tete releve sur l'original
+  (`ETAPE=emu/etapes/campagne_1_0.pkl verif_ia.py -p -s tools-py/wc/scripts/campagne.txt 1` : la tete
+  est l'entree de `0x305c7(1, 0)`, appelee par `0x40514`), puis `etat_depart.py` : la preparation, le
+  lancement (`0x3c0bb`), le debut de la boucle et 400 tours (entrees scriptees : 2 000 tours jouent
+  sans branche non modelisee) lisent avant de l'ecrire 2 328 octets, dont 204 different du WC.EXE
+  charge. Essayes famille par famille (remis a la valeur du fichier, 1 000 tours, 2 graines) :
+  - **sans effet** : restes de la racine (3F53), 660B, 8A82, restes d'anciens objets (AE60..,
+    B8FC, B9FB.., BE22, C3B4.., C68C, C6D7..) ;
+  - **restes du jeu d'avant** (le vol scripte du debut de campagne) : vecteurs de vue de l'image
+    precedente (9F5A..A52A) et delais de tir des objets 1 a 4 (BB8E + 2 i) : **pris a 0**, comme pour
+    le TrainSim ;
+  - **necessaires** : les graines, les constantes de la machine (`MACHINE`), la table des fichiers ;
+    la mission (serie, numero) est un argument de `mission.F_mission`, pas un champ de l'etat.
+  `etat_depart.etat_falcon(exe, None, graines)` : la tete d'une mission de la campagne.
+- **Nouveau pour le Falcon** (fait par l'original dans des fonctions hors modele) : les objets de
+  decor de la serie (`0x3eeda` en campagne : jusqu'a 4 planetes / soleils, table de CAMP.000 bloc 0,
+  chargee par l'original dans le tas proche ; `frontieres.f_3eeda`, `f_3ede9` : memes ecritures que
+  l'original, aux pointeurs d'images pres) ; le choix du point de navigation (`0x229d5`,
+  `0x228ee`, `0x230d2`) passe dans le modele (`mission.py`), verifie contre l'original par l'etape
+  (0 octet d'ecart).
+- **Controle** (`tools-py/wc/controle_falcon.py ETAPE.pkl [TOURS]`) : l'original (restes a 0,
+  frontieres relevees) et le Falcon (frontieres du Falcon, affichages muets) jouent les memes 400
+  tours, mais le Falcon diverge des le premier pas du lancement : en campagne, des fonctions
+  d'affichage ecrivent dans l'etat du jeu (instruments `0x24bba` : hasard des pannes a chaque pas ;
+  verrouillage `0x23aa2` : objet 7A6 ; etoiles `0x8818` : 3C25). Le Falcon les fait (monde.py,
+  instruments.i...), le controle d'ensemble se fera donc avec le monde du Falcon et ses affichages
+  de la campagne. IAT (68030 contre le modele, affichages simules) n'en depend pas.

@@ -4,7 +4,7 @@
 # petit-boutiste). Verifie par verif_ia.py -p (crochets poses avant le clic sur l'adversaire).
 # Hors modele (frontieres, ecritures relevees puis rejouees comme les affichages) : chargement et
 # liberation des blocs des fichiers (0x72db, 0x10612), images des classes et du cockpit (0x307f9,
-# 0x3eeda, 0x3f587, 0x3e96f, 0x3f068), choix du point de navigation (0x229d5).
+# 0x3eeda, 0x3f587, 0x3e96f, 0x3f068).
 import struct
 from pathlib import Path
 
@@ -142,7 +142,7 @@ def F_31c3e(m):
     m.sb(0xC684, 0)
     m.sb(0x660D, 0)
     if m.b(0xBD18):
-        while not m.affichage(0x229D5, m.b(0xC684)):  # (premier point selectionnable : hors modele)
+        while not F_229d5(m, m.b(0xC684)):         # (premier point selectionnable)
             m.sb(0xC684, m.b(0xC684) + 1)
 
 
@@ -247,6 +247,56 @@ def F_460dc(m, p, out):
         return 1
     m.svec(out, [0, 0, 0])
     return 0
+
+
+def F_228ee(m, n):
+    """Point de navigation n a sauter : nom (D25F, D261 : chaines) commencant par '.', vaisseau de
+    pilote nomme ([6EA6] de sa fiche), ou le dernier point de la table est un point du joueur
+    (type 0) et le point n est un vaisseau de type 7 present."""
+    r = 0x19 * n
+    if m.b(m.w(0xD25F + r)) == 0x2E or m.b(m.w(0xD261 + r)) == 0x2E:
+        return 1
+    p = m.b(0xD25D + r)
+    if F_22fc2(m, n) and m.b(0x6EA6 + 0x2A * p) != 0:
+        return 1
+    if F_22fc2(m, n) and m.w(0xD25B + 0x19 * m.b(0xBD18)) == 0:
+        j = ia.F_45353(m, p)
+        if m.w(0x6E86 + 0x2A * p) == 7 and j != -1:
+            return 1
+    return 0
+
+
+def F_230d2(m, f):
+    """Distance au point de navigation choisi (660D) : C686 = longueur du vecteur dans le repere
+    du joueur, entier (le rendu de 0x27262 >> 8)."""
+    if f:
+        raise ia.NonModelise("0x230d2 avec 0x22ed7")
+    n = m.b(0x660D)
+    F_22b25(m, n)
+    v = [s32(b - a) for a, b in zip(m.vec(ia.pv(0)), m.vec(0xD263 + 0x19 * n))]
+    L = s32(ia._spherique(m, ia._dans_repere(m, v, 0))[0])
+    m.sl(0xC686, s32(L >> 8))
+
+
+def F_229d5(m, n):
+    """Choix du point de navigation n (C684, ramene dans la liste C462 ; -1 : dernier) ; rend 0 si
+    le point est a sauter (0x228ee), sinon 660D, type du point dans CDE2, distance (0x230d2)."""
+    if n < 0:
+        n = 0
+        while m.b(0xC462 + n) != -1 and m.b(0xBD18) > n:
+            n += 1
+        n -= 1
+    if m.b(0xBD18) < n:
+        n = 0
+    if m.b(0xC462 + n) == -1:
+        n = 0
+    m.sb(0xC684, n)
+    if F_228ee(m, m.b(0xC462 + n)):
+        return 0
+    m.sb(0x660D, m.b(0xC462 + m.b(0xC684)))
+    m.sw(0xCDE2, m.w(0xD25B + 0x19 * m.b(0x660D)))
+    F_230d2(m, 0)
+    return 1
 
 
 def F_22b25(m, n):                       # position du point de navigation n (vaisseaux)
