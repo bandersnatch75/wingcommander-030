@@ -1008,7 +1008,12 @@ tm_image:
 	move.w	(a3,d2.w*2),d1
 	add.w	d0,d1
 	add.w	d4,d1			; (decalage 16 bits, comme plus bas)
-	lea	(a4,d1.l),a0
+	cmp.w	#1,d3			; (un seul point : la plupart des segments du decor)
+	bne.s	.n2
+	move.b	(a2),(a4,d1.l)
+	addq.l	#2,a2
+	bra.s	.n
+.n2:	lea	(a4,d1.l),a0
 	move.w	d3,d1
 	lsr.w	#2,d1
 	bra.s	.nl2
@@ -1026,7 +1031,7 @@ tm_image:
 .dec:	move.w	p_y,d0			; p_y hors de +-$3F00 : y + p_y pourrait deborder (16 bits)
 	add.w	#$3F00,d0
 	cmp.w	#$7E00,d0
-	bhi.s	.s
+	bhi	.s
 	move.w	p_y,d0			; sinon : y de l'image compares a y0 - p_y, y1 - p_y, table
 	sub.w	d0,d5			; des lignes decalee de p_y, p_x dans a6 (deux lectures de
 	sub.w	d0,d7			; moins par segment)
@@ -1048,6 +1053,18 @@ tm_image:
 	bgt	.f			; (segments par lignes croissantes, make_images.py : la suite
 				;  est aussi sous la decoupe)
 	add.w	a6,d0			; X0
+	cmp.w	#1,d3			; (un seul point)
+	bne.s	.r1
+	cmp.w	d4,d0
+	blt	.r
+	cmp.w	d6,d0
+	bgt	.r
+	moveq	#0,d1
+	move.w	(a3,d2.w*2),d1
+	add.w	d0,d1
+	move.b	(a1),(a4,d1.l)
+	bra	.r
+.r1:
 	move.w	d0,d1
 	add.w	d3,d1
 	subq.w	#1,d1			; X1

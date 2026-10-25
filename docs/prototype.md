@@ -616,3 +616,13 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
   comparaison et l'effacement point par point coutent ~6 ms ; dans ce scenario, la cible et des
   debris passent sans cesse sur la bande (53 ecritures etrangeres en 100 tours). Gain maximal,
   surcout nul : ~1,7 ms. Abandonne (code garde hors du depot).
+
+## Lot 10 (2026-10-25) et ligne du score
+- `tm_image` : 60 % des segments n'ont qu'un point (etoiles, debris du decor : 165 par tour) ;
+  raccourci dans les deux chemins (sans et avec decoupe). Estime 44,9 -> 44,7 ms par tour dessine ;
+  aff68 0 ecart (adversaires 0, 2, 3), VERIF_TC 0.
+- La ligne du score, sa bande et le contexte de ses textes (0x6BAE, 0x7A76, 0xD820) ne sont appeles
+  que dans le TrainSim (`F_6bfa` / `F_6ca0`, `G_TRAINSIM`) : absents des missions de la campagne ;
+  leur cout (~5 a 6 ms par image : texte 3,7, bande 1,4, comparaison a la recopie) ne concerne que le
+  TrainSim, qui sert de banc de mesure. Piste si besoin (comme Beast en mode Performance) : afficher
+  le score hors de la vue, dans une variante.
