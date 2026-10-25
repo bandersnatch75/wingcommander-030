@@ -29,30 +29,36 @@ cp "$ROOT"/build/tests/PROTO16.PRG "$ROOT"/build/tests/PROTO8B.PRG "$ROOT"/build
 mkdir -p "$OUT/WC"
 cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/VOLB.PRG \
    "$ROOT"/build/tests/VOLD.PRG "$ROOT"/build/tests/BORDT.PRG \
-   "$ROOT"/build/tests/VOLB8.PRG "$ROOT"/build/tests/VOLBD.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLB8.PRG "$ROOT"/build/tests/VOLBD.PRG \
+   "$ROOT"/build/tests/VOLBG.PRG "$ROOT"/build/tests/VOLBP.PRG "$ROOT"/build/tests/VOLG.PRG \
+   "$ROOT"/build/tests/DSPT.PRG "$ROOT"/build/tests/RELVOLG.PRG "$ROOT"/build/tests/VOLRG.PRG "$OUT/WC/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'FIN'
-Wing Commander - vol du TrainSim avec le vrai cockpit (tests V1 a V6 de TESTS.TXT)
+Wing Commander - vol du TrainSim avec le vrai cockpit (tests V de TESTS.TXT)
 Programmes autonomes (aucun autre fichier necessaire), Falcon 14 Mo, RGB/TV puis VGA.
-Ecran 8 bits (256 couleurs) depuis le 2026-10-24 : le Videl lit deux fois moins qu'en true color.
+Ecran true color par defaut (VOLB8 : 8 bits).
 
-V6  VOLB.PRG puis VOLB8.PRG : la meme mesure en 8 bits puis en true color. Noter la premiere
-    ligne MESURE de chacun (tour, conversion). Hatari : 8 bits 30,5 + 14,2 = 44,7 ms ;
-    true color 30,7 + 7,8 = 38,5 ms ; vrai Falcon en true color : 81 ms (V1).
+V7  VOLB.PRG : mesure (~30 s : 300 tours dessines, puis jusqu'a 300 sans image). Noter les
+    deux lignes MESURE (tour + conversion ; tour sans image) et les affichages, puis une
+    touche. Dernier releve (kit 2026-10-25 00:46) : 50,90 + 3,10 = 54,0 ms ; sans image 17,16.
+V8  Les variantes, meme mesure que V7 (noter les deux lignes MESURE de chacune) :
+    VOLBG.PRG : projection des objets calculee par le DSP (le 68030 envoie, le DSP calcule).
+    VOLBP.PRG : version Performance, score et temps du TrainSim au-dessus du cockpit.
+    Estimation (memprof) : VOLB ~44 ms par tour dessine ; VOLBP ~40.
+V9  DSPT.PRG : banc du DSP (rien a l'ecran, ~1 a 2 min), revient seul au bureau. Renvoyer le
+    fichier DSPT.BIN ecrit dans ce dossier (exactitude et temps du port hote du DSP).
+V10 RELVOLG.PRG : lance deux fois de suite le vol avec le DSP (VOLRG.PRG, commandes simulees,
+    fin seule au tour 400, ~30 s chacun). Attendu : deux vols, deux "Fin du vol", puis
+    "DEUX LANCEMENTS FINIS" (une touche : bureau). Un blocage au 2e vol = DSP mal rendu.
+V11 VOLG.PRG : jeu avec le DSP (comme VOL.PRG) : voler 1 min, Echap ; puis revenir au bureau
+    et relancer VOL.PRG : il doit marcher normalement.
 
-V1  VOLB.PRG : mesure. Laisser tourner ~15 s (300 tours, commandes simulees), puis noter
-    les lignes MESURE (ms par tour : tour, conversion, puis chaque affichage). Une touche
-    pour revenir au bureau. Budget : 40 ms par tour.
 V2  VOL.PRG : jeu. Touches 1 a 4 dans les 2 premieres secondes (adversaire), Get Ready,
     puis voler 1 min : fleches / pave = manche, Espace = tir, + / - = vitesse,
     Retour arriere = vitesse 0, Tab = postcombustion, souris. Echap = fin.
     Attendu : cockpit, vue, textes et instruments comme sur PC, pas de reste d'image.
-V3  V1 et V2 sur moniteur VGA.
+V3  V7 et V2 sur moniteur VGA.
 VOLA.PRG : comme VOL.PRG, commandes simulees, Echap automatique au tour 400.
-V4  VOLD.PRG : diagnostic de l'affichage. Au debut, 3 s : trois bandes rouge, vert, bleu
-    (les voit-on ?), puis comme VOLA (fin seule au tour 400, ~30 s, puis une touche).
-    Envoyer VOLDIAG.TXT (ecrit dans ce dossier) et dire ce que l'on a vu.
-V5  BORDT.PRG : couleur du bord de l'ecran (15 s). Ecran noir, trois phases de 5 s :
-    noter la couleur du BORD a chaque phase (rouge ? vert ? bleu ? blanc ?).
+V4  VOLD.PRG : diagnostic de l'affichage (voir TESTS.TXT). V5  BORDT.PRG : couleur du bord.
 FIN
 sed 's/$/\r/' "$ROOT/docs/tests-materiel.md" > "$OUT/TESTS.TXT"
 [ -f "$ROOT/readme.txt" ] && sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/README.TXT"
