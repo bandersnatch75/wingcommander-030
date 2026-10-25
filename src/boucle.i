@@ -584,7 +584,8 @@ F_5aed:
 	dbra	d0,.cp
 	movem.l	(sp)+,d4-d5
 	rts
-; Commandes du pas (0x6347, TrainSim) -> d0 = 0, ou -1 (Echap : fin).
+; Commandes du pas (0x6347 ; TrainSim, et campagne sans ses touches propres) -> d0 = 0, ou -1
+; (Echap : fin).
 F_6347:
 	ENTREE
 	moveq	#ENT_CLAVIER,d0
@@ -600,9 +601,23 @@ F_6347:
 .s:	cmp.w	#8,$6624(a5)
 	bne	.v
 	NONMOD	100
-.v:	tst.w	G_TRAINSIM(a5)
-	bne	.ts
-	NONMOD	101
+.v:	tst.w	G_TRAINSIM(a5)		; touches de la campagne (table de saut 0x6392 ; sans
+	bne	.ts			; nouvel appui : rien, sauf F7 et F12)
+	move.b	TOUCHE(a5),d0
+	ext.w	d0
+	bmi	.ts
+	cmp.w	#$41,d0
+	beq	.tc
+	cmp.w	#$58,d0
+	beq	.tc
+	tst.w	d4
+	beq	.ts
+	lea	.campagne(pc),a0
+.tk:	move.b	(a0)+,d1
+	beq	.ts
+	cmp.b	d1,d0
+	bne	.tk
+.tc:	NONMOD	101			; touche de la campagne
 .ts:	move.b	TOUCHE(a5),d5
 	ext.w	d5
 	lea	.cockpit(pc),a0
@@ -699,6 +714,9 @@ F_6347:
 	SORTIE
 .cockpit:
 	dc.b	$11,$14,$20,$22,0
+.campagne:				; (1-9, E, A, S, H, C, V, B, N, M, F1-F9, F12)
+	dc.b	2,3,4,5,6,7,8,9,10,$12,$1e,$1f,$23,$2e,$2f,$30,$31,$32
+	dc.b	$3b,$3c,$3d,$3e,$3f,$40,$41,$42,$43,$58,0
 .cons:	dc.b	$c,-1,$4a,-1,$d,1,$4e,1,0
 	even
 
@@ -928,9 +946,69 @@ F_29246:
 .h3:	OWS	O_BEB2,d4,d0,d1
 	cmp.w	#13,d7
 	bne	.i
-	NONMOD	113
+	move.w	d4,d0
+	move.w	d3,d1
+	bsr	images_type13
+	SORTIE_L
 .i:	OWS	O_IMAGE,d4,d3,d1
 	SORTIE_L
+
+; d0.w = i, d1.w = image : grand vaisseau (0x294c0) : quand son image change (BFE0), pointeur de la
+; nouvelle (C754 + 4 i) pris dans le cache de sa classe (D94 + 0x94 k, k : place C13A + 0xD k de la
+; classe, 1 ou 2), ou lu dans le fichier 0x16 + classe ; memoire, ecran : hors modele.
+images_type13:
+	movem.l	d4-d6,-(sp)
+	move.w	d0,d4
+	move.w	d1,d5
+	OW	O_CLASSE,d4,d6
+	OW	O_BFE0,d4,d0
+	cmp.w	d5,d0
+	beq	.f
+	moveq	#1,d2			; k
+.k:	move.w	d2,d0
+	mulu.w	#$d,d0
+	move.b	$c13a(a5,d0.l),d0
+	ext.w	d0
+	cmp.w	d6,d0
+	beq	.kf
+	addq.w	#1,d2
+	cmp.w	#3,d2
+	blt	.k
+.kf:	OWS	O_IMAGE,d4,#0,d0
+	OWS	O_BFE0,d4,d5,d0
+	move.w	d4,d1
+	lsl.w	#2,d1
+	tst.w	$a812(a5)
+	beq	.p
+	move.b	O_C754(a5,d1.w),d0	; (0x9a66 : pointeur pagine ?)
+	and.b	#$c0,d0
+	cmp.b	#$c0,d0
+	beq	.p
+	move.l	#$5363,d0
+	bsr	appel_affichage
+.p:	clr.l	O_C754(a5,d1.w)		; (0x70c4 : memoire rendue)
+	mulu.w	#$94,d2
+	move.w	d5,d0
+	lsl.w	#2,d0
+	add.w	d0,d2
+	add.w	#$d94,d2
+	and.l	#$ffff,d2
+	move.l	(a5,d2.l),d0
+	bne	.m
+	tst.w	$a812(a5)
+	beq	.l
+	move.l	#$5363,d0
+	bsr	appel_affichage
+.l:	move.w	d6,d0
+	add.w	#$16,d0
+	move.b	d0,$914a(a5)
+	poignee	d0,d5,d2
+	move.l	d2,d0
+.m:	move.l	d0,O_C754(a5,d1.w)
+	move.l	#$5386,d0
+	bsr	appel_affichage
+.f:	movem.l	(sp)+,d4-d6
+	rts
 ; Projection des objets 0-60 (0x28d7b) : CE9A (repere de la camera), ACC4 / AD44 (ecran ; 0x8001 :
 ; non dessine), B862 (profondeur ; C8C2 : la precedente), B8F6 (echelle) ; vues des types 3, 4,
 ; 11-13. Debut : verrouillage de la cible du cockpit (0x23aa2, crochet).

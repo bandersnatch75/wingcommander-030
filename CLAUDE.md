@@ -87,7 +87,10 @@ francais.
   scripts/ia68_test.sh 1 21`, ~16 min ; operation 22 : tours de la boucle du vol `0x6ec3`
   (`src/boucle.i` : commandes, pas, rendu minimal) avec des entrees scriptees, `TOURS=n` :
   `TOURS=300 scripts/ia68_test.sh 1 22` ; operation 23 : etape du TrainSim depuis WC.EXE puis
-  `TOURS` tours, `src/mission.i`).
+  `TOURS` tours, `src/mission.i` ; operation 24 : mission de la campagne (serie 1, mission 0 :
+  Enyo 1) depuis WC.EXE, lancement `0x3c0bb`, puis `TOURS` tours ; les etats du vol de la campagne
+  (`test_ia68.etats_campagne`) portent les cas forces de l'ailier, de l'ordre 3 et des grands
+  vaisseaux).
   **Boucle du vol sur le Falcon** : `VOL.PRG` (`src/voljeu.s`, interactif : 25 pas/s sur horloge50,
   clavier et souris par `src/entrees.i` a la maniere du module d'entrees `0xcfc`, affichage de
   l'original en 68030 : vue, cockpit, textes, instruments (`src/pilotes.i`, `texte.i`, `cockpit.i`,

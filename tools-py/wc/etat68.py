@@ -33,7 +33,7 @@ MOTS_VAIS = (0xCA56, 0xC364, 0xC68A, 0xC6BE, 0xC378, 0xC38C, 0xAE60, 0xC94C, 0xA
              0xD3E6, 0x31C4, 0x9E2E, 0x9E18)
 OBJETS = (tuple((a, NOBJ * 3, 4) for a in VECTEURS)
           + tuple((a, NVAIS * 3, 4) for a in (0xADC4, 0xCA6A))      # points, places en formation
-          + ((0xA9B6, 3, 4),)                                      # position de l'objet -1
+          + ((0xA9B6, 3, 4), (0xAEAA, 3, 4))                       # position, droite de l'objet -1
           + tuple((a, NOBJ, 2) for a in MOTS_OBJ) + tuple((a, NOBJ, 4) for a in LONGS_OBJ)
           + tuple((a, NVAIS, 2) for a in MOTS_VAIS)
           + ((0xBE6C, NVAIS, 4),                                   # energie
@@ -78,8 +78,17 @@ GLOBALES = (
     (0x9D88, 1, 4), (0x9D60, 1, 4), (0x9F46, 1, 4), (0x75B, 1, 4), (0x9EF8, 1, 4),
     (0xA864, 1, 4), (0x9D66, 4, 4), (0x9D7E, 1, 4), (0x5D57, 1, 4),
     (0x3BE0, 6, 2), (0x3BEC, 1, 2), (0x8DE6, 2, 2), (0x9EB2, 1, 2), (0x9F3A, 4, 2), (0x9F4E, 4, 2),
-    (0xE464, 0x118, 2),                            # table des vues du cockpit (PCSHIP.V04, bloc 6)
-    (0x955C, 1, 2), (0x9156, 16 * 0x20, 2),        # fiche de la mission, points de navigation
+    (0xE464, 0x118, 2),                            # table des vues du cockpit (PCSHIP.V04, bloc 6 ;
+                                                   #  PCSHIP.V00 : VUES_HORNET)
+    (0x955C, 1, 2),                                # fiche de la mission
+) + tuple((0x9156 + 0x40 * k + o, 1, 2) for k in range(16) for o in (0, 2)   # points de navigation
+) + (                                              #  (type, indice ; puis le texte, des octets)
+    (0x2E08, 4, 2),                                # objets de decor de la serie (0x3eeda)
+    (0xC686, 1, 4), (0x9D58, 1, 4),                # distance au point de navigation ; tube (0x3c0bb)
+    (0xC0, 1, 2), (0x7680, 1, 2),                  # vague de la campagne (0x30627) ; memoire paginee
+    (0x6645, 1, 2),                                # l'ailier a rompu la formation (0x42250)
+) + tuple((0xD94 + 0x94 * k, 0x25, 4) for k in (1, 2, 3)     # cache des images des classes
+) + (
     (0x8D2B, 2, 2), (0x8D3A, 2, 2), (0x9D94, 1, 2), (0x9E16, 1, 2), (0x9E12, 1, 2), (0x9E42, 1, 2),
     (0x9E2C, 1, 2), (0xC27E, 1, 2), (0x662C, 1, 2), (0x8CF4, 1, 2), (0x6641, 1, 2), (0x6647, 1, 2),
     (0x2E10, 2, 2), (0x65A, 1, 2), (0x656, 1, 2), (0x658, 1, 2), (0x39A4, 1, 2), (0x31C2, 1, 2),
@@ -125,7 +134,7 @@ PILOTES, NPILOTES, TPILOTE = 0x6E80, 0x20, 0x2A
 PILOTE_MOTS = (0, 2, 6, 0x15, 0x17, 0x19, 0x1C, 0x20)
 PILOTE_LONGS = (9, 0xD, 0x11)                                      # decalage (vecteur)
 VAGUES, NVAGUES, TVAGUE = 0x682F, 21, 0x4D                         # (689B : points, + 0x1F)
-VAGUE_MOTS = tuple(range(0x35, 0x4D, 2))                           # escortes, fiches de pilote
+VAGUE_MOTS = (0x2B,) + tuple(range(0x35, 0x4D, 2))                # arrivee ; escortes, fiches de pilote
 VAGUE_LONGS = (0x1F, 0x23, 0x27)                                   # point de navigation
 
 
@@ -192,10 +201,21 @@ def carte():
     return _CARTE
 
 
+# table des vues du cockpit du Hornet (PCSHIP.V00, bloc 6 : 3 704 octets, des mots), en E464 quand
+# le cockpit charge (BFF4, octet) est celui de la classe 0 ; celle du TrainSim (classe 4) : la carte
+VUES_HORNET = (0xE464, 3704 // 2, 2)
+
+
 def convertir(d, carte_=None):
     """Image 68000 (64 Ko) depuis un DGROUP petit-boutiste (et inversement : retourner deux fois
     les memes champs rend l'image de depart)."""
     sortie = bytearray(d[:0x10000])
+    if carte_ is None and d[0xBFF4] == 0 and d[0x2E10] + d[0x2E11] == 1:   # (Hornet charge ;
+        # 2E10 = 1 : un mot, dans un ordre ou dans l'autre)
+        a, n, t = VUES_HORNET
+        for k in range(0x118, n):
+            v = struct.unpack_from("<H", d, a + t * k)[0]
+            struct.pack_into(">H", sortie, a + t * k, v)
     for a, n, t in (carte() if carte_ is None else carte_):
         f = {2: "H", 4: "I"}[t]
         for k in range(n):

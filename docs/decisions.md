@@ -370,3 +370,31 @@ dans `CLAUDE.md` (Decisions d'architecture).
   verrouillage `0x23aa2` : objet 7A6 ; etoiles `0x8818` : 3C25). Le Falcon les fait (monde.py,
   instruments.i...), le controle d'ensemble se fera donc avec le monde du Falcon et ses affichages
   de la campagne. IAT (68030 contre le modele, affichages simules) n'en depend pas.
+
+## 2026-10-26 : la mission 1 de la campagne en 68030 (logique, IAT)
+
+- **68030** : `mission.i` : `F_mission` (`0x305c7(a, b)` pour toute mission des donnees, lancement
+  `F_3c0bb`, debut de la boucle) ; objets de decor de la serie (`f_3eeda`, `f_3ede9`) ; choix du
+  point de navigation (`F_229d5`, `F_228ee`, `F_230d2`) ; table des vues du cockpit selon la classe
+  (`vues_cockpit` : Hornet, PCSHIP.V00, 3 704 octets ; aussi pour `depart.i`). `ia.i` : ailier
+  (ordre 4 de l'equipe 0 : `F_42466`, formation `F_422ac`, virage `F_423f4`, `F_42261`, `F_27f36`),
+  ordre 3 (`F_42ee7`, `F_42ea2`, `F_45d23`, `F_4590e`, `F_282c9`), messages radio de la situation,
+  grands vaisseaux (`F_4334e`). `combat.i` : entretien `F_6e09` (debut d'une vague a l'approche).
+  `boucle.i` : touches de la campagne (`F_6347`), images d'un grand vaisseau (`images_type13`).
+- **Donnees** (`make_mission.py`) : missions reperees par (serie, numero) : les 4 du TrainSim et
+  Enyo 1 ; tables des vues des deux cockpits ; objets de decor (CAMP.000, bloc 0).
+- **Carte de l'etat** (`etat68.py`) : les fiches des points de navigation (9156) ne sont des mots
+  qu'en +0 et +2 (le texte suit : retourne en mots, il etait melange en 68030) ; champ +0x2B des
+  vagues ; table des vues du Hornet selon le cockpit charge ; cache d'images des classes (D94) ;
+  2E08, C686, 9D58, C0, 7680, 6645, droite de l'objet -1. **Piege** : le nombre de points de
+  navigation est l'octet BD18 de l'original, dans le mot BD18 (type de l'objet -1) : en 68030,
+  l'octet bas est en BD19 (`NAV_N`).
+- **Verification** : IAT, operation 24 (mission depuis WC.EXE, puis 300 tours, 2 graines) : 602 pas,
+  **0 ecart** ; etats du vol de la campagne joues par le modele (`etats_campagne`, 10 instantanes)
+  avec des cas forces de l'ailier (modes 8 et 9, compte, rupture, pilotes), de l'ordre 3 (modes,
+  vaisseau designe, compteur) et des grands vaisseaux : suite complete, 35 808 cas et toutes les
+  parties, **0 ecart** ; TrainSim inchange (operation 23 ; aff68 : 0 ecart).
+- Reste pour jouer la mission sur le Falcon : le monde du Falcon et ses affichages de la campagne
+  (cockpit du Hornet, ecran de navigation, radio ; les instruments tirent au hasard et ecrivent
+  dans l'etat du jeu : `controle_falcon.py`), puis VOL.PRG avec la mission ; un briefing minimal ;
+  la suite de la mission (pilote automatique, carte, points de navigation, appontage).

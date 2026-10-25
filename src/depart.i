@@ -244,9 +244,9 @@ aff_3f068:
 	move.b	$9D64(a5),d1
 	ext.w	d1
 	bsr	f_3e8f0
-	move.l	donnees_mission+4,d0	; table des vues (bloc 6) dans le tas proche (0x724c)
-	lea	donnees_mission,a2
-	add.l	d0,a2
+	move.w	d4,d0			; table des vues (bloc 6) dans le tas proche (0x724c)
+	bsr	vues_cockpit
+	move.l	a0,a2
 	addq.l	#2,a2			; (destination prevue : E464)
 	move.w	(a2)+,d5		; taille
 	move.w	d5,d0

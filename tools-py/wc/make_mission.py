@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-# Donnees de la preparation d'une mission du TrainSim pour le 68030 (src/mission.i), tirees de la
+# Donnees de la preparation d'une mission (TrainSim, campagne) pour le 68030 (src/mission.i), tirees de la
 # copie du joueur (jamais diffusees) : build/data/mission.bin.
-#   +0 : 3 mots longs, decalages des parties : missions, cockpit, tailles des blocs ;
-#   missions : nombre (mot), puis par mission 6 blocs (destination, taille : mots ; octets, pairs)
-#     = ce que 0x3601a copie de MODULE.000 dans le DGROUP (serie 0 : TrainSim) ;
-#   cockpit : destination (E464), taille, octets : table des vues (PCSHIP.V04, bloc 6) ;
+#   +0 : 4 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor ;
+#   missions : nombre (mot), puis par mission : serie, numero (mots), 6 blocs (destination,
+#     taille : mots ; octets, pairs) = ce que 0x3601a copie de MODULE.000 dans le DGROUP ;
+#   cockpits : nombre, puis par cockpit : classe, destination (E464), taille (octets), mots :
+#     table des vues (fichier classe + 0x11 : PCSHIP.V04, PCSHIP.V00 ; bloc 6) ;
 #   tailles : nombre, puis (fichier, bloc : mots ; taille : mot long) des images de la liste
-#     2D22 (budget de 0x3e96f).
+#     2D22 (budget de 0x3e96f) ;
+#   decor : objets de decor des series (CAMP.000, bloc 0 : 13 x 4 x (image, lacet, tangage, roulis)).
 # Les blocs sont dans l'ordre du 68000 (carte de l'etat, etat68.py), a leur place dans le DGROUP.
 # Usage : make_mission.py [SORTIE]
 import struct
@@ -21,6 +23,9 @@ import ia  # noqa: E402
 import mission  # noqa: E402
 
 RACINE = Path(__file__).resolve().parents[2]
+# missions (serie, numero) : le TrainSim (serie 0 : les 4 adversaires), la campagne (Enyo 1)
+MISSIONS = [(0, b) for b in range(4)] + [(1, 0)]
+COCKPITS = (4, 0)                        # classes : TrainSim (PCSHIP.V04), Hornet (PCSHIP.V00)
 
 
 def converti(dest, octets):
@@ -40,15 +45,21 @@ def main():
     exe = (RACINE / "orig/gog/WC.EXE").read_bytes()
     m = ia.Mem(etat_depart.etat_falcon(exe, 0), None)
     nom = mission.fichier(m, m.w(0x1E6E + 2 * m.w(0x9D90)))
-    missions = struct.pack(">H", 4)
-    for b in range(4):                   # (serie a = 0 : les 4 adversaires)
+    missions = struct.pack(">H", len(MISSIONS))
+    for a, b in MISSIONS:                # (meme decoupe que 0x3601a)
+        missions += struct.pack(">HH", a, b)
         for k, (off, n, dest) in enumerate((
-                (b * 0x18, 0x18, 0x955C), (16 * b * 0x4D, 0x4D0, 0x687C),
-                (b << 10, 0x400, 0x9156), (32 * b * 0x2A, 0x540, 0x6E80),
-                (b * 0x28, 0x28, 0x959C), (0, 0x28, 0x9574))):
+                ((4 * a + b) * 0x18, 0x18, 0x955C), ((64 * a + 16 * b) * 0x4D, 0x4D0, 0x687C),
+                ((a << 12) + (b << 10), 0x400, 0x9156), ((128 * a + 32 * b) * 0x2A, 0x540, 0x6E80),
+                ((4 * a + b) * 0x28, 0x28, 0x959C), (a * 0x28, 0x28, 0x9574))):
             missions += bloc(dest, mission.bloc(nom, k)[off:off + n])
-    vues = mission.bloc(mission.fichier(m, 0x15), 6)
-    cockpit = bloc(0xE464, vues)
+    cockpit = struct.pack(">H", len(COCKPITS))
+    for cls in COCKPITS:                 # (tables des vues : des mots)
+        vues = mission.bloc(mission.fichier(m, cls + 0x11), 6)
+        mots = struct.unpack(f"<{len(vues) // 2}H", vues)
+        cockpit += struct.pack(">HHH", cls, 0xE464, len(vues)) + struct.pack(f">{len(mots)}H", *mots)
+    t = mission.bloc("CAMP.000", 0)      # objets de decor des series (f_3eeda : 4 x 4 mots)
+    decor = struct.pack(f">{len(t) // 2}h", *struct.unpack(f"<{len(t) // 2}h", t))
     tailles, n = b"", 0
     si = 0x2D22
     while m.w(si):
@@ -57,12 +68,12 @@ def main():
         n += 1
         si += 6
     tailles = struct.pack(">H", n) + tailles
-    tete = 12
-    data = struct.pack(">3I", tete, tete + len(missions), tete + len(missions) + len(cockpit))
-    sortie.write_bytes(data + missions + cockpit + tailles)
-    print(f"{sortie.relative_to(RACINE)} : {len(data + missions + cockpit + tailles)} octets "
-          f"({nom}, table des vues {len(vues)} octets, {n} tailles)")
-
+    tete = 16
+    data = struct.pack(">4I", tete, tete + len(missions), tete + len(missions) + len(cockpit),
+                       tete + len(missions) + len(cockpit) + len(tailles))
+    sortie.write_bytes(data + missions + cockpit + tailles + decor)
+    print(f"{sortie.relative_to(RACINE)} : {len(data + missions + cockpit + tailles + decor)} octets "
+          f"({nom} : {len(MISSIONS)} missions, {len(COCKPITS)} cockpits, {n} tailles)")
 
 if __name__ == "__main__":
     main()

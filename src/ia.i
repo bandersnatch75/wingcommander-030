@@ -141,6 +141,16 @@ SORTIE_L macro
 	unlk	a6
 	rts
 	endm
+poignee	macro				; pointeur d'images : \1 = fichier, \2 = bloc -> \3 (registre de donnees,
+					; autre que \1)
+	moveq	#0,\3
+	move.w	\1,\3
+	and.w	#$ff,\3
+	or.w	#$100,\3		; (segment 0x1nn : jamais nul, meme pour le fichier 0)
+	swap	\3
+	move.w	\2,\3
+	addq.w	#1,\3
+	endm
 NONMOD	macro				; branche non modelisee (code \1)
 	move.w	#\1,d0
 	bra	vol_non_modelise
@@ -2044,7 +2054,7 @@ F_449d4:
 	bsr	F_43e60
 .d2:	move.w	d4,d0
 	bsr	F_444c9
-.radio:	cmp.w	G_AILIER(a5),d4		; l'ailier designe : messages radio (non modelises)
+.radio:	cmp.w	G_AILIER(a5),d4		; l'ailier designe : messages radio
 	bne	.fin
 	cmp.w	#12,O_TYPE(a5)
 	bne	.fin
@@ -2055,7 +2065,10 @@ F_449d4:
 	bge	.r1
 	cmp.b	#15,O_AGR(a5,d4.w)
 	blt	.r1
-	NONMOD	1
+	move.w	d4,d0			; devenu agressif : message 4
+	moveq	#4,d1
+	bsr	F_24410
+	bra	.fin
 .r1:	moveq	#0,d0
 	bsr	F_4646e
 	move.w	d0,d5			; h0
@@ -2067,7 +2080,14 @@ F_449d4:
 	bge	.fin
 	cmp.w	#35,d5
 	bge	.fin
-	NONMOD	2
+	move.w	d4,d0			; le joueur faiblit : 8 si l'ailier va mieux, sinon 4
+	bsr	F_4646e
+	moveq	#4,d1
+	cmp.w	d5,d0
+	ble	.r2
+	moveq	#8,d1
+.r2:	move.w	d4,d0
+	bsr	F_24410
 .fin:	addq.l	#2,sp
 	OWS	O_SITUATION,d4,d6,d0
 	SORTIE
@@ -3866,9 +3886,14 @@ F_4310f:
 	bne	.f
 	OW	O_ORDRE,d4,d0
 	cmp.w	#2,d0
-	bne	.o4
+	bne	.o3
 	move.w	d4,d0
 	bsr	F_42df7
+	bra	.c
+.o3:	cmp.w	#3,d0
+	bne	.o4
+	move.w	d4,d0
+	bsr	F_42ee7
 	bra	.c
 .o4:	cmp.w	#4,d0
 	bne	.o5
@@ -4270,7 +4295,420 @@ F_425d0:
 	OW	O_EQUIPE,d0,d1
 	tst.w	d1
 	bne	F_424f2
-	NONMOD	9
+	; (equipe 0 : l'ailier du joueur, 0x42466)
+; d0.w = i : ordre 4 d'un vaisseau de l'equipe 0, selon son mode tactique : -1 -> 8, 4 / 6 combat,
+; 8 formation (0x422ac), 9 virage (0x423f4), les autres -> -1 (0x42466).
+F_42466:
+	move.l	d4,-(sp)
+	move.w	d0,d4
+	OW	O_MODE,d4,d1
+	cmp.w	#-1,d1
+	bne	.a
+	moveq	#8,d1
+	bra	.mode
+.a:	cmp.w	#4,d1
+	bne	.b
+	bsr	F_420b3
+	bra	.c
+.b:	cmp.w	#6,d1
+	bne	.d
+	bsr	F_42069
+.c:	move.w	d0,d1
+	move.w	d4,d0
+	bsr	F_421ac
+	bra	.f
+.d:	cmp.w	#8,d1
+	bne	.e
+	bsr	F_422ac
+	bra	.f
+.e:	cmp.w	#9,d1
+	bne	.g
+	bsr	F_423f4
+	bra	.f
+.g:	moveq	#-1,d1
+.mode:	move.w	d4,d0
+	bsr	F_457a6
+.f:	move.l	(sp)+,d4
+	rts
+F_42250:				; l'ailier rompt la formation (6645) : plus de compte
+	move.w	#1,$6645(a5)
+	move.w	#-1,$6647(a5)
+	rts
+; d0.w = k : fin du compte de l'ailier selon son pilote : il rompt, ou attend encore (-40) ;
+; pilote 5 : une chance sur deux (0x42261).
+F_42261:
+	cmp.w	#4,d0
+	ble	F_42250
+	cmp.w	#8,d0
+	beq	F_42250
+	cmp.w	#$b,d0
+	beq	F_42250
+	cmp.w	#6,d0
+	beq	F_42250
+	cmp.w	#5,d0
+	bne	.a
+	moveq	#100,d0
+	bsr	m_hasard
+	cmp.w	#50,d0
+	blt	F_42250
+.a:	move.w	#-40,$6647(a5)
+	rts
+; d0.w = i, a0 = point -> d0 : cosinus (x 100) entre l'avant de i et la direction de i vers le
+; point (B854) (0x27f36).
+F_27f36:
+	movem.l	d4/a2,-(sp)
+	lea	-12(sp),sp
+	move.w	d0,d4
+	OV	O_POS,d4,a1,d1
+	move.l	sp,a2
+	moveq	#3-1,d1
+.d:	move.l	(a0)+,d0
+	sub.l	(a1)+,d0
+	move.l	d0,(a2)+
+	dbra	d1,.d
+	move.l	sp,a0
+	bsr	m_norm
+	move.l	sp,a0
+	OV	O_AVANT,d4,a1,d0
+	bsr	m_scal
+	muls.w	#100,d0			; (produit 16 bits, puis >> 8 sur le mot)
+	asr.w	#8,d0
+	ext.l	d0
+	move.w	d0,G_COS_I(a5)
+	lea	12(sp),sp
+	movem.l	(sp)+,d4/a2
+	rts
+F_4598f:				; d0.w = i, d1.w = j : vitesse de j (0x4598f)
+	OL	O_CONSIGNE,d1,d1
+	bra	F_2d124
+; d0.w = i : ailier, mode 8 (0x422ac) : sa place dans la formation ; un ennemi qui vise le chef a
+; moins de 12 000 : compte (6647), puis il rompt, ou message 3 ; sinon un ennemi a moins de 16 000 :
+; message 2 ; loin du chef : le rejoindre (postcombustion s'il lui tourne le dos et va lentement).
+F_422ac:
+	ENTREE
+	move.w	d0,d4
+	OW	O_CHEF,d4,d5
+	cmp.w	#-1,d5
+	bne	.a
+	move.w	d4,d5
+.a:	move.w	d4,d0
+	bsr	F_44473
+	move.w	d5,d0
+	move.w	#$2ee0,d1
+	bsr	F_45cb9
+	tst.w	d0
+	beq	.sans
+	move.w	G_AILIER(a5),d0
+	cmp.w	d4,d0
+	beq	.c
+	cmp.w	#-1,d0
+	bne	.r
+.c:	move.w	$6647(a5),d0
+	cmp.w	#-1,d0
+	bge	.c1
+	addq.w	#1,$6647(a5)
+	bra	.r
+.c1:	beq	.r
+	subq.w	#1,$6647(a5)
+	bne	.r
+	OW	O_PILOTE,d4,d0
+	bsr	F_42261
+.r:	tst.w	$6645(a5)
+	beq	.r1
+	move.w	d4,d0
+	move.w	G_CA4A(a5),d1
+	moveq	#6,d2
+	bsr	F_46337
+	bra	.loin
+.r1:	cmp.w	G_AILIER(a5),d4
+	bne	.loin
+	cmp.w	#-1,$6647(a5)
+	bne	.loin
+	move.w	d4,d0
+	moveq	#3,d1
+	bsr	F_24410
+	move.w	#$28,$6647(a5)
+	bra	.loin
+.sans:	cmp.w	G_AILIER(a5),d4
+	bne	.loin
+	move.w	$31c2(a5),d0
+	cmp.w	$660b(a5),d0
+	beq	.loin
+	move.w	d4,d0
+	move.w	#$3e80,d1
+	bsr	F_45afa
+	tst.w	d0
+	beq	.loin
+	tst.w	$8d96(a5)		; (message de la radio en cours : 0x221c4)
+	bgt	.loin
+	tst.w	$6624(a5)
+	bne	.loin
+	move.w	d4,d0
+	moveq	#2,d1
+	bsr	F_24410
+	move.w	$660b(a5),$31c2(a5)
+.loin:	OW	O_ETAT,d4,d0
+	cmp.w	#-1,d0
+	bne	.f
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_27e1d
+	cmp.w	#$2328,d0
+	ble	.f
+	OV	O_POS,d5,a0,d0
+	move.w	d4,d0
+	bsr	F_27f36
+	cmp.w	#$55,d0
+	ble	.vis
+	move.w	d4,d0
+	bsr	F_2d1ed
+	cmp.w	#$6e,d0
+	bge	.vis
+	move.w	d4,d0
+	moveq	#10,d1
+	bsr	F_2f80d
+	bra	.f
+.vis:	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_281ac
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_4598f
+.f:	SORTIE
+; d0.w = i : ailier, mode 9 (etape BEA8) : 0 -> virage impose (angles vises), 1 -> fini, combat de
+; sa cible ; ensuite remis a 0 (0x423f4).
+F_423f4:
+	move.l	d4,-(sp)
+	move.w	d0,d4
+	move.b	O_ETAPE(a5,d4.w),d1
+	bne	.a
+	bsr	F_2d1c9
+	OWS	O_VISE_L,d4,#-30,d0
+	OWS	O_VISE_R,d4,#-45,d0
+	OWS	O_VISE_T,d4,#-20,d0
+	addq.b	#1,O_ETAPE(a5,d4.w)
+	bra	.f
+.a:	cmp.b	#1,d1
+	bne	.b
+	bsr	F_45440
+	tst.w	d0
+	beq	.f
+	OB	O_CIBLE,d4,d1
+	move.w	d4,d0
+	moveq	#6,d2
+	bsr	F_46337
+	bra	.f
+.b:	clr.b	O_ETAPE(a5,d4.w)
+.f:	move.l	(sp)+,d4
+	rts
+; d0.w = j -> d0 = 1 s'il y a un vaisseau (types 12-13, pas en etat 9, d'une autre equipe) qui
+; vise j : le plus proche (CA4A, distance CE96 ; non signee) (0x45d23).
+F_45d23:
+	ENTREE
+	move.w	d0,d4
+	move.w	#-1,G_CA4A(a5)
+	moveq	#0,d5
+.s:	move.w	d5,d0
+	add.w	d0,d0
+	cmp.w	#12,O_TYPE(a5,d0.w)
+	blt	.n
+	cmp.w	#9,O_ETAT(a5,d0.w)
+	beq	.n
+	move.w	d4,d1
+	add.w	d1,d1
+	move.w	O_EQUIPE(a5,d0.w),d2
+	cmp.w	O_EQUIPE(a5,d1.w),d2
+	beq	.n
+	OB	O_CIBLE,d5,d0
+	cmp.w	d4,d0
+	bne	.n
+	move.w	d5,d0
+	move.w	d4,d1
+	bsr	F_27e1d
+	cmp.w	#-1,G_CA4A(a5)
+	beq	.p
+	cmp.w	G_DIST(a5),d0
+	bcc	.n
+.p:	move.w	d5,G_CA4A(a5)
+	move.w	d0,G_DIST(a5)
+.n:	addq.w	#1,d5
+	cmp.w	#10,d5
+	blt	.s
+	moveq	#0,d0
+	cmp.w	#-1,G_CA4A(a5)
+	beq	.f
+	moveq	#1,d0
+.f:	SORTIE
+F_4590e:				; d0.w = i : demi-vitesse de sa classe (0x4590e)
+	OW	O_CLASSE,d0,d1
+	mulu.w	#$6f,d1
+	add.w	#$49f2,d1
+	and.l	#$ffff,d1
+	move.w	(a5,d1.l),d1
+	asr.w	#1,d1
+	ext.l	d1
+	asl.l	#8,d1
+	bra	F_2d124
+; d0.w = i, a0 = point : le viser, puis lacet vise retourne (+-90) (0x282c9).
+F_282c9:
+	move.l	d4,-(sp)
+	move.w	d0,d4
+	bsr	p_viser_point
+	move.w	d4,d0
+	add.w	d0,d0
+	move.w	O_VISE_L(a5,d0.w),d1
+	bmi	.n
+	sub.w	#$5a,d1
+	bra	.s
+.n:	add.w	#$5a,d1
+.s:	move.w	d1,O_VISE_L(a5,d0.w)
+	move.l	(sp)+,d4
+	rts
+F_282fd:				; d0.w = i, d1.w = j (0x282fd)
+	OV	O_POS,d1,a0,d1
+	bra	F_282c9
+; d0.w = i, d1.w = j : rejoindre j ; a moins de 5 000 : mode 5, se detourner (0x42ea2).
+F_42ea2:
+	movem.l	d4-d6,-(sp)
+	move.w	d0,d4
+	move.w	d1,d5
+	bsr	F_27e1d
+	move.w	d0,d6
+	move.w	d4,d0
+	move.w	d5,d1
+	move.w	d6,d2
+	bsr	F_42caa
+	cmp.w	#$1388,d6
+	bge	.f
+	move.w	d4,d0
+	moveq	#5,d1
+	bsr	F_457a6
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_282fd
+.f:	movem.l	(sp)+,d4-d6
+	rts
+; d0.w = i : ordre 3, attaque du vaisseau designe (D3E6) : sans lui, ordre 0 ; tous les 10 pas, un
+; vaisseau qui le vise a moins de 6 000 -> combat ; parfois loin de lui -> mode 1 ; puis selon le
+; mode : -1 -> 5, 1 rejoindre, 5 ennemi proche ou demi-vitesse et detour, 6 combat (0x42ee7).
+F_42ee7:
+	ENTREE
+	move.w	d0,d4
+	OW	O_GROUPE,d4,d0
+	bsr	F_45353
+	move.w	d0,d5			; j
+	cmp.w	#-1,d5
+	bne	.a
+	move.w	d4,d0
+	moveq	#0,d1
+	bsr	F_45779
+	bra	.f
+.a:	move.b	O_C236(a5,d4.w),d0
+	ext.w	d0
+	ext.l	d0
+	divs.w	#10,d0
+	swap	d0
+	tst.w	d0
+	bne	.b
+	move.w	d5,d0
+	bsr	F_45d23
+	tst.w	d0
+	beq	.b
+	cmp.w	#$1770,G_DIST(a5)
+	bge	.b
+	OW	O_MODE,d4,d0
+	cmp.w	#6,d0
+	beq	.b
+	move.w	d4,d0
+	move.w	G_CA4A(a5),d1
+	moveq	#6,d2
+	bsr	F_46337
+.b:	OW	O_MODE,d4,d0
+	cmp.w	#1,d0
+	beq	.c
+	move.b	O_C236(a5,d4.w),d0
+	and.w	#7,d0
+	cmp.w	#4,d0
+	bne	.c
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_27e1d
+	cmp.w	#$2710,d0
+	ble	.c
+	move.w	d4,d0
+	moveq	#1,d1
+	bsr	F_457a6
+.c:	OW	O_MODE,d4,d0
+	cmp.w	#-1,d0
+	bne	.m1
+	move.w	d4,d0
+	moveq	#5,d1
+	bsr	F_457a6
+	bra	.f
+.m1:	cmp.w	#1,d0
+	bne	.m5
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_42ea2
+	bra	.f
+.m5:	cmp.w	#5,d0
+	bne	.m6
+	move.w	d4,d0
+	move.w	#$1b58,d1
+	bsr	F_45a56
+	move.b	d0,O_CIBLE(a5,d4.w)
+	cmp.b	#-1,d0
+	beq	.m5b
+	ext.w	d0
+	move.w	d0,d1
+	move.w	d4,d0
+	moveq	#6,d2
+	bsr	F_46337
+	bra	.f
+.m5b:	move.w	d4,d0
+	bsr	F_4590e
+	move.w	d4,d0
+	bsr	F_45440
+	tst.w	d0
+	beq	.f
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_282fd
+	bra	.f
+.m6:	cmp.w	#6,d0
+	bne	.g
+	move.w	d4,d0
+	bsr	F_42069
+	move.w	d0,d1
+	move.w	d4,d0
+	bsr	F_421ac
+	bra	.f
+.g:	move.w	d4,d0
+	moveq	#-1,d1
+	bsr	F_457a6
+.f:	SORTIE
+; d0.w = i : decision d'un grand vaisseau (type 13) : sequenceur, puis l'ordre ; sans ordre (-1) :
+; rien, sauf la classe 0x15 (non modelisee) ; 5 : 0x41f68 ; les autres : non modelises (0x4334e).
+F_4334e:
+	move.l	d4,-(sp)
+	move.w	d0,d4
+	bsr	F_43e01
+	tst.w	d0
+	bne	.f
+	OW	O_ORDRE,d4,d0
+	cmp.w	#-1,d0
+	bne	.o5
+	OW	O_CLASSE,d4,d0
+	cmp.w	#$15,d0
+	bne	.f
+	NONMOD	11			; grand vaisseau de classe 0x15 (0x43323)
+.o5:	cmp.w	#5,d0
+	bne	.nm
+	move.w	d4,d0
+	bsr	F_41f68
+.f:	move.l	(sp)+,d4
+	rts
+.nm:	NONMOD	12			; ordre d'un grand vaisseau (0x4334e)
 ; d0.w = i, d1.w = j, d2.w = d (non signee) : rejoindre j.
 F_42caa:
 	movem.l	d4-d6,-(sp)

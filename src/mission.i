@@ -1,27 +1,23 @@
-; mission.i - debut d'une etape du TrainSim en 68030, au bit pres comme le modele (mission.py,
-; frontieres.py ; memes noms F_xxxxx) : preparation de la mission (0x305c7 : fichier des missions,
-; objets remis a zero, vaisseaux, points de navigation), lancement (0x3b4ee, 40 pas), debut de la
-; boucle (0x30e9f, vue 0x2a1bd, decor), et les frontieres a la maniere du Falcon : pointeurs
+; mission.i - debut d'une etape du TrainSim ou d'une mission de la campagne en 68030, au bit pres
+; comme le modele (mission.py, frontieres.py ; memes noms F_xxxxx) : preparation de la mission
+; (0x305c7 : fichier des missions, objets remis a zero, decor de la serie, vaisseaux, points de
+; navigation et choix du premier), lancement (0x3b4ee, 40 pas ; campagne : 0x3c0bb, 25 pas), debut
+; de la boucle (0x30e9f, vue 0x2a1bd, decor), et les frontieres a la maniere du Falcon : pointeurs
 ; d'images = poignees non nulles ((fichier | 0x100) << 16 | bloc + 1), budget d'images de la machine de
 ; reference, geometrie de la vue dans le fichier du cockpit. A inclure apres vol.i, ia.i,
 ; combat.i, boucle.i.
 ; Donnees (tools-py/wc/make_mission.py, depuis la copie du joueur), a l'etiquette donnees_mission :
-;   +0 : 3 mots longs, decalages des parties : missions, cockpit, tailles des blocs
-;   missions : mot (nombre), par mission 6 blocs : destination, taille (mots), octets (pairs) ;
-;   cockpit : destination, taille, octets ; tailles : nombre, (fichier, bloc : mots, taille :
-;   mot long). Les blocs sont dans l'ordre du 68000 (carte de l'etat, etat68.py).
+;   +0 : 4 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor ;
+;   missions : mot (nombre), par mission : serie, numero, 6 blocs : destination, taille (mots),
+;   octets (pairs) ; cockpits : nombre, par cockpit : classe, destination, taille, octets ;
+;   tailles : nombre, (fichier, bloc : mots, taille : mot long) ; decor : 13 series x 4 x (image,
+;   lacet, tangage, roulis). Les blocs sont dans l'ordre du 68000 (carte de l'etat, etat68.py).
+
+NAV_N	equ	$bd19			; nombre de points de navigation : octet BD18 de l'original,
+					; dans le mot BD18 (type de l'objet -1) : octet bas, en BD19
 
 ; --- frontieres ---------------------------------------------------------------------------------
-poignee	macro				; \1 = fichier, \2 = bloc -> \3 (registre de donnees,
-					; autre que \1)
-	moveq	#0,\3
-	move.w	\1,\3
-	and.w	#$ff,\3
-	or.w	#$100,\3		; (segment 0x1nn : jamais nul, meme pour le fichier 0)
-	swap	\3
-	move.w	\2,\3
-	addq.w	#1,\3
-	endm
+; (poignee : macro de ia.i)
 
 ; d0.w = liste (pointeur du champ, fichier (-1 : d1), bloc ; fin 0) : images chargees (0x3e8f0).
 f_3e8f0:
@@ -86,8 +82,11 @@ f_3e96f:
 	movem.l	(sp)+,d4/a2-a3
 	rts
 
-; d0.w = a : images du TrainSim (fichier 0xC) (0x3eeda).
+; d0.w = a : images des planetes (fichier 0xC) ; campagne (serie a > 0) : jusqu'a 4 objets de
+; decor de la serie (table de CAMP.000, bloc 0 : donnees, partie decor ; objets dans 2E08)
+; (0x3eeda).
 f_3eeda:
+	movem.l	d4-d6,-(sp)
 	tst.l	$9f46(a5)
 	bne	.f
 	poignee	#$c,#0,d1
@@ -96,8 +95,75 @@ f_3eeda:
 	bne	.f
 	subq.w	#1,d0
 	bmi	.f
-	NONMOD	121			; images de la campagne
-.f:	rts
+	and.l	#$ffff,d0
+	lsl.l	#5,d0			; (4 entrees de 8 octets par serie)
+	move.l	donnees_mission+12,d4
+	add.l	#donnees_mission,d4
+	add.l	d0,d4			; entree
+	moveq	#0,d5			; si
+.e:	moveq	#-1,d6			; objet
+	move.l	d4,a0
+	cmp.w	#-1,(a0)
+	beq	.k
+	bsr	F_286b8
+	move.w	d0,d6
+	cmp.w	#-1,d6
+	beq	.k
+	move.l	d4,a0
+	bsr	f_3ede9
+.k:	move.w	d5,d0
+	add.w	d0,d0
+	move.w	d6,$2e08(a5,d0.w)
+	addq.l	#8,d4
+	addq.w	#1,d5
+	cmp.w	#4,d5
+	blt	.e
+.f:	movem.l	(sp)+,d4-d6
+	rts
+
+; d0.w = k, a0 = entree (image de PLANETS.VGA, lacet, tangage, roulis) : objet de decor k (type 3),
+; a 0x753000 devant dans la direction des trois angles (axes de l'objet 63) (0x3ede9).
+f_3ede9:
+	movem.l	d4/a2-a3,-(sp)
+	move.w	d0,d4
+	move.l	a0,a2
+	OWS	O_TYPE,d4,#3,d0
+	moveq	#$3f,d0
+	bsr	F_27ae2
+	moveq	#$3f,d0
+	move.w	2(a2),d1
+	neg.w	d1
+	moveq	#1,d2			; lacet (0x27d50)
+	bsr	p_tourner_objet
+	moveq	#$3f,d0
+	move.w	4(a2),d1
+	neg.w	d1
+	moveq	#0,d2			; tangage (0x27d1f)
+	bsr	p_tourner_objet
+	moveq	#$3f,d0
+	move.w	6(a2),d1
+	moveq	#2,d2			; roulis (0x27d81)
+	bsr	p_tourner_objet
+	move.w	(a2),d0			; image
+	addq.w	#1,d0
+	poignee	#$c,d0,d1
+	OLS	O_C754,d4,d1,d0
+	lea	O_AVANT+12*$3f(a5),a2
+	OV	O_POS,d4,a3,d0
+	moveq	#3-1,d0
+.p:	move.w	d0,-(sp)
+	move.l	(a2)+,d0
+	move.l	#$753000,d1
+	bsr	m_fmul
+	move.l	d0,(a3)+
+	move.w	(sp)+,d0
+	dbra	d0,.p
+	OWS	O_BEB2,d4,#0,d0
+	OWS	O_IMAGE,d4,#0,d0
+	OWS	O_CLASSE,d4,#0,d0
+	OWS	$b8f6,d4,#$ff,d0
+	movem.l	(sp)+,d4/a2-a3
+	rts
 
 ; Images des objets communs (0x3f587) : liste 2CDA, recopies entre classes, places (0x307f9).
 f_3f587:
@@ -231,9 +297,8 @@ f_3f068:
 	move.b	$9d64(a5),d1
 	ext.w	d1
 	bsr	f_3e8f0
-	move.l	donnees_mission+4,d0	; table des vues du cockpit
-	lea	donnees_mission,a0
-	add.l	d0,a0
+	move.w	d4,d0			; table des vues du cockpit de la classe
+	bsr	vues_cockpit
 	moveq	#0,d0
 	move.w	(a0)+,d0		; destination
 	move.w	d0,$9eb2(a5)
@@ -277,6 +342,24 @@ f_3f068:
 	move.l	d1,$769(a5)
 .f:	movem.l	(sp)+,d4/a2
 	rts
+
+; d0.w = classe -> a0 = table des vues de son cockpit dans les donnees (destination, taille,
+; octets) ; non modelise si elle n'y est pas.
+vues_cockpit:
+	move.l	donnees_mission+4,d1
+	lea	donnees_mission,a0
+	add.l	d1,a0
+	move.w	(a0)+,d1
+	bra	.ts
+.t:	cmp.w	(a0)+,d0
+	beq	.f
+	addq.l	#2,a0
+	moveq	#0,d2
+	move.w	(a0)+,d2
+	add.l	d2,a0
+.ts:	dbra	d1,.t
+	NONMOD	133			; cockpit absent des donnees
+.f:	rts
 
 ; d0.w = v : geometrie de la vue v (0x87c1) : table des vues du cockpit ([9EB2] : decalage de
 ; l'entree v en +2 + 2 v) ou 3BEF / 3BFF (vues 4, 5).
@@ -349,27 +432,31 @@ f_3ea73:
 
 ; --- preparation de la mission (0x305c7) ----------------------------------------------------------
 ; d0.w = a, d1.w = b : donnees de la mission b de la serie a (0x3601a) : six blocs du fichier des
-; missions, pris dans les donnees (deja dans l'ordre du 68000).
+; missions, pris dans les donnees (deja dans l'ordre du 68000 ; missions reperees par a, b).
 F_3601a:
-	tst.w	d0
-	beq	.a
-	NONMOD	127			; autre serie que le TrainSim
-.a:	move.l	donnees_mission,d0
+	move.l	d4,-(sp)
+	move.l	donnees_mission,d2
 	lea	donnees_mission,a0
-	add.l	d0,a0
-	cmp.w	(a0)+,d1
-	blt	.b
-	NONMOD	128
-.b:	moveq	#0,d2			; mission b : six blocs a sauter b fois
+	add.l	d2,a0
+	move.w	(a0)+,d2		; nombre de missions
 	bra	.ms
-.m:	moveq	#6-1,d3
+.m:	move.l	(a0)+,d3		; serie, numero
+	cmp.w	d3,d1
+	bne	.s
+	swap	d3
+	cmp.w	d3,d0
+	beq	.t
+.s:	moveq	#6-1,d3			; six blocs a sauter
 .mb:	addq.l	#2,a0
-	move.w	(a0)+,d0
-	addq.w	#1,d0
-	and.w	#$fffe,d0
-	add.w	d0,a0
+	moveq	#0,d4
+	move.w	(a0)+,d4
+	addq.l	#1,d4
+	and.w	#$fffe,d4
+	add.l	d4,a0
 	dbra	d3,.mb
-.ms:	dbra	d1,.m
+.ms:	dbra	d2,.m
+	NONMOD	128			; mission absente des donnees
+.t:	move.l	(sp)+,d4
 	moveq	#6-1,d3
 .c:	moveq	#0,d0
 	move.w	(a0)+,d0
@@ -485,7 +572,7 @@ p_carte:
 F_31c3e:
 	ENTREE_L 12
 	clr.w	$1114(a5)
-	clr.b	$bd18(a5)
+	clr.b	NAV_N(a5)
 	moveq	#0,d6			; si
 	move.l	#$9156,d4		; di
 	clr.l	-12(a6)
@@ -495,7 +582,7 @@ F_31c3e:
 .l:	cmp.w	#-1,(a5,d4.l)
 	beq	.fin
 	move.w	(a5,d4.l),d5		; t
-	move.b	$bd18(a5),d0
+	move.b	NAV_N(a5),d0
 	ext.w	d0
 	mulu.w	#$19,d0
 	lea	(a5,d0.l),a2		; enregistrement - D256
@@ -527,7 +614,7 @@ F_31c3e:
 	bsr	v_copie
 	lea	9(a3),a0
 	bsr	v_plus
-.s:	move.b	$bd18(a5),$c462(a5,d6.w)
+.s:	move.b	NAV_N(a5),$c462(a5,d6.w)
 	addq.w	#1,d6
 .e:	move.w	d5,$d25b(a2)
 	move.b	3(a5,d4.l),$d25d(a2)	; (octet bas du mot +2)
@@ -537,24 +624,150 @@ F_31c3e:
 	lea	-12(a6),a0
 	lea	$d263(a2),a1
 	bsr	v_copie
-	move.b	$bd18(a5),d0
+	move.b	NAV_N(a5),d0
 	ext.w	d0
 	bsr	p_carte
 	move.w	d7,$d25f(a2)
-	addq.b	#1,$bd18(a5)
+	addq.b	#1,NAV_N(a5)
 	add.l	#$40,d4
 	bra	.l
 .fin:	st	$c462(a5,d6.w)
-	move.b	$bd18(a5),d0
+	move.b	NAV_N(a5),d0
 	ext.w	d0
 	mulu.w	#$19,d0
 	move.w	#-1,$d25b(a5,d0.l)
 	clr.b	$c684(a5)
 	clr.b	$660d(a5)
-	tst.b	$bd18(a5)
+	tst.b	NAV_N(a5)
 	beq	.f
-	NONMOD	130			; choix du point de navigation (0x229d5)
+.ch:	move.b	$c684(a5),d0		; premier point selectionnable (0x229d5)
+	ext.w	d0
+	bsr	F_229d5
+	tst.w	d0
+	bne	.f
+	addq.b	#1,$c684(a5)
+	bra	.ch
 .f:	SORTIE_L
+
+; d0.w = n -> d0 = 1 si le point de navigation n est a sauter : nom ([D25F], [D261]) commencant
+; par '.', vaisseau de pilote nomme, ou vaisseau de type 7 present quand le dernier point de la
+; table est du type 0 (0x228ee).
+F_228ee:
+	movem.l	d4-d5,-(sp)
+	mulu.w	#$19,d0
+	lea	(a5,d0.l),a0
+	moveq	#0,d1
+	move.w	$d25f(a0),d1
+	cmp.b	#$2e,(a5,d1.l)
+	beq	.oui
+	move.w	$d261(a0),d1
+	cmp.b	#$2e,(a5,d1.l)
+	beq	.oui
+	move.b	$d25d(a0),d5
+	ext.w	d5			; p
+	move.w	$d25b(a0),d1		; vaisseau (types 1 a 4 : 0x22fc2) ?
+	beq	.non
+	cmp.w	#4,d1
+	bhi	.non
+	move.w	d5,d0
+	mulu.w	#$2a,d0
+	tst.b	$6ea6(a5,d0.l)
+	bne	.oui
+	move.b	NAV_N(a5),d0
+	ext.w	d0
+	mulu.w	#$19,d0
+	tst.w	$d25b(a5,d0.l)
+	bne	.non
+	move.w	d5,d0
+	bsr	F_45353
+	move.w	d0,d4
+	move.w	d5,d0
+	mulu.w	#$2a,d0
+	cmp.w	#7,$6e86(a5,d0.l)
+	bne	.non
+	cmp.w	#-1,d4
+	beq	.non
+.oui:	moveq	#1,d0
+	bra	.f
+.non:	moveq	#0,d0
+.f:	movem.l	(sp)+,d4-d5
+	rts
+
+; d0.w = n -> d0 : choix du point de navigation n (C684 ; ramene dans la liste C462, -1 : le
+; dernier) ; 0 si le point est a sauter, sinon 660D, type du point dans CDE2, distance (0x229d5).
+F_229d5:
+	move.l	d4,-(sp)
+	move.w	d0,d4
+	bpl	.a
+	moveq	#0,d4
+.b:	cmp.b	#-1,$c462(a5,d4.w)
+	beq	.c
+	move.b	NAV_N(a5),d0
+	ext.w	d0
+	cmp.w	d4,d0
+	ble	.c
+	addq.w	#1,d4
+	bra	.b
+.c:	subq.w	#1,d4
+.a:	move.b	NAV_N(a5),d0
+	ext.w	d0
+	cmp.w	d4,d0
+	bge	.d
+	moveq	#0,d4
+.d:	cmp.b	#-1,$c462(a5,d4.w)
+	bne	.e
+	moveq	#0,d4
+.e:	move.b	d4,$c684(a5)
+	move.b	$c462(a5,d4.w),d0
+	ext.w	d0
+	bsr	F_228ee
+	tst.w	d0
+	bne	.z
+	move.b	$c684(a5),d0
+	ext.w	d0
+	move.b	$c462(a5,d0.w),d0
+	move.b	d0,$660d(a5)
+	ext.w	d0
+	mulu.w	#$19,d0
+	move.w	$d25b(a5,d0.l),O_MODE(a5)
+	moveq	#0,d0
+	bsr	F_230d2
+	moveq	#1,d0
+	bra	.f
+.z:	moveq	#0,d0
+.f:	move.l	(sp)+,d4
+	rts
+
+; d0.w = f : distance au point de navigation choisi (660D) : C686 = longueur du vecteur du joueur
+; vers le point, dans son repere, >> 8 (0x230d2 ; f : 0x22ed7, non modelise).
+F_230d2:
+	tst.w	d0
+	beq	.a
+	NONMOD	134			; 0x230d2 avec 0x22ed7
+.a:	ENTREE_L 24
+	move.b	$660d(a5),d4
+	ext.w	d4
+	move.w	d4,d0
+	bsr	F_22b25
+	move.w	d4,d0
+	mulu.w	#$19,d0
+	lea	$d263(a5,d0.l),a0
+	lea	O_POS(a5),a1
+	lea	-24(a6),a2
+	moveq	#3-1,d1
+.v:	move.l	(a0)+,d0
+	sub.l	(a1)+,d0
+	move.l	d0,(a2)+
+	dbra	d1,.v
+	moveq	#0,d0
+	lea	-24(a6),a0
+	lea	-12(a6),a1
+	bsr	v_repere
+	lea	-12(a6),a0
+	bsr	p_spherique
+	asr.l	#8,d0
+	move.l	d0,$c686(a5)
+	SORTIE_L
 
 ; Vaisseaux de la mission (0x30627) : le joueur (fiche 9560), les fiches 9562.. disponibles et
 ; hors des vagues ; points de navigation ; 8CF4.
@@ -852,7 +1065,7 @@ F_30e9f:
 .n:	move.w	d5,d0
 	bsr	F_22b25
 	addq.w	#1,d5
-.ns:	move.b	$bd18(a5),d0
+.ns:	move.b	NAV_N(a5),d0
 	ext.w	d0
 	cmp.w	d0,d5
 	blt	.n
@@ -994,6 +1207,60 @@ F_debut_boucle:
 	clr.w	$ae(a5)
 	move.l	(sp)+,d4
 	rts
+
+; Lancement d'une mission de la campagne (0x3c0bb) : musique, vue du cockpit imposee, son, 25 pas
+; (0x6d7d) avec le tube de lancement (0x3c000, 0x53bb, 0x24bba : affichage) ; AC = 1 pendant le
+; lancement (une touche l'arrete : non modelise).
+LANCEMENT_C	equ	$19
+F_3c0bb:
+	move.l	d4,-(sp)
+	move.l	#$7eeb,d0
+	bsr	appel_affichage
+	poignee	#1,#7,d0
+	move.l	d0,$9d58(a5)
+	move.w	#1,$ac(a5)
+	moveq	#0,d0
+	moveq	#0,d1
+	bsr	F_2a1a4
+	tst.w	$654(a5)
+	beq	.s
+	moveq	#0,d0
+	moveq	#0,d1
+	moveq	#$7f,d2
+	moveq	#$40,d3
+	bsr	appel_son
+.s:	move.w	#1,$b0(a5)
+	moveq	#LANCEMENT_C-1,d4
+.l:	bsr	F_6d7d
+	tst.w	d0
+	beq	.n
+	move.l	#$3c000,d0
+	bsr	appel_affichage
+	move.l	#$3c000,d0
+	bsr	appel_affichage
+	move.l	#$3c000,d0
+	bsr	appel_affichage
+	move.l	#$3c000,d0
+	bsr	appel_affichage
+	move.l	#$53bb,d0
+	bsr	appel_affichage
+	move.l	#$24bba,d0
+	bsr	appel_affichage
+.n:	dbra	d4,.l
+	move.l	#$5415,d0
+	bsr	appel_affichage
+	clr.w	$ac(a5)
+	move.l	#$83f6,d0
+	move.l	(sp)+,d4
+	bra	appel_affichage
+
+; d0.w = a, d1.w = b : mission b de la serie a de la campagne (0x40514 : a = C256, b = C255) :
+; preparation, lancement, debut de la boucle (0x6e29(-1)).
+F_mission:
+	bsr	F_305c7
+	bsr	F_3c0bb
+	moveq	#-1,d0
+	bra	F_debut_boucle
 
 ; Une etape du TrainSim (0x41adb), jusqu'au premier tour de la boucle ; en trois temps aussi :
 ; F_etape_debut (preparation, debut du lancement), F_3b4ee_pas (40 fois), F_etape_fin.

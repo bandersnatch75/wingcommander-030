@@ -134,7 +134,7 @@ main:
 	dc.w	op_tir-.ops, op_degats-.ops, op_destruction-.ops, op_vague-.ops, op_pilote-.ops
 	dc.w	op_situation-.ops, op_menace-.ops, op_missile-.ops, op_explosion-.ops
 	dc.w	op_debris-.ops, op_pas-.ops, op_fiche-.ops, op_radio-.ops, op_continu-.ops
-	dc.w	op_boucle-.ops, op_etape-.ops
+	dc.w	op_boucle-.ops, op_etape-.ops, op_mission-.ops
 
 	ifd	ARRET_HATARI
 nf_id:	dc.w	$7300
@@ -315,6 +315,15 @@ op_etape:				; d0 = 1 + nombre de tours : etape du TrainSim, puis
 	subq.l	#1,d0			; tours de boucle, chacun enregistre
 	move.l	d0,-(sp)
 	bsr	F_etape_trainsim
+	bsr	enregistrer
+	move.l	(sp)+,d0
+	bra	op_boucle
+op_mission:				; d0 = 1 + nombre de tours, d2, d3 = serie, numero :
+	subq.l	#1,d0			; mission de la campagne, puis tours de boucle
+	move.l	d0,-(sp)
+	move.w	d2,d0
+	move.w	d3,d1
+	bsr	F_mission
 	bsr	enregistrer
 	move.l	(sp)+,d0
 	bra	op_boucle

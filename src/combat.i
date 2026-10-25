@@ -3998,6 +3998,41 @@ F_5549:					; d0.w = adresse d'un voyant du cockpit (A868 + 6 k)
 	clr.w	4(a5,d1.l)
 .a:	clr.w	2(a5,d1.l)
 	rts
+; Entretien hors TrainSim, tous les 32 pas (0x6e09) : premiere des 16 vagues en attente (+0x1e = 1)
+; dont le point (+0x1f) est a moins de +0x2b du joueur (0x6dd3, 0x6d95 : entier sature) -> debut
+; de la vague (0x30e9f).
+F_6e09:
+	movem.l	d4-d5/a2,-(sp)
+	lea	-12(sp),sp
+	moveq	#0,d4			; v
+	move.l	#$687c,d5		; f
+.v:	cmp.b	#1,$1e(a5,d5.l)
+	bne	.n
+	lea	$1f(a5,d5.l),a0
+	lea	O_POS(a5),a1
+	move.l	sp,a2
+	moveq	#3-1,d1
+.d:	move.l	(a0)+,d0
+	sub.l	(a1)+,d0
+	move.l	d0,(a2)+
+	dbra	d1,.d
+	move.l	sp,a0
+	bsr	m_long
+	bsr	en_mot
+	cmp.w	$2b(a5,d5.l),d0
+	blt	.t
+.n:	add.l	#$4d,d5
+	addq.w	#1,d4
+	cmp.w	#16,d4
+	blt	.v
+	move.w	$c178(a5),d4
+.t:	cmp.w	$c178(a5),d4
+	beq	.f
+	move.w	d4,d0
+	bsr	F_30e9f
+.f:	lea	12(sp),sp
+	movem.l	(sp)+,d4-d5/a2
+	rts
 ; Entretien : vue cockpit, voyants qui s'eteignent, couleurs envoyees au pilote graphique.
 F_55be:
 	move.l	d4,-(sp)
@@ -4008,7 +4043,7 @@ F_55be:
 	move.w	G_PAS(a5),d0
 	and.w	#$1f,d0
 	bne	.a0
-	NONMOD	80
+	bsr	F_6e09
 .a0:	tst.w	$bff6(a5)
 	beq	.a
 	move.w	G_PAS(a5),d0
@@ -4337,7 +4372,7 @@ F_2c0d0:
 	cmp.w	#1,d1
 	beq	.nm
 	cmp.w	#13,d1
-	beq	.nm
+	beq	F_4334e
 	cmp.w	#10,d1
 	beq	F_43536
 	cmp.w	#11,d1

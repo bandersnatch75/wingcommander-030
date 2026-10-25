@@ -164,8 +164,12 @@ OPS = {
     21: ("pas en continu 0x5515", None),     # (a[0] pas d'affilee, compares a chaque pas)
     22: ("boucle en continu 0x6ec3", None),  # (a[0] tours de boucle, entrees scriptees)
     23: ("etape du TrainSim 0x41adb", None),  # (etat construit depuis WC.EXE : etape, puis
-}                                            #  a[0] - 1 tours)
-CONTINU, BOUCLE, ETAPE = 21, 22, 23
+                                             #  a[0] - 1 tours)
+    24: ("mission de la campagne 0x40514", None),   # (idem : mission (a[2], a[3]), puis tours)
+}
+CONTINU, BOUCLE, ETAPE, MISSION = 21, 22, 23, 24
+PARTIES = (CONTINU, BOUCLE, ETAPE, MISSION)     # (parties entieres, comparees pas a pas)
+SCRIPTEES = (BOUCLE, ETAPE, MISSION)            # (entrees scriptees)
 TOURS = int(__import__("os").environ.get("TOURS", "300"))
 TOUCHES_VOL = [0x48, 0x50, 0x4B, 0x4D, 0x34, 0x33, 0x52, 0x53, 0x4C, 0x47, 0x49, 0x4F, 0x51, 0x39,
                0x0F, 0x37, 0x0C, 0x0D, 0x4A, 0x4E, 0x0E, 0x11, 0x14, 0x22, 0x1C]
@@ -235,14 +239,37 @@ def charger_etats():
         if f.exists():
             etats += [bytes(d) for d in np.load(f)["dgroup"]][::4 if k else 1]
     exe = (RACINE / "orig/gog/WC.EXE").read_bytes()
-    for adv, g in ETAPES:
+    etats += etats_campagne(exe)
+    for adv, g in ETAPES + CAMPAGNE:
         r = random.Random(g)
         graines = [bytes(r.getrandbits(8) for _ in range(n)) for _, n in etat_depart.GRAINES]
-        etats.append(etat_depart.etat_falcon(exe, adv, graines))
+        etats.append(etat_depart.etat_falcon(exe, adv if adv in range(4) else None, graines))
     return etats
 
 
+def etats_campagne(exe):
+    """Etats du vol des missions de la campagne : le modele joue la mission depuis l'etat du Falcon
+    (frontieres du Falcon, entrees scriptees), instantanes a quelques tours (memoire du Falcon)."""
+    import controle_falcon
+    out = []
+    for (a, b), g in CAMPAGNE:
+        r = random.Random(g + 100)
+        graines = [bytes(r.getrandbits(8) for _ in range(n)) for _, n in etat_depart.GRAINES]
+        m = controle_falcon.MemF(etat_depart.etat_falcon(exe, None, graines), TABLES)
+        mission.F_mission(m, a, b)
+        for t, (clavier, peek, ets, evs) in enumerate(script_entrees(random.Random(g), TOURS_CAMPAGNE[-1] + 1)):
+            if t in TOURS_CAMPAGNE:
+                out.append(bytes(m.d))
+            m.boucle = [("clavier", clavier, None), ("peek", peek[0], peek)] + [
+                ("etat", e, None) for e in ets] + [("poll", e[0], e) for e in evs]
+            if ia.tour_de_boucle(m):
+                break
+    return out
+
+
+TOURS_CAMPAGNE = (60, 250, 400, 700, 1000)
 ETAPES = [(adv, g) for g in (1, 2) for adv in range(4)]
+CAMPAGNE = [((1, 0), g) for g in (1, 2)]        # (missions de la campagne : serie, numero)
 
 
 # --- forcages (sur l'etat petit-boutiste, avec les fonctions du modele) -------------------------
@@ -310,6 +337,32 @@ def libre(types, de=10, a=61):
     return next((k for k in range(de, a) if types[k] == 0), None)
 
 
+def campagne_cas(d, s, types, vaisseaux, rnd, ajouter):
+    """Etats de la campagne : l'ailier (equipe 0, ordre 4) force dans ses modes 8 (compte 6647,
+    rupture 6645, pilote) et 9 (etapes), l'ordre 3 (vaisseau designe, modes, compteur C236), la
+    situation (agressivite au seuil : messages radio)."""
+    so, sb, sw = ia.Mem.so, ia.Mem.sb, ia.Mem.sw
+    ennemis = [j for j in vaisseaux if mot(d, ia.EQUIPE + 2 * j) != 0]
+    for i in vaisseaux:
+        if i == 0 or mot(d, ia.EQUIPE + 2 * i) != 0:
+            continue
+        for e in (0, 1, 2):
+            ajouter(12, s, [i], [(so, (0xAE4C, i, 4)), (so, (0xCDE2, i, 9)), (sb, (0xBEA8 + i, e))])
+        for v in (-3, -1, 0, 1, 2):
+            for f in (0, 1):
+                ajouter(12, s, [i], [(so, (0xAE4C, i, 4)), (so, (0xCDE2, i, 8)), (sw, (0x6647, v)),
+                                     (sw, (0x6645, f)), (so, (ia.PILOTE, i, rnd.choice((3, 5, 6, 7, 8, 11))))])
+        for mode in (-1, 1, 5, 6, 2):
+            for c in (0, 4, 13):
+                f = [(so, (0xAE4C, i, 3)), (so, (0xCDE2, i, mode)), (sb, (0xC236 + i, c))]
+                if ennemis:
+                    f.append((so, (0xD3E6, i, mot(d, 0xC974 + 2 * rnd.choice(ennemis)))))
+                ajouter(12, s, [i], f)
+        for agr in (14, 15):
+            ajouter(13, s, [i], [(sb, (ia.AGRESSIVITE + i, agr)), (sw, (0x662C, i)),
+                                 (sb, (0xD236 + i, -1))])
+
+
 def lister_cas(etats, rnd, ops):
     """(op, etat, forcages, arguments) ; forcages : liste de (fonction, arguments) du modele."""
     liste = []
@@ -320,8 +373,14 @@ def lister_cas(etats, rnd, ops):
 
     def hasard():
         return (f_hasard, tuple(rnd.getrandbits(16) for _ in range(4)))
+    n0 = len(etats) - len(ETAPES) - len(CAMPAGNE)
     for s, d in enumerate(etats):
-        if s >= len(etats) - len(ETAPES):        # (tete d'une etape : l'etape seulement)
+        if s >= n0 + len(ETAPES):                # (tete d'une mission : la mission seulement)
+            a, b = CAMPAGNE[s - n0 - len(ETAPES)][0]
+            if MISSION in ops:
+                liste.append((MISSION, s, [], [TOURS + 1, rnd.getrandbits(16), a, b, 0, 0]))
+            continue
+        if s >= n0:                              # (tete d'une etape : l'etape seulement)
             if ETAPE in ops:
                 liste.append((ETAPE, s, [], [TOURS + 1, rnd.getrandbits(16), 0, 0, 0, 0]))
             continue
@@ -343,8 +402,13 @@ def lister_cas(etats, rnd, ops):
                 ajouter(4, s, [i])
             if t > 3:
                 ajouter(5, s, [i])
-            if 1 <= i and t in (10, 11, 12):
+            if 1 <= i and t in (10, 11, 12, 13):
                 ajouter(3, s, [i])
+            if 1 <= i < 10 and t == 13:          # grand vaisseau : ordres
+                for o in (-1, 5, 2):
+                    ajouter(3, s, [i], [(ia.Mem.so, (0xAE4C, i, o))])
+        if mot(d, 0x3077) == 0:
+            campagne_cas(d, s, types, vaisseaux, rnd, ajouter)
         for i in vaisseaux:
             if i == 0:
                 continue
@@ -693,7 +757,7 @@ def jouable(etats, c):
     def alarme(*_):
         raise TropLong()
     op, s, forcages, args = c
-    if op in (CONTINU, BOUCLE, ETAPE):   # (partie entiere : comparee pas a pas)
+    if op in PARTIES:                    # (partie entiere : comparee pas a pas)
         return True
     signal.signal(signal.SIGALRM, alarme)
     signal.setitimer(signal.ITIMER_REAL, 2)
@@ -739,7 +803,7 @@ def cas(graine, ops):
         if s not in lot[0]:
             lot[0].append(s)
             taille += 0x10000
-        script = coder_script(script_entrees(random.Random(args[1]), args[0])) if op in (BOUCLE, ETAPE) \
+        script = coder_script(script_entrees(random.Random(args[1]), args[0])) if op in SCRIPTEES \
             else b""
         lot[1].append(struct.pack(">HH6iH", op, lot[0].index(s), *[ia.s32(x) for x in args],
                                   len(corr) // 4) + corr + struct.pack(">I", len(script)) + script)
@@ -853,7 +917,7 @@ def continu(m, image, sortie, r, npas, stats, exemples, ident, op=CONTINU):
     l'enregistrement du 68030 (etat : celui du pas precedent + ses changements). Une branche non
     modelisee arrete la partie (des deux cotes). Rend l'indice de l'enregistrement suivant."""
     st = stats.setdefault(op, [0, 0, 0, 0])
-    script = script_entrees(random.Random(ident[1][1]), npas) if op in (BOUCLE, ETAPE) else None
+    script = script_entrees(random.Random(ident[1][1]), npas) if op in SCRIPTEES else None
     st[0] += 1
     final = bytearray(image)
     faux = []
@@ -874,8 +938,10 @@ def continu(m, image, sortie, r, npas, stats, exemples, ident, op=CONTINU):
         try:
             if op == ETAPE and k == 0:
                 mission.F_etape_trainsim(m)
-            elif op in (BOUCLE, ETAPE):
-                m.tour(script[k - (op == ETAPE)])
+            elif op == MISSION and k == 0:
+                mission.F_mission(m, ident[1][2], ident[1][3])
+            elif op in SCRIPTEES:
+                m.tour(script[k - (op in (ETAPE, MISSION))])
                 if ia.tour_de_boucle(m) != val and not faux:
                     faux.append(("valeur", k, val))
             else:
@@ -945,7 +1011,7 @@ def comparer():
             # modele : etat force (les forcages sont rejoues depuis l'image, reconvertie en
             # petit-boutiste)
             m = MemT(etat68.inverser(bytes(origine)) if corr else etats[s], c)
-            if op in (CONTINU, BOUCLE, ETAPE):
+            if op in PARTIES:
                 r = continu(m, origine, sortie, r, args[0], stats, exemples, (s, args, corr[:4]), op)
                 releve_carte(m, tailles, manquants, conflits, op)
                 continue
@@ -984,7 +1050,7 @@ def comparer():
                 if len(exemples) < 12:
                     exemples.append((OPS[op][0], s, args, corr[:4], faux))
     for op, (nb, f, nm, *fin) in sorted(stats.items()):
-        if op in (CONTINU, BOUCLE, ETAPE):
+        if op in PARTIES:
             print(f"  {op:2d} {OPS[op][0]:24s} {nb:6d} parties, {nm} pas compares, {f} ecart(s)"
                   + f" ({fin[0]} arretees par une branche non modelisee"
                   + "".join(f" ; {n} : {x}" for x, n in sorted(ARRETS.items())) + ")")
