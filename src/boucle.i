@@ -1108,6 +1108,16 @@ F_28d7b:
 ; 63 : les entrees des objets suivants, lues plus tot par la passe A, sont les memes).
 ; Entree de la liste : i, type, sur le DSP (0 : type 1, cache), 0, v (3 mots longs).
 PL_T	equ	20
+DGE	macro
+.\@:	btst	#1,HOTE_ISR.w
+	beq.s	.\@
+	move.l	d0,HOTE_DATA.w
+	endm
+DGL	macro
+.\@:	btst	#0,HOTE_ISR.w
+	beq.s	.\@
+	move.l	HOTE_DATA.w,\1
+	endm
 F_28d7b_dsp:
 	ENTREE_L 0
 	move.w	#-1,$662a(a5)
@@ -1152,40 +1162,44 @@ F_28d7b_dsp:
 	cmp.w	#1,d5
 	beq	.e
 	move.w	#1,4(a3)
-	moveq	#0,d0			; type (mot de 24 bits : haut de d0 a zero)
+	move.w	d4,d6			; objet (empaquete) : type << 16 | taille, 24 bits bas de v0,
+	add.w	d6,d6			;  v1, v2, leurs octets hauts, rayon
+	moveq	#0,d0
 	move.w	d5,d0
-	bsr	dg_ecrire
+	swap	d0
+	move.w	O_TAILLE(a5,d6.w),d0
+	DGE
 	OV	O_POS,d4,a0,d0		; v : position, moins la camera (ac9e) sauf types 2, 3
-	lea	8(a3),a1
 	cmp.w	#2,d5
 	beq.s	.v0
 	cmp.w	#3,d5
 	beq.s	.v0
 	lea	$ac9e(a5),a2
-	move.l	(a0)+,d0
-	sub.l	(a2)+,d0
-	move.l	d0,(a1)+
-	move.l	(a0)+,d0
-	sub.l	(a2)+,d0
-	move.l	d0,(a1)+
-	move.l	(a0),d0
-	sub.l	(a2),d0
-	move.l	d0,(a1)
+	move.l	(a0)+,d1
+	sub.l	(a2)+,d1
+	move.l	(a0)+,d2
+	sub.l	(a2)+,d2
+	move.l	(a0),d3
+	sub.l	(a2),d3
 	bra.s	.v
-.v0:	move.l	(a0)+,(a1)+
-	move.l	(a0)+,(a1)+
-	move.l	(a0),(a1)
-.v:	lea	8(a3),a0
-	bsr	dg_ecrire_v
-	move.w	d4,d6
-	add.w	d6,d6
-	move.w	O_RAYON(a5,d6.w),d0	; R = rayon << 8
+.v0:	movem.l	(a0),d1-d3
+.v:	movem.l	d1-d3,8(a3)
+	move.l	d1,d0			; (le port ne prend que les 24 bits bas)
+	DGE
+	move.l	d2,d0
+	DGE
+	move.l	d3,d0
+	DGE
+	moveq	#0,d0
+	move.b	8(a3),d0
+	lsl.w	#8,d0
+	move.b	12(a3),d0
+	lsl.l	#8,d0
+	move.b	16(a3),d0
+	DGE
+	move.w	O_RAYON(a5,d6.w),d0
 	ext.l	d0
-	asl.l	#8,d0
-	bsr	dg_ecrire32
-	moveq	#0,d0			; taille (non signee)
-	move.w	O_TAILLE(a5,d6.w),d0
-	bsr	dg_ecrire
+	DGE
 .e:	lea	PL_T(a3),a3
 .b:	cmp.l	a3,a4			; passe B des objets dont le resultat est la
 	beq.s	.n
@@ -1200,7 +1214,7 @@ F_28d7b_dsp:
 	cmp.w	#$3d,d4
 	blt	.s
 	moveq	#-1,d0			; fin du tour
-	bsr	dg_ecrire
+	DGE
 .r:	cmp.l	a3,a4			; passe B des derniers
 	beq.s	.f
 	bsr	dg_objet
@@ -1209,8 +1223,10 @@ F_28d7b_dsp:
 .f:	SORTIE_L
 
 ; passe B de l'entree a4 (resultat du DSP lu si elle y est passee). Garde d4-d7/a2-a4.
+; Reponse : etat | echelle << 8 ; repere : 24 bits bas de chaque valeur, puis leurs octets hauts ;
+; visible : profondeur << 8 | x >> 8, (x & $ff) << 16 | y ; eclat : son mot.
 dg_objet:
-	movem.l	d4-d6,-(sp)
+	movem.l	d4-d7,-(sp)
 	move.w	(a4),d4			; i
 	move.w	2(a4),d5		; t
 	move.w	d4,d6
@@ -1219,30 +1235,49 @@ dg_objet:
 	clr.w	$b862(a5,d6.w)
 	tst.w	4(a4)
 	beq	.cache			; (type 1)
-	bsr	dg_lire			; etat
-	move.l	d0,-(sp)
-	btst	#1,d0			; repere de la camera
+	DGL	d7			; etat
+	btst	#1,d7			; repere de la camera
 	beq.s	.a
-	OV	G_CAMERA,d4,a0,d0
-	bsr	dg_lire32
-	move.l	d0,(a0)+
-	bsr	dg_lire32
-	move.l	d0,(a0)+
-	bsr	dg_lire32
-	move.l	d0,(a0)
-.a:	btst	#2,3(sp)		; echelle
+	DGL	d1
+	DGL	d2
+	DGL	d3
+	DGL	d0
+	rol.l	#8,d3			; octet haut (bits 24-31 lus : quelconques) remplace
+	move.b	d0,d3
+	ror.l	#8,d3
+	lsr.l	#8,d0
+	rol.l	#8,d2
+	move.b	d0,d2
+	ror.l	#8,d2
+	lsr.l	#8,d0
+	rol.l	#8,d1
+	move.b	d0,d1
+	ror.l	#8,d1
+	move.w	d6,a0			; G_CAMERA + 12 i
+	add.w	d6,a0
+	add.w	d6,a0
+	add.l	a0,a0
+	lea	G_CAMERA(a5,a0.l),a0
+	movem.l	d1-d3,(a0)
+.a:	btst	#2,d7			; echelle
 	beq.s	.b
-	bsr	dg_lire
+	move.l	d7,d0
+	lsr.l	#8,d0
 	move.w	d0,$b8f6(a5,d6.w)
-.b:	btst	#0,3(sp)
-	beq	.c0
-	addq.l	#4,sp
-	bsr	dg_lire			; profondeur, position a l'ecran
+.b:	btst	#0,d7
+	beq	.cache
+	DGL	d1			; profondeur, position a l'ecran
+	DGL	d2
+	move.l	d1,d0
+	lsr.l	#8,d0
 	move.w	d0,$b862(a5,d6.w)
-	bsr	dg_lire
+	move.b	d1,d0
+	lsl.w	#8,d0
+	swap	d2
+	move.b	d2,d0
+	swap	d2
 	move.w	d0,O_ECRAN_X(a5,d6.w)
-	bsr	dg_lire
-	move.w	d0,$ad44(a5,d6.w)
+	move.w	d2,$ad44(a5,d6.w)
 	cmp.w	#3,d5			; vues
 	bne.s	.t4
 	cmp.w	#$ff,$b8f6(a5,d6.w)
@@ -1253,7 +1288,7 @@ dg_objet:
 	bra	.f
 .t4:	cmp.w	#4,d5
 	bne.s	.t11
-	bsr	dg_lire			; image d'un eclat selon la distance
+	DGL	d0			; image d'un eclat selon la distance
 	cmp.w	#3,d0
 	ble.s	.t4a
 	moveq	#3,d0
@@ -1277,12 +1312,12 @@ dg_objet:
 	lea	8(a4),a0
 	bsr	F_29246
 	bra.s	.f
-.c0:	addq.l	#4,sp
 .cache:	move.w	#SANS_ECRAN,O_ECRAN_X(a5,d6.w)
-.f:	movem.l	(sp)+,d4-d6
+.f:	movem.l	(sp)+,d4-d7
 	rts
 
-; port hote du DSP (le 68030 attend : interruptions du DSP de son cote)
+; port hote du DSP (le 68030 attend : interruptions du DSP de son cote) ; DGE : d0 emis (24
+; bits bas), DGL : mot recu -> \1 (bits 24-31 quelconques), sur place
 HOTE_ISR	equ	$ffffa202	; bit 0 mot recu, bit 1 emetteur libre
 HOTE_DATA	equ	$ffffa204	; (mot long : octets 1-3 = le mot de 24 bits)
 dg_ecrire:

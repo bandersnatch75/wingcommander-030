@@ -176,13 +176,16 @@ class ModeleDSP:
             v = [self.valeur(self.mots[2 * k], self.mots[2 * k + 1]) for k in range(12)]
             self.lim, self.k, self.l16, self.cam = v[0], v[1], v[2], v[3:]
             self.etat, self.mots = "obj", []
-        elif self.etat == "obj":
+        elif self.etat == "obj":                    # (format empaquete : 6 mots)
             if len(self.mots) == 1 and w == 0xFFFFFF:
                 self.etat = "cmd"
-            elif len(self.mots) == 10:
+            elif len(self.mots) == 6:
                 m = self.mots
-                v = [self.valeur(m[1 + 2 * k], m[2 + 2 * k]) for k in range(4)]
-                rep = self.tg.projeter(self.t, m[0], v[:3], v[3], m[9], self.lim, self.k, self.l16, self.cam)
+                hauts = [(m[4] >> 16) & 0xFF, (m[4] >> 8) & 0xFF, m[4] & 0xFF]
+                v = [self.valeur(hauts[k], m[1 + k]) for k in range(3)]
+                r = m[5] - (1 << 24) if m[5] & 0x800000 else m[5]
+                rep = self.tg.projeter(self.t, m[0] >> 16, v, vol_s32(r << 8), m[0] & 0xFFFF,
+                                       self.lim, self.k, self.l16, self.cam)
                 self.sortie.extend(x & 0xFFFFFF for x in rep)
                 self.n += 1
                 self.mots = []

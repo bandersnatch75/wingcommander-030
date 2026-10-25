@@ -224,14 +224,7 @@ projections:
 .e:	move.l	(a4)+,d0
 	bsr	ecrire32
 	dbra	d5,.e
-	move.l	(a4)+,d0		; type
-	bsr	dsp_ecrire
-	moveq	#4-1,d5			; v, R
-.v:	move.l	(a4)+,d0
-	bsr	ecrire32
-	dbra	d5,.v
-	move.l	(a4)+,d0		; taille
-	bsr	dsp_ecrire
+	bsr	envoi_obj
 	moveq	#-1,d0			; fin du tour
 	and.l	#$ffffff,d0
 	bsr	dsp_ecrire
@@ -241,21 +234,9 @@ projections:
 	dbra	d5,.z
 	bsr	dsp_lire
 	move.l	d0,(a3)+
-	move.l	d0,d4
-	moveq	#0,d3			; (mots lus apres l'etat)
-	btst	#1,d4
-	beq.s	.r1
-	addq.w	#6,d3
-.r1:	btst	#2,d4
-	beq.s	.r2
-	addq.w	#1,d3
-.r2:	btst	#0,d4
-	beq.s	.r3
-	addq.w	#3,d3
-	cmp.l	#4,-24(a4)		; (type : eclat, un mot de plus)
-	bne.s	.r3
-	addq.w	#1,d3
-.r3:	bra.s	.l2
+	move.l	-24(a4),d6		; (type)
+	bsr	mots_rep
+	bra.s	.l2
 .l:	bsr	dsp_lire
 	move.l	d0,(a3)+
 .l2:	dbra	d3,.l
@@ -286,34 +267,14 @@ banc_proj:
 .e:	move.l	(a4)+,d0
 	bsr	ecrire32
 	dbra	d5,.e
-	move.l	(a4)+,d0
-	move.l	d0,d6			; type
-	bsr	dsp_ecrire
-	moveq	#4-1,d5
-.v:	move.l	(a4)+,d0
-	bsr	ecrire32
-	dbra	d5,.v
-	move.l	(a4)+,d0
-	bsr	dsp_ecrire
+	move.l	(a4),d6		; type
+	bsr	envoi_obj
 	moveq	#-1,d0
 	and.l	#$ffffff,d0
 	bsr	dsp_ecrire
 	bsr	dsp_lire		; etat, puis selon ses bits
-	move.l	d0,d4
-	moveq	#0,d3
-	btst	#1,d4
-	beq.s	.r1
-	addq.w	#6,d3
-.r1:	btst	#2,d4
-	beq.s	.r2
-	addq.w	#1,d3
-.r2:	btst	#0,d4
-	beq.s	.r3
-	addq.w	#3,d3
-	cmp.l	#4,d6
-	bne.s	.r3
-	addq.w	#1,d3
-.r3:	bra.s	.l2
+	bsr	mots_rep
+	bra.s	.l2
 .l:	bsr	dsp_lire
 .l2:	dbra	d3,.l
 	dbra	d7,.c
@@ -322,6 +283,51 @@ banc_proj:
 	move.l	d0,bproj_tics
 	movem.l	(sp)+,d3-d7/a3-a4
 	rts
+
+; objet a4 (type, v (3), R = rayon << 8, taille) envoye au format empaquete ; a4 avance de 6 longs
+envoi_obj:
+	movem.l	d1-d3,-(sp)
+	move.l	(a4)+,d0		; type << 16 | taille
+	swap	d0
+	clr.w	d0
+	move.w	18(a4),d0
+	bsr	dsp_ecrire
+	movem.l	(a4)+,d1-d3		; 24 bits bas de v0, v1, v2, puis leurs octets hauts
+	move.l	d1,d0
+	bsr	dsp_ecrire
+	move.l	d2,d0
+	bsr	dsp_ecrire
+	move.l	d3,d0
+	bsr	dsp_ecrire
+	rol.l	#8,d1
+	rol.l	#8,d2
+	rol.l	#8,d3
+	moveq	#0,d0
+	move.b	d1,d0
+	lsl.w	#8,d0
+	move.b	d2,d0
+	lsl.l	#8,d0
+	move.b	d3,d0
+	bsr	dsp_ecrire
+	move.l	(a4)+,d0		; rayon (R >> 8)
+	asr.l	#8,d0
+	bsr	dsp_ecrire
+	addq.l	#4,a4			; (taille : deja envoyee)
+	movem.l	(sp)+,d1-d3
+	rts
+; etat d0, type d6 -> d3 = mots de la reponse apres l'etat
+mots_rep:
+	moveq	#0,d3
+	btst	#1,d0
+	beq.s	.a
+	addq.w	#4,d3
+.a:	btst	#0,d0
+	beq.s	.f
+	addq.w	#2,d3
+	cmp.l	#4,d6
+	bne.s	.f
+	addq.w	#1,d3
+.f:	rts
 
 ; d0 = tics de 200 Hz
 tic:	move.l	$4ba.w,d0

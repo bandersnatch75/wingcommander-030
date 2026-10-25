@@ -12,10 +12,11 @@
 ;   9 = banc de la projection : R, puis comme 7 (en-tete, un objet) : projete R fois, une reponse
 ;   7 = un tour de projection (F_28d7b, boucle.i) : LIM (C42A << 8), K (demi-largeur << 8),
 ;       L16 (demi-largeur << 16), axes de la camera (droite, haut, avant : 9 valeurs) ; puis par
-;       objet : type (-1 : fin), v (3 valeurs), R (rayon << 8), taille (mot non signe) ; reponse
-;       par objet : etat (bit 0 visible, bit 1 repere ecrit, bit 2 echelle ecrite), repere (3
-;       valeurs) si bit 1, echelle (mot) si bit 2, profondeur, x, y (mots) si bit 0, et pour un
-;       eclat (type 4) visible le mot de son image.
+;       objet (empaquete, 6 mots) : type << 16 | taille (-1 : fin), 24 bits bas de v0, v1, v2, leurs
+;       octets hauts (v0 : bits 16-23, v1 : 8-15, v2 : 0-7), rayon (16 bits signes) ; reponse :
+;       etat (bit 0 visible, bit 1 repere ecrit, bit 2 echelle ecrite) | echelle << 8 ; repere
+;       (bit 1) : 24 bits bas de G0, G1, G2, puis leurs octets hauts ; visible : profondeur << 8 |
+;       x >> 8, puis (x & $FF) << 16 | y ; eclat (type 4) visible : le mot de son image.
 ;
 ; Port hote par interruptions : reception rapide dans un anneau (X:$1000, r7 : ecriture, r3 :
 ; lecture), emission depuis un anneau (X:$1400, r2 : ecriture, r6 : lecture par l'interruption,
@@ -809,15 +810,48 @@ ct_o	jsr	lire1			; type (-1 : fin)
 	jsr	lire_obj
 	jsr	projeter
 	jmp	ct_o
-lire_obj	move	a1,x:PT			; a1 = type : v, R, taille recus
-	move	#PV,r0
-	jsr	lirev
-	jsr	lirev
-	jsr	lirev
-	jsr	lirev			; PR
-	jsr	lire1
+; objet (format empaquete) : a1 = type << 16 | taille ; puis les 24 bits bas de v0, v1, v2, leurs
+; octets hauts (v0 : bits 16-23, v1 : 8-15, v2 : 0-7), le rayon (16 bits signes)
+lire_obj	move	a1,x:PTA
+	rep	#16
+	asr	a
+	move	a1,x:PT			; type
+	move	x:PTA,a			; taille
+	move	#>$ffff,x0
+	and	x0,a
 	move	a1,x:PTA
+	jsr	lire1			; bas
+	move	a1,x:PV+1
+	jsr	lire1
+	move	a1,x:PV+3
+	jsr	lire1
+	move	a1,x:PV+5
+	jsr	lire1			; octets hauts
+	move	a1,x:PTM
+	rep	#16			; v0 : bits 16-23 (signe du mot)
+	asr	a
+	move	a1,x:PV
+	move	x:PTM,a			; v1 : bits 8-15
+	rep	#8
+	asr	a
+	jsr	sx8
+	move	a1,x:PV+2
+	move	x:PTM,a			; v2 : bits 0-7
+	jsr	sx8
+	move	a1,x:PV+4
+	jsr	lire1			; rayon : R = r << 8
+	rep	#16
+	asr	a
+	move	#PR,r0
+	jsr	st32
 	rts
+; a1 : octet bas, signe etendu sur 24 bits ; detruit x0
+sx8	move	#>$ff,x0
+	and	x0,a
+	jclr	#7,a1,sx8f
+	move	#>$ffff00,x0
+	or	x0,a
+sx8f	rts
 
 c_bproj	jsr	lire1			; R
 	move	a1,x:BPN
@@ -851,6 +885,7 @@ cbp3	jsr	projeter
 projeter
 	clr	a
 	move	a1,x:PE
+	move	a1,x:PS			; (echelle a 0 si non calculee : premier mot de la reponse)
 	move	#PV,r0			; d = longueur(v)
 	jsr	lda
 	move	#LX,r0
@@ -1066,24 +1101,62 @@ pr_p	move	#PA2,r0			; visible : profondeur, x, y
 pr_fin	move	x:BQ,a			; (banc : pas de reponse)
 	tst	a
 	jne	po3
-	move	x:PE,x0			; reponse
+	move	x:PS,a			; reponse : etat | echelle << 8
+	rep	#8
+	asl	a
+	move	x:PE,x0
+	or	x0,a
+	move	a1,x0
 	jsr	ecr1
 	jclr	#1,x:PE,po1
-	move	#PG,r0
-	jsr	ecrv
-	move	#PG+2,r0
-	jsr	ecrv
-	move	#PG+4,r0
-	jsr	ecrv
-po1	jclr	#2,x:PE,po2
-	move	x:PS,x0
+	move	x:PG+1,x0		; repere : 24 bits bas de chaque valeur, puis leurs octets hauts
 	jsr	ecr1
-po2	jclr	#0,x:PE,po3
-	move	x:PDEP,x0
+	move	x:PG+3,x0
 	jsr	ecr1
-	move	x:PX,x0
+	move	x:PG+5,x0
 	jsr	ecr1
-	move	x:PY,x0
+	move	#>$ff,y0
+	move	x:PG,a
+	and	y0,a
+	rep	#8
+	asl	a
+	move	x:PG+2,b
+	and	y0,b
+	move	b1,x0
+	or	x0,a
+	rep	#8
+	asl	a
+	move	x:PG+4,b
+	and	y0,b
+	move	b1,x0
+	or	x0,a
+	move	a1,x0
+	jsr	ecr1
+po1	jclr	#0,x:PE,po3		; visible : profondeur << 8 | x >> 8, (x & $ff) << 16 | y
+	move	#>$ffff,y0
+	move	x:PDEP,a
+	and	y0,a
+	rep	#8
+	asl	a
+	move	x:PX,b
+	move	#>$ff00,y1
+	and	y1,b
+	rep	#8
+	lsr	b
+	move	b1,x0
+	or	x0,a
+	move	a1,x0
+	jsr	ecr1
+	move	x:PX,a
+	move	#>$ff,y1
+	and	y1,a
+	rep	#16
+	asl	a
+	move	x:PY,b
+	and	y0,b
+	move	b1,x0
+	or	x0,a
+	move	a1,x0
 	jsr	ecr1
 	move	x:PT,a
 	move	#>4,x0

@@ -139,3 +139,14 @@ puis "DEUX LANCEMENTS FINIS". Sur la machine : test E7 de Tempest a refaire avec
   ~20 mots de port hote (~1,75 us chacun) et ses ecritures, plus que le calcul du DSP pendant ce
   temps (`dg_lire` n'attend que ~1 % des cycles). La suite, s'il le faut, est cote 68030 : moins de
   mots (valeurs empaquetees : 3 valeurs de 32 bits en 4 mots), lectures et ecritures sur place.
+
+## Port hote allege cote 68030 (2026-10-25)
+
+Commande 7 empaquetee : par objet 6 mots envoyes au lieu de 10 (type et taille en un mot, 24 bits
+bas de v0, v1, v2 ecrits tels quels, leurs octets hauts en un mot, rayon en 16 bits) et 7 mots
+recus au lieu de 11 pour un objet visible (etat et echelle en un mot, repere en 3 + 1, profondeur,
+x, y en 2) ; ecritures et lectures du port sur place (macros `DGE`, `DGL`, plus d'appels). Exact :
+geom_test (3 000 projections), aff68 avec le modele du DSP, DGROUP identique a chaque tour
+(geom_bout). Hatari : VOLBG 6,93 -> 6,97 ms par tour sans image (bruit) : son port hote ne coute
+presque rien ; sur la machine, chaque mot passe par des acces d'entree-sortie lents : c'est la que
+les ~40 % de mots en moins doivent se voir (VOLBG dans le kit).

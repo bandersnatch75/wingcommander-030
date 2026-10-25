@@ -120,15 +120,23 @@ def projeter(t, typ, v, R, ta, LIM, K, L16, cam):
             vis.append(mot(fm(fd(LIM, A2), 0x900) >> 8))
         etat |= 1
         break
-    rep = [etat]
+    rep = [etat | ((S or 0) << 8)]            # (format empaque, geom.a56)
     if etat & 2:
-        for g in G:
-            rep += [(g >> 24) & 0xFFFFFF, g & 0xFFFFFF]
-    if etat & 4:
-        rep.append(S)
+        rep += [g & 0xFFFFFF for g in G]
+        rep.append(((G[0] >> 24) & 0xFF) << 16 | ((G[1] >> 24) & 0xFF) << 8 | ((G[2] >> 24) & 0xFF))
     if etat & 1:
-        rep += vis
+        rep.append(vis[0] << 8 | vis[1] >> 8)
+        rep.append((vis[1] & 0xFF) << 16 | vis[2])
+        rep += [x & 0xFFFF for x in vis[3:]]
     return rep
+
+
+def entree_objet(typ, v, R, ta):
+    """Mots envoyes pour un objet (commande 7, format empaquete) ; R = rayon << 8."""
+    s32 = vol.s32
+    return ([(typ << 16) | (ta & 0xFFFF)] + [x & 0xFFFFFF for x in v]
+            + [((v[0] >> 24) & 0xFF) << 16 | ((v[1] >> 24) & 0xFF) << 8 | ((v[2] >> 24) & 0xFF),
+               s32(R) >> 8 & 0xFFFFFF])
 
 
 def cas_projection(rnd):
@@ -213,9 +221,10 @@ def comparer():
         lim, k, l16 = c[0:3]
         cam, typ, v, R, ta = c[3:12], c[12], c[13:16], c[16], c[17]
         att = projeter(t, typ, v, R, ta, lim, k, l16, cam)
-        etats[att[0]] = etats.get(att[0], 0) + 1
-        obt = r[:len(att)]
-        obt = [obt[0]] + [x & (0xFFFFFF if (att[0] & 2 and 1 <= i <= 6) else 0xFFFF) for i, x in enumerate(obt) if i]
+        etats[att[0] & 7] = etats.get(att[0] & 7, 0) + 1
+        obt = [x & 0xFFFFFF for x in r[:len(att)]]
+        if typ == 4 and att[0] & 1:
+            obt[-1] &= 0xFFFF
         if obt != att:
             e += 1
             if e <= 3:
