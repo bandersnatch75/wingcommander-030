@@ -255,6 +255,9 @@ pixel_adr:
 	exg	d1,d2
 	move.w	d1,d0
 	bsr	jg_salir
+	ifd	SCORE_ECRAN
+	bsr	sc_salir		; (bande du score sur l'ecran, cockpit.i)
+	endc
 	movem.l	(sp)+,d0-d3
 	lea	aff_lignes,a0
 	st	ECR_ECRIT(a0,d2.w)
@@ -369,6 +372,9 @@ marquer_zone:
 	ble.s	.b
 	move.w	#199,d1
 .b:	bsr	jg_salir		; (cases des jauges, instruments.i)
+	ifd	SCORE_ECRAN
+	bsr	sc_salir		; (bande du score sur l'ecran, cockpit.i)
+	endc
 	sub.w	d0,d1
 	bmi.s	.f
 	move.l	a0,-(sp)
@@ -787,7 +793,22 @@ su_recopier:
 	move.w	d1,d0
 	bsr	jg_salir
 	movem.l	(sp)+,d0-d3
-.o1:	moveq	#0,d0
+.o1:
+	ifd	SCORE_ECRAN
+	cmp.w	#SC_Y1,d2		; (bande du score sur l'ecran)
+	bgt.s	.o2
+	movem.l	d0-d3,-(sp)
+	move.w	d1,d0
+	add.w	d3,d0
+	subq.w	#1,d0
+	move.w	d0,d3
+	exg	d1,d2
+	move.w	d1,d0
+	bsr	sc_salir
+	movem.l	(sp)+,d0-d3
+.o2:
+	endc
+	moveq	#0,d0
 	move.w	(a3,d6.w*2),d0
 	move.w	d1,d7
 	sub.w	d4,d7

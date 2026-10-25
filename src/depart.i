@@ -670,6 +670,9 @@ init_affichage:
 	clr.w	sf_desc
 	sf	txm_n
 	bsr	jg_vider
+	ifd	SCORE_ECRAN
+	sf	sc_ok
+	endc
 	bsr	vz_effacer_tout
 	bsr	ec_effacer
 	bsr	aff_hache_init

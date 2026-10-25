@@ -626,3 +626,15 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
   leur cout (~5 a 6 ms par image : texte 3,7, bande 1,4, comparaison a la recopie) ne concerne que le
   TrainSim, qui sert de banc de mesure. Piste si besoin (comme Beast en mode Performance) : afficher
   le score hors de la vue, dans une variante.
+
+## Variante Performance : score du TrainSim hors de la vue (2026-10-25, `-DSCORE_ECRAN`)
+- Comme Beast en mode Performance : la ligne "Score / Time / 1 UP" est ecrite sur l'ecran, sur le
+  mur au-dessus de la vue (memes police et coordonnees 10, 10 ; bande a elle, x 8-239, y 9-18,
+  couleur du fond de la vue, remplie une fois). A chaque image, seuls deux petits rectangles sont
+  refaits : sous la fin changee du score et sous celle du temps (positions par la table des
+  largeurs de la police), puis ces caracteres ecrits. Une autre ecriture dans la bande
+  (`sc_salir` : marquer_zone, pixel_adr, su_recopier) la fait refaire entiere. Plus de bande ni de
+  texte dans la vue (0x7A76 sans effet) ; contexte du texte laisse comme l'original le laisse.
+- `VOLP.PRG`, `VOLAP.PRG` (AUTOTEST), `VOLBP.PRG` (BENCH). Estime (memprof68, `DEFS=SCORE_ECRAN`) :
+  44,7 -> 40,2 ms par tour dessine. VERIF_TC 0 (avec et sans images sautees) ; captures
+  `shots/volap*.png`. Version normale inchangee (aff68 0 ecart).

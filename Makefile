@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
 JEU   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLB VOLD BORDT VOLB8 VOLBD
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLB VOLD BORDT VOLB8 VOLBD VOLP VOLAP VOLBP
 
 all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -98,6 +98,13 @@ build/tests/VOLBD.PRG: OPTS := -DBENCH=1 -DDIAG=1
 build/tests/VOLBD.PRG: $(VOL_DEPS) src/diag.i src/diag_code.i
 build/tests/VOLB8.PRG: $(VOL_DEPS)
 build/tests/VOLD.PRG: $(VOL_DEPS) src/diag.i src/diag_code.i
+# variante Performance : score du TrainSim hors de la vue (-DSCORE_ECRAN)
+build/tests/VOLP.PRG: OPTS := -DSCORE_ECRAN=1
+build/tests/VOLP.PRG: $(VOL_DEPS)
+build/tests/VOLAP.PRG: OPTS := -DAUTOTEST=1 -DSCORE_ECRAN=1
+build/tests/VOLAP.PRG: $(VOL_DEPS)
+build/tests/VOLBP.PRG: OPTS := -DBENCH=1 -DSCORE_ECRAN=1
+build/tests/VOLBP.PRG: $(VOL_DEPS)
 # BORDT : couleur du bord en true color sur vrai Falcon (test V5)
 build/tests/BORDT.PRG: src/bordt.s src/falcon.i
 build/data/images.bin: tools-py/wc/make_images.py tools-py/wc/etat68.py

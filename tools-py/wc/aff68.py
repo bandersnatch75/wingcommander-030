@@ -110,7 +110,8 @@ def assembler():
     corps = []
     for m in MODULES:
         corps += sans_sections(RACINE / "src" / m, bss)
-    src = ("AFFICHAGE\tequ\t1\nECH_BPP\tequ\t1\nECH_LIGNE\tequ\t320\n"
+    defs = "".join(f"{d}\tequ\t1\n" for d in __import__("os").environ.get("DEFS", "").split(",") if d)
+    src = (defs + "AFFICHAGE\tequ\t1\nECH_BPP\tequ\t1\nECH_LIGNE\tequ\t320\n"
            + ENTREE.format(syms=",".join(SYMS)) + "\n".join(corps)
            + "\n\tdata\ndonnees_mission:\n\tincbin\t\"mission.bin\"\n\teven\n" + "\n".join(bss) + "\n\teven\nfin_binaire:\n")
     (DOSSIER / "aff_u.s").write_text(src.replace("\tdata\n", "\teven\n"))

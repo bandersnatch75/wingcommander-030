@@ -108,6 +108,8 @@ francais.
   (Unicorn, cache de donnees du 68030 simule sur 8 placements ; 12,4 cycles par mot + 4,9 par
   instruction, ajuste sur le vrai 030 ; `SOUS=r1,r2` : sous-routines, `MANQUES=n` : conflits de cache) ;
   le profil de Hatari sous-estime.
+  Variante Performance du TrainSim : `-DSCORE_ECRAN` (score sur le mur au-dessus de la vue, seules les fins
+  changees refaites) : `VOLP.PRG`, `VOLAP.PRG`, `VOLBP.PRG` ; `DEFS=SCORE_ECRAN` pour aff68 / memprof68.
   `scripts/profil_vol.sh [DEBUT [FIN [N]]]` : profileur de Hatari en vol (`-DPROFIL`).
   **Affichage 68030 contre le monde du Falcon en Python** : `tools-py/wc/aff68.py [ADVERSAIRE
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 tours : DGROUP, ecran, vue, tas,

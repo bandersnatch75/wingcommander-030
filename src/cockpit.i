@@ -197,6 +197,9 @@ aff_53bb:
 
 ; 0x6cd6 : bande du haut de la vue remplie du fond (TM 17), sous les textes du TrainSim.
 aff_bande:
+	ifd	SCORE_ECRAN
+	rts				; (variante : score hors de la vue, aff_6bae)
+	endc
 	move.w	#C_VUE,p_desc
 	clr.w	p_dclip
 	move.w	#10,p_x
@@ -225,6 +228,211 @@ aff_ld:
 	rts
 
 ; 0x6bae : "Score: %s0 %XTime: %u %X1 UP" (format 0x2c7) en (10, 10) : score [9D98].
+	ifd	SCORE_ECRAN
+; Variante Performance (comme Beast) : la ligne est ecrite sur l'ecran, sur le mur au-dessus de la
+; vue (memes police et coordonnees, bande a elle remplie une fois), et seule la fin changee du
+; score et du temps est refaite a chaque image (positions par la table des largeurs de la police).
+; Une autre ecriture dans la bande (sc_salir : marquer_zone, pixel_adr, su_recopier) la fait
+; refaire entiere. Plus de bande ni de texte dans la vue ; le contexte du texte est laisse comme
+; l'original le laisse (la vue, apres "1 UP", y = 10).
+SC_X0		equ	8
+SC_X1		equ	239
+SC_Y0		equ	9
+SC_Y1		equ	18
+aff_6bae:
+	movem.l	d2-d7/a2-a4,-(sp)
+	move.l	$9D98(a5),d0		; score : "%s0"
+	bsr	aff_ld
+	lea	sc_ns,a1
+.c1:	move.b	(a0)+,(a1)+
+	bne.s	.c1
+	move.b	#'0',-1(a1)
+	clr.b	(a1)
+	moveq	#0,d0			; temps : "%u"
+	move.w	$9D96(a5),d0
+	moveq	#0,d1
+	bsr	tx_dec
+	lea	sc_nt,a1
+.c2:	move.b	(a0)+,(a1)+
+	bne.s	.c2
+	bsr	tx_ctx			; a1 = contexte, a2 = police
+	move.l	a1,a3
+	move.w	(a3),-(sp)		; (descripteur de la vue, rendu a la fin)
+	move.w	#C_ECRAN,(a3)
+	st	sc_proprio
+	tst.b	sc_ok
+	bne.s	.inc
+	move.w	#SC_X0,p_x		; tout : bande, libelles, nombres
+	move.w	#SC_Y0,p_y
+	move.w	#SC_X1,p_x2
+	move.w	#SC_Y1,p_y2
+	bsr	sc_rect
+	lea	sc_l1(pc),a0
+	moveq	#10,d0
+	bsr	sc_texte
+	move.w	d0,sc_xs
+	lea	sc_ns,a0
+	bsr	sc_texte
+	lea	sc_l2(pc),a0
+	move.w	#10+$82,d0
+	bsr	sc_texte
+	move.w	d0,sc_xt
+	lea	sc_nt,a0
+	bsr	sc_texte
+	lea	sc_l3(pc),a0
+	move.w	#10+$BE,d0
+	bsr	sc_texte
+	move.w	d0,sc_xf
+	st	sc_ok
+	bra.s	.cp
+.inc:	lea	sc_vs,a0		; fins changees
+	lea	sc_ns,a4
+	move.w	sc_xs,d0
+	bsr	sc_champ
+	lea	sc_vt,a0
+	lea	sc_nt,a4
+	move.w	sc_xt,d0
+	bsr	sc_champ
+.cp:	lea	sc_ns,a0
+	lea	sc_vs,a1
+	moveq	#32-1,d0
+.c3:	move.b	(a0)+,(a1)+
+	dbra	d0,.c3
+	bsr	txm_vider		; (ses marques : siennes)
+	sf	sc_proprio
+	move.w	(sp)+,(a3)		; contexte comme apres l'original
+	move.w	sc_xf,d0
+	moveq	#0,d1
+	move.w	(a3),d1
+	cmp.w	8(a5,d1.l),d0
+	ble.s	.x
+	move.w	8(a5,d1.l),d0
+.x:	move.w	d0,2(a3)
+	move.w	#10,4(a3)
+	movem.l	(sp)+,d2-d7/a2-a4
+	rts
+
+sc_l1:	dc.b	"Score: ",0
+sc_l2:	dc.b	"Time: ",0
+sc_l3:	dc.b	"1 UP",0
+	even
+
+; rectangle p_x - p_x2, p_y - p_y2 de l'ecran (dans l'ecran) remis au fond de la vue : lignes
+; remplies sur place, une seule marque
+sc_rect:
+	movem.l	d2-d4/a2,-(sp)
+	move.w	#C_ECRAN,p_desc
+	clr.w	p_dclip
+	bsr	surface
+	move.w	p_y,d4
+	move.w	p_y2,d3
+	sub.w	d4,d3			; lignes - 1
+	move.l	s_table,a2
+.l:	moveq	#0,d0
+	move.w	(a2,d4.w*2),d0
+	add.w	p_x,d0
+	move.l	s_base,a0
+	add.l	d0,a0
+	move.w	p_x2,d0
+	sub.w	p_x,d0
+	move.b	C_FOND(a5),d1
+	bsr	remplir_octets
+	addq.w	#1,d4
+	dbra	d3,.l
+	movem.w	p_x,d2-d3		; (p_x, p_y consecutifs)
+	move.w	d3,d0			; y0
+	move.w	p_y2,d1
+	move.w	p_x2,d3
+	bsr	marquer_zone
+	movem.l	(sp)+,d2-d4/a2
+	rts
+
+; chaine a0 ecrite en (d0.w, 10) par le contexte a3 -> d0.w = x de fin. Garde d2-d7/a2-a6.
+sc_texte:
+	move.l	a4,-(sp)
+	move.l	a0,a4
+	move.w	d0,2(a3)
+	move.w	#10,4(a3)
+.c:	moveq	#0,d0
+	move.b	(a4)+,d0
+	beq.s	.f
+	bsr	tx_car
+	bra.s	.c
+.f:	move.w	2(a3),d0
+	move.l	(sp)+,a4
+	rts
+
+; largeur de la chaine a0 (police a2) -> d1.w. Garde les autres registres.
+sc_larg:
+	move.l	a0,-(sp)
+	move.l	d0,-(sp)
+	moveq	#0,d1
+.c:	moveq	#0,d0
+	move.b	(a0)+,d0
+	beq.s	.f
+	moveq	#0,d2
+	move.b	4(a2,d0.w),d2
+	add.w	d2,d1
+	bra.s	.c
+.f:	move.l	(sp)+,d0
+	move.l	(sp)+,a0
+	rts
+
+; champ : ancienne chaine a0, nouvelle a4, en x d0.w : depuis le premier caractere different,
+; fond remis jusqu'a la plus longue des deux fins, puis la nouvelle fin ecrite.
+sc_champ:
+.k:	move.b	(a0),d1
+	cmp.b	(a4),d1
+	bne.s	.d
+	tst.b	d1
+	beq.s	.f			; (identiques)
+	moveq	#0,d2
+	move.b	d1,d2
+	moveq	#0,d1
+	move.b	4(a2,d2.w),d1
+	add.w	d1,d0
+	addq.l	#1,a0
+	addq.l	#1,a4
+	bra.s	.k
+.d:	move.w	d0,d6			; x du premier different
+	bsr	sc_larg			; fins : ancienne, nouvelle
+	move.w	d1,d7
+	move.l	a4,a0
+	bsr	sc_larg
+	cmp.w	d1,d7
+	bge.s	.m
+	move.w	d1,d7
+.m:	tst.w	d7
+	beq.s	.f
+	move.w	d6,p_x
+	move.w	#10,p_y
+	move.w	d6,d0
+	add.w	d7,d0
+	subq.w	#1,d0
+	move.w	d0,p_x2
+	move.w	#17,p_y2
+	bsr	sc_rect
+	move.l	a4,a0
+	move.w	d6,d0
+	bra	sc_texte
+.f:	rts
+
+; zone ecrite de l'ecran (x d2 a d3, y d0 a d1) par autre chose : la bande du score est-elle
+; touchee ? (refaite entiere a la prochaine image). Garde les registres.
+sc_salir:
+	tst.b	sc_proprio
+	bne.s	.f
+	cmp.w	#SC_Y1,d0
+	bgt.s	.f
+	cmp.w	#SC_Y0,d1
+	blt.s	.f
+	cmp.w	#SC_X1,d2
+	bgt.s	.f
+	cmp.w	#SC_X0,d3
+	blt.s	.f
+	sf	sc_ok
+.f:	rts
+	else
 aff_6bae:
 	move.l	$9D98(a5),d0
 	bsr	aff_ld
@@ -242,6 +450,7 @@ aff_6bae:
 	move.w	#$2C7,d0
 	bsr	ch_ds
 	bra	txt_printf
+	endc
 
 ; 0xd820 (TrainSim) : contexte des textes de la vue
 aff_d820:
@@ -1118,6 +1327,18 @@ aff_table:
 	dc.l	0
 
 	section	bss
+	ifd	SCORE_ECRAN
+sc_ns:		ds.b	32		; score et temps, nouveaux puis affiches (sc_vs, sc_vt)
+sc_nt:		ds.b	32
+sc_vs:		ds.b	32
+sc_vt:		ds.b	32
+sc_xs:		ds.w	1		; x des nombres, de la fin de la ligne
+sc_xt:		ds.w	1
+sc_xf:		ds.w	1
+sc_ok:		ds.b	1		; bande a l'ecran, a jour
+sc_proprio:	ds.b	1
+	even
+	endc
 am_coul:	ds.w	1
 am_obj:		ds.w	1
 am_cadre:	ds.w	1

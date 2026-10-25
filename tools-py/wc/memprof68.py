@@ -5,6 +5,7 @@
 # vol de bus du Videl en true color : mesure 2026-10-24), les instructions presque rien : ce profil
 # predit le vrai 030 mieux que celui de Hatari.
 #   memprof68.py [ADVERSAIRE [TOURS [SAUT]]] (SAUT=n : une image sur n tours ; defaut 1)
+# DEFS=A,B : symboles definis pour l'assemblage (variantes, ex. SCORE_ECRAN).
 # CACHE=1 : cache de donnees du 68030 modelise (256 octets, 16 lignes de 16 octets, correspondance
 # directe, un bit de validite par mot long, ecriture immediate avec allocation : CACR $3111 du
 # TOS 4.04) ; une lecture trouvee dans le cache ne coute rien, toute ecriture va sur le bus.
