@@ -638,3 +638,13 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
 - `VOLP.PRG`, `VOLAP.PRG` (AUTOTEST), `VOLBP.PRG` (BENCH). Estime (memprof68, `DEFS=SCORE_ECRAN`) :
   44,7 -> 40,2 ms par tour dessine. VERIF_TC 0 (avec et sans images sautees) ; captures
   `shots/volap*.png`. Version normale inchangee (aff68 0 ecart).
+
+## Lot 11 (2026-10-25) : ou en est-on
+- `F_2acf9` (duree de vie des objets) : types sans effet (cases vides comprises) ecartes par un
+  masque de bits avant la cascade de comparaisons ; logique 13,4 -> 13,3 ms par tour.
+- Recopie de la vue : la comparaison (2 instructions par groupe de 4 points, ~1 040 groupes par tour,
+  dont ~440 pour la bande du score du TrainSim) en fait presque tout le cout ; le reste par segment
+  est faible. Logique : plus de gros morceau (une douzaine de routines de 0,2 a 1,5 ms, deja
+  allegees) ; gains restants de l'ordre du dixieme de ms chacun.
+- Estime : tour dessine 44,6 ms (40,2 en variante Performance du TrainSim), sans image 13,3 ms.
+  Mesure sur la machine a faire (kit : VOLB, VOLBP).

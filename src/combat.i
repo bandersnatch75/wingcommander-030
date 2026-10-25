@@ -2140,6 +2140,11 @@ F_2acf9:
 .s:	move.w	d4,d7
 	add.w	d7,d7
 	move.w	O_TYPE(a5,d7.w),d0
+	cmp.w	#13,d0			; (types 4, 6, 7, 8, 10 a 13 seulement : les autres, cases
+	bhi	.n			;  vides comprises, ne font rien)
+	move.w	#%0011110111010000,d1
+	btst	d0,d1
+	beq	.n
 	cmp.w	#4,d0
 	bne	.t6
 	cmp.w	#$3c,O_CLASSE(a5,d7.w)
