@@ -508,6 +508,8 @@ class Banc:
         elif ah == 0x3D:
             nom = self.chaine(self.r('ds'), self.r('dx'))
             p = self.chemin(nom)
+            if self.trace:
+                print(f"[dos] ouvrir {nom} (tick {self.ticks})", file=sys.stderr)
             if not p.is_file():
                 self.journal.append(("ouvrir?", nom))
                 err(2)
@@ -540,6 +542,8 @@ class Banc:
             data = f[1][f[2]: f[2] + n]
             lin = self.lin(self.r('ds'), self.r('dx'))
             self.mu.mem_write(lin, bytes(data))
+            if data:                         # (overlays lus sur du code deja traduit par Unicorn)
+                self.mu.ctl_remove_cache(lin, lin + len(data))
             for g in self.apres_lecture:
                 g(self, f[0], f[2], lin, len(data))
             f[2] += len(data)

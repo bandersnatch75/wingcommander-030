@@ -8,7 +8,8 @@
 # 0) si le vaisseau en a une autre : pour verifier celles que le TrainSim ne choisit pas ; -t : le
 # joueur vise l'adversaire (souris sur sa position a l'ecran) et tire (bouton tenu) ; -c : tous les
 # 60 pas, l'adversaire est place contre le joueur (choc de vaisseaux) ; -p : crochets poses avant
-# le clic sur l'adversaire (preparation de la mission, 0x305c7, puis PAS pas).
+# le clic sur l'adversaire (preparation de la mission, 0x305c7, puis PAS pas) ; -s SCRIPT : autre
+# parcours jusqu'au vol (scripts/campagne.txt : premiere mission de la campagne).
 import random
 import struct
 import sys
@@ -194,9 +195,12 @@ def adresse(b, off):
 
 def main():
     a = sys.argv[1:]
-    force, tir, choc, cmd, prep = None, False, False, False, False
-    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"]):
-        if a[0] == "-p":                 # preparation de la mission comprise
+    force, tir, choc, cmd, prep, fichier = None, False, False, False, False, None
+    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"]):
+        if a[0] == "-s":                 # autre parcours (scripts/campagne.txt : vol de la campagne)
+            fichier = a[1]
+            a = a[2:]
+        elif a[0] == "-p":                 # preparation de la mission comprise
             prep = True
             a = a[1:]
         elif a[0] == "-t":               # le joueur vise l'objet 1 et tire
@@ -221,7 +225,9 @@ def main():
         choix.append(0x477E8)
     b = banc.Banc()
     script = (banc.RACINE / "tools-py/wc/scripts/simulateur.txt").read_text()
-    if prep:                             # (jusqu'a l'ecran du choix de l'adversaire)
+    if fichier:
+        b.jouer(Path(fichier).read_text())
+    elif prep:                           # (jusqu'a l'ecran du choix de l'adversaire)
         lignes = script.splitlines()
         b.jouer("\n".join(lignes[:[k for k, x in enumerate(lignes) if "clic 72 45" in x][0]]))
     else:
@@ -599,6 +605,9 @@ def main():
             b.appuyer(rnd.choice(touches), rnd.randint(4, 30))
         b.tick()
     print(f"{b.pas - p0} pas")
+    if attente_aff or avant_site or attente_ent:
+        print("  releves restes ouverts :", [(hex(k), hex(v[0])) for k, v in attente_aff.items()],
+              [hex(k) for k in avant_site], [(hex(k), v[0]) for k, v in attente_ent.items()])
     for off, (n, faux, ex) in stats.items():
         if isinstance(off, tuple):
             print(f"  {off[0]} : {off[1]} ({n} appels)")

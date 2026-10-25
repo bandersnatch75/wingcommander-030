@@ -3744,6 +3744,31 @@ def _actionneur(m, i):                   # 0x2ceb6 (vol.actionneur)
         m.so(a, i, r[n])
 
 
+def F_6d95(m, i, f):
+    """Distance de l'objet i au point de la vague f (+0x1f), entier sature (0x26d7c)."""
+    v = [s32(b - a) for a, b in zip(m.vec(pv(i)), m.vec(f + 0x1F))]
+    return en_mot(m.t.longueur(v))
+
+
+def F_6dd3(m, i):
+    """Premiere des 16 vagues (687C, 0x4D chacune) en attente (+0x1e = 1) dont le point est a
+    moins de +0x2b de l'objet i ; sinon la vague courante C178."""
+    for v in range(16):
+        f = 0x687C + 0x4D * v
+        if m.b(f + 0x1E) == 1 and F_6d95(m, i, f) < m.w(f + 0x2B):
+            return v
+    return m.w(0xC178)
+
+
+def F_6e09(m):
+    """Entretien hors TrainSim (tous les 32 pas) : le joueur arrive a une vague -> debut de la
+    vague (0x30e9f)."""
+    v = F_6dd3(m, 0)
+    if v != m.w(0xC178):
+        import mission
+        mission.F_30e9f(m, v)
+
+
 def F_5549(m, p):                        # voyant du cockpit (A868 + 6 k) qui s'eteint
     if m.w(p) != 0:
         m.sw(p, m.w(p) - 4)
@@ -3758,7 +3783,7 @@ def F_55be(m):
     s'eteignent, couleurs envoyees au pilote graphique (hors modele)."""
     if m.w(0xAC) == 0 and m.w(0x3077) == 0:
         if m.w(0xC0B8) & 0x1F == 0:
-            raise NonModelise("entretien (0x6e09)")
+            F_6e09(m)
         if m.w(0xBFF6) and m.w(0xC0B8) & 0xF == 0:
             raise NonModelise("entretien (0x49196)")
     if m.w(0x6624) == 0:
@@ -4279,6 +4304,13 @@ def F_5aed(m):
     m.d[0x89B6:0x89BC] = m.d[0xC9:0xCF]
 
 
+# touches propres a la campagne (0x6392, 3077 = 0 ; table de saut cs 0x3be) : 1-9 (0x6607 : reponses
+# de la radio), E (ejection), A (pilote automatique), S, H, C (radio), V, B, N (carte), M, F1-F9
+# (vues 0x112a:0x61), F12 ; toutes rejoignent ensuite la partie commune (0x67a6)
+TOUCHES_CAMPAGNE = set(range(2, 0xB)) | {0x12, 0x1E, 0x1F, 0x23, 0x2E, 0x2F, 0x30, 0x31, 0x32,
+                                         0x58} | set(range(0x3B, 0x44))
+
+
 def F_6347(m):
     """Commandes du pas (TrainSim) : file d'evenements, manche, vitesses de rotation, puis la touche
     du pas : Espace tir, Tab / pave * postcombustion, + / - consigne, Retour arriere consigne 0,
@@ -4290,8 +4322,10 @@ def F_6347(m):
     ctrl = m.clavier[0]
     if m.w(0x6624) == 8:
         raise NonModelise("vue 8 (0x5fce)")
-    if m.w(0x3077) == 0:
-        raise NonModelise("commandes hors TrainSim (0x6347)")
+    if m.w(0x3077) == 0 and m.b(0x6609) in TOUCHES_CAMPAGNE:
+        k = m.b(0x6609)                      # (sans nouvel appui : rien, comme l'original)
+        if si or k in (0x41, 0x58):
+            raise NonModelise("touche %x de la campagne (0x6347)" % k)
     k = m.b(0x6609)
     if k in (0x11, 0x14, 0x20, 0x22):        # cockpit (0x24c6d)
         if si:
