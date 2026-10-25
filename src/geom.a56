@@ -1,0 +1,589 @@
+; geom.a56 - calculs du vol de l'original sur le DSP56001 (etude : docs/dsp_geometrie.md) :
+; produit et division 24.8 (fmul, fdiv) et longueur approchee de tools-py/wc/vol.py, au bit pres.
+; Entiers de 32 bits dans un accumulateur : a1:a0 (48 bits signes, a2 extension du signe).
+;
+; Protocole (mots de 24 bits par le port hote) ; une valeur de 32 bits = 2 mots : bits 24-31
+; (signe etendu), puis bits 0-23 :
+;   1 = fmul a, b -> r        2 = fdiv a, b -> r        3 = longueur x, y, z -> r
+;   4 = tables : facteur de A = 0, NSEG debuts, NSEG facteurs, 256 index (segment du quotient
+;       16 q ; q >= 4096 : celui de 4080)      5 = echo : renvoie le mot recu
+;   6 = banc : R, operation (1-3), ses arguments : l'operation R fois sur le DSP -> r (une fois)
+;
+; Division (fdiv) : floor(|a| x 256 / |b|) modulo 2^32, signe remis (= la division longue de
+; l'original, verifie en Python) ; b = 0 : 2^(bits(|a|) + 8) - 1. Quotient < 2^23 : estime par
+; DIV sur les operandes ramenes sous 2^23, puis corrige par le reste exact ; sinon 40 tours d'une
+; division bit a bit. Memoire : X:0-$1F variables, X:$20 debuts des segments (+ sentinelle),
+; X:$80 facteurs, Y:0-$FF index.
+
+PBC	equ	$ffe0
+HSR	equ	$ffe9
+HRX	equ	$ffeb
+HTX	equ	$ffeb
+BCR	equ	$fffe
+
+NSEG	equ	81
+SEGQ	equ	$20
+SEGF	equ	$80		; (SEGQ + $60)
+IDX	equ	$0
+
+SGN	equ	$00
+FA0	equ	$01
+FA1	equ	$02
+FB0	equ	$03
+FB1	equ	$04
+NH	equ	$05
+NL	equ	$06
+DH	equ	$07
+DL	equ	$08
+F0	equ	$09
+QQ	equ	$0a
+D0W	equ	$0b
+D1W	equ	$0c
+CL	equ	$0d
+TA1	equ	$0e
+TA0	equ	$0f
+TB	equ	$10
+MH	equ	$11
+ML	equ	$12
+LX	equ	$14		; (haut, bas)
+LY	equ	$16
+LZ	equ	$18
+BR	equ	$1a
+BOP	equ	$1b
+BN	equ	$1c
+BRH	equ	$1d
+BRL	equ	$1e
+BAH	equ	$d8		; (X interne au-dela des facteurs)
+BAL	equ	$d9
+BBH	equ	$da
+BBL	equ	$db
+BCH	equ	$dc
+BCL	equ	$dd
+
+	org	p:$0
+	jmp	debut
+
+	org	p:$40
+debut	movep	#0,x:BCR
+	movep	#1,x:PBC
+boucle	jsr	lire1
+	move	#>1,x0
+	cmp	x0,a
+	jeq	c_fmul
+	move	#>2,x0
+	cmp	x0,a
+	jeq	c_fdiv
+	move	#>3,x0
+	cmp	x0,a
+	jeq	c_long
+	move	#>4,x0
+	cmp	x0,a
+	jeq	c_table
+	move	#>5,x0
+	cmp	x0,a
+	jeq	c_echo
+	move	#>6,x0
+	cmp	x0,a
+	jeq	c_banc
+	jmp	boucle
+
+c_banc	jsr	lire1			; R
+	move	a1,x:BR
+	jsr	lire1			; operation
+	move	a1,x:BOP
+	jsr	lire32			; arguments : AH/AL, BH/BL ; longueur : LX, LY, LZ
+	move	a1,x:BAH
+	move	a0,x:BAL
+	jsr	lire32
+	move	a1,x:BBH
+	move	a0,x:BBL
+	move	x:BOP,a
+	move	#>3,x0
+	cmp	x0,a
+	jne	cb0
+	jsr	lire32
+	move	a1,x:BCH
+	move	a0,x:BCL
+cb0	move	x:BR,a
+	move	a1,x:BN
+cb1	move	x:BOP,a			; une operation
+	move	#>1,x0
+	cmp	x0,a
+	jne	cb2
+	move	x:BBH,a
+	move	x:BBL,a0
+	tfr	a,b
+	move	x:BAH,a
+	move	x:BAL,a0
+	jsr	fmul
+	jmp	cb9
+cb2	move	#>2,x0
+	cmp	x0,a
+	jne	cb3
+	move	x:BAH,b
+	move	x:BAL,b0
+	move	x:BBH,a
+	move	x:BBL,a0
+	jsr	fdiv
+	jmp	cb9
+cb3	move	#LX,r5
+	move	x:BAH,a
+	move	x:BAL,a0
+	jsr	labs2
+	move	#LY,r5
+	move	x:BBH,a
+	move	x:BBL,a0
+	jsr	labs2
+	move	#LZ,r5
+	move	x:BCH,a
+	move	x:BCL,a0
+	jsr	labs2
+	jsr	long_calc
+cb9	move	a1,x:BRH
+	move	a0,x:BRL
+	move	x:BN,a
+	move	#>1,x0
+	sub	x0,a
+	move	a1,x:BN
+	jgt	cb1
+	move	x:BRH,a
+	move	x:BRL,a0
+	jsr	ecr32
+	jmp	boucle
+
+; --- port hote
+lire1	jclr	#0,x:HSR,lire1
+	movep	x:HRX,a
+	rts
+lire32	jclr	#0,x:HSR,lire32
+	movep	x:HRX,a
+l32b	jclr	#0,x:HSR,l32b
+	movep	x:HRX,x0
+	move	x0,a0
+	rts
+ecr32	jclr	#1,x:HSR,ecr32
+	movep	a1,x:HTX
+e32b	jclr	#1,x:HSR,e32b
+	movep	a0,x:HTX
+	rts
+
+c_echo	jsr	lire1
+e1	jclr	#1,x:HSR,e1
+	movep	a1,x:HTX
+	jmp	boucle
+
+c_fmul	jsr	lire32
+	tfr	a,b
+	jsr	lire32
+	jsr	fmul
+	jsr	ecr32
+	jmp	boucle
+
+c_fdiv	jsr	lire32
+	tfr	a,b
+	jsr	lire32
+	jsr	fdiv
+	jsr	ecr32
+	jmp	boucle
+
+c_table	jsr	lire1
+	move	a1,x:F0
+	move	#SEGQ,r0
+	do	#NSEG,ct1
+	jsr	lire1
+	move	a1,x:(r0)+
+ct1
+	move	#>$7fffff,x0		; sentinelle
+	move	x0,x:(r0)
+	move	#SEGF,r0
+	do	#NSEG,ct2
+	jsr	lire1
+	move	a1,x:(r0)+
+ct2
+	move	#IDX,r0
+	do	#256,ct3
+	jsr	lire1
+	move	a1,y:(r0)+
+ct3
+	jmp	boucle
+
+; --- fmul : a = y, b = x -> a = fmul(x, y) : (|x| |y| >> 8) mod 2^32, signe remis.
+; Membres de 23 bits : |x| = X1 2^23 + X0 ; produit mod 2^40 = X0 Y0 + ((X1 Y0 + X0 Y1) mod
+; 2^17) 2^23.
+fmul	bclr	#0,x:SGN
+	tst	a
+	jge	fm1
+	neg	a
+	bchg	#0,x:SGN
+fm1	tst	b
+	jge	fm2
+	neg	b
+	bchg	#0,x:SGN
+fm2	move	a0,x:FA0
+	asl	a
+	move	a1,x:FA1
+	move	b0,x:FB0
+	asl	b
+	move	b1,x:FB1
+	move	#>$7fffff,x0
+	move	x:FA0,a
+	and	x0,a
+	move	a1,x:FA0
+	move	x:FB0,a
+	and	x0,a
+	move	a1,x:FB0
+	move	x:FA0,x0		; X0 Y0
+	move	x:FB0,y0
+	mpy	x0,y0,b
+	asr	b
+	move	x:FA1,x1		; X1 Y0 + X0 Y1 (de y0 = FB0, x0 = FA0)
+	mpy	x1,y0,a
+	move	x:FB1,y1
+	mac	x0,y1,a
+	asr	a
+	move	a0,x0			; mod 2^17
+	move	x0,a
+	move	#>$01ffff,x0
+	and	x0,a
+	move	a1,x0
+	move	#>$400000,y0		; x 2^23 (mpy : 2 x0 y0)
+	mpy	x0,y0,a
+	add	b,a
+	move	#>$00ffff,x0		; mod 2^40
+	and	x0,a
+	rep	#8
+	asr	a
+	jclr	#0,x:SGN,fm3
+	neg	a
+fm3	rts
+
+; --- fdiv : b = x, a = y -> a = fdiv(x, y)
+fdiv	bclr	#0,x:SGN
+	tst	a
+	jge	fd1
+	neg	a
+	bchg	#0,x:SGN
+fd1	tst	b
+	jge	fd2
+	neg	b
+	bchg	#0,x:SGN
+fd2	tst	a
+	jeq	fd_zero
+	move	a1,x:DH
+	move	a0,x:DL
+	rep	#8
+	asl	b			; N = |x| << 8 (< 2^40)
+	move	b1,x:NH
+	move	b0,x:NL
+	move	#0,x1			; operandes ramenes sous 2^23
+	move	#>$800000,x0
+fdn	sub	x,a			; (cmp n'accepte pas x : sub, puis add)
+	jlt	fdo1
+	add	x,a
+	asr	a
+	asr	b
+	jmp	fdn
+fdo1	add	x,a
+	move	a0,x0			; D'
+	tfr	b,a
+	asl	a
+	cmp	x0,a			; quotient >= 2^23 : bit a bit
+	jge	fd_bits
+	asl	b
+	andi	#$fe,ccr
+	rep	#24
+	div	x0,b
+	move	b0,x:QQ			; q estime
+	move	x:DL,a			; D0 = D mod 2^23, D1 = D >> 23
+	move	#>$7fffff,x0
+	and	x0,a
+	move	a1,x:D0W
+	move	x:DH,a
+	move	x:DL,a0
+	asl	a
+	move	a1,x:D1W
+	move	x:QQ,y0
+	move	x:D0W,x0
+	mpy	x0,y0,a
+	asr	a			; q D0
+	move	x:D1W,x0
+	mpy	x0,y0,b
+	asr	b			; q D1 (< 2^31)
+	move	b0,x0
+	move	b1,x1
+	clr	b
+	move	x0,b1
+	move	x1,b2
+	asr	b			; q D1 << 23
+	add	a,b			; q D
+	move	x:NH,a
+	move	x:NL,a0
+	sub	b,a			; r = N - q D
+	move	x:DH,x1
+	move	x:DL,x0
+	move	x:QQ,b
+	move	#>1,y1
+fdc1	tst	a
+	jge	fdc2
+	add	x,a
+	sub	y1,b
+	jmp	fdc1
+fdc2	sub	x,a
+	jlt	fdc3
+	add	y1,b
+	jmp	fdc2
+fdc3	clr	a
+	move	b1,a0
+	jmp	fd_signe
+fd_bits	move	x:NH,b			; 40 tours : reste a, N (puis quotient) b, D x
+	move	x:NL,b0
+	rep	#16
+	asl	b
+	move	x:DH,x1
+	move	x:DL,x0
+	clr	a
+	move	#0,y0
+	move	#0,y1
+	do	#40,fdb_f
+	asl	a
+	asl	b
+	adc	y,a
+	sub	x,a
+	jlt	fdb_r
+	bset	#0,b0
+	jmp	fdb_n
+fdb_r	add	x,a
+fdb_n	nop
+fdb_f
+	tfr	b,a
+	move	#>$ff,x0
+	and	x0,a
+	jmp	fd_signe
+fd_zero	clr	a			; b = 0 : 2^(bits(|x|) + 8) - 1 (division de l'original)
+	move	#0,y1
+	move	#>1,y0
+fdz1	tst	b
+	jeq	fdz2
+	asr	b
+	asl	a
+	add	y,a
+	jmp	fdz1
+fdz2	tst	a
+	jeq	fd_signe
+	do	#8,fdz3
+	asl	a
+	add	y,a
+fdz3
+	move	#>$ff,x0
+	and	x0,a
+fd_signe	jclr	#0,x:SGN,fd_f
+	neg	a
+fd_f	rts
+
+; --- division entiere : b = N, x = D (x1 = 0, 0 < D < 2^23), N < D 2^23 -> y0 = N / D
+udiv	tfr	b,a
+	asl	b
+	andi	#$fe,ccr
+	rep	#24
+	div	x0,b
+	move	b0,y0
+	mpy	x0,y0,b
+	asr	b
+	sub	b,a
+	move	#>1,y1
+ud1	tst	a
+	jge	ud2
+	add	x,a
+	move	y0,b
+	sub	y1,b
+	move	b1,y0
+	jmp	ud1
+ud2	sub	x,a
+	jlt	ud3
+	move	y0,b
+	add	y1,b
+	move	b1,y0
+	jmp	ud2
+ud3	rts
+
+; --- facteur(A = a, B = b) -> y0 (vol.py Tables.facteur)
+facteur	move	#0,x1
+	move	#>$10000,x0
+	sub	x,a			; (cmp n'accepte pas x : sub, puis add)
+	jlt	fa_p0
+	add	x,a
+fa_1	asr	a			; A >= 2^16
+	asr	b
+	sub	x,a
+	jlt	fa_1a
+	add	x,a
+	jmp	fa_1
+fa_1a	add	x,a
+fa_2	sub	x,b
+	jlt	fa_2a
+	add	x,b
+	asr	a
+	asr	b
+	jmp	fa_2
+fa_2a	add	x,b
+fa_3	rep	#8
+	asr	a
+	jmp	fa_q
+fa_p0	add	x,a
+	tst	a
+	jeq	fa_f0
+	sub	x,b
+	jlt	fa_n0
+	add	x,b
+fa_4	asr	a			; B >= 2^16
+	asr	b
+	sub	x,b
+	jlt	fa_4a
+	add	x,b
+	jmp	fa_4
+fa_4a	add	x,b
+	rep	#8
+	asr	a
+	jmp	fa_q
+fa_n0	add	x,b
+	move	a1,x:TA1		; B << 1 tant que son bit 15 est nul (au plus 8 fois),
+	move	a0,x:TA0		;  puis A >> (8 - decalages)
+	move	#>8,a
+	move	a1,x:CL
+fa_l	jset	#15,b0,fa_s
+	move	x:CL,a
+	tst	a
+	jeq	fa_s
+	move	#>1,y1
+	sub	y1,a
+	move	a1,x:CL
+	asl	b
+	jmp	fa_l
+fa_s	move	b0,x:TB
+	move	x:CL,b
+	move	x:TA1,a
+	move	x:TA0,a0
+	tst	b
+	jeq	fa_s2
+	do	b1,fa_s1
+	asr	a
+fa_s1
+fa_s2	clr	b
+	move	x:TB,b0
+fa_q	tst	a
+	jeq	fa_f0
+	move	a0,x0
+	move	#0,x1
+	jsr	udiv			; q = B / A (< 2^16)
+	move	y0,a			; segment : index du paquet q >> 4 (q >= 4096 : 255), puis
+	rep	#4			;  suivants tant que leur debut <= q
+	asr	a
+	move	#>255,x0
+	cmp	x0,a
+	jle	fa_i
+	move	x0,a
+fa_i	move	a1,n1
+	move	#IDX,r1
+	nop
+	move	y:(r1+n1),n4
+	move	#SEGQ+1,r4
+	nop
+	lua	(r4)+n4,r4
+	move	y0,a
+fs1	move	x:(r4)+,x0
+	cmp	x0,a
+	jge	fs1
+	move	#SEGF-SEGQ-2,n4
+	nop
+	move	x:(r4+n4),y0
+	rts
+fa_f0	move	x:F0,y0
+	rts
+
+; --- (m = a, f = y0) -> a = (m f >> 8) mod 2^32 (mul32x16_8)
+mul16	move	a0,x1
+	asl	a
+	move	a1,x0			; M1 = m >> 23
+	mpy	x0,y0,b
+	asr	b			; M1 f
+	move	x1,a
+	move	#>$7fffff,x0
+	and	x0,a
+	move	a1,x0			; M0
+	mpy	x0,y0,a
+	asr	a			; M0 f
+	move	b0,x0			; M1 f << 23
+	move	b1,x1
+	clr	b
+	move	x0,b1
+	move	x1,b2
+	asr	b
+	add	b,a
+	rep	#8
+	asr	a
+	move	#>$ff,x0
+	and	x0,a
+	rts
+
+; --- longueur (vol.py Tables.longueur)
+c_long	move	#LX,r5
+	jsr	labs
+	move	#LY,r5
+	jsr	labs
+	move	#LZ,r5
+	jsr	labs
+	jsr	long_calc
+	jsr	ecr32
+	jmp	boucle
+
+long_calc	move	x:LX,a			; x > y ?
+	move	x:LX+1,a0
+	move	x:LY,b
+	move	x:LY+1,b0
+	cmp	b,a
+	jle	ly
+	move	x:LZ,b			; z > x : (z, x, y) ; sinon (x, z, y)
+	move	x:LZ+1,b0
+	cmp	a,b
+	jle	o_xzy
+o_zxy	move	#LZ,r5
+	move	#LX,r6
+	move	#LY,r7
+	jmp	o_ok
+o_xzy	move	#LX,r5
+	move	#LZ,r6
+	move	#LY,r7
+	jmp	o_ok
+ly	move	x:LZ,a			; z > y : (z, x, y) ; sinon (y, x, z)
+	move	x:LZ+1,a0
+	cmp	b,a
+	jgt	o_zxy
+	move	#LY,r5
+	move	#LX,r6
+	move	#LZ,r7
+o_ok	nop
+	move	x:(r5)+,a		; m
+	move	x:(r5)-,a0
+	move	x:(r6)+,b		; b1
+	move	x:(r6),b0
+	jsr	facteur
+	move	x:(r5)+,a
+	move	x:(r5),a0
+	jsr	mul16			; h
+	move	a1,x:MH
+	move	a0,x:ML
+	move	x:(r7)+,b		; b2
+	move	x:(r7),b0
+	jsr	facteur
+	move	x:MH,a
+	move	x:ML,a0
+	jsr	mul16
+	rts
+
+labs	jsr	lire32			; |valeur| -> x:(r5), x:(r5 + 1)
+labs2	tst	a
+	jge	lab1
+	neg	a
+lab1	move	a1,x:(r5)+
+	move	a0,x:(r5)
+	rts

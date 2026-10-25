@@ -1,0 +1,83 @@
+# Le DSP en coprocesseur pour la geometrie du vol (etude et prototype, 2026-10-25)
+
+But : deporter sur le DSP56001 (libre pendant le vol) une partie des calculs du vol, au bit pres
+de l'original, pour liberer le 68030 (qui reste seul a dessiner : le DSP n'ecrit pas en ST-RAM).
+Candidat : la projection des objets (`F_28d7b`, boucle.i), ~3,3 ms par tour sur le 030 (memprof68,
+cout ajuste sur la machine ; `muls.l` / `divs.l` 64 bits y coutent plus que la moyenne du modele :
+plutot ~4 ms), a chaque tour (25 par seconde, deux tours par image sur 030).
+
+## Ce que fait la projection, par objet (~23 par tour dans le banc)
+
+Position moins camera (68030), puis : longueur `d` (`m_long`) ; rejet si trop pres ; repere de la
+camera (`v_repere` : 3 produits scalaires, 9 produits 24.8 tronques chacun) ecrit dans
+`G_CAMERA[i]` (DGROUP) ; rejet si derriere ; `fdiv(z, d)` ; echelle (`fdiv`, `fmul`, bornes) ;
+position a l'ecran (2 `fmul`, 2 `fdiv`) ; eclats : `fdiv`, `fmul`. Par tour : ~30 longueurs, ~60
+divisions, ~250 produits (avec les vaisseaux, `F_29246`). Les branches (rejets) dependent des
+resultats : le DSP doit faire toute la suite, le 68030 n'ecrire que les resultats (DGROUP).
+
+## Prototype : les calculs au bit pres sur le DSP
+
+`src/geom.a56` (charge par `src/chargeur.a56` : Dsp_ExecBoot puis le binaire par le port hote,
+comme Tempest ; 766 mots en P:$40-$335) : commandes fmul, fdiv, longueur, tables, echo, banc.
+- Entiers de 32 bits dans a1:a0 (48 bits signes). Transfert : 2 mots de 24 bits (bits 24-31 au
+  signe etendu, puis 0-23).
+- `fmul` : sur les valeurs absolues, membres de 23 bits (multiplicateur signe de 24 bits) :
+  produit mod 2^40 = X0 Y0 + ((X1 Y0 + X0 Y1) mod 2^17) 2^23, puis >> 8, signe remis.
+- `fdiv` : la division longue de l'original vaut floor(|a| x 256 / |b|) mod 2^32, signe remis
+  (b = 0 : 2^(bits(|a|) + 8) - 1) : verifie en Python sur 300 000 cas. Quotient < 2^23 : estime
+  par `div` sur les operandes ramenes sous 2^23, corrige par le reste exact (q D sur 56 bits) ;
+  sinon 40 tours bit a bit.
+- `longueur` : comme vol.py ; facteur de l'arbre de l'original remplace par ses 81 segments en q
+  (table envoyee au lancement : 81 debuts, 81 facteurs, 256 index par paquets de 16), division
+  16 / 16 par `div` + correction, `mul32x16_8` en membres de 23 bits.
+- `cmp` du DSP n'accepte pas une paire 48 bits (x) : `sub` puis `add`.
+
+Verification : `scripts/geom_test.sh [N]` (DSPT.PRG dans Hatari, `tools-py/wc/test_geom.py`) :
+**0 ecart sur 3 x 5 000 cas** (valeurs de toutes tailles, cas limites : 0, +-1, 2^23, 2^24,
+-2^31...), contre vol.py, et vol.i (68030) aux memes cas.
+
+## Mesures (Hatari 2.6.1, 68030 16 MHz, DSP 32 MHz ; a confirmer sur la machine)
+
+| | aller-retour DSP | calcul seul DSP | 68030 (vol.i) |
+|---|---|---|---|
+| fmul | 18 us | 3,5 us | 6 us |
+| fdiv | 22 us | 5,75 us | 9 us |
+| longueur | 38 us | 20 us | 37 us |
+| mot du port hote | ~1,75 us | | |
+
+(Hatari sous-estime le 68030 d'environ 2 fois sur la memoire ; le DSP et le port hote, a voir
+sur la machine : DSPT.PRG est a mettre dans le kit.)
+
+Le port hote coute plus que les calculs eux-memes : un appel par operation ne paie pas. Il faut
+envoyer les donnees d'un objet une fois, faire toute la projection sur le DSP, et recevoir les
+resultats une fois.
+
+## Gain attendu pour la projection
+
+Par objet : entree ~9 mots (position relative, type, rayon, taille ; repere de la camera et
+constantes une fois par tour), sortie ~13 mots (repere `G_CAMERA[i]`, profondeur, x, y, echelle,
+rejet, eclat) : ~40 us de port hote. Calcul sur le DSP avec le code actuel : ~85 us (longueur 20,
+9 + 3 produits 40, 4 divisions 23) ; reecrit en registres (sans passer par la memoire) : ~45 us.
+Le 68030 : ~140 us par objet (3,3 ms / 23).
+
+- Sans recouvrement (le 68030 attend) : 40 + 45 = 85 us au lieu de 140 : ~1,3 ms par tour.
+- Avec recouvrement (le DSP calcule l'objet k pendant que le 68030 envoie k + 1 et ecrit les
+  resultats de k - 1 ; `F_29246`, `p_vue_objet` restent sur le 68030) : le 68030 ne paie que le
+  port hote : ~2,3 ms par tour, ~4,5 ms par paire de tours (une image sur 2 a 25 tours/s), soit
+  ~8 % du temps du 030.
+- Suite possible : `F_29246` (vaisseaux : ~1 ms par tour), les collisions.
+
+## Ce qu'il reste a faire pour l'integrer
+
+1. Projection entiere en DSP (suite des calculs et des rejets de `F_28d7b`, sorties pour le DGROUP),
+   avec fmul / fdiv en registres (gain de vitesse du DSP).
+2. Cote 68030 : boucle de `F_28d7b` en deux passes (envoi, puis reception et ecritures dans le
+   meme ordre), ou en pipeline objet par objet.
+3. Exactitude : aff68 (DGROUP, ecran) et IAT tels quels : un DSP dans Unicorn n'existe pas ; pour
+   aff68, un modele Python du programme DSP (les memes formules : vol.py) branche a la place du
+   port hote, et la verification bit a bit dans Hatari (geom_test.sh, puis le vol complet par
+   VERIF_TC et une comparaison de DGROUP).
+4. Cohabitation avec la musique (plus tard) : tick du son en interruption "host command" (etude
+   de Tempest, `docs/dsp_calcul.md`).
+
+Cout estime : 2 a 3 jours. Gain : ~4,5 ms par paire de tours sur 030 (a confirmer sur la machine).

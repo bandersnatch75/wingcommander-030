@@ -5,7 +5,15 @@ de memoire (0 = P, 1 = X, 2 = Y), 3 octets adresse, 3 octets nombre de mots, pui
 (3 octets chacun, gros-boutiste).
 
 Ecrit aussi un fichier .i (DSP_<NOM>_MOTS : taille en mots, pour Dsp_ExecProg) et les symboles
-exportes du source (lignes ";EXPORT nom") sous la forme DSP_<NOM>_<SYMBOLE> equ adresse.
+exportes du source (lignes ";EXPORT nom") sous la forme DSP_<NOM>_<SYMBOLE> equ adresse, et
+DSP_<NOM>_FIN_P (adresse P qui suit le dernier mot).
+
+Programme en memoire P seule, sous l'adresse 512 : aussi <nom>.boot, image de P:0 a la fin (3 octets
+par mot, trous a 0), pour Dsp_ExecBoot (DSP_<NOM>_BOOT_MOTS) : celle-ci remet le DSP a zero avant de
+charger, alors que Dsp_ExecProg suppose le chargeur du TOS dans le DSP (bloque si un programme y
+tourne encore : relance apres un retour au bureau, 2026-10-24, comme beast-falcon). Source marque
+";BOOT_RELOGE" (chargeur src/dsp_boot.a56) : sa partie haute (P >= 512, un bloc) est mise dans
+l'image a la suite de la partie basse, en chg_src ; P:0 l'y recopie.
 
 Usage : dsp.py source.a56 sortie.dsp
 """
@@ -61,10 +69,29 @@ def main():
     data = binaire(mots)
     open(dst, "wb").write(data)
     nom = os.path.splitext(os.path.basename(dst))[0].upper()
-    exports = re.findall(r"^;EXPORT\s+(\w+)", open(src).read(), re.M)
+    texte = open(src).read()
+    exports = re.findall(r"^;EXPORT\s+(\w+)", texte, re.M)
+    boot = None
+    if all(m == "P" for m, _, _ in mots):
+        bas = [(a, v) for _, a, v in mots if a < 512]
+        haut = sorted((a, v) for _, a, v in mots if a >= 512)
+        p = [0] * (max(a for a, _ in bas) + 1)
+        for a, v in bas:
+            p[a] = v
+        if haut and re.search(r"^;BOOT_RELOGE", texte, re.M):
+            if (len(p) != syms["chg_src"] or [a for a, _ in haut] != list(range(haut[0][0], haut[-1][0] + 1))
+                    or len(haut) != syms["chg_fin"] - syms["chg_debut"] or len(haut) != syms.get("CHG_N", len(haut))):
+                sys.exit(f"{src} : chargeur mal place (chg_src, chg_debut, chg_fin, CHG_N)")
+            p += [v for _, v in haut]
+        if not haut or re.search(r"^;BOOT_RELOGE", texte, re.M):
+            boot = b"".join(v.to_bytes(3, "big") for v in p)
+            open(os.path.splitext(dst)[0] + ".boot", "wb").write(boot)
     with open(os.path.splitext(dst)[0] + "_dsp.i", "w") as f:
         f.write(f"; genere par tools-py/dsp.py depuis {os.path.basename(src)} - ne pas modifier\n")
         f.write(f"DSP_{nom}_MOTS\tequ\t{len(data) // 3}\n")
+        f.write(f"DSP_{nom}_FIN_P\tequ\t${max([a + 1 for m, a, _ in mots if m == 'P'] or [0]):x}\n")
+        if boot:
+            f.write(f"DSP_{nom}_BOOT_MOTS\tequ\t{len(boot) // 3}\n")
         for s in exports:
             f.write(f"DSP_{nom}_{s.upper()}\tequ\t${syms[s]:x}\n")
 
