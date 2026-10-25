@@ -704,6 +704,46 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   `0769..076C`, modes de l'ecran `BF32` / `BF3A`, `D1A0`), images des classes (mot long +0x67 :
   teste a zero et recopie par la logique ; `0x3f587`, `0x307f9`, `0x3e96f`).
 
+### Premiere mission de la campagne (2026-10-25)
+- **Parcours** (`tools-py/wc/scripts/campagne.txt`, banc) : comme le TrainSim jusqu'au bar, puis la
+  chambree (porte du fond a droite, 295, 70), "Mission Hangar" (300, 50) : briefing de la mission 1
+  du systeme Enyo (Halcyon, Spirit en ailiere, 3 points de navigation ; ~6 000 ticks), decollage
+  (SCRAMBLE), vol (premier pas au tick 8 620 ; cockpit du Hornet, `PCSHIP.V00`).
+- **Banc** : le gestionnaire d'overlays relit du code sur des zones deja traduites par Unicorn ;
+  sans vider le cache de traduction apres chaque lecture de fichier (`ctl_remove_cache`), le
+  decollage sautait dans le vide (pile corrompue en apparence). Un crochet pose en cours de route
+  ne voit pas non plus le code deja traduit : `ctl_flush_tb()` apres la pose.
+- **Enchainement** : la fonction des missions (`0x503b`) boucle sur **`0x40514`** (overlay 11BF) :
+  ... `C242` = classe du joueur, **`0x305c7(C256, C255)`** (serie, mission : **1, 0** pour Enyo 1 ;
+  le TrainSim est la serie 0 de `MODULE.000`, 16 series de 4 missions), **`0x3c0bb`** (lancement :
+  musique, `9D58` = bloc 7 du fichier 1, `AC` = 1, vue 0 imposee, son, jusqu'a 25 pas `0x6d7d` avec
+  le tube de lancement `0x3c000` ; une touche l'arrete), puis **`0x6e29(-1)`** (vague de la fiche du
+  joueur) ; sa valeur rendue (fin de mission) aiguille la suite (`0x40609`).
+- **Commandes du pas hors TrainSim** (`0x6347`, `3077` = 0) : table de saut (cs `0x3be`) pour les
+  touches 1-9 (reponses de la radio), E (ejection), A (pilote automatique), S, H, C (radio), V, B,
+  N (carte), M, F1-F9 (vues), F12 ; toutes rejoignent la partie commune (`0x67a6`) ; sans nouvel
+  appui, rien.
+- **Entretien** (`0x55be`, tous les 32 pas hors TrainSim) : `0x6e09` -> `0x6dd3` : premiere des 16
+  vagues en attente (`+0x1e` = 1) dont le point (`+0x1f`) est a moins de `+0x2b` du joueur ->
+  debut de la vague (`0x30e9f`). (`0x49196`, tous les 16 pas si `BFF6` : zones, non modelise.)
+- **Ailiere** (equipe 0, ordre 4, `0x42466`) selon le mode tactique : -1 -> 8 ; 4, 6 combat ;
+  **8 formation** (`0x422ac` : place dans la formation `0x44473` ; un ennemi qui vise le chef a
+  moins de 12 000 -> compte `6647`, puis elle rompt (`0x42261` selon son pilote) ou le dit a la
+  radio (message 3) ; un ennemi a moins de 16 000 : message 2 ; loin du chef (> 9 000) : le
+  rejoindre, postcombustion si elle lui tourne le dos et va lentement) ; **9 virage** (`0x423f4`).
+  **Ordre 3** (attaque du vaisseau designe, `0x42ee7`). Messages radio de la situation (`0x449d4`) :
+  4 quand l'ailier devient agressif, 8 / 4 parfois quand le joueur faiblit.
+- **Grands vaisseaux** (type 13, Tiger's Claw : classe 8) : decision `0x4334e` (sequenceur, puis
+  l'ordre ; -1 : rien, sauf la classe 0x15) ; images (`0x294c0`) : quand l'image change (`BFE0`),
+  pointeur pris dans le cache de la classe (`D94 + 0x94 k`) ou lu dans le fichier `0x16 + classe`.
+- **Verification** (`verif_ia.py -s tools-py/wc/scripts/campagne.txt 400`) : **400 pas sur 400
+  identiques** (`0x5515` et toutes les fonctions modelisees, 0 ecart, aucune branche non
+  modelisee) ; `-p -s` : la preparation, le lancement et le debut de la boucle
+  (`mission.F_mission(1, 0)`) contre l'original, pile reellement utilisee exclue.
+- Reste pour cette mission : pilote automatique, carte, radio (touches), arrivee aux points de
+  navigation et combats (Dralthi), appontage, fin de mission ; puis le portage 68030, le cockpit du
+  Hornet et les affichages propres a la campagne (ecran de navigation).
+
 ### IA des vaisseaux (2026-10-22)
 Deux couches, **modelisees toutes deux (0 ecart)** : l'actionneur, et la decision du combat du
 TrainSim de la racine `0x4310f` jusqu'aux tirs.

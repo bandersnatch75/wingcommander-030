@@ -411,6 +411,37 @@ def F_debut_boucle(m, di):
     m.sw(0xAE, 0)
 
 
+def F_3c0bb(m):
+    """Lancement d'une mission de la campagne : musique, vue du cockpit imposee, son, 25 pas
+    (0x6d7d) avec le tube de lancement (0x3c000, 4 traits ; 0x53bb, 0x24bba : hors modele) ; AC = 1
+    pendant le lancement. (Une touche l'arrete : hors modele.)"""
+    m.affichage(0x7EEB)
+    m.sl(0x9D58, m.affichage_l(0x72DB, 1, 7, 0))
+    m.sw(0xAC, 1)
+    F_2a1a4(m, 0, 0)
+    if m.w(0x654):
+        m.son()
+    m.sw(0xB0, 1)
+    for _ in range(0x19):
+        if F_6d7d(m):
+            for _k in range(4):
+                m.affichage(0x3C000)
+            m.affichage(0x53BB)
+            m.affichage(0x24BBA)
+    m.affichage(0x10612)
+    m.affichage(0x5415)
+    m.sw(0xAC, 0)
+    m.affichage(0x83F6)
+
+
+def F_mission(m, a, b):
+    """Mission b de la serie a de la campagne (0x40514 : a = C256, b = C255) : preparation,
+    lancement (0x3c0bb), puis le debut de la boucle (0x6e29(-1))."""
+    F_305c7(m, a, b)
+    F_3c0bb(m)
+    F_debut_boucle(m, -1)
+
+
 def F_etape_trainsim(m):
     """Une etape du TrainSim (0x41adb, [3079] = 0 a 3), jusqu'au premier tour de la boucle."""
     m.sw(0x3077, 1)

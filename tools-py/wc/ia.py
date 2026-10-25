@@ -867,10 +867,11 @@ def F_449d4(m, i):
         # (l'ailier designe : message radio quand il devient agressif, ou rarement quand le
         # joueur faiblit)
         if agr0 < 15 and m.b(AGRESSIVITE + i) >= 15:
-            raise NonModelise("message radio (0x24410)")
-        h0 = F_4646e(m, 0)
-        if c_rand(m) * 1000 // 0x8000 < 4 and h0 < 35:
-            raise NonModelise("message radio (0x24410)")
+            F_24410(m, i, 4)
+        else:
+            h0 = F_4646e(m, 0)
+            if c_rand(m) * 1000 // 0x8000 < 4 and h0 < 35:
+                F_24410(m, i, 8 if F_4646e(m, i) > h0 else 4)
     m.sw(SITUATION + 2 * i, sit)
 
 
@@ -2303,6 +2304,8 @@ def F_4310f(m, i):
     o = m.o(0xAE4C, i)
     if o == 2:
         F_42df7(m, i)
+    elif o == 3:
+        F_42ee7(m, i)
     elif o == 4:
         F_425d0(m, i)
     elif o == 5:
@@ -3618,8 +3621,181 @@ def F_424f2(m, i):
 
 def F_425d0(m, i):
     if m.o(EQUIPE, i) == 0:
-        raise NonModelise("ordre 4, equipe 0 (0x42466)")
+        F_42466(m, i)
+        return
     F_424f2(m, i)
+
+
+def F_42250(m):                          # l'ailier rompt la formation (6645) : plus de compte
+    m.sw(0x6645, 1)
+    m.sw(0x6647, -1)
+
+
+def F_42261(m, k):
+    """Fin du compte de l'ailier (6647) selon son pilote k : il rompt la formation, ou attend
+    encore (-40) ; pilote 5 : une chance sur deux."""
+    if k <= 4 or k in (8, 0xB, 6) or (k == 5 and hasard(m, 100) < 50):
+        F_42250(m)
+    else:
+        m.sw(0x6647, -40)
+
+
+def F_221c4(m):                          # message de la radio en cours (8D96)
+    return 1 if m.w(0x8D96) > 0 else 0
+
+
+def F_27f36(m, i, p):
+    """Cosinus (x 100) entre l'avant de i et la direction de i vers le point p (B854)."""
+    v = [s32(b - a) for a, b in zip(m.vec(pv(i)), m.vec(p))]
+    n = s32(m.t.longueur(v))
+    if n != 0:
+        v = [fdiv(c, n) for c in v]
+    c = m16(m16(vol.scalaire(v, m.vec(AVANT + 12 * i))) * 100) >> 8
+    m.sw(COS_I, c)
+    return c
+
+
+def F_4598f(m, i, j):                    # vitesse de j
+    F_2d124(m, i, m.l(CONSIGNE + 4 * j))
+
+
+def F_422ac(m, i):
+    """Ailier, mode 8 : sa place dans la formation (0x44473) ; si un ennemi vise le chef de
+    pres, compte (6647) puis il rompt, ou le dit a la radio ; sinon, un ennemi proche : message ;
+    loin du chef, il le rejoint (postcombustion s'il lui tourne le dos et va lentement)."""
+    c = m.o(0xC960, i)
+    if c == -1:
+        c = i
+    F_44473(m, i)
+    a = m.w(0x662C)
+    if F_45cb9(m, c, 0x2EE0):
+        if i == a or a == -1:
+            if m.w(0x6647) < -1:
+                m.sw(0x6647, m.w(0x6647) + 1)
+            elif m.w(0x6647) != -1:
+                m.sw(0x6647, m.w(0x6647) - 1)
+                if m.w(0x6647) == 0:
+                    F_42261(m, m.o(PILOTE, i))
+        if m.w(0x6645):
+            F_46337(m, i, m.w(0xCA4A), 6)
+        elif i == a and m.w(0x6647) == -1:
+            F_24410(m, i, 3)
+            m.sw(0x6647, 0x28)
+    elif i == a and m.w(0x31C2) != m.w(0x660B) and F_45afa(m, i, 0x3E80) \
+            and not F_221c4(m) and m.w(0x6624) == 0:
+        F_24410(m, i, 2)
+        m.sw(0x31C2, m.w(0x660B))
+    if m.o(ETAT, i) == -1 and F_27e1d(m, i, c) > 0x2328:
+        if F_27f36(m, i, pv(c)) > 0x55 and F_2d1ed(m, i) < 0x6E:
+            F_2f80d(m, i, 0xA)
+        else:
+            F_281ac(m, i, c)
+            F_4598f(m, i, c)
+
+
+def F_423f4(m, i):
+    """Ailier, mode 9 (etape BEA8) : 0 -> virage impose (angles vises), 1 -> fini, combat de sa
+    cible ; ensuite remis a 0."""
+    e = m.b(0xBEA8 + i)
+    if e == 0:
+        F_2d1c9(m, i)
+        m.so(VISE_LACET, i, -30)
+        m.so(VISE_ROULIS, i, -45)
+        m.so(VISE_TANGAGE, i, -20)
+        m.sb(0xBEA8 + i, e + 1)
+    elif e == 1:
+        if F_45440(m, i):
+            F_46337(m, i, m.b(CIBLE + i), 6)
+    else:
+        m.sb(0xBEA8 + i, 0)
+
+
+def F_45d23(m, j):
+    """Le vaisseau (types 12-13, pas en etat 9, d'une autre equipe que j) le plus proche de ceux
+    qui visent j (CA4A, distance CE96 ; non signee) ; vrai s'il y en a un."""
+    m.sw(0xCA4A, -1)
+    for s in range(10):
+        if m.o(TYPE, s) < 12 or m.o(ETAT, s) == 9 or m.o(EQUIPE, s) == m.o(EQUIPE, j) \
+                or m.b(CIBLE + s) != j:
+            continue
+        d = F_27e1d(m, s, j)
+        if m.w(0xCA4A) == -1 or (d & 0xFFFF) < (m.w(DIST) & 0xFFFF):
+            m.sw(0xCA4A, s)
+            m.sw(DIST, d)
+    return 1 if m.w(0xCA4A) != -1 else 0
+
+
+def F_4590e(m, i):                       # demi-vitesse de sa classe
+    F_2d124(m, i, s32((m.w(0x49F2 + 0x6F * m.o(CLASSE, i)) >> 1) << 8))
+
+
+def F_282c9(m, i, p):                    # viser le point p, puis lacet vise retourne (+-90)
+    F_28177(m, i, p)
+    v = m.o(VISE_LACET, i)
+    m.so(VISE_LACET, i, v + 0x5A if v < 0 else v - 0x5A)
+
+
+def F_282fd(m, i, j):
+    F_282c9(m, i, pv(j))
+
+
+def F_42ea2(m, i, j):                    # rejoindre j ; a moins de 5000 : mode 5, se detourner
+    d = F_27e1d(m, i, j)
+    F_42caa(m, i, j, d)
+    if d < 0x1388:
+        F_457a6(m, i, 5)
+        F_282fd(m, i, j)
+
+
+def F_42ee7(m, i):
+    """Ordre 3 (attaque du vaisseau designe D3E6) : sans lui, ordre 0 ; tous les 10 pas, un
+    vaisseau qui le vise a moins de 6000 -> combat ; parfois loin de lui -> mode 1 ; puis selon le
+    mode : -1 -> 5, 1 rejoindre (0x42ea2), 5 ennemi proche ou demi-vitesse et detour, 6 combat."""
+    j = F_45353(m, m.o(0xD3E6, i))
+    if j == -1:
+        F_45779(m, i, 0)
+        return
+    n = m.b(0xC236 + i)
+    if int(n / 10) * 10 == n and F_45d23(m, j) and m.w(DIST) < 0x1770 and m.o(0xCDE2, i) != 6:
+        F_46337(m, i, m.w(0xCA4A), 6)
+    if m.o(0xCDE2, i) != 1 and m.b(0xC236 + i) & 7 == 4 and F_27e1d(m, i, j) > 0x2710:
+        F_457a6(m, i, 1)
+    mode = m.o(0xCDE2, i)
+    if mode == -1:
+        F_457a6(m, i, 5)
+    elif mode == 1:
+        F_42ea2(m, i, j)
+    elif mode == 5:
+        c = F_45a56(m, i, 0x1B58)
+        m.sb(CIBLE + i, c)
+        if m.b(CIBLE + i) != -1:
+            F_46337(m, i, m.b(CIBLE + i), 6)
+        else:
+            F_4590e(m, i)
+            if F_45440(m, i):
+                F_282fd(m, i, j)
+    elif mode == 6:
+        F_421ac(m, i, F_42069(m, i))
+    else:
+        F_457a6(m, i, -1)
+
+
+def F_42466(m, i):
+    """Ordre 4 d'un vaisseau de l'equipe 0 (ailier du joueur) selon son mode tactique : -1 -> 8,
+    4 / 6 combat, 8 formation (0x422ac), 9 virage (0x423f4), les autres -> -1."""
+    mode = m.o(0xCDE2, i)
+    if mode == -1:
+        F_457a6(m, i, 8)
+    elif mode == 4:
+        F_421ac(m, i, F_420b3(m, i))
+    elif mode == 6:
+        F_421ac(m, i, F_42069(m, i))
+    elif mode == 8:
+        F_422ac(m, i)
+    elif mode == 9:
+        F_423f4(m, i)
+    else:
+        F_457a6(m, i, -1)
 
 
 def F_42caa(m, i, j, d):                 # rejoindre j (viser, rarement virer ; postcombustion)
@@ -3920,6 +4096,21 @@ def F_436e0(m, i):
         _viser_et_foncer(m, i)
 
 
+def F_4334e(m, i):
+    """Decision d'un grand vaisseau (type 13) : sequenceur, puis l'ordre ; sans ordre (-1), rien
+    sauf la classe 0x15 (non modelisee) ; les autres : non modelises."""
+    if F_43e01(m, i):
+        return
+    o = m.o(0xAE4C, i)
+    if o == -1:
+        if m.o(CLASSE, i) == 0x15:
+            raise NonModelise("type 13 de classe 0x15 (0x43323)")
+    elif o == 5:
+        F_41f68(m, i)
+    else:
+        raise NonModelise("ordre %d d'un type 13 (0x4334e)" % o)
+
+
 def F_2c0d0(m, i):
     """Decision de l'objet i selon son type : 12 chasseur (0x4310f), 10 missile, 11 leurre
     (tous les 4 pas) ; 1, 13 : non modelises."""
@@ -3930,7 +4121,9 @@ def F_2c0d0(m, i):
     t = m.o(TYPE, i)
     if t == 12:
         F_4310f(m, i)
-    elif t in (1, 13):
+    elif t == 13:
+        F_4334e(m, i)
+    elif t == 1:
         raise NonModelise("decision du type %d" % t)
     elif t == 10:
         F_43536(m, i)
@@ -4387,6 +4580,33 @@ def _vue_objet(m, i, v):                 # 0x29178 (type 3) : angle de l'objet v
     m.so(0xB8F6, i, 0xFF)
 
 
+def _images_type13(m, i, img):
+    """Grand vaisseau (0x294c0) : quand son image change (BFE0), pointeur de la nouvelle (C754 +
+    4 i) pris dans le cache de sa classe (D94 + 0x94 k, k : emplacement C13A + 0xD k de la classe,
+    1 ou 2) ou lu dans le fichier (0x72db, fichier 0x16 + classe) ; memoire, ecran : hors modele."""
+    cl = m.o(CLASSE, i)
+    if m.o(0xBFE0, i) == img:
+        return
+    k = 1
+    while k < 3 and m.b(0xC13A + 0xD * k) != cl:
+        k += 1
+    m.so(0xBB02, i, 0)
+    m.so(0xBFE0, i, img)
+    p = 0xC754 + 4 * i
+    if m.w(0xA812) and (m.w(p + 2) >> 8) & 0xC0 != 0xC0:      # (0x9a66)
+        m.affichage(0x5363)
+    m.affichage(0x70C4, p)
+    e = (0xD94 + m16(k * 0x94) + 4 * img) & 0xFFFF
+    if m.l(e) != 0:
+        m.sl(p, m.l(e))
+    else:
+        if m.w(0xA812):
+            m.affichage(0x5363)
+        m.sb(0x914A, cl + 0x16)
+        m.sl(p, m.affichage_l(0x72DB, cl + 0x16, img, 0))
+    m.affichage(0x5386)
+
+
 def F_29246(m, i, v):
     """Vue d'un vaisseau (types 11 a 13) : bande d'elevation (30 degres) et direction (12) vues
     de la camera -> vue logique (62) ; image BB02 = octet 4174 + vue, drapeaux B7CA = octet 422E +
@@ -4449,7 +4669,8 @@ def F_29246(m, i, v):
         ang += 360
     m.so(0xBEB2, i, ang)
     if t == 13:
-        raise NonModelise("images d'un vaisseau de type 13 (0x29246)")
+        _images_type13(m, i, img)
+        return
     m.so(0xBB02, i, img)
 
 

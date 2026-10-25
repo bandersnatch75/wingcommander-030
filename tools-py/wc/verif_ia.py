@@ -142,7 +142,9 @@ AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
              0x23DCC, 0x53BB, 0x23DE7, 0x8897, 0x24BBA, 0xD820, 0x6BAE, 0x2746, 0xD83E, 0x109B2,
              # preparation de la mission : fichiers, images, cockpit, point de navigation
              0x72DB, 0x10612, 0x3EEDA, 0x3F587, 0x3E96F, 0x3F068, 0x307F9, 0x229D5, 0x3EA73,
-             0x70C4, 0x5415, 0x3E516, 0x83F6, 0x30AFB)
+             0x70C4, 0x5415, 0x3E516, 0x83F6, 0x30AFB,
+             # lancement d'une mission de la campagne (tube de lancement)
+             0x3C000)
 # idem, relevees au site d'appel (overlay 10F0 charge a l'appel puis libere) : site -> (fonction,
 # instruction suivante)
 SITES = {0x2CA96: (0x24F77, 0x2CA9B),
@@ -160,6 +162,9 @@ HORS = ((0x7700, 0x7A04), (0x84B0, 0x84D0), (0xD400, 0xD580))   # (+ etat des so
 LONGS = {0x2D09B: (1,), 0x2D124: (1,), 0x8CD1: (0, 1), 0x8BA1: (0,), 0x8BCB: (0,),
          0x44018: (2,)}   # arguments 32 bits (indices des arguments longs)
 
+
+# campagne (scripts/campagne.txt) : tick d'avant la preparation de la mission (apres le briefing)
+PREP_CAMPAGNE = 8300
 
 # ecran "SELECT ENEMY" du TrainSim
 ENNEMIS = {"salthi": (72, 45), "dralthi": (72, 88), "krant": (248, 45), "gratha": (248, 88)}
@@ -225,7 +230,10 @@ def main():
         choix.append(0x477E8)
     b = banc.Banc()
     script = (banc.RACINE / "tools-py/wc/scripts/simulateur.txt").read_text()
-    if fichier:
+    if fichier and prep:                 # (campagne : jusqu'au clic sur "Mission Hangar")
+        lignes = Path(fichier).read_text().splitlines()
+        b.jouer("\n".join(lignes[:[k for k, x in enumerate(lignes) if "clic 300 50" in x][0]]))
+    elif fichier:
         b.jouer(Path(fichier).read_text())
     elif prep:                           # (jusqu'a l'ecran du choix de l'adversaire)
         lignes = script.splitlines()
@@ -266,7 +274,7 @@ def main():
             return
         off, avant, sp = attente_aff.pop(adr)
         apres = bytes(mu.mem_read(ds, 0x10000))
-        lim = (sp - 0x1000) & 0xFFFF
+        lim = 0x10000 if glob[0] else (sp - 0x1000) & 0xFFFF   # (etape : tout, pile comprise)
         affs.append((off, [(x, apres[x]) for x in range(lim) if avant[x] != apres[x]], b.r('ax'),
                      b.r('dx')))
 
@@ -444,7 +452,7 @@ def main():
             if a_ == adr:
                 del avant_site[cle]
                 apres = bytes(mu.mem_read(ds, 0x10000))
-                lim = (sp - 0x1000) & 0xFFFF
+                lim = 0x10000 if glob[0] else (sp - 0x1000) & 0xFFFF
                 affs.append((off, [(x, apres[x]) for x in range(lim) if avant[x] != apres[x]],
                              b.r('ax')))
     sites_adr = set()
@@ -488,9 +496,13 @@ def main():
             signes.setdefault(EXE[off:off + 6], []).append((off, EXE[off:off + 24], masque,
                                                             crochet(off)))
 
+        pile_min = [0x10000]             # (sp le plus bas pendant l'etape : pile exclue)
+
         def partout(mu, adr, taille, _):
             # retours (adresse de retour corrigee si l'overlay a bouge : pile seule)
             sp = b.r('sp')
+            if sp < pile_min[0]:
+                pile_min[0] = sp
             for (ret, s), v in list(attente.items()):
                 if v and s == sp:
                     retour(mu, ret, taille, _)
@@ -505,7 +517,9 @@ def main():
                 lu = mu.mem_read(adr, 24)
                 if all(lu[k] == sig[k] for k in range(24) if masque[k]):
                     f(mu, adr, taille, _)
-        h_glob = b.mu.hook_add(UC_HOOK_CODE, partout)
+        h_glob = [None]
+        if not fichier:
+            h_glob[0] = b.mu.hook_add(UC_HOOK_CODE, partout)
         # Etape entiere (mission.F_etape_trainsim) : DGROUP a la tete de l'etape (0x41adb,
         # overlay 11C4) et au premier tour de la boucle (0x6ec4), frontieres rejouees.
         etape = {}
@@ -519,8 +533,35 @@ def main():
             if all(lu[k] == sig_e[k] for k in range(24) if msq_e[k]):
                 etape["avant"] = (bytes(mu.mem_read(ds, 0x10000)), len(sons), len(affs),
                                   len(entrees), b.r('sp'))
-        h_tete = b.mu.hook_add(UC_HOOK_CODE, tete)
-        b.clic(*ENNEMIS[ennemi])
+        # Campagne : mission (a, b) de 0x40514, de l'entree de 0x305c7 (overlay 1150, reconnue
+        # a sa signature ; arguments sur la pile) au premier tour ; crochets partout des cet appel.
+        # (Crochets poses peu avant la preparation, apres le briefing : cache de traduction vide.)
+        sig_p = EXE[0x305C7:0x305C7 + 24]
+        msq_p = _masque(0x305C7)
+
+        def tete_campagne(mu, adr, taille, _):
+            if etape or mu.mem_read(adr, 1)[0] != sig_p[0]:
+                return
+            lu = mu.mem_read(adr, 24)
+            if not all(lu[k] == sig_p[k] for k in range(24) if msq_p[k]):
+                return
+            attente_aff.clear()
+            avant_site.clear()
+            attente_ent.clear()
+            etape["mission"] = struct.unpack("<hh", mu.mem_read(b.r('ss') * 16 + b.r('sp') + 4, 4))
+            etape["avant"] = (bytes(mu.mem_read(ds, 0x10000)), len(sons), len(affs),
+                              len(entrees), b.r('sp'))
+            h_glob[0] = b.mu.hook_add(UC_HOOK_CODE, partout)
+            b.mu.ctl_flush_tb()
+        if fichier:
+            b.clic(300, 50)
+            while b.ticks < PREP_CAMPAGNE:
+                b.tick()
+            h_tete = b.mu.hook_add(UC_HOOK_CODE, tete_campagne)
+            b.mu.ctl_flush_tb()
+        else:
+            h_tete = b.mu.hook_add(UC_HOOK_CODE, tete)
+            b.clic(*ENNEMIS[ennemi])
         tour = [False]                   # (jusqu'au premier tour de la boucle : 0x6ec4)
         a_tour = b.base * 16 + 0x6EC4 - 0x1200
         def au_tour(mu, adr, taille, _):
@@ -542,15 +583,24 @@ def main():
             m = ia.Mem(avant, test_vol.TABLES)
             m.sons, m.affichages, m.entrees = iter(sons[n0:]), iter(affs[a0:]), iter(entrees[e0:])
             try:
-                mission.F_etape_trainsim(m)
-                lim = (sp0 - 0x1000) & 0xFFFF
+                if fichier:
+                    nom = "mission %d, %d (0x305c7, 0x6e29 -> premier tour)" % etape["mission"]
+                    mission.F_mission(m, *etape["mission"])
+                else:
+                    nom = "etape du TrainSim (0x41adb -> premier tour)"
+                    mission.F_etape_trainsim(m)
+                lim = pile_min[0] - 0x20       # (pile reellement utilisee exclue)
                 diff = [x for x in range(lim) if m.d[x] != apres[x]
                         and not any(d <= x < f for d, f in HORS)]
-                print(f"  etape du TrainSim (0x41adb -> premier tour) : {len(diff)} octet(s) d'ecart"
+                print(f"  {nom} (pile {pile_min[0]:#x}-{sp0:#x}) : {len(diff)} octet(s) d'ecart"
                       + (f" {[(hex(x), avant[x], apres[x], m.d[x]) for x in diff[:8]]}" if diff else ""))
             except ia.NonModelise as e:
-                print("  etape du TrainSim : non modelise :", e)
-        b.mu.hook_del(h_glob)
+                print("  preparation : non modelise :", e)
+        if h_glob[0] is not None:
+            b.mu.hook_del(h_glob[0])
+        attente_aff.clear()               # (appels en cours au premier tour : hors des releves)
+        avant_site.clear()
+        attente_ent.clear()
         if "DEBUG" in __import__("os").environ:
             print("  attente_aff :", [(hex(k), hex(v[0])) for k, v in attente_aff.items()],
                   "attente :", [(hex(k[0]), [hex(x[0]) for x in v]) for k, v in attente.items() if v])

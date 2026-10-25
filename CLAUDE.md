@@ -67,7 +67,10 @@ francais.
   fonction modelisee compares a l'original, 0 ecart attendu ; poignees du pilote du son `0xb343`
   relevees puis rendues au modele ; `-p` : crochets poses avant le clic sur l'adversaire,
   preparation de la mission et lancement compris (`tools-py/wc/mission.py`), plus le controle
-  d'ensemble de l'etape du TrainSim jusqu'au premier tour, ~15 s ; `ETAPE=f.pkl` : etat de la
+  d'ensemble de l'etape du TrainSim jusqu'au premier tour, ~15 s ; **`-s tools-py/wc/scripts/campagne.txt
+  [-p]`** : premiere mission de la campagne (Enyo 1, serie 1 mission 0 : briefing, decollage, vol ;
+  ~4 min pour 400 pas ; avec `-p` : preparation, lancement `0x3c0bb` et debut de la boucle
+  compares a `mission.F_mission`, le vol se verifie sans `-p`) ; `ETAPE=f.pkl` : etat de la
   tete de l'etape et frontieres sauves). **`etat_depart.py ETAPE.pkl... [-n TOURS]`** : octets de
   l'etat de depart lus avant ecriture par l'etape et la boucle, compares a WC.EXE ;
   `etat_depart.etat_initial(exe, adversaire, graines)` : etat de la tete de l'etape construit
