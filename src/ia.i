@@ -175,47 +175,27 @@ m_fmul:	tst.b	vol_rapide
 	rts
 ; vol_fmul_r sans registre a garder (68030 / 68040 : mulu.l 64 bits) : d0 x d1 >> 8 -> d0 ;
 ; detruit d1-d3.
-fm_r:	move.l	d0,d2
-	eor.l	d1,d2
-	tst.l	d0
-	bpl.s	.a
-	neg.l	d0
-.a:	tst.l	d1
-	bpl.s	.b
-	neg.l	d1
-.b:	mulu.l	d1,d3:d0
-	lsr.l	#8,d0
-	ror.l	#8,d3
-	and.l	#$ff000000,d3
-	or.l	d3,d0
-	tst.l	d2
-	bpl.s	.s
-	neg.l	d0
-.s:	rts
+fm_r:	muls.l	d1,d3:d0		; (comme FM_SOMME)
+	bpl.s	.p
+	add.l	#255,d0
+	bcc.s	.p
+	addq.l	#1,d3
+.p:	move.b	d3,d0
+	ror.l	#8,d0
+	rts
 m_fdiv:	tst.b	vol_rapide		; (68030 / 68040 : divu.l 64 bits, comme vol_fdiv_r, sans
 	beq.s	.l			;  registre a garder ; b nul ou quotient de plus de 32 bits :
 	tst.l	d1			;  la division de l'original)
 	beq.s	.l
 	movem.l	d0-d1,-(sp)
-	move.l	d0,d2
-	eor.l	d1,d2
-	tst.l	d0
-	bpl.s	.a
-	neg.l	d0
-.a:	tst.l	d1
-	bpl.s	.b
-	neg.l	d1
-.b:	move.l	d0,d3
-	rol.l	#8,d3
-	and.l	#$ff,d3
+	move.l	d0,d3			; (divs.l 64 bits : comme vol_fdiv_r)
+	moveq	#24,d2
+	asr.l	d2,d3
 	lsl.l	#8,d0
-	divu.l	d1,d3:d0
+	divs.l	d1,d3:d0
 	bvs.s	.v
 	addq.l	#8,sp
-	tst.l	d2
-	bpl.s	.f
-	neg.l	d0
-.f:	rts
+	rts
 .v:	movem.l	(sp)+,d0-d1
 .l:	move.l	d4,-(sp)
 	bsr	vol_fdiv_l
@@ -227,27 +207,20 @@ m_long:	tst.b	fac_pret		; a0 -> d0 (longueur, non signee) ; (table des facteurs 
 	bsr	vol_longueur
 	movem.l	(sp)+,d4-d6
 	rts
-; d4 += fm_r(\1(a0), \1(a1)) (68030 / 68040 : mulu.l 64 bits). Detruit d0-d3.
+; d4 += fm_r(\1(a0), \1(a1)) (68030 / 68040 : muls.l 64 bits). Detruit d0, d3.
+; Produit signe sur 64 bits (muls.l) : signe x (|a| x |b| >> 8) de l'original = produit >> 8
+; tronque vers zero (+255 avant le decalage si negatif) ; bits 8-39 : octet bas de d3 mis a la
+; place de l'octet bas de d0, puis rotation.
 FM_SOMME	macro
 	move.l	\1(a0),d0
-	move.l	\1(a1),d1
-	move.l	d0,d2
-	eor.l	d1,d2
-	tst.l	d0
-	bpl.s	.a\@
-	neg.l	d0
-.a\@:	tst.l	d1
-	bpl.s	.b\@
-	neg.l	d1
-.b\@:	mulu.l	d1,d3:d0
-	lsr.l	#8,d0
-	ror.l	#8,d3
-	and.l	#$ff000000,d3
-	or.l	d3,d0
-	tst.l	d2
-	bpl.s	.s\@
-	neg.l	d0
-.s\@:	add.l	d0,d4
+	muls.l	\1(a1),d3:d0
+	bpl.s	.p\@
+	add.l	#255,d0
+	bcc.s	.p\@
+	addq.l	#1,d3
+.p\@:	move.b	d3,d0
+	ror.l	#8,d0
+	add.l	d0,d4
 	endm
 m_scal:	tst.b	vol_rapide		; a0, a1 -> d0
 	bne.s	.r

@@ -1116,45 +1116,79 @@ F_8ee0:
 F_28434:
 	ENTREE
 	move.w	d0,d4
-	moveq	#0,d5
-.s:	cmp.w	d4,d5
+	lea	O_TYPE(a5),a3		; (types lus a la suite : objet suivant de type >= 8 en deux
+	moveq	#61-1,d7		;  instructions par objet ; d7 : objets restants - 1)
+	OV	O_POS,d4,a2,d0		; position de i
+	sub.l	a1,a1			; (aucune paire calculee)
+.s:	cmp.w	#8,(a3)+
+	dbge	d7,.s
+	blt	.fin			; (tous vus)
+	move.l	a3,d5			; j
+	lea	O_TYPE+2(a5),a0
+	sub.l	a0,d5
+	lsr.l	#1,d5
+	move.w	-2(a3),d6		; type de j
+	cmp.w	d4,d5
 	beq	.n
-	OW	O_TYPE,d5,d6
-	cmp.w	#8,d6
-	blt	.n
-	OV	O_POS,d5,a0,d0		; G_COLLISION = pos(j) - pos(i) (v_copie puis v_moins de
-	OV	O_POS,d4,a2,d0		;  l'original, ecrits sur place : chaque position lue une fois)
-	lea	G_COLLISION(a5),a1
-	move.l	(a0)+,d0
-	sub.l	(a2)+,d0
-	move.l	d0,(a1)+
-	move.l	(a0)+,d0
-	sub.l	(a2)+,d0
-	move.l	d0,(a1)+
-	move.l	(a0),d0
-	sub.l	(a2),d0
-	move.l	d0,(a1)
-	OW	O_RAYON,d5,d0
-	OW	O_RAYON,d4,d1
+	OV	O_POS,d5,a1,d0		; position de j (difference dans les registres ; G_COLLISION et
+	OW	O_RAYON,d5,d0		;  le rayon de F_8ee0 ecrits avant m_long et a la sortie, pour la
+	OW	O_RAYON,d4,d1		;  derniere paire : memes valeurs finales que l'original)
 	add.w	d1,d0
 	cmp.w	#12,d6
-	bne	.r
+	bne.s	.r
 	OW	O_TYPE,d4,d1
 	cmp.w	#12,d1
-	bne	.r
+	bne.s	.r
 	asr.w	#1,d0
-.r:	lea	G_COLLISION(a5),a0
-	bsr	F_8ee0
-	tst.w	d0
-	beq	.n
+.r:	moveq	#0,d3			; R = rayons << 8 (F_8ee0)
+	move.w	d0,d3
+	lsl.l	#8,d3
+	move.l	d3,a4
+	move.l	(a1),d0
+	sub.l	(a2),d0
+	abs_l	d0
+	cmp.l	d3,d0
+	bhi	.n
+	move.l	4(a1),d0
+	sub.l	4(a2),d0
+	abs_l	d0
+	cmp.l	d3,d0
+	bhi	.n
+	bsr	.ecrire
+	move.l	a1,-(sp)
+	lea	G_COLLISION(a5),a0
+	bsr	m_long
+	move.l	(sp)+,a1
+	cmp.l	a4,d0
+	bhi	.n
 	move.w	d5,d0
 	bra	.f
-.n:	addq.w	#1,d5
-	cmp.w	#61,d5
-	blt	.s
-	moveq	#-1,d0
-.f:	ext.l	d0
+.n:	dbra	d7,.s
+.fin:	moveq	#-1,d0
+.f:	move.l	a1,d1
+	beq.s	.g
+	move.w	d0,-(sp)
+	bsr	.ecrire
+	move.w	(sp)+,d0
+.g:	ext.l	d0
 	SORTIE
+; G_COLLISION = position a1 - position a2, rayon a4 en $4170 (mots dans l'ordre du 68000, F_8ee0)
+.ecrire:
+	lea	G_COLLISION(a5),a0
+	move.l	(a1),d1
+	sub.l	(a2),d1
+	move.l	d1,(a0)+
+	move.l	4(a1),d1
+	sub.l	4(a2),d1
+	move.l	d1,(a0)+
+	move.l	8(a1),d1
+	sub.l	8(a2),d1
+	move.l	d1,(a0)
+	move.l	a4,d1
+	move.w	d1,$4170(a5)
+	swap	d1
+	move.w	d1,$4172(a5)
+	rts
 ; d0.w = i : cote du joueur touche par i (voyants A868-A886).
 p_voyants:
 	movem.l	d4-d5,-(sp)
@@ -2369,11 +2403,11 @@ p_degats:
 .d1:	move.l	a2,a0			; blindage : avant / arriere, ou gauche / droite
 	OV	O_DROITE,d5,a1,d0
 	bsr	m_scal
-	moveq	#0,d3
 	move.l	a2,a0
 	OV	O_AVANT,d5,a1,d1
 	movem.l	d0,-(sp)
 	bsr	m_scal
+	moveq	#0,d3			; (apres m_scal, qui detruit d3)
 	tst.l	d0
 	ble	.d2
 	moveq	#1,d3

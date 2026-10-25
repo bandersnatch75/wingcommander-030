@@ -669,6 +669,7 @@ init_affichage:
 	bsr	txg_vider
 	clr.w	sf_desc
 	sf	txm_n
+	bsr	jg_vider
 	bsr	vz_effacer_tout
 	bsr	ec_effacer
 	bsr	aff_hache_init

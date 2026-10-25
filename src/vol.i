@@ -109,51 +109,32 @@ vol_fdiv_l:
 	neg.l	d0
 .f:	rts
 
-; vol_fmul par mulu.l 64 bits (68030 / 68040) : produit d5:d0, bits 8 a 39.
+; vol_fmul par muls.l 64 bits (68030 / 68040) : produit d5:d0, bits 8 a 39.
 vol_fmul_r:
-	move.l	d0,d4
-	eor.l	d1,d4
-	tst.l	d0
-	bpl.s	.a
-	neg.l	d0
-.a:	tst.l	d1
-	bpl.s	.b
-	neg.l	d1
-.b:	mulu.l	d1,d5:d0
-	lsr.l	#8,d0
-	ror.l	#8,d5
-	and.l	#$ff000000,d5
-	or.l	d5,d0
-	tst.l	d4
-	bpl.s	.s
-	neg.l	d0
-.s:	rts
+	muls.l	d1,d5:d0		; (produit signe 64 bits : FM_SOMME, ia.i)
+	bpl.s	.p
+	add.l	#255,d0
+	bcc.s	.p
+	addq.l	#1,d5
+.p:	move.b	d5,d0
+	ror.l	#8,d0
+	rts
 
-; vol_fdiv par divu.l 64 bits (68030 / 68040) : (|a| << 8) / |b| ; b nul ou quotient de plus de 32
-; bits : la division de l'original (vol_fdiv_l), avec les arguments d'origine.
+; vol_fdiv par divs.l 64 bits (68030 / 68040) : (a << 8) / b tronque vers zero = signe x
+; (|a| << 8) / |b| de l'original ; b nul ou quotient hors de 32 bits signes : la division de
+; l'original (vol_fdiv_l), avec les arguments d'origine.
 vol_fdiv_r:
 	tst.l	d1
 	beq	vol_fdiv_l
 	movem.l	d0-d1,-(sp)
-	move.l	d0,d4
-	eor.l	d1,d4
-	tst.l	d0
-	bpl.s	.a
-	neg.l	d0
-.a:	tst.l	d1
-	bpl.s	.b
-	neg.l	d1
-.b:	move.l	d0,d3			; dividende 64 bits d3:d0 = |a| << 8
-	rol.l	#8,d3
-	and.l	#$ff,d3
+	move.l	d0,d3			; dividende 64 bits d3:d0 = a << 8 (signe etendu)
+	moveq	#24,d4
+	asr.l	d4,d3
 	lsl.l	#8,d0
-	divu.l	d1,d3:d0
+	divs.l	d1,d3:d0
 	bvs.s	.v
 	addq.l	#8,sp
-	tst.l	d4
-	bpl.s	.f
-	neg.l	d0
-.f:	rts
+	rts
 .v:	movem.l	(sp)+,d0-d1
 	bra	vol_fdiv_l
 
@@ -330,6 +311,53 @@ MUL16_8	macro				; d0 x d1.w >> 8 -> d0 (comme mul32x16_8) ; detruit d2
 	lsl.l	#8,d0
 	add.l	d2,d0
 	endm
+; vol_facteur sur place, table des facteurs prete (fac_pret) : d0 = A, d1 = B -> d0.l = facteur ;
+; detruit d1-d3 (memes etapes que vol_facteur).
+FACTEUR_R	macro
+	moveq	#8,d2
+	move.l	d0,d3
+	clr.w	d3
+	tst.l	d3
+	beq.s	.a\@
+	bfffo	d0{0:32},d3
+	sub.w	#16,d3
+	neg.w	d3
+	lsr.l	d3,d0
+	lsr.l	d3,d1
+.b\@:	bfffo	d1{0:32},d3
+	sub.w	#16,d3
+	bge.s	.c\@
+	neg.w	d3
+	lsr.l	d3,d0
+	lsr.l	d3,d1
+.c\@:	lsr.l	d2,d0
+	bra.s	.d\@
+.a\@:	tst.l	d0
+	beq.s	.z\@
+	move.l	d1,d3
+	clr.w	d3
+	tst.l	d3
+	bne.s	.b\@
+	bfffo	d1{16:16},d3
+	sub.w	#16,d3
+	cmp.w	d2,d3
+	bls.s	.n\@
+	move.w	d2,d3
+.n\@:	lsl.w	d3,d1
+	sub.w	d3,d2
+	bra.s	.c\@
+.d\@:	tst.l	d0
+	beq.s	.z\@
+	and.l	#$ffff,d1
+	divu.w	d0,d1
+	moveq	#0,d0
+	move.w	d1,d0
+	move.w	(fac_table,d0.l*2),d0
+	bra.s	.x\@
+.z\@:	moveq	#0,d0
+	move.w	T_FACTEUR0(a5),d0
+.x\@:
+	endm
 vol_longueur_r:
 	move.l	a1,-(sp)
 	move.l	(a0),d0
@@ -356,18 +384,20 @@ vol_longueur_r:
 	exg	d1,d2
 	bra.s	.ordre
 .yxz:	exg	d0,d1			; (y, x, z)
-.ordre:	move.l	d2,-(sp)		; b2
+.ordre:	move.l	a0,-(sp)
+	move.l	d2,a0			; b2
 	move.l	d0,a1			; m
-	bsr	vol_facteur		; facteur(m, b1)
+	FACTEUR_R			; facteur(m, b1)
 	move.w	d0,d1
 	move.l	a1,d0
 	MUL16_8				; h
 	move.l	d0,a1
-	move.l	(sp)+,d1
-	bsr	vol_facteur		; facteur(h, b2)
+	move.l	a0,d1
+	FACTEUR_R			; facteur(h, b2)
 	move.w	d0,d1
 	move.l	a1,d0
 	MUL16_8
+	move.l	(sp)+,a0
 	move.l	(sp)+,a1
 	rts
 

@@ -558,3 +558,31 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
   les lignes marquees (`vz_ymin` / `vz_ymax`).
 - Estime (memprof68, 8 placements) : tour dessine 54,0 -> ~48,9 ms ; aff68 0 ecart (4 adversaires,
   SAUT 1 et 3), VERIF_TC 0 (avec et sans images sautees), vol68_test 0.
+
+## Optimisation du vol, lot 8 : logique, recopie, jauges (2026-10-25)
+- Produits 24.8 (`FM_SOMME`, `fm_r`, `vol_fmul_r`) par `muls.l` 64 bits signe : signe x (|a| x |b|
+  >> 8) de l'original = produit >> 8 tronque vers zero (+255 avant le decalage s'il est negatif) ;
+  bits 8-39 par `move.b d3,d0` puis `ror.l #8,d0` : ~8 instructions au lieu de ~18. Divisions
+  (`vol_fdiv_r`, `m_fdiv`) par `divs.l` 64 bits (troncature vers zero ; depassement : la division de
+  l'original). Equivalence verifiee en Python (cas limites, 200 000 tirages) et dans Unicorn.
+- **Defaut de portage trouve** (combat.i, blindage touche, `.d1`) : `moveq #0,d3` avant le second
+  `bsr m_scal`, qui detruit d3 ; l'ancien `FM_SOMME` y laissait 0 par hasard pour les petits
+  produits (le nouveau : -1 si le produit est negatif). Sur 68060 (`vol_scalaire`, sans
+  `vol_rapide`) d3 etait deja quelconque : la CT60 pouvait toucher le mauvais cote du blindage.
+  Corrige (d3 mis apres l'appel) ; balayage des autres cas (registre de travail ecrit avant un
+  appel, lu apres) : aucun.
+- Collisions (`F_28434`) : objets de type >= 8 cherches par `cmp.w #8,(a3)+` / `dbge` (2
+  instructions par objet au lieu de 9) ; difference des positions et test de la boite (`F_8ee0`)
+  dans les registres ; G_COLLISION et le rayon ($4170) ecrits avant `m_long` et a la sortie (derniere
+  paire, comme l'original).
+- `vol_longueur_r` : `vol_facteur` sur place (macro `FACTEUR_R`), 4 mots de pile de moins par appel.
+- Recopie de la vue : groupes egaux en `cmpm.l` + `dbne` (2 instructions au lieu de 4), adresse true
+  color calculee seulement pour un groupe change.
+- `tm_image` decoupe : arret au premier segment sous la decoupe (segments par lignes croissantes).
+- Jauges : `jg_image`, cache exact des deux images de chaque jauge (meme descripteur, position et
+  image, et rien d'autre ecrit dans la decoupe depuis : `jg_salir` appele par `marquer_zone`,
+  `pixel_adr` et `su_recopier`) : les 4 a 8 `tm_image` decoupes des jauges ne sont plus refaits tant
+  que leur valeur ne change pas.
+- Estime (memprof68, 8 placements) : tour dessine 48,9 -> 45,6 ms (54,0 mesures avant le lot 7),
+  tour sans image 16,0 -> 13,6 ms (17,16 mesures). 0 ecart : aff68 (4 adversaires, SAUT 1 et 3),
+  VERIF_TC (avec et sans images sautees), vol68_test, IAT toutes operations.

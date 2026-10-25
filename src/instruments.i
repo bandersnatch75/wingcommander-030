@@ -234,7 +234,12 @@ pannes_2deda:
 ; 0x21636 : jauge d0.w a d1.w pour cent
 jauge:
 	ENTREE
-	move.b	$BFF4(a5),d2
+	moveq	#-1,d5			; case de jg_image (deux par jauge, 0-7 ; sinon sans cache)
+	cmp.w	#JG_N/2,d0
+	bhs.s	.c
+	move.w	d0,d5
+	add.w	d5,d5
+.c:	move.b	$BFF4(a5),d2
 	ext.w	d2
 	lsl.w	#7,d2
 	lsl.w	#4,d0
@@ -272,7 +277,8 @@ jauge:
 	cmp.w	$A85A(a5),d0
 	blt.s	.v1
 	move.w	d7,p_idx
-	bsr	tm_image
+	move.w	d5,d0
+	bsr	jg_image
 .v1:	move.w	$A85E(a5),d0
 	addq.w	#1,d0
 	move.w	d0,$A85A(a5)
@@ -281,7 +287,8 @@ jauge:
 	cmp.w	$A85A(a5),d0
 	blt.s	.f
 	move.w	d6,p_idx
-	bsr	tm_image
+	move.w	d5,d0
+	bsr	jg_image1
 	bra.s	.f
 .h:	cmp.w	#3,d0
 	bne.s	.h0
@@ -293,7 +300,8 @@ jauge:
 	cmp.w	$A858(a5),d0
 	blt.s	.h1
 	move.w	d7,p_idx
-	bsr	tm_image
+	move.w	d5,d0
+	bsr	jg_image
 .h1:	move.w	$A85C(a5),d0
 	addq.w	#1,d0
 	move.w	d0,$A858(a5)
@@ -302,8 +310,124 @@ jauge:
 	cmp.w	$A858(a5),d0
 	blt.s	.f
 	move.w	d6,p_idx
-	bsr	tm_image
+	move.w	d5,d0
+	bsr	jg_image1
 .f:	SORTIE
+
+; Images des jauges (decoupe du descripteur A854, sur l'ecran) : une image sautee si cette case
+; (jauge x 2 + partie) l'a deja dessinee avec le meme descripteur (decoupe comprise), la meme
+; position, la meme image, et que rien d'autre n'a ecrit dans sa decoupe depuis (jg_salir, appele
+; par marquer_zone, pixel_adr et su_recopier) : memes operations de peinture sur la meme zone, memes
+; points. d0.w = case (< 0 : tm_image) ; jg_image1 : partie 1.
+JG_N		equ	16
+JG_T		equ	24		; descripteur (12 octets), p_x/p_y, p_img, p_idx, valide, sale
+jg_image1:
+	tst.w	d0
+	bmi	tm_image
+	addq.w	#1,d0
+jg_image:
+	tst.w	d0
+	bmi	tm_image
+	cmp.w	#$A000,$A854(a5)	; (sur l'ecran seulement : marques de l'ecran)
+	bne	tm_image
+	lea	jg_cases,a0
+	mulu.w	#JG_T,d0
+	add.l	d0,a0
+	lea	$A854(a5),a1
+	tst.b	22(a0)
+	beq.s	.d
+	tst.b	23(a0)
+	bne.s	.d
+	move.l	(a1),d1
+	cmp.l	(a0),d1
+	bne.s	.d
+	move.l	4(a1),d1
+	cmp.l	4(a0),d1
+	bne.s	.d
+	move.l	8(a1),d1
+	cmp.l	8(a0),d1
+	bne.s	.d
+	move.l	p_x,d1
+	cmp.l	12(a0),d1
+	bne.s	.d
+	move.l	p_img,d1
+	cmp.l	16(a0),d1
+	bne.s	.d
+	move.w	p_idx,d1
+	cmp.w	20(a0),d1
+	bne.s	.d
+	rts				; (deja a l'ecran)
+.d:	move.l	a0,jg_proprio		; (ses propres marques ne la salissent pas)
+	move.l	(a1)+,(a0)+
+	move.l	(a1)+,(a0)+
+	move.l	(a1),(a0)+
+	move.l	p_x,(a0)+
+	move.l	p_img,(a0)+
+	move.w	p_idx,(a0)+
+	st	(a0)+
+	sf	(a0)
+	movem.w	$A858(a5),d0-d1		; boite des cases (x0, y0 ; puis x1, y1)
+	cmp.w	jg_bx0,d0
+	bge.s	.b1
+	move.w	d0,jg_bx0
+.b1:	cmp.w	jg_by0,d1
+	bge.s	.b2
+	move.w	d1,jg_by0
+.b2:	movem.w	$A85C(a5),d0-d1
+	cmp.w	jg_bx1,d0
+	ble.s	.b3
+	move.w	d0,jg_bx1
+.b3:	cmp.w	jg_by1,d1
+	ble.s	.b4
+	move.w	d1,jg_by1
+.b4:	bsr	tm_image
+	clr.l	jg_proprio
+	rts
+
+; cases de jg_image toutes vides. Garde les registres.
+jg_vider:
+	movem.l	d0/a0,-(sp)
+	lea	jg_cases,a0
+	move.w	#JG_N*JG_T/2-1,d0
+.z:	clr.w	(a0)+
+	dbra	d0,.z
+	clr.l	jg_proprio
+	move.l	#$7FFF7FFF,jg_bx0
+	move.l	#$80008000,jg_bx1
+	movem.l	(sp)+,d0/a0
+	rts
+
+; zone ecrite de l'ecran (x d2 a d3, y d0 a d1, compris) : cases de jg_image qu'elle touche salies
+; (sauf celle qui dessine). Garde les registres.
+jg_salir:
+	cmp.w	jg_by1,d0
+	bgt.s	.f
+	cmp.w	jg_by0,d1
+	blt.s	.f
+	cmp.w	jg_bx1,d2
+	bgt.s	.f
+	cmp.w	jg_bx0,d3
+	blt.s	.f
+	movem.l	d4/a0,-(sp)
+	lea	jg_cases,a0
+	moveq	#JG_N-1,d4
+.c:	tst.b	22(a0)
+	beq.s	.n
+	cmp.l	jg_proprio,a0
+	beq.s	.n
+	cmp.w	10(a0),d0
+	bgt.s	.n
+	cmp.w	6(a0),d1
+	blt.s	.n
+	cmp.w	8(a0),d2
+	bgt.s	.n
+	cmp.w	4(a0),d3
+	blt.s	.n
+	st	23(a0)
+.n:	lea	JG_T(a0),a0
+	dbra	d4,.c
+	movem.l	(sp)+,d4/a0
+.f:	rts
 
 ; 0x21e3e : carburant (jauge 0, clignotant 6), energie des canons (jauge 1)
 jauges_21e3e:
@@ -1334,5 +1458,11 @@ aff_24bba:
 .nm3:	NONMOD	96
 
 	section	bss
+jg_cases:	ds.b	JG_N*JG_T	; (jg_image)
+jg_proprio:	ds.l	1		; case en train de dessiner (0 : aucune)
+jg_bx0:		ds.w	1		; boite des cases (jg_salir ; vide : jg_vider)
+jg_by0:		ds.w	1
+jg_bx1:		ds.w	1
+jg_by1:		ds.w	1
 si_6e29:	ds.w	1		; registre si de 0x6e29 : [8501] avant la boucle (lu par 0x2deda)
 	section	text

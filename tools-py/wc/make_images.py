@@ -51,6 +51,7 @@ def image_preparee(bloc, o):
     ext = [mot(bloc, o + 2 * j, True) for j in range(4)]
     out = mots(*ext)
     dr, ga, ha, ba = ext
+    # lignes croissantes : tm_image s'arrete au premier segment sous la decoupe
     for y, x, px in sorted(segs, key=lambda s: s[0]):
         if not (px and -ga <= x and x + len(px) - 1 <= dr and -ha <= y <= ba):
             # tm_image (pilotes.i) ne decoupe pas une image dont les etendues sont dans la decoupe

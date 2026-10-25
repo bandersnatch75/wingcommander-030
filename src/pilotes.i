@@ -218,6 +218,12 @@ surface:
 pixel_adr:
 	cmp.b	#S_ECRAN,s_genre
 	bne.s	.v
+	movem.l	d0-d3,-(sp)		; (cases des jauges : x d1 a d0, ligne d2)
+	move.w	d0,d3
+	exg	d1,d2
+	move.w	d1,d0
+	bsr	jg_salir
+	movem.l	(sp)+,d0-d3
 	lea	aff_lignes,a0
 	st	ECR_ECRIT(a0,d2.w)
 	lea	ec_x0,a0
@@ -330,7 +336,8 @@ marquer_zone:
 	cmp.w	#199,d1
 	ble.s	.b
 	move.w	#199,d1
-.b:	sub.w	d0,d1
+.b:	bsr	jg_salir		; (cases des jauges, instruments.i)
+	sub.w	d0,d1
 	bmi.s	.f
 	move.l	a0,-(sp)
 	lea	aff_lignes+ECR_ECRIT,a1
@@ -735,7 +742,20 @@ su_recopier:
 	addq.w	#1,d3
 .i2:	tst.w	d3
 	ble	.s
-.o:	moveq	#0,d0
+.o:	cmp.w	jg_by0,d2		; (cases des jauges sur la ligne : jg_salir)
+	blt.s	.o1
+	cmp.w	jg_by1,d2
+	bgt.s	.o1
+	movem.l	d0-d3,-(sp)
+	move.w	d1,d0			; (x d1 a d1 + n - 1, ligne d2)
+	add.w	d3,d0
+	subq.w	#1,d0
+	move.w	d0,d3
+	exg	d1,d2
+	move.w	d1,d0
+	bsr	jg_salir
+	movem.l	(sp)+,d0-d3
+.o1:	moveq	#0,d0
 	move.w	(a3,d6.w*2),d0
 	move.w	d1,d7
 	sub.w	d4,d7
@@ -768,46 +788,47 @@ su_recopier:
 ; en index, ecrit (index et true color, palette aff_tc_pal) seulement s'il a change ; ligne non
 ; marquee pour la conversion (deja faite : un octet lu de moins par pixel inchange)
 .dir:	movem.l	a3/a6,-(sp)
-	move.l	a5,d0
-	sub.l	a4,d0
-	add.l	d0,d0
-	move.l	aff_tc,a3
-	add.l	d0,a3			; pixels true color
+	move.l	a4,d7			; a3 = aff_tc - 2 x ecran en index : le pixel true color de
+	add.l	d7,d7			;  l'octet d'adresse A est en a3 + 2 A (calcule seulement
+	move.l	aff_tc,a3		;  quand un groupe a change)
+	sub.l	d7,a3
 	move.l	aff_tc_pal,a6
 	move.w	d3,d0
 	lsr.w	#2,d0
-	bra.s	.dl2
+	subq.w	#1,d0
+	bmi.s	.dr
 .dl:	cmpm.l	(a0)+,(a5)+
-	bne.s	.dd
-	addq.l	#8,a3
-.dl2:	dbra	d0,.dl
-	bra.s	.dr
-.dd:	move.l	-4(a0),d6
+	dbne	d0,.dl			; (groupes egaux : deux instructions par groupe)
+	beq.s	.dr			; (tous egaux : Z du dernier cmpm)
+	move.l	-4(a0),d6
 	move.l	d6,-4(a5)
+	move.l	a5,d1
+	add.l	d1,d1			; pixels true color du groupe : -8(a3,d1.l)
 	moveq	#0,d7
 	rol.l	#8,d6
 	move.b	d6,d7
-	move.w	(a6,d7.w*2),(a3)+
+	move.w	(a6,d7.w*2),-8(a3,d1.l)
 	rol.l	#8,d6
 	move.b	d6,d7
-	move.w	(a6,d7.w*2),(a3)+
+	move.w	(a6,d7.w*2),-6(a3,d1.l)
 	rol.l	#8,d6
 	move.b	d6,d7
-	move.w	(a6,d7.w*2),(a3)+
+	move.w	(a6,d7.w*2),-4(a3,d1.l)
 	rol.l	#8,d6
 	move.b	d6,d7
-	move.w	(a6,d7.w*2),(a3)+
+	move.w	(a6,d7.w*2),-2(a3,d1.l)
 	dbra	d0,.dl
 .dr:	and.w	#3,d3
 	moveq	#0,d7
 	bra.s	.db2
 .db:	move.b	(a0)+,d6
 	cmp.b	(a5)+,d6
-	beq.s	.db3
+	beq.s	.db2
 	move.b	d6,-1(a5)
 	move.b	d6,d7
-	move.w	(a6,d7.w*2),(a3)
-.db3:	addq.l	#2,a3
+	move.l	a5,d1
+	add.l	d1,d1
+	move.w	(a6,d7.w*2),-2(a3,d1.l)
 .db2:	dbra	d3,.db
 	movem.l	(sp)+,a3/a6
 	bra	.s
@@ -992,7 +1013,8 @@ tm_image:
 	cmp.w	d5,d2
 	blt	.r
 	cmp.w	d7,d2
-	bgt	.r
+	bgt	.f			; (segments par lignes croissantes, make_images.py : la suite
+				;  est aussi sous la decoupe)
 	add.w	a6,d0			; X0
 	move.w	d0,d1
 	add.w	d3,d1
