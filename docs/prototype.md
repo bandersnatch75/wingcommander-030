@@ -603,3 +603,16 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
   score du TrainSim (3,7, plus la bande remplie apres chaque recopie, 1,4, et sa comparaison a la
   recopie) : la sauter exactement demande de comparer le texte caractere par caractere (le temps change
   a chaque tour), propre au TrainSim.
+
+## Ligne du score du TrainSim : essai abandonne (2026-10-25)
+- Idee : ne refaire que les caracteres changes. Ordre par image : bande remplie du fond (0x7A76, apres
+  la recopie), objets effaces / dessines (0x8897, 0x8939, cible 0x23C9E), texte (0x6BAE), recopie.
+  Remplissage differe tant que le releve du dernier texte est valide ; ecritures etrangeres dans la
+  bande suivies (rectangles D, F : marquer_zone, pixel_adr, tx_car, avant d'ecrire ; anciens points
+  effaces hors F) ; texte releve sans dessin, cases changees seules effacees point par point et
+  redessinees. Exact (aff68 0 ecart sur 200 tours, en comparant la vue telle que l'original l'a).
+- Mesure (memprof68, 8 placements) : 44,9 -> 48,9 ms par tour dessine. Le texte garde l'essentiel de
+  son cout sans dessin (contexte, surface, glyphe : 4,2 ms au lieu de 5,0), le releve, la
+  comparaison et l'effacement point par point coutent ~6 ms ; dans ce scenario, la cible et des
+  debris passent sans cesse sur la bande (53 ecritures etrangeres en 100 tours). Gain maximal,
+  surcout nul : ~1,7 ms. Abandonne (code garde hors du depot).
