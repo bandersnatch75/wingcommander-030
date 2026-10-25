@@ -668,7 +668,8 @@ init_affichage:
 	clr.l	tx_pol_cle
 	bsr	txg_vider
 	clr.w	sf_desc
-	bsr	vz_effacer
+	sf	txm_n
+	bsr	vz_effacer_tout
 	bsr	ec_effacer
 	bsr	aff_hache_init
 	bsr	poignees_init

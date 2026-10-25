@@ -48,8 +48,13 @@ def mots(*v):
 def image_preparee(bloc, o):
     """Format prepare (echelle.i) : segments dans l'ordre des lignes, sans RLE."""
     segs = echelle.lignes(bloc, o)
-    out = mots(*(mot(bloc, o + 2 * j, True) for j in range(4)))
+    ext = [mot(bloc, o + 2 * j, True) for j in range(4)]
+    out = mots(*ext)
+    dr, ga, ha, ba = ext
     for y, x, px in sorted(segs, key=lambda s: s[0]):
+        if not (px and -ga <= x and x + len(px) - 1 <= dr and -ha <= y <= ba):
+            # tm_image (pilotes.i) ne decoupe pas une image dont les etendues sont dans la decoupe
+            sys.exit(f"image {o:#x} : segment ({x}, {y}, {len(px)}) hors des etendues {ext}")
         out += mots(len(px), x, y) + px + (b"\0" if len(px) & 1 else b"")
     return out + mots(0)
 

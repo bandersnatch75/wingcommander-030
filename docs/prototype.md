@@ -535,3 +535,26 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
   depart), 17,2 sans image (18,8) ; CT60 16,8 et 3,4. Sur 030 : 25 tours/s avec une image sur 2
   (~12 images/s). La logique ne gagne que 9 % sur la machine (memprof68 predisait 19 % : le cache
   de donnees absorbait deja une part des sauvegardes et des appels supprimes).
+
+## Optimisation du vol, lot 7 : modele du cache, texte, images (2026-10-25)
+- `memprof68.py` avec `CACHE=1` : cache de donnees du 68030 simule (256 octets, correspondance
+  directe, un bit par mot long, ecriture immediate avec allocation : CACR $3111), moyenne sur 8
+  placements relatifs du binaire, du DGROUP, de la pile et des tampons (`PLACEMENTS=n` : un conflit
+  propre au placement du banc d'essai faisait varier le total de +-1 ms d'une version a l'autre).
+  Cout = 12,4 cycles par mot + 4,9 par instruction, ajuste sur le vrai 030 (kit du 2026-10-25 00:43 :
+  54,0 ms par tour dessine, 17,16 sans image) : les instructions pesent presque autant que les
+  acces. Cout par affichage (crochet) et `SOUS=r1,r2` : cout des sous-routines, appels compris.
+- Texte : ~2 700 cycles par caractere pour ~14 points ecrits. Marques des caracteres reunies
+  (`txm_vider` : caracteres consecutifs de memes lignes en une zone, marquee avant tout changement de
+  surface et avant `su_recopier` / `aff_convertir`) ; `s_genre` (ecran, vue ou autre, mis par
+  `surface`) au lieu de comparer `s_base` ; dernier jeu de glyphes garde ; `tx_ctx`, `tx_haut`,
+  `tx_desc` sur place ; points d'un glyphe : couleur copiee de la memoire a l'ecran (3 instructions
+  par point au lieu de 5).
+- `pixel_adr` marque les colonnes ecrites (avant : jusqu'au bout de la ligne, pour un point, une
+  ligne ou un rectangle) ; `tm_sauver` et `tm_lire_point` ne marquent plus (lecture).
+- `tm_image` : image entiere dans la decoupe (etendues ; `make_images.py` verifie que les segments y
+  sont) : chemin sans decoupe, ~22 instructions par segment au lieu de ~35 ; p_x / p_y en registres.
+- `vol_facteur` : normalisations par `bfffo` au lieu de boucles bit a bit ; `vz_effacer` : seulement
+  les lignes marquees (`vz_ymin` / `vz_ymax`).
+- Estime (memprof68, 8 placements) : tour dessine 54,0 -> ~48,9 ms ; aff68 0 ecart (4 adversaires,
+  SAUT 1 et 3), VERIF_TC 0 (avec et sans images sautees), vol68_test 0.

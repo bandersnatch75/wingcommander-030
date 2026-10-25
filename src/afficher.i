@@ -16,6 +16,7 @@
 ; groupes de 16 pixels ont le meme decalage)
 aff_convertir:
 	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	txm_vider		; (marque de texte en attente)
 	move.l	a0,-(sp)		; (ecran)
 	tst.w	aff_dac_change
 	beq	.p
@@ -130,6 +131,7 @@ c8_fait:	ds.b	1
 ; a0 = ecran true color (320 x 200 x 2)
 aff_convertir:
 	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	txm_vider		; (marque de texte en attente)
 	move.l	a0,a2
 	lea	aff_pal565,a3
 	tst.w	aff_dac_change

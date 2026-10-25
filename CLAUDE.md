@@ -104,8 +104,10 @@ francais.
   a l'ecran en index a chaque image, pixels faux dans le message de fin ; `vol_rapide` (mis par le
   programme sauf sur 68060 ; `RAPIDE=0` dans aff68) : `mulu.l` / `divu.l` 64 bits dans vol.i et ia.i (`fm_r`) ;
   `vol_facteurs_prets` (a appeler au lancement, a5 = etat) : table des facteurs de vol_facteur ;
-  **`tools-py/wc/memprof68.py [ADV [TOURS [SAUT]]]`** : mots de 16 bits par routine et par tour (Unicorn) ;
-  le vrai 030 paie ~15 cycles par mot : c'est lui qu'il faut faire baisser (le profil de Hatari sous-estime).
+  **`CACHE=1 tools-py/wc/memprof68.py [ADV [TOURS [SAUT]]]`** : cout par routine et par affichage
+  (Unicorn, cache de donnees du 68030 simule sur 8 placements ; 12,4 cycles par mot + 4,9 par
+  instruction, ajuste sur le vrai 030 ; `SOUS=r1,r2` : sous-routines, `MANQUES=n` : conflits de cache) ;
+  le profil de Hatari sous-estime.
   `scripts/profil_vol.sh [DEBUT [FIN [N]]]` : profileur de Hatari en vol (`-DPROFIL`).
   **Affichage 68030 contre le monde du Falcon en Python** : `tools-py/wc/aff68.py [ADVERSAIRE
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 tours : DGROUP, ecran, vue, tas,

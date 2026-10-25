@@ -16,6 +16,8 @@
 VUE_SEG		equ	$9000
 SEG_DS		equ	$1231
 PAS		equ	320
+S_ECRAN		equ	1		; s_genre
+S_VUE		equ	2
 ECR_ECRIT	equ	200		; (aff_lignes + ECR_ECRIT : lignes ecrites hors recopie de la vue)
 
 	section	text
@@ -175,7 +177,7 @@ surface:
 	bne.s	.c
 	move.l	8(a1),d1
 	cmp.l	sf_copie+8,d1
-	beq.s	.r
+	beq	.r
 .c:	move.w	d0,sf_desc
 	move.l	(a1),sf_copie
 	move.l	4(a1),sf_copie+4
@@ -183,7 +185,8 @@ surface:
 	tst.w	p_dclip
 	beq.s	.k
 	clr.w	sf_desc			; (decoupe imposee : pas gardee)
-.k:	moveq	#0,d1
+.k:	bsr	txm_vider		; (marque de texte en attente : pour l'ancienne surface)
+	moveq	#0,d1
 	move.w	2(a1),d1
 	lea	(a5,d1.l),a0
 	move.l	a0,s_table
@@ -192,6 +195,14 @@ surface:
 	clr.w	d0
 	bsr	loin_adr
 	move.l	a0,s_base
+	moveq	#S_ECRAN,d1		; genre de la surface (marquer_zone, pixel_adr)
+	cmp.l	aff_ecran,a0
+	beq.s	.g
+	moveq	#S_VUE,d1
+	cmp.l	aff_vue,a0
+	beq.s	.g
+	moveq	#0,d1
+.g:	move.b	d1,s_genre
 	moveq	#0,d0
 	move.w	p_desc,d0
 	lea	4(a5,d0.l),a1
@@ -202,11 +213,10 @@ surface:
 	move.l	(a1),s_clip+4
 .r:	rts
 
-; d1.w = x, d2.w = y -> a0 = adresse du pixel (surface) ; ligne marquee (ecran ; vue : de x a la
-; fin de la ligne, marquer_zone). Modifie d0.
+; d1.w = x, d2.w = y, d0.w = x de fin (compris) -> a0 = adresse du pixel (surface) ; colonnes d1 a
+; d0 de la ligne marquees (ecran ou vue, comme marquer_zone). Modifie d0.
 pixel_adr:
-	move.l	s_base,a0
-	cmp.l	aff_ecran,a0
+	cmp.b	#S_ECRAN,s_genre
 	bne.s	.v
 	lea	aff_lignes,a0
 	st	ECR_ECRIT(a0,d2.w)
@@ -214,15 +224,25 @@ pixel_adr:
 	cmp.w	(a0,d2.w*2),d1
 	bge.s	.xe
 	move.w	d1,(a0,d2.w*2)
-.xe:	move.w	#$7000,400(a0,d2.w*2)
+.xe:	cmp.w	400(a0,d2.w*2),d0
+	ble.s	pixel_adr_brut
+	move.w	d0,400(a0,d2.w*2)
 	bra.s	pixel_adr_brut
-.v:	cmp.l	aff_vue,a0
-	bne.s	pixel_adr_brut
-	lea	vz_x0,a0
+.v:	tst.b	s_genre
+	beq.s	pixel_adr_brut
+	cmp.w	vz_ymin,d2
+	bge.s	.y0
+	move.w	d2,vz_ymin
+.y0:	cmp.w	vz_ymax,d2
+	ble.s	.y1
+	move.w	d2,vz_ymax
+.y1:	lea	vz_x0,a0
 	cmp.w	(a0,d2.w*2),d1
 	bge.s	.x
 	move.w	d1,(a0,d2.w*2)
-.x:	move.w	#$7000,512(a0,d2.w*2)
+.x:	cmp.w	512(a0,d2.w*2),d0
+	ble.s	pixel_adr_brut
+	move.w	d0,512(a0,d2.w*2)
 ; meme chose, sans marque
 pixel_adr_brut:
 	move.l	s_table,a0
@@ -299,15 +319,14 @@ marquer_lignes:
 ; chaque ligne, ec_x0 / ec_x1 : a convertir ; ECR_ECRIT : ecrites autrement que par la recopie de la
 ; vue) ou vue (vz_x0 / vz_x1 : a recopier). Garde les registres.
 marquer_zone:
+	tst.b	s_genre
+	beq	.r			; (ni l'ecran ni la vue)
 	movem.l	d0-d1/a1,-(sp)
 	tst.w	d0
 	bpl.s	.a
 	moveq	#0,d0
-.a:	move.l	s_base,a1
-	cmp.l	aff_vue,a1
+.a:	cmp.b	#S_VUE,s_genre
 	beq.s	.v
-	cmp.l	aff_ecran,a1
-	bne.s	.f
 	cmp.w	#199,d1
 	ble.s	.b
 	move.w	#199,d1
@@ -335,6 +354,14 @@ marquer_zone:
 	move.w	#255,d1
 .c:	sub.w	d0,d1
 	bmi.s	.f
+	cmp.w	vz_ymin,d0		; (lignes marquees : vz_ymin a vz_ymax, pour vz_effacer)
+	bge.s	.c1
+	move.w	d0,vz_ymin
+.c1:	add.w	d0,d1
+	cmp.w	vz_ymax,d1
+	ble.s	.c2
+	move.w	d1,vz_ymax
+.c2:	sub.w	d0,d1
 	lea	vz_x0,a1
 	add.w	d0,a1
 	add.w	d0,a1
@@ -347,7 +374,20 @@ marquer_zone:
 .m2:	addq.l	#2,a1
 	dbra	d1,.m
 .f:	movem.l	(sp)+,d0-d1/a1
-	rts
+.r:	rts
+
+; marque de texte en attente (tx_car) : caracteres consecutifs (memes lignes, colonnes contigues)
+; reunis en une zone, marquee avant tout changement de surface (surface) et avant les lectures des
+; marques (su_recopier, aff_convertir). Garde les registres.
+txm_vider:
+	tst.b	txm_n
+	beq.s	.f
+	sf	txm_n
+	movem.l	d0-d3,-(sp)
+	movem.w	txm_y0,d0-d3		; y0, y1, x0, x1
+	bsr	marquer_zone
+	movem.l	(sp)+,d0-d3
+.f:	rts
 
 ; etendues ecrites de l'ecran (ec_x0 / ec_x1 : a convertir, afficher.i) toutes vides. Garde
 ; les registres.
@@ -366,18 +406,28 @@ ec_effacer:
 	rts
 
 ; etendues de la vue toutes vides (vz_x0 = $7FFF, vz_x1 = -$8000). Garde les registres.
+; Seulement les lignes marquees depuis (vz_ymin a vz_ymax) ; vz_effacer_tout : toutes.
+vz_effacer_tout:
+	clr.w	vz_ymin
+	move.w	#255,vz_ymax
 vz_effacer:
-	movem.l	d0-d1/a0,-(sp)
+	movem.l	d0-d2/a0,-(sp)
+	move.w	vz_ymin,d0
+	move.w	vz_ymax,d2
+	sub.w	d0,d2			; lignes - 1
+	bmi.s	.f
 	lea	vz_x0,a0
-	move.l	#$7FFF7FFF,d1
-	moveq	#256/2-1,d0
-.e:	move.l	d1,(a0)+
-	dbra	d0,.e
-	move.l	#$80008000,d1
-	moveq	#256/2-1,d0
-.e2:	move.l	d1,(a0)+
-	dbra	d0,.e2
-	movem.l	(sp)+,d0-d1/a0
+	add.w	d0,a0
+	add.w	d0,a0
+	move.w	#$7FFF,d0
+	move.w	#-$8000,d1
+.e:	move.w	d0,(a0)
+	move.w	d1,512(a0)
+	addq.l	#2,a0
+	dbra	d2,.e
+.f:	move.w	#256,vz_ymin
+	move.w	#-1,vz_ymax
+	movem.l	(sp)+,d0-d2/a0
 	rts
 
 ; Boite englobante du dessin (0x708) non decoupee -> ech_brute, ech_nboite = 1 (0 : hors de la
@@ -628,6 +678,7 @@ su_boite:
 ; deja a l'ecran) ; marques effaces ensuite.
 su_recopier:
 	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	txm_vider		; (marque de texte en attente)
 	bsr	surface
 	move.l	s_base,a2
 	move.l	s_table,a3
@@ -884,6 +935,93 @@ tm_image:
 	movem.w	s_clip,d4-d7		; x0, y0, x1, y1
 	move.l	s_table,a3
 	move.l	s_base,a4
+	cmp.w	d4,d2			; image entiere dans la decoupe (etendues : les segments y
+	blt.s	.dec			;  sont tous, verifie par make_images.py) : rien a decouper
+	cmp.w	d6,d3
+	bgt.s	.dec
+	cmp.w	d5,d0
+	blt.s	.dec
+	cmp.w	d7,d1
+	bgt.s	.dec
+	move.w	p_y,d0
+	add.w	d0,d0
+	add.w	d0,a3			; (table des lignes decalee de p_y)
+	move.w	p_x,d4
+.n:	move.w	(a2)+,d3		; n
+	beq	.f
+	move.w	(a2)+,d0		; x
+	move.w	(a2)+,d2		; y
+	moveq	#0,d1
+	move.w	(a3,d2.w*2),d1
+	add.w	d0,d1
+	add.w	d4,d1			; (decalage 16 bits, comme plus bas)
+	lea	(a4,d1.l),a0
+	move.w	d3,d1
+	lsr.w	#2,d1
+	bra.s	.nl2
+.nl:	move.l	(a2)+,(a0)+
+.nl2:	dbra	d1,.nl
+	moveq	#3,d1
+	and.w	d3,d1
+	bra.s	.nb2
+.nb:	move.b	(a2)+,(a0)+
+.nb2:	dbra	d1,.nb
+	btst	#0,d3			; (pixels arrondis a pair)
+	beq.s	.n
+	addq.l	#1,a2
+	bra.s	.n
+.dec:	move.w	p_y,d0			; p_y hors de +-$3F00 : y + p_y pourrait deborder (16 bits)
+	add.w	#$3F00,d0
+	cmp.w	#$7E00,d0
+	bhi.s	.s
+	move.w	p_y,d0			; sinon : y de l'image compares a y0 - p_y, y1 - p_y, table
+	sub.w	d0,d5			; des lignes decalee de p_y, p_x dans a6 (deux lectures de
+	sub.w	d0,d7			; moins par segment)
+	add.w	d0,d0
+	add.w	d0,a3
+	move.w	p_x,a6
+.r:	move.w	(a2)+,d3		; n
+	beq	.f
+	move.w	(a2)+,d0		; x
+	move.w	(a2)+,d2		; y
+	move.l	a2,a1			; pixels
+	move.w	d3,d1
+	addq.w	#1,d1
+	and.w	#-2,d1
+	add.w	d1,a2
+	cmp.w	d5,d2
+	blt	.r
+	cmp.w	d7,d2
+	bgt	.r
+	add.w	a6,d0			; X0
+	move.w	d0,d1
+	add.w	d3,d1
+	subq.w	#1,d1			; X1
+	cmp.w	d4,d0
+	bge.s	.rg
+	sub.w	d0,a1			; (X0 < x0 : pixels sautes)
+	add.w	d4,a1
+	move.w	d4,d0
+.rg:	cmp.w	d6,d1
+	ble.s	.rd
+	move.w	d6,d1
+.rd:	sub.w	d0,d1
+	bmi	.r
+	moveq	#0,d3
+	move.w	(a3,d2.w*2),d3
+	add.w	d0,d3
+	lea	(a4,d3.l),a0
+	addq.w	#1,d1
+	move.w	d1,d3
+	lsr.w	#2,d3
+	bra.s	.rl2
+.rl:	move.l	(a1)+,(a0)+
+.rl2:	dbra	d3,.rl
+	and.w	#3,d1
+	bra.s	.rb2
+.rb:	move.b	(a1)+,(a0)+
+.rb2:	dbra	d1,.rb
+	bra	.r
 .s:	move.w	(a2)+,d3		; n
 	beq	.f
 	move.w	(a2)+,d0		; x
@@ -1008,7 +1146,7 @@ tm_lire_point:
 	blt.s	.f
 	cmp.w	4(a1),d1
 	bgt.s	.f
-	bsr	pixel_adr
+	bsr	pixel_adr_brut		; (lecture : rien a marquer)
 	move.b	(a0),d3
 .f:	move.l	d3,d0
 	movem.l	(sp)+,d2-d7/a2-a6
@@ -1043,6 +1181,7 @@ tm_rectangle:
 	blt.s	.n
 	movem.w	d0-d2,-(sp)
 	move.w	d0,d1
+	add.w	d2,d0			; x de fin
 	move.w	d3,d2
 	bsr	pixel_adr
 	movem.w	(sp)+,d0-d2
@@ -1060,6 +1199,7 @@ tm_rectangle:
 ligne_h:
 	movem.w	d0-d2,-(sp)
 	move.w	d0,d1
+	move.w	d2,d0
 	move.w	d3,d2
 	bsr	pixel_adr
 	movem.w	(sp)+,d0-d2
@@ -1074,6 +1214,7 @@ ligne_h:
 
 ; point (d1, d2) dans la decoupe, couleur d5.b
 point_c:
+	move.w	d1,d0
 	bsr	pixel_adr
 	move.b	d5,(a0)
 	rts
@@ -1368,8 +1509,15 @@ tm_sauver:
 	move.w	sv_ys,d4
 .l:	move.w	sv_xs,d1
 	move.w	d4,d2
-	bsr	pixel_adr		; ecran
-	move.l	a2,a1
+	tst.w	p_rest
+	bne.s	.m
+	bsr	pixel_adr_brut		; ecran (lu : rien a marquer)
+	bra.s	.m2
+.m:	move.w	d1,d0
+	add.w	sv_w,d0
+	subq.w	#1,d0
+	bsr	pixel_adr		; ecran (ecrit)
+.m2:	move.l	a2,a1
 	move.w	sv_w,d3
 	subq.w	#1,d3
 	bmi.s	.n
@@ -1405,6 +1553,14 @@ p_rest:		ds.w	1
 p_dclip:	ds.w	1
 p_clip:		ds.w	4
 s_base:		ds.l	1
+s_genre:	ds.b	1		; S_ECRAN, S_VUE ou 0 (surface)
+vz_ymin:	ds.w	1		; lignes de la vue marquees (vz_effacer)
+vz_ymax:	ds.w	1
+txm_n:		ds.b	1		; marque de texte en attente (txm_vider) : 0 = aucune
+txm_y0:		ds.w	1		; (y0, y1, x0, x1 consecutifs)
+txm_y1:		ds.w	1
+txm_x0:		ds.w	1
+txm_x1:		ds.w	1
 s_table:	ds.l	1
 s_clip:		ds.w	4
 bd_W:		ds.w	1
@@ -1428,12 +1584,6 @@ sv_x0:		ds.w	1
 sv_y0:		ds.w	1
 sv_xs:		ds.w	1
 sv_ys:		ds.w	1
-aff_lignes:	ds.b	200		; (inutilise ; ECR_ECRIT : en +200)
-		ds.b	200		; (ECR_ECRIT) lignes de l'ecran ecrites autrement que par la recopie
-ec_x0:		ds.w	200		; etendue ecrite de chaque ligne de l'ecran depuis la derniere
-ec_x1:		ds.w	200		;  conversion (x0 > x1 : rien ; ec_x1 = ec_x0 + 400)
-vz_x0:		ds.w	256		; etendue ecrite de chaque ligne de la vue depuis la derniere
-vz_x1:		ds.w	256		;  recopie (x0 > x1 : rien ; vz_x1 = vz_x0 + 512)
 rc_rect:	ds.w	1		; entree de la derniere recopie (su_recopier)
 sf_desc:	ds.w	1		; surface : dernier descripteur (0 : aucun) et ses 12 octets
 sf_copie:	ds.l	3
@@ -1448,4 +1598,11 @@ aff_images:	ds.l	1		; images.bin
 poig_table:	ds.l	64*64		; (poignees_init)
 aff_derp:	ds.l	1		; derniere poignee resolue
 aff_dera:	ds.l	1
+; (tableaux apres les variables : celles-ci tiennent dans quelques lignes du cache de donnees)
+aff_lignes:	ds.b	200		; (inutilise ; ECR_ECRIT : en +200)
+		ds.b	200		; (ECR_ECRIT) lignes de l'ecran ecrites autrement que par la recopie
+ec_x0:		ds.w	200		; etendue ecrite de chaque ligne de l'ecran depuis la derniere
+ec_x1:		ds.w	200		;  conversion (x0 > x1 : rien ; ec_x1 = ec_x0 + 400)
+vz_x0:		ds.w	256		; etendue ecrite de chaque ligne de la vue depuis la derniere
+vz_x1:		ds.w	256		;  recopie (x0 > x1 : rien ; vz_x1 = vz_x0 + 512)
 	section	text

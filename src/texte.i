@@ -83,10 +83,18 @@ tx_car:
 	beq	tx_retour
 	cmp.w	#10,d0
 	beq	tx_ligne
-	movem.l	d2-d7/a2-a4,-(sp)
+	movem.l	d2/d4-d7/a2-a4,-(sp)
 	move.w	d0,d7			; caractere
-.r:	bsr	tx_ctx
-	moveq	#0,d0			; (tx_desc)
+.r:	moveq	#0,d0			; (tx_ctx sur place quand la police est la meme)
+	move.w	TX_CTX(a5),d0
+	lea	(a5,d0.l),a1
+	move.l	6(a1),d0
+	cmp.l	tx_pol_cle,d0
+	bne.s	.rc
+	move.l	tx_pol_adr,a2
+	bra.s	.rk
+.rc:	bsr	tx_ctx
+.rk:	moveq	#0,d0			; (tx_desc)
 	move.w	(a1),d0
 	lea	(a5,d0.l),a0
 	move.w	2(a1),d0
@@ -96,7 +104,10 @@ tx_car:
 	ble.s	.ok
 	bsr	tx_ligne
 	bra.s	.r
-.ok:	bsr	tx_haut
+.ok:	moveq	#0,d0			; (tx_haut)
+	move.b	1(a2),d0
+	lsl.w	#8,d0
+	move.b	(a2),d0
 	move.w	d0,d6			; hauteur
 	move.w	4(a1),d5		; y
 	add.w	d5,d0
@@ -105,25 +116,58 @@ tx_car:
 	; glyphe (TM entree 0, 0x4925)
 	move.w	(a1),p_desc
 	clr.w	p_dclip
-	movem.l	a1-a2,-(sp)
+	move.l	a1,a4			; (surface ne change que d0-d1/a0-a1)
 	bsr	surface
-	movem.l	(sp)+,a1-a2
+	move.l	a4,a1
 	moveq	#0,d4
 	move.b	4(a2,d7.w),d4		; largeur
 	subq.w	#1,d6			; (hauteur - 1)
 	bmi	.x
-	movem.l	d2-d3,-(sp)		; zone du caractere marquee : lignes y a y + h - 1, colonnes
-	move.w	d5,d0			; x a x + largeur - 1 (afficher.i, recopie de la vue)
-	move.w	d5,d1
-	add.w	d6,d1
+	tst.b	s_genre		; zone du caractere a marquer : lignes y a y + h - 1, colonnes
+	beq.s	.mf			; x a x + largeur - 1 (afficher.i, recopie de la vue) ; reunie
+	move.w	d5,d1			; a la marque en attente si memes lignes et colonnes contigues
+	add.w	d6,d1			; (txm_vider)
 	move.w	2(a1),d2
-	move.w	d2,d3
-	add.w	d4,d3
-	subq.w	#1,d3
-	bsr	marquer_zone
-	movem.l	(sp)+,d2-d3
+	move.w	d2,d0
+	add.w	d4,d0
+	subq.w	#1,d0
+	tst.b	txm_n
+	beq.s	.mn
+	cmp.w	txm_y0,d5
+	bne.s	.mv
+	cmp.w	txm_y1,d1
+	bne.s	.mv
+	move.w	txm_x1,a0
+	addq.w	#1,a0
+	cmp.w	a0,d2			; (debut au plus a la colonne qui suit la marque
+	bgt.s	.mv
+	move.w	txm_x0,a0		;  et fin au moins a la colonne qui la precede)
+	subq.w	#1,a0
+	cmp.w	a0,d0
+	blt.s	.mv
+	addq.w	#1,a0
+	cmp.w	a0,d2
+	bge.s	.m1
+	move.w	d2,txm_x0
+.m1:	cmp.w	txm_x1,d0
+	ble.s	.mf
+	move.w	d0,txm_x1
+	bra.s	.mf
+.mv:	bsr	txm_vider
+.mn:	move.w	d5,txm_y0
+	move.w	d1,txm_y1
+	move.w	d2,txm_x0
+	move.w	d0,txm_x1
+	st	txm_n
+.mf:
 	move.w	$a(a1),d0		; glyphe compile deja la ? (jeu police / couleurs, puis
-	lea	txg_jeux,a4		;  caractere ; sans sauvegarde de registres)
+	cmp.l	txg_derp,a2		;  caractere ; sans sauvegarde de registres) ; meme jeu que
+	bne.s	.gc			;  le caractere precedent : ses pointeurs
+	cmp.w	txg_derc,d0
+	bne.s	.gc
+	move.l	txg_dert,a3
+	bra.s	.gp
+.gc:	lea	txg_jeux,a4
 	moveq	#TXG_JEUX-1,d1
 .gj:	cmp.l	(a4),a2
 	bne.s	.gn
@@ -137,7 +181,10 @@ tx_car:
 	lsl.l	#7,d1
 	lea	txg_ptrs,a3
 	add.l	d1,a3
-	move.l	(a3,d7.w*4),d1
+	move.l	a2,txg_derp
+	move.w	d0,txg_derc
+	move.l	a3,txg_dert
+.gp:	move.l	(a3,d7.w*4),d1
 	beq.s	.gl
 	move.l	d1,a3
 	bra.s	.gd
@@ -149,24 +196,25 @@ tx_car:
 	add.w	2(a1),d0		; (comme pixel_adr : decalage 16 bits)
 	move.l	s_base,a0
 	add.l	d0,a0			; premiere ligne ; les suivantes a PAS octets (tables lineaires)
+	moveq	#0,d2
 .row:	move.w	(a3)+,d1		; nombre de points opaques de la ligne
 	bra.s	.p2
-.p:	move.w	(a3)+,d0		; colonne << 8 | couleur
-	move.w	d0,d2
-	lsr.w	#8,d2
-	move.b	d0,(a0,d2.w)
+.p:	move.b	(a3)+,d2		; colonne, puis couleur
+	move.b	(a3)+,(a0,d2.w)
 .p2:	dbra	d1,.p
 	lea	PAS(a0),a0
 	addq.w	#1,d5
 	dbra	d6,.row
 .x:	move.w	2(a1),d0		; x += largeur, borne a x1
 	add.w	d4,d0
-	bsr	tx_desc
+	moveq	#0,d1			; (tx_desc)
+	move.w	(a1),d1
+	lea	(a5,d1.l),a0
 	cmp.w	8(a0),d0
 	ble.s	.b
 	move.w	8(a0),d0
 .b:	move.w	d0,2(a1)
-.f:	movem.l	(sp)+,d2-d7/a2-a4
+.f:	movem.l	(sp)+,d2/d4-d7/a2-a4
 	rts
 
 ; Glyphes compiles (memoire : le vrai 030 paie chaque acces) : pour une police, deux couleurs de
@@ -258,6 +306,7 @@ txg_nouveau:
 	move.w	txg_tour,d0
 	addq.w	#1,txg_tour
 	and.w	#TXG_JEUX-1,txg_tour
+	clr.l	txg_derp		; (jeu remplace)
 	move.l	d0,d1
 	lsl.l	#3,d0
 	lea	txg_jeux,a4
@@ -304,6 +353,7 @@ txg_vider:
 	dbra	d0,.z
 	move.l	#txg_reserve,txg_libre
 	clr.w	txg_tour
+	clr.l	txg_derp
 	movem.l	(sp)+,d0/a0
 	rts
 
@@ -696,6 +746,9 @@ tx_table:	ds.b	256
 tx_cle_p:	ds.l	1		; police et couleurs de tx_table
 tx_cle_c:	ds.w	1
 txg_jeux:	ds.l	TXG_JEUX*2	; (police.l, couleurs.w, copie.w) par jeu
+txg_derp:	ds.l	1		; dernier jeu trouve par tx_car : police (0 : aucun),
+txg_dert:	ds.l	1		;  ses pointeurs, ses couleurs
+txg_derc:	ds.w	1
 txg_ptrs:	ds.l	TXG_JEUX*256	; glyphe compile de chaque caractere (0 : pas encore)
 txg_tables:	ds.b	TXG_JEUX*256	; table de recoloriage de chaque jeu
 txg_libre:	ds.l	1

@@ -165,20 +165,17 @@ vol_facteur:
 	clr.w	d3
 	tst.l	d3
 	beq.s	.a16
-.r1:	move.l	d0,d3			; A >= 2^16 : on decale A et B tant que A >= 2^16
-	clr.w	d3
-	tst.l	d3
-	beq.s	.r2
-	lsr.l	#1,d0
-	lsr.l	#1,d1
-	bra.s	.r1
-.r2:	move.l	d1,d3			; puis tant que B >= 2^16
-	clr.w	d3
-	tst.l	d3
-	beq.s	.rcl
-	lsr.l	#1,d0
-	lsr.l	#1,d1
-	bra.s	.r2
+.r1:	bfffo	d0{0:32},d3		; A >= 2^16 : on decale A et B tant que A >= 2^16 (de 16 -
+	sub.w	#16,d3			;  zeros de tete de A, d'un coup)
+	neg.w	d3
+	lsr.l	d3,d0
+	lsr.l	d3,d1
+.r2:	bfffo	d1{0:32},d3		; puis tant que B >= 2^16
+	sub.w	#16,d3
+	bge.s	.rcl
+	neg.w	d3
+	lsr.l	d3,d0
+	lsr.l	d3,d1
 .rcl:	lsr.l	d2,d0
 	bra.s	.div
 .a16:	tst.l	d0
@@ -187,13 +184,14 @@ vol_facteur:
 	clr.w	d3
 	tst.l	d3
 	bne.s	.r2			; B >= 2^16
-.norm:	btst	#15,d1			; B << 1 tant que son bit 15 est nul (au plus 8 fois)
-	bne.s	.rcl
-	tst.w	d2
-	beq.s	.rcl
-	add.w	d1,d1
-	subq.w	#1,d2
-	bra.s	.norm
+	bfffo	d1{16:16},d3		; B << 1 tant que son bit 15 est nul, au plus 8 fois (d2 = 8) :
+	sub.w	#16,d3			; d3 = zeros de tete de B.w (16 si nul), borne a 8
+	cmp.w	d2,d3
+	bls.s	.n1
+	move.w	d2,d3
+.n1:	lsl.w	d3,d1
+	sub.w	d3,d2
+	bra.s	.rcl
 .div:	tst.l	d0
 	beq	vol_facteur_f0
 	and.l	#$ffff,d1
