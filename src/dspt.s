@@ -166,6 +166,7 @@ main:
 	move.l	d0,(a3)+
 	move.l	(sp)+,a3
 	bsr	projections
+	bsr	banc_proj
 	move.l	tics,(a3)+
 	move.l	tics+4,(a3)+
 	move.l	tics+8,(a3)+
@@ -184,6 +185,7 @@ main:
 .p2:	subq.l	#1,d0
 	bpl.s	.p1
 	move.l	proj_tics,(a3)+
+	move.l	bproj_tics,(a3)+
 	clr.w	-(sp)			; Fcreate("DSPT.BIN")
 	pea	nom
 	move.w	#$3c,-(sp)
@@ -266,6 +268,61 @@ projections:
 	move.l	(sp)+,a3
 	rts
 
+; banc de la projection (commande 9) : les 50 premiers cas, 200 fois chacun sur le DSP
+banc_proj:
+	movem.l	d3-d7/a3-a4,-(sp)
+	move.l	proj_cas,a4
+	addq.l	#4,a4
+	bsr	tic
+	move.l	d0,bproj_tics
+	moveq	#50-1,d7
+.c:	moveq	#9,d0
+	bsr	dsp_ecrire
+	move.l	#200,d0
+	bsr	dsp_ecrire
+	moveq	#7,d0
+	bsr	dsp_ecrire
+	moveq	#3+9-1,d5
+.e:	move.l	(a4)+,d0
+	bsr	ecrire32
+	dbra	d5,.e
+	move.l	(a4)+,d0
+	move.l	d0,d6			; type
+	bsr	dsp_ecrire
+	moveq	#4-1,d5
+.v:	move.l	(a4)+,d0
+	bsr	ecrire32
+	dbra	d5,.v
+	move.l	(a4)+,d0
+	bsr	dsp_ecrire
+	moveq	#-1,d0
+	and.l	#$ffffff,d0
+	bsr	dsp_ecrire
+	bsr	dsp_lire		; etat, puis selon ses bits
+	move.l	d0,d4
+	moveq	#0,d3
+	btst	#1,d4
+	beq.s	.r1
+	addq.w	#6,d3
+.r1:	btst	#2,d4
+	beq.s	.r2
+	addq.w	#1,d3
+.r2:	btst	#0,d4
+	beq.s	.r3
+	addq.w	#3,d3
+	cmp.l	#4,d6
+	bne.s	.r3
+	addq.w	#1,d3
+.r3:	bra.s	.l2
+.l:	bsr	dsp_lire
+.l2:	dbra	d3,.l
+	dbra	d7,.c
+	bsr	tic
+	sub.l	bproj_tics,d0
+	move.l	d0,bproj_tics
+	movem.l	(sp)+,d3-d7/a3-a4
+	rts
+
 ; d0 = tics de 200 Hz
 tic:	move.l	$4ba.w,d0
 	rts
@@ -312,6 +369,7 @@ tics:		ds.l	6
 proj_cas:	ds.l	1
 proj_n:		ds.l	1
 proj_tics:	ds.l	1
+bproj_tics:	ds.l	1
 sortie_p:	ds.l	12*20000
 bancs:		ds.l	4
 sortie:		ds.l	3*40000+8

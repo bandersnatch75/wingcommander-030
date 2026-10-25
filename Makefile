@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
 JEU   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLB VOLD BORDT VOLB8 VOLBD VOLP VOLAP VOLBP DSPT VOLG VOLAG VOLBG
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLB VOLD BORDT VOLB8 VOLBD VOLP VOLAP VOLBP DSPT VOLG VOLAG VOLBG RELVOLG VOLRG
 
 all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -119,6 +119,9 @@ build/tests/VOLAG.PRG: OPTS := -DAUTOTEST=1 -DDSP_GEOM=1
 build/tests/VOLAG.PRG: $(GEOM_DEPS)
 build/tests/VOLBG.PRG: OPTS := -DBENCH=1 -DDSP_GEOM=1
 build/tests/VOLBG.PRG: $(GEOM_DEPS)
+build/tests/RELVOLG.PRG: src/outils/relance.s
+build/tests/VOLRG.PRG: OPTS := -DAUTOTEST=1 -DDSP_GEOM=1 -DSANS_ATTENTE=1
+build/tests/VOLRG.PRG: $(GEOM_DEPS)
 build/data/geom_tab.bin: tools-py/wc/test_geom.py
 	$(PY) tools-py/wc/test_geom.py tables
 # variante Performance : score du TrainSim hors de la vue (-DSCORE_ECRAN)

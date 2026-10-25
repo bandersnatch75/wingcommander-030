@@ -295,11 +295,21 @@ main:
 .sf:
 	endc
 	move.l	#msg,exit_msg
+	ifnd	SANS_ATTENTE		; (-DSANS_ATTENTE : test de relance, RELVOLG.PRG)
 	move.w	#1,sortie_attente	; (message lu avant le retour au bureau)
+	endc
 	bra.s	.sortie
 .memoire:
 	move.l	#msg_memoire,exit_msg
 .sortie:
+	ifd	DSP_GEOM
+	tst.b	dsp_geom		; DSP au repos (commande 8 : interruptions du port hote
+	beq.s	.sd			;  coupees, attente) ; le prochain programme le recharge par
+	moveq	#8,d0			;  Dsp_ExecBoot (relance : RELVOLG.PRG)
+	bsr	dg_ecrire
+	sf	dsp_geom
+.sd:
+	endc
 	ifd	ECRAN8
 	lea	pal_sauve,a0		; (palette du systeme rendue)
 	move.l	adr_palette,a1

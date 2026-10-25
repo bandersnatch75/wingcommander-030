@@ -8,6 +8,8 @@
 ;   4 = tables : facteur de A = 0, NSEG debuts, NSEG facteurs, 256 index (segment du quotient
 ;       16 q ; q >= 4096 : celui de 4080)      5 = echo : renvoie le mot recu
 ;   6 = banc : R, operation (1-3), ses arguments : l'operation R fois sur le DSP -> r (une fois)
+;   8 = arret (sortie du programme) : interruptions du port hote coupees, attente
+;   9 = banc de la projection : R, puis comme 7 (en-tete, un objet) : projete R fois, une reponse
 ;   7 = un tour de projection (F_28d7b, boucle.i) : LIM (C42A << 8), K (demi-largeur << 8),
 ;       L16 (demi-largeur << 16), axes de la camera (droite, haut, avant : 9 valeurs) ; puis par
 ;       objet : type (-1 : fin), v (3 valeurs), R (rayon << 8), taille (mot non signe) ; reponse
@@ -103,7 +105,13 @@ PDEP	equ	$833
 PX	equ	$834
 PY	equ	$835
 PQ	equ	$836
-PE	equ	$1f		; (X interne bas : jclr de a56 en adresse courte)
+BQ	equ	$838		; banc de la projection : 1 = reponse tue
+BPN	equ	$839
+PE	equ	$1f
+BITS	equ	$900		; nombre de bits de 0-255 (X externe)
+TC1	equ	$f0		; (X interne libre : $F0-$FF)
+TB1	equ	$f1
+TB0	equ	$f2
 
 	org	p:$0
 	jmp	debut
@@ -112,7 +120,310 @@ PE	equ	$1f		; (X interne bas : jclr de a56 en adresse courte)
 	nop
 	jsr	htx			; (2 mots : $22-$23)
 
-	org	p:$40
+	org	p:$40		; P interne (512 mots) : ce qui sert le plus a chaque objet
+; --- port hote (anneaux)
+lire1	move	r7,x0			; -> a1 : mot suivant (attente)
+	move	r3,a
+	cmp	x0,a
+	jeq	lire1
+	move	x:(r3)+,a
+	rts
+lire32	jsr	lire1
+	move	a1,x:T32
+	jsr	lire1
+	move	a1,x0
+	move	x:T32,a
+	move	x0,a0
+	rts
+ecr1	move	x0,x:(r2)+		; mot x0 emis
+	move	r2,x:WP
+	bset	#1,x:HCR		; HTIE
+	rts
+ecr32	move	a1,x0
+	move	x0,x:(r2)+
+	move	a0,x0
+	jmp	ecr1
+htx	move	a2,x:SA2		; interruption d'emission : mot suivant, ou arret (anneau vide)
+	move	a1,x:SA1
+	move	a0,x:SA0
+	move	x0,x:SX0
+	move	r6,a
+	move	x:WP,x0
+	cmp	x0,a
+	jeq	htx_v
+	movep	x:(r6)+,x:HTX
+	jmp	htx_f
+htx_v	bclr	#1,x:HCR
+htx_f	move	x:SX0,x0
+	move	x:SA2,a2
+	move	x:SA1,a1
+	move	x:SA0,a0
+	rti
+
+; --- fmul : a = y, b = x -> a = fmul(x, y) : (|x| |y| >> 8) mod 2^32, signe remis.
+; Membres de 23 bits : |x| = X1 2^23 + X0 ; produit mod 2^40 = X0 Y0 + ((X1 Y0 + X0 Y1) mod
+; 2^17) 2^23.
+fmul	bclr	#0,x:SGN
+	tst	a
+	jge	fm1
+	neg	a
+	bchg	#0,x:SGN
+fm1	tst	b
+	jge	fm2
+	neg	b
+	bchg	#0,x:SGN
+fm2	move	b0,x0			; membres de 23 bits en registres (asl puis lsr : bit 23 efface)
+	asl	b
+	move	b1,y1			; B1 = |x| >> 23
+	move	a0,x1
+	asl	a
+	move	a1,y0			; A1 = |y| >> 23
+	move	x0,b
+	asl	b
+	lsr	b
+	move	x1,a
+	asl	a
+	lsr	a
+	move	b1,x0			; B0
+	move	a1,x1			; A0
+	mpy	x1,x0,b			; A0 B0
+	asr	b
+	mpy	y0,x0,a			; A1 B0 + A0 B1
+	mac	y1,x1,a
+	asr	a
+	move	a0,a			; mod 2^17
+	move	#>$01ffff,x0
+	and	x0,a
+	move	a1,x0
+	move	#>$400000,y0		; x 2^23 (mpy : 2 x0 y0)
+	mpy	x0,y0,a
+	add	b,a
+	move	#>$00ffff,x0		; mod 2^40
+	and	x0,a
+	rep	#8
+	asr	a
+	jclr	#0,x:SGN,fm3
+	neg	a
+fm3	rts
+
+; --- division entiere : b = N, x = D (x1 = 0, 0 < D < 2^23), N < D 2^23 -> y0 = N / D
+udiv	tfr	b,a
+	asl	b
+	andi	#$fe,ccr
+	rep	#24
+	div	x0,b
+	move	b0,y0
+	mpy	x0,y0,b
+	asr	b
+	sub	b,a
+	move	#>1,y1
+ud1	tst	a
+	jge	ud2
+	add	x,a
+	move	y0,b
+	sub	y1,b
+	move	b1,y0
+	jmp	ud1
+ud2	sub	x,a
+	jlt	ud3
+	move	y0,b
+	add	y1,b
+	move	b1,y0
+	jmp	ud2
+ud3	rts
+
+; --- nombre de bits : a = C (entier >= 0, < 2^33) -> x0 ; bits24 : x0 (0 <= v < 2^23), bits24u :
+; x0 (24 bits non signe) -> x0. Detruisent a, y0, r4, n4.
+bits	move	#BITS,r4
+	move	a0,x0
+	move	a1,a
+	tst	a
+	jeq	bits24u			; (C < 2^24 : bits du mot bas)
+	move	a1,x0			; 24 + bits du mot haut
+	jsr	bits24
+	move	x0,a
+	move	#>24,y0
+	add	y0,a
+	move	a1,x0
+	rts
+bits24u	jclr	#23,x0,bits24
+	move	#>24,x0
+	rts
+bits24	move	#BITS,r4
+	move	x0,a
+	move	#>$10000,y0
+	cmp	y0,a
+	jge	bt16
+	move	#>$100,y0
+	cmp	y0,a
+	jge	bt8
+	move	x0,n4
+	nop
+	move	x:(r4+n4),x0
+	rts
+bt8	move	#>$8000,y0		; v >> 8 (mpy : v x 2^16 en a1:a0)
+	mpy	x0,y0,a
+	move	a1,n4
+	move	#>8,y0
+	move	x:(r4+n4),a
+	add	y0,a
+	move	a1,x0
+	rts
+bt16	move	#>$80,y0		; v >> 16
+	mpy	x0,y0,a
+	move	a1,n4
+	move	#>16,y0
+	move	x:(r4+n4),a
+	add	y0,a
+	move	a1,x0
+	rts
+
+; --- facteur(A = a, B = b) -> y0 (vol.py Tables.facteur). Normalisation de l'original sous forme
+; fermee (verifiee en Python) : m = bits(A | B) ; m > 16 : B >> (m - 16), A >> (m - 8) ; sinon
+; s = min(8, 16 - bits(B)) : B << s, A >> (8 - s).
+facteur	tst	a
+	jeq	fa_f0
+	move	a1,x:TA1
+	move	a0,x:TA0
+	move	b1,x:TB1
+	move	b0,x:TB0
+	move	b1,x0			; C = A | B
+	or	x0,a
+	move	a1,x:TC1
+	move	b0,x0
+	move	a0,b
+	or	x0,b
+	move	b1,x0
+	move	x:TC1,a
+	move	x0,a0
+	jsr	bits			; m
+	move	x0,a
+	move	#>16,y0
+	sub	y0,a
+	jle	fa_s
+	move	a1,x1			; k = m - 16 (>= 1)
+	move	x:TB1,b
+	move	x:TB0,b0
+	rep	x1
+	asr	b
+	move	x:TA1,a
+	move	x:TA0,a0
+	rep	x1
+	asr	a
+	rep	#8
+	asr	a
+	jmp	fa_q
+fa_s	move	x:TB0,x0		; A, B < 2^16 : s = min(8, 16 - bits(B))
+	jsr	bits24
+	move	#>16,a
+	sub	x0,a
+	move	#>8,x0
+	cmp	x0,a
+	jle	fa_s1
+	move	x0,a
+fa_s1	move	a1,x1			; s
+	move	#>8,a
+	sub	x1,a
+	move	a1,y1			; 8 - s
+	clr	b
+	move	x:TB0,b0
+	move	x1,a
+	tst	a
+	jeq	fa_s2
+	rep	x1
+	asl	b
+fa_s2	move	y1,a			; A >> (8 - s)
+	tst	a
+	jeq	fa_s3
+	clr	a
+	move	x:TA0,a0
+	rep	y1
+	asr	a
+	jmp	fa_q
+fa_s3	clr	a
+	move	x:TA0,a0
+fa_q	tst	a
+	jeq	fa_f0
+	move	a0,x0
+	move	#0,x1
+	jsr	udiv			; q = B / A (< 2^16)
+	move	y0,a			; segment : index du paquet q >> 4 (q >= 4096 : 255), puis
+	rep	#4			;  suivants tant que leur debut <= q
+	asr	a
+	move	#>255,x0
+	cmp	x0,a
+	jle	fa_i
+	move	x0,a
+fa_i	move	a1,n1
+	move	#IDX,r1
+	nop
+	move	y:(r1+n1),n4
+	move	#SEGQ+1,r4
+	nop
+	lua	(r4)+n4,r4
+	move	y0,a
+fs1	move	x:(r4)+,x0
+	cmp	x0,a
+	jge	fs1
+	move	#SEGF-SEGQ-2,n4
+	nop
+	move	x:(r4+n4),y0
+	rts
+fa_f0	move	x:F0,y0
+	rts
+
+; --- (m = a, f = y0) -> a = (m f >> 8) mod 2^32 (mul32x16_8)
+mul16	move	a0,x1
+	asl	a
+	move	a1,x0			; M1 = m >> 23
+	mpy	x0,y0,b
+	asr	b			; M1 f
+	move	x1,a
+	move	#>$7fffff,x0
+	and	x0,a
+	move	a1,x0			; M0
+	mpy	x0,y0,a
+	asr	a			; M0 f
+	move	b0,x0			; M1 f << 23
+	move	b1,x1
+	clr	b
+	move	x0,b1
+	move	x1,b2
+	asr	b
+	add	b,a
+	rep	#8
+	asr	a
+	move	#>$ff,x0
+	and	x0,a
+	rts
+
+labs	jsr	lire32			; |valeur| -> x:(r0), x:(r0 + 1)
+labs2	tst	a
+	jge	lab1
+	neg	a
+lab1	move	a1,x:(r0)+
+	move	a0,x:(r0)-
+	rts
+
+; --- valeurs de 32 bits en memoire (haut : bits 24-31 au signe etendu, bas : bits 0-23)
+st32	move	a1,b			; a (ramenee a 32 bits signes) -> x:(r0), x:(r0 + 1) ; detruit b, x0
+	move	#>$ff,x0
+	and	x0,b
+	jclr	#7,b1,st1
+	move	#>$ffff00,x0
+	or	x0,b
+st1	move	b1,x:(r0)+
+	move	a0,x:(r0)-
+	rts
+lda	move	x:(r0)+,a		; x:(r0) -> a
+	move	x:(r0)-,a0
+	rts
+ldb	move	x:(r0)+,b		; x:(r0) -> b
+	move	x:(r0)-,b0
+	rts
+fin_int				; (doit rester sous $200 : verifie par dsp.py)
+
+	org	p:$200		; P externe : le reste
 debut	movep	#0,x:BCR
 	movep	#1,x:PBC
 	move	#ANE,r7
@@ -125,6 +436,22 @@ debut	movep	#0,x:BCR
 	movec	#$3ff,m6
 	move	#ANS,x0
 	move	x0,x:WP
+	move	#BITS,r4		; table des nombres de bits : T[0] = 0, puis 2^(n-1) fois n
+	clr	a
+	move	a1,x:(r4)+
+	move	#>1,a
+	move	#>1,b
+	do	#8,bi1
+	move	b1,y0
+	do	y0,bi2
+	move	a1,x:(r4)+
+	nop
+bi2
+	move	#>1,x0
+	add	x0,a
+	asl	b
+	nop
+bi1
 	movep	#$0800,x:IPR	; port hote : niveau 1
 	bset	#0,x:HCR		; HRIE
 	andi	#$fc,mr
@@ -150,7 +477,18 @@ boucle	jsr	lire1
 	move	#>7,x0
 	cmp	x0,a
 	jeq	c_tour
+	move	#>8,x0
+	cmp	x0,a
+	jeq	c_arret
+	move	#>9,x0
+	cmp	x0,a
+	jeq	c_bproj
 	jmp	boucle
+
+c_arret	ori	#3,mr			; interruptions masquees, port hote sans interruption
+	bclr	#0,x:HCR
+	bclr	#1,x:HCR
+c_ar1	jmp	c_ar1
 
 c_banc	jsr	lire1			; R
 	move	a1,x:BR
@@ -216,45 +554,6 @@ cb9	move	a1,x:BRH
 	jsr	ecr32
 	jmp	boucle
 
-; --- port hote (anneaux)
-lire1	move	r7,x0			; -> a1 : mot suivant (attente)
-	move	r3,a
-	cmp	x0,a
-	jeq	lire1
-	move	x:(r3)+,a
-	rts
-lire32	jsr	lire1
-	move	a1,x:T32
-	jsr	lire1
-	move	a1,x0
-	move	x:T32,a
-	move	x0,a0
-	rts
-ecr1	move	x0,x:(r2)+		; mot x0 emis
-	move	r2,x:WP
-	bset	#1,x:HCR		; HTIE
-	rts
-ecr32	move	a1,x0
-	move	x0,x:(r2)+
-	move	a0,x0
-	jmp	ecr1
-htx	move	a2,x:SA2		; interruption d'emission : mot suivant, ou arret (anneau vide)
-	move	a1,x:SA1
-	move	a0,x:SA0
-	move	x0,x:SX0
-	move	r6,a
-	move	x:WP,x0
-	cmp	x0,a
-	jeq	htx_v
-	movep	x:(r6)+,x:HTX
-	jmp	htx_f
-htx_v	bclr	#1,x:HCR
-htx_f	move	x:SX0,x0
-	move	x:SA2,a2
-	move	x:SA1,a1
-	move	x:SA0,a0
-	rti
-
 c_echo	jsr	lire1
 	move	a1,x0
 	jsr	ecr1
@@ -294,56 +593,6 @@ ct2
 	move	a1,y:(r0)+
 ct3
 	jmp	boucle
-
-; --- fmul : a = y, b = x -> a = fmul(x, y) : (|x| |y| >> 8) mod 2^32, signe remis.
-; Membres de 23 bits : |x| = X1 2^23 + X0 ; produit mod 2^40 = X0 Y0 + ((X1 Y0 + X0 Y1) mod
-; 2^17) 2^23.
-fmul	bclr	#0,x:SGN
-	tst	a
-	jge	fm1
-	neg	a
-	bchg	#0,x:SGN
-fm1	tst	b
-	jge	fm2
-	neg	b
-	bchg	#0,x:SGN
-fm2	move	a0,x:FA0
-	asl	a
-	move	a1,x:FA1
-	move	b0,x:FB0
-	asl	b
-	move	b1,x:FB1
-	move	#>$7fffff,x0
-	move	x:FA0,a
-	and	x0,a
-	move	a1,x:FA0
-	move	x:FB0,a
-	and	x0,a
-	move	a1,x:FB0
-	move	x:FA0,x0		; X0 Y0
-	move	x:FB0,y0
-	mpy	x0,y0,b
-	asr	b
-	move	x:FA1,x1		; X1 Y0 + X0 Y1 (de y0 = FB0, x0 = FA0)
-	mpy	x1,y0,a
-	move	x:FB1,y1
-	mac	x0,y1,a
-	asr	a
-	move	a0,x0			; mod 2^17
-	move	x0,a
-	move	#>$01ffff,x0
-	and	x0,a
-	move	a1,x0
-	move	#>$400000,y0		; x 2^23 (mpy : 2 x0 y0)
-	mpy	x0,y0,a
-	add	b,a
-	move	#>$00ffff,x0		; mod 2^40
-	and	x0,a
-	rep	#8
-	asr	a
-	jclr	#0,x:SGN,fm3
-	neg	a
-fm3	rts
 
 ; --- fdiv : b = x, a = y -> a = fdiv(x, y)
 fdiv	bclr	#0,x:SGN
@@ -468,151 +717,6 @@ fd_signe	jclr	#0,x:SGN,fd_f
 	neg	a
 fd_f	rts
 
-; --- division entiere : b = N, x = D (x1 = 0, 0 < D < 2^23), N < D 2^23 -> y0 = N / D
-udiv	tfr	b,a
-	asl	b
-	andi	#$fe,ccr
-	rep	#24
-	div	x0,b
-	move	b0,y0
-	mpy	x0,y0,b
-	asr	b
-	sub	b,a
-	move	#>1,y1
-ud1	tst	a
-	jge	ud2
-	add	x,a
-	move	y0,b
-	sub	y1,b
-	move	b1,y0
-	jmp	ud1
-ud2	sub	x,a
-	jlt	ud3
-	move	y0,b
-	add	y1,b
-	move	b1,y0
-	jmp	ud2
-ud3	rts
-
-; --- facteur(A = a, B = b) -> y0 (vol.py Tables.facteur)
-facteur	move	#0,x1
-	move	#>$10000,x0
-	sub	x,a			; (cmp n'accepte pas x : sub, puis add)
-	jlt	fa_p0
-	add	x,a
-fa_1	asr	a			; A >= 2^16
-	asr	b
-	sub	x,a
-	jlt	fa_1a
-	add	x,a
-	jmp	fa_1
-fa_1a	add	x,a
-fa_2	sub	x,b
-	jlt	fa_2a
-	add	x,b
-	asr	a
-	asr	b
-	jmp	fa_2
-fa_2a	add	x,b
-fa_3	rep	#8
-	asr	a
-	jmp	fa_q
-fa_p0	add	x,a
-	tst	a
-	jeq	fa_f0
-	sub	x,b
-	jlt	fa_n0
-	add	x,b
-fa_4	asr	a			; B >= 2^16
-	asr	b
-	sub	x,b
-	jlt	fa_4a
-	add	x,b
-	jmp	fa_4
-fa_4a	add	x,b
-	rep	#8
-	asr	a
-	jmp	fa_q
-fa_n0	add	x,b
-	move	a1,x:TA1		; B << 1 tant que son bit 15 est nul (au plus 8 fois),
-	move	a0,x:TA0		;  puis A >> (8 - decalages)
-	move	#>8,a
-	move	a1,x:CL
-fa_l	jset	#15,b0,fa_s
-	move	x:CL,a
-	tst	a
-	jeq	fa_s
-	move	#>1,y1
-	sub	y1,a
-	move	a1,x:CL
-	asl	b
-	jmp	fa_l
-fa_s	move	b0,x:TB
-	move	x:CL,b
-	move	x:TA1,a
-	move	x:TA0,a0
-	tst	b
-	jeq	fa_s2
-	do	b1,fa_s1
-	asr	a
-fa_s1
-fa_s2	clr	b
-	move	x:TB,b0
-fa_q	tst	a
-	jeq	fa_f0
-	move	a0,x0
-	move	#0,x1
-	jsr	udiv			; q = B / A (< 2^16)
-	move	y0,a			; segment : index du paquet q >> 4 (q >= 4096 : 255), puis
-	rep	#4			;  suivants tant que leur debut <= q
-	asr	a
-	move	#>255,x0
-	cmp	x0,a
-	jle	fa_i
-	move	x0,a
-fa_i	move	a1,n1
-	move	#IDX,r1
-	nop
-	move	y:(r1+n1),n4
-	move	#SEGQ+1,r4
-	nop
-	lua	(r4)+n4,r4
-	move	y0,a
-fs1	move	x:(r4)+,x0
-	cmp	x0,a
-	jge	fs1
-	move	#SEGF-SEGQ-2,n4
-	nop
-	move	x:(r4+n4),y0
-	rts
-fa_f0	move	x:F0,y0
-	rts
-
-; --- (m = a, f = y0) -> a = (m f >> 8) mod 2^32 (mul32x16_8)
-mul16	move	a0,x1
-	asl	a
-	move	a1,x0			; M1 = m >> 23
-	mpy	x0,y0,b
-	asr	b			; M1 f
-	move	x1,a
-	move	#>$7fffff,x0
-	and	x0,a
-	move	a1,x0			; M0
-	mpy	x0,y0,a
-	asr	a			; M0 f
-	move	b0,x0			; M1 f << 23
-	move	b1,x1
-	clr	b
-	move	x0,b1
-	move	x1,b2
-	asr	b
-	add	b,a
-	rep	#8
-	asr	a
-	move	#>$ff,x0
-	and	x0,a
-	rts
-
 ; --- longueur (vol.py Tables.longueur)
 c_long	move	#LX,r0
 	jsr	labs
@@ -680,30 +784,6 @@ o_ok	nop
 	jsr	mul16
 	rts
 
-labs	jsr	lire32			; |valeur| -> x:(r0), x:(r0 + 1)
-labs2	tst	a
-	jge	lab1
-	neg	a
-lab1	move	a1,x:(r0)+
-	move	a0,x:(r0)-
-	rts
-
-; --- valeurs de 32 bits en memoire (haut : bits 24-31 au signe etendu, bas : bits 0-23)
-st32	move	a1,b			; a (ramenee a 32 bits signes) -> x:(r0), x:(r0 + 1) ; detruit b, x0
-	move	#>$ff,x0
-	and	x0,b
-	jclr	#7,b1,st1
-	move	#>$ffff00,x0
-	or	x0,b
-st1	move	b1,x:(r0)+
-	move	a0,x:(r0)-
-	rts
-lda	move	x:(r0)+,a		; x:(r0) -> a
-	move	x:(r0)-,a0
-	rts
-ldb	move	x:(r0)+,b		; x:(r0) -> b
-	move	x:(r0)-,b0
-	rts
 ecrv	move	x:(r0)+,x0		; valeur x:(r0) emise
 	jsr	ecr1
 	move	x:(r0)-,x0
@@ -724,9 +804,12 @@ c_tour	move	#PLIM,r0
 	nop
 ct_c
 ct_o	jsr	lire1			; type (-1 : fin)
-	move	a1,x:PT
 	tst	a
 	jlt	boucle
+	jsr	lire_obj
+	jsr	projeter
+	jmp	ct_o
+lire_obj	move	a1,x:PT			; a1 = type : v, R, taille recus
 	move	#PV,r0
 	jsr	lirev
 	jsr	lirev
@@ -734,8 +817,36 @@ ct_o	jsr	lire1			; type (-1 : fin)
 	jsr	lirev			; PR
 	jsr	lire1
 	move	a1,x:PTA
-	jsr	projeter
-	jmp	ct_o
+	rts
+
+c_bproj	jsr	lire1			; R
+	move	a1,x:BPN
+	jsr	lire1			; (7)
+	move	#PLIM,r0
+	jsr	lirev
+	jsr	lirev
+	jsr	lirev
+	do	#9,cbp1
+	jsr	lirev
+	nop
+cbp1	jsr	lire1
+	jsr	lire_obj
+	jsr	lire1			; (-1)
+	move	#>1,x0
+	move	x0,x:BQ
+cbp2	move	x:BPN,a
+	move	#>1,x0
+	cmp	x0,a
+	jgt	cbp3
+	clr	a
+	move	a1,x:BQ			; (la derniere : reponse emise)
+cbp3	jsr	projeter
+	move	x:BPN,a
+	move	#>1,x0
+	sub	x0,a
+	move	a1,x:BPN
+	jgt	cbp2
+	jmp	boucle
 
 projeter
 	clr	a
@@ -952,7 +1063,10 @@ pr_p	move	#PA2,r0			; visible : profondeur, x, y
 	rep	#8
 	asr	a
 	move	a0,x:PQ
-pr_fin	move	x:PE,x0			; reponse
+pr_fin	move	x:BQ,a			; (banc : pas de reponse)
+	tst	a
+	jne	po3
+	move	x:PE,x0			; reponse
 	jsr	ecr1
 	jclr	#1,x:PE,po1
 	move	#PG,r0

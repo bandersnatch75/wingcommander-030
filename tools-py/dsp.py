@@ -66,6 +66,8 @@ def binaire(mots):
 def main():
     src, dst = sys.argv[1], sys.argv[2]
     mots, syms = assembler(src)
+    if "fin_int" in syms and syms["fin_int"] > 0x200:       # partie en P interne (512 mots)
+        sys.exit(f"{src} : fin_int = ${syms['fin_int']:x} : la partie interne depasse P:$1FF")
     data = binaire(mots)
     open(dst, "wb").write(data)
     nom = os.path.splitext(os.path.basename(dst))[0].upper()

@@ -190,7 +190,7 @@ def comparer():
     np_ = struct.unpack_from(">L", d, p + 4)[0]
     proj = [list(struct.unpack_from(">18l", d, p + 8 + 72 * k)) for k in range(np_)]
     rp = [list(struct.unpack_from(">12L", s, 8 * total + 40 + 48 * k)) for k in range(np_)]
-    tp = struct.unpack_from(">L", s, 8 * total + 40 + 48 * np_)[0]
+    tp, tb = struct.unpack_from(">2L", s, 8 * total + 40 + 48 * np_)
     k = 0
     for i, (op, c) in enumerate(lots):
         e_dsp = e_68 = 0
@@ -220,7 +220,8 @@ def comparer():
             e += 1
             if e <= 3:
                 print(f"  projection {c} :\n    DSP {[hex(x) for x in r[:len(att)]]}\n    att {[hex(x) for x in att]}")
-    print(f"  projection {np_} cas : {e} ecart(s) ; etats {etats} ; {5000 * tp / np_:.1f} us par objet (aller-retour)")
+    print(f"  projection {np_} cas : {e} ecart(s) ; etats {etats} ; {5000 * tp / np_:.1f} us par objet (aller-retour) ; "
+          f"calcul seul (50 cas x 200) : {5000 * tb / 10000:.1f} us par objet")
 
 
 if __name__ == "__main__":

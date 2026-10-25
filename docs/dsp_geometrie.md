@@ -116,5 +116,26 @@ Hatari : la projection et ses calculs (~8 % des cycles) remplaces par le chemin 
 environ deux fois plus que Hatari : le gain devrait y etre plus grand, si le DSP suit (son calcul
 par objet, ~60 us, n'a pas encore ete optimise : registres au lieu de la memoire).
 
-Limite connue : en sortie, le DSP fait encore tourner geom.a56 ; un programme qui appelle
-`Dsp_ExecProg` sans `Dsp_ExecBoot` bloquerait (comme Tempest, CLAUDE.md).
+## Sortie et relance (2026-10-25)
+
+Comme Tempest : programme charge par `Dsp_ExecBoot` (remet le DSP a zero : pas de blocage a la
+relance, contrairement a `Dsp_ExecProg`), et en sortie la commande 8 met le DSP au repos
+(interruptions du port hote coupees, attente). Verifie dans Hatari : `RELVOLG.PRG` (deux vols de
+suite par Pexec, `VOLRG.PRG` = VOLAG sans attente de touche, `-DSANS_ATTENTE`) : deux "Fin du vol",
+puis "DEUX LANCEMENTS FINIS". Sur la machine : test E7 de Tempest a refaire avec RELVOLG.
+
+## Optimisation du DSP (2026-10-25)
+
+- Profil du DSP par Hatari (`dspprofile`, cycles par etiquette du listing a56 : outil
+  `dspprof.py` de la session, a reprendre dans tools-py si besoin) : le code en P externe et les
+  donnees en X externe coutent ~4 cycles par instruction, le code interne ~2.
+- `fmul` en registres (membres de 23 bits par `asl` / `lsr`, plus de memoire) ; `facteur` sous
+  forme fermee (m = bits(A | B), decalages par `rep` avec compte en registre, table des nombres de
+  bits de 256 mots ; verifiee en Python sur 400 000 couples) ; les routines appelees a chaque objet en
+  P interne (P:$40-$1B4 : port hote, fmul, udiv, bits, facteur, mul16, st32 / lda / ldb ;
+  `fin_int` verifie par dsp.py), leurs variables en X interne.
+- Resultat (Hatari) : calcul seul par objet 46 -> ~46 us (le banc melange les etats) ; VOLBG tour
+  sans image 7,03 -> 6,93 ms. Le DSP n'est pas le facteur limitant : le 68030 passe par objet
+  ~20 mots de port hote (~1,75 us chacun) et ses ecritures, plus que le calcul du DSP pendant ce
+  temps (`dg_lire` n'attend que ~1 % des cycles). La suite, s'il le faut, est cote 68030 : moins de
+  mots (valeurs empaquetees : 3 valeurs de 32 bits en 4 mots), lectures et ecritures sur place.
