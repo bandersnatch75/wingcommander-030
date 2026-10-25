@@ -515,6 +515,25 @@ vol_hypot:
 	moveq	#0,d0			; racine
 	moveq	#0,d1			; reste (32 bits)
 	moveq	#32-1,d4
+	tst.l	d3			; paires de bits de tete nulles sautees d'un coup (ces tours ne
+	bne.s	.h			;  font que decaler des zeros)
+	tst.l	d2
+	beq.s	.bit			; (valeur nulle)
+	move.l	d2,d3
+	moveq	#0,d2
+	moveq	#32-1-16,d4
+.h:	bfffo	d3{0:32},d5
+	lsr.w	#1,d5			; paires
+	beq.s	.bit
+	sub.w	d5,d4
+	add.w	d5,d5			; d3:d2 decale de 2 x paires
+	move.l	d2,d6
+	lsl.l	d5,d3
+	lsl.l	d5,d2
+	moveq	#32,d7
+	sub.w	d5,d7
+	lsr.l	d7,d6
+	or.l	d6,d3
 .bit:	moveq	#2-1,d5
 .deux:	lsl.l	#1,d2
 	roxl.l	#1,d3

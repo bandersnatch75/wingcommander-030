@@ -586,3 +586,20 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
 - Estime (memprof68, 8 placements) : tour dessine 48,9 -> 45,6 ms (54,0 mesures avant le lot 7),
   tour sans image 16,0 -> 13,6 ms (17,16 mesures). 0 ecart : aff68 (4 adversaires, SAUT 1 et 3),
   VERIF_TC (avec et sans images sautees), vol68_test, IAT toutes operations.
+
+## Optimisation du vol, lot 9 (2026-10-25)
+- `vol_hypot` : paires de bits de tete nulles de la racine sautees d'un coup (`bfffo`).
+- `image_adr` : poignee d'images.bin lue sur place dans `poig_table` (sans `loin_adr` /
+  `poignee_adr` ni pile) ; un cache de la derniere image essaye avant : 37 % de reussite seulement
+  (55 % a 8 entrees), plus cher que le chemin direct, abandonne.
+- `surface` : descripteur compare a sa copie par `cmpm.l` ; `jg_salir` : cases vides a y1 = -$8000,
+  test de y d'abord.
+- Profileur : `aff68.symboles` ne garde que les etiquettes (les constantes equ de meme valeur
+  prenaient le nom de routines : O_ADC4, O_DROITE, SEG_DS... etaient la projection `F_28d7b` et
+  `vol_facteur`).
+- Estime : tour dessine 45,6 -> 44,9 ms, sans image 13,6 -> 13,5. 0 ecart (aff68 4 adversaires SAUT 1
+  et 3, VERIF_TC, vol68_test, IAT).
+- Reste en tete du tour dessine : logique 13, instruments 6,6, recopie de la vue 7,4, objets, ligne du
+  score du TrainSim (3,7, plus la bande remplie apres chaque recopie, 1,4, et sa comparaison a la
+  recopie) : la sauter exactement demande de comparer le texte caractere par caractere (le temps change
+  a chaque tour), propre au TrainSim.

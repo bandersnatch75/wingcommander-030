@@ -126,14 +126,19 @@ def assembler():
 
 def symboles():
     """Etiquettes du listing (adresse, nom), par adresse : pour situer un PC."""
-    t, dans = [], False
+    import re
+    t, dans, etiq = [], False, set()
     for ligne in (DOSSIER / "aff_u.lst").read_text(errors="replace").splitlines():
         if ligne.startswith("Symbols by value:"):
             dans = True
         elif dans and len(ligne) > 9 and ligne[8] == " ":
             a = int(ligne[:8], 16)
-            if 0x1000 <= a < DGROUP:
-                t.append((a, ligne[9:]))
+            if 0x1000 <= a < DGROUP and (ligne[9:] in etiq or "." in ligne[9:]):
+                t.append((a, ligne[9:]))     # (pas les constantes equ de meme valeur)
+        elif not dans:
+            m = re.search(r"\s\d+: ([A-Za-z_]\w*):", ligne)
+            if m:
+                etiq.add(m.group(1))
     return sorted(t)
 
 

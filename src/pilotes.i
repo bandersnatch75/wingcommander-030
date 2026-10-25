@@ -139,7 +139,38 @@ poignees_init:
 ; d0.l = pointeur d'un bloc d'images, d1.w = indice -> a0 = image preparee, Z = 1 si absente
 ; (pointeur de segment nul, indice hors du bloc). Modifie d0-d1.
 image_adr:
-	move.l	d0,-(sp)
+	swap	d0			; poignee d'images.bin dans poig_table (fichier < 64, bloc
+	cmp.w	#$100,d0		;  < 64) : lue sur place ; sinon par loin_adr
+	blo.s	.l0
+	cmp.w	#$140,d0
+	bhs.s	.l0
+	sub.w	#$100,d0		; fichier
+	lsl.w	#6,d0
+	swap	d0
+	subq.w	#1,d0			; bloc - 1
+	cmp.w	#64,d0
+	bhs.s	.l1
+	move.l	d0,a0
+	swap	d0
+	add.w	a0,d0			; fichier x 64 + bloc - 1
+	lea	poig_table,a0
+	move.l	(a0,d0.w*4),a0
+	cmp.w	#0,a0
+	bne.s	.t
+	move.w	d0,a0			; (absente de la table : poignee refaite, loin_adr)
+	lsr.w	#6,d0
+	add.w	#$100,d0
+	swap	d0
+	move.w	a0,d0
+	and.w	#63,d0
+	addq.w	#1,d0
+	bra.s	.m
+.l1:	addq.w	#1,d0			; (poignee rendue : bloc, puis segment)
+	swap	d0
+	lsr.w	#6,d0
+	add.w	#$100,d0
+.l0:	swap	d0
+.m:	move.l	d0,-(sp)
 	swap	d0
 	tst.w	d0
 	beq.s	.non
@@ -147,13 +178,15 @@ image_adr:
 	move.w	d1,-(sp)
 	bsr	loin_adr
 	move.w	(sp)+,d1
-	and.l	#$ffff,d1
+	addq.l	#4,sp
+.t:	and.l	#$ffff,d1
 	cmp.l	(a0),d1
-	bhs.s	.non
+	bhs.s	.non0
 	move.l	4(a0,d1.l*4),d0
 	add.l	d0,a0
-	addq.l	#4,sp
 	moveq	#1,d0			; Z = 0
+	rts
+.non0:	moveq	#0,d0
 	rts
 .non:	addq.l	#4,sp
 	moveq	#0,d0			; Z = 1
@@ -164,21 +197,20 @@ image_adr:
 surface:
 	moveq	#0,d0
 	move.w	p_desc,d0
-	lea	(a5,d0.l),a1
 	tst.w	p_dclip			; meme descripteur, contenu inchange : resultat precedent
 	bne.s	.c			; (s_* gardes ; sf_desc remis a 0 par init_affichage)
 	cmp.w	sf_desc,d0
 	bne.s	.c
-	move.l	(a1),d1
-	cmp.l	sf_copie,d1
+	lea	(a5,d0.l),a1
+	lea	sf_copie,a0
+	cmpm.l	(a0)+,(a1)+
 	bne.s	.c
-	move.l	4(a1),d1
-	cmp.l	sf_copie+4,d1
+	cmpm.l	(a0)+,(a1)+
 	bne.s	.c
-	move.l	8(a1),d1
-	cmp.l	sf_copie+8,d1
+	cmpm.l	(a0)+,(a1)+
 	beq	.r
-.c:	move.w	d0,sf_desc
+.c:	lea	(a5,d0.l),a1
+	move.w	d0,sf_desc
 	move.l	(a1),sf_copie
 	move.l	4(a1),sf_copie+4
 	move.l	8(a1),sf_copie+8

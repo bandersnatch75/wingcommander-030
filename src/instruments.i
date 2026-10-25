@@ -391,6 +391,11 @@ jg_vider:
 	move.w	#JG_N*JG_T/2-1,d0
 .z:	clr.w	(a0)+
 	dbra	d0,.z
+	lea	jg_cases+10,a0		; y1 des cases vides = -$8000 (jg_salir : jamais touchees)
+	moveq	#JG_N-1,d0
+.y:	move.w	#-$8000,(a0)
+	lea	JG_T(a0),a0
+	dbra	d0,.y
 	clr.l	jg_proprio
 	move.l	#$7FFF7FFF,jg_bx0
 	move.l	#$80008000,jg_bx1
@@ -411,11 +416,7 @@ jg_salir:
 	movem.l	d4/a0,-(sp)
 	lea	jg_cases,a0
 	moveq	#JG_N-1,d4
-.c:	tst.b	22(a0)
-	beq.s	.n
-	cmp.l	jg_proprio,a0
-	beq.s	.n
-	cmp.w	10(a0),d0
+.c:	cmp.w	10(a0),d0		; (case vide : y1 = -$8000)
 	bgt.s	.n
 	cmp.w	6(a0),d1
 	blt.s	.n
@@ -423,6 +424,8 @@ jg_salir:
 	bgt.s	.n
 	cmp.w	4(a0),d3
 	blt.s	.n
+	cmp.l	jg_proprio,a0
+	beq.s	.n
 	st	23(a0)
 .n:	lea	JG_T(a0),a0
 	dbra	d4,.c
