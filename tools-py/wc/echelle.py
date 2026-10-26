@@ -803,6 +803,8 @@ def dessiner(ecran, bloc, index, x, y, s, angle=0, drapeaux=0, clip=(0, 0, L - 1
     o = collection(bloc)[index]
     dr, ga, ha, ba = (mot(bloc, o + 2 * k, True) for k in range(4))
     a = angle + 360 if angle < 0 else angle
+    if a >= 360:                         # (360 : tables de l'original lues au-dela, cos 255, sin 0,
+        a -= 360                         #  quadrant 0 : comme 0 ; angle d'une planete de la campagne)
     f = drapeaux & 0x30
     if a >= 180:
         a -= 180
@@ -844,6 +846,8 @@ def boite(bloc, index, x, y, s, angle=0, drapeaux=0, clip=(0, 0, L - 1, H - 1)):
     o = collection(bloc)[index]
     dr, ga, ha, ba = (mot(bloc, o + 2 * k, True) for k in range(4))
     a = angle + 360 if angle < 0 else angle
+    if a >= 360:                         # (360 : tables de l'original lues au-dela, cos 255, sin 0,
+        a -= 360                         #  quadrant 0 : comme 0 ; angle d'une planete de la campagne)
     f = drapeaux & 0x30
     if a >= 180:
         a -= 180

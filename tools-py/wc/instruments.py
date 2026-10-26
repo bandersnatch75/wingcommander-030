@@ -208,7 +208,12 @@ def F_21e3e(m):
     F_21ce6(m, 6, v)
     F_21636(m, 0, v)
     F_21636(m, 1, m.w(0xBE3A))
-    if m.w(0x3077) == 0:                 # alarme des boucliers (campagne)
+    alarme(m)
+
+
+def alarme(m):
+    """Alarme des boucliers (campagne, fin de 0x21e3e) : voyant 3, son (8D98)."""
+    if m.w(0x3077) == 0:
         if F_6f38(m) >= 3 and ia.m16(m.w(0xC430) + m.w(0xC432)) < 10:
             F_21ce6(m, 3, 2)
             if m.l(0x8D98) == 0 or rem(m.w(0xC0B8), 10) == 0:
@@ -745,6 +750,33 @@ def F_22d87(m, n):
             F_22d4f(m, n, d)
     elif m.b(0x689A + 0x4D * m.b(0xD25D + 0x19 * n)) >= 1:
         F_22d4f(m, n, d)
+
+
+def F_24bba_logique(m, si=0):
+    """Tour sans image (VOL.PRG : rattrapage) : de 0x24bba, ce qui change l'etat du jeu seulement :
+    cible (0x240b1), pannes (0x2deda), points de navigation (0x22d87), et en vue du cockpit :
+    alarme, distance du radar (0x230d2), suivi du point choisi (mode 5 de l'ecran de droite deja
+    affiche : 0x22d87), voyant AUTO (0x21c4e), communications (0x2449b) ; fin de mission (0x249ea).
+    (Un changement de mode de l'ecran de droite pendant un tour sans image n'est vu qu'au tour
+    dessine suivant.)"""
+    F_240b1(m)
+    F_2deda(m, si)
+    n = m.b(0xBD18)
+    if n != 0:
+        F_22d87(m, rem(m.w(0xC0B8), n))
+    if m.w(0x6624) == 0:
+        alarme(m)
+        if ia.F_22029(m, 1) == 5:
+            import mission
+            mission.F_230d2(m, 1)
+            if m.w(0xCA48) == 5:
+                if F_22e38(m, m.b(0x660D)):
+                    raise ia.NonModelise("point de navigation perdu (0x22a5f)")
+                F_22d87(m, m.b(0x660D))
+        if rem(m.w(0xC752), 4) == 0:
+            m.sb(0x8D92, F_21c4e(m, 0))
+        F_2449b(m)
+    F_249ea(m)
 
 
 def F_24bba(m, si=0):

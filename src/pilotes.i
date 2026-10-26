@@ -303,7 +303,10 @@ ech_params:
 	move.w	p_angle,d0
 	bpl.s	.a
 	add.w	#360,d0
-.a:	move.w	d0,ech_angle
+.a:	cmp.w	#360,d0			; (360 : tables de l'original lues au-dela, cos 255, sin 0,
+	blt.s	.b			;  quadrant 0 : comme 0 ; une planete de la campagne)
+	sub.w	#360,d0
+.b:	move.w	d0,ech_angle
 	move.w	p_drap,d0
 	and.w	#$30,d0
 	move.w	d0,ech_drap
@@ -746,11 +749,27 @@ su_recopier:
 	move.w	4(a1),d4		; ox
 	move.w	6(a1),d5		; oy
 	addq.l	#8,a1
-.s:	move.w	(a1)+,d1		; x
+	clr.w	rc_reste
+.s:	move.w	rc_reste,d3		; (suite d'un segment de plusieurs lignes)
+	bgt.s	.sl
+	move.w	(a1)+,d1		; x
 	cmp.w	#-1,d1
 	beq	.f
 	move.w	(a1)+,d2		; y
 	move.w	(a1)+,d3		; n
+	bra.s	.sd
+.sl:	moveq	#0,d1			; ligne suivante, depuis x = 0
+	move.w	rc_y,d2
+	addq.w	#1,d2
+.sd:	move.w	d1,d0			; segment de plusieurs lignes (Hornet : (0, 19, 11840) ; la vue
+	add.w	d3,d0			;  et l'ecran ont 320 octets par ligne, l'original le recopie d'un
+	sub.w	#320,d0			;  bloc) : traite ligne par ligne (marques de chaque ligne)
+	bgt.s	.sm
+	moveq	#0,d0
+	bra.s	.sn
+.sm:	sub.w	d0,d3
+.sn:	move.w	d0,rc_reste
+	move.w	d2,rc_y
 	move.w	d2,d6
 	sub.w	d5,d6
 	tst.b	rc_tout
@@ -1680,6 +1699,9 @@ rc_rect:	ds.w	1		; entree de la derniere recopie (su_recopier)
 sf_desc:	ds.w	1		; surface : dernier descripteur (0 : aucun) et ses 12 octets
 sf_copie:	ds.l	3
 rc_tout:	ds.b	1
+	even
+rc_reste:	ds.w	1		; su_recopier : reste d'un segment de plusieurs lignes, sa ligne
+rc_y:		ds.w	1
 	even
 aff_tc:		ds.l	1		; ecran true color (0 : aucun ; recopie de la vue directe)
 aff_tc_pal:	ds.l	1		; sa palette (256 mots RGB565, afficher.i)

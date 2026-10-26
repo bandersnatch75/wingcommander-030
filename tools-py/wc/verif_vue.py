@@ -6,7 +6,8 @@
 # rotation : cs:[0x4aa] de SUPERTM.DRV (segment du pointeur [0x7A8A]). Memoire comparee : les champs
 # ecrits par ces fonctions (ZONES) et tout ce que le modele ecrit (les interruptions de l'horloge et
 # de la musique changent d'autres octets pendant l'appel).
-# Usage : verif_vue.py [ADVERSAIRE] [PAS] [GRAINE]   (-i DOSSIER : images PNG modele / original)
+# Usage : verif_vue.py [-i DOSSIER] [-s SCRIPT] [ADVERSAIRE] [PAS] [GRAINE]   (-i : images PNG modele /
+# original ; -s tools-py/wc/scripts/campagne.txt : vol de la campagne)
 import random
 import struct
 import sys
@@ -33,12 +34,19 @@ def main():
         dossier = Path(a[1])
         dossier.mkdir(parents=True, exist_ok=True)
         a = a[2:]
+    fichier = None
+    if a[:1] == ["-s"]:                  # autre parcours (scripts/campagne.txt : vol de la campagne)
+        fichier = a[1]
+        a = a[2:]
     ennemi = a.pop(0) if a and a[0] in ENNEMIS else "salthi"
     npas = int(a[0]) if a else 300
     rnd = random.Random(int(a[1]) if len(a) > 1 else 1)
     b = banc.Banc()
-    b.jouer((banc.RACINE / "tools-py/wc/scripts/simulateur.txt").read_text()
-            .replace("clic 72 45", "clic %d %d" % ENNEMIS[ennemi]))
+    if fichier:
+        b.jouer(Path(fichier).read_text())
+    else:
+        b.jouer((banc.RACINE / "tools-py/wc/scripts/simulateur.txt").read_text()
+                .replace("clic 72 45", "clic %d %d" % ENNEMIS[ennemi]))
     mu = b.mu
     ds = (b.base + banc.DGROUP) * 16
     stats = {off: [0, 0, 0] for off in FONCTIONS}    # appels, ecarts (memoire), ecarts (pixels)
@@ -50,9 +58,12 @@ def main():
     cache = {}
 
     def images(p):
+        """Bloc d'images au pointeur p, relu s'il a change (campagne : images des grands vaisseaux
+        rechargees a la place d'autres donnees, 0x294c0)."""
         a_ = lin(p)
-        if a_ not in cache:
-            n = struct.unpack("<I", mu.mem_read(a_, 4))[0]
+        tete = bytes(mu.mem_read(a_, 64))
+        if a_ not in cache or cache[a_][:64] != tete:
+            n = struct.unpack("<I", tete[:4])[0]
             cache[a_] = bytes(mu.mem_read(a_, n))
         return cache[a_]
 
@@ -141,6 +152,11 @@ def main():
                 ys, xs = np.nonzero(e[:h, :pas] != e1[:h, :pas])
                 print(f"  {FONCTIONS[off]} : {dp} pixels d'ecart (x {xs.min()}-{xs.max()}, "
                       f"y {ys.min()}-{ys.max()}), pas {b.pas}")
+                print("    objets (i, type, x, y, image, vue, angle, echelle, drapeaux) :",
+                      [(bx // 2, m.w(vue.TYPE + bx), m.w(vue.X + bx), m.w(vue.Y + bx),
+                        hex(m.l(vue.IMG + 2 * bx) & 0xFFFFFFFF), m.w(vue.VUE + bx), m.w(vue.ANGLE + bx),
+                        m.w(vue.ECH + bx), m.w(vue.DRAP + bx)) for bx in vue.objets(m)
+                       if m.w(vue.TYPE + bx) not in (0, 2, 4)])
                 if dossier:
                     from PIL import Image
                     pal = bytes(min(255, v * 4 + v // 16) for v in b.dac)

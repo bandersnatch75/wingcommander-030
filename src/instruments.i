@@ -15,7 +15,7 @@ I_PY		equ	$8CDE
 I_SOUS		equ	$8D78
 TAS_PROCHE	equ	$E464		; allocations dans le DGROUP (comme monde.py)
 TAS_LOIN	equ	$8000		; segments des tampons lointains
-TABLE_VUE	equ	$F100		; table des lignes de la vue (DGROUP, hors du tas proche)
+TABLE_VUE	equ	$FF00		; table des lignes de la vue (DGROUP, hors du tas proche ; 105 lignes)
 TABLE_VGA	equ	$830C		; table des lignes de l'ecran (DGROUP)
 
 	section	text
@@ -450,10 +450,81 @@ jauges_21e3e:
 	move.w	$BE3A(a5),d1
 	bsr	jauge
 	move.l	(sp)+,d4
+	; (puis l'alarme)
+
+; alarme des boucliers (campagne, fin de 0x21e3e) : voyant 3, son (8D98)
+alarme:
 	tst.w	$3077(a5)
 	bne.s	.f
-	NONMOD	81			; (alarmes de la campagne)
+	bsr	degats_6f38
+	cmp.w	#3,d0
+	blt.s	.ar
+	move.w	$C430(a5),d0
+	add.w	$C432(a5),d0
+	cmp.w	#10,d0
+	bge.s	.ar
+	moveq	#2,d0
+	moveq	#3,d1
+	bsr	cligno
+	tst.l	$8D98(a5)
+	beq.s	.s
+	move.w	$C0B8(a5),d0
+	ext.l	d0
+	divs	#10,d0
+	swap	d0
+	tst.w	d0
+	bne.s	.f
+.s:	moveq	#0,d0
+	tst.w	$654(a5)
+	beq.s	.s0
+	bsr	aff_son
+.s0:	move.l	d0,$8D98(a5)
+	rts
+.ar:	tst.l	$8D98(a5)		; (son arrete : 0x8494)
+	beq.s	.f
+	clr.l	$8D98(a5)
+	clr.b	$8D91(a5)
 .f:	rts
+
+; 0x6f38 : niveau des degats du joueur (0 a 3) -> d0 : moteur (C17A x 5), structure (D22C x 30 /
+; [+0x10] de la classe), blindages (4 x (max - reste) / max, x 2)
+degats_6f38:
+	movem.l	d2-d4,-(sp)
+	bsr	cls_joueur
+	move.w	$C17A(a5),d4
+	mulu	#5,d4
+	move.b	$D22C(a5),d0
+	ext.w	d0
+	muls	#30,d0
+	ext.l	d0
+	divs	$10(a0),d0
+	add.w	d0,d4
+	moveq	#0,d3
+	moveq	#0,d2
+.k:	move.w	$5F(a0,d2.w),d1
+	move.w	d1,d0
+	sub.w	$C85E(a5,d2.w),d0
+	lsl.w	#2,d0
+	ext.l	d0
+	divs	d1,d0
+	add.w	d0,d3
+	addq.w	#2,d2
+	cmp.w	#8,d2
+	blt.s	.k
+	add.w	d3,d3
+	add.w	d3,d4
+	moveq	#0,d0
+	cmp.w	#5,d4
+	blt.s	.f
+	moveq	#1,d0
+	cmp.w	#$28,d4
+	blt.s	.f
+	moveq	#2,d0
+	cmp.w	#$46,d4
+	blt.s	.f
+	moveq	#3,d0
+.f:	movem.l	(sp)+,d2-d4
+	rts
 
 ; v = d0.w x 100 / d1.w -> d0.w
 pour_cent:
@@ -531,9 +602,8 @@ voyants_21d42:
 	swap	d0
 	tst.w	d0
 	bne.s	.a
-	tst.b	$BD18(a5)
-	bne	.nm
-	clr.b	$8D92(a5)
+	bsr	auto_21c4e
+	move.b	d0,$8D92(a5)
 .a:	move.b	$BFF4(a5),d5
 	ext.w	d5			; classe du cockpit
 	moveq	#0,d4
@@ -566,7 +636,56 @@ voyants_21d42:
 	cmp.w	#7,d4
 	blt	.i
 	SORTIE
-.nm:	NONMOD	82			; (point de navigation 0x21c4e)
+
+; 0x21c4e (0) -> d0 = 1 si le pilote automatique est permis (voyant AUTO) : pas pres du point de
+; navigation (8 000), pas d'ennemi (equipe 1) a moins de 16 000 (0x21bfa, 0x2840a), pas de C362
+auto_21c4e:
+	movem.l	d4/a2,-(sp)
+	lea	-12(sp),sp
+	moveq	#0,d0
+	tst.b	NAV_N(a5)
+	beq	.f
+	move.b	$660D(a5),d1
+	ext.w	d1
+	mulu	#$19,d1
+	lea	$D263(a5,d1.l),a0
+	moveq	#0,d0
+	bsr	F_27de1
+	cmp.w	#$1F40,d0
+	blt.s	.non
+	moveq	#0,d4
+.s:	move.w	d4,d0
+	add.w	d0,d0
+	cmp.w	#$C,I_TYPE(a5,d0.w)
+	blt.s	.sn
+	cmp.w	#1,C_EQUIPE(a5,d0.w)
+	bne.s	.sn
+	move.w	d4,d0
+	muls	#12,d0
+	lea	O_POS(a5,d0.l),a0
+	lea	O_POS(a5),a1
+	move.l	sp,a2
+	moveq	#3-1,d1
+.v:	move.l	(a0)+,d0
+	sub.l	(a1)+,d0
+	move.l	d0,(a2)+
+	dbra	d1,.v
+	move.l	sp,a0
+	move.w	#$3E80,d0
+	bsr	F_8ee0
+	tst.w	d0
+	bne.s	.non
+.sn:	addq.w	#1,d4
+	cmp.w	#10,d4
+	blt.s	.s
+	tst.w	$C362(a5)
+	bne.s	.non
+	moveq	#1,d0
+	bra.s	.f
+.non:	moveq	#0,d0
+.f:	lea	12(sp),sp
+	movem.l	(sp)+,d4/a2
+	rts
 
 ; 0x24217 : voyant 2 (missile ennemi verrouille sur le joueur)
 voyant_24217:
@@ -684,9 +803,19 @@ radar_23013:
 	move.w	I_SOUS(a5,d4.w),d0
 	bsr	point_ecran
 	clr.w	I_PX(a5,d4.w)
-.a:	tst.w	$8CDC(a5)
+.a:	tst.w	$8CDC(a5)		; marque du point de navigation rendue
 	beq.s	.b
-	NONMOD	83			; (marque du point de navigation)
+	move.w	#C_ECRAN,p_desc
+	clr.w	p_dclip
+	move.w	$8CDC(a5),p_x
+	move.w	$8CF2(a5),p_y
+	move.l	$A84C(a5),p_img
+	move.w	#2,p_idx
+	move.l	$8CBE(a5),p_buf
+	move.w	#1,p_rest
+	bsr	tm_sauver
+	clr.w	p_rest
+	clr.w	$8CDC(a5)
 .b:	moveq	#18,d4
 .i:	tst.w	I_PX(a5,d4.w)
 	beq.s	.n
@@ -765,7 +894,70 @@ radar_231de:
 	beq	.nm
 	cmp.l	#$EA6000,d0
 	bge	.n
-	; 0x22ed7 : x = az / 4 (|az| < 45) ou az / 6, y = -el / 3, + centre, bornes (475C + 12 c)
+	move.w	d4,d0
+	bsr	point_22ed7
+	move.w	#C_ECRAN,p_desc
+	clr.w	p_dclip
+	move.w	d1,p_x
+	move.w	d2,p_y
+	bsr	tm_lire_point
+	move.w	d4,d1
+	add.w	d1,d1
+	move.w	d0,I_SOUS(a5,d1.w)
+	cmp.w	$77B(a5),d4
+	beq.s	.n
+	move.w	$8CBA(a5),d1
+	move.w	$8CBC(a5),d2
+	move.w	d7,d0
+	bsr	point_ecran
+.n:	addq.w	#1,d4
+	cmp.w	#9,d4
+	ble	.i
+	moveq	#1,d0
+	bsr	F_22029
+	cmp.w	#5,d0			; point de navigation choisi : image 2 de [A84C]
+	bne.s	.cb
+	moveq	#1,d0
+	bsr	F_230d2
+	tst.l	d0
+	beq	.nm2
+	moveq	#10,d0
+	bsr	point_22ed7
+	move.w	#C_ECRAN,p_desc
+	clr.w	p_dclip
+	move.w	$8CBA(a5),p_x
+	move.w	$8CBC(a5),p_y
+	move.l	$A84C(a5),p_img
+	move.w	#2,p_idx
+	move.l	$8CBE(a5),p_buf
+	clr.w	p_rest
+	bsr	tm_sauver
+	bsr	tm_image
+.cb:	move.w	$77B(a5),d4
+	cmp.w	#-1,d4
+	beq.s	.f
+	move.w	d4,d0
+	bsr	radar_couleur
+	tst.w	d0
+	bmi.s	.f
+	move.w	$C0B8(a5),d1
+	btst	#0,d1
+	bne.s	.c
+	moveq	#0,d0
+	move.b	$2E16(a5),d0
+.c:	add.w	d4,d4
+	move.w	I_PX(a5,d4.w),d1
+	move.w	I_PY(a5,d4.w),d2
+	bsr	point_ecran
+.f:	SORTIE
+.nm:	NONMOD	84			; (objet sur la camera)
+.nm2:	NONMOD	85			; (point de navigation sur la camera)
+
+; 0x22ed7 : point du radar de l'objet d0.w (10 : point de navigation) pour l'azimut d1.w et
+; l'elevation d2.w : x = az / 4 (|az| < 45) ou az / 6, y = -el / 3, + centre, bornes (475C + 12
+; cockpit) -> d1, d2 ; 8CBA, 8CBC, PX / PY de l'objet
+point_22ed7:
+	movem.l	d0/a2,-(sp)
 	move.b	$BFF4(a5),d3
 	ext.w	d3
 	mulu	#12,d3
@@ -798,50 +990,12 @@ radar_231de:
 	move.w	6(a2),d2
 .y2:	move.w	d1,$8CBA(a5)
 	move.w	d2,$8CBC(a5)
-	move.w	d4,d0
+	move.l	(sp)+,d0
 	add.w	d0,d0
 	move.w	d1,I_PX(a5,d0.w)
 	move.w	d2,I_PY(a5,d0.w)
-	move.w	#C_ECRAN,p_desc
-	clr.w	p_dclip
-	move.w	d1,p_x
-	move.w	d2,p_y
-	bsr	tm_lire_point
-	move.w	d4,d1
-	add.w	d1,d1
-	move.w	d0,I_SOUS(a5,d1.w)
-	cmp.w	$77B(a5),d4
-	beq.s	.n
-	move.w	$8CBA(a5),d1
-	move.w	$8CBC(a5),d2
-	move.w	d7,d0
-	bsr	point_ecran
-.n:	addq.w	#1,d4
-	cmp.w	#9,d4
-	ble	.i
-	moveq	#1,d0
-	bsr	F_22029
-	cmp.w	#5,d0
-	beq.s	.nm2
-	move.w	$77B(a5),d4
-	cmp.w	#-1,d4
-	beq.s	.f
-	move.w	d4,d0
-	bsr	radar_couleur
-	tst.w	d0
-	bmi.s	.f
-	move.w	$C0B8(a5),d1
-	btst	#0,d1
-	bne.s	.c
-	moveq	#0,d0
-	move.b	$2E16(a5),d0
-.c:	add.w	d4,d4
-	move.w	I_PX(a5,d4.w),d1
-	move.w	I_PY(a5,d4.w),d2
-	bsr	point_ecran
-.f:	SORTIE
-.nm:	NONMOD	84			; (objet sur la camera)
-.nm2:	NONMOD	85			; (point de navigation sur le radar)
+	move.l	(sp)+,a2
+	rts
 
 ; --- ecrans de gauche et de droite (0x24a1f) ---------------------------------------------------------
 ; 0x2211a : ecran d0.w efface (2E16) ; mode retenu en CA46 + 2 i
@@ -1314,11 +1468,19 @@ ecrans_24a1f:
 .e1:	bsr	cible_2575d
 	bra.s	.g
 .e:	tst.w	d0
-	beq.s	.nm1
-	cmp.w	#4,d0
+	beq	.nm1
+	cmp.w	#5,d0
+	bne.s	.e5
+	tst.w	d1
+	beq.s	.e6
+	bsr	nav_2288d
+	bra.s	.g
+.e6:	bsr	nav_22e95
+	bra.s	.g
+.e5:	cmp.w	#4,d0
 	blt.s	.g
 	cmp.w	#6,d0
-	ble.s	.nm1
+	ble	.nm1
 .g:	moveq	#1,d0
 	bsr	F_22029
 	tst.w	d0
@@ -1339,7 +1501,7 @@ ecrans_24a1f:
 .nm:	NONMOD	90			; (message du cockpit 0x219d1)
 .nm2:	NONMOD	91
 .nm0:	NONMOD	88			; (ecran 0 : mode 0, 2 ou 8)
-.nm1:	NONMOD	89			; (ecran 1 : mode 0, 4, 5 ou 6)
+.nm1:	NONMOD	89			; (ecran 1 : mode 0, 4 ou 6)
 
 ; --- curseur des messages, divers -------------------------------------------------------------------
 ; 0x2472c
@@ -1433,9 +1595,15 @@ aff_24bba:
 	bsr	cible_240b1
 	move.w	si_6e29,d0
 	bsr	pannes_2deda
-	tst.b	$BD18(a5)
-	bne	.nm
-	tst.w	$6624(a5)
+	move.b	NAV_N(a5),d1		; un point de navigation par tour (C0B8 modulo leur nombre)
+	ext.w	d1
+	beq.s	.n0
+	move.w	$C0B8(a5),d0
+	ext.l	d0
+	divs	d1,d0
+	swap	d0
+	bsr	nav_22d87
+.n0:	tst.w	$6624(a5)
 	bne.s	.a
 	bsr	aff_23dcc		; (0x246e6)
 	bsr	jauges_21e3e
@@ -1451,14 +1619,336 @@ aff_24bba:
 	tst.w	$AC(a5)			; (0x2449b : campagne)
 	bne.s	.a
 	tst.w	$3077(a5)
-	beq.s	.nm3
+	bne.s	.a
+	bsr	com_2449b
 .a:	bsr	arme_224e6
-	tst.w	$3077(a5)		; (0x249ea : campagne)
-	beq.s	.nm3
-	rts
-.nm:	NONMOD	94			; (navigation 0x22d87)
+	bra	fin_249ea
 .nm2:	NONMOD	95
-.nm3:	NONMOD	96
+
+; Tour sans image (aff_sauter : rattrapage de VOL.PRG) : de 0x24bba, ce qui change l'etat du jeu
+; seulement (monde.py, instruments.F_24bba_logique) : cible, pannes, points de navigation, et en vue
+; du cockpit : alarme, distance du radar (0x230d2), suivi du point choisi (ecran de droite deja en
+; mode 5), voyant AUTO, communications ; fin de mission.
+aff_24bba_logique:
+	bsr	cible_240b1
+	move.w	si_6e29,d0
+	bsr	pannes_2deda
+	move.b	NAV_N(a5),d1
+	ext.w	d1
+	beq.s	.n0
+	move.w	$C0B8(a5),d0
+	ext.l	d0
+	divs	d1,d0
+	swap	d0
+	bsr	nav_22d87
+.n0:	tst.w	$6624(a5)
+	bne.s	.a
+	bsr	alarme
+	moveq	#1,d0
+	bsr	F_22029
+	cmp.w	#5,d0
+	bne.s	.b
+	moveq	#1,d0
+	bsr	F_230d2
+	cmp.w	#5,$CA48(a5)
+	bne.s	.b
+	move.b	$660D(a5),d0
+	ext.w	d0
+	bsr	nav_22e38
+	tst.w	d0
+	bne.s	.nm
+	move.b	$660D(a5),d0
+	ext.w	d0
+	bsr	nav_22d87
+.b:	move.w	$C752(a5),d0
+	ext.l	d0
+	divs	#4,d0
+	swap	d0
+	tst.w	d0
+	bne.s	.c
+	bsr	auto_21c4e
+	move.b	d0,$8D92(a5)
+.c:	tst.w	$AC(a5)
+	bne.s	.a
+	tst.w	$3077(a5)
+	bne.s	.a
+	bsr	com_2449b
+.a:	bra	fin_249ea
+.nm:	NONMOD	98			; (point de navigation perdu 0x22a5f)
+
+; --- points de navigation (0x22d87 : un par tour) -----------------------------------------------
+; d0.w = n : position (0x22b25), vu a moins de 16 000 si son vaisseau est a l'ecran (0x22d18 : bit
+; 4 de D25E), arrivee (0x22d4f : 6 000 pour un vaisseau de type 3 ou 4, sinon 1 500 ; non modelisee)
+nav_22d87:
+	ENTREE_L 12
+	move.w	d0,d4			; n
+	bsr	F_22b25
+	move.w	d0,d5			; j (1, 0 ou -1 : rendu de 0x460dc, pris pour un objet)
+	move.w	d4,d6
+	mulu	#$19,d6
+	move.b	$D25E(a5,d6.l),d0
+	and.b	#5,d0
+	cmp.b	#5,d0
+	bne.s	.a
+	move.b	$660D(a5),d0
+	ext.w	d0
+	cmp.w	d4,d0
+	bne	.f
+.a:	lea	$D263(a5,d6.l),a0
+	lea	O_POS(a5),a1
+	lea	-12(a6),a2
+	moveq	#3-1,d1
+.v:	move.l	(a0)+,d0
+	sub.l	(a1)+,d0
+	move.l	d0,(a2)+
+	dbra	d1,.v
+	lea	-12(a6),a0
+	bsr	m_long
+	bsr	en_mot
+	move.w	d0,d7			; d
+	btst	#2,$D25E(a5,d6.l)
+	bne.s	.b
+	cmp.w	#$3E80,d7
+	bge.s	.b
+	cmp.w	#-1,d5
+	beq.s	.vu
+	move.w	d5,d0
+	add.w	d0,d0
+	cmp.w	#SANS_ECRAN,O_ECRAN_X(a5,d0.w)
+	beq.s	.b
+.vu:	or.b	#4,$D25E(a5,d6.l)
+.b:	move.w	$D25B(a5,d6.l),d0	; vaisseau (types 1 a 4 : 0x22fc2) ?
+	beq.s	.w
+	cmp.w	#4,d0
+	bhi.s	.w
+	cmp.w	#-1,d5
+	beq.s	.f
+	bra.s	.arr
+.w:	move.b	$D25D(a5,d6.l),d0
+	ext.w	d0
+	muls	#$4D,d0
+	cmp.b	#1,$689A(a5,d0.l)
+	blt.s	.f
+.arr:	move.w	#$5DC,d0
+	move.w	$D25B(a5,d6.l),d1
+	cmp.w	#3,d1
+	beq.s	.g
+	cmp.w	#4,d1
+	bne.s	.h
+.g:	move.w	#$1770,d0
+.h:	cmp.w	d7,d0
+	bgt.s	.nm
+.f:	SORTIE_L
+.nm:	NONMOD	97			; (arrivee a un point de navigation 0x22bb7)
+
+; --- ecran de navigation (mode 5 de l'ecran de droite) -----------------------------------------
+; d0.w = n -> d0.w : nom du point (NONE au-dela de la table, UNKNOWN : texte en '?' pas encore vu)
+nav_22848:
+	move.b	NAV_N(a5),d1
+	ext.w	d1
+	cmp.w	d0,d1
+	bgt.s	.a
+	move.w	#$87D,d0
+	rts
+.a:	move.w	d0,d1
+	mulu	#$19,d1
+	moveq	#0,d2
+	move.w	$D261(a5,d1.l),d2
+	cmp.b	#$3F,(a5,d2.l)
+	bne.s	.n
+	btst	#2,$D25E(a5,d1.l)
+	bne.s	.n
+	move.w	#$882,d0
+	rts
+.n:	move.w	$D25F(a5,d1.l),d0
+	rts
+
+; 0x227e5 : distance au point (champ 0) : "n km" (C686 > 0) ou CALCULATING ; 775 = C686
+nav_227e5:
+	move.l	$C686(a5),d0
+	ble.s	.c
+	bsr	aff_ld			; (a0 = chaine)
+	lea	I_TAMPON(a5),a1
+.cp:	move.b	(a0)+,(a1)+
+	bne.s	.cp
+	subq.l	#1,a1
+	move.b	#' ',(a1)+
+	move.b	#'k',(a1)+
+	move.b	#'m',(a1)+
+	clr.b	(a1)
+	moveq	#0,d0
+	move.w	#I_TAMPON,d1
+	bsr	champ
+	bra.s	.s
+.c:	moveq	#0,d0
+	move.w	#$86D,d1
+	bsr	champ
+.s:	move.l	$C686(a5),$775(a5)
+	rts
+
+; 0x2288d : ecran de droite, mode 5 : COMP NAVIGATION, destination, distance (champ 0), (N)ew
+; Objective
+nav_2288d:
+	ENTREE
+	move.w	#$88A,d0
+	move.w	#$9F24,d1
+	move.w	$9F4E(a5),d2
+	move.w	$9F50(a5),d3
+	moveq	#2,d4
+	bsr	txt_7597
+	move.b	$660D(a5),d0
+	ext.w	d0
+	bsr	nav_22848
+	and.l	#$ffff,d0
+	move.l	d0,txt_args
+	move.w	#$89A,d0
+	bsr	ch_ds
+	bsr	txt_printf
+	move.w	#$8AD,d0
+	bsr	ch_ds
+	bsr	txt_printf
+	moveq	#0,d0
+	move.w	#$9F24,d1
+	bsr	champ_21838
+	move.w	#$8B8,d0
+	bsr	ch_ds
+	bsr	txt_printf
+	bsr	nav_227e5
+	SORTIE
+
+; d0.w = n -> d0 = 1 si le point n est un vaisseau perdu (types 2, 3 : fiche +0x26 non nulle ; 4 :
+; +0x26 = 3) (0x22e38)
+nav_22e38:
+	mulu	#$19,d0
+	move.b	$D25D(a5,d0.l),d1
+	ext.w	d1
+	muls	#$2A,d1
+	move.b	$6EA6(a5,d1.l),d1
+	move.w	$D25B(a5,d0.l),d2
+	cmp.w	#2,d2
+	beq.s	.v
+	cmp.w	#3,d2
+	beq.s	.v
+	cmp.w	#4,d2
+	bne.s	.non
+	cmp.b	#3,d1
+	bne.s	.non
+	bra.s	.oui
+.v:	tst.b	d1
+	beq.s	.non
+.oui:	moveq	#1,d0
+	rts
+.non:	moveq	#0,d0
+	rts
+
+; 0x22e95 : mise a jour de l'ecran de navigation : point choisi suivi (0x22d87), distance
+; redessinee quand elle change
+nav_22e95:
+	move.b	$660D(a5),d0
+	ext.w	d0
+	bsr	nav_22e38
+	tst.w	d0
+	bne.s	.nm
+	move.b	$660D(a5),d0
+	ext.w	d0
+	bsr	nav_22d87
+	move.l	$775(a5),d0
+	cmp.l	$C686(a5),d0
+	beq.s	.f
+	bsr	nav_227e5
+.f:	rts
+.nm:	NONMOD	98			; (point de navigation perdu 0x22a5f)
+
+; --- communications, fin de mission (campagne) -------------------------------------------------
+; 0x2449b : messages radio en attente (D236 + k) dits ; rarement (1 sur 5 000), un ennemi au combat
+; (modes 4, 6 ; pilote nomme, ou 1 fois sur 5) en prepare un (2, 3)
+com_2449b:
+	move.l	d4,-(sp)
+	moveq	#1,d4
+.l:	tst.w	$8D96(a5)
+	bgt.s	.ins
+	cmp.w	#9,d4
+	bgt.s	.ins
+	move.w	d4,d0
+	add.w	d0,d0
+	cmp.w	#$C,I_TYPE(a5,d0.w)
+	blt.s	.n
+	cmp.b	#-1,$D236(a5,d4.w)
+	beq.s	.n
+	bsr	com_2498d
+	st	$D236(a5,d4.w)
+.n:	addq.w	#1,d4
+	bra.s	.l
+.ins:	move.w	#$1388,d0
+	bsr	m_hasard
+	cmp.w	#$1386,d0
+	ble.s	.f
+	moveq	#1,d4
+.i:	cmp.w	#-1,$B04(a5)
+	bne.s	.f
+	cmp.w	#9,d4
+	bgt.s	.f
+	move.w	d4,d0
+	add.w	d0,d0
+	cmp.w	#$C,I_TYPE(a5,d0.w)
+	blt.s	.in
+	cmp.w	#1,C_EQUIPE(a5,d0.w)
+	bne.s	.in
+	move.w	O_MODE(a5,d0.w),d1
+	cmp.w	#6,d1
+	beq.s	.m
+	cmp.w	#4,d1
+	bne.s	.in
+.m:	cmp.b	#-1,$D1A2(a5,d4.w)
+	bne.s	.d
+	moveq	#100,d0
+	bsr	m_hasard
+	cmp.w	#$14,d0
+	bge.s	.in
+.d:	moveq	#2,d0
+	bsr	m_hasard
+	addq.w	#2,d0
+	move.b	d0,$D236(a5,d4.w)
+	bra.s	.f
+.in:	addq.w	#1,d4
+	bra.s	.i
+.f:	move.l	(sp)+,d4
+	rts
+
+; 0x2498d : message radio du vaisseau d4 montre (0x26230 : non modelise) si l'ecran de droite
+; n'est pas en mode 4, hors TrainSim et lancement, vue du cockpit, pas de message en cours
+com_2498d:
+	moveq	#1,d0
+	bsr	F_22029
+	cmp.w	#4,d0
+	beq.s	.f
+	tst.w	$3077(a5)
+	bne.s	.f
+	tst.w	$AC(a5)
+	bne.s	.f
+	tst.w	$6624(a5)
+	bne.s	.f
+	tst.w	$8D96(a5)
+	bgt.s	.f
+	NONMOD	99			; (message radio a l'ecran 0x26230)
+.f:	rts
+
+; 0x249ea : campagne : le vaisseau de la fiche 8CF4 (porte-avions) perdu et plus d'ennemi a moins
+; de 30 000 du joueur : fin du vol (AE = 3)
+fin_249ea:
+	tst.w	$3077(a5)
+	bne.s	.f
+	move.w	$8CF4(a5),d0
+	muls	#$2A,d0
+	cmp.b	#3,$6EA6(a5,d0.l)
+	bne.s	.f
+	moveq	#0,d0
+	move.w	#$7530,d1
+	bsr	F_45afa
+	tst.w	d0
+	bne.s	.f
+	move.w	#3,$AE(a5)
+.f:	rts
 
 	section	bss
 jg_cases:	ds.b	JG_N*JG_T	; (jg_image)

@@ -739,12 +739,10 @@ F_229d5:
 	rts
 
 ; d0.w = f : distance au point de navigation choisi (660D) : C686 = longueur du vecteur du joueur
-; vers le point, dans son repere, >> 8 (0x230d2 ; f : 0x22ed7, non modelise).
+; vers le point, dans son repere, >> 8 ; rend d0 = longueur, d1 = azimut, d2 = elevation (0x230d2 ;
+; f : point du radar 0x22ed7, fait par l'appelant : instruments.i).
 F_230d2:
-	tst.w	d0
-	beq	.a
-	NONMOD	134			; 0x230d2 avec 0x22ed7
-.a:	ENTREE_L 24
+	ENTREE_L 24
 	move.b	$660d(a5),d4
 	ext.w	d4
 	move.w	d4,d0
@@ -765,8 +763,9 @@ F_230d2:
 	bsr	v_repere
 	lea	-12(a6),a0
 	bsr	p_spherique
-	asr.l	#8,d0
-	move.l	d0,$c686(a5)
+	move.l	d0,d3
+	asr.l	#8,d3
+	move.l	d3,$c686(a5)
 	SORTIE_L
 
 ; Vaisseaux de la mission (0x30627) : le joueur (fiche 9560), les fiches 9562.. disponibles et
@@ -1213,7 +1212,7 @@ F_debut_boucle:
 ; lancement (une touche l'arrete : non modelise).
 LANCEMENT_C	equ	$19
 F_3c0bb:
-	move.l	d4,-(sp)
+	movem.l	d4/a2,-(sp)
 	move.l	#$7eeb,d0
 	bsr	appel_affichage
 	poignee	#1,#7,d0
@@ -1230,28 +1229,42 @@ F_3c0bb:
 	moveq	#$40,d3
 	bsr	appel_son
 .s:	move.w	#1,$b0(a5)
-	moveq	#LANCEMENT_C-1,d4
+	move.l	$25ba(a5),tube_v	; (copie locale des 4 mots de 25BA ; pas qui croit)
+	move.l	$25be(a5),tube_v+4
+	move.w	#1,tube_pas
+	moveq	#0,d4
 .l:	bsr	F_6d7d
 	tst.w	d0
 	beq	.n
+	lea	tube_v,a2
+	moveq	#4-1,d0
+.t:	move.w	d0,-(sp)
+	move.w	(a2),tube_n		; (tube a la distance tube_n : aff_3c000, cockpit.i)
 	move.l	#$3c000,d0
 	bsr	appel_affichage
-	move.l	#$3c000,d0
-	bsr	appel_affichage
-	move.l	#$3c000,d0
-	bsr	appel_affichage
-	move.l	#$3c000,d0
-	bsr	appel_affichage
+	move.w	tube_pas,d0
+	sub.w	d0,(a2)+
+	move.w	(sp)+,d0
+	dbra	d0,.t
 	move.l	#$53bb,d0
 	bsr	appel_affichage
 	move.l	#$24bba,d0
 	bsr	appel_affichage
-.n:	dbra	d4,.l
+.n:	move.w	d4,d0
+	ext.l	d0
+	divs	#5,d0
+	swap	d0
+	tst.w	d0
+	bne.s	.p
+	addq.w	#1,tube_pas
+.p:	addq.w	#1,d4
+	cmp.w	#LANCEMENT_C,d4
+	blt	.l
 	move.l	#$5415,d0
 	bsr	appel_affichage
 	clr.w	$ac(a5)
 	move.l	#$83f6,d0
-	move.l	(sp)+,d4
+	movem.l	(sp)+,d4/a2
 	bra	appel_affichage
 
 ; d0.w = a, d1.w = b : mission b de la serie a de la campagne (0x40514 : a = C256, b = C255) :
@@ -1293,4 +1306,7 @@ F_etape_fin:
 
 	section	bss
 lancement_taille: ds.w	1		; taille du nom de la mission (400 a 100)
+tube_v:		ds.w	4		; lancement de la campagne : distances du tube (0x3c0bb)
+tube_pas:	ds.w	1
+tube_n:		ds.w	1		; (distance passee a l'affichage du tube : aff_3c000)
 	section	text

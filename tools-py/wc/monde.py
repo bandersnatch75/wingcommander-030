@@ -10,7 +10,8 @@
 # - tas : allocations fixes (table des vues du cockpit, tampons de sauvegarde) ;
 # - sons, musique, textes des communications : sans effet.
 # Reference du port 68030 (meme etat, memes entrees -> meme DGROUP, meme ecran en index).
-# Usage : monde.py [ADVERSAIRE] [TOURS] [-i DOSSIER] : images PNG de l'ecran.
+# Usage : monde.py [ADVERSAIRE] [TOURS] [-i DOSSIER] : images PNG de l'ecran (ADVERSAIRE : 0 a 3,
+# ou c : premiere mission de la campagne).
 import struct
 import sys
 from pathlib import Path
@@ -34,7 +35,8 @@ RACINE = Path(__file__).resolve().parents[2]
 DS = 0x1231                  # segment du DGROUP : celui de WC.EXE sans relogement (pointeurs lointains du DGROUP)
 VUE_SEG = 0x9000             # tampon de la vue (232 x 81, lignes de PAS_VUE octets)
 PAS_VUE = 320                # (comme l'ecran : memes pilotes 68030 pour les deux tampons)
-TABLE_VUE = 0xF100           # table des lignes de la vue (DGROUP, hors du tas proche)
+TABLE_VUE = 0xFF00           # table des lignes de la vue (DGROUP, hors du tas proche : la table
+                             # des vues du Hornet occupe E464-F2DC ; jusqu'a 105 lignes)
 TM_SEG = 0x3DD4              # pilote TM.DRV (table de recoloriage des caracteres)
 TABLE_VGA = 0x830C           # table des lignes de l'ecran (DGROUP, 200 mots)
 TAS_PROCHE = 0xE464          # allocations dans le DGROUP (table des vues, sauvegardes)
@@ -131,7 +133,7 @@ class Monde(frontieres.Falcon, pc.MemPC):
         if d is not None:
             self.d[a:a + len(d)] = d
         self.proche = (a + n + 3) & ~1
-        assert self.proche < 0xF000, "tas proche plein"
+        assert self.proche < TABLE_VUE, "tas proche plein"
         return a
 
     def son(self):
@@ -153,9 +155,8 @@ class Monde(frontieres.Falcon, pc.MemPC):
 
     def affichage(self, off, *args):
         if getattr(self, "sauter", False):        # tour sans image (VOL.PRG : rattrapage)
-            if off == 0x24BBA:                   # instruments : cible et pannes seulement
-                instruments.F_240b1(self)
-                instruments.F_2deda(self, self.si_6e29)
+            if off == 0x24BBA:                   # instruments : ce qui change l'etat du jeu
+                instruments.F_24bba_logique(self, self.si_6e29)
                 return 0
             if off == 0x23C9E:                   # verrouillage (minuterie 6638) seulement
                 cockpit.F_234a7(self, self.b(0xC284) & 0xFF)
@@ -249,6 +250,9 @@ AFFICHAGES = {
     0x2F8EA: lambda m: 0,                     # flammes des reacteurs : R4
     0x2FAB7: lambda m: 0,
     0x221A9: lambda m, *a: (m.sw(0xCA46, 0), m.sw(0xCA48, 0)),   # (0x221a9 (0) puis (1))
+    0x3C000: lambda m, n: cockpit.F_3c000(m, n),                 # (campagne : tube de lancement)
+    0x5363: lambda m: m.frontiere(0xE101, 0xA812),               # (tampon de la vue rendu)
+    0x5386: lambda m: instruments.F_5386(m),
 }
 
 
@@ -260,6 +264,22 @@ def ecran(m):
     return im
 
 
+CAMPAGNE = (1, 0)                        # mission de la campagne jouee (serie, numero : Enyo 1)
+
+
+def adversaire(x):
+    """Argument : 0 a 3 (adversaire du TrainSim), ou c (mission de la campagne) -> None."""
+    return None if x in ("c", "campagne") else int(x)
+
+
+def depart(m, adv):
+    """Etape du TrainSim (adversaire 0 a 3) ou mission de la campagne (None), jusqu'au premier tour."""
+    if adv is None:
+        mission.F_mission(m, *CAMPAGNE)
+    else:
+        mission.F_etape_trainsim(m)
+
+
 def main():
     a = sys.argv[1:]
     dossier = None
@@ -268,13 +288,13 @@ def main():
         dossier = Path(a[k + 1])
         dossier.mkdir(parents=True, exist_ok=True)
         del a[k:k + 2]
-    adv = int(a[0]) if a else 0
+    adv = adversaire(a[0]) if a else 0
     tours = int(a[1]) if len(a) > 1 else 100
     exe = (RACINE / "orig/gog/WC.EXE").read_bytes()
     m = Monde(etat_depart.etat_falcon(exe, adv), vol.Tables.depuis_exe(exe))
     init_ecran(m)
     m.si_6e29 = m.w(0x8501) & 0xFFFF
-    mission.F_etape_trainsim(m)
+    depart(m, adv)
     import random
     import test_ia68
     script = test_ia68.script_entrees(random.Random(1), tours)

@@ -503,6 +503,59 @@ aff_83f6:
 	clr.l	$8D98(a5)
 	rts
 
+; --- lancement d'une mission de la campagne : tube (0x3c000) -----------------------------------------
+; tube a la distance tube_n (plus de 10 : mission.i) : trois morceaux de l'image [9D58] (gauche,
+; centre, droite) dans la vue, a l'echelle 0x1a00 / n, autour du centre de la vue
+aff_3c000:
+	ENTREE
+	move.w	tube_n,d7
+	cmp.w	#$A,d7
+	ble	.f
+	move.l	#$1A00,d6
+	divs	d7,d6			; echelle
+	move.w	$3BE0(a5),d4
+	asr.w	#1,d4			; x
+	move.w	$3BE2(a5),d5
+	asr.w	#1,d5			; y
+	move.w	d4,d0
+	moveq	#1,d1
+	bsr	.p
+	bsr	su_boite
+	tst.w	d0
+	beq.s	.nm
+	move.w	ech_brute,d2		; x0
+	move.w	ech_brute+4,d3		; x1
+	move.w	d3,-(sp)
+	move.w	d2,d0
+	subq.w	#1,d0
+	moveq	#0,d1
+	bsr	.p
+	bsr	su_dessiner
+	move.w	d4,d0
+	moveq	#1,d1
+	bsr	.p
+	bsr	su_dessiner
+	move.w	(sp)+,d0
+	moveq	#2,d1
+	bsr	.p
+	bsr	su_dessiner
+.f:	SORTIE
+.p:	move.w	#C_VUE,p_desc		; d0 = x, d1 = morceau
+	clr.w	p_dclip
+	move.w	d0,p_x
+	move.w	d5,p_y
+	move.l	$9D58(a5),p_img
+	move.w	d1,p_idx
+	clr.w	p_angle
+	move.w	d6,p_ech
+	clr.w	p_drap
+	rts
+.nm:	NONMOD	135			; (tube hors de la vue)
+
+aff_5363:				; 0x5363 : tampon de la vue rendu (0xe101)
+	clr.w	C_VUE(a5)
+	rts
+
 ; --- "Get Ready" (0x3e516) -------------------------------------------------------------------------
 ; boite de la lettre d0.w a l'echelle d1.w (en (0, 0) dans la vue) -> d0.w = x1
 lettre_x1:
@@ -1210,7 +1263,8 @@ aff_crochet:
 	rts
 
 ; tour sans image (aff_sauter, voljeu.s : rattrapage) : les affichages qui ne font que dessiner
-; sont sautes ; les instruments sont reduits au choix de la cible (0x240b1) et aux pannes (0x2deda),
+; sont sautes ; les instruments sont reduits a ce qui change l'etat du jeu (aff_24bba_logique :
+; cible, pannes ; campagne : navigation, alarme, AUTO, communications, fin de mission),
 ; 0x23c9e au verrouillage (0x234a7, minuterie 6638) : ce qu'ils changent de l'etat du jeu (monde.py,
 ; 1 000 tours, 4 adversaires, une image sur 2, 3 ou 4 : logique identique). Le reste passe.
 .saut:	cmp.l	#$24BBA,d0
@@ -1225,9 +1279,7 @@ aff_crochet:
 	moveq	#0,d0
 	rts
 .si:	movem.l	d4-d7/a2-a4,-(sp)
-	bsr	cible_240b1
-	move.w	si_6e29,d0
-	bsr	pannes_2deda
+	bsr	aff_24bba_logique
 	movem.l	(sp)+,d4-d7/a2-a4
 	moveq	#0,d0
 	rts
@@ -1327,6 +1379,9 @@ aff_table:
 	dc.l	$3E516,aff_get_ready
 	dc.l	$83F6,aff_83f6
 	dc.l	$221A9,aff_221a9
+	dc.l	$3C000,aff_3c000
+	dc.l	$5363,aff_5363
+	dc.l	$5386,vue_5386
 	dc.l	0
 
 	section	bss

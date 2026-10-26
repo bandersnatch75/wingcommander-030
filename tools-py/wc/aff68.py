@@ -4,7 +4,8 @@
 # Unicorn et compare au monde du Falcon en Python (monde.py) : meme etat de depart (WC.EXE du
 # joueur), memes entrees ; apres l'etape du TrainSim puis apres chaque tour : DGROUP (ordre 68000,
 # etat68.convertir), ecran et tampon de la vue (index), tas lointain, DAC.
-#   aff68.py [ADVERSAIRE [TOURS [GRAINE]]] [-i FICHIER.png] (ecran du 68030 a la fin) ; SAUT=n : une
+#   aff68.py [ADVERSAIRE [TOURS [GRAINE]]] [-i FICHIER.png] (ecran du 68030 a la fin ; ADVERSAIRE :
+#   0 a 3, ou c : mission de la campagne, monde.CAMPAGNE) ; SAUT=n : une
 #   image sur n tours (tours sans image : m.sauter / aff_sauter des deux cotes)
 # Binaire brut (une seule section, a $1000) dans build/u68/ ; images.bin : make_images.py.
 import random
@@ -35,13 +36,14 @@ SYMS = ["aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac",
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0x500000)
 PILE, RETOUR = 0xFFFF0, 0xF00
-OPS = {"init": 0, "etape": 1, "tour": 2}
+OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3}
 
 ENTREE = """
 	org	$1000
 	bra.w	aff_entree
 	dc.l	{syms}
-; d0 = operation : 0 init (init_affichage, init_ecran), 1 etape du TrainSim, 2 tour de boucle
+; d0 = operation : 0 init (init_affichage, init_ecran), 1 etape du TrainSim, 2 tour de boucle,
+; 3 mission de la campagne (monde.CAMPAGNE)
 aff_entree:
 	move.l	sp,nm_sp
 	move.l	#.r,nm_retour
@@ -57,7 +59,12 @@ aff_entree:
 	bsr	init_ecran
 	move.w	$8501(a5),si_6e29
 	rts
-.e:	cmp.w	#1,d0
+.e:	cmp.w	#3,d0
+	bne.s	.e1
+	moveq	#{serie},d0
+	moveq	#{numero},d1
+	bra	F_mission
+.e1:	cmp.w	#1,d0
 	bne.s	.t
 	bra	F_etape_trainsim
 .t:	bra	tour_de_boucle
@@ -110,9 +117,10 @@ def assembler():
     corps = []
     for m in MODULES:
         corps += sans_sections(RACINE / "src" / m, bss)
-    defs = "".join(f"{d}\tequ\t1\n" for d in __import__("os").environ.get("DEFS", "").split(",") if d)
+    defs = "".join(f"{d.split('=')[0]}\tequ\t{d.split('=')[1] if '=' in d else 1}\n"
+                   for d in __import__("os").environ.get("DEFS", "").split(",") if d)   # (NOM ou NOM=valeur)
     src = (defs + "AFFICHAGE\tequ\t1\nECH_BPP\tequ\t1\nECH_LIGNE\tequ\t320\n"
-           + ENTREE.format(syms=",".join(SYMS)) + "\n".join(corps)
+           + ENTREE.format(syms=",".join(SYMS), serie=monde.CAMPAGNE[0], numero=monde.CAMPAGNE[1]) + "\n".join(corps)
            + "\n\tdata\ndonnees_mission:\n\tincbin\t\"mission.bin\"\n\teven\n" + "\n".join(bss) + "\n\teven\nfin_binaire:\n")
     (DOSSIER / "aff_u.s").write_text(src.replace("\tdata\n", "\teven\n"))
     r = subprocess.run([str(RACINE / "tools/bin/vasmm68k_mot"), "-m68030", "-Fbin", "-quiet",
@@ -300,13 +308,21 @@ def comparer(m, u, quand):
     ecarts("DGROUP", obtenu, attendu, s)
     ecarts("ecran", u.lire(ECRAN, 64000), bytes(m.ram[0xA0000:0xA0000 + 64000]), s, pas=320)
     v = monde.VUE_SEG * 16
-    ecarts("vue", u.lire(VUE, 320 * 81), bytes(m.ram[v:v + 320 * 81]), s, pas=320)
+    ecarts("vue", u.lire(VUE, 320 * 105), bytes(m.ram[v:v + 320 * 105]), s, pas=320)
     t = monde.TAS_LOIN * 16
     ecarts("tas lointain", u.lire(TAS, 0x10000), bytes(m.ram[t:t + 0x10000]), s, base=t)
     ecarts("DAC", u.lire(u.adr["aff_dac"], 768), bytes(m.dac), s)
     if s:
         print(f"{quand} :")
         print("\n".join(s))
+        d = __import__("os").environ.get("ECARTS")     # (ECARTS=dossier : les deux ecrans en PNG)
+        if d:
+            from PIL import Image
+            pal = bytes(min(255, x * 4 + x // 16) for x in m.dac)
+            for nom, im in (("68030", u.lire(ECRAN, 64000)), ("python", bytes(m.ram[0xA0000:0xA0000 + 64000]))):
+                i = Image.frombytes("P", (320, 200), im)
+                i.putpalette(pal)
+                i.save(Path(d) / f"{quand}_{nom}.png")
     return not s
 
 
@@ -317,7 +333,7 @@ def main():
         k = a.index("-i")
         image = a[k + 1]
         del a[k:k + 2]
-    adv = int(a[0]) if a else 0
+    adv = monde.adversaire(a[0]) if a else 0
     tours = int(a[1]) if len(a) > 1 else 20
     graine = int(a[2]) if len(a) > 2 else 1
     exe = (RACINE / "orig/gog/WC.EXE").read_bytes()
@@ -330,8 +346,8 @@ def main():
         print("init : branche non modelisee", nm) if nm else None
         return 1
     print("init : 0 ecart")
-    mission.F_etape_trainsim(m)
-    nm = u.appel("etape")
+    monde.depart(m, adv)
+    nm = u.appel("etape" if adv is not None else "mission")
     if nm or not comparer(m, u, "etape"):
         print("etape : branche non modelisee", nm) if nm else None
         return 1

@@ -87,6 +87,7 @@ GLOBALES = (
     (0xC686, 1, 4), (0x9D58, 1, 4),                # distance au point de navigation ; tube (0x3c0bb)
     (0xC0, 1, 2), (0x7680, 1, 2),                  # vague de la campagne (0x30627) ; memoire paginee
     (0x6645, 1, 2),                                # l'ailier a rompu la formation (0x42250)
+    (0x775, 1, 4), (0x25BA, 4, 2),                 # distance affichee ; tube du lancement
 ) + tuple((0xD94 + 0x94 * k, 0x25, 4) for k in (1, 2, 3)     # cache des images des classes
 ) + (
     (0x8D2B, 2, 2), (0x8D3A, 2, 2), (0x9D94, 1, 2), (0x9E16, 1, 2), (0x9E12, 1, 2), (0x9E42, 1, 2),
@@ -106,7 +107,7 @@ GLOBALES = (
     (0x6482, 0x26, 2),                             # points d'accroche des armes (suite de 6302)
     (0x6634, 4, 2), (0x663F, 1, 2), (0x7A4C, 1, 2),
     (0x80CC, 1, 2), (0x80DE, 1, 2), (0x80E2, 7, 2), (0x80F3, 2, 2),   # textes, paragraphe
-    (0x830C, 200, 2), (0xF100, 81, 2),             # tables des lignes : ecran, vue
+    (0x830C, 200, 2), (0xFF00, 105, 2),            # tables des lignes : ecran, vue
     (0x84F7, 1, 4), (0x84FD, 1, 4),                # curseur : image, tampon
     (0x8CB2, 4, 2), (0x8CBA, 2, 2), (0x8CBE, 1, 4), (0x8CC8, 22, 2), (0x8D78, 10, 2),   # radar
     (0x8D3E, 2, 2), (0x8D48, 32, 2), (0x8D96, 1, 2), (0x8D9C, 1, 2),  # curseur, champs de texte

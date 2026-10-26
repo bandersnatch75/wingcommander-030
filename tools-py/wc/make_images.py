@@ -11,7 +11,7 @@
 #        bloc 1 = palette de depart (GAME.PAL, 768 octets de 6 bits), bloc 2 = carte de l'etat 68000
 #        (etat68.carte : adresse, nombre, taille en mots ; fin 0), bloc 3 = |cos| puis |sin| de
 #        SUPERTM.DRV (2 x 360 octets, 255 = 1).
-# Blocs : ceux dont l'affichage du TrainSim se sert (releves sur le monde du Falcon, monde.py) ;
+# Blocs : ceux dont l'affichage du TrainSim et de la mission 1 de la campagne se sert (releves sur le monde du Falcon, monde.py) ;
 # une poignee absente est une branche non modelisee pour le 68030.
 # Usage : make_images.py [SORTIE]
 import struct
@@ -38,6 +38,11 @@ BLOCS = {
     21: None,            # PCSHIP.V04 : cockpit du TrainSim
     31: [0, 1, 2], 32: [0, 1, 2], 33: [0, 1, 2], 34: [0, 1, 2],   # SHIPTYPE.V09 a V12
     51: None,            # SHIPTYPE.V29
+    # campagne (mission 1 : releves sur le monde du Falcon, monde.py c)
+    1: [7],              # SCRAMBLE.VGA : tube de lancement
+    17: None,            # PCSHIP.V00 : cockpit du Hornet
+    22: [0, 1, 2], 23: [0, 1, 2], 24: [0, 1, 2], 25: [0, 1, 2],   # SHIPTYPE.V00 a V03
+    30: None,            # SHIP.V08 : Tiger's Claw
 }
 
 
