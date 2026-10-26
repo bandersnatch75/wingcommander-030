@@ -6,8 +6,10 @@
 # du modele (pc.MemPC) et le modele du site l'execute ; a la sortie, la memoire de l'original doit
 # etre la meme : le DGROUP (hors pile et hors etat du pilote du son, change par les interruptions),
 # l'ecran VGA, et tout octet que le modele a ecrit. Etat de la rotation de SUPERTM : cs:[0x4aa].
-# Usage : verif_pc.py [-p] [-t] [-w] [-s SCRIPT] [-i DOSSIER] [ADVERSAIRE] [PAS [GRAINE]] [SITE...]
-# (-s tools-py/wc/scripts/campagne.txt : premiere mission de la campagne)
+# Usage : verif_pc.py [-p] [-t] [-w] [-n] [-r] [-s SCRIPT] [-i DOSSIER] [ADVERSAIRE] [PAS [GRAINE]] [SITE...]
+# (-s tools-py/wc/scripts/campagne.txt : premiere mission de la campagne ; -n : tous les 100 pas,
+# joueur place pres du point de navigation choisi (660D) : arrivee 0x22bb7 ; -r : tous les 60 pas,
+# message radio en attente (D236 + k, 0 a 10) pour un vaisseau k au hasard : 0x26230)
 import random
 import struct
 import sys
@@ -26,16 +28,17 @@ import verif_ia  # noqa: E402
 ENNEMIS = {"salthi": (72, 45), "dralthi": (72, 150), "krant": (250, 45), "gratha": (250, 150)}
 VGA = (0xA0000, 0xA0000 + 64000)
 # octets du DGROUP changes par les interruptions (horloge, musique, souris) pendant un site
-BRUIT = set(range(0x7700, 0x7A00)) | set(range(0x84B0, 0x84BC)) | set(range(0xD400, 0xD580))   # (D500..D57F :
-# musique, interpretee par l'interruption de l'horloge : 0xc04f)
+BRUIT = set(range(0x7700, 0x7A39)) | set(range(0x84B0, 0x84BC)) | set(range(0xD400, 0xD580))   # (D500..D57F :
+# musique, interpretee par l'interruption de l'horloge : 0xc04f ; 79B9..7A38 : touches enfoncees, par code
+# de touche, ecrites par l'interruption du clavier)
 
 
 def main():
     a = sys.argv[1:]
     dossier = None
-    tir = prep = pause = False
+    tir = prep = pause = nav = radio = False
     fichier = None
-    while a[:1] in (["-t"], ["-p"], ["-w"], ["-s"]):
+    while a[:1] in (["-t"], ["-p"], ["-w"], ["-s"], ["-n"], ["-r"]):
         if a[0] == "-s":                 # autre parcours (scripts/campagne.txt : vol de la campagne)
             fichier = a[1]
             a = a[2:]
@@ -43,6 +46,8 @@ def main():
         tir = tir or a[0] == "-t"        # la souris vise l'objet 1 et tire
         prep = prep or a[0] == "-p"      # depuis la preparation de la mission
         pause = pause or a[0] == "-w"    # pause entre les vagues forcee (C4 = 40) tous les 150 pas
+        nav = nav or a[0] == "-n"
+        radio = radio or a[0] == "-r"
         a = a[1:]
     if a[:1] == ["-i"]:
         dossier = Path(a[1])
@@ -113,7 +118,20 @@ def main():
         comparer(nom, ram0, args, sp, ss, n0, regs, f0, dac0)
 
     def comparer(nom, ram0, args, sp, ss, n0, regs, f0, dac0):
+        """Le site rejoue par le modele ; l'horloge 84B4 (ticks de 60 Hz, interruption) qui a change
+        pendant le site : rejoue avec chacune de ses valeurs (le modele la lit a un moment de son
+        choix), le premier sans ecart retenu."""
         ram1 = bytes(mu.mem_read(0, 0x100000))
+        h0 = struct.unpack_from("<I", ram0, ds * 16 + 0x84B4)[0]
+        h1 = struct.unpack_from("<I", ram1, ds * 16 + 0x84B4)[0]
+        hs = range(h0, h1 + 1) if 0 < h1 - h0 < 8 else [h0]
+        for k, h in enumerate(hs):
+            r0 = bytearray(ram0)
+            struct.pack_into("<I", r0, ds * 16 + 0x84B4, h)
+            if comparer1(nom, r0, ram1, args, sp, ss, n0, regs, f0, dac0, k == len(hs) - 1):
+                return
+
+    def comparer1(nom, ram0, ram1, args, sp, ss, n0, regs, f0, dac0, dernier):
         m = pc.MemPC(bytearray(ram0), ds)
         m.etat_rot = struct.unpack_from("<H", ram0, etat_adr(ram0))[0]
         m.sons = iter(sons[n0:])
@@ -122,21 +140,29 @@ def main():
         m.dac = list(dac0)
         m.t = verif_ia.test_vol.TABLES
         st = stats[nom]
-        st[0] += 1
         try:
             cockpit.SITES[nom][2](m, *args)
         except ia.NonModelise as e:
+            st[0] += 1
             st[2] += 1
             st[3] = st[3] or str(e)
             if "frontiere" in str(e):
                 print(f"  {nom} : frontieres relevees {[(hex(f[0]), len(f[1]), hex(f[2])) for f in fronts[f0:]]}"
                       f" A812 {struct.unpack_from('<6H', ram0, ds * 16 + 0xA812)} -> "
                       f"{struct.unpack_from('<6H', ram1, ds * 16 + 0xA812)} C2 {struct.unpack_from('<h', ram1, ds * 16 + 0xC2)}")
-            return
+            return True
         r = m.ram
         bas, haut = ss * 16 + ((sp - 0x800) & 0xFFFF), ss * 16 + sp + 0x40
         ecarts = [x for x in range(ds * 16, ds * 16 + 0x10000)
                   if r[x] != ram1[x] and x - ds * 16 not in BRUIT and not bas <= x < haut]
+        # pointeurs vers des variables locales (contexte de texte 80CC, texte en cours 80E2 : 0x235b0) :
+        # pile de l'original, zone LOCAUX du modele
+        for a in (0x80CC, 0x80E2):
+            vo = struct.unpack_from("<H", ram1, ds * 16 + a)[0]
+            vm = struct.unpack_from("<H", r, ds * 16 + a)[0]
+            if vo != vm and bas <= ds * 16 + vo < haut + 0x100 \
+                    and cockpit.LOCAUX <= vm < cockpit.LOCAUX + 0x200:
+                ecarts = [x for x in ecarts if x - ds * 16 not in (a, a + 1)]
         v = np.frombuffer(ram1, np.uint8)
         mo = np.frombuffer(bytes(r), np.uint8)
         av = np.frombuffer(bytes(ram0), np.uint8)
@@ -152,6 +178,9 @@ def main():
             ecarts.append("dac")
         if m.etat_rot != struct.unpack_from("<H", ram1, etat_adr(ram1))[0]:
             ecarts.append("etat")
+        if ecarts and not dernier:
+            return False
+        st[0] += 1
         if ecarts:
             st[1] += 1
             if st[1] <= 3:
@@ -168,6 +197,7 @@ def main():
                         i = Image.frombytes("P", (320, 200), bytes(im[VGA[0]:VGA[1]]))
                         i.putpalette(pal)
                         i.save(dossier / f"{nom}_{st[1]}_{n_}.png")
+        return True
 
     crochets = {}
     poses = set()
@@ -314,12 +344,28 @@ def main():
     p0, t0 = b.pas, b.ticks
     touches = ["haut", "bas", "gauche", "droite", "+", "-"]
     derniere = [None]
+    derniere_n, derniere_r = [None], [None]
     while b.pas < p0 + npas and b.ticks < t0 + 8 * npas and b.fini is None:
         if pause and b.pas % 150 == 75 and derniere[0] != b.pas and not attente:
             derniere[0] = b.pas
             d = b.dgroup()
             if struct.unpack_from("<h", d, 0xC4)[0] == 0:
                 mu.mem_write(ds * 16 + 0xC4, struct.pack("<h", 40))
+        if nav and b.pas % 100 == 50 and derniere_n[0] != b.pas and not attente:
+            derniere_n[0] = b.pas
+            d = b.dgroup()
+            n_ = struct.unpack_from("<b", d, 0x660D)[0]
+            if 0 <= n_ < d[0xBD18]:
+                x_, y_, z_ = struct.unpack_from("<3i", d, 0xD263 + 0x19 * n_)
+                mu.mem_write(ds * 16 + ia.pv(0), struct.pack("<3i", x_, y_, z_ - 800))
+                print(f"  (pas {b.pas} : joueur au point {n_})")
+        if radio and b.pas % 60 == 30 and derniere_r[0] != b.pas and not attente:
+            derniere_r[0] = b.pas
+            d = b.dgroup()
+            ks = [k for k in range(1, 10) if struct.unpack_from("<h", d, ia.TYPE + 2 * k)[0] >= 0xC]
+            if ks:
+                k = rnd.choice(ks)
+                mu.mem_write(ds * 16 + 0xD236 + k, bytes([rnd.randint(0, 10)]))
         if b.ticks % 50 == 0:
             accrocher()
         if tir:

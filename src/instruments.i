@@ -1448,10 +1448,8 @@ ecrans_24a1f:
 	bne.s	.c
 	clr.l	$8D2B(a5)
 	bra.s	.d
-.c:	tst.w	$8D2B(a5)
-	bne	.nm
-	tst.w	$8D2D(a5)
-	bne	.nm
+.c:	lea	$8D20(a5),a0
+	bsr	msg_21b55
 .d:	move.w	#$9F24,TX_CTX(a5)
 	moveq	#1,d0
 	bsr	ecran_22178
@@ -1489,16 +1487,13 @@ ecrans_24a1f:
 	bne.s	.h2
 .h:	clr.l	$8D3A(a5)
 	bra.s	.i
-.h2:	tst.w	$8D3A(a5)
-	bne.s	.nm
-	tst.w	$8D3C(a5)
-	bne.s	.nm
+.h2:	lea	$8D2F(a5),a0
+	bsr	msg_21b55
 .i:	tst.w	$3077(a5)
 	beq.s	.f
 	tst.l	$A88C(a5)
 	bne.s	.nm2
 .f:	rts
-.nm:	NONMOD	90			; (message du cockpit 0x219d1)
 .nm2:	NONMOD	91
 .nm0:	NONMOD	88			; (ecran 0 : mode 0, 2 ou 8)
 .nm1:	NONMOD	89			; (ecran 1 : mode 0, 4 ou 6)
@@ -1656,8 +1651,11 @@ aff_24bba_logique:
 	ext.w	d0
 	bsr	nav_22e38
 	tst.w	d0
-	bne.s	.nm
-	move.b	$660D(a5),d0
+	beq.s	.b0
+	bsr	nav_22a5f
+	clr.w	$CA48(a5)
+	bra.s	.b
+.b0:	move.b	$660D(a5),d0
 	ext.w	d0
 	bsr	nav_22d87
 .b:	move.w	$C752(a5),d0
@@ -1674,7 +1672,6 @@ aff_24bba_logique:
 	bne.s	.a
 	bsr	com_2449b
 .a:	bra	fin_249ea
-.nm:	NONMOD	98			; (point de navigation perdu 0x22a5f)
 
 ; --- points de navigation (0x22d87 : un par tour) -----------------------------------------------
 ; d0.w = n : position (0x22b25), vu a moins de 16 000 si son vaisseau est a l'ecran (0x22d18 : bit
@@ -1737,9 +1734,198 @@ nav_22d87:
 	bne.s	.h
 .g:	move.w	#$1770,d0
 .h:	cmp.w	d7,d0
-	bgt.s	.nm
+	ble.s	.f
+	move.w	d4,d0
+	moveq	#0,d1
+	bsr	nav_22bb7
 .f:	SORTIE_L
-.nm:	NONMOD	97			; (arrivee a un point de navigation 0x22bb7)
+
+; 0x22b64 -> d0 : un vaisseau 0-9 en vol (type >= 12) en mode 10 (AE4C) dont le point (C8AE) n'est
+; pas au-dela du point courant de la liste (C684) ; 0x22b9c : ou le joueur en mode 1
+nav_22b9c:
+	cmp.w	#1,$AE4C(a5)
+	beq.s	.o
+	moveq	#0,d1
+	moveq	#0,d0
+.l:	cmp.w	#$C,I_TYPE(a5,d1.w)
+	blt.s	.n
+	cmp.w	#$A,$AE4C(a5,d1.w)
+	bne.s	.n
+	move.w	d1,d0
+	lsr.w	#1,d0
+	move.b	$C8AE(a5,d0.w),d0
+	cmp.b	$C684(a5),d0
+	ble.s	.o
+.n:	addq.w	#2,d1
+	cmp.w	#20,d1
+	blt.s	.l
+	moveq	#0,d0
+	rts
+.o:	moveq	#1,d0
+	rts
+
+; 0x22a5f -> d0 : point suivant de la liste (C684 + 1) ; apres trois tours de liste sans point
+; valable : retour au premier (C684 = 0, 660D = C462) ; 1 si un point a ete trouve
+nav_22a5f:
+	move.l	d4,-(sp)
+	moveq	#0,d4
+.l:	cmp.w	#3,d4
+	bge.s	.t
+	move.b	$C684(a5),d0
+	ext.w	d0
+	addq.w	#1,d0
+	bsr	F_229d5
+	tst.w	d0
+	bne.s	.t
+	tst.b	$C684(a5)
+	bne.s	.l
+	addq.w	#1,d4
+	bra.s	.l
+.t:	moveq	#1,d0
+	cmp.w	#3,d4
+	blt.s	.f
+	clr.b	$C684(a5)
+	move.b	$C462(a5),$660D(a5)
+	moveq	#0,d0
+.f:	move.l	(sp)+,d4
+	rts
+
+; 0x22ab4 : objectif atteint : premier point de la liste (C462) ni a sauter ni deja visite ; au bout
+; de la liste : le premier, puis le suivant valable (0x22a5f) ; ecran de droite a redessiner
+nav_22ab4:
+	moveq	#0,d0
+	bsr	F_229d5
+.l:	move.b	$C684(a5),d0
+	ext.w	d0
+	bsr	F_229d5
+	tst.w	d0
+	beq.s	.s
+	move.b	$C684(a5),d0
+	ext.w	d0
+	move.b	$C462(a5,d0.w),d0
+	ext.w	d0
+	mulu	#$19,d0
+	btst	#0,$D25E(a5,d0.l)
+	beq.s	.b
+.s:	addq.b	#1,$C684(a5)
+	bsr.s	.fin
+	bne.s	.l
+.b:	bsr.s	.fin
+	bne.s	.r
+	moveq	#0,d0
+	bsr	F_229d5
+	bsr	nav_22a5f
+.r:	clr.w	$CA48(a5)		; (0x221a9 (1))
+	rts
+.fin:	move.b	$C684(a5),d0		; -> Z : au bout de la liste
+	cmp.b	NAV_N(a5),d0
+	bge.s	.z
+	ext.w	d0
+	cmp.b	#-1,$C462(a5,d0.w)
+	beq.s	.z
+	moveq	#1,d0
+	rts
+.z:	moveq	#0,d0
+	rts
+
+; 0x22bb7 : d0.w = n, d1.w = force : arrivee au point n. Point choisi (660D) : "Objective Reached"
+; (ou "Already Visited"), objectif suivant (0x22ab4) ; sauf si un vaisseau du groupe (D3E6) attend
+; (0x22b9c) et que le point en a un autre : "Wait for <classe>" (type 1 : rien si son vaisseau
+; 0x6EA6 est en etat 1). Point d'un autre type que 1, pas choisi ou atteint : visite (bit 1 de
+; D25E) ; message radio 6 de son vaisseau s'il est du groupe et pas encore visite.
+nav_22bb7:
+	ENTREE
+	move.w	d0,d4			; n
+	move.w	d1,a4			; force
+	move.w	d4,d6
+	mulu	#$19,d6			; r
+	move.w	$D3E6(a5),d0
+	bsr	F_45353
+	move.w	d0,d5			; di
+	moveq	#0,d7			; (bit 0 : autre ; bit 1 : suite)
+	move.b	$660D(a5),d0
+	ext.w	d0
+	cmp.w	d4,d0
+	beq.s	.choisi
+	moveq	#1,d7
+	bra	.v
+.choisi:
+	tst.w	a4
+	bne.s	.msg
+	bsr	nav_22b9c
+	tst.w	d0
+	beq.s	.msg
+	cmp.w	#-1,d5
+	beq.s	.msg
+	move.b	$D25D(a5,d6.l),d0
+	ext.w	d0
+	cmp.w	$D3E6(a5),d0
+	bne.s	.att
+.msg:	move.w	#$8F6,d0		; Objective Reached
+	btst	#0,$D25E(a5,d6.l)
+	beq.s	.m1
+	move.w	#$8E6,d0		; Already Visited
+.m1:	move.w	#SEG_DS,d1
+	moveq	#0,d2
+	move.b	$2E19(a5),d2
+	moveq	#4,d3
+	bsr	msg_21bac
+	moveq	#3,d7
+	bra.s	.v
+.att:	cmp.w	#1,$D25B(a5,d6.l)
+	bne.s	.w
+	move.w	$D3E6(a5),d0
+	mulu	#$2A,d0
+	cmp.b	#1,$6EA6(a5,d0.l)
+	beq.s	.v
+.w:	moveq	#0,d0			; "Wait for " + nom de la classe du vaisseau di
+	move.w	$779(a5),d0
+	lea	(a5,d0.l),a1
+	lea	.wait(pc),a0
+.c1:	move.b	(a0)+,(a1)+
+	bne.s	.c1
+	subq.l	#1,a1
+	move.w	d5,d0
+	add.w	d0,d0
+	move.w	I_CLASSE(a5,d0.w),d0
+	mulu	#$6F,d0
+	moveq	#0,d1
+	move.w	$49DC(a5,d0.l),d1
+	lea	(a5,d1.l),a0
+.c2:	move.b	(a0)+,(a1)+
+	bne.s	.c2
+	move.w	$779(a5),d0
+	move.w	#SEG_DS,d1
+	moveq	#0,d2
+	move.b	$2E19(a5),d2
+	moveq	#4,d3
+	bsr	msg_21bac
+.v:	cmp.w	#1,$D25B(a5,d6.l)
+	beq.s	.s
+	btst	#0,d7
+	beq.s	.s
+	btst	#0,$D25E(a5,d6.l)
+	bne.s	.vis
+	cmp.w	#-1,d5
+	beq.s	.vis
+	move.b	$D25D(a5,d6.l),d0
+	ext.w	d0
+	cmp.w	$D3E6(a5),d0
+	bne.s	.vis
+	move.w	d5,d0
+	add.w	d0,d0
+	cmp.w	#8,I_CLASSE(a5,d0.w)
+	beq.s	.vis
+	move.w	d5,d0
+	moveq	#6,d1
+	bsr	F_24410
+.vis:	or.b	#1,$D25E(a5,d6.l)
+.s:	btst	#1,d7
+	beq.s	.f
+	bsr	nav_22ab4
+.f:	SORTIE
+.wait:	dc.b	"Wait for ",0
+	even
 
 ; --- ecran de navigation (mode 5 de l'ecran de droite) -----------------------------------------
 ; d0.w = n -> d0.w : nom du point (NONE au-dela de la table, UNKNOWN : texte en '?' pas encore vu)
@@ -1848,16 +2034,18 @@ nav_22e95:
 	ext.w	d0
 	bsr	nav_22e38
 	tst.w	d0
-	bne.s	.nm
-	move.b	$660D(a5),d0
+	beq.s	.s
+	bsr	nav_22a5f
+	clr.w	$CA48(a5)
+	bra.s	.d
+.s:	move.b	$660D(a5),d0
 	ext.w	d0
 	bsr	nav_22d87
-	move.l	$775(a5),d0
+.d:	move.l	$775(a5),d0
 	cmp.l	$C686(a5),d0
 	beq.s	.f
 	bsr	nav_227e5
 .f:	rts
-.nm:	NONMOD	98			; (point de navigation perdu 0x22a5f)
 
 ; --- communications, fin de mission (campagne) -------------------------------------------------
 ; 0x2449b : messages radio en attente (D236 + k) dits ; rarement (1 sur 5 000), un ennemi au combat
@@ -1915,7 +2103,7 @@ com_2449b:
 .f:	move.l	(sp)+,d4
 	rts
 
-; 0x2498d : message radio du vaisseau d4 montre (0x26230 : non modelise) si l'ecran de droite
+; 0x2498d : message radio du vaisseau d4 montre (0x26230) si l'ecran de droite
 ; n'est pas en mode 4, hors TrainSim et lancement, vue du cockpit, pas de message en cours
 com_2498d:
 	moveq	#1,d0
@@ -1930,7 +2118,10 @@ com_2498d:
 	bne.s	.f
 	tst.w	$8D96(a5)
 	bgt.s	.f
-	NONMOD	99			; (message radio a l'ecran 0x26230)
+	move.w	d4,d0
+	move.b	$D236(a5,d4.w),d1
+	ext.w	d1
+	bra	radio_26230
 .f:	rts
 
 ; 0x249ea : campagne : le vaisseau de la fiche 8CF4 (porte-avions) perdu et plus d'ennemi a moins

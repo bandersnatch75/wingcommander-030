@@ -4,7 +4,7 @@
 ; 320).
 ;
 ; Memoire du PC : a5 = DGROUP (ordre 68000). Tampons en index (un octet par pixel), lignes de PAS
-; octets : l'ecran (segment $A000, 320 x 200) et la vue (segment VUE_SEG, 232 x 81) ; un
+; octets : l'ecran (segment $A000, 320 x 200) et la vue (segment VUE_SEG, 232 x 81 ; Hornet : 105 lignes) ; un
 ; descripteur (adresse dans le DGROUP) donne le segment, la table des lignes (mots du DGROUP :
 ; decalage de chaque ligne) et la decoupe x0, y0, x1, y1. Pointeurs lointains (seg:off, mots
 ; longs) -> adresses : loin_adr (poignees d'images : segment $100 + fichier, offset bloc + 1 ->

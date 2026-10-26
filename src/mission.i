@@ -515,7 +515,8 @@ F_46068:
 	add.w	#$687c,d1
 	and.l	#$ffff,d1
 	moveq	#0,d5
-.k:	move.w	d5,d2
+.k:	moveq	#0,d2
+	move.w	d5,d2
 	add.w	d2,d2
 	add.w	#$39,d2
 	add.l	d1,d2
@@ -1035,7 +1036,8 @@ F_30e9f:
 	move.l	d6,d0
 	bsr	F_30dfc
 	moveq	#0,d5
-.k:	move.w	d5,d0
+.k:	moveq	#0,d0
+	move.w	d5,d0
 	add.w	d0,d0
 	add.w	#$39,d0
 	add.l	d6,d0

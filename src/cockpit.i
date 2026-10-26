@@ -679,14 +679,115 @@ aff_son:
 	movem.l	(sp)+,d1-d3/a0-a1
 .f:	rts
 
-; 0x21aa4 sur le message si = a0 (DGROUP) : non modelise s'il a un texte
+; --- messages des ecrans du cockpit (fiches 8D20 : gauche, 8D2F : droite) ---------------------------
+; Fiche : +0 contexte de texte, +2 x, +4 y, +6 couleur, +8 couleur affichee (mots), +A clignotements
+; restants (octet, FF : sans fin), +B texte (decalage, segment : 0 aucun).
+
+; 0x219d1 : a0 = fiche : message redessine ; clignote (couleur du fond 2E16 un tiers du temps :
+; horloge 84B4 en ticks de 60 Hz, periodes de 40) ; a chaque retour a la couleur, un clignotement de
+; moins (a 0 : couleur du fond). -> d0 = 1 si dessine dans la couleur du fond (rien hors de la vue du
+; cockpit : 1)
+msg_219d1:
+	ENTREE
+	move.l	a0,a2
+	moveq	#1,d7
+	tst.w	$6624(a5)
+	bne	.f
+	move.w	8(a2),d5		; couleur d'avant
+	moveq	#0,d6
+	move.b	$2E16(a5),d6		; fond
+	move.l	$84B4(a5),d0
+	divu.l	#40,d0
+	divul.l	#3,d2:d0		; (d2 : reste)
+	move.w	d6,d0
+	tst.l	d2
+	beq.s	.a
+	move.w	6(a2),d0
+.a:	move.w	d0,8(a2)
+	cmp.b	#$FF,$a(a2)
+	beq.s	.d
+	cmp.w	8(a2),d6
+	bne.s	.e
+	cmp.w	6(a2),d5
+	bne.s	.e
+	move.b	$a(a2),d0
+	ext.w	d0
+	subq.w	#1,d0
+	bpl.s	.p
+	moveq	#0,d0
+.p:	move.b	d0,$a(a2)
+.e:	tst.b	$a(a2)
+	bne.s	.d
+	move.w	d6,8(a2)
+.d:	cmp.w	8(a2),d6
+	seq	d7
+	and.w	#1,d7
+	moveq	#0,d1
+	move.w	(a2),d1
+	lea	(a5,d1.l),a3		; contexte : couleur 1 prise le temps du dessin
+	move.b	$a(a3),d5
+	move.b	9(a2),$a(a3)
+	move.w	$b(a2),d0
+	move.w	2(a2),d2
+	move.w	4(a2),d3
+	moveq	#2,d4
+	bsr	txt_7597
+	move.b	d5,$a(a3)
+.f:	move.l	d7,d0
+	SORTIE
+
+; 0x21aa4 : a0 = fiche : message retire (dessine dans la couleur du fond)
 aff_21aa4:
 	clr.b	$a(a0)
 	tst.l	$b(a0)
-	bne.s	.nm
-	clr.l	$b(a0)
+	beq.s	.z
+	move.l	a0,-(sp)
+	bsr	msg_219d1
+	move.l	(sp)+,a0
+.z:	clr.l	$b(a0)
 	rts
-.nm:	NONMOD	73
+
+; 0x21b55 : a0 = fiche : message redessine a chaque image ; retire quand il a fini de clignoter
+msg_21b55:
+	tst.l	$b(a0)
+	beq.s	.f
+	move.l	a0,-(sp)
+	bsr	msg_219d1
+	move.l	(sp)+,a0
+	tst.b	$a(a0)
+	bne.s	.f
+	tst.w	d0
+	beq.s	.f
+	bsr	aff_21aa4
+.f:	rts
+
+; 0x21bac : message de l'ecran de droite (8D2F) d0.w:d1.w (decalage, segment), couleur d2.w, d3.w
+; clignotements, s'il n'y est pas deja ; 0x21b81 / 0x21b11 : en bas de l'ecran (y = [9F54] - 6),
+; l'ancien retire
+msg_21bac:
+	cmp.w	$8D3C(a5),d1
+	bne.s	msg_21b81
+	cmp.w	$8D3A(a5),d0
+	bne.s	msg_21b81
+	rts
+msg_21b81:
+	movem.l	d0-d3,-(sp)
+	lea	$8D2F(a5),a0
+	tst.l	$b(a0)
+	beq.s	.a
+	bsr	aff_21aa4
+.a:	movem.l	(sp)+,d0-d3
+	lea	$8D2F(a5),a0
+	move.w	#$9F24,(a0)
+	move.w	$9F4E(a5),2(a0)
+	move.w	$9F54(a5),4(a0)
+	subq.w	#6,4(a0)
+	move.w	d2,6(a0)
+	move.w	d2,8(a0)
+	move.w	d0,$b(a0)
+	move.w	d1,$d(a0)
+	move.b	d3,$a(a0)
+	rts
 
 ; 0x23385 : fin du verrouillage
 aff_23385:
@@ -752,11 +853,12 @@ aff_233f9:
 	tst.w	d0
 	bne.s	.u
 	bsr	aff_son
-	cmp.w	#SEG_DS,$8D3C(a5)	; (0x21bac : message 77D deja la ?)
-	bne.s	.nm
-	move.w	$77D(a5),d0
-	cmp.w	$8D3A(a5),d0
-	bne.s	.nm
+	move.w	$77D(a5),d0		; (0x21bac : message 77D)
+	move.w	#SEG_DS,d1
+	moveq	#0,d2
+	move.b	$2E1A(a5),d2
+	moveq	#2,d3
+	bsr	msg_21bac
 	bra.s	.u
 .so:	bsr	aff_son
 .u:	moveq	#1,d0
@@ -764,7 +866,6 @@ aff_233f9:
 .z:	moveq	#0,d0
 .f:	move.l	(sp)+,d4
 	rts
-.nm:	NONMOD	74
 
 ; 0x234a7 : verrouillage d'un missile sur la cible d0.b (-1 : aucune)
 aff_234a7:
@@ -1124,9 +1225,10 @@ aff_23c9e:
 	clr.w	p_idx
 	bsr	tm_image
 	clr.w	$6634(a5)
-	tst.l	$70A(a5)
+	move.l	$70A(a5),d0
 	beq.s	.c
-	NONMOD	75			; (0x235b0 : message)
+	move.w	$8CB0(a5),d1
+	bsr	radio_235b0
 .c:	cmp.w	#1,$C6(a5)
 	bne.s	.f
 	bsr	curseur_params
@@ -1189,7 +1291,8 @@ aff_23de7:
 	beq.s	.c
 	tst.l	d0
 	beq.s	.c
-	NONMOD	76			; (0x2372e)
+	moveq	#0,d0
+	bsr	radio_2372e
 .c:	cmp.w	#8,$767(a5)
 	bge.s	.f
 	tst.l	$75F(a5)
@@ -1221,8 +1324,301 @@ aff_221e2:
 	ble.s	.f
 	subq.w	#1,$8D96(a5)
 	bgt.s	.f
-	NONMOD	77			; (0x26004)
+	bra	radio_26004
 .f:	rts
+
+; --- messages radio (0x26230) : texte en haut de la vue, cible des communications (B04) -------------
+; Variables locales de l'original (sur sa pile) dans le haut du DGROUP, comme le modele (cockpit.py) :
+LOCAUX		equ	$FC00		; 0x235b0 : contexte ($11), cadre ($10), texte coupe ($52), copie
+LOCAUX_RADIO	equ	LOCAUX+$D0	; 0x26230 : "nom: texte" ($5A)
+CHIFFRES	equ	$9772		; texte du message apres les $
+
+; 0x235b0 : d0.l = message (pointeur lointain), d1.w = couleur (2E25 : efface) : en haut de la vue
+; (cadre [780 + 4 k], k = cockpit BFF4 ; 0x13F - 2 x de large, 0x3C de haut), coupe en lignes de
+; (largeur / 6) caracteres (retour a la ligne apres le dernier espace : place calculee comme
+; l'original, en avant du texte copie) ; 70E = 70A
+radio_235b0:
+	ENTREE
+	move.w	d1,d7
+	bsr	loin_adr
+	lea	LOCAUX+$74(a5),a1
+.c0:	move.b	(a0)+,(a1)+
+	bne.s	.c0
+	clr.b	LOCAUX+$22(a5)
+	moveq	#0,d0
+	move.w	$9EE6(a5),d0		; cadre du contexte 9EE6 (16 octets), puis le contexte (17)
+	lea	(a5,d0.l),a0
+	lea	LOCAUX+$12(a5),a1
+	moveq	#16-1,d0
+.c1:	move.b	(a0)+,(a1)+
+	dbra	d0,.c1
+	lea	$9EE6(a5),a0
+	lea	LOCAUX(a5),a1
+	moveq	#17-1,d0
+.c2:	move.b	(a0)+,(a1)+
+	dbra	d0,.c2
+	move.w	#LOCAUX+$12,LOCAUX(a5)
+	move.b	$BFF4(a5),d0
+	ext.w	d0
+	lsl.w	#2,d0
+	move.w	$780(a5,d0.w),d2	; x
+	move.w	$782(a5,d0.w),d3	; y
+	lea	LOCAUX+$12(a5),a0	; (0x2357e)
+	move.w	d2,4(a0)
+	move.w	d3,6(a0)
+	move.w	#$13F,d0
+	sub.w	d2,d0
+	move.w	d0,8(a0)
+	move.w	d3,d0
+	add.w	#$3C,d0
+	move.w	d0,$a(a0)
+	move.b	d7,LOCAUX+$a(a5)
+	st	LOCAUX+$b(a5)
+	move.w	8(a0),d6
+	sub.w	4(a0),d6
+	ext.l	d6
+	divs	#6,d6			; caracteres par ligne
+	lea	LOCAUX+$74(a5),a0
+	lea	LOCAUX+$22(a5),a1
+	moveq	#0,d4			; i
+	moveq	#-1,d5			; dernier espace
+.l:	move.b	(a0),d0
+	beq.s	.e
+	move.b	d0,(a1)
+	cmp.b	#$20,d0
+	bne.s	.x
+	move.w	d4,d5
+.x:	move.w	d4,d0
+	addq.w	#1,d0
+	ext.l	d0
+	divs	d6,d0
+	swap	d0
+	tst.w	d0
+	bne.s	.y
+	cmp.w	#-1,d5
+	bne.s	.z
+	addq.l	#1,a1
+	move.b	#$a,(a1)
+	bra.s	.y
+.z:	move.w	d4,d0
+	sub.w	d5,d0
+	move.b	#$a,(a1,d0.w)
+.y:	addq.l	#1,a0
+	addq.l	#1,a1
+	addq.w	#1,d4
+	bra.s	.l
+.e:	clr.b	(a1)
+	move.w	#LOCAUX+$22,d0
+	move.w	#LOCAUX,d1
+	moveq	#2,d4
+	bsr	txt_7597
+	move.l	$70A(a5),$70E(a5)
+	SORTIE
+
+; 0x26004 : fin du message radio : duree 8D96 a 0 (0x221b9), ecran du visage (mode 6 : non modelise),
+; 70A = 0
+radio_26004:
+	clr.w	$8D96(a5)
+	moveq	#1,d0
+	bsr	F_22029
+	cmp.w	#6,d0
+	beq.s	.nm
+	clr.l	$70A(a5)
+	rts
+.nm:	NONMOD	136			; (ecran du visage rendu 0x25fb7)
+
+; 0x2372e : d0.w = fin : message 70E efface (couleur du fond de la vue) ; fin : celui en cours
+; arrete d'abord
+radio_2372e:
+	tst.w	d0
+	beq.s	.a
+	bsr	radio_26004
+.a:	move.l	$70E(a5),d0
+	moveq	#0,d1
+	move.b	C_FOND(a5),d1
+	bra	radio_235b0
+
+; 0x23ee1 : nouveau message dans la vue d0.l (pointeur lointain), couleur d1.w, duree d2.w (l'ancien
+; arrete et efface)
+radio_23ee1:
+	tst.w	$8D96(a5)
+	ble.s	.a
+	movem.l	d0-d2,-(sp)
+	moveq	#1,d0
+	bsr	radio_2372e
+	movem.l	(sp)+,d0-d2
+.a:	move.l	d0,$70A(a5)
+	move.w	d1,$8CB0(a5)
+	move.w	d2,$8D96(a5)
+	rts
+
+; a0 = chaine (adresse) ajoutee a CHIFFRES. Modifie a0-a1.
+radio_strcat:
+	lea	CHIFFRES(a5),a1
+.f:	tst.b	(a1)+
+	bne.s	.f
+	subq.l	#1,a1
+.c:	move.b	(a0)+,(a1)+
+	bne.s	.c
+	rts
+
+; 0x26108 : d0.w = texte (DGROUP) -> CHIFFRES : codes remplaces : $C indicatif du joueur (fiche
+; [C240] + 0xE), $N et $P son nom, $R son grade (table 17BE ; '.' double evite) ; autre : rien
+radio_26108:
+	ENTREE
+	clr.b	CHIFFRES(a5)
+	moveq	#0,d7
+	move.w	$C240(a5),d7		; fiche du joueur
+	and.l	#$ffff,d0
+	lea	(a5,d0.l),a2		; texte
+.l:	move.l	a2,a3			; prochain '$'
+.s:	move.b	(a3),d0
+	beq	.fin
+	cmp.b	#'$',d0
+	beq.s	.t
+	addq.l	#1,a3
+	bra.s	.s
+.t:	lea	CHIFFRES(a5),a1		; texte d'avant le '$' ajoute
+.e:	tst.b	(a1)+
+	bne.s	.e
+	subq.l	#1,a1
+.c:	cmp.l	a2,a3
+	beq.s	.c2
+	move.b	(a2)+,(a1)+
+	bra.s	.c
+.c2:	clr.b	(a1)
+	move.b	1(a3),d6		; code
+	lea	2(a3),a2
+	move.l	d7,d0
+	cmp.b	#'C',d6
+	bne.s	.n
+	add.w	#$E,d0
+	bra	.aj
+.n:	cmp.b	#'N',d6
+	beq	.aj
+	cmp.b	#'P',d6
+	beq	.aj
+	cmp.b	#'R',d6
+	bne	.l
+	move.w	$1E(a5,d7.l),d0		; grade
+	add.w	d0,d0
+	move.w	$17BE(a5,d0.w),d0
+	and.l	#$ffff,d0
+	lea	(a5,d0.l),a0
+	bsr	radio_strcat
+	subq.l	#2,a1			; (dernier caractere)
+	cmp.b	#'.',(a1)
+	bne	.l
+	cmp.b	#'.',(a2)
+	bne	.l
+	clr.b	(a1)
+	bra	.l
+.aj:	and.l	#$ffff,d0
+	lea	(a5,d0.l),a0
+	bsr	radio_strcat
+	bra	.l
+.fin:	move.l	a2,a0
+	bsr	radio_strcat
+	SORTIE
+
+; 0x26230 : d0.w = k, d1.w = msg : message radio msg du vaisseau k : cible des communications
+; B04 = k, parleur (B06 : pilote nomme D1A2 + k ; B08 : 0x258c0 -> textes 8ED6 + 0x2C B08, lus dans
+; COMMUNIC.DAT) ; "nom: texte" (nom : indicatif du pilote nomme, nom 9-12 de la table ACF, ou de la
+; classe), codes remplaces, dans la vue pendant (min(5, longueur / 2) + 5) x (ADC + 1) tours ;
+; visage (AE0, ADF = 0) : non modelise
+radio_26230:
+	ENTREE
+	move.w	d0,d4			; k
+	move.w	d1,d5			; msg
+	move.w	d4,$B04(a5)
+	move.b	$D1A2(a5,d4.w),d6
+	ext.w	d6			; p
+	move.w	d6,$B06(a5)
+	move.w	d4,d0
+	add.w	d0,d0
+	move.w	C_EQUIPE(a5,d0.w),d1	; (0x258c0)
+	move.w	d6,d0
+	cmp.w	#-1,d0
+	bne.s	.p
+	moveq	#$C,d0
+	tst.w	d1
+	beq.s	.q
+	moveq	#$D,d0
+	bra.s	.q
+.p:	cmp.w	#1,d1
+	bne.s	.q
+	subq.w	#1,d0
+.q:	move.w	d0,$B08(a5)
+	cmp.w	#-1,d0
+	beq	.f
+	tst.b	$AE0(a5)
+	beq.s	.sv
+	tst.b	$ADF(a5)
+	beq	.nm
+.sv:	mulu	#$2C,d0
+	add.w	d5,d0
+	add.w	d5,d0
+	add.w	d5,d0
+	add.w	d5,d0
+	move.l	$8ED6(a5,d0.l),d7	; texte (pointeur lointain)
+	cmp.w	#7,d6			; nom
+	bhi.s	.n1
+	move.w	d6,d0
+	add.w	d0,d0
+	move.w	$98CA(a5,d0.w),d0
+	add.w	#$E,d0
+	bra.s	.n3
+.n1:	cmp.w	#9,d6
+	blt.s	.n2
+	cmp.w	#12,d6
+	bgt.s	.n2
+	move.w	d6,d0
+	add.w	d0,d0
+	move.w	$ACF(a5,d0.w),d0
+	bra.s	.n3
+.n2:	move.w	d4,d0
+	add.w	d0,d0
+	move.w	I_CLASSE(a5,d0.w),d0
+	mulu	#$6F,d0
+	move.w	$49DC(a5,d0.l),d0
+.n3:	and.l	#$ffff,d0
+	lea	(a5,d0.l),a0
+	lea	LOCAUX_RADIO(a5),a2
+.c1:	move.b	(a0)+,(a2)+
+	bne.s	.c1
+	move.b	#':',-1(a2)
+	move.b	#' ',(a2)+
+	move.l	d7,d0
+	bsr	loin_adr
+.c2:	move.b	(a0)+,(a2)+
+	bne.s	.c2
+	move.w	#LOCAUX_RADIO,d0
+	bsr	radio_26108
+	lea	LOCAUX_RADIO(a5),a0	; (0x610a : longueur)
+	moveq	#-1,d0
+.c3:	addq.w	#1,d0
+	tst.b	(a0)+
+	bne.s	.c3
+	lsr.w	#1,d0
+	cmp.w	#5,d0
+	ble.s	.d
+	moveq	#5,d0
+.d:	addq.w	#5,d0
+	move.b	$ADC(a5),d1
+	ext.w	d1
+	addq.w	#1,d1
+	muls	d1,d0
+	move.w	d0,d2			; duree
+	lea	CHIFFRES(a5),a0		; (0x2602d)
+	lea	$8DF8(a5),a1
+.c4:	move.b	(a0)+,(a1)+
+	bne.s	.c4
+	move.l	#(SEG_DS<<16)|$8DF8,d0
+	moveq	#0,d1
+	move.b	$2E19(a5),d1
+	bsr	radio_23ee1
+.f:	SORTIE
+.nm:	NONMOD	137			; (visage du message radio 0x26058)
 
 ; 0x221a9 (0) puis (1) : ecrans du cockpit a redessiner
 aff_221a9:

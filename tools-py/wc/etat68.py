@@ -116,8 +116,15 @@ GLOBALES = (
     (0x9EFE, 2, 2), (0x9F36, 2, 2), (0x9F42, 2, 2), (0x9F4A, 2, 2), (0x9F56, 2, 2),
     (0xA812, 2, 2), (0xA81E, 2, 2), (0xA83C, 8, 2), (0xA854, 8, 2),   # descripteurs
     (0xA84C, 1, 4), (0xA88C, 1, 4), (0xA99E, 1, 4),
-) + tuple(e for c in (0x9EC4, 0x9EE6, 0x9F02, 0x9F24, 0xA890)          # contextes de texte
-          for e in ((c, 3, 2), (c + 6, 1, 4), (c + 0xC, 2, 2))
+    # messages : des ecrans du cockpit (fiches 8D20, 8D2F : 0x219d1), radio (0x26230), dans la vue
+    (0x8D20, 5, 2), (0x8D2F, 5, 2), (0xB06, 2, 2), (0x8CB0, 1, 2), (0x84B4, 1, 4), (0x779, 1, 2),
+    (0x780, 10, 2),                                # haut de la vue (5 cockpits x (x, y))
+    (0x8E90, 14, 4), (0x8ED6, 14 * 11, 4),         # visages, textes radio (14 parleurs x 11)
+    (0xC240, 1, 2), (0x17BE, 5, 2),                # fiche du joueur ; grades
+) + tuple((0x9912 + 0x26 * k + 0x1E, 1, 2) for k in range(9)   # grades des pilotes (98CA) et du joueur
+) + tuple(e for c in (0x9EC4, 0x9EE6, 0x9F02, 0x9F24, 0xA890, 0xFC00)  # contextes de texte (FC00 :
+          for e in ((c, 3, 2), (c + 6, 1, 4), (c + 0xC, 2, 2))      # locaux de 0x235b0, cockpit.LOCAUX)
+) + ((0xFC12, 8, 2),                                                 # (et son cadre)
 ) + tuple((0x443C + 0x80 * c + 0x10 * g, 6, 2) for c in range(5) for g in range(8)   # jauges
 ) + tuple((a, 1, 2) for a in (
     0xAC, 0xAE, 0xB8, 0xBA, 0xBC, 0xC4, 0x654, 0x65A, 0x7A6, 0xC9D, 0x3077, 0x3079, 0x307B,

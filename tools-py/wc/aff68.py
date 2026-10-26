@@ -6,7 +6,13 @@
 # etat68.convertir), ecran et tampon de la vue (index), tas lointain, DAC.
 #   aff68.py [ADVERSAIRE [TOURS [GRAINE]]] [-i FICHIER.png] (ecran du 68030 a la fin ; ADVERSAIRE :
 #   0 a 3, ou c : mission de la campagne, monde.CAMPAGNE) ; SAUT=n : une
-#   image sur n tours (tours sans image : m.sauter / aff_sauter des deux cotes)
+#   image sur n tours (tours sans image : m.sauter / aff_sauter des deux cotes) ; NAV=n : tous les n
+#   tours, joueur place pres du point de navigation choisi (660D : arrivee 0x22bb7) ; RADIO=n : tous
+#   les n tours, message radio en attente (D236 + k) pour un vaisseau au hasard (0x26230). Horloge de
+#   l'original (84B4, ticks de 60 Hz) : 2,4 par tour, comme VOL.PRG. CAS_NAV=n (campagne) : apres
+#   l'etape, n arrivees a un point de navigation (0x22bb7) appelees directement sur des etats forces
+#   (point, choisi, visites, groupe, vaisseaux du point, mode 10, force), puis l'ecran de droite
+#   redessine (0x24a1f, deux images : clignotement), compares au modele.
 # Binaire brut (une seule section, a $1000) dans build/u68/ ; images.bin : make_images.py.
 import random
 import struct
@@ -352,9 +358,31 @@ def main():
         print("etape : branche non modelisee", nm) if nm else None
         return 1
     print("etape : 0 ecart")
+    if __import__("os").environ.get("CAS_NAV"):
+        return cas_nav(m, u, int(__import__("os").environ["CAS_NAV"]), graine)
     script = test_ia68.script_entrees(random.Random(graine), tours)
     saut = int(__import__("os").environ.get("SAUT", "1"))   # SAUT=n : une image sur n tours
+    env = __import__("os").environ
+    nav, radio = int(env.get("NAV", "0")), int(env.get("RADIO", "0"))
+    rnd = random.Random(graine + 100)
     for t in range(tours):
+        h = (t + 1) * 12 // 5
+        m.sl(0x84B4, h)
+        u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", h))
+        if nav and t % nav == nav // 2:
+            n = m.b(0x660D)
+            if 0 <= n < m.b(0xBD18):
+                x, y, z = m.vec(0xD263 + 0x19 * n)
+                v = [x, y, ia.s32(z - 800)]
+                m.svec(ia.pv(0), v)
+                u.mu.mem_write(DGROUP + ia.pv(0), struct.pack(">3l", *v))
+                print(f"  (tour {t} : joueur au point {n})")
+        if radio and t % radio == radio // 2:
+            ks = [k for k in range(1, 10) if m.w(ia.TYPE + 2 * k) >= 0xC]
+            if ks:
+                k, msg = rnd.choice(ks), rnd.randint(0, 10)
+                m.sb(0xD236 + k, msg)
+                u.mu.mem_write(DGROUP + 0xD236 + k, bytes([msg]))
         m.sauter = t % saut != saut - 1
         u.mu.mem_write(u.adr["aff_sauter"], bytes([1 if m.sauter else 0]))
         m.tour(script[t])
@@ -377,6 +405,68 @@ def main():
         im.putpalette(bytes(min(255, v * 4 + v // 16) for v in u.lire(u.adr["aff_dac"], 768)))
         im.resize((640, 400)).save(image)
         print(image)
+    return 0
+
+
+def cas_nav(m, u, n, graine):
+    """Arrivees forcees (0x22bb7) : etat de depart de la mission, champs tires au hasard, ecrits des
+    deux cotes (DGROUP du 68030 : celui du modele converti), appel, comparaison ; puis 0x24a1f."""
+    import instruments
+    import texte as T
+    rnd = random.Random(graine)
+    base = bytes(m.d[:0x10000])
+    ecr = bytes(m.ram[0xA0000:0xA0000 + 64000])
+    vus = set()
+    for c in range(n):
+        m.d[:0x10000] = base
+        m.ram[0xA0000:0xA0000 + 64000] = ecr
+        u.mu.mem_write(ECRAN, ecr)
+        nn = m.b(0xBD18)
+        k = rnd.randrange(nn)
+        m.sb(0x660D, k if rnd.random() < 0.7 else rnd.randrange(nn))
+        for j in range(nn):
+            m.sb(0xD25E + 0x19 * j, rnd.choice((0, 1, 4, 5)))
+            if rnd.random() < 0.3:
+                m.sw(0xD25B + 0x19 * j, rnd.randrange(5))
+            if rnd.random() < 0.3:
+                m.sb(0xD25D + 0x19 * j, rnd.randrange(4))
+        m.sb(0xC684, rnd.randrange(nn))
+        if rnd.random() < 0.5:
+            m.sw(0xD3E6, rnd.randrange(4))
+        for s_ in range(10):
+            if rnd.random() < 0.2:
+                m.sw(0xAE4C + 2 * s_, rnd.choice((1, 0xA)))
+            if rnd.random() < 0.2:
+                m.sw(0xC974 + 2 * s_, rnd.randrange(4))
+            if rnd.random() < 0.2:
+                m.sb(0xC8AE + s_, rnd.randrange(4))
+        if rnd.random() < 0.3:
+            m.sb(0x6EA6 + 0x2A * m.w(0xD3E6), 1)
+        if rnd.random() < 0.3:                   # un message deja a l'ecran
+            import cockpit
+            cockpit.F_21b81(m, rnd.choice((0x8F6, 0x8E6)), m.ds, m.b(0x2E19) & 0xFF, rnd.choice((4, 0xFF)))
+        force = 1 if rnd.random() < 0.2 else 0
+        m.sl(0x84B4, rnd.randrange(1000))
+        u.mu.mem_write(DGROUP, etat68.convertir(bytes(m.d[:0x10000])))
+        try:
+            instruments.F_22bb7(m, k, force)
+            instruments.F_24a1f(m)
+            m.sl(0x84B4, m.l(0x84B4) + 40)
+            instruments.F_24a1f(m)
+        except ia.NonModelise as e:
+            print(f"cas {c} : modele : {e}")
+            continue
+        r = u.fonction("nav_22bb7", d0=k, d1=force)
+        r = u.fonction("ecrans_24a1f")
+        u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", m.l(0x84B4)))
+        r = u.fonction("ecrans_24a1f")
+        if __import__("os").environ.get("CAS_NAV_DETAIL"):
+            print(f"cas {c} : point {k} (choisi {m.b(0x660D)}), force {force}, message "
+                  f"{T.chaine_lointaine(m, (m.w(0x8D3C) << 16) | (m.w(0x8D3A) & 0xFFFF))!r}")
+        vus.add((k == m.b(0x660D), force))
+        if not comparer(m, u, f"cas {c}"):
+            return 1
+    print(f"{n} arrivees : 0 ecart ({sorted(vus)})")
     return 0
 
 

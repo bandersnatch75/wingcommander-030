@@ -69,6 +69,7 @@ def F_6bfa(m):
 # --- viseur et marques de la cible (0x23c9e, 0x23de7) ---------------------------------------------
 X_ECR, Y_ECR = 0xACC4, 0xAD44       # position des objets a l'ecran (relative au centre ; 0x8001 : non vus)
 EQUIPE = 0xBE94
+CLASSE = 0xBFF8
 
 
 def s16(v):
@@ -125,11 +126,66 @@ def F_215d3(m):
     return 1 if m.w(0x767) < 8 else 0
 
 
+# --- messages des ecrans du cockpit (8D20 : gauche, 8D2F : droite) ---------------------------------
+# Fiche de 15 octets : +0 contexte de texte, +2 x, +4 y, +6 couleur, +8 couleur affichee, +A
+# clignotements restants (FF : sans fin), +B texte (pointeur lointain, 0 : aucun).
+def F_219d1(m, si):
+    """Message si redessine ; clignote (couleur du fond 2E16 un tiers du temps : horloge 84B4 en ticks
+    de 60 Hz, periodes de 40) ; a chaque retour a la couleur, un clignotement de moins (a 0 : couleur
+    du fond, efface). Rend 1 si dessine dans la couleur du fond (rien en dehors de la vue du cockpit)."""
+    if m.w(0x6624) != 0:
+        return 1
+    avant = m.w(si + 8)
+    phase = (m.l(0x84B4) & 0xFFFFFFFF) // 0x28 % 3
+    m.sw(si + 8, octet(m, 0x2E16) if phase == 0 else m.w(si + 6))
+    if octet(m, si + 0xA) != 0xFF:
+        if m.w(si + 8) == octet(m, 0x2E16) and m.w(si + 6) == avant:
+            m.sb(si + 0xA, max(0, s8(m.b(si + 0xA)) - 1))
+        if m.b(si + 0xA) == 0:
+            m.sw(si + 8, octet(m, 0x2E16))
+    di = 1 if m.w(si + 8) == octet(m, 0x2E16) else 0
+    c = m.w(si)
+    coul = m.b(c + 0xA)
+    m.sb(c + 0xA, m.b(si + 8))
+    T.F_7597(m, c, m.w(si + 2), m.w(si + 4), m.w(si + 0xB), 2)
+    m.sb(c + 0xA, coul)
+    return di
+
+
 def F_21aa4(m, si):
+    """Message si retire (efface : dessine dans la couleur du fond)."""
     m.sb(si + 0xA, 0)
     if m.l(si + 0xB) != 0:
-        raise ia.NonModelise("message du cockpit retire (0x219d1)")
+        F_219d1(m, si)
     m.sl(si + 0xB, 0)
+
+
+def F_21b11(m, si, c, x, y, off, seg, coul, n):
+    """Nouveau message si (l'ancien retire) : texte seg:off au contexte c en (x, y), couleur coul,
+    n clignotements."""
+    if m.l(si + 0xB) != 0:
+        F_21aa4(m, si)
+    m.sw(si, c)
+    m.sw(si + 2, x)
+    m.sw(si + 4, y)
+    m.sw(si + 6, coul)
+    m.sw(si + 8, coul)
+    m.sw(si + 0xB, off)
+    m.sw(si + 0xD, seg)
+    m.sb(si + 0xA, n)
+
+
+def F_21b81(m, off, seg, coul, n):
+    """Message de l'ecran de droite (8D2F), en bas de l'ecran (y = [9F54] - 6)."""
+    F_21b11(m, 0x8D2F, 0x9F24, m.w(0x9F4E), s16(m.w(0x9F54) - 6), off, seg, coul, n)
+
+
+def F_21b55(m, si):
+    """Message si redessine a chaque image ; retire quand il a fini de clignoter."""
+    if m.l(si + 0xB) != 0:
+        di = F_219d1(m, si)
+        if m.b(si + 0xA) == 0 and di:
+            F_21aa4(m, si)
 
 
 def F_23385(m):
@@ -165,8 +221,9 @@ def F_233a8(m):
 
 
 def F_21bac(m, off, seg, coul, n):
+    """Message de l'ecran de droite, s'il n'y est pas deja."""
     if (m.w(0x8D3C) & 0xFFFF) != (seg & 0xFFFF) or m.w(0x8D3A) != s16(off):
-        raise ia.NonModelise("message du cockpit (0x21b81)")
+        F_21b81(m, off, seg, coul, n)
 
 
 def F_233f9(m, dist):
@@ -288,8 +345,147 @@ def F_23753(m, coul, o, cadre, verrou, marge, rect):
         m.sw(rect, -0x7FFF)
 
 
-def F_235b0(m, *args):
-    raise ia.NonModelise("0x235b0")
+# --- messages radio (0x26230) : texte dans la vue, cible des communications (B04) ---------------------
+# Variables locales des fonctions sur la pile de l'original : ici dans le haut du DGROUP (pile de
+# l'original : rien n'y est garde d'un appel a l'autre ; sur le Falcon, inutilise). Le contexte de
+# texte de 0x235b0 y reste designe par [80CC] (comme l'original, sur sa pile).
+LOCAUX = 0xFC00                  # 0x235b0 : contexte (0x11), cadre (0x10), texte coupe (0x52), copie
+LOCAUX_RADIO = LOCAUX + 0xD0     # 0x26230 : "nom: texte" (0x5a)
+CHIFFRES = 0x9772                # (TAMPON des instruments : texte du message apres les $)
+
+
+def strcpy(m, dst, src):
+    t = T.chaine_proche(m, src) + b"\0"
+    m.d[dst:dst + len(t)] = t
+
+
+def F_235b0(m, off, seg, coul):
+    """Message seg:off en haut de la vue (cadre [780 + 4 k], k = cockpit BFF4 ; 0x13F - 2 x de large,
+    0x3C de haut), couleur coul (2E25 : efface), coupe en lignes de (largeur / 6) caracteres (un
+    retour a la ligne apres le dernier espace : place calculee comme l'original, en avant du texte
+    copie) ; 70E = 70A (message affiche)."""
+    c, rect, dst, src = LOCAUX, LOCAUX + 0x12, LOCAUX + 0x22, LOCAUX + 0x74
+    t = T.chaine_lointaine(m, ((seg & 0xFFFF) << 16) | (off & 0xFFFF)) + b"\0"
+    m.d[src:src + len(t)] = t
+    m.d[dst] = 0
+    m.d[rect:rect + 0x10] = bytes(m.d[m.w(0x9EE6) & 0xFFFF:(m.w(0x9EE6) & 0xFFFF) + 0x10])
+    m.d[c:c + 0x11] = bytes(m.d[0x9EE6:0x9EE6 + 0x11])
+    m.sw(c, rect)
+    k = s8(m.b(0xBFF4))
+    x, y = m.w(0x780 + 4 * k), m.w(0x782 + 4 * k)
+    for j, v in enumerate((x, y, s16(0x13F - x), s16(y + 0x3C))):     # 0x2357e
+        m.sw(rect + 4 + 2 * j, v)
+    m.sb(c + 0xA, coul)
+    m.sb(c + 0xB, 0xFF)
+    n = int(s16(m.w(rect + 8) - m.w(rect + 4)) / 6)
+    si, di, i, blanc = dst, src, 0, -1
+    while m.d[di]:
+        m.d[si] = m.d[di]
+        if m.d[si] == 0x20:
+            blanc = i
+        if (i + 1) - int((i + 1) / n) * n == 0:
+            if blanc == -1:
+                si += 1
+                m.d[si] = 0xA
+            else:
+                m.d[(si + i - blanc) & 0xFFFF] = 0xA
+        di, si, i = di + 1, si + 1, i + 1
+    m.d[si] = 0
+    T.F_7597(m, c, x, y, dst, 2)
+    m.sl(0x70E, m.l(0x70A))
+
+
+def F_26004(m):
+    """Fin du message radio : duree 8D96 a 0 (0x221b9), ecran du visage (mode 6 : hors modele),
+    70A = 0."""
+    m.sw(0x8D96, 0)
+    if ia.F_22029(m, 1) == 6:
+        raise ia.NonModelise("ecran du visage rendu (0x25fb7)")
+    m.sl(0x70A, 0)
+
+
+def F_2372e(m, fin):
+    """Message 70E efface (couleur du fond de la vue) ; fin : celui en cours arrete d'abord."""
+    if fin:
+        F_26004(m)
+    F_235b0(m, m.w(0x70E), m.w(0x710), octet(m, FOND))
+
+
+def F_23ee1(m, off, seg, coul, duree):
+    """Nouveau message dans la vue (l'ancien arrete et efface) : 70A, couleur 8CB0, duree 8D96."""
+    if F_221c4(m):
+        F_2372e(m, 1)
+    m.sw(0x70A, off)
+    m.sw(0x70C, seg)
+    m.sw(0x8CB0, coul)
+    m.sw(0x8D96, duree)
+
+
+def F_258c0(p, e):
+    """Parleur des textes radio : pilote nomme p (0-7 ; 9-12 : -1 si e = 1), sinon 12 (equipe 0) ou
+    13 (Kilrathi)."""
+    if p == -1:
+        return 0xC if e == 0 else 0xD
+    return p - 1 if e == 1 else p
+
+
+def F_26108(m, src):
+    """Texte src (proche) avec ses codes remplaces dans CHIFFRES : $C indicatif du joueur (fiche
+    [C240] + 0xE), $N et $P son nom, $R son grade (table 17BE ; '.' double evite) ; autre : rien."""
+    m.d[CHIFFRES] = 0
+    p = m.w(0xC240) & 0xFFFF
+    while True:
+        q = m.d.tobytes().find(b"$", src, src + len(T.chaine_proche(m, src)))
+        if q < 0:
+            break
+        fin = CHIFFRES + len(T.chaine_proche(m, CHIFFRES))
+        m.d[fin:fin + q - src] = bytes(m.d[src:q])
+        m.d[fin + q - src] = 0
+        c = m.d[q + 1]
+        q += 2
+        if c in (0x43, 0x4E, 0x50, 0x52):
+            fin = CHIFFRES + len(T.chaine_proche(m, CHIFFRES))
+            a = {0x43: p + 0xE, 0x4E: p, 0x50: p, 0x52: m.w(0x17BE + 2 * m.w(p + 0x1E))}[c]
+            strcpy(m, fin, a)
+            if c == 0x52:
+                n = len(T.chaine_proche(m, CHIFFRES))
+                if m.d[CHIFFRES + n - 1] == 0x2E and m.d[q] == 0x2E:
+                    m.d[CHIFFRES + n - 1] = 0
+        src = q
+    fin = CHIFFRES + len(T.chaine_proche(m, CHIFFRES))
+    strcpy(m, fin, src)
+    return CHIFFRES
+
+
+def F_26230(m, k, msg):
+    """Message radio msg du vaisseau k : cible des communications B04 = k, parleur (B06 : pilote
+    nomme D1A2 + k ; B08 : textes 8ED6 + 0x2C B08, lus dans COMMUNIC.DAT) ; "nom: texte" (nom : indicatif
+    du pilote nomme, nom 9-12 de la table ACF, ou de la classe), codes remplaces, dans la vue
+    pendant (min(5, longueur / 2) + 5) x (ADC + 1) tours. Visage (AE0, ADF = 0) : hors modele."""
+    m.sw(0xB04, k)
+    p = s8(m.b(0xD1A2 + k))
+    m.sw(0xB06, p)
+    q = F_258c0(p, m.w(EQUIPE + 2 * k))
+    m.sw(0xB08, q)
+    if q == -1:
+        return
+    if m.b(0xAE0) != 0 and m.b(0xADF) == 0:
+        raise ia.NonModelise("visage du message radio (0x26058)")
+    t = m.l(0x8ED6 + 0x2C * q + 4 * msg)
+    if 0 <= p <= 7:
+        nom = m.w(0x98CA + 2 * p) + 0xE
+    elif 9 <= p <= 12:
+        nom = m.w(0xACF + 2 * p)
+    else:
+        nom = m.w(0x49DC + 0x6F * m.w(CLASSE + 2 * k))
+    b = LOCAUX_RADIO
+    s_ = T.chaine_proche(m, nom) + b": " + T.chaine_lointaine(m, t) + b"\0"
+    m.d[b:b + len(s_)] = s_
+    r = F_26108(m, b)
+    n = len(T.chaine_proche(m, b))                                   # 0x610a
+    duree = s16((min(5, n >> 1) + 5) * (s8(m.b(0xADC)) + 1))
+    strcpy(m, 0x8DF8, r)                                              # 0x2602d
+    F_23ee1(m, 0x8DF8, m.ds, octet(m, 0x2E19), duree)
 
 
 def F_23c9e(m):
@@ -328,7 +524,7 @@ def F_23de7(m):
         m.sb(0x8CF6, 0xFF)
     F_23753(m, octet(m, FOND), octet(m, 0xC284), m.w(0x6641), 1, 1, 0x796)
     if m.l(0x70E) != m.l(0x70A) and m.l(0x70E) != 0:
-        raise ia.NonModelise("message 70E efface (0x2372e)")
+        F_2372e(m, 0)
     if F_215d3(m) and m.l(0x75F) != 0:
         P.tm_sauver(m, ECRAN, m.l(0x75F), m.w(0x8D3E), m.w(0x8D40),
                     m.l(0x763), m.w(0x767))
@@ -347,7 +543,7 @@ def F_221e2(m):
     if F_221c4(m):
         m.sw(0x8D96, m.w(0x8D96) - 1)
         if m.w(0x8D96) <= 0:
-            raise ia.NonModelise("fin de la cible des communications (0x26004)")
+            F_26004(m)
 
 
 # --- lancement : "Get Ready" (0x3e516) ---------------------------------------------------------------

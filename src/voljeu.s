@@ -372,6 +372,11 @@ un_tour:
 	bsr	autotest
 	endc
 	addq.l	#1,tours
+	move.l	tours,d0		; horloge de l'original (84B4, ticks de 60 Hz : clignotements des
+	mulu.l	#12,d0			; messages) : 2,4 par tour (25 tours/s)
+	divu.l	#5,d0
+	lea	travail,a0
+	move.l	d0,$84B4(a0)
 	tst.w	lancement
 	beq.s	.b
 	move.l	lance_pas,a0
@@ -422,6 +427,25 @@ logique:
 	ifd	AUTOTEST
 ; Commandes simulees, selon le tour : rien, haut, tir, droite + vitesse, roulis, Echap (400).
 autotest:
+	ifd	CAMPAGNE		; (VOLAC : message radio de l'ailier au tour 100 ; au tour 300, joueur
+	move.l	tours,d0		; place pres du point de navigation choisi : arrivee)
+	lea	travail,a1
+	cmp.l	#100,d0
+	bne.s	.r
+	clr.b	$D236+1(a1)
+.r:	cmp.l	#300,d0
+	bne.s	.n
+	move.b	$660D(a1),d0
+	ext.w	d0
+	mulu	#$19,d0
+	lea	$D263(a1,d0.l),a0
+	move.l	(a0)+,$A9C2(a1)
+	move.l	(a0)+,$A9C6(a1)
+	move.l	(a0),d0
+	sub.l	#800,d0
+	move.l	d0,$A9CA(a1)
+.n:
+	endc
 	lea	touches,a0
 	move.l	tours,d0
 	sf	TOUCHE_HAUT(a0)
@@ -1029,7 +1053,7 @@ bord_st:	ds.w	1		; registre 0 de la palette du ST ($ff8240) du bureau
 travail:	ds.b	$10000		; segment des donnees de l'original (ordre 68000), a5
 	ifd	AFFICHAGE
 ecran_idx:	ds.b	64000		; ecran du jeu en index (VGA du PC)
-vue_idx:	ds.b	320*81		; tampon de la vue (lignes de 320 octets)
+vue_idx:	ds.b	320*105		; tampon de la vue (lignes de 320 octets ; Hornet : 105 lignes, table FF00)
 tas_loin:	ds.b	$10000		; tas lointain (segments $8000-$8FFF)
 carte_pc:	ds.w	$10000		; place de chaque octet du PC dans a5 (pc_mot)
 	endc

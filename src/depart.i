@@ -379,7 +379,8 @@ aff_3f068:
 	subq.w	#2,d0
 	bgt.s	.p
 	move.w	#-1,$77B(a5)
-	clr.b	$ADE(a5)		; (0x3118d : textes des communications, sans effet)
+	bsr	textes_radio		; (0x3118d)
+	clr.b	$ADE(a5)
 	move.w	#8,$767(a5)
 	clr.b	$AE0(a5)
 	cmp.w	#2,$9D86(a5)
@@ -391,6 +392,91 @@ aff_3f068:
 .nm1:	NONMOD	102			; (0x26004)
 .nm2:	NONMOD	103
 .champs:	dc.w	4,$46BC,5,$46D0,2,$46E4,3,$46F8,-1
+
+; 0x3118d (preparation de la mission) : textes radio des pilotes nommes des 32 fiches (classe 6EA0 - 5 :
+; 0-7, et au-dela de 8 : parleur - 1 et drapeaux du pilote 0x44dc4), puis des parleurs 13 et 12
+; (Kilrathi, Confederation) ; visages non charges (comme l'original sans memoire paginee : AE0 = 0)
+textes_radio:
+	ENTREE
+	moveq	#0,d4
+.l:	move.w	d4,d0
+	mulu	#$2A,d0
+	move.w	$6EA0(a5,d0.l),d5
+	subq.w	#5,d5
+	bmi.s	.n
+	cmp.w	#8,d5
+	beq.s	.n
+	bgt.s	.g
+	move.w	d5,d0
+	bsr.s	textes_parleur
+	bra.s	.n
+.g:	move.w	d5,d0
+	subq.w	#1,d0
+	bsr.s	textes_parleur
+	move.w	d5,d0			; (0x44dc4)
+	sub.w	#9,d0
+	moveq	#$1A,d1
+	bsr	F_44d2b
+	move.w	d5,d0
+	sub.w	#9,d0
+	moveq	#$20,d1
+	bsr	F_44d44
+.n:	addq.w	#1,d4
+	cmp.w	#32,d4
+	blt.s	.l
+	moveq	#$D,d0
+	bsr.s	textes_parleur
+	moveq	#$C,d0
+	bsr.s	textes_parleur
+	SORTIE
+
+; 0x3107a : d0.w = p : les 11 textes radio du parleur p (COMMUNIC.DAT, dans mission.bin : 80 octets
+; par texte, 11 par parleur), chacun dans le tas lointain (sa longueur + 1), pointeurs en 8ED6 + 0x2C p
+; + 4 k ; un parleur deja charge : textes recopies a la meme place (l'original les rend et les
+; realloue)
+textes_parleur:
+	ENTREE
+	move.w	d0,d4
+	moveq	#0,d5			; k
+.l:	move.l	donnees_mission+16,d0
+	lea	donnees_mission,a2
+	add.l	d0,a2
+	move.w	d4,d0
+	mulu	#$370,d0
+	add.l	d0,a2
+	move.w	d5,d0
+	mulu	#$50,d0
+	add.l	d0,a2			; texte
+	moveq	#0,d6			; longueur (80 au plus)
+.n:	cmp.w	#$50,d6
+	beq.s	.m
+	tst.b	(a2,d6.w)
+	beq.s	.m
+	addq.w	#1,d6
+	bra.s	.n
+.m:	move.w	d4,d0
+	mulu	#$2C,d0
+	lea	$8ED6(a5,d0.l),a3
+	move.w	d5,d0
+	lsl.w	#2,d0
+	add.w	d0,a3
+	tst.l	(a3)
+	bne.s	.h
+	move.w	d6,d0
+	addq.w	#1,d0
+	bsr	alloc_loin
+	move.l	d0,(a3)
+.h:	move.l	(a3),d0
+	bsr	loin_adr
+	move.w	d6,d0
+	bra.s	.c1
+.c:	move.b	(a2)+,(a0)+
+.c1:	dbra	d0,.c
+	clr.b	(a0)
+	addq.w	#1,d5
+	cmp.w	#11,d5
+	blt.s	.l
+	SORTIE
 
 ; --- cockpit a l'ecran (0x3ea73) -------------------------------------------------------------------
 ; 0x3e9f7 : couleurs des voyants (B9 a BE) et du fond de la vue depuis 2E00 (DAC)
@@ -486,9 +572,10 @@ vue_5386:
 aff_3ea73:
 	ENTREE
 	move.w	d0,d4
-	tst.w	$8D96(a5)
-	bgt	.nm1
-	cmp.b	$3BEE(a5),d4
+	tst.w	$8D96(a5)		; (message radio en cours : arrete, 0x26004)
+	ble.s	.r0
+	bsr	radio_26004
+.r0:	cmp.b	$3BEE(a5),d4
 	bne.s	.a
 	tst.w	C_VUE(a5)
 	beq	.v
@@ -559,7 +646,6 @@ aff_3ea73:
 .r:	move.l	(a0)+,(a1)+
 	dbra	d0,.r
 .f:	SORTIE
-.nm1:	NONMOD	104			; (0x26004)
 .nm2:	NONMOD	105			; (autre vue du cockpit)
 .nm3:	NONMOD	106			; (0x243eb)
 

@@ -404,3 +404,35 @@ dans `CLAUDE.md` (Decisions d'architecture).
   (cockpit du Hornet, ecran de navigation, radio ; les instruments tirent au hasard et ecrivent
   dans l'etat du jeu : `controle_falcon.py`), puis VOL.PRG avec la mission ; un briefing minimal ;
   la suite de la mission (pilote automatique, carte, points de navigation, appontage).
+
+## 2026-10-26 : arrivee aux points de navigation et messages radio (modele, 68030, VOL.PRG)
+
+- **Modele** (`instruments.py`, `cockpit.py` ; detail : `docs/analyse.md`, "Points de navigation et
+  radio") : arrivee `0x22bb7` (messages "Objective Reached", "Already Visited", "Wait for ...",
+  objectif suivant `0x22ab4`, `0x22a5f`), messages des ecrans du cockpit (`0x219d1`, `0x21aa4`,
+  `0x21b11` ; le message du verrouillage `77D`, avant hors modele, en profite), radio `0x26230`
+  (texte de `COMMUNIC.DAT`, codes `$C $N $P $R`, texte coupe dans la vue `0x235b0`, fin `0x26004`,
+  effacement `0x2372e`). Contre l'original : `verif_pc.py -n -r` (nouveaux forcages : joueur au
+  point, message en attente), 600 pas de campagne et 600 de TrainSim avec tir : **0 ecart**.
+- **68030** : `cockpit.i` (`msg_*`, `radio_*`), `instruments.i` (`nav_22bb7`, `nav_22ab4`...),
+  `depart.i` (`textes_radio` : `COMMUNIC.DAT` dans `mission.bin`, 5e partie ; textes dans le tas
+  lointain). Variables locales de l'original : zone `LOCAUX` = `FC00` du DGROUP, dans la carte de
+  l'etat (contexte, cadre). `aff68.py` : `NAV=n`, `RADIO=n` (forcages), `CAS_NAV=n` (arrivees
+  forcees appelees directement, puis les ecrans) ; horloge 84B4 comme VOL.PRG. Campagne 1 000 tours
+  (avec radio, une image sur 2), 2 000 arrivees forcees, TrainSim 4 adversaires : **0 ecart**.
+- **Etat de depart** (`etat_depart.fiche_joueur`) : fiches des 8 pilotes (fichier `180C` -> `9912`,
+  `98CA`) et du joueur (`C240` = `9A42` : nom et indicatif par defaut de l'original, "Blair" /
+  "Maverick" ; dans l'original, le joueur les donne a la fin du premier simulateur de vol) ; aussi dans l'etat du TrainSim (VOL.PRG en part pour
+  la campagne). Sans elles, `$R` lisait un grade quelconque et la copie sans fin ecrasait le DGROUP.
+- **Horloge 84B4** (ticks de 60 Hz, interruption de l'original : clignotements) : VOL.PRG la tient
+  a tours x 12 / 5 (25 tours/s).
+- **Corrections trouvees en route** : `F_46068` (68030 : mot haut de d2 non efface, adresse
+  fausse si l'appelant y laissait quelque chose ; meme motif corrige plus bas dans `mission.i`) ;
+  **tampon de la vue de VOL.PRG** (`vue_idx`) de 81 lignes : la vue du Hornet en a 105, son
+  remplissage debordait sur le tas lointain (sauvegardes du cockpit, puis textes radio).
+- **VOL.PRG** (`VOLAC.PRG`) : message radio force au tour 100 ("SPIRIT: My honor is to obey." en
+  haut de la vue), joueur place au point au tour 300 ("Objective Reached", destination Nav 2).
+  Juste apres, la vague du point commence et s'arrete sur les images des escortes (`0x30afb`,
+  NONMOD 124) : prochain morceau de la campagne.
+- Reste : vagues des points de navigation (`0x30afb`, `0x307f9`), visages de la radio, defilement
+  d'un message trop long (`0xd996`), pilote automatique, carte, touches de la radio, appontage.

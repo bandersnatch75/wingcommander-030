@@ -12,7 +12,7 @@ import ia  # noqa: E402
 import pilotes as P  # noqa: E402
 import texte as T  # noqa: E402
 from cockpit import (ECRAN, EQUIPE, X_ECR, F_215d3, F_221c4, octet, s8, s16, son,  # noqa: E402
-                     F_23dcc)
+                     F_23dcc, F_21b55, F_21bac)
 
 TYPE, PROF, CLASSE = 0xBD1A, 0xB862, 0xBFF8
 ETAT = 0xCA56                       # 9 : detruit
@@ -449,11 +449,6 @@ def F_22178(m, i):
     return change
 
 
-def F_21b55(m, si):
-    if m.l(si + 0xB) != 0:
-        raise ia.NonModelise("message du cockpit (0x219d1)")
-
-
 def F_25480(m):
     """Ecran de droite, mode 3 : titre (AUTO TARGETTING / LOCKED TARGET), nom et distance de la
     cible (champ 1), son image (classe +0x6B : 4 parties, pleines si la protection est au-dessus
@@ -621,8 +616,10 @@ def F_22e95(m):
     """Mise a jour de l'ecran de navigation : point choisi suivi (0x22d87), distance redessinee
     quand elle change."""
     if F_22e38(m, m.b(0x660D)):
-        raise ia.NonModelise("point de navigation perdu (0x22a5f)")
-    F_22d87(m, m.b(0x660D))
+        F_22a5f(m)
+        m.sw(0xCA46 + 2, 0)                     # (0x221a9 (1))
+    else:
+        F_22d87(m, m.b(0x660D))
     if m.l(0x775) != m.l(0xC686):
         F_227e5(m)
 
@@ -653,7 +650,8 @@ def F_2498d(m, k, msg):
     hors TrainSim et lancement, vue du cockpit, pas de message en cours."""
     if ia.F_22029(m, 1) != 4 and m.w(0x3077) == 0 and m.w(0xAC) == 0 and m.w(0x6624) == 0 \
             and not F_221c4(m):
-        raise ia.NonModelise("message radio a l'ecran (0x26230)")
+        import cockpit
+        cockpit.F_26230(m, k, msg)
 
 
 def F_2449b(m):
@@ -733,7 +731,86 @@ def F_22d18(m, n, d, j):
 def F_22d4f(m, n, d):
     """Arrivee au point n : a moins de 6 000 (types 3, 4 : vaisseaux) ou 1 500."""
     if (0x1770 if m.w(0xD25B + 0x19 * n) in (3, 4) else 0x5DC) > d:
-        raise ia.NonModelise("arrivee a un point de navigation (0x22bb7)")
+        F_22bb7(m, n, 0)
+
+
+def F_22b64(m):
+    """Un vaisseau 0-9 en vol (type >= 12) en mode 10 (AE4C) dont le point (C8AE) n'est pas au-dela
+    du point courant de la liste (C684)."""
+    for si in range(10):
+        if m.w(TYPE + 2 * si) >= 0xC and m.w(0xAE4C + 2 * si) == 0xA \
+                and m.b(0xC8AE + si) <= m.b(0xC684):
+            return 1
+    return 0
+
+
+def F_22b9c(m):
+    return 1 if m.w(0xAE4C) == 1 or F_22b64(m) else 0
+
+
+def F_22a5f(m):
+    """Point suivant de la liste (C684 + 1) ; apres trois tours de liste sans point valable :
+    retour au premier (C684 = 0, 660D = C462). Rend 1 si un point a ete trouve."""
+    import mission
+    si = 0
+    while si < 3:
+        if mission.F_229d5(m, m.b(0xC684) + 1):
+            break
+        if m.b(0xC684) == 0:
+            si += 1
+    if si >= 3:
+        m.sb(0xC684, 0)
+        m.sb(0x660D, m.b(0xC462))
+    return 1 if si < 3 else 0
+
+
+def F_22ab4(m):
+    """Objectif atteint : premier point de la liste (C462) ni a sauter ni deja visite ; au bout de la
+    liste : le premier, puis le suivant valable (0x22a5f) ; ecran de droite a redessiner."""
+    import mission
+    mission.F_229d5(m, 0)
+    while True:
+        if mission.F_229d5(m, m.b(0xC684)) and not _nav_drap(m, m.b(0xC462 + m.b(0xC684)), 1):
+            break
+        m.sb(0xC684, m.b(0xC684) + 1)
+        if m.b(0xC684) >= m.b(0xBD18) or m.b(0xC462 + m.b(0xC684)) == -1:
+            break
+    if m.b(0xC684) >= m.b(0xBD18) or m.b(0xC462 + m.b(0xC684)) == -1:
+        mission.F_229d5(m, 0)
+        F_22a5f(m)
+    m.sw(0xCA46 + 2, 0)                     # (0x221a9 (1))
+
+
+def F_22bb7(m, n, force):
+    """Arrivee au point n. Point choisi (660D) : "Objective Reached" (ou "Already Visited"), objectif
+    suivant (0x22ab4) ; sauf si un vaisseau du groupe (D3E6) attend (0x22b9c) et que le point en a un
+    autre : "Wait for <classe>" (type 1 : rien si son vaisseau 0x6EA6 est en etat 1). Point d'un
+    autre type que 1, pas choisi ou atteint : visite (drapeau 1) ; message radio 6 de son vaisseau
+    s'il est du groupe et pas encore visite."""
+    r = 0x19 * n
+    t = m.w(0xD25B + r)
+    c = m.w(0xD3E6)
+    di = ia.F_45353(m, m.w(0xD3E6))
+    autre = 1 if m.b(0x660D) != n else 0
+    suite = 0
+    if m.b(0x660D) == n:
+        if force or not F_22b9c(m) or di == -1 or m.b(0xD25D + r) == m.w(0xD3E6):
+            msg = 0x8E6 if _nav_drap(m, n, 1) else 0x8F6
+            F_21bac(m, msg, m.ds, octet(m, 0x2E19), 4)
+            autre = suite = 1
+        elif not (t == 1 and m.b(0x6EA6 + 0x2A * c) == 1):
+            nom = T.chaine_proche(m, m.w(0x49DC + 0x6F * m.w(CLASSE + 2 * di)))
+            t_ = b"Wait for " + nom + b"\0"
+            a = m.w(0x779) & 0xFFFF
+            m.d[a:a + len(t_)] = t_
+            F_21bac(m, m.w(0x779), m.ds, octet(m, 0x2E19), 4)
+    if t != 1 and autre:
+        if not _nav_drap(m, n, 1) and di != -1 and m.b(0xD25D + r) == m.w(0xD3E6) \
+                and m.w(CLASSE + 2 * di) != 8:
+            ia.F_24410(m, di, 6)
+        F_227cf(m, n, 1)
+    if suite:
+        F_22ab4(m)
 
 
 def F_22d87(m, n):
@@ -771,8 +848,10 @@ def F_24bba_logique(m, si=0):
             mission.F_230d2(m, 1)
             if m.w(0xCA48) == 5:
                 if F_22e38(m, m.b(0x660D)):
-                    raise ia.NonModelise("point de navigation perdu (0x22a5f)")
-                F_22d87(m, m.b(0x660D))
+                    F_22a5f(m)
+                    m.sw(0xCA46 + 2, 0)
+                else:
+                    F_22d87(m, m.b(0x660D))
         if rem(m.w(0xC752), 4) == 0:
             m.sb(0x8D92, F_21c4e(m, 0))
         F_2449b(m)
@@ -873,7 +952,8 @@ def F_3ea73(m, v):
     tampon (alloue : 0x5386)."""
     import frontieres
     if F_221c4(m):
-        raise ia.NonModelise("fin de la cible des communications (0x26004)")
+        import cockpit
+        cockpit.F_26004(m)
     if octet(m, 0x3BEE) == v:
         if m.w(0xA812) != 0:
             P.tm_remplir(m, 0xA812, octet(m, 0x2E25))

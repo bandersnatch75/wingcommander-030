@@ -296,6 +296,30 @@ MACHINE = (
 )
 
 
+# Fiche du joueur ([C240], 9e fiche de la table des pilotes 98CA ; nom, indicatif en +0xE,
+# grade en +0x1E), remplie dans l'original par le joueur a la fin du premier simulateur de vol ; ici
+# les valeurs par defaut de l'original (Blair / Maverick) ; le Falcon la demandera au joueur.
+JOUEUR = 0x9A42
+NOM_PILOTE, INDICATIF, GRADE = b"Blair", b"Maverick", 0
+
+
+PILOTES_FICHIER = 0x180C                 # fiches de depart des 8 pilotes (TANAKA / SPIRIT...) dans le
+                                         # DGROUP du fichier : recopiees en 9912 (98CA : leurs adresses)
+
+
+def fiche_joueur(d, nom=NOM_PILOTE, indicatif=INDICATIF, grade=GRADE):
+    """Fiches des pilotes au debut de la campagne (mesure : en vol, 9912.. = fichier 180C..) et
+    fiche du joueur."""
+    for k in range(8):
+        a = 0x9912 + 0x26 * k
+        d[a:a + 0x26] = d[PILOTES_FICHIER + 0x26 * k:PILOTES_FICHIER + 0x26 * (k + 1)]
+        struct.pack_into("<H", d, 0x98CA + 2 * k, a)
+    struct.pack_into("<H", d, 0xC240, JOUEUR)
+    d[JOUEUR:JOUEUR + 0xE] = nom[:13].ljust(0xE, b"\0")
+    d[JOUEUR + 0xE:JOUEUR + 0x1E] = indicatif[:15].ljust(0x10, b"\0")
+    struct.pack_into("<H", d, JOUEUR + 0x1E, grade)
+
+
 def etat_falcon(exe, adversaire, graines=None):
     """Tete d'une etape du TrainSim (adversaire 0 a 3), ou d'une mission de la campagne
     (adversaire None : la mission (serie, numero) est donnee a mission.F_mission ; mesure du
@@ -305,6 +329,8 @@ def etat_falcon(exe, adversaire, graines=None):
     d = bytearray(dgroup_exe(exe))
     if adversaire is not None:
         struct.pack_into("<h", d, 0x3079, adversaire)
+    fiche_joueur(d)                      # (lue par la radio seulement : aussi pour VOL.PRG, qui part
+                                         #  de l'etat du TrainSim pour la campagne)
     for a, f, v, _ in MACHINE:
         struct.pack_into(f, d, a, v)
     for (a, n), g in zip(GRAINES, graines or ()):

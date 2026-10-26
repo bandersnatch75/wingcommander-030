@@ -426,9 +426,9 @@ frontiere sans effet (seules les ecritures du modele sont alors comparees).
   avant la boucle) ; produits 16 bits (x^2 + y^2 du verrouillage) ; indices negatifs (cible -1) ;
   0x8b45 / 0x8ae9 hors de 0..359 lisent hors de la table ; marques de la cible en coins (un sixieme
   des cotes + 1) ou en cadre (verrouillage manuel 6641).
-- Hors modele (rares, a faire au besoin) : messages du cockpit (0x219d1, 0x21b81), navigation
-  (0x22d87, 0x230d2), modes 0, 2, 4 a 8 des ecrans, curseur des messages (0x24660), alarmes et fin
-  de mission de la campagne, vues 1 a 7.
+- Hors modele (rares, a faire au besoin) : modes 0, 2, 4 a 8 des ecrans, curseur des messages
+  (0x24660), vues 1 a 7 ; (messages des ecrans, navigation, radio : faits, section "Points de
+  navigation et radio").
 
 ## Banc de l'original (2026-10-22)
 `tools-py/wc/banc.py` : **WC.EXE entier execute dans Unicorn** (x86 16 bits, mode reel), avec un
@@ -740,9 +740,54 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   identiques** (`0x5515` et toutes les fonctions modelisees, 0 ecart, aucune branche non
   modelisee) ; `-p -s` : la preparation, le lancement et le debut de la boucle
   (`mission.F_mission(1, 0)`) contre l'original, pile reellement utilisee exclue.
-- Reste pour cette mission : pilote automatique, carte, radio (touches), arrivee aux points de
-  navigation et combats (Dralthi), appontage, fin de mission ; puis le portage 68030, le cockpit du
-  Hornet et les affichages propres a la campagne (ecran de navigation).
+- Reste pour cette mission : pilote automatique, carte, radio (touches), combats (Dralthi) et
+  vagues des points de navigation (images des escortes : 0x30afb), appontage, fin de mission.
+
+### Points de navigation et radio (2026-10-26)
+- **Arrivee** (`0x22bb7(n, force)`, depuis `0x22d4f` : a moins de 1 500, 6 000 pour un vaisseau de
+  type 3 ou 4) : point choisi (`660D`) : message de l'ecran de droite **"Objective Reached"**
+  (`0x8F6` ; deja visite, bit 1 de `D25E` : **"Already Visited"**, `0x8E6`), 4 clignotements,
+  puis l'objectif suivant (`0x22ab4` : premier point de la liste `C462` ni a sauter ni visite ; au
+  bout : `0x22a5f`, le suivant valable, trois tours de liste au plus ; ecran de droite a redessiner).
+  Sauf si un vaisseau du groupe attend (`0x22b9c` : joueur en mode 1 (`AE4C`), ou un vaisseau en
+  mode 10 dont le point `C8AE` n'est pas au-dela de `C684`) et que le point appartient a un autre
+  groupe que `[D3E6]` : **"Wait for <classe>"** (`sprintf` dans `[779]`) ; type 1 (porte-avions)
+  dont le vaisseau est en etat 1 : rien. Tout point d'un autre type que 1, pas choisi ou atteint :
+  visite (bit 1) ; s'il n'etait pas visite et que son vaisseau est du groupe : message radio 6.
+- **Messages des ecrans du cockpit** (fiches de 15 octets `8D20` gauche, `8D2F` droite : contexte,
+  x, y, couleur, couleur affichee, clignotements, texte lointain) : `0x21b11` / `0x21b81` (en bas de
+  l'ecran de droite, y = `[9F54]` - 6), `0x21bac` (s'il n'y est pas deja), `0x219d1` (redessine a
+  chaque image ; couleur du fond `2E16` un tiers du temps : **horloge `84B4`** en ticks de 60 Hz,
+  tiers de 40 ; un clignotement de moins a chaque retour a la couleur ; a 0 : efface), `0x21aa4`
+  (retire = redessine dans la couleur du fond). L'horloge est tenue par l'interruption : sur le
+  Falcon, 2,4 ticks par tour (VOL.PRG : tours x 12 / 5).
+- **Radio** (`0x2498d` -> `0x26230(k, msg)`) : cible des communications `B04` = k ; parleur :
+  pilote nomme (`D1A2 + k` -> `B06`), textes `B08` = `0x258c0` (pilote 0-7 ; 9-12 : - 1 dans
+  l'equipe 1 ; aucun : 12 Confederation, 13 Kilrathi) ; texte : pointeur lointain
+  `8ED6 + 0x2C B08 + 4 msg`, lu au debut de la mission dans **`COMMUNIC.DAT`** (`0x3118d` /
+  `0x3107a` : 80 octets par texte, 11 par parleur ; parleurs des 32 fiches de pilote, `6EA0` - 5,
+  puis 13 et 12 ; au-dela de 8 : drapeaux du pilote `0x44dc4`). Message `"nom: texte"` (nom :
+  indicatif `[98CA + 2 p] + 0xE`, table `ACF` pour 9-12, sinon nom de la classe), codes remplaces
+  (`0x26108` : `$C` indicatif du joueur `[C240] + 0xE`, `$N` / `$P` son nom, `$R` son grade, table
+  `17BE` ; autre : rien), copie en `8DF8`, puis `0x23ee1` : message en `70A`, couleur `2E19`, duree
+  `8D96` = (min(5, longueur / 2) + 5) x (`ADC` + 1) tours. Dans la vue (`0x235b0`, depuis
+  `0x23c9e`) : cadre `[780 + 4 cockpit]` de (0x13F - 2 x) x 0x3C, coupe tous les (largeur / 6)
+  caracteres apres le dernier espace (la place du retour a la ligne est calculee en avant du texte
+  copie, comme l'original) ; contexte de texte et tampons **sur la pile de l'original**. Fin
+  (`0x221e2` : duree a 0 -> `0x26004`) ; message efface par `0x2372e` (`0x23de7`). Visages (`AE0`
+  et `ADF` = 0, memoire paginee) : non modelises ; le banc (sans EMS) a `AE0` = 0.
+- **Fiches des pilotes** : au debut de la campagne, les 8 fiches de 0x26 octets (`TANAKA` /
+  `SPIRIT`...) sont recopiees du DGROUP du fichier (`180C`) en `9912`, adresses en `98CA` ; le
+  joueur en `9A42` (`[C240]`) : nom, indicatif (+0xE), grade (+0x1E), donnes par le joueur a la fin
+  du premier simulateur de vol (valeurs par defaut de l'original : Blair / Maverick).
+- **Verification** : `verif_pc.py -n -r -s campagne.txt 600` (joueur place au point choisi tous les
+  100 pas, message radio force tous les 60) : tous les sites 0 ecart, aucune branche non
+  modelisee ; l'horloge `84B4` changee pendant un site est rejouee avec chacune de ses valeurs ;
+  table des touches (`79B9 + code`) ecrite par l'interruption du clavier : hors comparaison.
+  Le modele range les variables locales de l'original dans `FC00` (contexte, cadre, textes) : les
+  pointeurs `80CC` / `80E2` vers la pile de l'original sont acceptes.
+- **Limites** : un message plus long que l'ecran (`"Wait for Tiger's Claw"`) fait defiler le texte
+  (`0xd996`, non modelise).
 
 ### IA des vaisseaux (2026-10-22)
 Deux couches, **modelisees toutes deux (0 ecart)** : l'actionneur, et la decision du combat du

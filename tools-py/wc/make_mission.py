@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 # Donnees de la preparation d'une mission (TrainSim, campagne) pour le 68030 (src/mission.i), tirees de la
 # copie du joueur (jamais diffusees) : build/data/mission.bin.
-#   +0 : 4 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor ;
+#   +0 : 5 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor,
+#     textes radio ;
 #   missions : nombre (mot), puis par mission : serie, numero (mots), 6 blocs (destination,
 #     taille : mots ; octets, pairs) = ce que 0x3601a copie de MODULE.000 dans le DGROUP ;
 #   cockpits : nombre, puis par cockpit : classe, destination (E464), taille (octets), mots :
 #     table des vues (fichier classe + 0x11 : PCSHIP.V04, PCSHIP.V00 ; bloc 6) ;
 #   tailles : nombre, puis (fichier, bloc : mots ; taille : mot long) des images de la liste
 #     2D22 (budget de 0x3e96f) ;
-#   decor : objets de decor des series (CAMP.000, bloc 0 : 13 x 4 x (image, lacet, tangage, roulis)).
+#   decor : objets de decor des series (CAMP.000, bloc 0 : 13 x 4 x (image, lacet, tangage, roulis)) ;
+#   textes radio : COMMUNIC.DAT tel quel (14 parleurs x 11 textes de 80 octets : 0x3107a).
 # Les blocs sont dans l'ordre du 68000 (carte de l'etat, etat68.py), a leur place dans le DGROUP.
 # Usage : make_mission.py [SORTIE]
 import struct
@@ -68,11 +70,13 @@ def main():
         n += 1
         si += 6
     tailles = struct.pack(">H", n) + tailles
-    tete = 16
-    data = struct.pack(">4I", tete, tete + len(missions), tete + len(missions) + len(cockpit),
-                       tete + len(missions) + len(cockpit) + len(tailles))
-    sortie.write_bytes(data + missions + cockpit + tailles + decor)
-    print(f"{sortie.relative_to(RACINE)} : {len(data + missions + cockpit + tailles + decor)} octets "
+    radio = (mission.GAMEDAT / "COMMUNIC.DAT").read_bytes()
+    tete = 20
+    data = struct.pack(">5I", tete, tete + len(missions), tete + len(missions) + len(cockpit),
+                       tete + len(missions) + len(cockpit) + len(tailles),
+                       tete + len(missions) + len(cockpit) + len(tailles) + len(decor))
+    sortie.write_bytes(data + missions + cockpit + tailles + decor + radio)
+    print(f"{sortie.relative_to(RACINE)} : {len(data + missions + cockpit + tailles + decor + radio)} octets "
           f"({nom} : {len(MISSIONS)} missions, {len(COCKPITS)} cockpits, {n} tailles)")
 
 if __name__ == "__main__":

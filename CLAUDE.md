@@ -48,9 +48,10 @@ francais.
   [GRAINE]]`** (~1 min / 100 pas : DGROUP et tampon de la vue compares a l'original a chaque appel,
   0 ecart attendu ; `-i` : images du modele et des ecarts). Cockpit, textes, instruments :
   `cockpit.py`, `instruments.py`, `texte.py`, `pilotes.py`, `pc.py` ; **`verif_pc.py [-p] [-t] [-w]
-  [-i DOSSIER] [ADVERSAIRE] [PAS] [SITE...]`** (~2 s par pas : memoire du PC, ecran, DAC compares
-  apres chaque morceau de l'original ; `-p` depuis la preparation, `-t` la souris vise et tire,
-  `-w` pauses entre les vagues ; 0 ecart attendu ; docs/analyse.md "Cockpit").
+  [-n] [-r] [-s SCRIPT] [-i DOSSIER] [ADVERSAIRE] [PAS] [SITE...]`** (~2 s par pas : memoire du PC,
+  ecran, DAC compares apres chaque morceau de l'original ; `-p` depuis la preparation, `-t` la souris
+  vise et tire, `-w` pauses entre les vagues, `-n` joueur place au point de navigation choisi tous
+  les 100 pas, `-r` message radio force tous les 60 ; 0 ecart attendu ; docs/analyse.md "Cockpit").
   **`banc.py [TICKS] [-s script] [-p etats.npz] [-i dossier]`** : WC.EXE entier dans Unicorn
   (DOS/BIOS minimaux, horloge 60 Hz deterministe, clavier et souris scriptes, captures VGA) ;
   `-p` : DGROUP a chaque pas du vol, lu par `etat.py etats.npz [PAS...]` ; parcours jusqu'au
@@ -101,7 +102,8 @@ francais.
   (`make_vol.py`, `make VOL_ETAT="capture n" -B build/data/vol_etat.bin` : un etat capture),
   adversaire choisi par 1 a 4 dans les 2 premieres secondes, ou 5 : mission 1 de la campagne
   (Enyo 1, cockpit du Hornet, tube de lancement ; `-DCAMPAGNE` : forcee ; `VOLAC.PRG` : avec
-  `-DAUTOTEST`, `scripts/shot.sh VOLAC.PRG 360` : tube, 450 : vol vers Nav 1), preparation de la
+  `-DAUTOTEST`, `scripts/shot.sh VOLAC.PRG 360` : tube, 450 : vol vers Nav 1 ; radio forcee au tour 100 : 560,
+  joueur au point au tour 300 : 966 "Objective Reached", puis NONMOD 124), preparation de la
   mission et lancement en 68030 : `src/mission.i`, donnees `make_mission.py` -> `mission.bin`) ;
   `VOLA.PRG` (`-DAUTOTEST=1` : commandes simulees, Echap au tour 400 : `scripts/shot.sh VOLA.PRG
   600`, message de fin vers VBL 1250) ; `VOLB.PRG` (`-DBENCH=1` : 300 tours d'affilee, temps du tour
@@ -128,7 +130,9 @@ francais.
   **Affichage 68030 contre le monde du Falcon en Python** : `tools-py/wc/aff68.py [ADVERSAIRE
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 tours : DGROUP, ecran, vue, tas,
   DAC compares a `monde.py` apres l'etape et chaque tour ; `GARDE=debut-fin` : ecritures dans le
-  DGROUP avec la routine). A lancer apres chaque changement de l'affichage ou de la logique.
+  DGROUP avec la routine ; campagne : `NAV=n` / `RADIO=n` forcent arrivees et messages radio,
+  `CAS_NAV=n` : n arrivees forcees appelees directement). A lancer apres chaque changement de
+  l'affichage ou de la logique.
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.
 - Prototype du moteur (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`

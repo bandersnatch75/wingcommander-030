@@ -95,7 +95,10 @@ class Monde(frontieres.Falcon, pc.MemPC):
     def frontiere(self, off, *args):
         if off == 0x72DB:                     # chargement du bloc (fichier, bloc)
             return frontieres.poignee(args[0], args[1])
-        if off in (0x10612, 0x3118D):         # memoire rendue ; textes des communications
+        if off == 0x10612:                    # memoire rendue
+            return 0
+        if off == 0x3118D:
+            textes_radio(self)
             return 0
         if off == 0x70C4:                     # pointeur rendu et mis a zero
             self.sl(args[0], 0)
@@ -167,6 +170,44 @@ class Monde(frontieres.Falcon, pc.MemPC):
         if f is not None:
             return f(self, *args) or 0
         return super().affichage(off, *args)
+
+
+def charger_textes(m, p):
+    """0x3107a : les 11 textes radio du parleur p (COMMUNIC.DAT : 80 octets par texte, 11 par
+    parleur), chacun dans le tas lointain (sa longueur + 1), pointeurs en 8ED6 + 0x2C p + 4 k ;
+    un parleur deja charge : textes recopies a la meme place (l'original les rend et les realloue)."""
+    d = (mission.GAMEDAT / "COMMUNIC.DAT").read_bytes()
+    for k in range(11):
+        t = d[p * 0x370 + k * 0x50:][:0x50].split(b"\0")[0] + b"\0"
+        a = 0x8ED6 + 0x2C * p + 4 * k
+        if m.l(a) == 0:
+            seg = m.loin
+            m.loin += (len(t) + 15) >> 4
+            m.sl(a, seg << 16)
+        x = m.lin(m.l(a))
+        m.ram[x:x + len(t)] = t
+
+
+def textes_radio(m):
+    """0x3118d (preparation de la mission) : textes radio des pilotes nommes des 32 fiches (classe
+    6EA0 - 5 : 0-7, et au-dela de 8 : parleur - 1 et drapeaux du pilote 0x44dc4), puis des parleurs
+    13 et 12 (Kilrathi, Confederation). Visages (0x258f4) : non charges (comme l'original sans
+    memoire paginee : AE0 = 0)."""
+    for di in range(32):
+        si = s16(m.w(0x6EA0 + 0x2A * di) - 5)
+        if 0 <= si < 8:
+            charger_textes(m, cockpit.F_258c0(si, 0))
+        if si > 8:
+            charger_textes(m, cockpit.F_258c0(si, 1))
+            ia.F_44d2b(m, si - 9, 0x1A)                 # 0x44dc4
+            ia.F_44d44(m, si - 9, 0x20)
+    charger_textes(m, cockpit.F_258c0(-1, 1))
+    charger_textes(m, cockpit.F_258c0(-1, 0))
+
+
+def s16(v):
+    v &= 0xFFFF
+    return v - 0x10000 if v & 0x8000 else v
 
 
 def palette():
