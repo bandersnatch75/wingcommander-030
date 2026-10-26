@@ -43,6 +43,9 @@ BLOCS = {
     17: None,            # PCSHIP.V00 : cockpit du Hornet
     22: [0, 1, 2], 23: [0, 1, 2], 24: [0, 1, 2], 25: [0, 1, 2],   # SHIPTYPE.V00 a V03
     30: None,            # SHIP.V08 : Tiger's Claw
+    # briefing (scenes : briefing.py)
+    4: [0, 1, 2, 4, 5],  # BRIEFING.VGA : fonds, ecran mural, commandant, public (corps, tetes)
+    6: [0, 1, 9],        # TALKING.VGA : visages (commandant, Spirit, joueur)
 }
 
 

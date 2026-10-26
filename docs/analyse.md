@@ -808,6 +808,43 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
 - **Date et heure de la campagne** : `C274` (jour 110, an 2654) et `C278` (6 h 00), recopies au
   demarrage du DGROUP du fichier (`17FC`), juste avant les fiches des pilotes (`180C`) ;
   `[9556]` = `C278`, `[9558]` = `C274`.
+- **Scenes** (repartiteur `0x34b2e`, appele par la boucle du briefing `0x33310` ; chaque scene anime
+  sa propre boucle au rythme de la phonetique) : 0 salle et ecran mural (`0x33c57`, 22 trames), 1
+  salle (`0x33da0`), 2 commandant devant l'ecran (`0x35061` puis l'animateur `0x4a0:0x25`), 3
+  "Computer, display Alpha" (`0x34037` : travelling), 4 **plan de navigation** (`0x4a0:0x20` ->
+  `0x32c84`, overlay `0x31940`), 5 fin (`0x33e5e` : le public se leve), 20-30 gros plan du parleur
+  `s - 20` (`0x357c2` puis `0x35b0c` : yeux, bouche ; TALKING.VGA bloc `s - 20`, positions `12EA + 8 si`).
+  Tampon de la scene `9ED6` : 320 x 128 hors ecran, recopie a l'ecran en y = 24 (`[7A5A]`) ; sous-titre
+  dans `A98E` (lignes 152-199). Images : `[988C]` BRIEFING.VGA bloc 0 (fonds), `[975A]` bloc 1 (ecran
+  mural), `[987E]` bloc 4 (corps), `[9872]` bloc 5 (tetes), `[9888]` bloc 2 (commandant) ou le visage ;
+  public : 8 fiches de 16 octets en `136E` (corps x, y ; tete x, y ; echelle ; presence, image de la
+  tete, nombre d'images, table des images par trame), angles par trame `14E8 + 0x18 p + 2 f`,
+  decalages `1428` / `1488 + 0xC p + f` : tetes et corps mis a l'echelle par SUPERTM (`[7A8A]`).
+  Fond des gros plans selon le 3e octet de la replique (`[1659]`, table de `0x357c2`).
+- **Verification** (`verif_scenes.py`) : premiere image de chaque scene (au moment de sa premiere
+  recopie a l'ecran), modele sur la memoire de l'original : 16 scenes sur 16 identiques (pixels
+  dessines ; 129 pixels transparents de la salle gardent dans l'original le contenu d'avant).
+- **Plan de navigation** (scene 4 : `0x3633b` -> `0x32c84` -> `0x32a62` ; overlay `0x31940`, le meme
+  que la carte en vol) : point choisi `660D` = `[1659]` (a chaque replique de la scene) ; tampon 9ED6
+  realloue (260 x 156, `0xdc35`), recopie a l'ecran en y = 4 (`[7A5A]`, entree 10). Panneau a droite
+  (decoupe 0x9B-0x103 ; police 1, contexte `96A4`, `0x31940` = printf dans le tampon du contexte +
+  paragraphe) : titre, "Sector: %s" (`1184`), "System: %s" (`9574`), aile (`959C`), ordre (`1192 + 2
+  [6E86 + 0x2A [9560]]`), "Notes", note du point choisi (`D261`, sans le `?` de tete). Plan (`0x3259c`)
+  : cadre et etoiles (image 0 de COCKPIT.VGA bloc 2, `[117C]`, en (1, 1)), contexte des noms `9692`
+  (police 2) ; etendue des points et du joueur, centre `95C6` / `95C8`, echelle `1116` (150 x 135
+  avec une marge de 50 %, `0x31ac5` ; positions des points de vaisseau prises sur le vaisseau en vol) ;
+  zones des vagues (pilotes de type 0x16 "Asteroids", 0x17 "Mines" : cercle de rayon `+0x1C` / (100 x
+  echelle) au point de la vague + decalage du pilote) ; points (sauf vaisseau perdu, drapeau 2, a
+  sauter) : un point s'il n'est pas encore vu, symbole du type (table `1118`, 10 octets : forme 1
+  carre, 2 cercle, 3 triangle, 4 croix ; taille ; couleurs), nom (2E19 si choisi). **Noms** places sans
+  chevauchement (`0x31fae`) : rectangles occupes `95F2` (symboles de moins de 5, noms), essais a
+  droite, dessous centre, a gauche, dessous, dessus centre, de plus en plus loin (12, au dernier meme
+  occupe) ; un nom par vaisseau ; dessines a la fin ("%X%Y%F%s"). Cercles : **ellipse de TM.DRV**
+  (entree 19, `0x401d` : point milieu, deux regions, 32 bits ; rayons r et 7 r / 8). Les entrees de
+  TM.DRV sont au mot n + 1 de sa table (entree 6, l'image : `0xe86` ; 18 cadre, 19 ellipse, 20 ellipse
+  pleine).
+- **Verification** (`verif_carte.py`) : plan du briefing modele sur la memoire de l'original (tampon
+  rempli d'abord d'une couleur temoin) : **40 560 pixels sur 40 560 identiques**.
 - **Cadence** (banc, ticks de 60 Hz entre deux sous-titres) : environ la duree du fichier pour les
   repliques sans visage (titre 125 -> 215, plan 300 -> 310), plus pour celles qui parlent
   (animation des levres, chargement des scenes : 75 a 570). Modele : max(duree, 2 x longueur de la

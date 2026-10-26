@@ -122,8 +122,17 @@ GLOBALES = (
     (0x8E90, 14, 4), (0x8ED6, 14 * 11, 4),         # visages, textes radio (14 parleurs x 11)
     (0xC240, 1, 2), (0x17BE, 5, 2),                # fiche du joueur ; grades
     (0x2E34, 16, 2), (0x9556, 2, 2), (0xC274, 2, 2), (0x12E6, 2, 2),   # briefing : couleurs, heure, date
+    # scenes du briefing (briefing.py) : tampon, images, etat, public (fiches 136E), gros plans
+    (0x9ED6, 8, 2), (0x988C, 1, 4), (0x975A, 1, 4), (0x9872, 1, 4), (0x987E, 1, 4), (0x9888, 1, 4),
+    (0x9890, 1, 4), (0x9AE0, 1, 4), (0x98A0, 4, 2), (0x1659, 2, 2), (0x165D, 3, 2), (0x9770, 1, 2),
+    (0x14E8, 8 * 12, 2), (0x12EA, 4 * 12, 2),
+    # plan de navigation (carte.py) : echelle, centre, noms par point et etendue, rectangles occupes,
+    # noms, compteurs, cadre, symboles des types, ordres
+    (0x1114, 2, 2), (0x95C6, 2, 2), (0x95CA, 20, 2), (0x95F2, 4 * 20, 2), (0x96B6, 4 * 23, 2),
+    (0x1180, 2, 2), (0x117C, 1, 4), (0x1118, 5 * 8, 2), (0x1192, 6, 2),
+) + tuple((0x136E + 16 * p + k, 1, 2) for p in range(8) for k in (0, 2, 4, 6, 8, 0xD)
 ) + tuple((0x9912 + 0x26 * k + 0x1E, 1, 2) for k in range(9)   # grades des pilotes (98CA) et du joueur
-) + tuple(e for c in (0x9EC4, 0x9EE6, 0x9F02, 0x9F24, 0xA890, 0xFC00)  # contextes de texte (FC00 :
+) + tuple(e for c in (0x9EC4, 0x9EE6, 0x9F02, 0x9F24, 0xA890, 0xFC00, 0x9692, 0x96A4)  # contextes de texte (FC00 :
           for e in ((c, 3, 2), (c + 6, 1, 4), (c + 0xC, 2, 2))      # locaux de 0x235b0, cockpit.LOCAUX)
 ) + ((0xFC12, 8, 2),                                                 # (et son cadre)
 ) + tuple((0x443C + 0x80 * c + 0x10 * g, 6, 2) for c in range(5) for g in range(8)   # jauges

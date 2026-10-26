@@ -455,3 +455,35 @@ dans `CLAUDE.md` (Decisions d'architecture).
   `9558`).
 - Reste du briefing : scenes et visages (images de `BRIEFING.VGA`... a etudier), plan de navigation
   ("Briefing Nav Map"), cadence exacte (animation des levres).
+
+## 2026-10-26 : scenes du briefing, premiere image (etape A)
+
+- **Choix** : chaque scene du briefing montree par sa premiere image, fixe (les animations : ecran
+  mural, tetes du public, gestes, yeux et bouches, travelling, viendront ensuite) ; elle est
+  redessinee quand la scene change, comme le fait le repartiteur de l'original. Salle et public (0, 1,
+  5), commandant devant l'ecran (2, 3), gros plans (20-30) : **16 scenes sur 16 identiques a
+  l'original** (`verif_scenes.py`, pixels dessines). Plan de navigation (4) : etape B (l'image d'avant
+  reste).
+- **Falcon** : tampon de la scene = l'ecran a partir de la ligne 24 (descripteur 9ED6 : table des
+  lignes `TABLE_VGA + 48`) au lieu d'un tampon hors ecran recopie ; images dans `images.bin`
+  (BRIEFING.VGA blocs 0, 1, 2, 4, 5 ; TALKING.VGA 0, 1, 9) ; tetes du public par `su_dessiner`
+  (SUPERTM, echelle et angle). `pilotes.i` : marques des lignes a convertir decalees de la premiere
+  ligne de la table d'une surface de l'ecran (`s_dy`), sinon les lignes 128-151 restaient sans
+  conversion en true color. `aff68.py BRIEFING=1` (scenes et sous-titres) : 0 ecart ;
+  `BRIEFING_PNG=dossier` : l'ecran du 68030 par replique.
+
+## 2026-10-26 : plan de navigation du briefing (etape B)
+
+- **Modele** `tools-py/wc/carte.py` (overlay `0x31940` : echelle, zones des vagues, symboles des
+  points, noms sans chevauchement, panneau) et ellipse de TM.DRV (`pilotes.tm_ellipse`) :
+  **identique a l'original au pixel pres** (`verif_carte.py`). Le meme code fera la carte en vol.
+- **68030** : `src/carte.i`, `pilotes.i` (`tm_ellipse`) ; `briefing.i` : `brief_plan` (scene 4,
+  redessinee a chaque replique : le point choisi suit `[1659]`), `brief_preparer` (comme l'original au
+  debut du briefing : mission `0x3601a` et points de navigation `0x31c3e`, que le plan montre ; la
+  preparation de la mission les refait ensuite). Le plan est dessine a l'ecran a partir de la ligne 4
+  (l'original : tampon hors ecran recopie en y = 4) ; le remplissage final du tampon de la scene par
+  l'original n'est pas refait (il effacerait le plan a l'ecran). `aff68.py BRIEFING=1` : 24
+  repliques (scenes, plan, sous-titres), **0 ecart** ; Hatari : les trois etats du plan (Nav 1, aucun
+  point, Tiger's Claw) comme l'original.
+- Reste du briefing : animations (ecran mural, tetes du public, gestes, yeux et bouches, travelling),
+  cadence exacte (levres), gros plans avec zoom ou accessoire (`[1659]` = 2, 8 ; `1661`).

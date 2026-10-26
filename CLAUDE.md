@@ -135,7 +135,8 @@ francais.
   DGROUP avec la routine ; campagne : `NAV=n` / `RADIO=n` forcent arrivees et messages radio,
   `CAS_NAV=n` : n arrivees forcees appelees directement ; `BRIEFING=1` : repliques du briefing).
   Briefing contre l'original : `tools-py/wc/verif_briefing.py [SERIE NUMERO]` (banc, ~30 s : chaque
-  sous-titre au pixel pres). A lancer apres chaque changement de
+  sous-titre au pixel pres), `tools-py/wc/verif_scenes.py [-d]` (~1 min : premiere image de chaque
+  scene), `tools-py/wc/verif_carte.py [-i DOSSIER]` (~40 s : plan de navigation, `carte.py`) ; `BRIEFING_PNG=dossier` avec `BRIEFING=1` : ecrans du 68030. A lancer apres chaque changement de
   l'affichage ou de la logique.
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.

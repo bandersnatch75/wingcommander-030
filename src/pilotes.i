@@ -235,7 +235,15 @@ surface:
 	beq.s	.g
 	moveq	#0,d1
 .g:	move.b	d1,s_genre
+	clr.w	s_dy			; (ecran : premiere ligne de la table, en lignes de l'ecran ;
+	cmp.b	#S_ECRAN,d1		;  tampon de la scene du briefing : 24)
+	bne.s	.g2
+	move.l	s_table,a0
 	moveq	#0,d0
+	move.w	(a0),d0
+	divu	#320,d0
+	move.w	d0,s_dy
+.g2:	moveq	#0,d0
 	move.w	p_desc,d0
 	lea	4(a5,d0.l),a1
 	tst.w	p_dclip
@@ -250,6 +258,7 @@ surface:
 pixel_adr:
 	cmp.b	#S_ECRAN,s_genre
 	bne.s	.v
+	add.w	s_dy,d2			; (ligne de l'ecran)
 	movem.l	d0-d3,-(sp)		; (cases des jauges : x d1 a d0, ligne d2)
 	move.w	d0,d3
 	exg	d1,d2
@@ -266,8 +275,9 @@ pixel_adr:
 	bge.s	.xe
 	move.w	d1,(a0,d2.w*2)
 .xe:	cmp.w	400(a0,d2.w*2),d0
-	ble.s	pixel_adr_brut
+	ble.s	.rs
 	move.w	d0,400(a0,d2.w*2)
+.rs:	sub.w	s_dy,d2
 	bra.s	pixel_adr_brut
 .v:	tst.b	s_genre
 	beq.s	pixel_adr_brut
@@ -366,6 +376,11 @@ marquer_zone:
 	tst.b	s_genre
 	beq	.r			; (ni l'ecran ni la vue)
 	movem.l	d0-d1/a1,-(sp)
+	cmp.b	#S_ECRAN,s_genre
+	bne.s	.e
+	add.w	s_dy,d0			; (lignes de l'ecran)
+	add.w	s_dy,d1
+.e:
 	tst.w	d0
 	bpl.s	.a
 	moveq	#0,d0
@@ -1418,6 +1433,130 @@ tm_cadre:
 .f:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
+; Entree 19 (0x401d) : contour d'une ellipse de centre (p_x, p_y), rayons p_x2, p_y2, couleur p_coul
+; (point milieu, deux regions, calculs sur 32 bits : comme pilotes.py) ; a chaque pas, les 4 points
+; symetriques, chacun s'il est dans la decoupe ; rayon nul : segment (x - rx, y - ry) - (x + rx, y + ry)
+tm_ellipse:
+	tst.w	p_x2
+	beq.s	.seg
+	tst.w	p_y2
+	bne.s	.e
+.seg:	move.w	p_x,d0			; (entree 14)
+	move.w	p_x2,d1
+	sub.w	d1,p_x
+	add.w	d0,d1
+	move.w	d1,p_x2
+	move.w	p_y,d0
+	move.w	p_y2,d1
+	sub.w	d1,p_y
+	add.w	d0,d1
+	move.w	d1,p_y2
+	bra	tm_ligne
+.e:	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	move.b	p_coul+1,d5
+	move.w	p_x2,d0
+	muls	d0,d0
+	move.l	d0,el_a2
+	move.w	p_y2,d0
+	muls	d0,d0
+	move.l	d0,el_b2
+	move.l	el_a2,d0
+	add.l	d0,d0
+	move.l	d0,el_a2x2
+	move.l	el_b2,d0
+	add.l	d0,d0
+	move.l	d0,el_b2x2
+	clr.w	el_dx
+	move.w	p_y2,el_dy
+	move.w	p_y2,el_bx
+	clr.l	el_px
+	move.w	p_y2,d1
+	ext.l	d1
+	move.l	el_a2x2,d0
+	muls.l	d1,d0
+	move.l	d0,el_py
+	move.l	el_a2,d0		; p = a2 / 4 + b2 - a2 ry
+	asr.l	#2,d0
+	add.l	el_b2,d0
+	move.l	el_a2,d2
+	muls.l	d1,d2
+	sub.l	d2,d0
+	move.l	d0,el_p
+.r1:	move.l	el_px,d0		; region 1 : tant que px < py
+	sub.l	el_py,d0
+	bpl.s	.r2
+	bsr	.quatre
+	tst.l	el_p
+	bmi.s	.s1
+	subq.w	#1,el_dy
+	subq.w	#1,el_bx
+	move.l	el_a2x2,d0
+	sub.l	d0,el_py
+	move.l	el_py,d0
+	sub.l	d0,el_p
+.s1:	addq.w	#1,el_dx
+	move.l	el_b2x2,d0
+	add.l	d0,el_px
+	move.l	el_px,d0
+	add.l	el_b2,d0
+	add.l	d0,el_p
+	bra.s	.r1
+.r2:	move.l	el_a2,d0		; region 2
+	sub.l	el_b2,d0
+	move.l	d0,d1
+	asr.l	#1,d1
+	add.l	d1,d0
+	sub.l	el_px,d0
+	sub.l	el_py,d0
+	asr.l	#1,d0
+	add.l	d0,el_p
+.l2:	bsr.s	.quatre
+	tst.l	el_p
+	bpl.s	.s2
+	addq.w	#1,el_dx
+	move.l	el_b2x2,d0
+	add.l	d0,el_px
+	move.l	el_px,d0
+	add.l	d0,el_p
+.s2:	subq.w	#1,el_dy
+	move.l	el_a2x2,d0
+	sub.l	d0,el_py
+	move.l	el_py,d0
+	sub.l	el_a2,d0
+	sub.l	d0,el_p
+	subq.w	#1,el_bx
+	bpl.s	.l2
+	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+.quatre:				; 4 points (x +- dx, y +- dy) dans la decoupe
+	lea	s_clip,a1
+	move.w	p_x,d6
+	add.w	el_dx,d6
+	bsr.s	.col
+	move.w	p_x,d6
+	sub.w	el_dx,d6
+.col:	cmp.w	(a1),d6
+	blt.s	.cf
+	cmp.w	4(a1),d6
+	bgt.s	.cf
+	move.w	p_y,d7
+	add.w	el_dy,d7
+	bsr.s	.pt
+	move.w	p_y,d7
+	sub.w	el_dy,d7
+.pt:	cmp.w	2(a1),d7
+	blt.s	.cf
+	cmp.w	6(a1),d7
+	bgt.s	.cf
+	move.w	d6,d1
+	move.w	d7,d2
+	move.w	d6,d0
+	bsr	pixel_adr
+	move.b	d5,(a0)
+	lea	s_clip,a1
+.cf:	rts
+
 ; Entree 14 (0x3a12) : segment (p_x, p_y) - (p_x2, p_y2) ; horizontal et vertical decoupes ;
 ; oblique dans la decoupe : pas de l'original (0x3c32) ; oblique a decouper : non modelise.
 tm_ligne:
@@ -1664,6 +1803,17 @@ p_rest:		ds.w	1
 p_dclip:	ds.w	1
 p_clip:		ds.w	4
 s_base:		ds.l	1
+el_a2:		ds.l	1		; tm_ellipse : rx^2, ry^2, leurs doubles, px, py, p ; dx, dy, compte
+el_b2:		ds.l	1
+el_a2x2:	ds.l	1
+el_b2x2:	ds.l	1
+el_px:		ds.l	1
+el_py:		ds.l	1
+el_p:		ds.l	1
+el_dx:		ds.w	1
+el_dy:		ds.w	1
+el_bx:		ds.w	1
+s_dy:		ds.w	1		; ecran : ligne de l'ecran de la ligne 0 de la surface (marques)
 s_genre:	ds.b	1		; S_ECRAN, S_VUE ou 0 (surface)
 vz_ymin:	ds.w	1		; lignes de la vue marquees (vz_effacer)
 vz_ymax:	ds.w	1

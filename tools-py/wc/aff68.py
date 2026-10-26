@@ -37,7 +37,7 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i", "briefing.i"]
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i"]
 SYMS = ["aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
@@ -71,13 +71,15 @@ aff_entree:
 	bne.s	.e0
 	move.w	d1,-(sp)
 	bne.s	.b0
+	moveq	#{serie},d0
+	moveq	#{numero},d1
+	bsr	brief_preparer
 	bsr	brief_debut
 .b0:	moveq	#{serie},d0
 	moveq	#{numero},d1
 	bsr	brief_mission
 	move.w	(sp)+,d0
-	bsr	brief_replique
-	bra	brief_sous_titre
+	bra	brief_jouer
 .e0:	cmp.w	#3,d0
 	bne.s	.e1
 	moveq	#{serie},d0
@@ -426,8 +428,8 @@ def main():
 
 
 def briefing_cas(m, u):
-    """Briefing de la mission (monde.CAMPAGNE) : chaque replique dessinee par le modele et par le
-    68030 (BRIEFING=1), comparees (ecran, DGROUP)."""
+    """Briefing de la mission (monde.CAMPAGNE) : chaque replique (scene, sous-titre) jouee par le
+    modele et par le 68030 (BRIEFING=1), comparees (ecran, DGROUP, tas)."""
     import briefing
     reps = briefing.repliques(*monde.CAMPAGNE)
     for k, r in enumerate(reps):
@@ -435,8 +437,9 @@ def briefing_cas(m, u):
             break
         try:
             if k == 0:
+                briefing.preparer(m, *monde.CAMPAGNE)
                 briefing.debut(m)
-            briefing.sous_titre(m, r)
+            briefing.replique(m, r, reps[k - 1][0] if k else None)
         except ia.NonModelise as e:
             print(f"replique {k} : modele : {e}")
             return 1
@@ -444,6 +447,12 @@ def briefing_cas(m, u):
         if nm or not comparer(m, u, f"replique {k}"):
             print(f"replique {k} : branche non modelisee {nm}") if nm else None
             return 1
+        d = __import__("os").environ.get("BRIEFING_PNG")      # (dossier : ecran du 68030 par replique)
+        if d:
+            from PIL import Image
+            im = Image.frombytes("P", (320, 200), u.lire(ECRAN, 64000))
+            im.putpalette(bytes(min(255, v * 4 + v // 16) for v in u.lire(u.adr["aff_dac"], 768)))
+            im.save(Path(d) / f"replique_{k:02d}.png")
     print(f"{k} repliques : 0 ecart")
     return 0
 

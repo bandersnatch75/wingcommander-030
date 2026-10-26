@@ -296,5 +296,61 @@ def tm_ligne(m, desc, xa, ya, xb, yb, couleur):
                 y += 1
 
 
+def _l32(v):
+    v &= 0xFFFFFFFF
+    return v - (1 << 32) if v & 0x80000000 else v
+
+
+def tm_ellipse(m, desc, xc, yc, rx, ry, couleur):
+    """Entree 19 (0x401d) : contour d'une ellipse (point milieu, deux regions, calculs sur 32 bits) :
+    a chaque pas, les 4 points symetriques, chacun s'il est dans la decoupe ; rayon nul : segment
+    (xc - rx, yc - ry) - (xc + rx, yc + ry) (entree 14)."""
+    if rx == 0 or ry == 0:
+        tm_ligne(m, desc, xc - rx, yc - ry, xc + rx, yc + ry, couleur)
+        return
+    s = Surface(m, desc)
+    x0, y0, x1, y1 = s.clip
+    c = couleur & 0xFF
+    a2, b2 = _l32(rx * rx), _l32(ry * ry)
+    a2x2, b2x2 = _l32(2 * a2), _l32(2 * b2)
+    dx, dy = 0, ry
+    px, py = 0, _l32(a2x2 * ry)
+    p = _l32((a2 >> 2) + b2 - _l32(a2 * ry))
+    bx = ry
+
+    def quatre():
+        for x in (xc + dx, xc - dx):
+            if not x0 <= x <= x1:
+                continue
+            for y in (yc + dy, yc - dy):
+                if y0 <= y <= y1:
+                    m.ram[s.adr(x, y)] = c
+    while _l32(px - py) < 0:                     # region 1
+        quatre()
+        if p >= 0:
+            dy -= 1
+            bx -= 1
+            py = _l32(py - a2x2)
+            p = _l32(p - py)
+        dx += 1
+        px = _l32(px + b2x2)
+        p = _l32(p + px + b2)
+    t = _l32(a2 - b2)                            # region 2
+    t = _l32(t + (t >> 1) - px - py)
+    p = _l32(p + (t >> 1))
+    while True:
+        quatre()
+        if p < 0:
+            dx += 1
+            px = _l32(px + b2x2)
+            p = _l32(p + px)
+        dy -= 1
+        py = _l32(py - a2x2)
+        p = _l32(p - _l32(py - a2))
+        bx -= 1
+        if bx < 0:
+            return
+
+
 for _n in [n for n in list(globals()) if n.startswith(("su_", "tm_"))]:
     globals()[_n] = _compte(globals()[_n])

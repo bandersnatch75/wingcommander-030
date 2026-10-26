@@ -415,10 +415,15 @@ briefing_jouer:
 	movem.l	(sp)+,d4-d5
 	rts
 
-; (logique) replique brief_k : ecran efface avant la premiere, sous-titre -> d0 = duree (ticks de
+; (logique) replique brief_k : ecran efface avant la premiere, scene, sous-titre -> d0 = duree (ticks de
 ; 60 Hz), 0 a la fin
 brief_un:
-	move.l	brief_m,a0
+	tst.w	brief_k			; (avant la premiere replique : mission et points de navigation)
+	bne.s	.m
+	moveq	#1,d0
+	moveq	#0,d1
+	bsr	brief_preparer
+.m:	move.l	brief_m,a0
 	move.w	brief_k,d0
 	bsr	brief_replique
 	cmp.b	#BR_FIN,(a1)
@@ -426,10 +431,10 @@ brief_un:
 	move.w	4(a1),-(sp)
 	tst.w	brief_k
 	bne.s	.s
-	movem.l	a1-a2,-(sp)
 	bsr	brief_debut
-	movem.l	(sp)+,a1-a2
-.s:	bsr	brief_sous_titre
+.s:	move.l	brief_m,a0		; (scene, sous-titre)
+	move.w	brief_k,d0
+	bsr	brief_jouer
 	moveq	#0,d0
 	move.w	(sp)+,d0
 	rts
@@ -1040,6 +1045,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"texte.i"
 	include	"cockpit.i"
 	include	"instruments.i"
+	include	"carte.i"
 	include	"briefing.i"
 	include	"depart.i"
 	include	"afficher.i"
