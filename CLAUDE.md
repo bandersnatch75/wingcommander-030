@@ -104,8 +104,9 @@ francais.
   (Enyo 1, cockpit du Hornet, tube de lancement ; `-DCAMPAGNE` : forcee ; `VOLAC.PRG` : avec
   `-DAUTOTEST`, `scripts/shot.sh VOLAC.PRG 360` : tube, 450 : vol vers Nav 1 ; radio forcee au tour 100 : 560,
   joueur au point au tour 300 : 966 "Objective Reached", puis NONMOD 124 ; avant la mission de la
-  campagne, briefing minimal en sous-titres : `src/briefing.i`, Espace / Echap ; `VOLBR.PRG` : VOLAC
-  avec le briefing, `scripts/shot.sh VOLBR.PRG 330` : titre), preparation de la
+  campagne, briefing anime (scenes, plan, sous-titres ; 7 pas de 70 Hz toutes les 5 VBL) :
+  `src/briefing.i`, Espace / Echap ; `VOLBR.PRG` : VOLAC avec le briefing, `scripts/serie.sh
+  VOLBR.PRG 500 24 150` : tout le briefing), preparation de la
   mission et lancement en 68030 : `src/mission.i`, donnees `make_mission.py` -> `mission.bin`) ;
   `VOLA.PRG` (`-DAUTOTEST=1` : commandes simulees, Echap au tour 400 : `scripts/shot.sh VOLA.PRG
   600`, message de fin vers VBL 1250) ; `VOLB.PRG` (`-DBENCH=1` : 300 tours d'affilee, temps du tour
@@ -133,10 +134,11 @@ francais.
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 tours : DGROUP, ecran, vue, tas,
   DAC compares a `monde.py` apres l'etape et chaque tour ; `GARDE=debut-fin` : ecritures dans le
   DGROUP avec la routine ; campagne : `NAV=n` / `RADIO=n` forcent arrivees et messages radio,
-  `CAS_NAV=n` : n arrivees forcees appelees directement ; `BRIEFING=1` : repliques du briefing).
+  `CAS_NAV=n` : n arrivees forcees appelees directement ; `BRIEFING=1` : repliques du briefing pas a pas).
   Briefing contre l'original : `tools-py/wc/verif_briefing.py [SERIE NUMERO]` (banc, ~30 s : chaque
   sous-titre au pixel pres), `tools-py/wc/verif_scenes.py [-d]` (~1 min : premiere image de chaque
-  scene), `tools-py/wc/verif_carte.py [-i DOSSIER]` (~40 s : plan de navigation, `carte.py`) ; `BRIEFING_PNG=dossier` avec `BRIEFING=1` : ecrans du 68030. A lancer apres chaque changement de
+  scene), `tools-py/wc/verif_carte.py [-i DOSSIER]` (~40 s : plan de navigation, `carte.py`),
+  `tools-py/wc/verif_anim.py [-d] [-i DOSSIER]` (~1 min 30 : animations, image par image) ; `BRIEFING_PNG=dossier` avec `BRIEFING=1` : ecrans du 68030. A lancer apres chaque changement de
   l'affichage ou de la logique.
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.

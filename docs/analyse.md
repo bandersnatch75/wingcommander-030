@@ -845,10 +845,42 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   pleine).
 - **Verification** (`verif_carte.py`) : plan du briefing modele sur la memoire de l'original (tampon
   rempli d'abord d'une couleur temoin) : **40 560 pixels sur 40 560 identiques**.
-- **Cadence** (banc, ticks de 60 Hz entre deux sous-titres) : environ la duree du fichier pour les
-  repliques sans visage (titre 125 -> 215, plan 300 -> 310), plus pour celles qui parlent
-  (animation des levres, chargement des scenes : 75 a 570). Modele : max(duree, 2 x longueur de la
-  phonetique) (approche).
+- **Animations** (2026-10-26 ; un pas = une image affichee par `8:0x718` = `0x54f8` : attente du
+  retour de balayage du VGA, port 3DA bit 3, puis recopie 9ED6 -> 9EA2 ; `[B2]` = 1 : une image a
+  chaque pas, donc **70 pas par seconde** sur un vrai PC ; minuterie : `0x2d0:0xe` met `84C4` = duree,
+  `84B8` = 0 ; `0x260:6` : echue si `84B8` (60 Hz) >= `84C4` ; `0x7adb` / `0x10:0xa3b` : attente de la
+  duree ou d'une touche) :
+  - **0** (`0x33c57`) : 22 trames si : fond, ecran mural image si, pilotes avec v = octet
+    `[137B] + si` de leur table ; puis attente de la duree. **1** : attente. **4** (plan) : attente.
+  - **2** (`0x36424`) : la phonetique mene les **gestes** du commandant : image di de `[975E]`
+    (BRIEFING.VGA bloc 3, charge au debut du briefing entre l'ecran mural et le public) en (0xE1,
+    0x22), dessinee sur l'image precedente (cumul) si di > -1, une image par pas ; a la fin de la
+    liste : minuterie lancee, sortie, puis attente de toute la duree.
+  - **3** (`0x34037`) : **travelling**, 32 trames : fonds 1 et 2 en x0 et x0 + 0x140, commandant
+    image `15FA[di]` en (xc, 0x7F), fond 3 en (xf, 0x7F) ; apres chaque trame si : di = min(di + 1,
+    0x22), pas (v8, va, vc) = tables `15B2`, `15CA`, `15E2` [si] si si < 12, v8 = `15B2[0x23 - si]`
+    si si > 24 (freinage) ; x0 -0x60, xc 0xF0, xf 0xFC au depart. Puis attente, commandant rendu.
+  - **5** (`0x33e5e`) : le **public se leve**, 40 trames : pour chaque pilote, s'il est assis et
+    `hasard(5)` = 0 (`0x86b6`), il se leve ; trame `137D + 16 p` (0 au debut) dessinee, puis + 1
+    jusqu'a 11 s'il est debout. Puis attente.
+  - **20-30** (`0x3595f`) : **bouche et yeux** du gros plan ; listes (elements valeur, nombre ; fin
+    -1) : phonetique (`0x3553e` : lettre a-z -> bouche = mot `167A + 2 c`, `$` -> 9, chiffres qui
+    suivent = nombre, 1 sinon) et animation (`0x354a0` : "RA45,81,01," -> `R` reprise (-2), puis
+    chiffre hexadecimal = yeux et nombre jusqu'a la virgule ; yeux 10 = fermes, -1). Chaque liste a
+    un compteur ; compteur ecoule -> element suivant (le pointeur avance **avant** la lecture : le
+    premier element n'est jamais lu, sauf apres une reprise), duree = 2 x nombre de pas. Fin de la
+    phonetique : bouche -1, minuterie lancee (duree de la replique) ; image par pas (`0x35b0c` : fond,
+    visage, yeux image + 0xB en (`98A4`, `98A6`), bouche image + 1 en (`98A0`, `98A2`), avant-plans) ;
+    sortie quand la minuterie est echue (l'animation des yeux boucle par `R`) ou si les deux listes
+    sont finies.
+  - Premiere image : gros plans, 1 et 2 montrent leur preparation (`0x357c2`, `0x33da0`, `0x35061`)
+    quand la scene change ; 0, 3 et 5 commencent par leur premiere trame.
+- **Verification** (`verif_anim.py`) : chaque replique jouee par le modele sur la memoire de
+  l'original prise a la derniere recopie avant elle (hors plan : 9ED6 y decrit le tampon du plan) ;
+  **21 repliques sur 21, 2 557 images identiques** a celles de l'original dans l'ordre (public qui se
+  leve compris : meme hasard). Le banc fait un retour de balayage a chaque lecture de 3DA : ses pas
+  sont plus rapides que 70 Hz, les gros plans s'arretent donc apres moins d'images (minuterie a
+  60 Hz) : seules les images communes sont comparees.
 
 ### IA des vaisseaux (2026-10-22)
 Deux couches, **modelisees toutes deux (0 ecart)** : l'actionneur, et la decision du combat du

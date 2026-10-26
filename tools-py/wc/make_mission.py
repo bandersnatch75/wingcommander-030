@@ -12,8 +12,9 @@
 #   decor : objets de decor des series (CAMP.000, bloc 0 : 13 x 4 x (image, lacet, tangage, roulis)) ;
 #   textes radio : COMMUNIC.DAT tel quel (14 parleurs x 11 textes de 80 octets : 0x3107a) ;
 #   briefings (missions de la campagne, briefing.py) : nombre, puis par mission : serie, numero,
-#     nombre de repliques, taille des textes (mots) ; repliques (8 octets : scene, parleur, c, 0,
-#     duree en ticks de 60 Hz, decalage du texte : mot) ; textes (0 a la fin de chacun, pair).
+#     nombre de repliques, taille des chaines (octets) ; repliques (12 octets : scene, parleur, c, 0,
+#     duree en ticks de 60 Hz, decalages du texte, de la phonetique et de l'animation : mots) ;
+#     chaines (0 a la fin de chacune, taille paire).
 # Les blocs sont dans l'ordre du 68000 (carte de l'etat, etat68.py), a leur place dans le DGROUP.
 # Usage : make_mission.py [SORTIE]
 import struct
@@ -81,8 +82,11 @@ def main():
         reps = briefing.repliques(a, b)
         pool, recs = b"", b""
         for r in reps:
-            recs += struct.pack(">BBBBHH", r[0], r[1], r[2], 0, briefing.duree(r), len(pool))
-            pool += r[4] + b"\0"
+            o = []
+            for t in r[4:7]:
+                o.append(len(pool))
+                pool += t + b"\0"
+            recs += struct.pack(">BBBBH3H", r[0], r[1], r[2], 0, r[3], *o)
         pool += b"\0" * (len(pool) & 1)
         brief += struct.pack(">HHHH", a, b, len(reps), len(pool)) + recs + pool
     parts = [missions, cockpit, tailles, decor, radio, brief]

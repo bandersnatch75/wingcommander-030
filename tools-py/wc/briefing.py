@@ -26,7 +26,8 @@ FIN = 254
 
 
 def repliques(serie, numero):
-    """Repliques du briefing de la mission : (scene, parleur, c, duree, texte, phonetique)."""
+    """Repliques du briefing de la mission : (scene, parleur, c, duree, texte, phonetique,
+    animation)."""
     b = mission.bloc(FICHIER, 4 * serie + numero)
     offs = struct.unpack_from("<10I", b, 0)
     rec, txt = b[offs[0]:offs[1]], b[offs[1]:offs[2]]
@@ -36,17 +37,10 @@ def repliques(serie, numero):
     out = []
     for k in range(0, len(rec) - 12, 13):
         a, p, c, d, o1, o2, o3, o4 = struct.unpack_from("<BBBH4H", rec, k)
-        out.append((a, p, c, d, s(o2), s(o3)))
+        out.append((a, p, c, d, s(o2), s(o3), s(o4)))
         if a == FIN:
             break
     return out
-
-
-def duree(r):
-    """Duree d'une replique en ticks de 60 Hz (approchee : l'original attend la fin de l'animation
-    du visage et le chargement des scenes ; mesure : environ la duree du fichier, ou 2 ticks par
-    lettre de la phonetique)."""
-    return max(r[3], 2 * len(r[5]))
 
 
 def _strcat(m, t):
@@ -134,16 +128,18 @@ def sous_titre(m, r):
     T.F_7597(m, c, 0, Y_SOUS_TITRE, CHIFFRES, 2)
 
 
-# --- scenes (premiere image de chacune ; les animations ne sont pas faites) -------------------------
+# --- scenes (premiere image de chacune ; animations : jouer, plus bas) ----------------------------
 # Tampon de la scene : descripteur (320 x 128 ; l'original : 9ED6, hors ecran, recopie en y = 24) ;
-# images : [988C] BRIEFING.VGA bloc 0 (fonds), [975A] bloc 1 (ecran mural), [987E] bloc 4 (corps du
-# public), [9872] bloc 5 (tetes), [9888] bloc 2 (commandant devant l'ecran) ; fichier 4 = BRIEFING.VGA.
+# images : [988C] BRIEFING.VGA bloc 0 (fonds), [975A] bloc 1 (ecran mural), [975E] bloc 3 (gestes du
+# commandant), [987E] bloc 4 (corps du public), [9872] bloc 5 (tetes), [9888] bloc 2 (commandant
+# devant l'ecran) ; fichier 4 = BRIEFING.VGA.
 # Public : 8 fiches de 16 octets en 136E (x, y du corps, x, y de la tete, echelle, presence 1378,
 # image de la tete 1379, nombre d'images 137A, table des images par trame [137B]) ; par trame f :
 # angle de la tete 14E8 + 0x18 p + 2 f, decalages 1428 / 1488 + 0xC p + f (octets).
 FICH_BRIEFING = 4
 FICH_COCKPIT = 8                 # COCKPIT.VGA (bloc 2 : cadre du plan de navigation)
-IMAGES = ((0x988C, 0), (0x975A, 1), (0x987E, 4), (0x9872, 5))
+IMAGES = ((0x988C, 0), (0x975A, 1), (0x975E, 3), (0x987E, 4), (0x9872, 5))
+PUBLIC = IMAGES[3:]              # (corps et tetes : rendus par les scenes du commandant)
 
 
 def charger_images(m):
@@ -171,7 +167,7 @@ def F_35151(m, D, p, f, v):
 
 
 def _salle(m, D, mural, v):
-    for a, bloc in IMAGES[2:]:                   # (public rendu par une scene du commandant : recharge)
+    for a, bloc in PUBLIC:                   # (public rendu par une scene du commandant : recharge)
         if m.l(a) == 0:
             m.sl(a, m.frontiere(0x72DB, FICH_BRIEFING, bloc, 0))
     P.tm_image(m, D, 0, 0, m.l(0x988C), 0)
@@ -219,6 +215,14 @@ def _visage(m, D, si):
         m.sl(0x9890, m.frontiere(0x72DB, FICH_VISAGES, 0xB, 0))
     for k, a in enumerate((0x98A4, 0x98A6, 0x98A0, 0x98A2)):
         m.sw(a, m.w(0x12EA + 8 * si + 2 * k))
+    _visage_image(m, D, -1, -1)
+
+
+def _visage_image(m, D, bouche, yeux):
+    """0x35b0c : image d'un gros plan : fond (selon [9770] et [165D]), visage [9888] image 0, yeux
+    (image yeux + 0xB en (98A4, 98A6)) et bouche (image bouche + 1 en (98A0, 98A2)) si > -1,
+    avant-plans [9AE0] (1659 = 5 : image 10 ; 6 : 10 et 11)."""
+    c = m.w(0x1659)
     if m.w(0x165F) == 1 or m.w(0x1661) != 0:
         raise ia.NonModelise("gros plan avec effet ou accessoire (0x35b0c)")
     t = m.w(0x9770)
@@ -231,6 +235,10 @@ def _visage(m, D, si):
     else:
         P.tm_remplir(m, D, m.b(0x2E16) & 0xFF)
     P.tm_image(m, D, 0, 0, m.l(0x9888), 0)
+    if yeux > -1:
+        P.tm_image(m, D, m.w(0x98A4), m.w(0x98A6), m.l(0x9888), yeux + 0xB)
+    if bouche > -1:
+        P.tm_image(m, D, m.w(0x98A0), m.w(0x98A2), m.l(0x9888), bouche + 1)
     if c in (5, 6):
         if c == 6:
             P.tm_image(m, D, 0, 0, m.l(0x9AE0), 0xA)
@@ -316,3 +324,206 @@ def replique(m, r, prec):
     elif r[0] != prec:
         scene(m, SCENE, r[0])
     sous_titre(m, r)
+
+
+# --- animations (un pas par retour de balayage du VGA : 70 Hz ; durees en ticks de 60 Hz) -----------
+# Chaque replique est jouee pas a pas (jouer : generateur) : a chaque pas, "image" si une image est
+# affichee (l'original : 0x54f8, attente du retour de balayage puis recopie du tampon), sinon "pas".
+# Sur le Falcon, 7 pas tous les 5 VBL (70 Hz) ; l'image affichee est le dernier etat.
+IMAGE, PAS = "image", "pas"
+
+
+def pas_de(duree):
+    """Duree en ticks de 60 Hz -> pas de 70 Hz."""
+    return duree * 7 // 6
+
+
+def liste_phonetique(m, t):
+    """0x3553e : bouche de chaque lettre (table 167A ; '$' : 9) et son nombre de pas (chiffres qui
+    suivent, 1 sinon) ; autres caracteres : rien. Fin : -1."""
+    out, i = [], 0
+    while i < len(t):
+        c = t[i]
+        i += 1
+        if c == 0x24:
+            v = 9
+        elif 0x61 <= c <= 0x7A:
+            v = m.w(0x167A + 2 * c)
+        else:
+            continue
+        n, ch = 1, b""
+        while i < len(t) and 0x30 <= t[i] <= 0x39:
+            ch += t[i:i + 1]
+            i += 1
+            n = int(ch)
+        out.append((v, n))
+    return out + [(-1, 0)]
+
+
+def liste_animation(t):
+    """0x354a0 : "RA45,81,01," -> R : reprise (-2) ; sinon (chiffre hexadecimal, nombre jusqu'a la
+    virgule) : image des yeux et son nombre de pas. Fin : -1."""
+    out, i, k = [], 0, 0
+    while i < len(t):
+        c = t[i]
+        i += 1
+        if c == 0x52:
+            out.append((-2, k))
+            continue
+        v = c - 0x37 if 0x41 <= c <= 0x46 else c - 0x30
+        ch = b""
+        while i < len(t) and t[i] != 0x2C:
+            ch += t[i:i + 1]
+            i += 1
+        i += 1
+        out.append((v, int(ch or b"0")))
+        k += 1
+    return out + [(-1, 0)]
+
+
+class _Liste:
+    """Lecture d'une liste (0x3595f, 0x36424) : compteur de pas ; au premier pas, l'element 0 est
+    saute (le pointeur avance avant la lecture, comme l'original)."""
+
+    def __init__(self, l):
+        self.l, self.k, self.n, self.v = l, 0, 0, 0
+
+    def pas(self):
+        """-> "fin" la premiere fois que la fin est lue, sinon None ; self.v : valeur courante."""
+        n = self.n
+        self.n -= 1
+        if n != 0:
+            return None
+        if self.l[self.k][0] != -1:
+            self.k += 1
+        if self.l[self.k][0] == -2:
+            self.k = 0
+        v, c = self.l[self.k]
+        if v == -1:
+            self.v = -1
+            return "fin"
+        self.v, self.n = v, 2 * c
+        return None
+
+    def finie(self):
+        return self.l[self.k][0] == -1
+
+
+def s16(v):
+    v &= 0xFFFF
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def _attendre(n):
+    for _ in range(n):
+        yield PAS
+
+
+def _salle_trame(m, si):                 # 0x33c57 : trame si (ecran mural si, tetes du public)
+    _salle(m, SCENE, si, lambda p: m.b((m.w(0x137B + 16 * p) & 0xFFFF) + si))
+
+
+def jouer(m, r, prec):
+    """Replique r jouee pas a pas (prec : scene de la precedente, None au debut) : preparation de la
+    scene si elle change (premiere image : affichee), sous-titre, puis l'animation de la scene ;
+    attentes de la duree de la replique (0x7adb, minuterie 0x2d0:0xe)."""
+    if r[2] != 0xFE:
+        m.sw(0x1659, r[2] - 256 if r[2] > 127 else r[2])
+    s_, d = r[0], r[3]
+    if prec == 4 and s_ != 4:
+        fin_plan(m)
+    if s_ == 4:
+        plan(m)
+        sous_titre(m, r)
+        yield IMAGE
+        yield from _attendre(pas_de(d))
+        return
+    change = s_ != prec
+    if change and s_ in (1, 2) or change and 20 <= s_ <= 30:
+        scene(m, SCENE, s_)                  # (0x33da0, 0x35061, 0x357c2 : affichee)
+        sous_titre(m, r)
+        yield IMAGE
+    else:
+        sous_titre(m, r)
+    if s_ == 0:                              # 0x33c57 : 22 trames
+        for si in range(0x16):
+            _salle_trame(m, si)
+            yield IMAGE
+        yield from _attendre(pas_de(d))
+    elif s_ == 1:                            # 0x36424 (1) : rien, attente
+        yield from _attendre(pas_de(d))
+    elif s_ == 2:                            # 0x36424 (2) : gestes du commandant (bloc 3)
+        ph = _Liste(liste_phonetique(m, r[5]))
+        while not ph.finie():
+            if ph.pas() == "fin":
+                minuterie = pas_de(d)
+            if ph.v > -1:
+                P.tm_image(m, SCENE, 0xE1, 0x22, m.l(0x975E), ph.v)
+            yield IMAGE
+            if ph.finie():
+                if minuterie <= 0:               # (minuterie echue : sortie sans attente)
+                    return
+                break
+        yield from _attendre(pas_de(d))
+    elif s_ == 3:                            # 0x34037 : travelling (32 trames)
+        x0, xc, xf, di = -0x60, 0xF0, 0xFC, 0
+        v8 = va = vc = 0
+        _commandant(m, SCENE, m.b(0x15FA))
+        for si in range(0x20):
+            P.tm_image(m, SCENE, x0, 0, m.l(0x988C), 1)
+            P.tm_image(m, SCENE, s16(x0 + 0x140), 0, m.l(0x988C), 2)
+            P.tm_image(m, SCENE, xc, 0x7F, m.l(0x9888), m.b(0x15FA + di))
+            P.tm_image(m, SCENE, xf, 0x7F, m.l(0x988C), 3)
+            yield IMAGE
+            if di < 0x22:
+                di += 1
+            if si < 0xC:
+                v8, va, vc = m.w(0x15B2 + 2 * si), m.w(0x15CA + 2 * si), m.w(0x15E2 + 2 * si)
+            if si > 0x18:
+                v8 = m.w(0x15B2 + 2 * (0x23 - si))
+            x0, xc, xf = s16(x0 + v8), s16(xc + va), s16(xf + vc)
+        yield from _attendre(pas_de(d))
+        m.frontiere(0x70C4, 0x9888, 0)
+        m.sl(0x9888, 0)
+    elif s_ == 5:                            # 0x33e5e : le public se leve (40 trames)
+        debout = list(m.d[0x15A8:0x15B2])
+        for p in range(8):
+            m.sb(0x137D + 16 * p, 0)
+        for _ in range(0x28):
+            for a, bloc in PUBLIC:
+                if m.l(a) == 0:
+                    m.sl(a, m.frontiere(0x72DB, FICH_BRIEFING, bloc, 0))
+            P.tm_image(m, SCENE, 0, 0, m.l(0x988C), 0)
+            P.tm_image(m, SCENE, 0xF1, 0x3C, m.l(0x975A), 0)
+            P.tm_image(m, SCENE, 0xF1, 0x40, m.l(0x975A), 0x16)
+            for p in range(8):
+                if debout[p] == 0 and ia.hasard(m, 5) == 0:
+                    debout[p] = 1
+                f = m.b(0x137D + 16 * p)
+                F_35151(m, SCENE, p, f, 0)
+                if debout[p] == 1 and f < 0xB:
+                    m.sb(0x137D + 16 * p, f + 1)
+            yield IMAGE
+        yield from _attendre(pas_de(d))
+    elif 20 <= s_ <= 30:                     # 0x3595f : gros plan, bouche et yeux
+        ph = _Liste(liste_phonetique(m, r[5]))
+        an = _Liste(liste_animation(r[6]) if r[6] else [(-1, 0)])
+        minuterie = None
+        while not (ph.finie() and an.finie()):
+            if ph.pas() == "fin" and minuterie is None:
+                minuterie = pas_de(d)
+            an.pas()
+            if an.v == 0xA:
+                an.v = -1
+            _visage_image(m, SCENE, ph.v, an.v)
+            yield IMAGE
+            if minuterie is not None:            # (0x260:6 : minuterie echue)
+                if minuterie <= 0:
+                    return
+                minuterie -= 1
+        if minuterie is None:
+            _visage_image(m, SCENE, -1, -1)
+            yield IMAGE
+            yield from _attendre(pas_de(d))
+    else:
+        raise ia.NonModelise("animation de la scene %d du briefing" % s_)

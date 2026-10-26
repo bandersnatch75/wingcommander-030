@@ -1,10 +1,13 @@
-; briefing.i - briefing minimal d'une mission de la campagne (modele : tools-py/wc/briefing.py) : les
-; repliques de BRIEFING.000 en sous-titres sur un ecran noir, sans les scenes. Sous-titre comme
-; l'original (verif_briefing.py : 24 repliques sur 24 au pixel pres) : police 0 de FONTS.FNT (gardee
-; en 9EB4), paragraphe centre en y = 160, couleur du parleur (table 2E34), codes remplaces (0x355e4).
+; briefing.i - briefing d'une mission de la campagne (modele : tools-py/wc/briefing.py) : les
+; repliques de BRIEFING.000, scenes (salle, commandant, gros plans, plan de navigation) et leurs
+; animations, sous-titres. Sous-titre comme l'original (verif_briefing.py : 24 repliques sur 24 au
+; pixel pres) : police 0 de FONTS.FNT (gardee en 9EB4), paragraphe centre en y = 160, couleur du
+; parleur (table 2E34), codes remplaces (0x355e4). Animations (verif_anim.py) : brief_pas, un pas par
+; retour de balayage du VGA de l'original (70 Hz), durees en ticks de 60 Hz (pas = duree x 7 / 6).
 ; Donnees : mission.bin, 6e partie (make_mission.py) : par mission, serie, numero, nombre de
-; repliques, taille des textes (mots) ; repliques de 8 octets (scene, parleur, c, 0, duree en ticks
-; de 60 Hz, decalage du texte) ; textes. A inclure apres cockpit.i (LOCAUX, CHIFFRES).
+; repliques, taille des chaines (octets) ; repliques de 12 octets (scene, parleur, c, 0, duree en
+; ticks de 60 Hz, decalages du texte, de la phonetique, de l'animation) ; chaines. A inclure apres
+; cockpit.i (LOCAUX, CHIFFRES) et ia.i (m_hasard).
 
 BR_Y		equ	160		; haut du sous-titre
 BR_FIN		equ	254		; scene de fin
@@ -28,24 +31,24 @@ brief_mission:
 	cmp.w	2(a0),d1
 	beq.s	.f
 .s:	move.w	4(a0),d3
-	lsl.w	#3,d3
+	mulu	#12,d3
 	add.w	6(a0),d3
 	lea	8(a0,d3.w),a0
 .t:	dbra	d2,.l
 	sub.l	a0,a0
 .f:	rts
 
-; a0 = briefing, d0.w = k -> a1 = replique k, a2 = son texte. Modifie d1.
+; a0 = briefing, d0.w = k -> a1 = replique k, a2 = son texte, a0 = ses chaines. Modifie d1.
 brief_replique:
 	move.w	d0,d1
-	lsl.w	#3,d1
-	lea	8(a0,d1.w),a1
+	mulu	#12,d1
+	lea	8(a0,d1.l),a1
 	move.w	4(a0),d1
-	lsl.w	#3,d1
-	lea	8(a0,d1.w),a2
+	mulu	#12,d1
+	lea	8(a0,d1.l),a0
 	moveq	#0,d1
 	move.w	6(a1),d1
-	add.l	d1,a2
+	lea	(a0,d1.l),a2
 	rts
 
 ; ecran efface (noir) avant la premiere replique ; tampon de la scene = l'ecran a partir de la ligne 24
@@ -60,11 +63,14 @@ brief_debut:
 	moveq	#8-1,d0
 .d:	move.w	(a1)+,(a0)+
 	dbra	d0,.d
-	lea	$988C(a5),a0		; (images : fonds, ecran mural, corps, tetes)
+	lea	$988C(a5),a0		; (images : fonds, ecran mural, gestes, corps, tetes)
 	moveq	#0,d0
 	bsr.s	.c
 	lea	$975A(a5),a0
 	moveq	#1,d0
+	bsr.s	.c
+	lea	$975E(a5),a0
+	moveq	#3,d0
 	bsr.s	.c
 	lea	$987E(a5),a0
 	moveq	#4,d0
@@ -78,7 +84,8 @@ brief_debut:
 .cf:	rts
 .desc:	dc.w	$A000,TABLE_VGA+48,0,0,319,127,0,$A000
 
-; a0 = briefing, d0.w = k : replique k jouee (scene de la precedente, -1 pour la premiere)
+; a0 = briefing, d0.w = k : replique k prete a etre jouee (brief_pas ; scene de la precedente : -1
+; pour la premiere)
 brief_jouer:
 	movem.l	d4/a3,-(sp)
 	move.l	a0,a3
@@ -89,12 +96,27 @@ brief_jouer:
 	bsr	brief_replique
 	moveq	#0,d1
 	move.b	(a1),d1
-.p:	move.w	d1,-(sp)
+.p:	move.w	d1,br_prec
 	move.l	a3,a0
 	move.w	d4,d0
 	bsr	brief_replique
-	move.w	(sp)+,d0
-	bsr	brief_replique_jouer
+	move.l	a1,br_rep
+	move.l	a2,br_txt
+	moveq	#0,d0
+	move.w	8(a1),d0
+	lea	(a0,d0.l),a2
+	move.l	a2,br_phon
+	move.w	10(a1),d0
+	lea	(a0,d0.l),a2
+	move.l	a2,br_anim
+	moveq	#0,d0
+	move.b	(a1),d0
+	move.w	d0,br_scene
+	move.w	4(a1),d0
+	mulu	#7,d0			; (pas de 70 Hz)
+	divu	#6,d0
+	move.w	d0,br_duree
+	clr.w	br_phase
 	movem.l	(sp)+,d4/a3
 	rts
 
@@ -267,8 +289,8 @@ brief_pilote:
 	bsr	su_dessiner
 .f:	SORTIE
 
-; salle : d0.w = image de l'ecran mural, d1.w = 1 : v du public lu dans sa table [137B] (trame 0),
-; 0 : v = 0 (0x33c57, 0x33da0, 0x33e5e)
+; salle : d0.w = image de l'ecran mural, d1.w = trame si >= 0 : v du public lu dans sa table
+; ([137B] + si), -1 : v = 0 (0x33c57, 0x33da0, 0x33e5e)
 brief_salle:
 	ENTREE
 	move.w	d0,d6
@@ -297,11 +319,12 @@ brief_salle:
 	moveq	#0,d4
 .p:	moveq	#0,d2
 	tst.w	d7
-	beq.s	.v
+	bmi.s	.v
 	move.w	d4,d0
 	lsl.w	#4,d0
 	moveq	#0,d1
 	move.w	$137B(a5,d0.w),d1
+	add.w	d7,d1
 	move.b	(a5,d1.l),d2
 	ext.w	d2
 .v:	move.w	d4,d0
@@ -385,6 +408,22 @@ brief_visage:
 	move.w	(a0)+,$98A6(a5)
 	move.w	(a0)+,$98A0(a5)
 	move.w	(a0)+,$98A2(a5)
+	movem.l	(sp)+,d4-d5
+	moveq	#-1,d0
+	moveq	#-1,d1
+	bra	brief_visage_image
+.nm:	NONMOD	139			; (gros plan : zoom)
+.fonds:	dc.b	4,5,-1,1,2,-1,-1,-1,-1,2,0,1,0,1
+
+; 0x35b0c : d0.w = bouche, d1.w = yeux : image d'un gros plan : fond (selon [9770] et [165D]), visage
+; [9888] image 0, yeux (image yeux + 0xB en (98A4, 98A6)) et bouche (image bouche + 1 en (98A0,
+; 98A2)) si > -1, avant-plans [9AE0] (1659 = 5 : image 10 ; 6 : 10 et 11) ; effet ou accessoire :
+; non modelises
+brief_visage_image:
+	movem.l	d4-d7,-(sp)
+	move.w	d0,d6
+	move.w	d1,d7
+	move.w	$1659(a5),d5
 	cmp.w	#1,$165F(a5)
 	beq	.nm
 	tst.w	$1661(a5)
@@ -412,7 +451,23 @@ brief_visage:
 	move.l	$9888(a5),d2
 	moveq	#0,d3
 	bsr	brief_image
-	cmp.w	#5,d5
+	tst.w	d7
+	bmi.s	.b
+	move.w	$98A4(a5),d0
+	move.w	$98A6(a5),d1
+	move.l	$9888(a5),d2
+	moveq	#$B,d3
+	add.w	d7,d3
+	bsr	brief_image
+.b:	tst.w	d6
+	bmi.s	.o
+	move.w	$98A0(a5),d0
+	move.w	$98A2(a5),d1
+	move.l	$9888(a5),d2
+	moveq	#1,d3
+	add.w	d6,d3
+	bsr	brief_image
+.o:	cmp.w	#5,d5
 	beq.s	.a5
 	cmp.w	#6,d5
 	bne.s	.f
@@ -428,10 +483,9 @@ brief_visage:
 	moveq	#0,d1
 	move.l	$9AE0(a5),d2
 	bsr	brief_image
-.f:	movem.l	(sp)+,d4-d5
+.f:	movem.l	(sp)+,d4-d7
 	rts
-.nm:	NONMOD	139			; (gros plan : zoom, effet ou accessoire)
-.fonds:	dc.b	4,5,-1,1,2,-1,-1,-1,-1,2,0,1,0,1
+.nm:	NONMOD	139			; (gros plan : effet ou accessoire)
 
 ; d0.w = scene : premiere image (0 salle et ecran mural, 1 salle, 5 fin, 2 et 3 commandant devant
 ; l'ecran, 20 a 30 gros plan) ; autres : non modelisees
@@ -445,17 +499,17 @@ brief_scene:
 .s:	tst.w	d0
 	bne.s	.s1
 	moveq	#0,d0
-	moveq	#1,d1
+	moveq	#0,d1
 	bra	brief_salle
 .s1:	cmp.w	#1,d0
 	bne.s	.s5
 	moveq	#$15,d0
-	moveq	#0,d1
+	moveq	#-1,d1
 	bra	brief_salle
 .s5:	cmp.w	#5,d0
 	bne.s	.s2
 	moveq	#0,d0
-	moveq	#0,d1
+	moveq	#-1,d1
 	bra	brief_salle
 .s2:	cmp.w	#2,d0
 	bne.s	.s3
@@ -665,7 +719,488 @@ brief_dec:
 	movem.l	(sp)+,d2-d3/a2
 	rts
 
+; --- animations (modele : briefing.jouer ; verif_anim.py) ----------------------------------------
+
+BR_IMAGE	equ	2		; brief_pas : image a montrer
+BR_PAS		equ	1		; pas sans image
+BR_LMAX		equ	128		; elements d'une liste (phonetique, animation : 67 au plus)
+
+; Un pas de la replique preparee par brief_jouer (l'original : un retour de balayage du VGA, 70 Hz)
+; -> d0 = BR_IMAGE, BR_PAS, ou 0 (replique finie). Premier pas : 1659, fin du plan, scene preparee si
+; elle change (gros plans, commandant, salle : image montree), sous-titre ; puis l'animation de la
+; scene ; enfin l'attente de la duree (0x7adb).
+brief_pas:
+	ENTREE
+	move.w	br_phase,d0
+	beq.s	.debut
+	cmp.w	#1,d0
+	beq	.anim
+	cmp.w	#2,d0
+	beq	.att
+	moveq	#0,d0
+	SORTIE
+.debut:	move.l	br_rep,a1
+	move.b	2(a1),d1
+	cmp.b	#$FE,d1
+	beq.s	.c
+	ext.w	d1
+	move.w	d1,$1659(a5)
+.c:	move.w	br_scene,d1
+	move.w	br_prec,d0
+	cmp.w	#BR_PLAN,d0		; (on quitte le plan : lignes 4 a 151 effacees, 0x3633b)
+	bne.s	.c1
+	cmp.w	#BR_PLAN,d1
+	beq.s	.c1
+	bsr	brief_fin_plan
+.c1:	move.w	br_scene,d1
+	cmp.w	#BR_PLAN,d1
+	bne.s	.c2
+	bsr	brief_plan		; (a chaque replique : le point choisi suit 1659)
+	bsr	.st
+	bsr	.attente
+	bra	.image
+.c2:	cmp.w	br_prec,d1		; (changement : gros plans, commandant, salle : image montree)
+	beq.s	.c4
+	cmp.w	#1,d1
+	beq.s	.c3
+	cmp.w	#2,d1
+	beq.s	.c3
+	cmp.w	#20,d1
+	blt.s	.c4
+	cmp.w	#30,d1
+	bgt.s	.c4
+.c3:	move.w	d1,d0
+	bsr	brief_scene
+	bsr	.st
+	bsr	.init
+	bra	.image
+.c4:	bsr	.st
+	bsr	.init
+	bra	.anim
+
+.st:	move.l	br_rep,a1		; sous-titre
+	move.l	br_txt,a2
+	bra	brief_sous_titre
+
+.init:	move.w	#1,br_phase		; debut de l'animation de la scene
+	clr.w	br_n
+	clr.w	br_itere
+	move.w	#-1,br_mint
+	move.w	br_scene,d0
+	cmp.w	#2,d0
+	bne.s	.i3
+	move.l	br_phon,a0
+	lea	br_lph,a1
+	bra	br_lphon
+.i3:	cmp.w	#3,d0
+	bne.s	.i5
+	move.w	#-$60,br_x0
+	move.w	#$F0,br_xc
+	move.w	#$FC,br_xf
+	clr.w	br_di
+	clr.w	br_v8
+	clr.w	br_va
+	clr.w	br_vc
+	move.b	$15FA(a5),d0
+	and.w	#$ff,d0
+	bra	brief_commandant
+.i5:	cmp.w	#5,d0
+	bne.s	.iv
+	lea	$15A8(a5),a0
+	lea	br_debout,a1
+	moveq	#8-1,d0
+.id:	move.b	(a0)+,(a1)+
+	dbra	d0,.id
+	lea	$137D(a5),a0
+	moveq	#8-1,d0
+.iz:	clr.b	(a0)
+	lea	16(a0),a0
+	dbra	d0,.iz
+	rts
+.iv:	cmp.w	#20,d0
+	blt.s	.if
+	cmp.w	#30,d0
+	bgt.s	.if
+	move.l	br_phon,a0
+	lea	br_lph,a1
+	bsr	br_lphon
+	move.l	br_anim,a0
+	lea	br_lan,a1
+	bra	br_lanim
+.if:	rts
+
+.attente:			; attente de la duree (pas de 70 Hz)
+	move.w	br_duree,br_n
+	move.w	#2,br_phase
+	rts
+
+.anim:	move.w	br_scene,d0
+	beq	.s0
+	cmp.w	#1,d0
+	beq.s	.s1
+	cmp.w	#2,d0
+	beq	.s2
+	cmp.w	#3,d0
+	beq	.s3
+	cmp.w	#5,d0
+	beq	.s5
+	cmp.w	#20,d0
+	blt.s	.nm
+	cmp.w	#30,d0
+	bgt.s	.nm
+	bra	.sv
+.nm:	NONMOD	139			; (animation d'une scene du briefing)
+
+.s1:	bsr	.attente		; 0x36424 (1) : rien, attente
+	bra	.att
+
+.s0:	move.w	br_n,d0			; 0x33c57 : 22 trames (ecran mural si, tetes du public)
+	cmp.w	#$16,d0
+	bne.s	.s0i
+	bsr	.attente
+	bra	.att
+.s0i:	move.w	d0,d1
+	bsr	brief_salle
+	addq.w	#1,br_n
+	bra	.image
+
+.s2:	lea	br_ph,a0		; 0x36424 (2) : gestes du commandant (bloc 3)
+	bsr	br_finie
+	bne.s	.s2i
+	tst.w	br_itere		; (fin lue : minuterie echue, sortie sans attente)
+	beq.s	.s2a
+	tst.w	br_duree
+	beq	.fin
+.s2a:	bsr	.attente
+	bra	.att
+.s2i:	st	br_itere
+	lea	br_ph,a0
+	bsr	br_lpas
+	move.w	br_ph+8,d3
+	bmi	.image
+	move.w	#$E1,d0
+	moveq	#$22,d1
+	move.l	$975E(a5),d2
+	bsr	brief_image
+	bra	.image
+
+.s3:	move.w	br_n,d4			; 0x34037 : travelling (32 trames)
+	beq	.s3d
+	subq.w	#1,d4			; (pas si de la trame precedente)
+	cmp.w	#$22,br_di
+	bge.s	.s3a
+	addq.w	#1,br_di
+.s3a:	cmp.w	#$C,d4
+	bge.s	.s3b
+	move.w	d4,d0
+	add.w	d0,d0
+	move.w	$15B2(a5,d0.w),br_v8
+	move.w	$15CA(a5,d0.w),br_va
+	move.w	$15E2(a5,d0.w),br_vc
+.s3b:	cmp.w	#$18,d4
+	ble.s	.s3c
+	moveq	#$23,d0
+	sub.w	d4,d0
+	add.w	d0,d0
+	move.w	$15B2(a5,d0.w),br_v8
+.s3c:	move.w	br_v8,d0
+	add.w	d0,br_x0
+	move.w	br_va,d0
+	add.w	d0,br_xc
+	move.w	br_vc,d0
+	add.w	d0,br_xf
+	cmp.w	#$20,br_n
+	bne.s	.s3d
+	move.w	#1,br_post		; (apres l'attente : commandant rendu)
+	bsr	.attente
+	bra	.att
+.s3d:	move.w	br_x0,d0
+	moveq	#0,d1
+	move.l	$988C(a5),d2
+	moveq	#1,d3
+	bsr	brief_image
+	move.w	br_x0,d0
+	add.w	#$140,d0
+	moveq	#0,d1
+	move.l	$988C(a5),d2
+	moveq	#2,d3
+	bsr	brief_image
+	move.w	br_di,d0
+	moveq	#0,d3
+	move.b	$15FA(a5,d0.w),d3
+	move.w	br_xc,d0
+	moveq	#$7F,d1
+	move.l	$9888(a5),d2
+	bsr	brief_image
+	move.w	br_xf,d0
+	moveq	#$7F,d1
+	move.l	$988C(a5),d2
+	moveq	#3,d3
+	bsr	brief_image
+	addq.w	#1,br_n
+	bra	.image
+
+.s5:	cmp.w	#$28,br_n		; 0x33e5e : le public se leve (40 trames)
+	bne.s	.s5i
+	bsr	.attente
+	bra	.att
+.s5i:	lea	$987E(a5),a0		; (public rendu par une scene du commandant : recharge)
+	tst.l	(a0)
+	bne.s	.s5r
+	move.l	#POIGNEE_BRIEF+4,(a0)
+.s5r:	lea	$9872(a5),a0
+	tst.l	(a0)
+	bne.s	.s5f
+	move.l	#POIGNEE_BRIEF+5,(a0)
+.s5f:	moveq	#0,d0
+	moveq	#0,d1
+	move.l	$988C(a5),d2
+	moveq	#0,d3
+	bsr	brief_image
+	move.w	#$F1,d0
+	moveq	#$3C,d1
+	move.l	$975A(a5),d2
+	moveq	#0,d3
+	bsr	brief_image
+	move.w	#$F1,d0
+	moveq	#$40,d1
+	move.l	$975A(a5),d2
+	moveq	#$16,d3
+	bsr	brief_image
+	moveq	#0,d4			; p
+	lea	br_debout,a3
+.s5p:	tst.b	(a3,d4.w)
+	bne.s	.s5d
+	moveq	#5,d0
+	bsr	m_hasard
+	tst.w	d0
+	bne.s	.s5d
+	move.b	#1,(a3,d4.w)
+.s5d:	move.w	d4,d0
+	lsl.w	#4,d0
+	lea	$137D(a5,d0.w),a4
+	moveq	#0,d5
+	move.b	(a4),d5			; f
+	move.w	d4,d0
+	move.w	d5,d1
+	moveq	#0,d2
+	bsr	brief_pilote
+	cmp.b	#1,(a3,d4.w)
+	bne.s	.s5s
+	cmp.w	#$B,d5
+	bge.s	.s5s
+	addq.b	#1,(a4)
+.s5s:	addq.w	#1,d4
+	cmp.w	#8,d4
+	blt.s	.s5p
+	addq.w	#1,br_n
+	bra	.image
+
+.sv:	tst.w	br_itere		; 0x3595f : gros plan, bouche et yeux
+	beq.s	.sv1
+	move.w	br_mint,d0		; (apres l'image : minuterie 0x260:6)
+	bmi.s	.sv1
+	beq	.fin
+	subq.w	#1,br_mint
+.sv1:	lea	br_ph,a0
+	bsr	br_finie
+	bne.s	.svi
+	lea	br_an,a0
+	bsr	br_finie
+	bne.s	.svi
+	tst.w	br_mint			; (listes finies : minuterie partie, fin)
+	bpl	.fin
+	moveq	#-1,d0
+	moveq	#-1,d1
+	bsr	brief_visage_image
+	bsr	.attente
+	bra	.image
+.svi:	st	br_itere
+	lea	br_ph,a0
+	bsr	br_lpas
+	tst.w	d0
+	beq.s	.sv2
+	tst.w	br_mint
+	bpl.s	.sv2
+	move.w	br_duree,br_mint
+.sv2:	lea	br_an,a0
+	bsr	br_lpas
+	cmp.w	#$A,br_an+8
+	bne.s	.sv3
+	move.w	#-1,br_an+8
+.sv3:	move.w	br_ph+8,d0
+	move.w	br_an+8,d1
+	bsr	brief_visage_image
+	bra.s	.image
+
+.att:	tst.w	br_n			; attente
+	beq.s	.fin
+	subq.w	#1,br_n
+	moveq	#BR_PAS,d0
+	SORTIE
+.fin:	tst.w	br_post
+	beq.s	.fin2
+	clr.w	br_post
+	clr.l	$9888(a5)		; (commandant rendu)
+.fin2:	move.w	#3,br_phase
+	moveq	#0,d0
+	SORTIE
+.image:	moveq	#BR_IMAGE,d0
+	SORTIE
+
+; Listes (0x3553e, 0x354a0) : elements de 2 mots (valeur, nombre de pas), fin : -1 ; lecture : br_ph,
+; br_an (adresse de la liste, decalage de l'element courant, compteur, valeur courante).
+
+; a0 = phonetique, a1 = liste (br_lph) : bouche de chaque lettre (table 167A ; '$' : 9) et son nombre
+; de pas (chiffres qui suivent, 1 sinon) ; autres caracteres : rien. Initialise br_ph.
+br_lphon:
+	move.l	a1,br_ph
+	clr.l	br_ph+4
+	clr.w	br_ph+8
+.l:	move.b	(a0)+,d0
+	beq.s	.f
+	cmp.b	#'$',d0
+	bne.s	.a
+	moveq	#9,d1
+	bra.s	.n
+.a:	cmp.b	#'a',d0
+	blo.s	.l
+	cmp.b	#'z',d0
+	bhi.s	.l
+	and.w	#$ff,d0
+	add.w	d0,d0
+	move.w	$167A(a5,d0.w),d1
+.n:	move.w	d1,(a1)+
+	moveq	#1,d2
+	moveq	#0,d1
+.c:	move.b	(a0),d0
+	cmp.b	#'0',d0
+	blo.s	.e
+	cmp.b	#'9',d0
+	bhi.s	.e
+	addq.l	#1,a0
+	mulu	#10,d1
+	sub.b	#'0',d0
+	and.w	#$f,d0
+	add.w	d0,d1
+	move.w	d1,d2
+	bra.s	.c
+.e:	move.w	d2,(a1)+
+	bra.s	.l
+.f:	move.l	#$FFFF0000,(a1)
+	rts
+
+; a0 = animation ("RA45,81,01,..."), a1 = liste (br_lan) : R : reprise (-2) ; sinon chiffre
+; hexadecimal (yeux) et nombre (atoi) jusqu'a la virgule. Initialise br_an.
+br_lanim:
+	move.l	a1,br_an
+	clr.l	br_an+4
+	clr.w	br_an+8
+	moveq	#0,d3			; elements
+.l:	move.b	(a0)+,d0
+	beq.s	.f
+	ext.w	d0
+	cmp.w	#'R',d0
+	bne.s	.h
+	move.w	#-2,(a1)+
+	move.w	d3,(a1)+
+	bra.s	.l
+.h:	cmp.w	#'A',d0
+	blt.s	.d
+	cmp.w	#'F',d0
+	bgt.s	.d
+	sub.w	#$37,d0
+	bra.s	.v
+.d:	sub.w	#$30,d0
+.v:	move.w	d0,(a1)+
+	moveq	#0,d1
+	moveq	#0,d2			; (1 : fin des chiffres)
+.c:	move.b	(a0),d0
+	beq.s	.e
+	addq.l	#1,a0
+	cmp.b	#',',d0
+	beq.s	.e
+	tst.w	d2
+	bne.s	.c
+	cmp.b	#'0',d0
+	blo.s	.x
+	cmp.b	#'9',d0
+	bhi.s	.x
+	mulu	#10,d1
+	sub.b	#'0',d0
+	and.w	#$f,d0
+	add.w	d0,d1
+	bra.s	.c
+.x:	moveq	#1,d2
+	bra.s	.c
+.e:	move.w	d1,(a1)+
+	addq.w	#1,d3
+	bra.s	.l
+.f:	move.l	#$FFFF0000,(a1)
+	rts
+
+; a0 = lecture : element courant = la fin (-1) ? -> Z = 1 si oui. Modifie d0/a1.
+br_finie:
+	move.l	(a0),a1
+	move.w	4(a0),d0
+	cmp.w	#-1,(a1,d0.w)
+	rts
+
+; a0 = lecture : un pas (0x3595f, 0x36424) : compteur ecoule -> element suivant (le premier est saute,
+; comme l'original), -2 : reprise au debut -> d0 = 1 si la fin vient d'etre lue, 0 sinon. Modifie
+; d1/a1.
+br_lpas:
+	move.w	6(a0),d0
+	subq.w	#1,6(a0)
+	tst.w	d0
+	bne.s	.r
+	move.l	(a0),a1
+	move.w	4(a0),d1
+	cmp.w	#-1,(a1,d1.w)
+	beq.s	.l
+	addq.w	#4,d1
+.l:	cmp.w	#-2,(a1,d1.w)
+	bne.s	.l2
+	moveq	#0,d1
+.l2:	move.w	d1,4(a0)
+	move.w	(a1,d1.w),d0
+	move.w	d0,8(a0)
+	cmp.w	#-1,d0
+	bne.s	.v
+	moveq	#1,d0
+	rts
+.v:	move.w	2(a1,d1.w),d0
+	add.w	d0,d0
+	move.w	d0,6(a0)
+.r:	moveq	#0,d0
+	rts
+
 	section	bss
 brief_chiffres:	ds.b	8
 brief_desc:	ds.b	16		; (descripteur de la scene garde pendant le plan)
+	even
+br_rep:		ds.l	1		; replique en cours (brief_jouer)
+br_txt:		ds.l	1		; son texte, sa phonetique, son animation
+br_phon:	ds.l	1
+br_anim:	ds.l	1
+br_scene:	ds.w	1
+br_prec:	ds.w	1		; scene de la precedente (-1 : premiere)
+br_duree:	ds.w	1		; duree en pas de 70 Hz
+br_phase:	ds.w	1		; 0 debut, 1 animation, 2 attente, 3 finie
+br_n:		ds.w	1		; trame, ou pas d'attente restants
+br_itere:	ds.w	1		; (gestes, gros plans : au moins un pas fait)
+br_mint:	ds.w	1		; minuterie des gros plans (pas ; -1 : pas partie)
+br_post:	ds.w	1		; (1 : commandant rendu a la fin)
+br_x0:		ds.w	1		; travelling (0x34037)
+br_xc:		ds.w	1
+br_xf:		ds.w	1
+br_di:		ds.w	1
+br_v8:		ds.w	1
+br_va:		ds.w	1
+br_vc:		ds.w	1
+br_ph:		ds.w	5		; lectures : liste (l), element (decalage), compteur, valeur
+br_an:		ds.w	5
+br_debout:	ds.b	8		; (scene 5 : pilote qui se leve)
+br_lph:		ds.l	BR_LMAX
+br_lan:		ds.l	BR_LMAX
 	section	text

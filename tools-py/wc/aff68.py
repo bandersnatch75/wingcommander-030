@@ -43,15 +43,15 @@ SYMS = ["aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac",
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0x500000)
 PILE, RETOUR = 0xFFFF0, 0xF00
-OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4}
+OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4, "pas": 5}
 
 ENTREE = """
 	org	$1000
 	bra.w	aff_entree
 	dc.l	{syms}
 ; d0 = operation : 0 init (init_affichage, init_ecran), 1 etape du TrainSim, 2 tour de boucle,
-; 3 mission de la campagne (monde.CAMPAGNE), 4 replique d1 du briefing de la mission (0 : ecran efface
-; d'abord)
+; 3 mission de la campagne (monde.CAMPAGNE), 4 replique d1 du briefing de la mission preparee (0 : ecran
+; efface d'abord), 5 un pas du briefing (brief_pas -> d0)
 aff_entree:
 	move.l	sp,nm_sp
 	move.l	#.r,nm_retour
@@ -67,7 +67,10 @@ aff_entree:
 	bsr	init_ecran
 	move.w	$8501(a5),si_6e29
 	rts
-.e:	cmp.w	#4,d0
+.e:	cmp.w	#5,d0
+	bne.s	.e4
+	bra	brief_pas
+.e4:	cmp.w	#4,d0
 	bne.s	.e0
 	move.w	d1,-(sp)
 	bne.s	.b0
@@ -428,32 +431,53 @@ def main():
 
 
 def briefing_cas(m, u):
-    """Briefing de la mission (monde.CAMPAGNE) : chaque replique (scene, sous-titre) jouee par le
-    modele et par le 68030 (BRIEFING=1), comparees (ecran, DGROUP, tas)."""
+    """Briefing de la mission (monde.CAMPAGNE) : chaque replique jouee pas a pas (animations) par le
+    modele (briefing.jouer) et par le 68030 (BRIEFING=1 : brief_jouer, brief_pas), comparees (ecran,
+    DGROUP, tas) a chaque image et a la fin de la replique ; meme suite de pas attendue."""
     import briefing
+    from unicorn.m68k_const import UC_M68K_REG_D0
     reps = briefing.repliques(*monde.CAMPAGNE)
+    codes = {briefing.IMAGE: 2, briefing.PAS: 1}
+    images = 0
     for k, r in enumerate(reps):
         if r[0] == briefing.FIN:
             break
-        try:
-            if k == 0:
-                briefing.preparer(m, *monde.CAMPAGNE)
-                briefing.debut(m)
-            briefing.replique(m, r, reps[k - 1][0] if k else None)
-        except ia.NonModelise as e:
-            print(f"replique {k} : modele : {e}")
-            return 1
+        if k == 0:
+            briefing.preparer(m, *monde.CAMPAGNE)
+            briefing.debut(m)
         nm = u.appel("briefing", d1=k)
-        if nm or not comparer(m, u, f"replique {k}"):
-            print(f"replique {k} : branche non modelisee {nm}") if nm else None
+        if nm:
+            print(f"replique {k} : branche non modelisee {nm}")
             return 1
+        g = briefing.jouer(m, r, reps[k - 1][0] if k else None)
+        n = 0
+        while True:
+            try:
+                e = codes[next(g)]
+            except StopIteration:
+                e = 0
+            except ia.NonModelise as ex:
+                print(f"replique {k} : modele : {ex}")
+                return 1
+            nm = u.appel("pas")
+            d0 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
+            if nm or d0 != e:
+                print(f"replique {k}, pas {n} : " + (f"branche non modelisee {nm}" if nm else
+                                                      f"68030 {d0}, modele {e}"))
+                return 1
+            if e != 1 and not comparer(m, u, f"replique {k}, pas {n}"):
+                return 1
+            images += e == 2
+            n += 1
+            if not e:
+                break
         d = __import__("os").environ.get("BRIEFING_PNG")      # (dossier : ecran du 68030 par replique)
         if d:
             from PIL import Image
             im = Image.frombytes("P", (320, 200), u.lire(ECRAN, 64000))
             im.putpalette(bytes(min(255, v * 4 + v // 16) for v in u.lire(u.adr["aff_dac"], 768)))
             im.save(Path(d) / f"replique_{k:02d}.png")
-    print(f"{k} repliques : 0 ecart")
+    print(f"{k} repliques ({images} images) : 0 ecart")
     return 0
 
 

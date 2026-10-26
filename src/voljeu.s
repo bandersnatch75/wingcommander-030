@@ -368,10 +368,11 @@ copier:	move.b	(a1)+,(a0)+		; chaine a1 -> a0 (sans le 0)
 	rts
 
 	ifd	AFFICHAGE
-; Briefing minimal de la mission (briefing.i) : chaque replique en sous-titre, montree pendant sa
-; duree (ticks de 60 Hz -> VBL de 50 Hz : x 5 / 6) ; Espace : replique suivante, Echap : fin.
+; Briefing de la mission (briefing.i) : repliques jouees pas a pas (brief_pas : un pas de l'original
+; = un retour de balayage du VGA, 70 Hz ; ici 7 pas tous les 5 VBL de 50 Hz, horloge50) ; apres les
+; pas d'une VBL, l'ecran est montre s'il a change (le dernier etat ; les pas sans image comptent
+; aussi : gestes du commandant). Espace : replique suivante, Echap : fin.
 briefing_jouer:
-	movem.l	d4-d5,-(sp)
 	lea	travail,a5
 	moveq	#1,d0
 	moveq	#0,d1
@@ -379,13 +380,29 @@ briefing_jouer:
 	move.l	a0,brief_m
 	beq	.f
 	clr.w	brief_k
+	clr.l	brief_credit
+	clr.w	brief_vu
+	bsr	horloge50
+	move.l	d0,derniere
 .l:	lea	brief_un,a0
 	bsr	logique
 	tst.l	d0
 	ble	.f			; (fin, ou branche non modelisee)
-	mulu	#5,d0
-	divu	#6,d0
-	move.w	d0,d5			; VBL
+.p:	cmp.l	#5,brief_credit		; (pas dus)
+	blt.s	.m
+	subq.l	#5,brief_credit
+	lea	brief_pas,a0
+	bsr	logique
+	tst.l	d0
+	bmi	.f
+	beq	.s			; (replique finie)
+	cmp.l	#BR_IMAGE,d0
+	bne.s	.p
+	st	brief_vu
+	bra.s	.p
+.m:	tst.b	brief_vu
+	beq.s	.w
+	clr.b	brief_vu
 	move.l	ecran_avant,a0
 	bsr	aff_convertir
 	move.l	ecran_avant,a0
@@ -394,29 +411,36 @@ briefing_jouer:
 	bsr	bord_noir
 	endc
 .w:	bsr	vsync
+	bsr	horloge50
+	move.l	d0,d1
+	sub.l	derniere,d1
+	move.l	d0,derniere
+	cmp.l	#10,d1			; (retard : 10 VBL rattrapees au plus)
+	bls.s	.w2
+	moveq	#10,d1
+.w2:	mulu	#7,d1
+	add.l	d1,brief_credit
 	lea	touches,a0
 	tst.b	TOUCHE_ECHAP(a0)
 	bne.s	.f
 	tst.b	TOUCHE_ESPACE(a0)
-	bne.s	.r
-	subq.w	#1,d5
-	bgt.s	.w
-	bra.s	.s
+	beq	.p
 .r:	bsr	vsync			; (Espace relache)
 	lea	touches,a0
 	tst.b	TOUCHE_ESPACE(a0)
 	bne.s	.r
+	bsr	horloge50
+	move.l	d0,derniere
 .s:	addq.w	#1,brief_k
 	bra	.l
 .f:	bsr	vsync			; (Echap relache : il terminerait le vol)
 	lea	touches,a0
 	tst.b	TOUCHE_ECHAP(a0)
 	bne.s	.f
-	movem.l	(sp)+,d4-d5
 	rts
 
-; (logique) replique brief_k : ecran efface avant la premiere, scene, sous-titre -> d0 = duree (ticks de
-; 60 Hz), 0 a la fin
+; (logique) replique brief_k prete (brief_jouer) ; avant la premiere : mission, points de navigation,
+; ecran efface -> d0 = 1, 0 a la fin
 brief_un:
 	tst.w	brief_k			; (avant la premiere replique : mission et points de navigation)
 	bne.s	.m
@@ -428,15 +452,13 @@ brief_un:
 	bsr	brief_replique
 	cmp.b	#BR_FIN,(a1)
 	beq.s	.fin
-	move.w	4(a1),-(sp)
 	tst.w	brief_k
 	bne.s	.s
 	bsr	brief_debut
-.s:	move.l	brief_m,a0		; (scene, sous-titre)
+.s:	move.l	brief_m,a0
 	move.w	brief_k,d0
 	bsr	brief_jouer
-	moveq	#0,d0
-	move.w	(sp)+,d0
+	moveq	#1,d0
 	rts
 .fin:	moveq	#0,d0
 	rts
@@ -1127,6 +1149,8 @@ lance_pas:	ds.l	1		; pas du lancement (TrainSim : F_3b4ee_pas ; campagne : F_3c0
 lance_fin:	ds.l	1		; fin du lancement et de l'etape (F_etape_fin, F_mission_fin)
 brief_m:	ds.l	1		; briefing : donnees de la mission, replique en cours
 brief_k:	ds.w	1
+brief_credit:	ds.l	1		; pas de 70 Hz dus, x 5
+brief_vu:	ds.w	1		; (image a montrer)
 campagne:	ds.b	1		; premiere mission de la campagne (touche 5, -DCAMPAGNE)
 	even
 lancement:	ds.w	1		; pas de lancement restants

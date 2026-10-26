@@ -126,6 +126,8 @@ GLOBALES = (
     (0x9ED6, 8, 2), (0x988C, 1, 4), (0x975A, 1, 4), (0x9872, 1, 4), (0x987E, 1, 4), (0x9888, 1, 4),
     (0x9890, 1, 4), (0x9AE0, 1, 4), (0x98A0, 4, 2), (0x1659, 2, 2), (0x165D, 3, 2), (0x9770, 1, 2),
     (0x14E8, 8 * 12, 2), (0x12EA, 4 * 12, 2),
+    # animations : gestes (975E), travelling (pas 15B2, 15CA, 15E2), bouches des lettres a-z (167A)
+    (0x975E, 1, 4), (0x15B2, 3 * 12, 2), (0x167A + 2 * 0x61, 26, 2),
     # plan de navigation (carte.py) : echelle, centre, noms par point et etendue, rectangles occupes,
     # noms, compteurs, cadre, symboles des types, ordres
     (0x1114, 2, 2), (0x95C6, 2, 2), (0x95CA, 20, 2), (0x95F2, 4 * 20, 2), (0x96B6, 4 * 23, 2),

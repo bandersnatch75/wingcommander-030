@@ -487,3 +487,21 @@ dans `CLAUDE.md` (Decisions d'architecture).
   point, Tiger's Claw) comme l'original.
 - Reste du briefing : animations (ecran mural, tetes du public, gestes, yeux et bouches, travelling),
   cadence exacte (levres), gros plans avec zoom ou accessoire (`[1659]` = 2, 8 ; `1661`).
+
+## 2026-10-26 : animations du briefing
+
+- **Choix** : les animations de l'original pas a pas : ecran mural et tetes du public (scene 0),
+  gestes du commandant (2), travelling (3), public qui se leve (5), bouches et yeux des gros plans
+  (20-30) ; **identiques a l'original image par image** (`verif_anim.py` : 21 repliques, 2 557
+  images). Un pas de l'original est un retour de balayage du VGA (70 Hz) ; les durees des repliques
+  sont des ticks de 60 Hz, convertis en pas (x 7 / 6) : la logique reste a cadence fixe.
+- **Falcon** : `brief_pas` (`briefing.i`) fait un pas -> image, pas sans image, ou fin ; VOL.PRG
+  (`briefing_jouer`) en fait 7 toutes les 5 VBL (`horloge50`, credit de pas ; rattrapage de 10 VBL
+  au plus) et montre l'ecran apres les pas d'une VBL s'il a change (le dernier etat ; les gestes du
+  commandant se cumulent sur l'ecran, chaque pas est donc execute). Remplace la cadence approchee
+  (`briefing.duree`, retiree). `mission.bin` : repliques de 12 octets (texte, phonetique,
+  animation) ; `images.bin` : BRIEFING.VGA bloc 3 (gestes). `aff68.py BRIEFING=1` : 24 repliques,
+  2 390 images, **0 ecart** (meme suite de pas). Hatari (`VOLBR.PRG`) : briefing complet anime en
+  ~3 400 VBL (~7 % de plus que les 4 381 pas x 5 / 7 du modele : rattrapage plafonne pendant les
+  chargements et les pas couteux) ; une capture prise pendant la conversion de l'ecran montre deux
+  images (un seul ecran, comme en vol).
