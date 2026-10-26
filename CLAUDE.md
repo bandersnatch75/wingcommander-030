@@ -99,8 +99,10 @@ francais.
   (`VOLB8.PRG`) ; images, polices et tables : `make_images.py` ->
   `build/data/images.bin`) ; `-DSANS_AFFICHAGE` : rendu minimal des objets projetes ; part de la tete d'une etape du TrainSim construite depuis WC.EXE
   (`make_vol.py`, `make VOL_ETAT="capture n" -B build/data/vol_etat.bin` : un etat capture),
-  adversaire choisi par 1 a 4 dans les 2 premieres secondes, preparation de la mission et
-  lancement en 68030 : `src/mission.i`, donnees `make_mission.py` -> `mission.bin`) ;
+  adversaire choisi par 1 a 4 dans les 2 premieres secondes, ou 5 : mission 1 de la campagne
+  (Enyo 1, cockpit du Hornet, tube de lancement ; `-DCAMPAGNE` : forcee ; `VOLAC.PRG` : avec
+  `-DAUTOTEST`, `scripts/shot.sh VOLAC.PRG 360` : tube, 450 : vol vers Nav 1), preparation de la
+  mission et lancement en 68030 : `src/mission.i`, donnees `make_mission.py` -> `mission.bin`) ;
   `VOLA.PRG` (`-DAUTOTEST=1` : commandes simulees, Echap au tour 400 : `scripts/shot.sh VOLA.PRG
   600`, message de fin vers VBL 1250) ; `VOLB.PRG` (`-DBENCH=1` : 300 tours d'affilee, temps du tour
   et de la conversion, puis des tours sans image, puis de chaque affichage : `scripts/bench.sh VOLB.PRG 6000` ;

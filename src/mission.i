@@ -1212,7 +1212,16 @@ F_debut_boucle:
 ; lancement (une touche l'arrete : non modelise).
 LANCEMENT_C	equ	$19
 F_3c0bb:
-	movem.l	d4/a2,-(sp)
+	move.l	d4,-(sp)
+	bsr	F_3c0bb_debut
+	moveq	#LANCEMENT_C-1,d4
+.l:	bsr	F_3c0bb_pas
+	dbra	d4,.l
+	move.l	(sp)+,d4
+	bra	F_3c0bb_fin
+; (en trois temps, pour qu'un programme puisse montrer chaque pas : F_3c0bb_debut, F_3c0bb_pas
+; 25 fois, F_3c0bb_fin)
+F_3c0bb_debut:
 	move.l	#$7eeb,d0
 	bsr	appel_affichage
 	poignee	#1,#7,d0
@@ -1232,8 +1241,11 @@ F_3c0bb:
 	move.l	$25ba(a5),tube_v	; (copie locale des 4 mots de 25BA ; pas qui croit)
 	move.l	$25be(a5),tube_v+4
 	move.w	#1,tube_pas
-	moveq	#0,d4
-.l:	bsr	F_6d7d
+	clr.w	tube_k
+	rts
+F_3c0bb_pas:
+	move.l	a2,-(sp)
+	bsr	F_6d7d
 	tst.w	d0
 	beq	.n
 	lea	tube_v,a2
@@ -1250,28 +1262,36 @@ F_3c0bb:
 	bsr	appel_affichage
 	move.l	#$24bba,d0
 	bsr	appel_affichage
-.n:	move.w	d4,d0
+.n:	move.w	tube_k,d0
 	ext.l	d0
 	divs	#5,d0
 	swap	d0
 	tst.w	d0
 	bne.s	.p
 	addq.w	#1,tube_pas
-.p:	addq.w	#1,d4
-	cmp.w	#LANCEMENT_C,d4
-	blt	.l
+.p:	addq.w	#1,tube_k
+	move.l	(sp)+,a2
+	rts
+F_3c0bb_fin:
 	move.l	#$5415,d0
 	bsr	appel_affichage
 	clr.w	$ac(a5)
 	move.l	#$83f6,d0
-	movem.l	(sp)+,d4/a2
 	bra	appel_affichage
 
 ; d0.w = a, d1.w = b : mission b de la serie a de la campagne (0x40514 : a = C256, b = C255) :
-; preparation, lancement, debut de la boucle (0x6e29(-1)).
+; preparation, lancement, debut de la boucle (0x6e29(-1)) ; en trois temps aussi : F_mission_debut
+; (d0, d1 : preparation, debut du lancement), F_3c0bb_pas (25 fois), F_mission_fin.
 F_mission:
 	bsr	F_305c7
 	bsr	F_3c0bb
+	moveq	#-1,d0
+	bra	F_debut_boucle
+F_mission_debut:
+	bsr	F_305c7
+	bra	F_3c0bb_debut
+F_mission_fin:
+	bsr	F_3c0bb_fin
 	moveq	#-1,d0
 	bra	F_debut_boucle
 
@@ -1308,5 +1328,6 @@ F_etape_fin:
 lancement_taille: ds.w	1		; taille du nom de la mission (400 a 100)
 tube_v:		ds.w	4		; lancement de la campagne : distances du tube (0x3c0bb)
 tube_pas:	ds.w	1
+tube_k:		ds.w	1		; (numero du pas du lancement)
 tube_n:		ds.w	1		; (distance passee a l'affichage du tube : aff_3c000)
 	section	text

@@ -4,8 +4,10 @@
 ; les commandes du joueur (clavier, souris : entrees.i, a la maniere du module 0xcfc). Depart :
 ; la tete d'une etape du TrainSim construite depuis le WC.EXE du joueur (build/data/vol_etat.bin,
 ; make_vol.py ; donnees de la mission : mission.bin, make_mission.py) ; adversaire choisi par les
-; touches 1 a 4 dans les deux premieres secondes (1 Salthi, 2 Dralthi, 3 Krant, 4 Gratha) ; puis
-; preparation de la mission et lancement de 40 pas (mission.i), un pas par tour.
+; touches 1 a 4 dans les deux premieres secondes (1 Salthi, 2 Dralthi, 3 Krant, 4 Gratha), ou 5 :
+; premiere mission de la campagne (Enyo 1 ; -DCAMPAGNE : forcee) ; puis preparation de la mission
+; et lancement (TrainSim : 40 pas, "Get Ready" ; campagne : 25 pas, tube) (mission.i), un pas par
+; tour.
 ; Affichage (par defaut) : celui de l'original, au pixel pres, en 68030 (echelle.i,
 ; pilotes.i, texte.i, cockpit.i, instruments.i, depart.i : vue, cockpit, textes, instruments,
 ; "Get Ready") dans un ecran en index comme le VGA du PC, converti en true color (afficher.i : les
@@ -127,17 +129,24 @@ main:
 	move.w	#CY,ent_y
 	move.w	#CX,ent_px
 	move.w	#CY,ent_py
+	ifd	CAMPAGNE
+	st	campagne		; (-DCAMPAGNE : premiere mission de la campagne)
+	endc
 	ifnd	AUTOTEST
-	moveq	#100-1,d4		; adversaire : touches 1 a 4 (2 secondes)
+	moveq	#100-1,d4		; adversaire : touches 1 a 4 (2 secondes) ; 5 : campagne
 .ch:	bsr	vsync
 	lea	touches+2,a0
-	moveq	#4-1,d0
+	moveq	#5-1,d0
 .ct:	tst.b	(a0,d0.w)
 	bne.s	.cc
 	dbra	d0,.ct
 	dbra	d4,.ch
 	bra.s	.cf
-.cc:	lea	travail,a5
+.cc:	cmp.w	#4,d0
+	bne.s	.ca
+	st	campagne
+	bra.s	.cf
+.ca:	lea	travail,a5
 	move.w	d0,$3079(a5)
 .cf:
 	endc
@@ -162,10 +171,19 @@ main:
 	move.w	$8501(a5),si_6e29
 	endc
 	lea	F_etape_debut,a0	; preparation de la mission, debut du lancement
+	move.l	#F_3b4ee_pas,lance_pas
+	move.l	#F_etape_fin,lance_fin
+	move.w	#LANCEMENT_PAS,d0
+	tst.b	campagne
+	beq.s	.lt
+	lea	mission_debut,a0	; (campagne : mission 1 d'Enyo, lancement de 25 pas)
+	move.l	#F_3c0bb_pas,lance_pas
+	move.l	#F_mission_fin,lance_fin
+	move.w	#LANCEMENT_C,d0
+.lt:	move.w	d0,lancement
 	bsr	logique
 	cmp.l	#-1,d0
 	beq	.fin
-	move.w	#LANCEMENT_PAS,lancement
 	ifd	BENCH
 	bsr	mesurer
 	bra	.sortie
@@ -339,6 +357,12 @@ copier:	move.b	(a1)+,(a0)+		; chaine a1 -> a0 (sans le 0)
 	subq.l	#1,a0
 	rts
 
+; Mission de la campagne jouee (serie 1, numero 0 : Enyo 1) : preparation, debut du lancement.
+mission_debut:
+	moveq	#1,d0
+	moveq	#0,d1
+	bra	F_mission_debut
+
 ; Un tour : pendant le lancement, un pas de lancement (puis la fin de l'etape), ensuite un tour de
 ; la boucle du vol -> d0 = 0, AE (fin du vol), ou -1 (branche non modelisee : code dans
 ; nm_code). Garde d1.
@@ -350,13 +374,13 @@ un_tour:
 	addq.l	#1,tours
 	tst.w	lancement
 	beq.s	.b
-	lea	F_3b4ee_pas,a0
+	move.l	lance_pas,a0
 	bsr	logique
 	cmp.l	#-1,d0
 	beq.s	.f
 	subq.w	#1,lancement
 	bne.s	.z
-	lea	F_etape_fin,a0
+	move.l	lance_fin,a0
 	bsr	logique
 	cmp.l	#-1,d0
 	beq.s	.f
@@ -988,6 +1012,10 @@ ecran_avant:	ds.l	1		; affiche
 ecran_arriere:	ds.l	1		; en cours de dessin
 derniere:	ds.l	1		; horloge50 du dernier tour (pas de 2 ticks)
 tours:		ds.l	1		; tours joues (lancement compris)
+lance_pas:	ds.l	1		; pas du lancement (TrainSim : F_3b4ee_pas ; campagne : F_3c0bb_pas)
+lance_fin:	ds.l	1		; fin du lancement et de l'etape (F_etape_fin, F_mission_fin)
+campagne:	ds.b	1		; premiere mission de la campagne (touche 5, -DCAMPAGNE)
+	even
 lancement:	ds.w	1		; pas de lancement restants
 msg:		ds.b	1024
 	even

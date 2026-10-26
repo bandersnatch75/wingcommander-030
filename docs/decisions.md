@@ -394,7 +394,13 @@ dans `CLAUDE.md` (Decisions d'architecture).
   avec des cas forces de l'ailier (modes 8 et 9, compte, rupture, pilotes), de l'ordre 3 (modes,
   vaisseau designe, compteur) et des grands vaisseaux : suite complete, 35 808 cas et toutes les
   parties, **0 ecart** ; TrainSim inchange (operation 23 ; aff68 : 0 ecart).
-- Reste pour jouer la mission sur le Falcon : le monde du Falcon et ses affichages de la campagne
+- **VOL.PRG** (suite, meme jour) : touche 5 au demarrage (ou `-DCAMPAGNE`, variante `VOLAC.PRG`
+  avec les commandes simulees) : la mission 1 de la campagne jouee sur le Falcon, lancement montre
+  pas a pas comme celui du TrainSim (`F_mission_debut`, `F_3c0bb_pas` x 25, `F_mission_fin` ;
+  `F_mission`, `F_3c0bb` en sont faits) ; Hatari : tube de lancement, puis vol dans le cockpit du
+  Hornet, COMP NAVIGATION vers Nav 1, distance qui decroit, Tiger's Claw. aff68 (c, 300 tours ; 0,
+  200 tours) : 0 ecart apres le decoupage.
+- Reste (avant la ligne VOL.PRG ci-dessus) : le monde du Falcon et ses affichages de la campagne
   (cockpit du Hornet, ecran de navigation, radio ; les instruments tirent au hasard et ecrivent
   dans l'etat du jeu : `controle_falcon.py`), puis VOL.PRG avec la mission ; un briefing minimal ;
   la suite de la mission (pilote automatique, carte, points de navigation, appontage).
