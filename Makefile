@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
 JEU   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLB VOLD BORDT VOLB8 VOLBD VOLP VOLAP VOLBP DSPT VOLG VOLAG VOLBG RELVOLG VOLRG
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLP VOLAP VOLBP DSPT VOLG VOLAG VOLBG RELVOLG VOLRG
 
 all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -92,13 +92,13 @@ build/data/volo.bin:
 build/tests/IAT.PRG: OPTS := $(IAT_OPTS)
 build/tests/IAT.PRG: src/iat.s src/vol.i src/ia.i src/combat.i src/boucle.i src/mission.i src/falcon.i \
 	build/data/iat.bin build/data/mission.bin
-build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/etat68.py tools-py/wc/mission.py
+build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/etat68.py tools-py/wc/mission.py tools-py/wc/briefing.py
 	$(PY) tools-py/wc/make_mission.py
 # Boucle du vol (25 pas/s, commandes, rendu minimal) depuis un etat capture (VOL_ETAT : numero) ;
 # VOLA : commandes simulees (captures)
 VOL_DEPS := src/voljeu.s src/vol.i src/ia.i src/combat.i src/boucle.i src/mission.i src/entrees.i \
 	src/ikbd.i src/falcon.i build/data/vol_etat.bin build/data/mission.bin $(ECH_SRC) src/pilotes.i \
-	src/texte.i src/cockpit.i src/instruments.i src/depart.i src/afficher.i build/data/images.bin \
+	src/texte.i src/cockpit.i src/instruments.i src/depart.i src/briefing.i src/afficher.i build/data/images.bin \
 	build/data/c2p8.i
 build/tests/VOL.PRG: $(VOL_DEPS)
 build/tests/VOLA.PRG: OPTS := -DAUTOTEST=1
@@ -106,6 +106,9 @@ build/tests/VOLA.PRG: $(VOL_DEPS)
 # VOLAC : premiere mission de la campagne (Enyo 1), commandes simulees
 build/tests/VOLAC.PRG: OPTS := -DAUTOTEST=1 -DCAMPAGNE=1
 build/tests/VOLAC.PRG: $(VOL_DEPS)
+# VOLBR : la meme, avec le briefing (commandes simulees)
+build/tests/VOLBR.PRG: OPTS := -DAUTOTEST=1 -DCAMPAGNE=1 -DBRIEFING=1
+build/tests/VOLBR.PRG: $(VOL_DEPS)
 build/tests/VOLB.PRG: OPTS := -DBENCH=1
 build/tests/VOLB.PRG: $(VOL_DEPS)
 build/tests/VOLD.PRG: OPTS := -DAUTOTEST=1 -DDIAG=1

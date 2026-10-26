@@ -103,7 +103,9 @@ francais.
   adversaire choisi par 1 a 4 dans les 2 premieres secondes, ou 5 : mission 1 de la campagne
   (Enyo 1, cockpit du Hornet, tube de lancement ; `-DCAMPAGNE` : forcee ; `VOLAC.PRG` : avec
   `-DAUTOTEST`, `scripts/shot.sh VOLAC.PRG 360` : tube, 450 : vol vers Nav 1 ; radio forcee au tour 100 : 560,
-  joueur au point au tour 300 : 966 "Objective Reached", puis NONMOD 124), preparation de la
+  joueur au point au tour 300 : 966 "Objective Reached", puis NONMOD 124 ; avant la mission de la
+  campagne, briefing minimal en sous-titres : `src/briefing.i`, Espace / Echap ; `VOLBR.PRG` : VOLAC
+  avec le briefing, `scripts/shot.sh VOLBR.PRG 330` : titre), preparation de la
   mission et lancement en 68030 : `src/mission.i`, donnees `make_mission.py` -> `mission.bin`) ;
   `VOLA.PRG` (`-DAUTOTEST=1` : commandes simulees, Echap au tour 400 : `scripts/shot.sh VOLA.PRG
   600`, message de fin vers VBL 1250) ; `VOLB.PRG` (`-DBENCH=1` : 300 tours d'affilee, temps du tour
@@ -131,7 +133,9 @@ francais.
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 tours : DGROUP, ecran, vue, tas,
   DAC compares a `monde.py` apres l'etape et chaque tour ; `GARDE=debut-fin` : ecritures dans le
   DGROUP avec la routine ; campagne : `NAV=n` / `RADIO=n` forcent arrivees et messages radio,
-  `CAS_NAV=n` : n arrivees forcees appelees directement). A lancer apres chaque changement de
+  `CAS_NAV=n` : n arrivees forcees appelees directement ; `BRIEFING=1` : repliques du briefing).
+  Briefing contre l'original : `tools-py/wc/verif_briefing.py [SERIE NUMERO]` (banc, ~30 s : chaque
+  sous-titre au pixel pres). A lancer apres chaque changement de
   l'affichage ou de la logique.
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.

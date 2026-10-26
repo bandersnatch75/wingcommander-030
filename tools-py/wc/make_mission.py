@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Donnees de la preparation d'une mission (TrainSim, campagne) pour le 68030 (src/mission.i), tirees de la
 # copie du joueur (jamais diffusees) : build/data/mission.bin.
-#   +0 : 5 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor,
-#     textes radio ;
+#   +0 : 6 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor,
+#     textes radio, briefings ;
 #   missions : nombre (mot), puis par mission : serie, numero (mots), 6 blocs (destination,
 #     taille : mots ; octets, pairs) = ce que 0x3601a copie de MODULE.000 dans le DGROUP ;
 #   cockpits : nombre, puis par cockpit : classe, destination (E464), taille (octets), mots :
@@ -10,7 +10,10 @@
 #   tailles : nombre, puis (fichier, bloc : mots ; taille : mot long) des images de la liste
 #     2D22 (budget de 0x3e96f) ;
 #   decor : objets de decor des series (CAMP.000, bloc 0 : 13 x 4 x (image, lacet, tangage, roulis)) ;
-#   textes radio : COMMUNIC.DAT tel quel (14 parleurs x 11 textes de 80 octets : 0x3107a).
+#   textes radio : COMMUNIC.DAT tel quel (14 parleurs x 11 textes de 80 octets : 0x3107a) ;
+#   briefings (missions de la campagne, briefing.py) : nombre, puis par mission : serie, numero,
+#     nombre de repliques, taille des textes (mots) ; repliques (8 octets : scene, parleur, c, 0,
+#     duree en ticks de 60 Hz, decalage du texte : mot) ; textes (0 a la fin de chacun, pair).
 # Les blocs sont dans l'ordre du 68000 (carte de l'etat, etat68.py), a leur place dans le DGROUP.
 # Usage : make_mission.py [SORTIE]
 import struct
@@ -23,6 +26,7 @@ import etat_depart  # noqa: E402
 import frontieres  # noqa: E402
 import ia  # noqa: E402
 import mission  # noqa: E402
+import briefing  # noqa: E402
 
 RACINE = Path(__file__).resolve().parents[2]
 # missions (serie, numero) : le TrainSim (serie 0 : les 4 adversaires), la campagne (Enyo 1)
@@ -71,12 +75,25 @@ def main():
         si += 6
     tailles = struct.pack(">H", n) + tailles
     radio = (mission.GAMEDAT / "COMMUNIC.DAT").read_bytes()
-    tete = 20
-    data = struct.pack(">5I", tete, tete + len(missions), tete + len(missions) + len(cockpit),
-                       tete + len(missions) + len(cockpit) + len(tailles),
-                       tete + len(missions) + len(cockpit) + len(tailles) + len(decor))
-    sortie.write_bytes(data + missions + cockpit + tailles + decor + radio)
-    print(f"{sortie.relative_to(RACINE)} : {len(data + missions + cockpit + tailles + decor + radio)} octets "
+    camp = [x for x in MISSIONS if x[0] > 0]
+    brief = struct.pack(">H", len(camp))
+    for a, b in camp:
+        reps = briefing.repliques(a, b)
+        pool, recs = b"", b""
+        for r in reps:
+            recs += struct.pack(">BBBBHH", r[0], r[1], r[2], 0, briefing.duree(r), len(pool))
+            pool += r[4] + b"\0"
+        pool += b"\0" * (len(pool) & 1)
+        brief += struct.pack(">HHHH", a, b, len(reps), len(pool)) + recs + pool
+    parts = [missions, cockpit, tailles, decor, radio, brief]
+    tete = 4 * len(parts)
+    offs, o = [], tete
+    for x in parts:
+        offs.append(o)
+        o += len(x) + (len(x) & 1)
+    data = struct.pack(f">{len(parts)}I", *offs) + b"".join(x + b"\0" * (len(x) & 1) for x in parts)
+    sortie.write_bytes(data)
+    print(f"{sortie.relative_to(RACINE)} : {len(data)} octets "
           f"({nom} : {len(MISSIONS)} missions, {len(COCKPITS)} cockpits, {n} tailles)")
 
 if __name__ == "__main__":

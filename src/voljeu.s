@@ -169,6 +169,16 @@ main:
 	bsr	diag_etat
 	endc
 	move.w	$8501(a5),si_6e29
+	tst.b	campagne		; (campagne : briefing d'abord ; AUTOTEST : -DBRIEFING)
+	beq.s	.nb
+	ifd	AUTOTEST
+	ifd	BRIEFING
+	bsr	briefing_jouer
+	endc
+	else
+	bsr	briefing_jouer
+	endc
+.nb:
 	endc
 	lea	F_etape_debut,a0	; preparation de la mission, debut du lancement
 	move.l	#F_3b4ee_pas,lance_pas
@@ -356,6 +366,76 @@ copier:	move.b	(a1)+,(a0)+		; chaine a1 -> a0 (sans le 0)
 	bne.s	copier
 	subq.l	#1,a0
 	rts
+
+	ifd	AFFICHAGE
+; Briefing minimal de la mission (briefing.i) : chaque replique en sous-titre, montree pendant sa
+; duree (ticks de 60 Hz -> VBL de 50 Hz : x 5 / 6) ; Espace : replique suivante, Echap : fin.
+briefing_jouer:
+	movem.l	d4-d5,-(sp)
+	lea	travail,a5
+	moveq	#1,d0
+	moveq	#0,d1
+	bsr	brief_mission
+	move.l	a0,brief_m
+	beq	.f
+	clr.w	brief_k
+.l:	lea	brief_un,a0
+	bsr	logique
+	tst.l	d0
+	ble	.f			; (fin, ou branche non modelisee)
+	mulu	#5,d0
+	divu	#6,d0
+	move.w	d0,d5			; VBL
+	move.l	ecran_avant,a0
+	bsr	aff_convertir
+	move.l	ecran_avant,a0
+	bsr	show_screen
+	ifd	ECRAN16
+	bsr	bord_noir
+	endc
+.w:	bsr	vsync
+	lea	touches,a0
+	tst.b	TOUCHE_ECHAP(a0)
+	bne.s	.f
+	tst.b	TOUCHE_ESPACE(a0)
+	bne.s	.r
+	subq.w	#1,d5
+	bgt.s	.w
+	bra.s	.s
+.r:	bsr	vsync			; (Espace relache)
+	lea	touches,a0
+	tst.b	TOUCHE_ESPACE(a0)
+	bne.s	.r
+.s:	addq.w	#1,brief_k
+	bra	.l
+.f:	bsr	vsync			; (Echap relache : il terminerait le vol)
+	lea	touches,a0
+	tst.b	TOUCHE_ECHAP(a0)
+	bne.s	.f
+	movem.l	(sp)+,d4-d5
+	rts
+
+; (logique) replique brief_k : ecran efface avant la premiere, sous-titre -> d0 = duree (ticks de
+; 60 Hz), 0 a la fin
+brief_un:
+	move.l	brief_m,a0
+	move.w	brief_k,d0
+	bsr	brief_replique
+	cmp.b	#BR_FIN,(a1)
+	beq.s	.fin
+	move.w	4(a1),-(sp)
+	tst.w	brief_k
+	bne.s	.s
+	movem.l	a1-a2,-(sp)
+	bsr	brief_debut
+	movem.l	(sp)+,a1-a2
+.s:	bsr	brief_sous_titre
+	moveq	#0,d0
+	move.w	(sp)+,d0
+	rts
+.fin:	moveq	#0,d0
+	rts
+	endc
 
 ; Mission de la campagne jouee (serie 1, numero 0 : Enyo 1) : preparation, debut du lancement.
 mission_debut:
@@ -960,6 +1040,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"texte.i"
 	include	"cockpit.i"
 	include	"instruments.i"
+	include	"briefing.i"
 	include	"depart.i"
 	include	"afficher.i"
 	endc
@@ -1038,6 +1119,8 @@ derniere:	ds.l	1		; horloge50 du dernier tour (pas de 2 ticks)
 tours:		ds.l	1		; tours joues (lancement compris)
 lance_pas:	ds.l	1		; pas du lancement (TrainSim : F_3b4ee_pas ; campagne : F_3c0bb_pas)
 lance_fin:	ds.l	1		; fin du lancement et de l'etape (F_etape_fin, F_mission_fin)
+brief_m:	ds.l	1		; briefing : donnees de la mission, replique en cours
+brief_k:	ds.w	1
 campagne:	ds.b	1		; premiere mission de la campagne (touche 5, -DCAMPAGNE)
 	even
 lancement:	ds.w	1		; pas de lancement restants

@@ -436,3 +436,22 @@ dans `CLAUDE.md` (Decisions d'architecture).
   NONMOD 124) : prochain morceau de la campagne.
 - Reste : vagues des points de navigation (`0x30afb`, `0x307f9`), visages de la radio, defilement
   d'un message trop long (`0xd996`), pilote automatique, carte, touches de la radio, appontage.
+
+## 2026-10-26 : briefing minimal de la mission (VOL.PRG)
+
+- **Choix** : les repliques de `BRIEFING.000` en sous-titres sur un ecran noir, sans les scenes
+  (salle, plan de navigation, visages animes) ; le sous-titre est celui de l'original au pixel pres
+  (`verif_briefing.py` : 24 sur 24 dans le banc, codes `$C $T $D` compris), la cadence est approchee
+  (max(duree du fichier, 2 ticks de 60 Hz par lettre de la phonetique), x 5/6 en VBL de 50 Hz) ;
+  Espace : replique suivante, Echap : fin du briefing. Detail : `docs/analyse.md`, "Briefing".
+- **Modele** `tools-py/wc/briefing.py` ; **68030** `src/briefing.i` (`brief_mission`,
+  `brief_sous_titre`, `brief_codes` : codes A et W non modelises) ; donnees : `mission.bin`, 6e partie
+  (repliques et textes des missions de la campagne, duree calculee par `briefing.duree`) ; VOL.PRG :
+  `briefing_jouer` avant la mission de la campagne (touche 5) ; `VOLBR.PRG` : avec `-DAUTOTEST`
+  (VOLAC sans briefing, ses reperes de temps inchanges). `aff68.py` `BRIEFING=1` : 24 repliques,
+  **0 ecart** ; Hatari : titre "Mission Briefing, Enyo System, 06:00 hours, 2654.110.", "Maverick,
+  you're leading Alpha wing.", fin, puis le vol.
+- **Etat de depart** : date et heure de la campagne (fichier `17FC` -> `C274`, pointeurs `9556`,
+  `9558`).
+- Reste du briefing : scenes et visages (images de `BRIEFING.VGA`... a etudier), plan de navigation
+  ("Briefing Nav Map"), cadence exacte (animation des levres).

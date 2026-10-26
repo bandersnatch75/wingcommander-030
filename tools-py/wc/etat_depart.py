@@ -303,18 +303,22 @@ JOUEUR = 0x9A42
 NOM_PILOTE, INDICATIF, GRADE = b"Blair", b"Maverick", 0
 
 
+DATE_FICHIER = 0x17FC                    # debut de la campagne : jour 110, an 2654, 6 h 00 (fichier,
+                                         # recopie en C274 au demarrage ; [9556] / [9558] : heure, date)
 PILOTES_FICHIER = 0x180C                 # fiches de depart des 8 pilotes (TANAKA / SPIRIT...) dans le
                                          # DGROUP du fichier : recopiees en 9912 (98CA : leurs adresses)
 
 
 def fiche_joueur(d, nom=NOM_PILOTE, indicatif=INDICATIF, grade=GRADE):
-    """Fiches des pilotes au debut de la campagne (mesure : en vol, 9912.. = fichier 180C..) et
-    fiche du joueur."""
+    """Fiches des pilotes au debut de la campagne (mesure : en vol, 9912.. = fichier 180C..), fiche du
+    joueur, date et heure de la campagne (briefing : $D, $T)."""
     for k in range(8):
         a = 0x9912 + 0x26 * k
         d[a:a + 0x26] = d[PILOTES_FICHIER + 0x26 * k:PILOTES_FICHIER + 0x26 * (k + 1)]
         struct.pack_into("<H", d, 0x98CA + 2 * k, a)
     struct.pack_into("<H", d, 0xC240, JOUEUR)
+    d[0xC274:0xC27C] = d[DATE_FICHIER:DATE_FICHIER + 8]   # date (jour, annee), heure, minutes
+    struct.pack_into("<HH", d, 0x9556, 0xC278, 0xC274)
     d[JOUEUR:JOUEUR + 0xE] = nom[:13].ljust(0xE, b"\0")
     d[JOUEUR + 0xE:JOUEUR + 0x1E] = indicatif[:15].ljust(0x10, b"\0")
     struct.pack_into("<H", d, JOUEUR + 0x1E, grade)

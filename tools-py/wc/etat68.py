@@ -121,6 +121,7 @@ GLOBALES = (
     (0x780, 10, 2),                                # haut de la vue (5 cockpits x (x, y))
     (0x8E90, 14, 4), (0x8ED6, 14 * 11, 4),         # visages, textes radio (14 parleurs x 11)
     (0xC240, 1, 2), (0x17BE, 5, 2),                # fiche du joueur ; grades
+    (0x2E34, 16, 2), (0x9556, 2, 2), (0xC274, 2, 2), (0x12E6, 2, 2),   # briefing : couleurs, heure, date
 ) + tuple((0x9912 + 0x26 * k + 0x1E, 1, 2) for k in range(9)   # grades des pilotes (98CA) et du joueur
 ) + tuple(e for c in (0x9EC4, 0x9EE6, 0x9F02, 0x9F24, 0xA890, 0xFC00)  # contextes de texte (FC00 :
           for e in ((c, 3, 2), (c + 6, 1, 4), (c + 0xC, 2, 2))      # locaux de 0x235b0, cockpit.LOCAUX)

@@ -12,7 +12,8 @@
 #   l'original (84B4, ticks de 60 Hz) : 2,4 par tour, comme VOL.PRG. CAS_NAV=n (campagne) : apres
 #   l'etape, n arrivees a un point de navigation (0x22bb7) appelees directement sur des etats forces
 #   (point, choisi, visites, groupe, vaisseaux du point, mode 10, force), puis l'ecran de droite
-#   redessine (0x24a1f, deux images : clignotement), compares au modele.
+#   redessine (0x24a1f, deux images : clignotement), compares au modele. BRIEFING=1 (campagne) : apres
+#   l'etape, les repliques du briefing (briefing.py), une par une.
 # Binaire brut (une seule section, a $1000) dans build/u68/ ; images.bin : make_images.py.
 import random
 import struct
@@ -36,20 +37,21 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i"]
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "briefing.i"]
 SYMS = ["aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0x500000)
 PILE, RETOUR = 0xFFFF0, 0xF00
-OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3}
+OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4}
 
 ENTREE = """
 	org	$1000
 	bra.w	aff_entree
 	dc.l	{syms}
 ; d0 = operation : 0 init (init_affichage, init_ecran), 1 etape du TrainSim, 2 tour de boucle,
-; 3 mission de la campagne (monde.CAMPAGNE)
+; 3 mission de la campagne (monde.CAMPAGNE), 4 replique d1 du briefing de la mission (0 : ecran efface
+; d'abord)
 aff_entree:
 	move.l	sp,nm_sp
 	move.l	#.r,nm_retour
@@ -65,7 +67,18 @@ aff_entree:
 	bsr	init_ecran
 	move.w	$8501(a5),si_6e29
 	rts
-.e:	cmp.w	#3,d0
+.e:	cmp.w	#4,d0
+	bne.s	.e0
+	move.w	d1,-(sp)
+	bne.s	.b0
+	bsr	brief_debut
+.b0:	moveq	#{serie},d0
+	moveq	#{numero},d1
+	bsr	brief_mission
+	move.w	(sp)+,d0
+	bsr	brief_replique
+	bra	brief_sous_titre
+.e0:	cmp.w	#3,d0
 	bne.s	.e1
 	moveq	#{serie},d0
 	moveq	#{numero},d1
@@ -258,8 +271,10 @@ class Aff68:
                 print(f"  ecriture {a - DGROUP:04X} ({n}) = {v & ((1 << 8 * n) - 1):x} : {lieu(syms, pc)}")
             mu.hook_add(UC_HOOK_MEM_WRITE, ecrit, begin=DGROUP + lo, end=DGROUP + hi)
 
-    def appel(self, op, script=b""):
+    def appel(self, op, script=b"", d1=0):
         mu = self.mu
+        from unicorn.m68k_const import UC_M68K_REG_D1
+        mu.reg_write(UC_M68K_REG_D1, d1)
         mu.mem_write(SCRIPT, script + bytes(64))
         mu.mem_write(self.adr["aff_script"], struct.pack(">L", SCRIPT))
         mu.mem_write(PILE, struct.pack(">L", RETOUR))
@@ -358,6 +373,8 @@ def main():
         print("etape : branche non modelisee", nm) if nm else None
         return 1
     print("etape : 0 ecart")
+    if __import__("os").environ.get("BRIEFING"):
+        return briefing_cas(m, u)
     if __import__("os").environ.get("CAS_NAV"):
         return cas_nav(m, u, int(__import__("os").environ["CAS_NAV"]), graine)
     script = test_ia68.script_entrees(random.Random(graine), tours)
@@ -405,6 +422,29 @@ def main():
         im.putpalette(bytes(min(255, v * 4 + v // 16) for v in u.lire(u.adr["aff_dac"], 768)))
         im.resize((640, 400)).save(image)
         print(image)
+    return 0
+
+
+def briefing_cas(m, u):
+    """Briefing de la mission (monde.CAMPAGNE) : chaque replique dessinee par le modele et par le
+    68030 (BRIEFING=1), comparees (ecran, DGROUP)."""
+    import briefing
+    reps = briefing.repliques(*monde.CAMPAGNE)
+    for k, r in enumerate(reps):
+        if r[0] == briefing.FIN:
+            break
+        try:
+            if k == 0:
+                briefing.debut(m)
+            briefing.sous_titre(m, r)
+        except ia.NonModelise as e:
+            print(f"replique {k} : modele : {e}")
+            return 1
+        nm = u.appel("briefing", d1=k)
+        if nm or not comparer(m, u, f"replique {k}"):
+            print(f"replique {k} : branche non modelisee {nm}") if nm else None
+            return 1
+    print(f"{k} repliques : 0 ecart")
     return 0
 
 

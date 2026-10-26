@@ -789,6 +789,30 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
 - **Limites** : un message plus long que l'ecran (`"Wait for Tiger's Claw"`) fait defiler le texte
   (`0xd996`, non modelise).
 
+### Briefing (2026-10-26)
+- **`BRIEFING.000`** : bloc 4 x serie + numero (Enyo 1 : bloc 4) ; en tete, 10 decalages (mots
+  longs) : repliques et textes du briefing, du debriefing, puis des conversations du bar (Shotglass,
+  Angel, Paladin). Replique de 13 octets : scene (0 titre, 1-5 salle et plan, 20 commandant, 21
+  ailier, 29 joueur ; 254 : fin), parleur (couleur), un octet (?), duree, puis les decalages du nom
+  (vide), du texte, de la phonetique (levres : "wevgotalotofwerk...") et de l'animation du visage
+  ("RA45,81,01,...").
+- **Sous-titre** (mesure dans le banc, 24 repliques sur 24 au pixel pres : `verif_briefing.py`) :
+  police 0 de FONTS.FNT, paragraphe centre (alignement 2) en y = 160 sur toute la largeur (0-319),
+  couleur du parleur dans la table **`2E34`** (mots : 0 -> 37, 1 -> 182, 9 -> 71, 11 -> 11), meme
+  palette que le vol. Le texte n'est pas dessine par `0x7597` mais hors ecran puis recopie (non
+  suivi) ; le modele le refait avec le paragraphe du jeu.
+- **Codes** (`0x355e4`, table de saut de A a W) : `$C` indicatif, `$N` / `$P` nom, `$R` grade, `$S`
+  serie (`9574`), `$T` heure (`[9556]` : octets heure, minutes, `%02d:%02d`), `$D` date (`[9558]` :
+  jour, annee, `%03d.%03d` de l'annee puis du jour), `$E` (`12E8`, `12E6`), `$K` / `$L` (tues :
+  `9E12`, `9E16`), `$A` (medaille, `1418`), `$W` (`986A`) ; autre : rien.
+- **Date et heure de la campagne** : `C274` (jour 110, an 2654) et `C278` (6 h 00), recopies au
+  demarrage du DGROUP du fichier (`17FC`), juste avant les fiches des pilotes (`180C`) ;
+  `[9556]` = `C278`, `[9558]` = `C274`.
+- **Cadence** (banc, ticks de 60 Hz entre deux sous-titres) : environ la duree du fichier pour les
+  repliques sans visage (titre 125 -> 215, plan 300 -> 310), plus pour celles qui parlent
+  (animation des levres, chargement des scenes : 75 a 570). Modele : max(duree, 2 x longueur de la
+  phonetique) (approche).
+
 ### IA des vaisseaux (2026-10-22)
 Deux couches, **modelisees toutes deux (0 ecart)** : l'actionneur, et la decision du combat du
 TrainSim de la racine `0x4310f` jusqu'aux tirs.
