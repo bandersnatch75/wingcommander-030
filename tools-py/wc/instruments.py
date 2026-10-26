@@ -208,8 +208,27 @@ def F_21e3e(m):
     F_21ce6(m, 6, v)
     F_21636(m, 0, v)
     F_21636(m, 1, m.w(0xBE3A))
-    if m.w(0x3077) == 0:
-        raise ia.NonModelise("alarmes de la campagne (0x21e9b)")
+    if m.w(0x3077) == 0:                 # alarme des boucliers (campagne)
+        if F_6f38(m) >= 3 and ia.m16(m.w(0xC430) + m.w(0xC432)) < 10:
+            F_21ce6(m, 3, 2)
+            if m.l(0x8D98) == 0 or rem(m.w(0xC0B8), 10) == 0:
+                m.sl(0x8D98, son(m))
+        elif m.l(0x8D98) != 0:           # (son arrete : 0x8494)
+            m.sl(0x8D98, 0)
+            m.sb(0x8D91, 0)
+
+
+def F_6f38(m):
+    """Niveau des degats du joueur (0 a 3) : moteur (C17A x 5), structure (D22C x 30 / [+0x10] de
+    la classe), blindages (4 x (max - reste) / max, x 2)."""
+    c = cls(m)
+    di = ia.m16(m.w(0xC17A) * 5 + div(ia.m16(s8(m.b(0xD22C)) * 30), m.w(c + 0x10)))
+    dx = 0
+    for k in range(4):
+        mx = m.w(c + 0x5F + 2 * k)
+        dx = ia.m16(dx + div(ia.m16(ia.m16(mx - m.w(0xC85E + 2 * k)) << 2), mx))
+    di = ia.m16(di + ia.m16(dx << 1))
+    return 0 if di < 5 else 1 if di < 0x28 else 2 if di < 0x46 else 3
 
 
 def F_21f2b(m):
@@ -224,13 +243,36 @@ def F_21f2b(m):
         F_21889(m, champ, itoa(m, m.w(a)))
 
 
+def F_21bfa(m, i, r):                    # un vaisseau de l'equipe 1 a moins de r de i ?
+    for s in range(10):
+        if m.w(TYPE + 2 * s) >= 0xC and m.w(EQUIPE + 2 * s) == 1 \
+                and ia.F_2840a(m, ia.pv(i), ia.pv(s), r):
+            return 1
+    return 0
+
+
+def F_21c4e(m, f):
+    """Pilote automatique permis (voyant AUTO, 8D92) : pas pres du point de navigation (8 000),
+    pas d'ennemi a moins de 16 000, pas de C362 ; f : message de refus (non modelise)."""
+    if m.b(0xBD18) == 0:
+        return 0
+    si = 0
+    if ia.F_27de1(m, 0, 0xD263 + 0x19 * m.b(0x660D)) < 0x1F40:
+        si = 0x814
+    elif F_21bfa(m, 0, 0x3E80):
+        si = 0x821
+    elif m.w(0xC362) != 0:
+        si = 0x82C
+    if f and si:
+        raise ia.NonModelise("refus du pilote automatique (0x21b81)")
+    return 0 if si else 1
+
+
 def F_21d42(m):
     """Voyants 0 a 6 : image (bloc [9EF8]) redessinee quand le drapeau change (8D8E / 8CA8) ;
     toutes les 4 images, 8D92 = point de navigation atteint (0x21c4e)."""
     if rem(m.w(0xC752), 4) == 0:
-        if octet(m, 0xBD18) != 0:
-            raise ia.NonModelise("point de navigation (0x21c4e)")
-        m.sb(0x8D92, 0)
+        m.sb(0x8D92, F_21c4e(m, 0))
     c = s8(m.b(0xBFF4))
     for i in range(7):
         if m.b(0x8CA8 + i) == m.b(DRAPEAUX + i):
@@ -370,8 +412,14 @@ def F_231de(m):
         m.sw(SOUS + 2 * i, P.tm_lire_point(m, ECRAN, m.w(0x8CBA), m.w(0x8CBC)))
         if i != m.w(0x77B):
             P.tm_point(m, ECRAN, m.w(0x8CBA), m.w(0x8CBC), col)
-    if ia.F_22029(m, 1) == 5:
-        raise ia.NonModelise("point de navigation sur le radar (0x230d2)")
+    if ia.F_22029(m, 1) == 5:            # point de navigation choisi : image 2 de [A84C]
+        import mission
+        L, az, el = mission.F_230d2(m, 1)
+        if L == 0:
+            raise ia.NonModelise("point de navigation sur la camera (0x230d2)")
+        F_22ed7(m, 0xA, az, el)
+        P.tm_sauver(m, ECRAN, m.l(0x8CBE), m.w(0x8CBA), m.w(0x8CBC), m.l(0xA84C), 2)
+        P.tm_image(m, ECRAN, m.w(0x8CBA), m.w(0x8CBC), m.l(0xA84C), 2)
     c = m.w(0x77B)
     if c != -1:
         col = F_2314b(m, c)
@@ -505,7 +553,12 @@ def F_24a1f(m):
             F_25480(m)
         else:
             F_2575d(m)
-    elif mode in (0, 4, 5, 6):
+    elif mode == 5:
+        if neuf:
+            F_2288d(m)
+        else:
+            F_22e95(m)
+    elif mode in (0, 4, 6):
         raise ia.NonModelise("ecran 1, mode %d" % mode)
     m1 = ia.F_22029(m, 1)
     if m1 in (0, 6):
@@ -514,6 +567,59 @@ def F_24a1f(m):
         F_21b55(m, 0x8D2F)
     if m.w(0x3077) and m.l(0xA88C) != 0:
         raise ia.NonModelise("0x2435d")
+
+
+# --- ecran de navigation (mode 5 de l'ecran de droite) -------------------------------------------
+def F_22848(m, n):
+    """Nom du point de navigation n : NONE (au-dela de la table), UNKNOWN (texte commencant par '?'
+    et point pas encore vu), sinon [D25F] (pointeur proche)."""
+    if m.b(0xBD18) <= n:
+        return 0x87D
+    if octet(m, m.w(0xD261 + 0x19 * n)) == 0x3F and not _nav_drap(m, n, 4):
+        return 0x882
+    return m.w(0xD25F + 0x19 * n) & 0xFFFF
+
+
+def F_227e5(m):
+    """Distance au point (champ 0) : "n km" (C686 > 0) ou CALCULATING ; 775 = C686."""
+    c = ia.s32(m.l(0xC686))
+    if c > 0:
+        t = b"%d km" % c
+        m.d[TAMPON:TAMPON + len(t) + 1] = t + b"\0"
+        F_21889(m, 0, TAMPON)
+    else:
+        F_21889(m, 0, 0x86D)
+    m.sl(0x775, m.l(0xC686))
+
+
+def F_2288d(m):
+    """Ecran de droite, mode 5 : COMP NAVIGATION, destination, distance (champ 0), (N)ew Objective."""
+    T.F_7597(m, 0x9F24, m.w(0x9F4E), m.w(0x9F50), 0x88A, 2)
+    T.F_10990(m, T.chaine_proche(m, 0x89A), F_22848(m, m.b(0x660D)))
+    T.F_10990(m, T.chaine_proche(m, 0x8AD))
+    F_21838(m, 0, 0x9F24)
+    T.F_10990(m, T.chaine_proche(m, 0x8B8))
+    F_227e5(m)
+
+
+def F_22e38(m, n):
+    """Le point n est un vaisseau perdu : types 2, 3 (fiche +0x26 non nulle), 4 (+0x26 = 3)."""
+    r = 0x19 * n
+    e = m.b(0x6EA6 + 0x2A * m.b(0xD25D + r))
+    t = m.w(0xD25B + r)
+    if t in (2, 3):
+        return 1 if e != 0 else 0
+    return 1 if t == 4 and e == 3 else 0
+
+
+def F_22e95(m):
+    """Mise a jour de l'ecran de navigation : point choisi suivi (0x22d87), distance redessinee
+    quand elle change."""
+    if F_22e38(m, m.b(0x660D)):
+        raise ia.NonModelise("point de navigation perdu (0x22a5f)")
+    F_22d87(m, m.b(0x660D))
+    if m.l(0x775) != m.l(0xC686):
+        F_227e5(m)
 
 
 # --- curseur des messages et divers --------------------------------------------------------------
@@ -537,10 +643,34 @@ def F_2472c(m):
         m.sb(0x712, 0xFF)
 
 
+def F_2498d(m, k, msg):
+    """Message radio msg du vaisseau k, montre (0x26230) si l'ecran de droite n'est pas en mode 4,
+    hors TrainSim et lancement, vue du cockpit, pas de message en cours."""
+    if ia.F_22029(m, 1) != 4 and m.w(0x3077) == 0 and m.w(0xAC) == 0 and m.w(0x6624) == 0 \
+            and not F_221c4(m):
+        raise ia.NonModelise("message radio a l'ecran (0x26230)")
+
+
 def F_2449b(m):
+    """Communications (campagne) : messages radio en attente (D236 + k) dits ; rarement (1 sur
+    5 000), un ennemi au combat (modes 4, 6 ; pilote nomme, ou 1 fois sur 5) en prepare un (2, 3)."""
     if m.w(0xAC) != 0 or m.w(0x3077) != 0:
         return
-    raise ia.NonModelise("communications de la campagne (0x2449b)")
+    k = 1
+    while not F_221c4(m) and k <= 9:
+        if m.w(TYPE + 2 * k) >= 0xC and m.b(0xD236 + k) != -1:
+            F_2498d(m, k, m.b(0xD236 + k))
+            m.sb(0xD236 + k, -1)
+        k += 1
+    if ia.hasard(m, 0x1388) <= 0x1386:
+        return
+    k = 1
+    while m.w(0xB04) == -1 and k <= 9:
+        if m.w(TYPE + 2 * k) >= 0xC and m.w(EQUIPE + 2 * k) == 1 and m.w(0xCDE2 + 2 * k) in (6, 4) \
+                and (m.b(0xD1A2 + k) != -1 or ia.hasard(m, 100) < 0x14):
+            m.sb(0xD236 + k, ia.hasard(m, 2) + 2)
+            return
+        k += 1
 
 
 def F_224e6(m):
@@ -567,9 +697,12 @@ def F_224e6(m):
 
 
 def F_249ea(m):
+    """Campagne : le vaisseau de la premiere fiche de type 8 (8CF4 : le porte-avions) perdu, et plus
+    d'ennemi a moins de 30 000 du joueur : fin du vol (AE = 3)."""
     if m.w(0x3077) != 0:
         return
-    raise ia.NonModelise("fin de mission de la campagne (0x249ea)")
+    if m.b(0x6EA6 + 0x2A * m.w(0x8CF4)) == 3 and not ia.F_45afa(m, 0, 0x7530):
+        m.sw(0xAE, 3)
 
 
 def F_243cc(m):
@@ -577,12 +710,50 @@ def F_243cc(m):
         raise ia.NonModelise("0x243cc")
 
 
+# --- points de navigation (0x22d87 : un par tour) ---------------------------------------------------
+def _nav_drap(m, n, bit):                # 0x22766 (4), 0x22789 (1), 0x227ac (2) : drapeaux D25E
+    return 1 if m.b(0xD25E + 0x19 * n) & bit == bit else 0
+
+
+def F_227cf(m, n, bit):
+    m.sb(0xD25E + 0x19 * n, m.b(0xD25E + 0x19 * n) | bit)
+
+
+def F_22d18(m, n, d, j):
+    """Point n vu (drapeau 4) a moins de 16 000, si son vaisseau j (s'il y en a un) est a l'ecran."""
+    if not _nav_drap(m, n, 4) and d < 0x3E80 and (j == -1 or m.o(ia.ECRAN_X, j) != -0x7FFF):
+        F_227cf(m, n, 4)
+
+
+def F_22d4f(m, n, d):
+    """Arrivee au point n : a moins de 6 000 (types 3, 4 : vaisseaux) ou 1 500."""
+    if (0x1770 if m.w(0xD25B + 0x19 * n) in (3, 4) else 0x5DC) > d:
+        raise ia.NonModelise("arrivee a un point de navigation (0x22bb7)")
+
+
+def F_22d87(m, n):
+    """Point de navigation n (un par tour, C0B8 modulo BD18) : position (0x22b25), vu, arrive."""
+    import mission
+    j = mission.F_22b25(m, n)
+    if _nav_drap(m, n, 4) and _nav_drap(m, n, 1) and m.b(0x660D) != n:
+        return
+    v = [ia.s32(b - a) for a, b in zip(m.vec(ia.pv(0)), m.vec(0xD263 + 0x19 * n))]
+    d = ia.en_mot(m.t.longueur(v))
+    F_22d18(m, n, d, j)
+    if mission.F_22fc2(m, n):
+        if j != -1:
+            F_22d4f(m, n, d)
+    elif m.b(0x689A + 0x4D * m.b(0xD25D + 0x19 * n)) >= 1:
+        F_22d4f(m, n, d)
+
+
 def F_24bba(m, si=0):
     """Instruments, a chaque tour de la boucle du vol (0x6ee3)."""
     F_240b1(m)
     F_2deda(m, si)
-    if octet(m, 0xBD18) != 0:
-        raise ia.NonModelise("navigation (0x22d87)")
+    n = m.b(0xBD18)
+    if n != 0:
+        F_22d87(m, rem(m.w(0xC0B8), n))
     if m.w(0x6624) == 0:
         F_23dcc(m)                       # (0x246e6)
         F_21e3e(m)

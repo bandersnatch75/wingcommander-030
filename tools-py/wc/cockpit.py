@@ -390,6 +390,25 @@ def F_3e516(m, chaine, x, y, e):
             si = s16(si + (s16(e * 6) >> 8))
 
 
+# --- lancement d'une mission de la campagne : tube (0x3c000) ------------------------------------------
+def F_3c000(m, n):
+    """Tube de lancement a la distance n (plus de 10) : trois morceaux de l'image [9D58] (gauche,
+    centre, droite) dans la vue, a l'echelle 0x1a00 / n, autour du centre de la vue."""
+    if n <= 0xA:
+        return
+    si = s16(int(0x1A00 / n))
+    x, y = m.w(0x3BE0) >> 1, m.w(0x3BE2) >> 1
+    tmp = 0xFFF0                               # (rectangle local de l'original : sur sa pile)
+    sauve = bytes(m.d[tmp:tmp + 8])
+    if not P.su_boite(m, VUE, x, y, m.l(0x9D58), 1, 0, si, 0, tmp):
+        raise ia.NonModelise("tube hors de la vue (0x3c000)")
+    x0, x1 = m.w(tmp), m.w(tmp + 4)
+    m.d[tmp:tmp + 8] = sauve
+    P.su_dessiner(m, VUE, s16(x0 - 1), y, m.l(0x9D58), 0, 0, si, 0)
+    P.su_dessiner(m, VUE, x, y, m.l(0x9D58), 1, 0, si, 0)
+    P.su_dessiner(m, VUE, x1, y, m.l(0x9D58), 2, 0, si, 0)
+
+
 # --- au demarrage du jeu (0x3fd1b) ---------------------------------------------------------------
 def F_3fd1b(m):
     """Contextes de texte poses au demarrage : A890 (ecran entier A83C, police 1, mise au point) et
@@ -565,6 +584,7 @@ SITES = {
     "d8de": (0xD8DE, None, lambda m, ch, *_: T.car(m, ch), "fonction"),
     "24bba": (0x6EE3, 0x6EE8, lambda m: __import__("instruments").F_24bba(m, m.regs["si"])),
     "3e516": (0x3E516, None, lambda m, c, x, y, e, *_: F_3e516(m, c & 0xFFFF, x, y, e), "fonction"),
+    "3c000": (0x3C000, None, lambda m, n, *_: F_3c000(m, n), "fonction"),
     "3f068": (0x3F068, None, lambda m, c, *_: F_3f068(m, c), "fonction"),
     "3ea73": (0x3EA73, None, lambda m, v, *_: __import__("instruments").F_3ea73(m, v), "fonction"),
 }

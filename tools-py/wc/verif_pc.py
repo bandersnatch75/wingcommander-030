@@ -6,7 +6,8 @@
 # du modele (pc.MemPC) et le modele du site l'execute ; a la sortie, la memoire de l'original doit
 # etre la meme : le DGROUP (hors pile et hors etat du pilote du son, change par les interruptions),
 # l'ecran VGA, et tout octet que le modele a ecrit. Etat de la rotation de SUPERTM : cs:[0x4aa].
-# Usage : verif_pc.py [-i DOSSIER] [ADVERSAIRE] [PAS [GRAINE]] [SITE...]
+# Usage : verif_pc.py [-p] [-t] [-w] [-s SCRIPT] [-i DOSSIER] [ADVERSAIRE] [PAS [GRAINE]] [SITE...]
+# (-s tools-py/wc/scripts/campagne.txt : premiere mission de la campagne)
 import random
 import struct
 import sys
@@ -25,14 +26,20 @@ import verif_ia  # noqa: E402
 ENNEMIS = {"salthi": (72, 45), "dralthi": (72, 150), "krant": (250, 45), "gratha": (250, 150)}
 VGA = (0xA0000, 0xA0000 + 64000)
 # octets du DGROUP changes par les interruptions (horloge, musique, souris) pendant un site
-BRUIT = set(range(0x7700, 0x7A00)) | set(range(0x84B0, 0x84BC)) | set(range(0xD400, 0xD500))
+BRUIT = set(range(0x7700, 0x7A00)) | set(range(0x84B0, 0x84BC)) | set(range(0xD400, 0xD580))   # (D500..D57F :
+# musique, interpretee par l'interruption de l'horloge : 0xc04f)
 
 
 def main():
     a = sys.argv[1:]
     dossier = None
     tir = prep = pause = False
-    while a[:1] in (["-t"], ["-p"], ["-w"]):
+    fichier = None
+    while a[:1] in (["-t"], ["-p"], ["-w"], ["-s"]):
+        if a[0] == "-s":                 # autre parcours (scripts/campagne.txt : vol de la campagne)
+            fichier = a[1]
+            a = a[2:]
+            continue
         tir = tir or a[0] == "-t"        # la souris vise l'objet 1 et tire
         prep = prep or a[0] == "-p"      # depuis la preparation de la mission
         pause = pause or a[0] == "-w"    # pause entre les vagues forcee (C4 = 40) tous les 150 pas
@@ -51,12 +58,21 @@ def main():
     script = (banc.RACINE / "tools-py/wc/scripts/simulateur.txt").read_text()
     lignes = script.splitlines()
     k_clic = [k for k, x in enumerate(lignes) if "clic 72 45" in x][0]
-    if prep:                             # (crochets poses avant le clic sur l'adversaire)
+    if fichier:
+        lc = Path(fichier).read_text().splitlines()
+        if prep:                         # (campagne : jusqu'au clic sur "Mission Hangar")
+            lc = lc[:[k for k, x in enumerate(lc) if "clic 300 50" in x][0]]
+        b.jouer("\n".join(lc))
+    elif prep:                           # (crochets poses avant le clic sur l'adversaire)
         b.jouer("\n".join(lignes[:k_clic]))
     else:
         b.jouer(script.replace("clic 72 45", "clic %d %d" % ENNEMIS[ennemi]))
     mu = b.mu
     ds = b.base + banc.DGROUP
+    # etat du pilote STRAX (son, musique : gestionnaire de l'horloge, int 8), change a chaque tick :
+    # hors des releves et des comparaisons
+    pil = b.vecteur(8)[1] * 16
+    bruit_lin = range(pil, pil + 0x400)
     stats = {nom: [0, 0, 0, None, 0] for nom in choix}  # appels, ecarts, non modelises, exemple, musique
     attente = {}
 
@@ -125,7 +141,8 @@ def main():
         mo = np.frombuffer(bytes(r), np.uint8)
         av = np.frombuffer(bytes(ram0), np.uint8)
         hors = np.nonzero((mo != av) & (mo != v))[0]
-        ecarts += [int(x) for x in hors if not ds * 16 <= x < ds * 16 + 0x10000 and not bas <= x < haut]
+        ecarts += [int(x) for x in hors if not ds * 16 <= x < ds * 16 + 0x10000 and not bas <= x < haut
+                   and x not in bruit_lin]
         ecarts += [int(x) for x in np.nonzero(mo[VGA[0]:VGA[1]] != v[VGA[0]:VGA[1]])[0] + VGA[0]
                    if not (mo[x] != av[x])]
         if getattr(m, "musiques", None):   # (pilote de la musique : frontiere ; seules les ecritures
@@ -142,7 +159,8 @@ def main():
                          else (hex(x) if isinstance(x, int) else x),
                          ram1[x] if isinstance(x, int) else "", r[x] if isinstance(x, int) else "")
                         for x in ecarts[:10]]
-                print(f"  {nom} (pas {b.pas}) : {len(ecarts)} octets d'ecart (adresse, original, modele) {desc}")
+                print(f"  {nom} (pas {b.pas}) : {len(ecarts)} octets d'ecart (adresse, original, modele) {desc}"
+                      f" ; sons joues par le modele : {len(sons[n0:]) - len(list(m.sons))}")
                 if dossier:
                     from PIL import Image
                     pal = bytes(min(255, v_ * 4 + v_ // 16) for v_ in b.dac)
@@ -189,7 +207,7 @@ def main():
         a0 = np.frombuffer(avant, np.uint8)
         a1 = np.frombuffer(apres, np.uint8)
         ecr = [(int(x), int(a1[x])) for x in np.nonzero(a0 != a1)[0]
-               if x >= ds * 16]                 # (en dessous : code et etat des interruptions)
+               if x >= ds * 16 and x not in bruit_lin]   # (en dessous : code et etat des interruptions)
         fronts.append((off, ecr, (b.r('dx') << 16) | b.r('ax')))
     for off in cockpit.FRONTIERES:
         if off < 0x20BC0:
@@ -275,17 +293,24 @@ def main():
                 lu = mu_.mem_read(adr, 24)
                 if all(lu[k] == sig[k] for k in range(24) if masque[k]):
                     f(mu_, adr, taille, x)
+        if fichier:                      # (campagne : crochets partout apres le briefing)
+            b.clic(300, 50)
+            while b.ticks < verif_ia.PREP_CAMPAGNE:
+                b.tick()
         h_glob = mu.hook_add(UC_HOOK_CODE, partout)
+        mu.ctl_flush_tb()
         tour = [False]
         a_tour = b.base * 16 + 0x6EC4 - 0x1200
         h_tour = mu.hook_add(UC_HOOK_CODE, lambda *_: tour.__setitem__(0, True), None, a_tour, a_tour)
         reste = "\n".join(lignes[k_clic:]).replace("clic 72 45", "clic %d %d" % ENNEMIS[ennemi])
-        b.jouer(reste.splitlines()[0])
+        if not fichier:
+            b.jouer(reste.splitlines()[0])
         while not tour[0] and b.fini is None:
             b.tick()
         mu.hook_del(h_glob)
         mu.hook_del(h_tour)
-        b.jouer("\n".join(reste.splitlines()[1:]))
+        if not fichier:
+            b.jouer("\n".join(reste.splitlines()[1:]))
     p0, t0 = b.pas, b.ticks
     touches = ["haut", "bas", "gauche", "droite", "+", "-"]
     derniere = [None]

@@ -268,14 +268,14 @@ def F_228ee(m, n):
 
 def F_230d2(m, f):
     """Distance au point de navigation choisi (660D) : C686 = longueur du vecteur dans le repere
-    du joueur, entier (le rendu de 0x27262 >> 8)."""
-    if f:
-        raise ia.NonModelise("0x230d2 avec 0x22ed7")
+    du joueur, entier (le rendu de 0x27262 >> 8) ; rend (longueur, azimut, elevation) : f (radar,
+    0x231de) : point du radar (0x22ed7, fait par l'appelant : instruments.py)."""
     n = m.b(0x660D)
     F_22b25(m, n)
     v = [s32(b - a) for a, b in zip(m.vec(ia.pv(0)), m.vec(0xD263 + 0x19 * n))]
-    L = s32(ia._spherique(m, ia._dans_repere(m, v, 0))[0])
-    m.sl(0xC686, s32(L >> 8))
+    L, az, el = ia._spherique(m, ia._dans_repere(m, v, 0))
+    m.sl(0xC686, s32(s32(L) >> 8))
+    return s32(L), az, el
 
 
 def F_229d5(m, n):
@@ -472,12 +472,17 @@ def F_3c0bb(m):
     if m.w(0x654):
         m.son()
     m.sw(0xB0, 1)
-    for _ in range(0x19):
+    tube = [m.w(0x25BA + 2 * k) for k in range(4)]   # (copie locale de 25BA ; pas qui croit)
+    pas = 1
+    for n in range(0x19):
         if F_6d7d(m):
-            for _k in range(4):
-                m.affichage(0x3C000)
+            for k in range(4):
+                m.affichage(0x3C000, tube[k])
+                tube[k] = m16(tube[k] - pas)
             m.affichage(0x53BB)
             m.affichage(0x24BBA)
+        if n % 5 == 0:
+            pas += 1
     m.affichage(0x10612)
     m.affichage(0x5415)
     m.sw(0xAC, 0)

@@ -2328,10 +2328,14 @@ def F_8ee0(m, v, r):
     R = (r & 0xFFFF) << 8
     m.sw(0x4170, R)
     m.sw(0x4172, R >> 16)
-    x, y, z = m.vec(v)
+    x, y, z = m.vec(v) if isinstance(v, int) else v        # (adresse, ou vecteur)
     if abs(x) & 0xFFFFFFFF > R or abs(y) & 0xFFFFFFFF > R:
         return 0
     return 1 if m.t.longueur([x, y, z]) <= R else 0
+
+
+def F_2840a(m, a, b, r):                 # point b a moins de r (entier) du point a ?
+    return F_8ee0(m, [s32(y - x) for x, y in zip(m.vec(a), m.vec(b))], r)
 
 
 def F_28434(m, i):
