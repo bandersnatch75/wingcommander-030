@@ -212,16 +212,7 @@ def F_3f6f7(m):
     m.sw(0x658, 0)
 
 
-def F_4879a(m, s):                       # objet s libere (0x286e6), un de moins en 39A4
-    ia.F_286e6(m, s)
-    m.sw(0x39A4, ia.maxi(0, m16(m.w(0x39A4) - 1)))
-
-
-def F_487be(m):                          # objets de 6610 (20 octets) liberes
-    for k in range(0x14):
-        F_4879a(m, m.b(0x6610 + k))
-        m.sb(0x6610 + k, -1)
-    m.sw(0xC362, 0)
+from asteroides import F_4879a, F_487be  # noqa: E402  (objets du champ rendus)
 
 
 def F_22fc2(m, n):                       # point de navigation n : un vaisseau (types 1 a 4) ?

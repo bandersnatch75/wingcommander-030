@@ -343,6 +343,7 @@ rendu:	move.l	d0,valeur
 	include	"combat.i"
 	include	"boucle.i"
 	include	"mission.i"
+	include	"asteroides.i"
 
 	section	data
 nom:	dc.b	"IAT.BIN",0

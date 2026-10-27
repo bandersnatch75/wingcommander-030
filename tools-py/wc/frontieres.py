@@ -149,8 +149,20 @@ def f_307f9(m, c, place):
     m.sb(0x955A, c + 0x16)
     f = (c + 0x16) & 0xFF
     cl = 0x49DC + 0x6F * c
-    if c == 0x16:
-        raise ia.NonModelise("images de la classe 0x16 (0x307f9)")
+    if c == 0x16:                        # asteroides : fichier 3 (classes 0x22 a 0x28)
+        h = poignee(3, 0xD)
+        m.sl(0x5B9B, h)
+        h = poignee(3, 0x10)
+        for a in (0x5ABD, 0x59DF, 0x5901, r + 1):
+            m.sl(a, h)
+        if m.w(0x9D86) == 2:
+            h = poignee(3, 0x11)
+            for a in (0x5B2C, 0x5A4E, 0x5970):
+                m.sl(a, h)
+        for s in range(10, 0x3D):
+            if m.o(ia.TYPE, s) == 9:
+                m.sl(0xC754 + 4 * s, m.l(0x49DC + 0x6F * m.o(ia.CLASSE, s) + 0x67))
+        return
     if c == 0x17:
         return
     t = m.w(cl + 2)
@@ -275,8 +287,15 @@ def f_30afb(m, place):
     if m.l(r + 1) == 0:
         return
     m.sl(r + 1, 0)
-    if c == 0x16:
-        raise ia.NonModelise("images de la classe 0x16 rendues (0x30afb)")
+    if c == 0x16:                        # asteroides : images des classes 0x22 a 0x28 rendues
+        for a in (0x5B9B, 0x5970, 0x5B2C, 0x5ABD, 0x5A4E, 0x59DF, 0x5901):
+            m.sl(a, 0)
+        for s in range(10, 0x3D):
+            if m.o(ia.CLASSE, s) == 0x28:
+                ia.F_286e6(m, s)
+            elif m.o(ia.TYPE, s) == 9:
+                m.sl(0xC754 + 4 * s, 0)
+        return
     if c == 0x17:
         return
     m.sl(cl + 0x67, 0)

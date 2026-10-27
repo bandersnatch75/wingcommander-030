@@ -1144,6 +1144,33 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   `0x425f3`, `0x45821`, `0x424f2`) ; `0x4567e` et `0x421cd` pas atteints dans l'original (le
   joueur repart, ou la vague attaque d'emblee en mode 6) : verifies seulement 68030 contre modele
   (aff68, joueur immobile au point), **a confirmer**.
+- **Champs d'asteroides et de mines** (2026-10-27 ; overlay `0x48610`, talon `0x121b`, 23 fonctions ;
+  `asteroides.py`, `src/asteroides.i`) : une fiche de vague de type 0x16 (asteroides) ou 0x17 (mines)
+  ne cree pas de vaisseau mais une **zone** (`0x3166d` -> `0x49150` : table `CDF6`, 7 de 0x14 octets :
+  type, centre = point de la vague + decalage de la fiche, rayon `+0x1C` + 3000 (deux fois), nombre
+  `+0x20` ; compteur `BFF6`) ; `0x3166d` rend alors `di`, le registre de l'appelant (`0x312dd` : le
+  numero de la fiche dans la vague), que `0x312a4` place comme un vaisseau (bizarrerie gardee).
+  Tous les 16 pas hors TrainSim (`0x55be` -> `0x49196`) : joueur dans une zone (rayon + 0x10CC) ->
+  `0x49123` (zone `C362`, objets des places 1 a 3 de `6610`), sorti -> `0x487be` (objets rendus).
+  Dans une zone, le decor (`0x2a9a6`) efface la poussiere (`0x48f22`, objets 0x22-0x29) puis
+  `0x490b7` : vitesse du joueur `39A2` ; chaque place suivie une image sur 20 (`C752 % 20`, `0x48fcb` :
+  rendue au-dela du rayon de garde `0x48e80` (0x10CC, ou selon la vitesse hors ecran), mine lente a
+  l'ecran -> cap sur le joueur `0x48f3e`) ; une place libre : nouvel objet si hasard(0xD7) < vitesse +
+  30 (`0x48ed8`). **Place** (`0x48cb9`) : axes de l'objet 0x3F = ceux du joueur, tournes de
+  hasard(+-20) et hasard(+-35) plus les vitesses de rotation (`0x46435`), point a 0xBEA devant, hors
+  de 3000 du joueur et dans la zone ; "devant" (cone de la classe du joueur `39AA`, ou cadre 5-20, au
+  hasard). **Objet** (`0x4897a`) : classe 0x22 + hasard(5) (asteroides) ou 0x21 (mine) ; devant : cap
+  sur la position future du joueur, vitesse pour l'y rencontrer ; sinon cap vers le centre, axes
+  permutes au hasard (`0x48818`), recule d'au plus 1000 ; immobile si un ennemi est a moins de
+  16 000 ; mine : coordonnees (mots bas) multiples de 200. Images (`0x307f9`, classe 0x16) : OBJECTS.VGA
+  (fichier 3) blocs 0xD (classe 0x28 : eclats), 0x10 (0x22, 0x24, 0x26), 0x11 (0x23, 0x25, 0x27 si
+  `9D86` = 2) ; rendues par `0x30afb`. **Collisions** : asteroide contre asteroide (type 9, `0x2bbb6`) :
+  hors ecran rendu, sinon `0x2b816(i, 0)` ; tir sur un asteroide : `0x2b816(j, 3)` : une chance sur n,
+  2 ou 3 eclats (`0x4868f` : classe 0x28, au demi-rayon, cap tourne au hasard, vitesse de j + 0 a 5)
+  puis explosion (`0x2e7c5`), sinon un eclat une fois sur 8. **Verifie** (`verif_ia.py -s`, campagne,
+  pilote automatique jusqu'au champ de Nav 2) : 1 500 pas dans le champ, 0 ecart (225 objets crees,
+  31 062 collisions) ; entree dans la zone ; tirs (`-k`) : 20 asteroides touches, 4 eclats, 0 ecart.
+  Mines (`0x48f3e`, `0x49033` : `660E`) : pas dans cette mission, non verifiees.
 - **Collisions** (modelisees, 0 ecart ; `0x2b89d` selon le type de i) : **leurre** (11,
   `0x2bb31`) : sauf contre son tireur pendant son delai, poussee = vitesse x masse (`0x28802`),
   puis explosion, vitesse nulle. **Missile** (10, `0x2bade`) : test sur l'image (`0x48610`,

@@ -92,7 +92,7 @@ GLOBALES = (
 ) + (
     (0x8D2B, 2, 2), (0x8D3A, 2, 2), (0x9D94, 1, 2), (0x9E16, 1, 2), (0x9E12, 1, 2), (0x9E42, 1, 2),
     (0x9E2C, 1, 2), (0xC27E, 1, 2), (0x662C, 1, 2), (0x8CF4, 1, 2), (0x6641, 1, 2), (0x6647, 1, 2),
-    (0x2E10, 2, 2), (0x65A, 1, 2), (0x656, 1, 2), (0x658, 1, 2), (0x39A4, 1, 2), (0x31C2, 1, 2),
+    (0x2E10, 2, 2), (0x65A, 1, 2), (0x656, 1, 2), (0x658, 1, 2), (0x39A4, 1, 2), (0x39A2, 1, 2), (0x31C2, 1, 2),
     (0xBFF6, 1, 2), (0x8501, 1, 2), (0x1114, 1, 2), (0xC9D, 1, 2), (0xC2, 1, 2), (0x6643, 1, 2),
     (0xCA46, 2, 2), (0x3004, 1, 2), (0xC178, 1, 2), (0x6626, 1, 2), (0x662E, 1, 2),
     # affichage du vol (pilotes.i, texte.i, cockpit.i, instruments.i, depart.i ; monde.py)
@@ -156,6 +156,8 @@ PILOTE_LONGS = (9, 0xD, 0x11)                                      # decalage (v
 VAGUES, NVAGUES, TVAGUE = 0x682F, 21, 0x4D                         # (689B : points, + 0x1F)
 VAGUE_MOTS = (0x2B,) + tuple(range(0x35, 0x4D, 2))                # arrivee ; escortes, fiches de pilote
 VAGUE_LONGS = (0x1F, 0x23, 0x27)                                   # point de navigation
+ZONES, NZONES, TZONE = 0xCDF6, 7, 0x14                             # champs d'asteroides (asteroides.py)
+ZONE_MOTS, ZONE_LONGS = (0, 0xE, 0x10, 0x12), (2, 6, 0xA)          # type, rayons, nombre ; centre
 
 
 def scripts(d):
@@ -198,6 +200,7 @@ def construire(d):
             (CLASSES, NCLASSES, TCLASSE, CLASSE_MOTS, CLASSE_LONGS),
             (PILOTES, NPILOTES, TPILOTE, PILOTE_MOTS, PILOTE_LONGS),
             (VAGUES, NVAGUES, TVAGUE, VAGUE_MOTS, VAGUE_LONGS),
+            (ZONES, NZONES, TZONE, ZONE_MOTS, ZONE_LONGS),
             (0xC13A, 4, 0xD, (), (1, 5, 9)),                   # places d'images (pointeurs)
             (0xD256, 16, 0x19, (0, 2, 5, 9, 0xB), (0xD, 0x11, 0x15))):   # points de navigation
         for k in range(nb):

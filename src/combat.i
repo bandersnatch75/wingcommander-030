@@ -1257,9 +1257,21 @@ F_2b89d:
 	blt	.f
 	cmp.w	#13,d6
 	bgt	.f
-	cmp.w	#9,d6
+	cmp.w	#9,d6		; asteroide contre asteroide (0x2bbb6)
 	bne	.t10
-	NONMOD	30
+	OW	O_TYPE,d5,d0
+	cmp.w	#9,d0
+	bne	.f
+	OW	O_ECRAN_X,d4,d0
+	cmp.w	#SANS_ECRAN,d0
+	bne.s	.t9
+	move.w	d4,d0
+	bsr	F_286e6
+	bra	.f
+.t9:	move.w	d4,d0
+	moveq	#0,d1
+	bsr	F_2b816
+	bra	.f
 .t10:	cmp.w	#10,d6
 	bne	.t11
 	move.w	d4,d0
@@ -1330,7 +1342,9 @@ F_2b89d:
 	OW	O_TYPE,d5,d0
 	cmp.w	#9,d0
 	bne	.f
-	NONMOD	31
+	move.w	d5,d0			; (asteroide touche)
+	moveq	#3,d1
+	bsr	F_2b816
 .f:	SORTIE_L
 ; d0.w = i, d1.w = j : missile i contre j (0x2bade).
 p_collision_missile:
@@ -3627,21 +3641,40 @@ F_30538:				; d0.w = x -> 1 si le pilote x est disponible
 	sub.w	#14,d0
 	moveq	#1,d1
 	bra	F_44d10
-; d0.w = p, d1.w = n -> d0 = vaisseau de la fiche p (place parmi 1-9) au point n, ou -1 (0x3166d).
+; d0.w = p, d1.w = n, d2.w = di (registre de l'appelant) -> d0 = vaisseau de la fiche p (place
+; parmi 1-9) au point n, ou -1 (0x3166d) ; fiche de type 0x16 (asteroides) ou 0x17 (mines) : zone
+; (0x49150) au point n + decalage de la fiche, rayon +0x1C + 3000, nombre +0x20 -> d0 = di (0x312dd :
+; le numero de la fiche dans la vague, comme l'original).
 F_3166d:
-	ENTREE
+	ENTREE_L 12
 	move.w	d0,d5			; p
 	move.w	d1,d6			; n
+	move.w	d2,d4			; di
 	cmp.w	#-1,d5
 	beq	.non
 	bsr	fiche_pilote
 	move.l	a0,a3			; f
 	move.w	(a3),d7			; typ
 	cmp.w	#$16,d7
-	beq	.nm
+	beq	.z
 	cmp.w	#$17,d7
 	bne	.a
-.nm:	NONMOD	71
+.z:	move.w	d6,d0			; centre = point n de la vague + decalage
+	mulu	#$4d,d0
+	lea	$689b(a5,d0.l),a0
+	lea	-12(a6),a1
+	bsr	v_copie
+	lea	9(a3),a0
+	bsr	v_plus
+	move.w	d7,d0
+	lea	-12(a6),a0
+	move.w	$1c(a3),d1
+	add.w	#$bb8,d1
+	move.w	$20(a3),d2
+	bsr	F_49150
+	move.w	d4,d0
+	ext.l	d0
+	SORTIE_L
 .a:	move.w	d5,d0
 	bsr	F_45353
 	cmp.w	#-1,d0
@@ -3681,7 +3714,7 @@ F_3166d:
 	bra	.f
 .non:	moveq	#-1,d0
 .f:	ext.l	d0
-	SORTIE
+	SORTIE_L
 ; d0.w = k, d1.w = dmin -> 1 si la place de k est libre (assez loin du joueur, rien a 2 rayons).
 F_3121b:
 	ENTREE
@@ -3896,6 +3929,7 @@ F_312dd:
 	and.l	#$ffff,d0
 	move.w	(a5,d0.l),d0
 	move.w	$c178(a5),d1
+	move.w	d7,d2			; (di : la fiche dans la vague)
 	bsr	F_3166d
 	move.w	#5000,d1
 	move.w	#10000,d2
@@ -4049,7 +4083,7 @@ F_55be:
 	move.w	G_PAS(a5),d0
 	and.w	#$f,d0
 	bne	.a
-	NONMOD	81
+	bsr	F_49196
 .a:	tst.w	$6624(a5)
 	bne	.b
 	moveq	#0,d4

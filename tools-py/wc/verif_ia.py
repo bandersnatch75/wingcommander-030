@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import banc
+import asteroides as AST
 import ia
 import mission
 import test_vol
@@ -75,7 +76,13 @@ FONCTIONS = {
     0x3F51E: (mission.F_3f51e, 1, 0), 0x30627: (mission.F_30627, 0, 0),
     0x31C3E: (mission.F_31c3e, 0, 0), 0x46068: (mission.F_46068, 1, 16),
     0x3F6F7: (mission.F_3f6f7, 0, 0), 0x30E9F: (mission.F_30e9f, 1, 0),
-    0x487BE: (mission.F_487be, 0, 0), 0x22B25: (mission.F_22b25, 1, 16),
+    0x487BE: (AST.F_487be, 0, 0), 0x49196: (AST.F_49196, 0, 0), 0x490B7: (AST.F_490b7, 0, 0),
+    0x48ED8: (AST.F_48ed8, 0, 16), 0x49123: (AST.F_49123, 1, 0),
+    0x4879A: (lambda m, a: AST.F_4879a(m, ((a & 0xFF) ^ 0x80) - 0x80), 1, 0),
+    0x48FCB: (AST.F_48fcb, 2, 0), 0x48F22: (AST.F_48f22, 1, 0), 0x48F3E: (AST.F_48f3e, 1, 0),
+    0x48818: (AST.F_48818, 2, 0), 0x48EA0: (AST.F_48ea0, 1, 16), 0x48C7B: (AST.F_48c7b, 2, 16),
+    0x48E80: (AST.F_48e80, 0, 16), 0x2B816: (AST.F_2b816, 2, 0),
+    0x4868F: (lambda m, j, x, y, z: AST.F_4868f(m, j, [x, y, z]), 4, 0), 0x22B25: (mission.F_22b25, 1, 16),
     0x460DC: (mission.F_460dc, 2, 16), 0x304A9: (mission.F_304a9, 0, 0),
     0x2A1BD: (mission.F_2a1bd, 2, 0), 0x2A893: (mission.F_2a893, 0, 0),
     0x3B4EE: (mission.F_3b4ee, 0, 0), 0x6D7D: (mission.F_6d7d, 0, 16),
@@ -160,7 +167,9 @@ PILOTE_SON = 0xB343                      # hors modele : ses poignees sont relev
 SON_COMMANDES = 0x1B25                   # (sons des commandes du joueur : 0x18:0x7a5)
 # ecrits par les interruptions pendant l'appel : pilote de musique, compteurs a 60 Hz
 HORS = ((0x7700, 0x7A04), (0x84B0, 0x84D0), (0xD400, 0xD580))   # (+ etat des sons)
-LONGS = {0x2D09B: (1,), 0x2D124: (1,), 0x8CD1: (0, 1), 0x8BA1: (0,), 0x8BCB: (0,),
+# registres de l'appelant lus a l'entree, ajoutes aux arguments (0x3166d rend di pour une zone)
+REGISTRES = {0x3166D: ("di",)}
+LONGS = {0x4868F: (1, 2, 3), 0x2D09B: (1,), 0x2D124: (1,), 0x8CD1: (0, 1), 0x8BA1: (0,), 0x8BCB: (0,),
          0x44018: (2,)}   # arguments 32 bits (indices des arguments longs)
 
 
@@ -351,6 +360,8 @@ def main():
                 else:
                     args.append(brut[k])
                     k += 1
+            for r_ in REGISTRES.get(off, ()):
+                args.append(ia.m16(b.r(r_)))
             ret = cs * 16 + ip
             n0e = len(entrees)
             if off == 0x6347:                # (Ctrl, Alt, Maj : lus dans la table des touches)

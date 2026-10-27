@@ -2873,7 +2873,8 @@ def F_2b89d(m, i):
     """Collisions de i (type >= 8) : premier objet touche (0x28434) ; tir (type 8) sur un
     vaisseau : voyants du joueur, dernier attaquant (CA3C), compteur C942 + 4, poussee et couple,
     degats (C17A - minuteur / 2) ; le tir devient un impact (classe 0x33, taille x 2, vitesse de
-    l'objet touche). Missile, leurre, vaisseaux : voir plus bas ; type 9 : non modelise."""
+    l'objet touche). Missile, leurre, vaisseaux : voir plus bas ; type 9 (asteroide) : contre un
+    autre, il eclate (asteroides.F_2b816)."""
     j = F_28434(m, i)
     if j == -1:
         m.sb(0xC078 + i, -1)
@@ -2886,8 +2887,14 @@ def F_2b89d(m, i):
     t = m.o(TYPE, i)
     if not 8 <= t <= 13:
         return
-    if t == 9:
-        raise NonModelise("collision d'un objet de type 9 (0x2bbb6)")
+    if t == 9:                           # (0x2bbb6) asteroide contre asteroide
+        if m.o(TYPE, j) == 9:
+            import asteroides
+            if m.o(ECRAN_X, i) == -0x7FFF:
+                F_286e6(m, i)
+            else:
+                asteroides.F_2b816(m, i, 0)
+        return
     if t == 10:
         _collision_missile(m, i, j)
         return
@@ -2913,8 +2920,9 @@ def F_2b89d(m, i):
     F_2cacc(m, i, 0x33, m.b(0xC30E + i))
     m.so(0xC6D2, i, m16(taille << 1))
     m.svec(VIT + 12 * i, m.vec(VIT + 12 * j))
-    if m.o(TYPE, j) == 9:
-        raise NonModelise("tir sur un type 9 (0x2b816)")
+    if m.o(TYPE, j) == 9:                # (asteroide touche)
+        import asteroides
+        asteroides.F_2b816(m, j, 3)
 
 
 # --- degats aux systemes (1135), cockpit (10C8) --------------------------------------------------
@@ -3534,14 +3542,20 @@ def F_30538(m, x):                       # le pilote x est-il disponible ?
     return 0
 
 
-def F_3166d(m, p, n):
-    """Vaisseau de la fiche p (une place parmi 1-9) au point n ; rend son numero ou -1."""
+def F_3166d(m, p, n, di=None):
+    """Vaisseau de la fiche p (une place parmi 1-9) au point n ; rend son numero ou -1. Fiche de
+    type 0x16 (asteroides) ou 0x17 (mines) : zone (0x49150) au point n + decalage de la fiche,
+    rayon +0x1C + 3000, nombre +0x20 ; rend alors di, le registre de l'appelant (0x312dd : le
+    numero de la fiche dans la vague, comme l'original)."""
     if p == -1:
         return -1
     f = 0x6E80 + 0x2A * p
     typ = m.w(f)
     if typ in (0x16, 0x17):
-        raise NonModelise("base ou vaisseau amiral (0x49150)")
+        import asteroides
+        v = [s32(a + b) for a, b in zip(m.vec(0x689B + 0x4D * n), m.vec(f + 9))]
+        asteroides.F_49150(m, typ, v, m16(m.w(f + 0x1C) + 0xBB8), m.w(f + 0x20))
+        return di
     if F_45353(m, p) != -1 or m.b(f + 0x26) != 0:
         return -1
     if m.w(f + 6) != 8 and not F_30538(m, m.w(f + 0x20)):
@@ -3631,7 +3645,7 @@ def F_312dd(m):
             F_30dfc(m, f)
             m.sb(f + 0x1E, -1)
             for d in range(10):
-                F_312a4(m, F_3166d(m, m.w(f + 0x39 + 2 * d), m.w(0xC178)), 5000, 10000)
+                F_312a4(m, F_3166d(m, m.w(f + 0x39 + 2 * d), m.w(0xC178), d), 5000, 10000)
         else:
             m.sw(0x660B, -1)
 
@@ -4094,7 +4108,8 @@ def F_55be(m):
         if m.w(0xC0B8) & 0x1F == 0:
             F_6e09(m)
         if m.w(0xBFF6) and m.w(0xC0B8) & 0xF == 0:
-            raise NonModelise("entretien (0x49196)")
+            import asteroides
+            asteroides.F_49196(m)
     if m.w(0x6624) == 0:
         for k in range(6):
             F_5549(m, 0xA868 + 6 * k)
@@ -4879,9 +4894,17 @@ def F_2a9a6(m):
     est replace, un seul par appel. Type 2 (au loin) : direction au hasard du cote ou le joueur
     tourne (tangage BF42, lacet BD9A), image au hasard. Type 4 (poussiere) : devant la camera, a
     une distance au hasard (plus loin si elle avance vers la camera), decalage au hasard ; deux
-    chances sur huit seulement. Avant, un objet de type 0, 9 ou 0x21 redevient du decor (0x3B)."""
+    chances sur huit seulement. Avant, un objet de type 0, 9 ou 0x21 redevient du decor (0x3B) ; dans
+    une zone d'asteroides (C362), la poussiere s'efface (0x48f22), puis le champ suit (0x490b7)."""
+    _decor(m)
     if m.w(0xC362):
-        raise NonModelise("decor de la mission (0x48f22)")
+        import asteroides
+        asteroides.F_490b7(m)
+
+
+def _decor(m):
+    import asteroides
+    zone = m.w(0xC362) != 0
     cam = CAMERA_OBJET
     m.svec(0xB856, m.vec(0xBE1A))        # (point de reference de l'image precedente)
     base = [s32(a + b) for a, b in zip([fmul(c, 0xC800) for c in m.vec(AVANT + 12 * cam)],
@@ -4892,7 +4915,10 @@ def F_2a9a6(m):
         if m.o(ECRAN_X, s) != -0x7FFF:
             continue
         di = F_ae23(m, 7, 0)
-        if m.o(TYPE, s) in (9, 0x21, 0):
+        if zone:
+            if s < 0x2A:
+                asteroides.F_48f22(m, s)
+        elif m.o(TYPE, s) in (9, 0x21, 0):
             F_2cacc(m, s, 0x3B, -1)
             di = 0
         t = m.o(TYPE, s)

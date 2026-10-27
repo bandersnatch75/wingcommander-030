@@ -1060,6 +1060,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"combat.i"
 	include	"boucle.i"
 	include	"mission.i"
+	include	"asteroides.i"
 	include	"entrees.i"
 	ifd	AFFICHAGE
 	include	"echelle.i"

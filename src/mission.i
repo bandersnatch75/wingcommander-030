@@ -212,7 +212,30 @@ f_307f9:
 	move.b	d5,$955a(a5)
 	cmp.w	#$16,d4
 	bne	.a
-	NONMOD	122			; images de la classe 0x16
+	poignee	#3,#$d,d0		; asteroides : fichier 3 (classes 0x22 a 0x28)
+	move.l	d0,$5b9b(a5)
+	poignee	#3,#$10,d0
+	move.l	d0,$5abd(a5)
+	move.l	d0,$59df(a5)
+	move.l	d0,$5901(a5)
+	move.l	d0,1(a2)
+	cmp.w	#2,$9d86(a5)
+	bne.s	.a16
+	poignee	#3,#$11,d0
+	move.l	d0,$5b2c(a5)
+	move.l	d0,$5a4e(a5)
+	move.l	d0,$5970(a5)
+.a16:	moveq	#10,d6
+.a17:	OW	O_TYPE,d6,d0
+	cmp.w	#9,d0
+	bne.s	.a18
+	OW	O_CLASSE,d6,d0
+	bsr	fiche_classe
+	OLS	$c754,d6,$67(a0),d0
+.a18:	addq.w	#1,d6
+	cmp.w	#$3d,d6
+	blt.s	.a17
+	bra	.f
 .a:	cmp.w	#$17,d4
 	beq	.f
 	move.w	d4,d0
@@ -300,11 +323,30 @@ f_30afb:
 .v2:	clr.l	9(a2)
 	clr.l	$6b(a3)
 .c:	tst.l	1(a2)
-	beq.s	.f
+	beq	.f
 	clr.l	1(a2)
 	cmp.w	#$16,d4
 	bne.s	.c2
-	NONMOD	124			; images de la classe 0x16 rendues
+	lea	.ast(pc),a0		; asteroides : images des classes 0x22 a 0x28 rendues
+	moveq	#7-1,d0
+.c16:	move.w	(a0)+,d1
+	clr.l	(a5,d1.l)
+	dbra	d0,.c16
+	moveq	#10,d6
+.c17:	OW	O_CLASSE,d6,d0
+	cmp.w	#$28,d0
+	bne.s	.c18
+	move.w	d6,d0
+	bsr	F_286e6
+	bra.s	.c19
+.c18:	OW	O_TYPE,d6,d0
+	cmp.w	#9,d0
+	bne.s	.c19
+	OLS	$c754,d6,#0,d0
+.c19:	addq.w	#1,d6
+	cmp.w	#$3d,d6
+	blt.s	.c17
+	bra	.f
 .c2:	cmp.w	#$17,d4
 	beq.s	.f
 	clr.l	$67(a3)
@@ -326,6 +368,7 @@ f_30afb:
 .f:	movem.l	(sp)+,d4-d6/a2-a3
 	rts
 .hors:	NONMOD	143			; classe hors de la table
+.ast:	dc.w	$5b9b,$5970,$5b2c,$5abd,$5a4e,$59df,$5901
 
 ; d0.w = ecran, d1.w = mode : mode d'un ecran du cockpit (pile remise a 0) (0x22048).
 f_22048:
@@ -943,25 +986,6 @@ F_3f6f7:
 	move.w	#1,$65a(a5)
 	move.w	#1,$656(a5)
 	clr.w	$658(a5)
-	rts
-
-F_487be:				; objets de 6610 (20 octets) liberes (0x4879a)
-	move.l	d4,-(sp)
-	moveq	#0,d4
-.l:	move.b	$6610(a5,d4.w),d0
-	ext.w	d0
-	bsr	F_286e6
-	move.w	$39a4(a5),d0
-	subq.w	#1,d0
-	bpl	.p
-	moveq	#0,d0
-.p:	move.w	d0,$39a4(a5)
-	st	$6610(a5,d4.w)
-	addq.w	#1,d4
-	cmp.w	#$14,d4
-	blt	.l
-	clr.w	$c362(a5)
-	move.l	(sp)+,d4
 	rts
 
 ; d0.w = p -> d0 = 1 si la fiche p est absente ou detruite (+0x26 = 3) (0x45f74).

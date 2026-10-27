@@ -36,7 +36,7 @@ import vol  # noqa: E402
 
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
-MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "echelle.i", "pilotes.i",
+MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
            "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i"]
 SYMS = ["aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]

@@ -522,3 +522,15 @@ dans `CLAUDE.md` (Decisions d'architecture).
   IAT : 24 operations, 0 ecart.
 - **Suite** : le champ d'asteroides (classe 0x16, `0x307f9` : images du fichier 3, objets 10 a 60 de
   type 9), au tour 103 de `aff68.py c` (NAV=50).
+
+## 2026-10-27 : champs d'asteroides
+
+- **Fait** : zones de la vague (`0x49150`), entree et sortie (`0x49196`), objets crees et suivis
+  autour du joueur (`0x490b7` et l'overlay `0x48610`), eclats et collisions (`0x2b816`, `0x4868f`,
+  type 9), images de la classe 0x16 (`0x307f9`, `0x30afb`). Modele `tools-py/wc/asteroides.py` (aussi
+  `0x487be` / `0x4879a`, auparavant dans `mission.py`) ; 68030 `src/asteroides.i` (inclus par VOL.PRG,
+  IAT.PRG, aff68). Carte 68000 : zones `CDF6`, vitesse `39A2`.
+- **Verifie** contre l'original (`verif_ia.py -s`, campagne avec pilote automatique jusqu'a Nav 2) :
+  0 ecart sur 1 500 pas dans le champ, entree dans la zone, tirs (`-k`) ; `aff68.py c 1000` (NAV=50) :
+  326 tours, 0 ecart, du decollage a la destruction du joueur (AE = 4). Mines (`0x48f3e`) et `660E`
+  (`0x49033`, NONMOD 144) : pas rencontres, a confirmer.

@@ -1637,10 +1637,7 @@ F_2a893:
 ; ou 0x21 redevient du decor (0x3B).
 F_2a9a6:
 	ENTREE_L 24
-	tst.w	$c362(a5)
-	beq	.c
-	NONMOD	110			; decor de la mission (0x48f22)
-.c:	lea	B_POINT(a5),a0
+	lea	B_POINT(a5),a0
 	lea	$b856(a5),a1
 	bsr	v_copie
 	lea	O_AVANT+12*CAMERA_OBJET(a5),a0
@@ -1666,7 +1663,14 @@ F_2a9a6:
 	moveq	#0,d1
 	bsr	F_ae23
 	move.w	d0,d5			; di
-	OW	O_TYPE,d4,d0
+	tst.w	$c362(a5)		; (zone d'asteroides : la poussiere s'efface, 0x48f22)
+	beq.s	.z
+	cmp.w	#$2a,d4
+	bge	.t
+	move.w	d4,d0
+	bsr	F_48f22
+	bra	.t
+.z:	OW	O_TYPE,d4,d0
 	beq	.d
 	cmp.w	#9,d0
 	beq	.d
@@ -1778,7 +1782,10 @@ F_2a9a6:
 .n:	addq.w	#1,d4
 	cmp.w	#$31,d4
 	blt	.s
-.f:	SORTIE_L
+.f:	tst.w	$c362(a5)		; (zone d'asteroides : le champ suit, 0x490b7)
+	beq.s	.f2
+	bsr	F_490b7
+.f2:	SORTIE_L
 
 ; TrainSim (0x6bfa) : temps - 1 et un point par image rendue, fin a 0 ; pause entre les vagues :
 ; affichage seul.

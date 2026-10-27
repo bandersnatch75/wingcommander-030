@@ -90,13 +90,13 @@ build/data/volo.bin:
 	$(PY) tools-py/wc/test_objet68.py cas 1
 # IA et combats sur des etats de parties reelles (scripts/ia68_test.sh)
 build/tests/IAT.PRG: OPTS := $(IAT_OPTS)
-build/tests/IAT.PRG: src/iat.s src/vol.i src/ia.i src/combat.i src/boucle.i src/mission.i src/falcon.i \
+build/tests/IAT.PRG: src/iat.s src/vol.i src/ia.i src/combat.i src/boucle.i src/mission.i src/asteroides.i src/falcon.i \
 	build/data/iat.bin build/data/mission.bin
 build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/etat68.py tools-py/wc/mission.py tools-py/wc/briefing.py
 	$(PY) tools-py/wc/make_mission.py
 # Boucle du vol (25 pas/s, commandes, rendu minimal) depuis un etat capture (VOL_ETAT : numero) ;
 # VOLA : commandes simulees (captures)
-VOL_DEPS := src/voljeu.s src/vol.i src/ia.i src/combat.i src/boucle.i src/mission.i src/entrees.i \
+VOL_DEPS := src/voljeu.s src/vol.i src/ia.i src/combat.i src/boucle.i src/mission.i src/asteroides.i src/entrees.i \
 	src/ikbd.i src/falcon.i build/data/vol_etat.bin build/data/mission.bin $(ECH_SRC) src/pilotes.i \
 	src/texte.i src/cockpit.i src/instruments.i src/depart.i src/carte.i src/briefing.i src/afficher.i build/data/images.bin \
 	build/data/c2p8.i
