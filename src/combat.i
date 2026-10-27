@@ -269,12 +269,9 @@ F_286e6:
 	move.b	#-1,-1(a0)
 .c:	cmp.w	#10,d4
 	bge	.t
-	cmp.w	#13,O_TYPE(a5,d7.w)
+	cmp.w	#13,O_TYPE(a5,d7.w)	; (images du type 13 rendues : 0x70c4)
 	bne	.d
-	OL	O_C754,d4,d0
-	tst.l	d0
-	beq	.d
-	NONMOD	20
+	OLS	O_C754,d4,#0,d0
 .d:	move.w	#2,O_EQUIPE(a5,d7.w)
 	move.b	#-1,O_D1A2(a5,d4.w)
 	move.b	#-1,O_D236(a5,d4.w)
@@ -3480,12 +3477,27 @@ F_31763:
 	OV	O_ADC4,d4,a1,d0
 	bsr	v_copie
 	bra	.p
-.b:	cmp.w	#7,d0
-	beq	.nm
-	cmp.w	#8,d0
-	beq	.nm
-	cmp.w	#10,d0
-	beq	.nm
+.b:	cmp.w	#7,d0		; etape 7, manoeuvre 0 ; hors equipe 1 : comme 10
+	bne.s	.b10
+	OWS	O_C364,d4,#7,d0
+	OWS	O_MANOEUVRE,d4,#0,d0
+	OW	O_EQUIPE,d4,d0
+	cmp.w	#1,d0
+	beq	.p
+	bra.s	.b11
+.b10:	cmp.w	#10,d0		; point de l'ordre : celui du vaisseau [955E] (0x460dc)
+	bne.s	.b8
+.b11:	move.w	$955e(a5),d0
+	OV	O_ADC4,d4,a0,d1
+	bsr	F_460dc
+	bra	.p
+.b8:	cmp.w	#8,d0		; vaisseau scripte : script a l'adresse du "pilote" (0x3e769)
+	bne	.p
+	OW	O_PILOTE,d4,d0
+	OWS	$c670,d4,d0,d1
+	OWS	O_PILOTE,d4,#2,d0
+	move.w	d4,d0
+	bsr	F_3e769
 .p:	OW	O_PILOTE,d4,d0
 	moveq	#-1,d1
 	cmp.w	#4,d0
@@ -3496,7 +3508,56 @@ F_31763:
 	clr.b	O_AGR(a5,d4.w)
 	movem.l	(sp)+,d4-d5
 	rts
-.nm:	NONMOD	70
+
+; d0.w = k : commande suivante du script du vaisseau k (adresse C670 + 2 k, avancee) -> B7B6 (0x3e769) :
+; 0 mot BFC2 ; 1 angles vises (lacet, tangage, roulis) et consigne (mot << 8) ; 2 destruction ; 3 tir
+; (0x2f726) ; 4 etat 1 ; autre : rien.
+F_3e769:
+	movem.l	d4/a2,-(sp)
+	move.w	d0,d4
+	OW	$c670,d4,d0
+	moveq	#0,d1
+	move.w	d0,d1
+	lea	(a5,d1.l),a2
+	move.w	(a2)+,d0
+	OWS	$b7b6,d4,d0,d1
+	tst.w	d0
+	bne.s	.c1
+	move.w	(a2)+,d0
+	OWS	$bfc2,d4,d0,d1
+	bra.s	.f
+.c1:	cmp.w	#1,d0
+	bne.s	.c2
+	move.w	(a2)+,d0
+	OWS	O_VISE_L,d4,d0,d1
+	move.w	(a2)+,d0
+	OWS	O_VISE_T,d4,d0,d1
+	move.w	(a2)+,d0
+	OWS	O_VISE_R,d4,d0,d1
+	move.w	(a2)+,d0
+	ext.l	d0
+	asl.l	#8,d0
+	OLS	O_CONSIGNE,d4,d0,d1
+	bra.s	.f
+.c2:	cmp.w	#2,d0
+	bne.s	.c3
+	moveq	#-1,d0
+	move.w	d4,d1
+	bsr	F_2e7c5
+	bra.s	.f
+.c3:	cmp.w	#3,d0
+	bne.s	.c4
+	move.w	d4,d0
+	bsr	F_2f726
+	bra.s	.f
+.c4:	cmp.w	#4,d0
+	bne.s	.f
+	OWS	O_ETAT,d4,#1,d0
+.f:	move.l	a2,d0
+	sub.l	a5,d0
+	OWS	$c670,d4,d0,d1
+	movem.l	(sp)+,d4/a2
+	rts
 ; d0.w = k, d1.w = p, d2.w = n : vaisseau k d'apres la fiche de pilote p, au point n (0x314aa).
 F_314aa:
 	ENTREE
@@ -4617,7 +4678,19 @@ F_2988d:
 	bra	v_copie
 .b:	cmp.w	#4,d0
 	beq	p_vue_poursuite
-	NONMOD	94
+	cmp.w	#12,d0
+	bne.s	.nm
+	lea	O_DROITE+12*CAMERA_OBJET(a5),a1	; pilote automatique : la camera glisse vers sa
+	lea	O_POS+12*CAMERA_OBJET(a5),a0	;  gauche (10 par pas) et suit le joueur
+	move.l	#-$a00,d0
+	bsr	v_ajout_fois
+	lea	O_VIT+12*CAMERA_OBJET(a5),a0
+	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	bsr	v_plus
+	moveq	#CAMERA_OBJET,d0	; (0x26c90)
+	lea	O_POS(a5),a0
+	bra	p_orienter
+.nm:	NONMOD	94
 p_actionneur_camera:			; (0x29800 : vol_asservir sur les rotations de la camera)
 	movem.l	d4-d7/a2,-(sp)
 	lea	.axes(pc),a2

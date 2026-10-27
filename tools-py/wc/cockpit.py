@@ -21,10 +21,15 @@ def octet(m, a):
 
 def F_53bb(m):
     """Vue recopiee a l'ecran (SUPERTM entree 3, par les segments de l'entree [3BEC] de la table des
-    vues) ; vues 4 et 5 (TM [0x7A5A]) : hors modele ; puis 0x4e82 (textes de mise au point si [BE])."""
-    if octet(m, 0x3BEE) in (4, 5):
-        raise ia.NonModelise("vue 4 ou 5 (0x53bb)")
-    P.su_recopier(m, VUE, ECRAN, m.w(0x3BEC) & 0xFFFF)
+    vues) ; vues 4 et 5 (plein ecran) : TM [0x7A5A] ; puis 0x4e82 (textes de mise au point si [BE])."""
+    v = octet(m, 0x3BEE)
+    if v in (4, 5):                          # plein ecran : la vue recopiee (TM [7A5A]), en y = 24
+        if v == 4:                           #  pour la 4
+            m.sw(ECRAN + 6, 0x18)
+        P.tm_copie(m, VUE, ECRAN)
+        m.sw(ECRAN + 6, 0)
+    else:
+        P.su_recopier(m, VUE, ECRAN, m.w(0x3BEC) & 0xFFFF)
     if m.w(0xBE):
         raise ia.NonModelise("textes de mise au point (0x4e82)")
 

@@ -518,7 +518,7 @@ f_3ea73:
 	move.w	$9f3c(a5),d1
 	add.w	$64d0(a5,d0.w),d1
 	move.w	d1,$8de8(a5)
-.v:	cmp.w	#3,d4
+.v:	cmp.w	#4,d4			; (4 : plein ecran ; cadre 2E06 : affichage seul)
 	bls	.g
 	NONMOD	126			; autre vue (0x3ea73)
 .g:	move.w	d4,d0
@@ -1196,14 +1196,37 @@ F_2a1bd:
 .r:	move.w	d0,$c42a(a5)
 	cmp.w	#3,d4
 	bls	.v
+	ifd	AFFICHAGE
+	cmp.w	#12,d4
+	beq.s	.v12
+	endc
 	NONMOD	131			; autre vue (0x2a1bd)
+	ifd	AFFICHAGE
+.v12:	moveq	#4,d0			; (pilote automatique) plein ecran, camera devant le joueur
+	bsr	aff_3ea73		;  (500 a droite, 2000 devant), immobile, sur lui
+	moveq	#0,d0
+	moveq	#CAMERA_OBJET,d1
+	bsr	F_27bc4
+	moveq	#0,d0
+	move.w	#$1f4,d1
+	moveq	#0,d2
+	move.w	#$7d0,d3
+	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	bsr	F_26cfa
+	lea	O_VIT+12*CAMERA_OBJET(a5),a0
+	bsr	v_zero
+	moveq	#CAMERA_OBJET,d0	; (0x26c90)
+	lea	O_POS(a5),a0
+	bsr	p_orienter
+	bra.s	.c2
+	endc
 .v:	move.w	d4,d0
 	ifd	AFFICHAGE
 	bsr	aff_3ea73		; (cockpit a l'ecran : depart.i)
 	else
 	bsr	f_3ea73
 	endc
-	cmp.w	#1,$3bce(a5)
+.c2:	cmp.w	#1,$3bce(a5)
 	bne	.k
 	clr.w	$3bce(a5)
 	bsr	F_2988d

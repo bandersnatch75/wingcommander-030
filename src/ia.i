@@ -1757,8 +1757,8 @@ F_4264a:
 	beq.s	.e11b
 	bsr	.cherche
 	bne.s	.f
-	move.w	d4,d0
-	moveq	#$a,d1
+	move.w	d4,d0			; (0x45821 : manoeuvre finie, etape 10)
+	moveq	#-1,d1
 	bsr	F_45841
 	OWS	O_C364,d4,#$a,d0
 	bra.s	.f

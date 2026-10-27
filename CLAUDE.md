@@ -105,7 +105,8 @@ francais.
   `-DAUTOTEST`, `scripts/shot.sh VOLAC.PRG 360` : tube, 450 : vol vers Nav 1 ; radio forcee au tour 100 : 560,
   joueur au point au tour 300 : 966 "Objective Reached", sa vague, puis la fin (Echap, tour 400) ; `VOLAS.PRG`
   (`-DCHAMP`) : aussi au point suivant au tour 350, champ d'asteroides de Nav 2 (`scripts/serie.sh
-  VOLAS.PRG 1000 16 50` : asteroides de 1050 a 1550), Echap au tour 700 ; avant la mission de la
+  VOLAS.PRG 1000 16 50` : asteroides de 1050 a 1550), Echap au tour 700 ; `VOLAU.PRG` (`-DAUTOPILOTE`) : touche A au tour 30, pilote
+  automatique (`scripts/serie.sh VOLAU.PRG 400 16 25` : cinematique, puis le cockpit vers 775) ; avant la mission de la
   campagne, briefing anime (scenes, plan, sous-titres ; 7 pas de 70 Hz toutes les 5 VBL) :
   `src/briefing.i`, Espace / Echap ; `VOLBR.PRG` : VOLAC avec le briefing, `scripts/serie.sh
   VOLBR.PRG 500 24 150` : tout le briefing), preparation de la
@@ -135,7 +136,8 @@ francais.
   **Affichage 68030 contre le monde du Falcon en Python** : `tools-py/wc/aff68.py [ADVERSAIRE
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 tours : DGROUP, ecran, vue, tas,
   DAC compares a `monde.py` apres l'etape et chaque tour ; `GARDE=debut-fin` : ecritures dans le
-  DGROUP avec la routine ; campagne : `NAV=n` / `RADIO=n` forcent arrivees et messages radio,
+  DGROUP avec la routine ; campagne : `AUTO=n` touche A au tour n (images des cinematiques comparees ;
+  `CINE=dossier` : PNG), `NAV=n` / `RADIO=n` forcent arrivees et messages radio,
   `CAS_NAV=n` : n arrivees forcees appelees directement ; `BRIEFING=1` : repliques du briefing pas a pas).
   Briefing contre l'original : `tools-py/wc/verif_briefing.py [SERIE NUMERO]` (banc, ~30 s : chaque
   sous-titre au pixel pres), `tools-py/wc/verif_scenes.py [-d]` (~1 min : premiere image de chaque

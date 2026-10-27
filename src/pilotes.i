@@ -734,6 +734,47 @@ su_boite:
 .f:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
+; Entree 10 ([7A5A]) : la decoupe de p_desc recopiee dans p_desc2 a partir de l'origine de sa
+; decoupe (+4, +6 : vue plein ecran en y = 24), decoupee a p_desc2 ; lignes marquees (pixel_adr).
+tm_copie:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	move.l	s_base,a2
+	move.l	s_table,a3
+	movem.w	s_clip,d4-d7		; sx0, sy0, sx1, sy1
+	move.w	p_desc2,p_desc
+	bsr	surface
+	movem.w	s_clip,d0-d3		; dx0, dy0, dx1, dy1
+	move.w	d0,tc_x0
+	move.w	d3,tc_dy1
+	move.w	d1,d3			; y de destination (dy0, puis + 1)
+	sub.w	d4,d6			; n - 1 = min(sx1 - sx0, dx1 - dx0)
+	sub.w	d0,d2
+	cmp.w	d2,d6
+	ble.s	.n
+	move.w	d2,d6
+.n:
+	sub.w	d5,d7			; lignes - 1
+.l:	cmp.w	tc_dy1,d3
+	bgt.s	.f
+	move.w	tc_x0,d1
+	move.w	d1,d0
+	add.w	d6,d0
+	move.w	d3,d2
+	bsr	pixel_adr		; (a0 : destination)
+	moveq	#0,d0
+	move.w	(a3,d5.w*2),d0
+	add.w	d4,d0
+	lea	(a2,d0.l),a1
+	move.w	d6,d0
+.c:	move.b	(a1)+,(a0)+
+	dbra	d0,.c
+	addq.w	#1,d3
+	addq.w	#1,d5
+	dbra	d7,.l
+.f:	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
 ; Entree 3 (0x7454) : vue (p_desc) recopiee a l'ecran (p_desc2) par les segments de l'entree p_rect
 ; de la table des vues (+4 : origine x, +6 : origine y de la vue a l'ecran, puis (x, y, n), fin -1).
 ; Vue vers l'ecran, meme entree que la fois precedente : seuls les segments dont la ligne de la vue
@@ -1787,6 +1828,8 @@ tm_sauver:
 	section	bss
 p_desc:		ds.w	1
 p_desc2:	ds.w	1
+tc_x0:		ds.w	1		; (tm_copie)
+tc_dy1:		ds.w	1
 p_x:		ds.w	1		; (p_x, p_y consecutifs)
 p_y:		ds.w	1
 p_x2:		ds.w	1

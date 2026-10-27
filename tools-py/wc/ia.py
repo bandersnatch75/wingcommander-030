@@ -88,6 +88,10 @@ class Mem:
     def svec(self, a, v):
         struct.pack_into("<3I", self.d, a & 0xFFFF, *[c & 0xFFFFFFFF for c in v])
 
+    def image(self):
+        """Image d'une cinematique (pilote automatique : apres chaque 0x6ca0) ; sur le Falcon,
+        montree a sa cadence (crochet_image)."""
+
     # tableaux par objet
     def o(self, base, i):
         return self.w(base + 2 * i)
@@ -1914,8 +1918,8 @@ def F_286e6(m, s):
             m.sb(0x6610 + k, -1)
             break
     if s < 10:
-        if m.o(TYPE, s) == 13 and m.l(0xC754 + 4 * s) != 0:
-            raise NonModelise("memoire d'un type 13 rendue (0x70c4)")
+        if m.o(TYPE, s) == 13:           # (images du type 13 rendues, pointeur nul ou non)
+            m.affichage(0x70C4, 0xC754 + 4 * s)
         m.so(EQUIPE, s, 2)
         m.sb(0xD1A2 + s, -1)
         m.sb(0xD236 + s, -1)
@@ -3453,6 +3457,32 @@ def _point(n):                           # point de navigation n de la mission (
     return 0x689B + 0x4D * n
 
 
+def F_3e769(m, k):
+    """Commande suivante du script du vaisseau k (adresse C670 + 2 k, avancee) -> B7B6 : 0 mot
+    BFC2 ; 1 angles vises (lacet, tangage, roulis) et consigne (mot << 8) ; 2 destruction ; 3 tir
+    (0x2f726) ; 4 etat 1 ; autre : rien."""
+    si = m.o(0xC670, k) & 0xFFFF
+    c = m.w(si)
+    m.so(0xB7B6, k, c)
+    si += 2
+    if c == 0:
+        m.so(0xBFC2, k, m.w(si))
+        si += 2
+    elif c == 1:
+        m.so(VISE_LACET, k, m.w(si))
+        m.so(VISE_TANGAGE, k, m.w(si + 2))
+        m.so(VISE_ROULIS, k, m.w(si + 4))
+        m.sl(CONSIGNE + 4 * k, s32(m.w(si + 6) << 8))
+        si += 8
+    elif c == 2:
+        F_2e7c5(m, -1, k)
+    elif c == 3:
+        F_2f726(m, k)
+    elif c == 4:
+        m.so(ETAT, k, 1)
+    m.so(0xC670, k, si)
+
+
 def F_31763(m, k):
     """Ordre de depart du vaisseau k : point de navigation (ADC4), selon l'ordre (AE4C) ; pilote
     nomme (octet D1A2) d'apres le niveau, agressivite 0."""
@@ -3466,8 +3496,19 @@ def F_31763(m, k):
         m.so(0xD3E6, k, di)
     elif o == 6:
         m.svec(0xADC4 + 12 * k, m.vec(_point(di)))
-    elif o in (7, 8, 10):
-        raise NonModelise("ordre de depart %d (0x31763)" % o)
+    elif o == 7:                         # (etape 7, manoeuvre 0 ; hors equipe 1 : comme 10)
+        m.so(0xC364, k, 7)
+        m.so(MANOEUVRE, k, 0)
+        if m.o(EQUIPE, k) != 1:
+            import mission
+            mission.F_460dc(m, m.w(0x955E), 0xADC4 + 12 * k)
+    elif o == 10:                        # point de l'ordre : celui du vaisseau [955E] (0x460dc)
+        import mission
+        mission.F_460dc(m, m.w(0x955E), 0xADC4 + 12 * k)
+    elif o == 8:                         # vaisseau scripte : script a l'adresse du "pilote"
+        m.so(0xC670, k, m.o(PILOTE, k))
+        m.so(PILOTE, k, 2)
+        F_3e769(m, k)
     p = m.o(PILOTE, k)
     m.sb(0xD1A2 + k, p - 5 if p > 4 else -1)
     m.sb(AGRESSIVITE + k, 0)
@@ -4368,6 +4409,12 @@ def F_2988d(m):                          # camera (objet 61) selon le mode de vu
         m.svec(pv(CAMERA_OBJET), m.vec(pv(0)))
     elif vue == 4:
         _vue_poursuite(m)
+    elif vue == 12:                      # pilote automatique : la camera glisse vers sa gauche
+        k = CAMERA_OBJET                 #  (10 par pas) et suit le joueur
+        t = [fmul(c, -0xA00) for c in m.vec(DROITE + 12 * k)]
+        m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), t)])
+        m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(VIT + 12 * k))])
+        _orienter(m, k, m.vec(POS))      # (0x26c90)
     else:
         raise NonModelise("vue %d (0x2988d)" % vue)
 
@@ -4665,7 +4712,7 @@ def F_6347(m):
         raise NonModelise("vue 8 (0x5fce)")
     if m.w(0x3077) == 0 and m.b(0x6609) in TOUCHES_CAMPAGNE:
         k = m.b(0x6609)                      # (sans nouvel appui : rien, comme l'original)
-        if si or k in (0x41, 0x58):
+        if (si and k != 0x1E) or k in (0x41, 0x58):
             raise NonModelise("touche %x de la campagne (0x6347)" % k)
     k = m.b(0x6609)
     if k in (0x11, 0x14, 0x20, 0x22):        # cockpit (0x24c6d)
@@ -4700,9 +4747,167 @@ def F_6347(m):
             raise NonModelise("Ctrl %x" % k)
     elif k == 0x39:
         F_59ea(m)
+    elif k == 0x1E and m.w(0x3077) == 0:     # A : pilote automatique (ecran de droite : navigation)
+        if si:
+            m.sw(0xC6, 0)
+            if F_22029(m, 1) != 5:
+                m.affichage(0x24C6D, 1, 5)
+            F_210be(m)
     if m.w(0xB6) and k in (0x32, 0x24, 0x2C, 0x53):
         raise NonModelise("touches de mise au point (B6)")
     return 0
+
+
+# --- pilote automatique (touche A ; overlay 10C4 : 0x210be) -------------------------------------------
+def F_2d20f(m, s):                       # vitesse = avant x consigne
+    m.svec(VIT + 12 * s, [fmul(c, m.l(CONSIGNE + 4 * s)) for c in m.vec(AVANT + 12 * s)])
+
+
+def _ailier_du_joueur(m, s):             # 0x20f99
+    return 1 if s != -1 and m.o(0xC960, s) == 0 else 0
+
+
+def F_20fb7(m, s, v):                    # consigne v (entier) et vitesse en consequence
+    m.sl(CONSIGNE + 4 * s, s32(v << 8))
+    F_2d20f(m, s)
+
+
+def F_26cfa(m, s_ref, x, y, z):
+    """Point : position de s_ref + x droite + y haut + z avant (0x26cb5 : axes normalises)."""
+    p = m.vec(pv(s_ref))
+    for axe, k in ((DROITE, x), (HAUT, y), (AVANT, z)):
+        p = _decaler(m, p, m.vec(axe + 12 * s_ref), k)
+    return p
+
+
+def F_20fe0(m, s, rang):
+    """Place de s autour du joueur pendant le saut : un ailier du joueur a sa place dans la
+    formation (C1FA + 6 s) ; les autres en file derriere, alternes a +-650, decales vers le haut
+    s'ils gênent l'ailier (662C) -> rang (compteur des places)."""
+    if _ailier_du_joueur(m, s):
+        x, y, z = m.w(0xC1FA + 6 * s), m.w(0xC1FC + 6 * s), m.w(0xC1FE + 6 * s)
+    else:
+        rang += 1
+        x = 0x28A if rang & 1 else -0x28A
+        if rang == m.w(0x704):
+            x = 0
+        y = 0
+        z = m16(maxi(1, rang >> 1) * -0x708)
+        a = m.w(0x662C)
+        if a != -1 and abs(m16(m.w(0xC1FE + 6 * a) - z)) < m16(m.o(RAYON, s) + m.o(RAYON, a)):
+            y = 0x1F4
+    m.svec(pv(s), F_26cfa(m, 0, x, y, z))
+    return rang
+
+
+def F_20f70(m, vue, obj, n):             # vue imposee, puis n pas affiches (0x5515, 0x6ca0)
+    import mission
+    if hasattr(m, "sauter"):             # (images de la cinematique toutes dessinees)
+        m.sauter = False
+    mission.F_2a1a4(m, vue, obj)
+    for _ in range(n):
+        F_5515(m)
+        F_6ca0(m)
+        m.image()
+
+
+def F_210be(m):
+    """Pilote automatique : refuse (message) pres du point de navigation, d'un ennemi ou dans un
+    champ d'asteroides ; sinon les vaisseaux de l'equipe 0 suivent le joueur (ceux qui sont pres de
+    lui, places en formation ou en file), les autres attendent ; vue exterieure 0xC (120 pas),
+    puis saut par bonds de 400 vers le point choisi (D263 + 0x19 C462[C684]) jusqu'a 1 000 du
+    point, un champ, un ennemi a moins de 4 000 ou une nouvelle vague (0x45299) ; vitesse de
+    croisiere commune, vue du cockpit."""
+    import instruments
+    import mission
+    ac = m.w(0xAC)
+    cible = m.vec(0xD263 + 0x19 * m.b(0xC462 + m.b(0xC684)))
+    if not instruments.F_21c4e(m, 1):
+        return
+    rendre = 1
+    d = en_mot(m.t.longueur([s32(b - a) for a, b in zip(m.vec(0xD263 + 0x19 * m.b(0x660D)),
+                                                         m.vec(0x689B + 0x4D * m.w(0xC178)))]))
+    if d < m16(m.w(0x68A7 + 0x4D * m.w(0xC178)) + 0x19):
+        rendre = 0
+    mission.F_304a9(m)
+    m.affichage(0x83F6)
+    m.sw(0x704, 0)
+    suit = [0] * 10
+    for si in range(10):
+        m.sl(CONSIGNE + 4 * si, 0)
+        m.svec(VIT + 12 * si, [0, 0, 0])
+        if m.o(TYPE, si) < 12 or m.o(ETAT, si) == 9 or m.o(EQUIPE, si) != 0:
+            continue
+        if F_315db(m, m.o(0xC974, si)):
+            if instruments.F_21bfa(m, si, 0x2710):
+                continue
+            suit[si] = -1
+            for a in (VISE_ROULIS, 0xD1AC, VISE_TANGAGE, 0xBF42, VISE_LACET, 0xBD9A):
+                m.so(a, si, 0)
+            m.so(ETAT, si, -1)
+            if si != 0 and si != m.w(0x662C):
+                m.sw(0x704, m.w(0x704) + 1)
+        elif rendre:
+            F_286e6(m, si)
+    d0 = F_27de1(m, 0, cible)
+    _orienter(m, 0, cible)
+    F_20fb7(m, 0, 0x3C)
+    suit[0] = 1
+    rang = 0
+    for si in range(1, 10):
+        if suit[si] != -1:
+            continue
+        if F_27e1d(m, si, 0) > 0x4E20:
+            if _ailier_du_joueur(m, si):
+                suit[si] = 1
+            else:
+                suit[si] = 2 if m.vec(0xCA6A + 12 * si) == cible else 3
+        else:
+            if _ailier_du_joueur(m, si) or m.vec(0xCA6A + 12 * si) == cible:
+                suit[si] = 1
+            else:
+                suit[si] = 3
+        if suit[si] == 1:
+            rang = F_20fe0(m, si, rang)
+            m.svec(VIT + 12 * si, [fmul(c, 0x3C00) for c in m.vec(AVANT)])
+            F_27bc4(m, 0, si)
+            m.sl(CONSIGNE + 4 * si, m.l(CONSIGNE))
+            m.svec(VIT + 12 * si, m.vec(VIT))
+    m.sw(0xAC, 4)
+    F_20f70(m, 0xC, 0, 0x78)
+    pas = [0, 0, 0]
+    while m.w(0xAC) == 4:
+        pas = vol.normaliser(m.t, [s32(b - a) for a, b in zip(m.vec(POS), cible)])
+        pas = [fmul(c, 0x19000) for c in pas]
+        m.svec(POS, [s32(a + b) for a, b in zip(m.vec(POS), pas)])
+        F_6e09(m)
+        import asteroides
+        asteroides.F_49196(m)
+        dj = F_27de1(m, 0, cible)
+        di = 0x7FFF
+        for si in range(10):
+            if m.o(TYPE, si) >= 12 and suit[si] == 0:
+                di = mini(di, F_27e1d(m, si, 0))
+        if (dj & 0xFFFF) < 0x3E8 or m.w(0xC362) or di < 0xFA0 or F_45299(m, 1):
+            m.sw(0xAC, ac)
+    m.svec(POS, [s32(a - b) for a, b in zip(m.vec(POS), pas)])
+    v = m.o(0xAE60, 0)
+    for si in range(10):
+        if suit[si]:
+            v = mini(v, m.w(0x49DC + 0x6F * m.o(CLASSE, si) + 0x16))
+    rang = 0
+    for si in range(10):
+        if not suit[si]:
+            continue
+        F_20fb7(m, si, v)
+        if si == 0:
+            continue
+        if suit[si] in (1, 2):
+            rang = F_20fe0(m, si, rang)
+        elif suit[si] == 3 and F_27de1(m, si, 0xCA6A + 12 * si) < d0:
+            m.svec(pv(si), m.vec(0xCA6A + 12 * si))
+    F_5515(m)
+    mission.F_2a1a4(m, 0, 0)
 
 
 # --- rendu minimal : projection (110B), temps du TrainSim (03BE) ----------------------------------

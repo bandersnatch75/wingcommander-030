@@ -92,7 +92,7 @@ GLOBALES = (
 ) + (
     (0x8D2B, 2, 2), (0x8D3A, 2, 2), (0x9D94, 1, 2), (0x9E16, 1, 2), (0x9E12, 1, 2), (0x9E42, 1, 2),
     (0x9E2C, 1, 2), (0xC27E, 1, 2), (0x662C, 1, 2), (0x8CF4, 1, 2), (0x6641, 1, 2), (0x6647, 1, 2),
-    (0x2E10, 2, 2), (0x65A, 1, 2), (0x656, 1, 2), (0x658, 1, 2), (0x39A4, 1, 2), (0x39A2, 1, 2), (0x31C2, 1, 2),
+    (0x2E10, 2, 2), (0x65A, 1, 2), (0x656, 1, 2), (0x658, 1, 2), (0x39A4, 1, 2), (0x39A2, 1, 2), (0x3BEF, 4, 2), (0x3BFF, 4, 2), (0x2E06, 1, 2), (0x9D76, 1, 4), (0x31C2, 1, 2),
     (0xBFF6, 1, 2), (0x8501, 1, 2), (0x1114, 1, 2), (0xC9D, 1, 2), (0xC2, 1, 2), (0x6643, 1, 2),
     (0xCA46, 2, 2), (0x3004, 1, 2), (0xC178, 1, 2), (0x6626, 1, 2), (0x662E, 1, 2),
     # affichage du vol (pilotes.i, texte.i, cockpit.i, instruments.i, depart.i ; monde.py)
@@ -107,7 +107,7 @@ GLOBALES = (
     (0x6482, 0x26, 2),                             # points d'accroche des armes (suite de 6302)
     (0x6634, 4, 2), (0x663F, 1, 2), (0x7A4C, 1, 2),
     (0x80CC, 1, 2), (0x80DE, 1, 2), (0x80E2, 7, 2), (0x80F3, 2, 2),   # textes, paragraphe
-    (0x830C, 200, 2), (0xFF00, 105, 2),            # tables des lignes : ecran, vue
+    (0x830C, 200, 2), (0xFF00, 128, 2),            # tables des lignes : ecran, vue (128 : plein ecran)
     (0x84F7, 1, 4), (0x84FD, 1, 4),                # curseur : image, tampon
     (0x8CB2, 4, 2), (0x8CBA, 2, 2), (0x8CBE, 1, 4), (0x8CC8, 22, 2), (0x8D78, 10, 2),   # radar
     (0x8D3E, 2, 2), (0x8D48, 32, 2), (0x8D96, 1, 2), (0x8D9C, 1, 2),  # curseur, champs de texte

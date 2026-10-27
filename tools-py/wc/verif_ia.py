@@ -7,7 +7,8 @@
 # (offsets en hexa ; defaut : toutes). -m : a chaque entree dans 0x477e8, manoeuvre forcee (etape
 # 0) si le vaisseau en a une autre : pour verifier celles que le TrainSim ne choisit pas ; -t : le
 # joueur vise l'adversaire (souris sur sa position a l'ecran) et tire (bouton tenu) ; -c : tous les
-# 60 pas, l'adversaire est place contre le joueur (choc de vaisseaux) ; -p : crochets poses avant
+# 60 pas, l'adversaire est place contre le joueur (choc de vaisseaux) ; -a N : touche A (pilote
+# automatique) au pas N ; -p : crochets poses avant
 # le clic sur l'adversaire (preparation de la mission, 0x305c7, puis PAS pas) ; -s SCRIPT : autre
 # parcours jusqu'au vol (scripts/campagne.txt : premiere mission de la campagne).
 import random
@@ -81,7 +82,7 @@ FONCTIONS = {
     0x4879A: (lambda m, a: AST.F_4879a(m, ((a & 0xFF) ^ 0x80) - 0x80), 1, 0),
     0x48FCB: (AST.F_48fcb, 2, 0), 0x48F22: (AST.F_48f22, 1, 0), 0x48F3E: (AST.F_48f3e, 1, 0),
     0x48818: (AST.F_48818, 2, 0), 0x48EA0: (AST.F_48ea0, 1, 16), 0x48C7B: (AST.F_48c7b, 2, 16),
-    0x48E80: (AST.F_48e80, 0, 16), 0x2B816: (AST.F_2b816, 2, 0),
+    0x48E80: (AST.F_48e80, 0, 16), 0x3E769: (ia.F_3e769, 1, 0), 0x210BE: (ia.F_210be, 0, 0), 0x31763: (ia.F_31763, 1, 0), 0x2B816: (AST.F_2b816, 2, 0),
     0x4868F: (lambda m, j, x, y, z: AST.F_4868f(m, j, [x, y, z]), 4, 0), 0x22B25: (mission.F_22b25, 1, 16),
     0x460DC: (mission.F_460dc, 2, 16), 0x304A9: (mission.F_304a9, 0, 0),
     0x2A1BD: (mission.F_2a1bd, 2, 0), 0x2A893: (mission.F_2a893, 0, 0),
@@ -211,8 +212,12 @@ def adresse(b, off):
 def main():
     a = sys.argv[1:]
     force, tir, choc, cmd, prep, fichier = None, False, False, False, False, None
-    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"]):
-        if a[0] == "-s":                 # autre parcours (scripts/campagne.txt : vol de la campagne)
+    auto = None
+    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"], ["-a"]):
+        if a[0] == "-a":                 # pilote automatique : touche A au pas N du releve
+            auto = int(a[1])
+            a = a[2:]
+        elif a[0] == "-s":                 # autre parcours (scripts/campagne.txt : vol de la campagne)
             fichier = a[1]
             a = a[2:]
         elif a[0] == "-p":                 # preparation de la mission comprise
@@ -666,6 +671,9 @@ def main():
             b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
         if b.ticks % 41 == 0 and not cmd:
             b.appuyer(rnd.choice(touches), rnd.randint(4, 30))
+        if auto is not None and b.pas >= p0 + auto:
+            b.appuyer("a")
+            auto = None
         b.tick()
     print(f"{b.pas - p0} pas")
     if attente_aff or avant_site or attente_ent:

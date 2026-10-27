@@ -89,6 +89,20 @@ def tm_remplir(m, desc, couleur, clip=None):
         m.ram[a:a + x1 - x0 + 1] = bytes([couleur & 0xFF]) * (x1 - x0 + 1)
 
 
+def tm_copie(m, src, dst):
+    """Entree 10 ([7A5A]) : la decoupe de src recopiee dans dst a partir de l'origine de sa
+    decoupe (dst + 4, + 6 ; vue plein ecran : y = 24, scene du briefing), decoupee a dst."""
+    a, b = Surface(m, src), Surface(m, dst)
+    sx0, sy0, sx1, sy1 = a.clip
+    dx0, dy0, dx1, dy1 = b.clip
+    n = min(sx1 - sx0, dx1 - dx0) + 1
+    for y in range(sy1 - sy0 + 1):
+        if dy0 + y > dy1:
+            break
+        o, d = a.adr(sx0, sy0 + y), b.adr(dx0, dy0 + y)
+        m.ram[d:d + n] = m.ram[o:o + n]
+
+
 def tm_lire_point(m, desc, x, y):
     """Entree 13 (0x37b4) : 0xFF00 + couleur du point, ou 0xFFFF hors de la decoupe."""
     s = Surface(m, desc)

@@ -258,7 +258,7 @@ def F_21bfa(m, i, r):                    # un vaisseau de l'equipe 1 a moins de 
 
 def F_21c4e(m, f):
     """Pilote automatique permis (voyant AUTO, 8D92) : pas pres du point de navigation (8 000),
-    pas d'ennemi a moins de 16 000, pas de C362 ; f : message de refus (non modelise)."""
+    pas d'ennemi a moins de 16 000, pas de C362 ; f : message de refus (texte 0x814, 0x821, 0x82C)."""
     if m.b(0xBD18) == 0:
         return 0
     si = 0
@@ -268,8 +268,9 @@ def F_21c4e(m, f):
         si = 0x821
     elif m.w(0xC362) != 0:
         si = 0x82C
-    if f and si:
-        raise ia.NonModelise("refus du pilote automatique (0x21b81)")
+    if f and si:                         # (message de refus en bas de l'ecran de droite)
+        import cockpit
+        cockpit.F_21b81(m, si, m.ds, m.b(0x2E19) & 0xFF, 3)
     return 0 if si else 1
 
 
@@ -946,7 +947,8 @@ def F_245c7(m):
 
 
 def F_3ea73(m, v):
-    """Vue v du cockpit (au debut de l'etape : v = 0, vue avant) : ecran efface (2E16), image du
+    """Vue v du cockpit (au debut de l'etape : v = 0, vue avant ; 4 : plein ecran, pilote
+    automatique) : ecran efface (2E16), image du
     cockpit (bloc 0 du fichier [9D64] = classe + 0x11, ou image gardee en 9D66), couleurs,
     voyants, ecrans de gauche et de droite redessines, radar ; geometrie de la vue (0x87c1), son
     tampon (alloue : 0x5386)."""
@@ -968,6 +970,21 @@ def F_3ea73(m, v):
     P.tm_remplir(m, 0xA83C, octet(m, 0x2E16))
     m.sb(0x3BEE, v)
     m.sb(0x9D64, m.b(0xBFF4) + 0x11)
+    if v == 4:                               # plein ecran (320 x 128 en y = 24) : cadre (2E06)
+        if m.w(0x2E06) == 1:
+            if m.l(0x9D76) != 0:
+                P.tm_image(m, ECRAN, 0, 0, m.l(0x9D76), 0)
+            else:
+                p = m.frontiere(0x72DB, 8, 6, 0)
+                P.tm_image(m, ECRAN, 0, 0, p, 0)
+                m.frontiere(0x10612, p)
+        frontieres.F_87c1(m, 4)
+        m.sw(0xC2, 1)
+        for k, val in enumerate((0, 0, m.w(0x3BE0) - 1, m.w(0x3BE2) - 1)):
+            m.sw(0xA816 + 2 * k, val)
+        F_5386(m)
+        m.d[0x9EA2:0x9EB2] = sauve
+        return
     if v != 0:
         raise ia.NonModelise("vue %d du cockpit (0x3ea73)" % v)
     if m.l(0x9D66) != 0:

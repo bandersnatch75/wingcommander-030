@@ -534,3 +534,24 @@ dans `CLAUDE.md` (Decisions d'architecture).
   0 ecart sur 1 500 pas dans le champ, entree dans la zone, tirs (`-k`) ; `aff68.py c 1000` (NAV=50) :
   326 tours, 0 ecart, du decollage a la destruction du joueur (AE = 4). Mines (`0x48f3e`) et `660E`
   (`0x49033`, NONMOD 144) : pas rencontres, a confirmer.
+
+## 2026-10-27 : pilote automatique (touche A) et ordre de depart 8
+
+- **Fait** : le pilote automatique (`0x210be`, `tools-py/wc/ia.py` ; 68030 `src/autopilote.i`,
+  avec AFFICHAGE : VOL.PRG, aff68) : refus et son message, suiveurs, cinematique de 120 pas en vue 12
+  (vue 4 plein ecran, cadre "WING / COMMANDER"), saut, arrivee ; ordre de depart 8 (vaisseaux
+  scriptes, `0x3e769`) et 7, 10 (`0x31763`). Detail : `docs/analyse.md`, "Pilote automatique".
+- **Falcon** : la cinematique tourne a l'interieur d'un tour de boucle, comme l'original ; apres
+  chaque image, `crochet_image` (VOL.PRG : `image_cine`, voljeu.s) convertit et montre l'ecran et
+  attend son tick (un pas tous les deux ticks de 50 Hz), puis la boucle repart de maintenant ;
+  pendant la cinematique toutes les images sont dessinees (`aff_sauter` / `sauter` a 0, modele et
+  68030). Vue plein ecran : tampon de la vue de 128 lignes (`vue_idx`, table FF00), recopie par
+  `tm_copie` (TM [7A5A], pilotes.i / pilotes.py). Carte 68000 : tables 3BEF / 3BFF (geometrie des vues
+  4 et 5), `2E06`, `9D76`, table des lignes de la vue sur 128 mots.
+- **Verifie** : contre l'original, 0 ecart (`verif_ia.py -a 20`, voir analyse) ; `AUTO=30 aff68.py c
+  300` : 300 tours, 0 ecart, et les 120 images de la cinematique identiques au modele (aff68 compare
+  maintenant l'ecran a chaque image d'une cinematique ; `CINE=dossier` : une sur dix en PNG). Hatari :
+  `VOLAU.PRG` (touche A au tour 30). Correction en route : ordre 0, etape 11, cible perdue sans
+  nouvelle cible : le 68030 engageait la manoeuvre 10 au lieu de finir la manoeuvre (0x45821).
+- **Suite** : les cinematiques en `[AC]` = 2 (`0x3cb5a`, `0x3d7fc`, `0x3de42`) et leurs vaisseaux
+  scriptes (`0x3e81e`).

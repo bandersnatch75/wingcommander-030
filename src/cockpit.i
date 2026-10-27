@@ -181,9 +181,9 @@ aff_remplir_vue:
 aff_53bb:
 	move.b	$3BEE(a5),d0
 	cmp.b	#4,d0
-	beq.s	.nm
+	beq.s	.v4
 	cmp.b	#5,d0
-	beq.s	.nm
+	beq.s	.v5
 	move.w	#C_VUE,p_desc
 	move.w	#C_ECRAN,p_desc2
 	clr.w	p_dclip
@@ -192,7 +192,15 @@ aff_53bb:
 	tst.w	$be(a5)
 	bne.s	.nm2
 	rts
-.nm:	NONMOD	70
+.v4:	move.w	#$18,C_ECRAN+6(a5)	; plein ecran : vue recopiee (TM [7A5A]), en y = 24 pour la 4
+.v5:	move.w	#C_VUE,p_desc
+	move.w	#C_ECRAN,p_desc2
+	clr.w	p_dclip
+	bsr	tm_copie
+	clr.w	C_ECRAN+6(a5)
+	tst.w	$be(a5)
+	bne.s	.nm2
+	rts
 .nm2:	NONMOD	71
 
 ; 0x6cd6 : bande du haut de la vue remplie du fond (TM 17), sous les textes du TrainSim.

@@ -391,6 +391,12 @@ def F_2a1bd(m, v, obj):
     m.sw(0xC42A, ia.maxi(m.o(ia.RAYON, obj), 10) if obj != -1 else 10)
     if 0 <= v <= 3:
         m.affichage(0x3EA73, v)
+    elif v == 12:                        # (pilote automatique) vue plein ecran, camera devant le
+        m.affichage(0x3EA73, 4)          #  joueur (500 a droite, 2000 devant), immobile, sur lui
+        ia.F_27bc4(m, 0, 0x3D)
+        m.svec(ia.POS + 12 * 0x3D, ia.F_26cfa(m, 0, 0x1F4, 0, 0x7D0))
+        m.svec(ia.VIT + 12 * 0x3D, [0, 0, 0])
+        ia._orienter(m, 0x3D, m.vec(ia.POS))          # (0x26c90)
     else:
         raise ia.NonModelise("vue %d (0x2a1bd)" % v)
     if m.w(0x3BCE) == 1:

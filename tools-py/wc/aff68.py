@@ -37,8 +37,8 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i"]
-SYMS = ["aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i"]
+SYMS = ["aff_cine", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0x500000)
@@ -52,6 +52,8 @@ ENTREE = """
 ; d0 = operation : 0 init (init_affichage, init_ecran), 1 etape du TrainSim, 2 tour de boucle,
 ; 3 mission de la campagne (monde.CAMPAGNE), 4 replique d1 du briefing de la mission preparee (0 : ecran
 ; efface d'abord), 5 un pas du briefing (brief_pas -> d0)
+aff_cine:				; (image d'une cinematique : CINE=dossier)
+	rts
 aff_entree:
 	move.l	sp,nm_sp
 	move.l	#.r,nm_retour
@@ -59,6 +61,7 @@ aff_entree:
 	move.l	#.son,crochet_son
 	move.l	#aff_crochet,crochet_affichage
 	move.l	#aff_crochet_r,crochet_rapide
+	move.l	#aff_cine,crochet_image
 	move.l	#.ent,crochet_entree
 	tst.w	d0
 	bne.s	.e
@@ -266,6 +269,26 @@ class Aff68:
             dg = {n: a for a, n in symboles()}["dsp_geom"]
             mu.mem_write(dg, b"\x01")
         self.pas = 0
+        # images d'une cinematique (pilote automatique) : ecran du 68030 compare a celui du modele
+        # (images_modele, rempli par Monde.image) ; CINE=dossier : une image sur dix en PNG
+        cine = __import__("os").environ.get("CINE")
+        self.images_modele, self.cine_ecarts = [], []
+        from unicorn import UC_HOOK_CODE
+        self.cine_n = n = [0]
+
+        def image(mu_, adr, taille, _):
+            e = self.lire(ECRAN, 64000)
+            if n[0] < len(self.images_modele):
+                d = sum(1 for a, b in zip(e, self.images_modele[n[0]]) if a != b)
+                if d:
+                    self.cine_ecarts.append((n[0], d))
+            n[0] += 1
+            if cine and n[0] % 10 == 1:
+                from PIL import Image
+                im = Image.frombytes("P", (320, 200), e)
+                im.putpalette(bytes(min(255, v * 4 + v // 16) for v in self.lire(self.adr["aff_dac"], 768)))
+                im.save(Path(cine) / f"cine_{n[0]:03d}.png")
+        mu.hook_add(UC_HOOK_CODE, image, None, self.adr["aff_cine"], self.adr["aff_cine"])
         garde = __import__("os").environ.get("GARDE")       # GARDE=debut-fin (DGROUP) : ecritures
         if garde:
             lo, hi = (int(x, 16) for x in garde.split("-"))
@@ -383,6 +406,14 @@ def main():
     if __import__("os").environ.get("CAS_NAV"):
         return cas_nav(m, u, int(__import__("os").environ["CAS_NAV"]), graine)
     script = test_ia68.script_entrees(random.Random(graine), tours)
+    if __import__("os").environ.get("AUTO"):     # AUTO=n : touche A (pilote automatique) au tour n
+        n = int(__import__("os").environ["AUTO"])
+        for t, code in ((n, 0x1E), (n + 1, 0x9E)):
+            if t < tours:
+                clavier, peek, etats, evs = script[t]
+                evs = [e for e in evs if e[0] != 3]
+                evs.insert(0, (3, code, 0, evs[-1][3], evs[-1][4], 0, 160, 80))
+                script[t] = (clavier, peek, etats, evs)
     saut = int(__import__("os").environ.get("SAUT", "1"))   # SAUT=n : une image sur n tours
     env = __import__("os").environ
     nav, radio = int(env.get("NAV", "0")), int(env.get("RADIO", "0"))
@@ -407,13 +438,22 @@ def main():
                 u.mu.mem_write(DGROUP + 0xD236 + k, bytes([msg]))
         m.sauter = t % saut != saut - 1
         u.mu.mem_write(u.adr["aff_sauter"], bytes([1 if m.sauter else 0]))
+        u.images_modele.clear()
+        u.cine_n[0] = 0
+        m.image = lambda: u.images_modele.append(bytes(m.ram[0xA0000:0xA0000 + 64000]))
         m.tour(script[t])
         try:
             r = ia.tour_de_boucle(m)
         except ia.NonModelise as e:
             print(f"tour {t} : modele : {e}")
             return 0
+        u.cine_ecarts.clear()
         nm = u.appel("tour", test_ia68.coder_script([script[t]]))
+        if u.images_modele:
+            print(f"  (tour {t} : cinematique, {len(u.images_modele)} images,"
+                  f" {len(u.cine_ecarts)} differentes)" + (f" : {u.cine_ecarts[:4]}" if u.cine_ecarts else ""))
+            if u.cine_ecarts:
+                return 1
         if nm or not comparer(m, u, f"tour {t}"):
             print(f"tour {t} : branche non modelisee {nm}") if nm else None
             return 1

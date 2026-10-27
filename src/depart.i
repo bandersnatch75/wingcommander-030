@@ -605,7 +605,7 @@ aff_3ea73:
 	add.b	#$11,d0
 	move.b	d0,$9D64(a5)
 	tst.w	d4
-	bne	.nm2
+	bne	.v4
 	move.w	#C_ECRAN,p_desc
 	move.l	$9D66(a5),d0
 	bne.s	.c
@@ -628,7 +628,7 @@ aff_3ea73:
 	bsr	ecrans_24a1f
 	bsr	radar_23013
 	tst.l	$A88C(a5)
-	bne.s	.nm3
+	bne	.nm3
 	moveq	#0,d0
 	bsr	F_87c1
 	move.w	#1,$C2(a5)
@@ -646,6 +646,36 @@ aff_3ea73:
 .r:	move.l	(a0)+,(a1)+
 	dbra	d0,.r
 .f:	SORTIE
+.v4:	cmp.w	#4,d4			; plein ecran (320 x 128 en y = 24 ; pilote automatique) : cadre
+	bne	.nm2			;  (COCKPIT.VGA bloc 6, si 2E06 = 1)
+	cmp.w	#1,$2E06(a5)
+	bne.s	.v4g
+	move.w	#C_ECRAN,p_desc
+	move.l	$9D76(a5),d0
+	bne.s	.v4c
+	poignee	#8,#6,d0
+.v4c:	move.l	d0,p_img
+	moveq	#0,d0
+	moveq	#0,d1
+	moveq	#0,d2
+	bsr	image_en
+.v4g:	moveq	#4,d0
+	bsr	F_87c1
+	move.w	#1,$C2(a5)
+	clr.l	$A816(a5)
+	move.w	$3BE0(a5),d0
+	subq.w	#1,d0
+	move.w	d0,$A81A(a5)
+	move.w	$3BE2(a5),d0
+	subq.w	#1,d0
+	move.w	d0,$A81C(a5)
+	bsr	vue_5386
+	lea	ea_sauve,a0
+	lea	C_ECRAN(a5),a1
+	moveq	#4-1,d0
+.r4:	move.l	(a0)+,(a1)+
+	dbra	d0,.r4
+	bra	.f
 .nm2:	NONMOD	105			; (autre vue du cockpit)
 .nm3:	NONMOD	106			; (0x243eb)
 

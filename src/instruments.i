@@ -15,7 +15,7 @@ I_PY		equ	$8CDE
 I_SOUS		equ	$8D78
 TAS_PROCHE	equ	$E464		; allocations dans le DGROUP (comme monde.py)
 TAS_LOIN	equ	$8000		; segments des tampons lointains
-TABLE_VUE	equ	$FF00		; table des lignes de la vue (DGROUP, hors du tas proche ; 105 lignes)
+TABLE_VUE	equ	$FF00		; table des lignes de la vue (DGROUP, hors du tas proche ; 128 lignes au plus)
 TABLE_VGA	equ	$830C		; table des lignes de l'ecran (DGROUP)
 
 	section	text
@@ -638,9 +638,14 @@ voyants_21d42:
 	SORTIE
 
 ; 0x21c4e (0) -> d0 = 1 si le pilote automatique est permis (voyant AUTO) : pas pres du point de
-; navigation (8 000), pas d'ennemi (equipe 1) a moins de 16 000 (0x21bfa, 0x2840a), pas de C362
+; navigation (8 000), pas d'ennemi (equipe 1) a moins de 16 000 (0x21bfa, 0x2840a), pas de C362 ;
+; auto_21c4e_msg (0x21c4e (1), touche A) : refus annonce en bas de l'ecran de droite (0x21b81 :
+; textes 0x814, 0x821, 0x82C).
 auto_21c4e:
-	movem.l	d4/a2,-(sp)
+	moveq	#0,d0
+auto_21c4e_msg:
+	movem.l	d4-d5/a2,-(sp)
+	move.w	d0,d5			; (message)
 	lea	-12(sp),sp
 	moveq	#0,d0
 	tst.b	NAV_N(a5)
@@ -651,6 +656,7 @@ auto_21c4e:
 	lea	$D263(a5,d1.l),a0
 	moveq	#0,d0
 	bsr	F_27de1
+	move.w	#$814,d4
 	cmp.w	#$1F40,d0
 	blt.s	.non
 	moveq	#0,d4
@@ -674,17 +680,28 @@ auto_21c4e:
 	move.w	#$3E80,d0
 	bsr	F_8ee0
 	tst.w	d0
-	bne.s	.non
+	beq.s	.sn
+	move.w	#$821,d4
+	bra.s	.non
 .sn:	addq.w	#1,d4
 	cmp.w	#10,d4
 	blt.s	.s
+	move.w	#$82C,d4
 	tst.w	$C362(a5)
 	bne.s	.non
 	moveq	#1,d0
 	bra.s	.f
-.non:	moveq	#0,d0
+.non:	tst.w	d5
+	beq.s	.n0
+	move.w	d4,d0
+	move.w	#SEG_DS,d1
+	moveq	#0,d2
+	move.b	$2E19(a5),d2
+	moveq	#3,d3
+	bsr	msg_21b81
+.n0:	moveq	#0,d0
 .f:	lea	12(sp),sp
-	movem.l	(sp)+,d4/a2
+	movem.l	(sp)+,d4-d5/a2
 	rts
 
 ; 0x24217 : voyant 2 (missile ennemi verrouille sur le joueur)

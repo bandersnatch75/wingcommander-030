@@ -696,8 +696,26 @@ F_6347:
 	beq	.b6
 	NONMOD	106
 .k9:	cmp.w	#$39,d5			; Espace : tir
-	bne	.b6
+	bne	.k10
 	bsr	F_59ea
+	bra	.b6
+.k10:
+	ifd	AFFICHAGE
+	cmp.w	#$1e,d5			; A : pilote automatique (ecran de droite : navigation)
+	bne	.b6
+	tst.w	G_TRAINSIM(a5)
+	bne	.b6
+	tst.w	d4
+	beq	.b6
+	clr.w	$c6(a5)
+	moveq	#1,d0
+	bsr	F_22029
+	cmp.w	#5,d0
+	beq.s	.k10b
+	move.l	#$24c6d,d0
+	bsr	appel_affichage
+.k10b:	bsr	F_210be
+	endc
 .b6:	tst.w	$b6(a5)			; touches de mise au point
 	beq	.z
 	cmp.w	#$32,d5
@@ -714,8 +732,13 @@ F_6347:
 	SORTIE
 .cockpit:
 	dc.b	$11,$14,$20,$22,0
+	ifd	AFFICHAGE
+AP_TOUCHE	equ	$7f		; (A : pilote automatique, autopilote.i ; code jamais lu)
+	else
+AP_TOUCHE	equ	$1e
+	endc
 .campagne:				; (1-9, E, A, S, H, C, V, B, N, M, F1-F9, F12)
-	dc.b	2,3,4,5,6,7,8,9,10,$12,$1e,$1f,$23,$2e,$2f,$30,$31,$32
+	dc.b	2,3,4,5,6,7,8,9,10,$12,AP_TOUCHE,$1f,$23,$2e,$2f,$30,$31,$32
 	dc.b	$3b,$3c,$3d,$3e,$3f,$40,$41,$42,$43,$58,0
 .cons:	dc.b	$c,-1,$4a,-1,$d,1,$4e,1,0
 	even

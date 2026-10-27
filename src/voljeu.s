@@ -112,6 +112,7 @@ main:
 	ifd	AFFICHAGE
 	move.l	#aff_crochet,crochet_affichage
 	move.l	#aff_crochet_r,crochet_rapide
+	move.l	#image_cine,crochet_image	; (pilote automatique : autopilote.i)
 	move.l	#images_bin,aff_images
 	move.l	#ecran_idx,aff_ecran
 	move.l	#vue_idx,aff_vue
@@ -439,6 +440,32 @@ briefing_jouer:
 	bne.s	.f
 	rts
 
+; Image d'une cinematique (crochet_image : pilote automatique, 120 pas montres pendant un tour de
+; boucle) : ecran converti et montre, puis attente de son tick (un pas tous les deux ticks de 50 Hz,
+; comme les tours) ; la boucle repart ensuite de maintenant (derniere).
+image_cine:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	ecran_avant,a0
+	bsr	aff_convertir
+	move.l	ecran_avant,a0
+	bsr	show_screen
+	ifd	ECRAN16
+	bsr	bord_noir
+	endc
+	ifd	ECRAN8
+	bsr	aff_palette_ecrire
+	endc
+.w:	bsr	horloge50
+	move.l	d0,d1
+	sub.l	derniere,d1
+	cmp.l	#2,d1
+	bge.s	.ok
+	bsr	vsync
+	bra.s	.w
+.ok:	move.l	d0,derniere
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
 ; (logique) replique brief_k prete (brief_jouer) ; avant la premiere : mission, points de navigation,
 ; ecran efface -> d0 = 1, 0 a la fin
 brief_un:
@@ -540,7 +567,14 @@ autotest:
 	cmp.l	#100,d0
 	bne.s	.r
 	clr.b	$D236+1(a1)
-.r:	cmp.l	#300,d0
+.r:
+	ifd	AUTOPILOTE		; (VOLAU : touche A au tour 30, pilote automatique ; pas d'arrivee
+	lea	touches,a0		;  forcee)
+	cmp.l	#30,d0
+	seq	$1e(a0)
+	bra.s	.n
+	endc
+	cmp.l	#300,d0
 	ifd	CHAMP			; (VOLAS : au tour 350, joueur place au point suivant : la vague de
 	beq.s	.p			;  Nav 2 et son champ d'asteroides)
 	cmp.l	#350,d0
@@ -1078,6 +1112,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"instruments.i"
 	include	"carte.i"
 	include	"briefing.i"
+	include	"autopilote.i"
 	include	"depart.i"
 	include	"afficher.i"
 	endc
@@ -1175,7 +1210,8 @@ bord_st:	ds.w	1		; registre 0 de la palette du ST ($ff8240) du bureau
 travail:	ds.b	$10000		; segment des donnees de l'original (ordre 68000), a5
 	ifd	AFFICHAGE
 ecran_idx:	ds.b	64000		; ecran du jeu en index (VGA du PC)
-vue_idx:	ds.b	320*105		; tampon de la vue (lignes de 320 octets ; Hornet : 105 lignes, table FF00)
+vue_idx:	ds.b	320*128		; tampon de la vue (lignes de 320 octets ; Hornet : 105 lignes ; plein
+					;  ecran du pilote automatique : 128 ; table FF00)
 tas_loin:	ds.b	$10000		; tas lointain (segments $8000-$8FFF)
 carte_pc:	ds.w	$10000		; place de chaque octet du PC dans a5 (pc_mot)
 	endc

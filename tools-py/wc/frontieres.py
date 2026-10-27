@@ -256,7 +256,7 @@ def f_3ea73(m, v):
         c = m.b(0xBFF4)
         m.sw(0x8DE6, m.w(0x9F3A) + m.w(0x64CE + 4 * c))
         m.sw(0x8DE8, m.w(0x9F3C) + m.w(0x64D0 + 4 * c))
-    if v not in (0, 1, 2, 3):
+    if v not in (0, 1, 2, 3, 4):         # (4 : plein ecran ; cadre 2E06 : affichage seul)
         raise ia.NonModelise("vue %d (0x3ea73)" % v)
     F_87c1(m, v)
     m.sw(0xC2, 1)

@@ -1144,6 +1144,30 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   `0x425f3`, `0x45821`, `0x424f2`) ; `0x4567e` et `0x421cd` pas atteints dans l'original (le
   joueur repart, ou la vague attaque d'emblee en mode 6) : verifies seulement 68030 contre modele
   (aff68, joueur immobile au point), **a confirmer**.
+- **Pilote automatique** (2026-10-27 ; touche A, `0x6347` : ecran de droite en navigation
+  `0x24c6d(1, 5)`, puis `0x210be`, overlay 10C4) : refus annonce en bas de l'ecran de droite
+  (`0x21c4e(1)` -> `0x21b81` : textes 0x814 point trop pres, 0x821 ennemi a moins de 16 000, 0x82C
+  champ d'asteroides). Cible : point `D263 + 0x19 C462[C684]`. Ailier (`0x304a9`, mode 8) ; vaisseaux
+  de l'equipe 0 : consigne et vitesse a 0 ; ceux de la liste de la mission (`0x315db`) sans ennemi a
+  moins de 10 000 suivent (angles vises et vitesses de rotation a 0, etat -1, compte `704` hors
+  ailier) ; les autres sont rendus (`0x286e6`) sauf si le point choisi est a l'arrivee de la vague
+  (`68A7 + 0x4D C178` + 25). Joueur : cap sur la cible, consigne 60 (`0x20fb7` : vitesse = avant x
+  consigne, `0x2d20f`). Suiveurs (> 20 000 : ailier du joueur 1, meme point que la cible 2, sinon 3 ;
+  plus pres : ailier ou meme point 1, sinon 3) ; 1 : place pendant le saut (`0x20fe0` : formation
+  `C1FA + 6 s` pour un ailier du joueur, sinon en file derriere, alternes a +-650 tous les 1 800,
+  decales de 500 vers le haut s'ils genent l'ailier `662C`), axes, consigne et vitesse du joueur. AC
+  = 4, **cinematique** (`0x20f70`) : vue 12 (`0x2a1bd` : vue 4 plein ecran 320 x 128 en y = 24 avec le
+  cadre "WING / COMMANDER" COCKPIT.VGA bloc 6 si `2E06` = 1, camera a 500 a droite et 2 000 devant le
+  joueur, immobile, nez sur lui ; chaque pas `0x2988d` vue 12 : elle glisse de 10 vers sa gauche et
+  le suit), 120 pas (`0x5515`) affiches (`0x6ca0`, vue recopiee a l'ecran par TM [7A5A], `0x53bb`).
+  Puis le **saut** : bonds de 400 vers la cible (`0x6e09`, `0x49196` : arrivee aux points, zones)
+  jusqu'a moins de 1 000 de la cible, une zone, un vaisseau qui ne suit pas a moins de 4 000 ou
+  `0x45299(1)` ; dernier bond annule ; vitesse commune = la croisiere la plus lente (+0x16 de la
+  classe) ; suiveurs replaces (1, 2), ou a leur point s'ils en sont plus pres qu'au depart (3) ; un
+  pas, vue du cockpit. **Verifie** contre l'original (`verif_ia.py -a 20 -s`, A au pas 20 apres le
+  decollage) : 179 appels de `0x6347` dont celui du pilote automatique (DGROUP entier compare apres
+  les 120 pas et le saut), 0 ecart. En route : `0x286e6` rend les images de tout objet de type 13
+  (`0x70c4`, meme pointeur nul).
 - **Champs d'asteroides et de mines** (2026-10-27 ; overlay `0x48610`, talon `0x121b`, 23 fonctions ;
   `asteroides.py`, `src/asteroides.i`) : une fiche de vague de type 0x16 (asteroides) ou 0x17 (mines)
   ne cree pas de vaisseau mais une **zone** (`0x3166d` -> `0x49150` : table `CDF6`, 7 de 0x14 octets :
