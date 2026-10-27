@@ -1536,6 +1536,265 @@ F_43e60:
 	bsr	F_45a56
 	move.b	d0,O_CIBLE(a5,d4.w)
 .f:	SORTIE
+; d0.w = i : ordre 0 (attaque, 0x427bb), selon le mode tactique : -1 -> mode 5, C364 = 0xB ; 6 ->
+; cible (0x42069) puis 0x421ac ; 5, 8, 9 et les autres : non modelises.
+F_427bb:
+	ENTREE
+	move.w	d0,d4
+	OW	O_MODE,d4,d0
+	cmp.w	#-1,d0
+	bne.s	.b
+	OWS	O_MODE,d4,#5,d0
+	OWS	O_C364,d4,#$B,d0
+	bra.s	.f
+.b:	cmp.w	#5,d0
+	beq.s	.p
+	cmp.w	#8,d0
+	bne.s	.b6
+.p:	move.w	d4,d0
+	bsr	F_4264a
+	bra.s	.f
+.b6:	cmp.w	#6,d0
+	bne.s	.b9
+	move.w	d4,d0
+	bsr	F_42069
+	move.w	d0,d1
+	move.w	d4,d0
+	bsr	F_421ac
+	bra.s	.f
+.b9:	cmp.w	#9,d0
+	bne.s	.ba
+	move.w	d4,d0
+	bsr	F_421cd
+	bra.s	.f
+.ba:	move.w	d4,d0			; (0x41e94)
+	moveq	#-1,d1
+	bsr	F_457a6
+.f:	SORTIE
+
+; d0.w = i : mode 9, le groupe s'egaille (0x421cd) : vitesse maximale, cap sur le point de fuite
+; (CA6A + 0xC i) quand les angles vises sont atteints ; apres 10 pas (C34E), retour au combat (mode 4
+; si ordre 2, sinon 6 : 0x46337).
+F_421cd:
+	ENTREE
+	move.w	d0,d4
+	bsr	F_4596c
+	move.w	d4,d0
+	bsr	F_45440
+	tst.b	d0
+	beq.s	.c
+	OV	$CA6A,d4,a0,d0
+	move.w	d4,d0
+	moveq	#0,d1
+	bsr	p_viser_vec
+.c:	move.w	d4,d0
+	add.w	d0,d0
+	addq.w	#1,O_C34E(a5,d0.w)
+	cmp.w	#9,O_C34E(a5,d0.w)
+	ble.s	.f
+	moveq	#6,d2
+	cmp.w	#2,O_ORDRE(a5,d0.w)
+	bne.s	.m
+	moveq	#4,d2
+.m:	OB	O_CIBLE,d4,d1
+	move.w	d4,d0
+	bsr	F_46337
+.f:	SORTIE
+
+; d0.w = i, d1.w = dmax, d2.w = e : ennemi le plus proche a moins de dmax -> cible ; s'il y en a un :
+; etape e (C364) -> d0 = 1, sinon 0 (0x4260f).
+F_4260f:
+	movem.l	d4-d5,-(sp)
+	move.w	d0,d4
+	move.w	d2,d5
+	bsr	F_45a56
+	move.b	d0,O_CIBLE(a5,d4.w)
+	cmp.b	#-1,d0
+	beq.s	.n
+	OWS	O_C364,d4,d5,d0
+	moveq	#1,d0
+	bra.s	.f
+.n:	moveq	#0,d0
+.f:	movem.l	(sp)+,d4-d5
+	rts
+
+G_GROUPE	equ	$AE3C		; groupe : chef et ses ailiers (octets, fin -1)
+
+; d0.w = i : groupe de i dans G_GROUPE : i, puis les vaisseaux dont il est le chef (0x455ef).
+F_455ef:
+	lea	G_GROUPE(a5),a0
+	move.b	d0,(a0)+
+	st	(a0)
+	moveq	#0,d1
+.s:	move.w	d1,d2
+	add.w	d2,d2
+	cmp.w	O_CHEF(a5,d2.w),d0
+	bne.s	.n
+	move.b	d1,(a0)+
+	st	(a0)
+.n:	addq.w	#1,d1
+	cmp.w	#10,d1
+	blt.s	.s
+	rts
+
+; d0.w = i : le groupe de i s'egaille (0x4567e) : pour chacun, point de fuite CA6A + 0xC s =
+; position + 10 x (position - centre du groupe) (0x45629 : centre, dans la pile), mode tactique 9.
+F_4567e:
+	ENTREE
+	bsr	F_455ef
+	lea	-12(sp),sp		; centre
+	move.l	sp,a3
+	clr.l	(a3)
+	clr.l	4(a3)
+	clr.l	8(a3)
+	moveq	#0,d6			; n
+.c:	move.b	G_GROUPE(a5,d6.w),d0
+	ext.w	d0
+	cmp.w	#-1,d0
+	beq.s	.c2
+	OV	O_POS,d0,a0,d0
+	move.l	a3,a1
+	bsr	v_plus
+	addq.w	#1,d6
+	bra.s	.c
+.c2:	tst.w	d6
+	beq.s	.g
+	moveq	#3-1,d5
+	move.l	a3,a2
+.d:	move.l	(a2),d0
+	move.l	d6,d1
+	and.l	#$ffff,d1
+	lsl.l	#8,d1
+	bsr	m_fdiv
+	move.l	d0,(a2)+
+	dbra	d5,.d
+.g:	moveq	#0,d7			; k
+.l:	move.b	G_GROUPE(a5,d7.w),d4
+	ext.w	d4			; s
+	cmp.w	#-1,d4
+	beq.s	.f
+	OV	O_POS,d4,a2,d0
+	OV	$CA6A,d4,a4,d0
+	move.l	(a2),(a4)		; point = position - centre
+	move.l	4(a2),4(a4)
+	move.l	8(a2),8(a4)
+	move.l	a3,a0
+	move.l	a4,a1
+	bsr	v_moins
+	move.l	a4,a0
+	move.l	#$a00,d0
+	bsr	v_fois
+	move.l	a2,a0
+	move.l	a4,a1
+	bsr	v_plus
+	move.w	d4,d0
+	bsr	F_2d1c9
+	move.w	d4,d0
+	moveq	#9,d1
+	bsr	F_457a6
+	addq.w	#1,d7
+	bra.s	.l
+.f:	lea	12(sp),sp
+	SORTIE
+
+; d0.w = i : ordre 0, modes 5 et 8 (0x4264a), selon l'etape (C364) : 10 croisiere vers le point de
+; l'ordre (ADC4 + 0xC i), ennemi a moins de 14 000 -> 11, a plus de 8 000 du point -> 8 ; 8 retour au
+; point (a moins de 3 000 -> 10) ; 11 attaque de la cible (perdue : nouvelle, sinon 10 ; a moins de
+; 10 000 : 0x4567e, non modelise) ; -1 -> 11 ; autres : mode -1 (0x41e94).
+F_4264a:
+	ENTREE
+	move.w	d0,d4
+	OB	O_CIBLE,d4,d5		; di
+	move.w	d4,d0
+	mulu.w	#$c,d0
+	add.w	#$adc4,d0
+	lea	(a5,d0.l),a2		; point de l'ordre
+	OW	O_C364,d4,d0
+	cmp.w	#10,d0
+	bne	.e8
+	move.w	d4,d0
+	bsr	F_4593e
+	bsr	.cherche
+	bne	.f
+	move.w	d4,d0
+	move.l	a2,a0
+	bsr	F_27de1
+	cmp.w	#$1f40,d0
+	ble	.f
+	move.w	d4,d0
+	moveq	#8,d1
+	bsr	F_457fa
+	bra	.f
+.e8:	cmp.w	#8,d0
+	bne.s	.e11
+	move.w	d4,d0
+	bsr	F_4593e
+	bsr	.cherche
+	bne	.f
+	move.w	d4,d0
+	move.l	a2,a0
+	bsr	F_27e41
+	cmp.w	#$bb8,G_DIST(a5)
+	bge.s	.e8b
+	move.w	d4,d0
+	moveq	#$a,d1
+	bsr	F_457fa
+	bra	.f
+.e8b:	move.w	d4,d0
+	move.l	a2,a0
+	bsr	p_viser_point
+	move.w	d4,d0
+	moveq	#7,d1
+	bsr	F_4522e
+	bra	.f
+.e11:	cmp.w	#11,d0
+	bne.s	.em
+	move.w	d4,d0
+	bsr	F_4596c
+	move.w	d5,d0
+	bsr	F_451dd
+	tst.w	d0
+	beq.s	.e11b
+	bsr	.cherche
+	bne.s	.f
+	move.w	d4,d0
+	moveq	#$a,d1
+	bsr	F_45841
+	OWS	O_C364,d4,#$a,d0
+	bra.s	.f
+.e11b:	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_27ead
+	cmp.w	#$2710,G_DIST(a5)
+	bge.s	.e11c
+	move.w	d4,d0			; (cible a moins de 10 000 : le groupe s'egaille)
+	bsr	F_4567e
+	bra.s	.f
+.e11c:	move.w	d4,d0
+	bsr	F_45440
+	tst.b	d0
+	beq.s	.f
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_281ac
+	bra.s	.f
+.em:	cmp.w	#-1,d0
+	bne.s	.ea
+	move.w	d4,d0
+	moveq	#$b,d1
+	bsr	F_457fa
+	bra.s	.f
+.ea:	move.w	d4,d0			; (0x41e94)
+	moveq	#-1,d1
+	bsr	F_457a6
+.f:	SORTIE
+.cherche:				; ennemi a moins de 14 000 -> etape 11 (Z = 0 si trouve)
+	move.w	d4,d0
+	move.w	#$36b0,d1
+	moveq	#$b,d2
+	bsr	F_4260f
+	tst.w	d0
+	rts
 ; d0.w = i -> d0 = cible (prise en chasse, sinon cible valable, sinon nouvelle).
 F_42069:
 	ENTREE
@@ -3885,7 +4144,12 @@ F_4310f:
 	tst.w	d0
 	bne	.f
 	OW	O_ORDRE,d4,d0
-	cmp.w	#2,d0
+	tst.w	d0
+	bne	.o2
+	move.w	d4,d0
+	bsr	F_427bb
+	bra	.c
+.o2:	cmp.w	#2,d0
 	bne	.o3
 	move.w	d4,d0
 	bsr	F_42df7
@@ -4286,11 +4550,19 @@ F_424f2:
 	bsr	F_421ac
 	bra	.f
 .g:	cmp.w	#8,d0
-	bne	.nm
+	bne	.g9
 	move.w	d4,d0
 	bsr	F_44473
+	bra	.f
+.g9:	cmp.w	#9,d0
+	bne	.ga
+	move.w	d4,d0
+	bsr	F_421cd
+	bra	.f
+.ga:	move.w	d4,d0			; (0x41e94)
+	moveq	#-1,d1
+	bsr	F_457a6
 .f:	SORTIE
-.nm:	NONMOD	8
 F_425d0:
 	OW	O_EQUIPE,d0,d1
 	tst.w	d1

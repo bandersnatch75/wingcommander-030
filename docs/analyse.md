@@ -1120,8 +1120,30 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   ses axes + 3 x sa vitesse ; `0x4432e` : rattraper, regler la vitesse `0x44018`, en place
   prendre les axes du chef, virages bornes, roulis aligne). **Modes 1 et 8 de l'ordre 2**
   (`0x42d29`) : rejoindre le chef (`0x42caa`) ; a moins de 5 000 : mode 4 (combat). Non
-  modelises : combat de groupe (`0x4567e`), ordre 4 de l'equipe 0 (`0x42466`), ordres de depart
-  7, 8, 10. Verifie : quatre adversaires (`-c`, `-c -t`), vague complete chaque fois.
+  modelises : ordre 4 de l'equipe 0 (`0x42466`), ordres de depart 7, 8, 10. Verifie : quatre
+  adversaires (`-c`, `-c -t`), vague complete chaque fois.
+- **Ordre 0, attaque** (2026-10-27 ; vagues des points de navigation de la campagne ; aiguillage
+  `0x4310f` : table `cs:0x1473` = `0x431b3`, ordre + 1 ; 0 -> `0x427bb`) : selon le mode tactique
+  (table `0x42817`) : -1 -> mode 5 et etape `C364` = 0xB ; 6 -> `0x42069` puis `0x421ac` ; 9 ->
+  `0x421cd` ; 5 et 8 -> **`0x4264a`**, selon l'etape `C364 + 2 i` (table `0x427a1`) : 10 croisiere
+  (`0x4593e`), ennemi a moins de 14 000 (`0x4260f` : `0x45a56` -> cible `C284`, etape 11), sinon a
+  plus de 8 000 du point de l'ordre (`ADC4 + 0xC i`, `0x425f3`) -> 8 ; 8 : croisiere, ennemi ->
+  11, sinon retour au point (viser, angles bornes a 7), a moins de 3 000 -> 10 ; 11 : vitesse
+  maximale, cible perdue (`0x451dd`) -> nouvelle ou etape 10 (`0x45821`), a moins de 10 000 ->
+  **le groupe s'egaille** (`0x4567e` : groupe `AE3C` = i puis ses ailiers `C960`, `0x455ef` ;
+  centre `0x45629` ; pour chacun point de fuite `CA6A + 0xC s` = position + 10 x (position -
+  centre), angles vises a 0, mode 9), sinon la viser quand les angles sont atteints ; -1 -> 11 ;
+  autres -> mode -1 (`0x41e94`). **Mode 9** (`0x421cd`, ordres 0 et 4) : vitesse maximale, viser
+  le vecteur `CA6A` (la position du point prise comme direction, comme l'original) quand les angles
+  sont atteints ; compteur `C34E` > 9 -> combat (`0x46337` : mode 4 si ordre 2, sinon 6). Ordre 4,
+  autres modes : mode -1. **Escortes rendues** (`0x30afb`, debut de vague `0x30dfc`) : classe de type
+  0xD : images de ses vaisseaux (`0x307ab`) ; si chargees, pointeurs de la place `C13A + 0xD p` et
+  de la fiche de la classe (+0x67, +0x18, +0x6B) remis a 0, vaisseaux de type >= 0xB de la classe ;
+  classe 0x16 (asteroides) : non modelisee. Verifie (`verif_ia.py -s`, campagne puis pilote
+  automatique, touche A : arrivee a Nav 1 et sa vague) : 0 ecart (`0x427bb`, `0x4264a`, `0x4260f`,
+  `0x425f3`, `0x45821`, `0x424f2`) ; `0x4567e` et `0x421cd` pas atteints dans l'original (le
+  joueur repart, ou la vague attaque d'emblee en mode 6) : verifies seulement 68030 contre modele
+  (aff68, joueur immobile au point), **a confirmer**.
 - **Collisions** (modelisees, 0 ecart ; `0x2b89d` selon le type de i) : **leurre** (11,
   `0x2bb31`) : sauf contre son tireur pendant son delai, poussee = vitesse x masse (`0x28802`),
   puis explosion, vitesse nulle. **Missile** (10, `0x2bade`) : test sur l'image (`0x48610`,

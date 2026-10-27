@@ -197,7 +197,12 @@ f_307f9:
 	move.w	d0,d4
 	cmp.w	#-1,d4
 	beq	.f
-	mulu.w	#$d,d1
+	cmp.w	#$39,d4
+	bgt.s	.hors
+	cmp.w	#-1,d4
+	bge.s	.dans
+.hors:	NONMOD	143			; classe hors de la table
+.dans:	mulu.w	#$d,d1
 	lea	$c13a(a5,d1.l),a2
 	tst.l	1(a2)
 	bne	.f
@@ -263,8 +268,64 @@ f_70c4:					; d0.w = adresse : memoire rendue, pointeur nul
 	clr.l	(a5,d0.l)
 	rts
 
+; d0.w = place : images de la classe de la place (C13A + 0xD place) rendues (0x30afb) : classe de
+; type 0xD (0x307ab : images des vaisseaux de la classe ; r + 9) ; puis, si chargees (r + 1), les
+; trois pointeurs, ceux de la fiche de la classe (+0x67, +0x18, +0x6B) et ceux des vaisseaux de type
+; >= 0xB de la classe ; 0x16 : non modelisee, 0x17 : rien de plus.
 f_30afb:
-	NONMOD	124			; images d'une escorte dechargees
+	movem.l	d4-d6/a2-a3,-(sp)
+	mulu.w	#$d,d0
+	lea	$c13a(a5,d0.l),a2
+	move.b	(a2),d4
+	ext.w	d4			; classe
+	cmp.w	#$39,d4
+	bhi	.hors			; (non signe : negatif aussi)
+	move.w	d4,d0
+	bsr	fiche_classe
+	move.l	a0,a3
+	cmp.w	#$d,2(a3)
+	bne.s	.c
+	moveq	#1,d6			; (0x307ab)
+.v:	OW	O_CLASSE,d6,d0
+	cmp.w	d4,d0
+	bne.s	.vn
+	OLS	$c754,d6,#0,d0
+	OWS	$bfe0,d6,#-1,d0
+.vn:	addq.w	#1,d6
+	cmp.w	#10,d6
+	blt.s	.v
+	tst.w	$7680(a5)
+	beq.s	.v2
+	NONMOD	140			; images en memoire paginee
+.v2:	clr.l	9(a2)
+	clr.l	$6b(a3)
+.c:	tst.l	1(a2)
+	beq.s	.f
+	clr.l	1(a2)
+	cmp.w	#$16,d4
+	bne.s	.c2
+	NONMOD	124			; images de la classe 0x16 rendues
+.c2:	cmp.w	#$17,d4
+	beq.s	.f
+	clr.l	$67(a3)
+	clr.l	5(a2)
+	clr.l	$18(a3)
+	clr.l	9(a2)
+	clr.l	$6b(a3)
+	moveq	#0,d6
+.o:	OW	O_TYPE,d6,d0
+	cmp.w	#$b,d0
+	blt.s	.on
+	OW	O_CLASSE,d6,d0
+	cmp.w	d4,d0
+	bne.s	.on
+	OLS	$c754,d6,#0,d0
+.on:	addq.w	#1,d6
+	cmp.w	#10,d6
+	blt.s	.o
+.f:	movem.l	(sp)+,d4-d6/a2-a3
+	rts
+.hors:	NONMOD	143			; classe hors de la table
 
 ; d0.w = ecran, d1.w = mode : mode d'un ecran du cockpit (pile remise a 0) (0x22048).
 f_22048:

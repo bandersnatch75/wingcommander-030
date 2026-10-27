@@ -505,3 +505,20 @@ dans `CLAUDE.md` (Decisions d'architecture).
   ~3 400 VBL (~7 % de plus que les 4 381 pas x 5 / 7 du modele : rattrapage plafonne pendant les
   chargements et les pas couteux) ; une capture prise pendant la conversion de l'ecran montre deux
   images (un seul ecran, comme en vol).
+
+## 2026-10-27 : vagues des points de navigation (escortes, ordre 0)
+
+- **Fait** : escortes rendues au debut d'une vague (`0x30afb`, `f_30afb`), ordre 0 de l'IA (attaque :
+  `0x427bb`, patrouille et attaque `0x4264a`, le groupe s'egaille `0x4567e`, mode 9 `0x421cd`, aussi
+  pour l'ordre 4). Modele `ia.py`, `frontieres.py` ; 68030 `ia.i`, `mission.i`. Contre l'original
+  (`verif_ia.py -s`, parcours de la campagne avec le pilote automatique : `A` apres le decollage) :
+  0 ecart ; `0x4567e` / `0x421cd` jamais atteints par l'original dans ces parcours, a confirmer.
+  `aff68.py c NAV=50` : 0 ecart jusqu'au tour 102 (deux arrivees et leurs vagues, groupe qui
+  s'egaille) ; `VOLAC.PRG` : passe "Objective Reached" jusqu'a la fin prevue (Echap, tour 400).
+- **En route** : `_fiche_vaisseau` (modele) recopiait les armes de la classe par une tranche : au-dela
+  de 0xFFFF la source etait vide et la memoire raccourcie (cas de vague de l'IAT, masques jusqu'ici
+  par le NONMOD de `0x30afb`) : recopie sur 16 bits. Classe hors de la table (>= 0x3A, etat68) dans
+  `0x307f9` / `0x30afb` : non modelisee des deux cotes (NONMOD 143 ; cas forces de l'IAT seulement).
+  IAT : 24 operations, 0 ecart.
+- **Suite** : le champ d'asteroides (classe 0x16, `0x307f9` : images du fichier 3, objets 10 a 60 de
+  type 9), au tour 103 de `aff68.py c` (NAV=50).

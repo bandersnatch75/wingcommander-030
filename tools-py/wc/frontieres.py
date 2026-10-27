@@ -140,6 +140,8 @@ def f_307f9(m, c, place):
     """Images de la classe c dans la place (C13A + 0xD place : classe, 3 pointeurs)."""
     if c == -1:
         return
+    if c >= 0x3A or c < -1:
+        raise ia.NonModelise("classe %d hors de la table (0x307f9)" % c)
     r = 0xC13A + 0xD * place
     if m.l(r + 1):
         return
@@ -251,7 +253,40 @@ def f_3ea73(m, v):
 
 
 def f_30afb(m, place):
-    raise ia.NonModelise("images d'une escorte dechargees (0x30afb)")
+    """Images de la classe de la place (C13A + 0xD place) rendues : classe de type 0xD (0x307ab :
+    images des vaisseaux de la classe, 9 = r + 9) ; puis, si chargees (r + 1), les trois pointeurs
+    et ceux de la fiche de la classe (+0x67, +0x18, +0x6B), et ceux des vaisseaux de type >= 0xB de
+    la classe ; 0x16 : hors modele, 0x17 : rien de plus."""
+    r = 0xC13A + 0xD * place
+    c = m.b(r)
+    c = c - 256 if c > 127 else c
+    if c >= 0x3A or c < 0:
+        raise ia.NonModelise("classe %d hors de la table (0x30afb)" % c)
+    cl = 0x49DC + 0x6F * c
+    if m.w(cl + 2) == 0xD:
+        for s in range(1, 10):           # 0x307ab
+            if m.o(ia.CLASSE, s) == c:
+                m.sl(0xC754 + 4 * s, 0)
+                m.so(0xBFE0, s, -1)
+        if m.w(0x7680):
+            raise ia.NonModelise("images en memoire paginee (0x30afb, [7680])")
+        m.sl(r + 9, 0)
+        m.sl(cl + 0x6B, 0)
+    if m.l(r + 1) == 0:
+        return
+    m.sl(r + 1, 0)
+    if c == 0x16:
+        raise ia.NonModelise("images de la classe 0x16 rendues (0x30afb)")
+    if c == 0x17:
+        return
+    m.sl(cl + 0x67, 0)
+    m.sl(r + 5, 0)
+    m.sl(cl + 0x18, 0)
+    m.sl(r + 9, 0)
+    m.sl(cl + 0x6B, 0)
+    for s in range(10):
+        if m.o(ia.TYPE, s) >= 0xB and m.o(ia.CLASSE, s) == c:
+            m.sl(0xC754 + 4 * s, 0)
 
 
 FRONTIERES = {

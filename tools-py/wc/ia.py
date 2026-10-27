@@ -2296,13 +2296,138 @@ def F_42df7(m, i):
         raise NonModelise("mode tactique %d" % mode)
 
 
+def F_4260f(m, i, dmax, e):
+    """Ennemi le plus proche a moins de dmax (0x45a56) -> cible ; s'il y en a un : etape e (C364)."""
+    m.sb(CIBLE + i, F_45a56(m, i, dmax))
+    if m.b(CIBLE + i) != -1:
+        m.so(0xC364, i, e)
+    return 1 if m.b(CIBLE + i) != -1 else 0
+
+
+def F_425f3(m, i):                       # distance au point de l'ordre (ADC4 + 0xC i)
+    return F_27de1(m, i, 0xADC4 + 0xC * i)
+
+
+def F_45821(m, i, e):                    # manoeuvre finie, etape e
+    F_45841(m, i, -1)
+    m.so(0xC364, i, e)
+
+
+GROUPE = 0xAE3C                          # liste du chef et de ses ailiers (octets, fin -1)
+
+
+def F_455ef(m, i):                       # groupe de i : i, puis les vaisseaux dont il est le chef
+    k = 0
+    m.sb(GROUPE, i)
+    k += 1
+    m.sb(GROUPE + k, -1)
+    for s in range(10):
+        if m.o(0xC960, s) == i:
+            m.sb(GROUPE + k, s)
+            k += 1
+            m.sb(GROUPE + k, -1)
+
+
+def F_4567e(m, i):
+    """Le groupe de i s'egaille (ordre 0, cible a moins de 10 000) : pour chacun, point de fuite
+    CA6A + 0xC s = position + 10 x (position - centre du groupe), mode tactique 9."""
+    F_455ef(m, i)
+    n = 0
+    while m.b(GROUPE + n) != -1:
+        n += 1
+    somme = [0, 0, 0]                    # (0x45629 : centre, dans la pile)
+    for k in range(n):
+        somme = [s32(a + b) for a, b in zip(somme, m.vec(pv(m.b(GROUPE + k))))]
+    c = [fdiv(x, s32(n << 8)) for x in somme] if n else somme
+    for k in range(n):
+        s_ = m.b(GROUPE + k)
+        p = pv(s_)
+        d = [s32(b - a) for a, b in zip(c, m.vec(p))]
+        d = [fmul(x, 0xA00) for x in d]
+        m.svec(0xCA6A + 0xC * s_, [s32(a + b) for a, b in zip(d, m.vec(p))])
+        F_2d1c9(m, s_)
+        F_457a6(m, s_, 9)
+
+
+def F_4264a(m, i):
+    """Ordre 0, modes 5 et 8 (patrouille, puis attaque), selon l'etape (C364 + 2 i) : 10 croisiere
+    vers le point de l'ordre (ADC4 + 0xC i), ennemi a moins de 14 000 -> etape 11, a plus de 8 000 du
+    point -> 8 ; 8 retour au point (a moins de 3 000 -> 10) ; 11 attaque de la cible (perdue :
+    nouvelle, sinon 10 ; a moins de 10 000 : 0x4567e) ; -1 -> 11 ; autres : mode -1 (0x41e94)."""
+    di = m.b(CIBLE + i)
+    e = m.o(0xC364, i)
+    p = 0xADC4 + 0xC * i
+    if e == 10:
+        F_4593e(m, i)
+        if F_4260f(m, i, 0x36B0, 0xB):
+            return
+        if F_425f3(m, i) > 0x1F40:
+            F_457fa(m, i, 8)
+    elif e == 8:
+        F_4593e(m, i)
+        if F_4260f(m, i, 0x36B0, 0xB):
+            return
+        F_27e41(m, i, p)
+        if m.w(DIST) < 0xBB8:
+            F_457fa(m, i, 0xA)
+        else:
+            F_28177(m, i, p)
+            F_4522e(m, i, 7)
+    elif e == 11:
+        F_4596c(m, i)
+        if F_451dd(m, di):
+            if not F_4260f(m, i, 0x36B0, 0xB):
+                F_45821(m, i, 0xA)
+        else:
+            F_27ead(m, i, di)
+            if m.w(DIST) < 0x2710:
+                F_4567e(m, i)
+            elif F_45440(m, i) & 0xFF:
+                F_281ac(m, i, di)
+    elif e == -1:
+        F_457fa(m, i, 0xB)
+    else:
+        F_457a6(m, i, -1)                # (0x41e94)
+
+
+def F_421cd(m, i):
+    """Mode 9 (le groupe s'egaille) : vitesse maximale, cap sur le point de fuite (CA6A + 0xC i)
+    quand les angles vises sont atteints ; apres 10 pas (C34E), retour au combat (mode 4 si
+    ordre 2, sinon 6)."""
+    F_4596c(m, i)
+    if F_45440(m, i) & 0xFF:
+        F_28149(m, i, 0, 0xCA6A + 0xC * i)
+    m.so(0xC34E, i, m.o(0xC34E, i) + 1)
+    if m.o(0xC34E, i) > 9:
+        F_46337(m, i, m.b(CIBLE + i), 4 if m.o(0xAE4C, i) == 2 else 6)
+
+
+def F_427bb(m, i):
+    """Ordre 0 (attaque), selon le mode tactique (CDE2 + 2 i) : -1 -> mode 5, C364 = 0xB ; 6 ->
+    cible (0x42069) puis 0x421ac ; 5, 8 (0x4264a) ; 9 (0x421cd) ; autres : mode -1 (0x41e94)."""
+    mode = m.o(0xCDE2, i)
+    if mode == -1:
+        m.so(0xCDE2, i, 5)
+        m.so(0xC364, i, 0xB)
+    elif mode == 6:
+        F_421ac(m, i, F_42069(m, i))
+    elif mode in (5, 8):
+        F_4264a(m, i)
+    elif mode == 9:
+        F_421cd(m, i)
+    else:
+        F_457a6(m, i, -1)                # (0x41e94)
+
+
 def F_4310f(m, i):
     """Decision d'un vaisseau a chaque pas : sequenceur (0x43e01), puis l'ordre (AE4C + 2 i) ;
     decompte de l'octet C942 + i."""
     if F_43e01(m, i):
         return
     o = m.o(0xAE4C, i)
-    if o == 2:
+    if o == 0:
+        F_427bb(m, i)
+    elif o == 2:
         F_42df7(m, i)
     elif o == 3:
         F_42ee7(m, i)
@@ -3287,7 +3412,9 @@ def _fiche_vaisseau(m, s, rec):
     F_26b0d(m, s)
     m.sb(0xC8B8 + s, 4)
     b = _arme(s, 0)
-    m.d[b:b + 0x33] = m.d[rec + 0x28:rec + 0x28 + 0x33]
+    src = bytes(m.d[(rec + 0x28 + k) & 0xFFFF] for k in range(0x33))   # (16 bits, comme l'original)
+    for k in range(0x33):
+        m.d[(b + k) & 0xFFFF] = src[k]
     if s == 0:
         m.sw(0x6632, -1)
         m.sw(0x6630, -1)
@@ -3619,8 +3746,10 @@ def F_424f2(m, i):
         F_421ac(m, i, F_42069(m, i))
     elif mode == 8:
         F_44473(m, i)
+    elif mode == 9:
+        F_421cd(m, i)
     else:
-        raise NonModelise("mode tactique %d (ordre 4)" % mode)
+        F_457a6(m, i, -1)                # (0x41e94)
 
 
 def F_425d0(m, i):

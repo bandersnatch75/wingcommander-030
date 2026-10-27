@@ -103,7 +103,7 @@ francais.
   adversaire choisi par 1 a 4 dans les 2 premieres secondes, ou 5 : mission 1 de la campagne
   (Enyo 1, cockpit du Hornet, tube de lancement ; `-DCAMPAGNE` : forcee ; `VOLAC.PRG` : avec
   `-DAUTOTEST`, `scripts/shot.sh VOLAC.PRG 360` : tube, 450 : vol vers Nav 1 ; radio forcee au tour 100 : 560,
-  joueur au point au tour 300 : 966 "Objective Reached", puis NONMOD 124 ; avant la mission de la
+  joueur au point au tour 300 : 966 "Objective Reached", sa vague, puis la fin (Echap, tour 400) ; avant la mission de la
   campagne, briefing anime (scenes, plan, sous-titres ; 7 pas de 70 Hz toutes les 5 VBL) :
   `src/briefing.i`, Espace / Echap ; `VOLBR.PRG` : VOLAC avec le briefing, `scripts/serie.sh
   VOLBR.PRG 500 24 150` : tout le briefing), preparation de la
