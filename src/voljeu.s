@@ -541,8 +541,12 @@ autotest:
 	bne.s	.r
 	clr.b	$D236+1(a1)
 .r:	cmp.l	#300,d0
+	ifd	CHAMP			; (VOLAS : au tour 350, joueur place au point suivant : la vague de
+	beq.s	.p			;  Nav 2 et son champ d'asteroides)
+	cmp.l	#350,d0
+	endc
 	bne.s	.n
-	move.b	$660D(a1),d0
+.p:	move.b	$660D(a1),d0
 	ext.w	d0
 	mulu	#$19,d0
 	lea	$D263(a1,d0.l),a0
@@ -562,7 +566,11 @@ autotest:
 	sf	$53(a0)
 	ifnd	PROFIL
 	ifnd	BENCH
+	ifd	CHAMP
+	cmp.l	#700,d0
+	else
 	cmp.l	#400,d0
+	endc
 	blo.s	.a
 	st	TOUCHE_ECHAP(a0)
 	rts
