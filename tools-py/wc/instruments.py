@@ -970,15 +970,16 @@ def F_3ea73(m, v):
     P.tm_remplir(m, 0xA83C, octet(m, 0x2E16))
     m.sb(0x3BEE, v)
     m.sb(0x9D64, m.b(0xBFF4) + 0x11)
-    if v in (4, 6):                          # plein ecran (4 : 320 x 128 en y = 24, cadre 2E06 ;
-        if v == 4 and m.w(0x2E06) == 1:      #  6 : 320 x 200, geometrie 5)
-            if m.l(0x9D76) != 0:
-                P.tm_image(m, ECRAN, 0, 0, m.l(0x9D76), 0)
+    if v in (4, 6, 7):                       # plein ecran (4 : 320 x 128 en y = 24, cadre 2E06 ;
+        if v == 4 and m.w(0x2E06) == 1 or v == 7:   #  6 : 320 x 200, geometrie 5 ; 7 : capsule
+            k, b = (0x9D7A, 7) if v == 7 else (0x9D76, 6)   #  d'ejection, COCKPIT.VGA bloc 7,
+            if m.l(k) != 0:                  #  geometrie 0 de sa table, 9EB2)
+                P.tm_image(m, ECRAN, 0, 0, m.l(k), 0)
             else:
-                p = m.frontiere(0x72DB, 8, 6, 0)
+                p = m.frontiere(0x72DB, 8, b, 0)
                 P.tm_image(m, ECRAN, 0, 0, p, 0)
                 m.frontiere(0x10612, p)
-        frontieres.F_87c1(m, 5 if v == 6 else 4)
+        frontieres.F_87c1(m, {4: 4, 6: 5, 7: 0}[v])
         m.sw(0xC2, 1)
         for k, val in enumerate((0, 0, m.w(0x3BE0) - 1, m.w(0x3BE2) - 1)):
             m.sw(0xA816 + 2 * k, val)

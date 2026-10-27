@@ -279,17 +279,44 @@ main:
 
 .fin:
 	ifd	AFFICHAGE
-	cmp.l	#4,d0			; campagne, joueur mort (AE = 4) : cinematique de la mort
-	bne.s	.fm			; (0x3b300, mort.i), jusqu'a l'ecran noir
 	tst.b	campagne
-	beq.s	.fm
+	beq	.fm
+	cmp.l	#2,d0			; campagne, ejection (AE = 2 : 0x3b960, ejection.i), puis le
+	bne.s	.fmo			;  pilote recupere ou perdu (0x249ea : AE = 3 -> 0x3be82)
+	bsr	horloge50
+	move.l	d0,derniere
+	lea	F_3b960,a0
+	bsr	logique
+	cmp.l	#-1,d0
+	beq	.fin2
+	bsr	.ecran
+	lea	F_249ea,a0
+	bsr	logique
+	lea	travail,a5
+	moveq	#2,d0
+	cmp.w	#3,$ae(a5)
+	bne	.fin2
+	bsr	horloge50
+	move.l	d0,derniere
+	lea	F_3be82,a0
+	bsr	logique
+	cmp.l	#-1,d0
+	beq	.fin2
+	bsr	.ecran
+	moveq	#3,d0
+	bra	.fin2
+.fmo:	cmp.l	#4,d0			; campagne, joueur mort (AE = 4) : cinematique de la mort
+	bne.s	.fm			; (0x3b300, mort.i), jusqu'a l'ecran noir
 	bsr	horloge50
 	move.l	d0,derniere
 	lea	F_3b300,a0
 	bsr	logique
 	cmp.l	#-1,d0
 	beq.s	.fin2
-	move.l	ecran_avant,a0		; (ecran rempli, palette rendue)
+	bsr	.ecran
+	moveq	#4,d0
+	bra.s	.fin2
+.ecran:	move.l	ecran_avant,a0		; (ecran rempli, palette rendue)
 	bsr	aff_convertir
 	move.l	ecran_avant,a0
 	bsr	show_screen
@@ -297,7 +324,7 @@ main:
 	ifd	ECRAN8
 	bsr	aff_palette_ecrire
 	endc
-	moveq	#4,d0
+	rts
 .fm:
 	endc
 .fin2:	lea	msg,a0			; message de sortie
@@ -642,6 +669,12 @@ autotest:
 	bne.s	.mo
 	move.w	#4,$AE(a1)
 .mo:
+	endc
+	ifd	EJECTION		; (VOLEJ : ejection au tour EJECTION, AE = 2 force : ejection.i)
+	cmp.l	#EJECTION,d0
+	bne.s	.ej
+	move.w	#2,$AE(a1)
+.ej:
 	endc
 	ifd	AUTOPILOTE		; (VOLAU : touche A au tour 30, pilote automatique ; pas d'arrivee
 	lea	touches,a0		;  forcee)
@@ -1189,6 +1222,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"briefing.i"
 	include	"autopilote.i"
 	include	"mort.i"
+	include	"ejection.i"
 	include	"depart.i"
 	include	"afficher.i"
 	endc

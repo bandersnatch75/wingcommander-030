@@ -591,6 +591,51 @@ def F_3e516(m, chaine, x, y, e):
             si = s16(si + (s16(e * 6) >> 8))
 
 
+# --- texte centre (0x3e665 : pilote perdu, 0x3be82) --------------------------------------------------
+def _lettre_3e665(ch):                     # image du caractere (A..z, '.', ','), ou None
+    if 0x41 <= ch <= 0x7A:
+        return ch - 0x41
+    return {0x2E: 0x3A, 0x2C: 0x3B}.get(ch)
+
+
+def _largeur_3e665(m, s, img):             # 0x3e5e6 : largeur de la ligne (jusqu'a \n)
+    import images
+    b = m.collection(img)
+    si = 0
+    for ch in s:
+        if ch == 10:
+            break
+        c = _lettre_3e665(ch)
+        if c is not None:                  # (0xd565 : etendue droite de l'image, + 2)
+            si += images.mot(b, images.collection(b)[c], True) + 2
+        elif ch == 0x20:
+            si += 6
+    return s16(si)
+
+
+def F_3e665(m, desc, y, chaine):
+    """Texte (chaine proche) en lignes de 16, centrees dans 320 x 128 (y : non lu), lettres du bloc
+    [9D60] sans echelle (image = lettre - 'A' ; '.' 0x3A, ',' 0x3B ; pas = etendue droite + 2 ;
+    espace 6 ; autres caracteres sautes)."""
+    import images
+    s = T.chaine_proche(m, chaine)
+    img = m.l(0x9D60)
+    b = m.collection(img)
+    n = s.count(10) + 1
+    di = int((0x80 - 16 * n) / 2)
+    si = s16(0x140 - _largeur_3e665(m, s, img)) >> 1
+    for k, ch in enumerate(s):
+        c = _lettre_3e665(ch)
+        if c is not None:
+            P.tm_image(m, desc, si, di, img, c)
+            si = s16(si + images.mot(b, images.collection(b)[c], True) + 2)
+        elif ch == 0x20:
+            si = s16(si + 6)
+        elif ch == 10:
+            si = s16(0x140 - _largeur_3e665(m, s[k + 1:], img)) >> 1
+            di += 0x10
+
+
 # --- lancement d'une mission de la campagne : tube (0x3c000) ------------------------------------------
 def F_3c000(m, n):
     """Tube de lancement a la distance n (plus de 10) : trois morceaux de l'image [9D58] (gauche,

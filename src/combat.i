@@ -4664,7 +4664,7 @@ CAMERA_OBJET	equ	$3d
 F_2988d:
 	cmp.w	#1,$3bce(a5)
 	bne	.a
-	NONMOD	93
+	bsr	F_4a68d			; (camera scriptee : ejection.i)
 .a:	move.w	$6624(a5),d0
 	bne	.b
 	moveq	#0,d0			; cockpit : la camera est le joueur
@@ -4693,7 +4693,19 @@ F_2988d:
 	lea	O_POS(a5),a0
 	lea	O_POS+12*CAMERA_OBJET(a5),a1
 	bra	v_copie
-.b12:	cmp.w	#12,d0
+.b12:	cmp.w	#10,d0
+	beq	p_vue_capsule
+	cmp.w	#11,d0
+	beq	p_vue_vers_capsule
+	cmp.w	#13,d0
+	bne.s	.c12
+	lea	O_VIT+12*CAMERA_OBJET(a5),a0	; (pilote perdu) la camera recule, nez sur le
+	lea	O_POS+12*CAMERA_OBJET(a5),a1	;  joueur
+	bsr	v_plus
+	moveq	#CAMERA_OBJET,d0	; (0x26c90(0))
+	lea	O_POS(a5),a0
+	bra	p_orienter
+.c12:	cmp.w	#12,d0
 	bne.s	.nm
 	lea	O_DROITE+12*CAMERA_OBJET(a5),a1	; pilote automatique : la camera glisse vers sa
 	lea	O_POS+12*CAMERA_OBJET(a5),a0	;  gauche (10 par pas) et suit le joueur
@@ -4706,6 +4718,142 @@ F_2988d:
 	lea	O_POS(a5),a0
 	bra	p_orienter
 .nm:	NONMOD	94
+; Vue 10 (ejection) : dans la capsule, la camera est l'objet 6600.
+p_vue_capsule:
+	move.l	d4,-(sp)
+	move.b	$6600(a5),d4
+	ext.w	d4
+	move.w	d4,d0
+	moveq	#CAMERA_OBJET,d1
+	bsr	F_27bc4
+	OV	O_VIT,d4,a0,d0
+	lea	O_VIT+12*CAMERA_OBJET(a5),a1
+	bsr	v_copie
+	OV	O_POS,d4,a0,d0
+	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	bsr	v_copie
+	move.l	(sp)+,d4
+	rts
+; Vue 11 (ejection) : vers l'objet 6600, ramenee a 600 de lui si elle est plus pres ; puis sa
+; vitesse.
+p_vue_vers_capsule:
+	ENTREE_L 24
+	move.b	$6600(a5),d4
+	ext.w	d4
+	OV	O_POS,d4,a0,d0		; d = pos(t) - camera (-12)
+	lea	-12(a6),a1
+	bsr	v_copie
+	lea	O_POS+12*CAMERA_OBJET(a5),a0
+	bsr	v_moins
+	lea	-12(a6),a0
+	bsr	m_long
+	cmp.l	#$25800,d0
+	bge	.l
+	lea	-12(a6),a0		; u = d normalise (0x2754f) x -600, + d
+	lea	-24(a6),a1
+	bsr	v_copie
+	lea	-24(a6),a0
+	movem.l	d1-d7,-(sp)
+	bsr	vol_normaliser
+	movem.l	(sp)+,d1-d7
+	lea	-24(a6),a0
+	move.l	#-$25800,d0
+	bsr	v_fois
+	lea	-12(a6),a0
+	lea	-24(a6),a1
+	bsr	v_plus
+	lea	-24(a6),a0		; camera += u
+	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	bsr	v_plus
+.l:	lea	-12(a6),a0		; avant = d
+	lea	O_AVANT+12*CAMERA_OBJET(a5),a1
+	bsr	v_copie
+	moveq	#CAMERA_OBJET,d0
+	bsr	o_reorthonormer
+	lea	O_VIT+12*CAMERA_OBJET(a5),a0
+	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	bsr	v_plus
+	SORTIE_L
+
+; --- camera scriptee (overlay 0x4a3b0 ; ejection : script DGROUP:2544) ----------------------------
+; d0.w = script : debut (0x4a6e5) : 3BCE = 1, camera immobile aux axes du monde, premieres
+; commandes ; distance de coupure C42A = 100.
+F_4a6e5:
+	move.w	#1,$3bce(a5)
+	move.w	d0,-(sp)
+	lea	O_VIT+12*CAMERA_OBJET(a5),a0	; (0x26f4a)
+	bsr	v_zero
+	moveq	#CAMERA_OBJET,d0
+	bsr	F_27ae2
+	move.w	(sp)+,$9e9e(a5)
+	bsr	F_4a3b0
+	move.w	#$64,$c42a(a5)
+	rts
+; Commandes du script (9E9E) jusqu'a une attente (0x4a3b0) : -1 fin (3BCC = -1, 3BCE = 0), 0xE n :
+; attendre n pas (BC08), 3 v : vue v sur l'objet 3BCC ; 0xD : fin du lot.
+F_4a3b0:
+	move.l	d4,-(sp)
+.l:	moveq	#0,d4
+	move.w	$9e9e(a5),d4
+	move.w	(a5,d4.l),d0
+	cmp.w	#-1,d0
+	bne.s	.e
+	move.w	#-1,$3bcc(a5)
+	clr.w	$3bce(a5)
+	bra.s	.f
+.e:	cmp.w	#$e,d0
+	bne.s	.c
+	move.w	2(a5,d4.l),$bc08(a5)
+	bra.s	.f
+.c:	addq.w	#2,d4
+	move.w	d4,$9e9e(a5)
+	cmp.w	#3,d0
+	bne.s	.a
+	move.w	(a5,d4.l),d0
+	addq.w	#2,d4
+	move.w	d4,$9e9e(a5)
+	move.w	$3bcc(a5),d1
+	bsr	F_2a1a4
+	bra.s	.d
+.a:	cmp.w	#$10,d0			; (au-dela de 0x10 : rien)
+	bhi.s	.d
+	cmp.w	#$d,d0
+	beq.s	.d
+	NONMOD	201			; autre commande de la camera scriptee
+.d:	moveq	#0,d4
+	move.w	$9e9e(a5),d4
+	cmp.w	#$d,(a5,d4.l)
+	bne	.l
+.f:	move.l	(sp)+,d4
+	rts
+; A chaque pas (0x2988d, 3BCE = 1 ; 0x4a68d) : 0xD, rotations de la camera finies -> suite ; 0xE :
+; une attente de moins (a 0 : suite).
+F_4a68d:
+	moveq	#0,d1
+	move.w	$9e9e(a5),d1
+	move.w	(a5,d1.l),d0
+	cmp.w	#$d,d0
+	bne.s	.e
+	moveq	#0,d0
+	move.w	$d24a(a5),d2
+	cmp.w	$ca3a(a5),d2
+	bne.s	.x
+	moveq	#1,d0
+.x:	cmp.w	$ce98(a5),d0
+	beq.s	.f
+	addq.w	#2,d1
+	move.w	d1,$9e9e(a5)
+	bra	F_4a3b0
+.e:	cmp.w	#$e,d0
+	bne.s	.f
+	move.w	$bc08(a5),d0
+	subq.w	#1,$bc08(a5)
+	cmp.w	#1,d0
+	bge.s	.f
+	addq.w	#4,d1
+	move.w	d1,$9e9e(a5)
+	bra	F_4a3b0
+.f:	rts
 p_actionneur_camera:			; (0x29800 : vol_asservir sur les rotations de la camera)
 	movem.l	d4-d7/a2,-(sp)
 	lea	.axes(pc),a2

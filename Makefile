@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
 JEU   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLP VOLAP VOLBP DSPT VOLG VOLAG VOLBG RELVOLG VOLRG
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLP VOLAP VOLBP DSPT VOLG VOLAG VOLBG RELVOLG VOLRG
 
 all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -98,7 +98,7 @@ build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/etat68.py tools-
 # VOLA : commandes simulees (captures)
 VOL_DEPS := src/voljeu.s src/vol.i src/ia.i src/combat.i src/boucle.i src/mission.i src/asteroides.i src/entrees.i \
 	src/ikbd.i src/falcon.i build/data/vol_etat.bin build/data/mission.bin $(ECH_SRC) src/pilotes.i \
-	src/texte.i src/cockpit.i src/instruments.i src/depart.i src/carte.i src/briefing.i src/autopilote.i src/mort.i src/afficher.i build/data/images.bin \
+	src/texte.i src/cockpit.i src/instruments.i src/depart.i src/carte.i src/briefing.i src/autopilote.i src/mort.i src/ejection.i src/afficher.i build/data/images.bin \
 	build/data/c2p8.i
 build/tests/VOL.PRG: $(VOL_DEPS)
 build/tests/VOLA.PRG: OPTS := -DAUTOTEST=1
@@ -115,6 +115,9 @@ build/tests/VOLAU.PRG: $(VOL_DEPS)
 # VOLMO : la meme, joueur mort au tour 200 (AE = 4 force) : cinematique de la mort (mort.i)
 build/tests/VOLMO.PRG: OPTS := -DAUTOTEST=1 -DCAMPAGNE=1 -DMORT=200
 build/tests/VOLMO.PRG: $(VOL_DEPS)
+# VOLEJ : la meme, ejection au tour 200 (AE = 2 force) : ejection, pilote perdu ou recupere (ejection.i)
+build/tests/VOLEJ.PRG: OPTS := -DAUTOTEST=1 -DCAMPAGNE=1 -DEJECTION=200
+build/tests/VOLEJ.PRG: $(VOL_DEPS)
 # VOLBR : la meme, avec le briefing (commandes simulees)
 build/tests/VOLBR.PRG: OPTS := -DAUTOTEST=1 -DCAMPAGNE=1 -DBRIEFING=1
 build/tests/VOLBR.PRG: $(VOL_DEPS)

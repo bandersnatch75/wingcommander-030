@@ -108,6 +108,9 @@ GLOBALES = (
     (0x6634, 4, 2), (0x663F, 1, 2), (0x7A4C, 1, 2),
     (0x80CC, 1, 2), (0x80DE, 1, 2), (0x80E2, 7, 2), (0x80F3, 2, 2),   # textes, paragraphe
     (0x830C, 200, 2), (0xFE70, 200, 2),            # tables des lignes : ecran, vue (200 : plein ecran)
+    # ejection (ejection.i) : images du pilote, camera scriptee, capsule, image de la capsule
+    (0x2530, 5, 2), (0x253A, 5, 2), (0x2544, 11, 2), (0x255A, 1, 2), (0x9E9E, 1, 2), (0x3BCC, 1, 2),
+    (0x6628, 1, 2), (0x9D7A, 1, 4),
     (0x84F7, 1, 4), (0x84FD, 1, 4),                # curseur : image, tampon
     (0x8CB2, 4, 2), (0x8CBA, 2, 2), (0x8CBE, 1, 4), (0x8CC8, 22, 2), (0x8D78, 10, 2),   # radar
     (0x8D3E, 2, 2), (0x8D48, 32, 2), (0x8D96, 1, 2), (0x8D9C, 1, 2),  # curseur, champs de texte

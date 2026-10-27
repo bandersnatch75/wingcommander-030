@@ -16,7 +16,9 @@
 #   l'etape, les repliques du briefing (briefing.py), une par une.
 #   Campagne, fin du vol avec AE = 4 : la mort (mission.F_3b300 / mort.i), ses images, l'etat et les pas
 #   du fondu (mission.fondu) compares. CINE=dossier : aussi les images differentes (les deux) ;
-#   PLAGES=1 : plages des ecarts du DGROUP.
+#   PLAGES=1 : plages des ecarts du DGROUP. EJECT=n : Ctrl E au tour n ; fin du vol avec AE = 2 :
+#   l'ejection (mission.F_3b960 / ejection.i), 0x249ea, le pilote perdu (AE = 3 : F_3be82), compares ;
+#   PERDU=1 : AE = 3 force apres 0x249ea (le pilote est perdu).
 # Binaire brut (une seule section, a $1000) dans build/u68/ ; images.bin : make_images.py.
 import random
 import struct
@@ -40,13 +42,13 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i"]
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i"]
 SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0x600000)
 PILE, RETOUR = 0xFFFF0, 0xF00
-OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4, "pas": 5, "mort": 6}
+OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4, "pas": 5, "mort": 6, "ejection": 7, "perdu": 8}
 
 ENTREE = """
 	org	$1000
@@ -86,7 +88,14 @@ aff_entree:
 	bsr	init_ecran
 	move.w	$8501(a5),si_6e29
 	rts
-.e:	cmp.w	#6,d0
+.e:	cmp.w	#8,d0
+	bne.s	.e7
+	bra	F_3be82			; (pilote perdu)
+.e7:	cmp.w	#7,d0
+	bne.s	.e6
+	bsr	F_3b960			; (ejection, puis 0x249ea : pilote recupere ou perdu)
+	bra	F_249ea
+.e6:	cmp.w	#6,d0
 	bne.s	.e5
 	bra	F_3b300
 .e5:	cmp.w	#5,d0
@@ -401,6 +410,12 @@ def comparer(m, u, quand, vues=False):
     """Ecarts entre le monde Python m et le 68030 u (68030 / Python) ; vues : etat68.convertir."""
     s = []
     attendu = etat68.convertir(bytes(m.d[:0x10000]), vues=vues)
+    if vues and getattr(m, "vues_capsule", None):   # (table des vues de la capsule : des mots)
+        a, n = m.vues_capsule
+        attendu = bytearray(attendu)
+        for k in range(a, a + n, 2):
+            attendu[k:k + 2] = m.d[k:k + 2][::-1]
+        attendu = bytes(attendu)
     obtenu = u.lire(DGROUP, 0x10000)
     ecarts("DGROUP", obtenu, attendu, s)
     ecarts("ecran", u.lire(ECRAN, 64000), bytes(m.ram[0xA0000:0xA0000 + 64000]), s, pas=320)
@@ -462,6 +477,14 @@ def main():
                 evs = [e for e in evs if e[0] != 3]
                 evs.insert(0, (3, code, 0, evs[-1][3], evs[-1][4], 0, 160, 80))
                 script[t] = (clavier, peek, etats, evs)
+    if __import__("os").environ.get("EJECT"):    # EJECT=n : Ctrl E (ejection) au tour n
+        n = int(__import__("os").environ["EJECT"])
+        for t, code in ((n, 0x12), (n + 1, 0x92)):
+            if t < tours:
+                clavier, peek, etats, evs = script[t]
+                evs = [e for e in evs if e[0] != 3]
+                evs.insert(0, (3, code, 0, evs[-1][3], evs[-1][4], 0, 160, 80))
+                script[t] = ((1, 0, 0), peek, etats, evs)
     saut = int(__import__("os").environ.get("SAUT", "1"))   # SAUT=n : une image sur n tours
     env = __import__("os").environ
     nav, radio = int(env.get("NAV", "0")), int(env.get("RADIO", "0"))
@@ -527,6 +550,34 @@ def main():
                     print(f"mort : branche non modelisee {nm}") if nm else None
                     return 1
                 print("mort : 0 ecart")
+            if r == 2 and adv is None:       # campagne : ejection (0x3b960), 0x249ea, pilote perdu
+                import mission
+                u.images_modele.clear()
+                u.cine_n[0] = 0
+                u.cine_ecarts.clear()
+                try:
+                    mission.F_3b960(m)
+                    mission.F_249ea(m)
+                except ia.NonModelise as e:
+                    print("ejection : modele :", e)
+                    return 1
+                nm = u.appel("ejection")
+                if not nm and __import__("os").environ.get("PERDU"):   # PERDU=1 : AE = 3 force (porte-
+                    m.sw(0xAE, 3)                                     #  avions detruit) : pilote perdu
+                    u.mu.mem_write(DGROUP + 0xAE, b"\x00\x03")
+                if not nm and m.w(0xAE) == 3:
+                    try:
+                        mission.F_3be82(m)
+                    except ia.NonModelise as e:
+                        print("pilote perdu : modele :", e)
+                        return 1
+                    nm = u.appel("perdu")
+                print(f"  (ejection : AE = {m.w(0xAE)}, {len(u.images_modele)} images,"
+                      f" {len(u.cine_ecarts)} differentes)" + (f" : {u.cine_ecarts[:4]}" if u.cine_ecarts else ""))
+                if nm or not comparer(m, u, "ejection", vues=True) or u.cine_ecarts:
+                    print(f"ejection : branche non modelisee {nm}") if nm else None
+                    return 1
+                print("ejection : 0 ecart")
             break
     print(f"{t + 1} tours : 0 ecart" + (f" ({u.dsp.n} objets projetes par le modele du DSP)" if hasattr(u, "dsp") else ""))
     if image:

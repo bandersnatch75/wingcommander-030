@@ -404,6 +404,24 @@ def F_2a1bd(m, v, obj):
             m.svec(ia.VIT + 12 * k, [0, 0, 0])
     elif v == 9:                         # (mort du joueur) plein ecran 320 x 200
         m.affichage(0x3EA73, 6)
+    elif v == 10:                        # (ejection) dans la capsule
+        m.affichage(0x3EA73, 7)
+    elif v == 11:                        # (ejection) vers la capsule ; rotations de la camera nulles
+        m.affichage(0x3EA73, 4)
+        for a in (0xCE98, 0xCA3A, 0xD24A):
+            m.sw(a, 0)
+        for a in (0x6605, 0x6603, 0x6601):
+            m.sw(a, 1)
+    elif v == 13:                        # (pilote perdu) joueur et 662C immobiles ; camera aux axes
+        m.affichage(0x3EA73, 4)          #  de 6600, vers le chef de la vague du joueur (0x45353),
+        m.svec(ia.VIT, [0, 0, 0])        #  10 dessous et 400 derriere elle, reculant de 35 par pas
+        if m.w(0x662C) != -1:
+            m.svec(ia.VIT + 12 * m.w(0x662C), [0, 0, 0])
+        k = ia.CAMERA_OBJET
+        ia.F_27bc4(m, m.b(0x6600), k)
+        ia._orienter(m, k, m.vec(ia.pv(ia.F_45353(m, m.w(0x8CF4)))))   # (0x26c90)
+        m.svec(ia.pv(k), ia.F_26cfa(m, k, 0, -10, -400))
+        m.svec(ia.VIT + 12 * k, [ia.fmul(c, -0x2300) for c in m.vec(ia.AVANT + 12 * k)])
     elif v == 12:                        # (pilote automatique) vue plein ecran, camera devant le
         m.affichage(0x3EA73, 4)          #  joueur (500 a droite, 2000 devant), immobile, sur lui
         ia.F_27bc4(m, 0, 0x3D)
@@ -665,6 +683,146 @@ def F_3b300(m):
             ia.F_2e449(m, 0)
         m.image()
     F_30cea(m)
+    m.sw(0x9EA8, 0)
+    m.sw(0x9EAC, 0xC7)
+    m.affichage(0xEE9B, 1, m.b(0x2E16) & 0xFF, 0x9EA2)
+    P.tm_remplir(m, 0x9EA2, m.b(0x2E16) & 0xFF)
+    m.affichage(0xCC00)
+
+
+# --- ejection (Ctrl E : AE = 2 ; 0x40514 : 0x3b960, 0x249ea, puis 0x3be82 si AE = 3) -------------
+def F_3b960(m):
+    """Ejection : cockpit rendu, musique ; vue 9 : 10 pas, le cockpit sans verriere (fichier du
+    cockpit, bloc 3) et le pilote qui monte (PILOTANM.VGA bloc 1 : images 2530 / 253A, 5) ; table
+    des vues de la capsule (fichier 8 -> 9EB2), capsule (classe 0x38, objet 6628, au joueur,
+    vitesse = haut x -5 + celle du joueur) ; vue 10 (dans la capsule) : 10 pas, son cockpit
+    (blocs 0 et 5) qui descend ; camera scriptee (DGROUP:2544, 0x4a6e5 : vues 11, 10, 4) : la
+    capsule tourne (tangage 4), le chasseur abandonne explose au 10e pas ; 200 pas au plus (ou
+    fin de la musique, 0x7f2e) ; fondu a la couleur 2E16 (0xee9b), ecran rempli, palette rendue.
+    (Une touche abrege : hors modele.)"""
+    import cockpit
+    import pilotes as P
+    ds = getattr(m, "ds", 0)
+    F_30cea(m)
+    F_3f459(m)
+    m.affichage(0x3F764, 0x1F)
+    m.affichage(0x7EEB, 0x1F, 2, 1)
+    F_2a1bd(m, 9, 0)
+    cpt = m.affichage_l(0x72DB, m.b(0x9D64), 3, 0)
+    pil = m.affichage_l(0x72DB, 2, 1, 0)
+    cockpit.son(m, 0x61E, ds, 0, 0x7F, 0x40, 1, 0xA)
+    y, di = 0xC7, 4
+    m.sw(0xB0, 1)
+    for si in range(10):
+        if F_6d7d(m):
+            P.tm_image(m, 0xA812, 0, 0, cpt, 0)
+            k = min(si, 4)
+            P.tm_image(m, 0xA812, 0xA0, y, pil, m.w(0x2530 + 2 * k))
+            if m.w(0x253A + 2 * k) != -1:
+                P.tm_image(m, 0xA812, 0xA0, y, pil, m.w(0x253A + 2 * k))
+            P.tm_image(m, 0xA812, 0xA0, y + 1, pil, 5)
+            m.affichage(0x53BB)
+        if si > 1:
+            y -= di
+            di = min(di + 4, 0x14)
+        m.image()
+    m.affichage(0x10612, pil)
+    m.affichage(0x10612, cpt)
+    m.affichage(0x5363)
+    m.affichage(0x76E1, 8)               # table des vues de la capsule (fichier 8)
+    n = m.affichage(0x113E1, 8, 8)           # (taille du bloc 8 du fichier 8)
+    p = m.affichage(0x4ADF, n)
+    m.sw(0x9EB2, p)
+    if p == 0:
+        raise ia.NonModelise("memoire epuisee (0x61bd)")
+    m.affichage(0x71F0, 8, 8, p)
+    m.sl(0x628B, m.affichage_l(0x72DB, 2, 2, 0))
+    s = ia.F_286b8(m)                    # capsule
+    m.sw(0x6628, s)
+    ia.F_2cacc(m, s, 0x38, -1)
+    m.so(0xBB8E, s, 0x7D00)
+    ia.F_27bc4(m, 0, s)
+    m.svec(ia.pv(s), m.vec(ia.POS))
+    ia.v_fois(m, ia.HAUT + 12 * s, -0x500, ia.VIT + 12 * s)
+    ia.v_plus(m, ia.VIT + 12 * s, ia.VIT, ia.VIT + 12 * s)
+    F_2a1bd(m, 10, s)
+    cpt = m.affichage_l(0x72DB, m.b(0x9D64), 0, 0)
+    cpt5 = m.affichage_l(0x72DB, m.b(0x9D64), 5, 0)
+    cockpit.son(m, 0x626, ds, 0, 0x7F, 0x40, 1, 0xA)
+    y = 0x28
+    m.sw(0xB0, 1)
+    for _ in range(10):
+        if F_6d7d(m):
+            P.tm_image(m, 0xA812, 0, y, cpt, 0)
+            P.tm_image(m, 0xA812, 0, y - 1, cpt5, 0)
+            m.affichage(0x53BB)
+        y += di
+        m.image()
+    m.affichage(0x10612, cpt5)
+    m.affichage(0x10612, cpt)
+    F_30d29(m)
+    k = ia.CAMERA_OBJET                  # camera : axes du joueur (avant = son haut, haut = -son
+    m.svec(ia.AVANT + 12 * k, m.vec(ia.HAUT))   # avant), 600 sous la capsule
+    m.svec(ia.DROITE + 12 * k, m.vec(ia.DROITE))
+    m.svec(ia.HAUT + 12 * k, m.vec(ia.AVANT))
+    ia.v_neg(m, ia.HAUT + 12 * k)
+    d = [ia.fmul(c, -0x25800) for c in m.vec(ia.HAUT + 12 * s)]
+    m.svec(ia.pv(k), [ia.s32(a + b) for a, b in zip(m.vec(ia.pv(s)), d)])
+    m.sw(0x3BCC, s)
+    ia.F_4a6e5(m, 0x2544)
+    m.sw(0xB0, 1)
+    m.affichage(0xC942, 0, 0, 0)
+    si = 0
+    while True:
+        ia._tourner_objet(m, s, 4, "tangage")
+        if F_6d7d(m):
+            m.affichage(0x53BB)
+        if si == 10:                     # le chasseur abandonne explose
+            ia.F_2e449(m, 0)
+            cockpit.son(m, 0x536, ds, 0, 0x7F, 0x40, 0x1F, 0xC)
+        si += 1
+        m.image()
+        if si > 0xC8 or m.affichage(0x7F2E):
+            break
+    m.sw(0x3BCE, 0)
+    if m.w(0x9EB2):
+        m.affichage(0x4A10, m.w(0x9EB2))
+        m.sw(0x9EB2, 0)
+    m.affichage(0xEE9B, 1, m.b(0x2E16) & 0xFF, 0x9EA2)
+    P.tm_remplir(m, 0x9EA2, m.b(0x2E16) & 0xFF)
+    m.affichage(0xCC00)
+    F_30cea(m)
+    m.affichage(0x7F11)
+    m.affichage(0x3F7B4, 0x1F)
+
+
+def F_249ea(m):
+    """Apres l'ejection (campagne) : vague du joueur dans l'etat 3 et pas d'ennemi a moins de
+    30 000 -> AE = 3 (pilote perdu)."""
+    if m.w(0x3077) == 0 and m.b(0x6EA6 + 0x2A * m.w(0x8CF4)) == 3 and ia.F_45afa(m, 0, 0x7530) == 0:
+        m.sw(0xAE, 3)
+
+
+def F_3be82(m):
+    """Pilote perdu (AE = 3 apres l'ejection) : AC = 1, cockpit rendu, vue 13 imposee (la camera
+    s'eloigne du joueur immobile) ; 400 pas, avec a partir du 160e le texte [255A] (y 0x32), du
+    300e le texte 0x25B1 (y 0x38) (0x3e665 : hors modele) ; fondu a la couleur 2E16, ecran
+    rempli, palette rendue. (Une touche abrege : hors modele.)"""
+    import pilotes as P
+    m.sw(0xAC, 1)
+    F_3f459(m)
+    F_2a1a4(m, 0xD, 0)
+    m.sl(0x9D60, m.affichage_l(0x72DB, 9, 1, 0))
+    for si in range(0x190):
+        if F_6d7d(m):
+            if si >= 0x12C:
+                m.affichage(0x3E665, 0xA812, 0x38, 0x25B1)
+            elif si >= 0xA0:
+                m.affichage(0x3E665, 0xA812, 0x32, m.w(0x255A))
+            m.affichage(0x53BB)
+        m.image()
+    F_30cea(m)
+    m.affichage(0x70C4, 0x9D60)
     m.sw(0x9EA8, 0)
     m.sw(0x9EAC, 0xC7)
     m.affichage(0xEE9B, 1, m.b(0x2E16) & 0xFF, 0x9EA2)

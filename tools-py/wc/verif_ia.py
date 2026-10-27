@@ -8,8 +8,8 @@
 # 0) si le vaisseau en a une autre : pour verifier celles que le TrainSim ne choisit pas ; -t : le
 # joueur vise l'adversaire (souris sur sa position a l'ecran) et tire (bouton tenu) ; -c : tous les
 # 60 pas, l'adversaire est place contre le joueur (choc de vaisseaux) ; -a N : touche A (pilote
-# automatique) au pas N ; -g : fonctions des overlays reconnues a chaque instruction (lent ; overlays
-# deplaces apres leur lecture) ; -q : ni touches ni souris au hasard (le parcours du script) ; -p : crochets poses avant
+# automatique) au pas N ; -e N : Ctrl E (ejection) au pas N ; -g : fonctions des overlays
+# reconnues a chaque instruction (lent ; overlays deplaces apres leur lecture) ; -q : ni touches ni souris au hasard (le parcours du script) ; -p : crochets poses avant
 # le clic sur l'adversaire (preparation de la mission, 0x305c7, puis PAS pas) ; -s SCRIPT : autre
 # parcours jusqu'au vol (scripts/campagne.txt : premiere mission de la campagne).
 import random
@@ -90,6 +90,9 @@ FONCTIONS = {
     0x2A1BD: (mission.F_2a1bd, 2, 0), 0x2A893: (mission.F_2a893, 0, 0),
     0x3B4EE: (mission.F_3b4ee, 0, 0), 0x6D7D: (mission.F_6d7d, 0, 16),
     0x2A1A4: (mission.F_2a1a4, 2, 0),
+    # ejection (Ctrl E) : cinematique, camera scriptee, pilote perdu
+    0x3B960: (mission.F_3b960, 0, 0), 0x249EA: (mission.F_249ea, 0, 0),
+    0x4A6E5: (ia.F_4a6e5, 1, 0), 0x4A68D: (ia.F_4a68d, 0, 0), 0x3BE82: (mission.F_3be82, 0, 0),
     0x2A9A6: (ia.F_2a9a6, 0, 0), 0x2F87D: (ia.F_2f87d, 1, 0), 0x44DE3: (ia.F_44de3, 1, 16),
     0x26BDA: (ia.F_26bda, 1, 32), 0x4522E: (ia.F_4522e, 2, 0), 0x27F90: (ia.F_27f90, 2, 16),
     0x44018: (ia.F_44018, 3, 0), 0x440ED: (ia.F_440ed, 3, 0), 0x459AE: (ia.F_459ae, 3, 0),
@@ -157,7 +160,11 @@ AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
              # lancement d'une mission de la campagne (tube de lancement)
              0x3C000,
              # mort du joueur : memoire du tas proche, police, tampons, sons, palette
-             0x4A10, 0x7550, 0xE101, 0x7F11, 0x7CC4, 0xEE9B, 0xCC00)
+             0x4A10, 0x7550, 0xE101, 0x7F11, 0x7CC4, 0xEE9B, 0xCC00,
+             # ejection : sons de la carte (0x3f764 / 0x3f7b4), fichier de la table des vues
+             # (0x76e1, taille 0x113e1, malloc 0x4adf, lecture 0x71f0), musique (0xc942, 0x7f2e)
+             0x3F764, 0x3F7B4, 0x76E1, 0x113E1, 0x4ADF, 0x71F0, 0xC942, 0x7F2E,
+             0x3E665)             # (pilote perdu : texte)
 # idem, relevees au site d'appel (overlay 10F0 charge a l'appel puis libere) : site -> (fonction,
 # instruction suivante)
 SITES = {0x2CA96: (0x24F77, 0x2CA9B),
@@ -216,10 +223,13 @@ def adresse(b, off):
 def main():
     a = sys.argv[1:]
     force, tir, choc, cmd, prep, fichier = None, False, False, False, False, None
-    auto, partout_g, calme = None, False, False
-    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"], ["-a"], ["-g"], ["-q"]):
+    auto, partout_g, calme, eject = None, False, False, None
+    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"], ["-a"], ["-g"], ["-q"], ["-e"]):
         if a[0] == "-a":                 # pilote automatique : touche A au pas N du releve
             auto = int(a[1])
+            a = a[2:]
+        elif a[0] == "-e":               # ejection : Ctrl E au pas N du releve
+            eject = int(a[1])
             a = a[2:]
         elif a[0] == "-g":               # fonctions d'overlays reconnues a chaque instruction
             partout_g = True
@@ -701,6 +711,10 @@ def main():
         if auto is not None and b.pas >= p0 + auto:
             b.appuyer("a")
             auto = None
+        if eject is not None and b.pas >= p0 + eject:
+            b.appuyer("ctrl", 30)
+            b.appuyer("e", 4, b.ticks + 3)
+            eject = None
         b.tick()
     print(f"{b.pas - p0} pas" + (f" (fin du programme : {b.fini})" if b.fini is not None else "") + f", {b.ticks - t0} ticks")
     if attente_aff or avant_site or attente_ent:

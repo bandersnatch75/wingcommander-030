@@ -649,7 +649,15 @@ aff_3ea73:
 .v4:	moveq	#5,d5			; plein ecran : 6 (mort) 320 x 200, geometrie 5
 	cmp.w	#6,d4
 	beq.s	.v4g
-	cmp.w	#4,d4			; 4 (pilote automatique) 320 x 128 en y = 24 : cadre
+	cmp.w	#7,d4			; 7 (capsule d'ejection) : COCKPIT.VGA bloc 7 (ou 9D7A),
+	bne.s	.v4a			;  geometrie 0 de la table de la capsule (9EB2)
+	moveq	#0,d5
+	move.w	#C_ECRAN,p_desc
+	move.l	$9D7A(a5),d0
+	bne.s	.v4c
+	poignee	#8,#7,d0
+	bra.s	.v4c
+.v4a:	cmp.w	#4,d4			; 4 (pilote automatique) 320 x 128 en y = 24 : cadre
 	bne	.nm2			;  (COCKPIT.VGA bloc 6, si 2E06 = 1)
 	moveq	#4,d5
 	cmp.w	#1,$2E06(a5)

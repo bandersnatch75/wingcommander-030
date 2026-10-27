@@ -1207,6 +1207,12 @@ F_2a1bd:
 	beq	.v9
 	cmp.w	#4,d4
 	beq	.v4
+	cmp.w	#10,d4
+	beq	.v10
+	cmp.w	#11,d4
+	beq	.v11
+	cmp.w	#13,d4
+	beq	.v13
 	endc
 	NONMOD	131			; autre vue (0x2a1bd)
 	ifd	AFFICHAGE
@@ -1241,6 +1247,50 @@ F_2a1bd:
 	bra	.c2
 .v9:	moveq	#6,d0			; (mort du joueur) plein ecran 320 x 200
 	bsr	aff_3ea73
+	bra	.c2
+.v10:	moveq	#7,d0			; (ejection) dans la capsule
+	bsr	aff_3ea73
+	bra	.c2
+.v11:	moveq	#4,d0			; (ejection) vers la capsule ; rotations de la camera nulles
+	bsr	aff_3ea73
+	clr.w	$ce98(a5)
+	clr.w	$ca3a(a5)
+	clr.w	$d24a(a5)
+	moveq	#1,d0
+	move.w	d0,$6605(a5)
+	move.w	d0,$6603(a5)
+	move.w	d0,$6601(a5)
+	bra	.c2
+.v13:	moveq	#4,d0			; (pilote perdu) joueur et 662C immobiles ; camera aux axes
+	bsr	aff_3ea73		;  de 6600, vers le chef de la vague du joueur (0x45353),
+	lea	O_VIT(a5),a0		;  10 dessous et 400 derriere elle, reculant de 35 par pas
+	bsr	v_zero
+	move.w	$662c(a5),d0
+	cmp.w	#-1,d0
+	beq.s	.v13a
+	OV	O_VIT,d0,a0,d1
+	bsr	v_zero
+.v13a:	move.b	$6600(a5),d0
+	ext.w	d0
+	moveq	#CAMERA_OBJET,d1
+	bsr	F_27bc4
+	move.w	$8cf4(a5),d0
+	bsr	F_45353
+	OV	O_POS,d0,a0,d1		; (0x26c90)
+	moveq	#CAMERA_OBJET,d0
+	bsr	p_orienter
+	moveq	#CAMERA_OBJET,d0
+	moveq	#0,d1
+	moveq	#-10,d2
+	move.w	#-400,d3
+	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	bsr	F_26cfa
+	lea	O_AVANT+12*CAMERA_OBJET(a5),a0
+	lea	O_VIT+12*CAMERA_OBJET(a5),a1
+	bsr	v_copie
+	move.l	a1,a0
+	move.l	#-$2300,d0
+	bsr	v_fois
 	bra	.c2
 .v12:	moveq	#4,d0			; (pilote automatique) plein ecran, camera devant le joueur
 	bsr	aff_3ea73		;  (500 a droite, 2000 devant), immobile, sur lui

@@ -612,7 +612,29 @@ F_6347:
 	beq	.tc
 	tst.w	d4
 	beq	.ts
-	lea	.campagne(pc),a0
+	cmp.w	#$12,d0			; Ctrl E : ejection (0x64c0), si le siege (systeme 7, D253) n'est
+	bne.s	.tk0			;  pas detruit : tirage, 0 -> AE = 2 ; sinon son de l'echec
+	tst.b	bc_clavier		;  (0x2229e)
+	beq	.ts
+	cmp.b	#4,$d253(a5)
+	beq	.ts
+	move.b	$d253(a5),d0
+	ext.w	d0
+	moveq	#0,d1
+	bsr	F_ae23
+	tst.w	d0
+	bne.s	.ej
+	move.w	#2,$ae(a5)
+	bra	.ts
+.ej:	tst.w	$654(a5)
+	beq	.ts
+	moveq	#0,d0
+	moveq	#0,d1
+	moveq	#0,d2
+	moveq	#0,d3
+	bsr	appel_son
+	bra	.ts
+.tk0:	lea	.campagne(pc),a0
 .tk:	move.b	(a0)+,d1
 	beq	.ts
 	cmp.b	d1,d0

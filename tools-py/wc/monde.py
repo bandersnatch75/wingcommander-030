@@ -173,6 +173,15 @@ class Monde(frontieres.Falcon, pc.MemPC):
         return super().affichage(off, *args)
 
 
+def _71f0(m, f, b, p):
+    """Bloc b du fichier f lu en DGROUP:p (la table des vues de la capsule : des mots, dans l'ordre
+    du 68030 sur le Falcon : m.vues_capsule, pour la comparaison)."""
+    d = mission.bloc(mission.fichier(m, f), b)
+    m.d[p:p + len(d)] = d
+    m.vues_capsule = (p, len(d))
+    return 0
+
+
 def charger_textes(m, p):
     """0x3107a : les 11 textes radio du parleur p (COMMUNIC.DAT : 80 octets par texte, 11 par
     parleur), chacun dans le tas lointain (sa longueur + 1), pointeurs en 8ED6 + 0x2C p + 4 k ;
@@ -295,6 +304,12 @@ AFFICHAGES = {
     0x3C000: lambda m, n: cockpit.F_3c000(m, n),                 # (campagne : tube de lancement)
     0x5363: lambda m: m.frontiere(0xE101, 0xA812),               # (tampon de la vue rendu)
     0x5386: lambda m: instruments.F_5386(m),
+    # ejection : table des vues de la capsule (COCKPIT.VGA, bloc 8) dans le tas proche
+    0x76E1: lambda m, *a: 0,
+    0x113E1: lambda m, b, f: len(mission.bloc(mission.fichier(m, f), b)),
+    0x4ADF: lambda m, n: m.frontiere(0x4ADF, n),
+    0x71F0: lambda m, f, b, p: _71f0(m, f, b, p),
+    0x3E665: cockpit.F_3e665,                 # (pilote perdu : texte centre)
 }
 
 

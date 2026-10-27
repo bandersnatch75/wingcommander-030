@@ -579,3 +579,30 @@ dans `CLAUDE.md` (Decisions d'architecture).
   `etat68.convertir(vues=True)` pour la comparer apres la mort.
 - **Suite** : l'ejection (touche E), l'appontage (AE = 1 : `0x3c22e`, debriefing `0x39c55`), la fin
   de mission et les funerailles (`0x3a385`).
+
+## 2026-10-27 : ejection (Ctrl E), capsule, pilote perdu
+
+- **Fait** : Ctrl E (`0x64c0`), l'ejection `0x3b960`, `0x249ea`, le pilote perdu `0x3be82` et leurs
+  dependances (camera scriptee `0x4a3b0` / `0x4a6e5` / `0x4a68d`, vues 10, 11, 13 de `0x2a1bd` /
+  `0x2988d`, vue 7 du cockpit, texte centre `0x3e665`) : modele `mission.F_3b960`, `F_249ea`,
+  `F_3be82`, `ia.F_4a6e5`... ; 68030 `src/ejection.i` (cinematiques), `combat.i` (camera scriptee,
+  vues), `boucle.i` (Ctrl E), `depart.i` (vue 7). VOL.PRG : en campagne, AE = 2 -> ejection, puis
+  `0x249ea`, et AE = 3 -> pilote perdu, avant le message de sortie. Detail : `docs/analyse.md`,
+  "Ejection".
+- **Appels lointains des overlays** : leurs segments sont des selecteurs (table des segments de
+  l'en-tete FBOV) : `overlays.py WC.EXE appels ADR` les resout tous (avant : relevees dynamiques).
+- **Falcon** : la table des vues de la capsule (COCKPIT.VGA bloc 8, 938 octets, des mots) est dans
+  `mission.bin` (cle 0x108, avec les tables des cockpits) et copiee dans le tas proche (`alloc_proche`,
+  comme le malloc `0x4adf` de l'original) ; `etat68` : tables du pilote (`2530`, `253A`), script de la
+  camera (`2544`), `255A`, `9E9E`, `3BCC`, `6628`, `9D7A` en ordre 68000 (sans cela : indices
+  d'images faux, NONMOD 60). `images.bin` : PILOTANM blocs 1 (pilote) et 2 (capsule).
+- **Verifie** : contre l'original (`verif_ia.py -g -q -e 20`, nouvelle option `-e N` : Ctrl E au pas
+  N) : 0 ecart sur toutes les fonctions de l'ejection (pilote recupere). 68030 contre modele
+  (`EJECT=30 aff68.py c 100` ; `PERDU=1` : AE = 3 force apres `0x249ea`) : 221 images (621 avec le
+  pilote perdu), 0 differente, etat identique. Hatari : `VOLEJ.PRG` (AE = 2 force au tour 200 ;
+  `scripts/serie.sh VOLEJ.PRG 600 48 40`) : pilote, Hornet abandonne qui explose, capsule ("BEACON
+  ACTIVE"), poursuite, fondu, "Fin du vol : AE = 2".
+- **Non verifie contre l'original** : le pilote perdu (il faut le porte-avions detruit) ; une touche
+  pendant la cinematique (l'abrege : hors modele, comme la mort).
+- **Suite** : l'appontage (AE = 1 : `0x3c22e`, debriefing `0x39c55`), la fin de mission (et ce qui
+  suit le pilote recupere), les funerailles (`0x3a385`).

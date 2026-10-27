@@ -6,7 +6,8 @@
 #   missions : nombre (mot), puis par mission : serie, numero (mots), 6 blocs (destination,
 #     taille : mots ; octets, pairs) = ce que 0x3601a copie de MODULE.000 dans le DGROUP ;
 #   cockpits : nombre, puis par cockpit : classe, destination (E464), taille (octets), mots :
-#     table des vues (fichier classe + 0x11 : PCSHIP.V04, PCSHIP.V00 ; bloc 6) ;
+#     table des vues (fichier classe + 0x11 : PCSHIP.V04, PCSHIP.V00 ; bloc 6) ; puis la capsule
+#     d'ejection (classe 0x108 : COCKPIT.VGA, bloc 8) ;
 #   tailles : nombre, puis (fichier, bloc : mots ; taille : mot long) des images de la liste
 #     2D22 (budget de 0x3e96f) ;
 #   decor : objets de decor des series (CAMP.000, bloc 0 : 13 x 4 x (image, lacet, tangage, roulis)) ;
@@ -33,6 +34,7 @@ RACINE = Path(__file__).resolve().parents[2]
 # missions (serie, numero) : le TrainSim (serie 0 : les 4 adversaires), la campagne (Enyo 1)
 MISSIONS = [(0, b) for b in range(4)] + [(1, 0)]
 COCKPITS = (4, 0)                        # classes : TrainSim (PCSHIP.V04), Hornet (PCSHIP.V00)
+CAPSULE = 0x108                          # capsule d'ejection : COCKPIT.VGA (fichier 8), bloc 8 (0x3b960)
 
 
 def converti(dest, octets):
@@ -60,9 +62,12 @@ def main():
                 ((a << 12) + (b << 10), 0x400, 0x9156), ((128 * a + 32 * b) * 0x2A, 0x540, 0x6E80),
                 ((4 * a + b) * 0x28, 0x28, 0x959C), (a * 0x28, 0x28, 0x9574))):
             missions += bloc(dest, mission.bloc(nom, k)[off:off + n])
-    cockpit = struct.pack(">H", len(COCKPITS))
-    for cls in COCKPITS:                 # (tables des vues : des mots)
-        vues = mission.bloc(mission.fichier(m, cls + 0x11), 6)
+    cockpit = struct.pack(">H", len(COCKPITS) + 1)
+    for cls in COCKPITS + (CAPSULE,):    # (tables des vues : des mots)
+        if cls == CAPSULE:
+            vues = mission.bloc(mission.fichier(m, 8), 8)
+        else:
+            vues = mission.bloc(mission.fichier(m, cls + 0x11), 6)
         mots = struct.unpack(f"<{len(vues) // 2}H", vues)
         cockpit += struct.pack(">HHH", cls, 0xE464, len(vues)) + struct.pack(f">{len(mots)}H", *mots)
     t = mission.bloc("CAMP.000", 0)      # objets de decor des series (f_3eeda : 4 x 4 mots)

@@ -4399,9 +4399,61 @@ def F_2b06b(m):
 CAMERA_OBJET = 0x3D
 
 
+# --- camera scriptee (overlay 0x4a3b0 ; ejection : script DGROUP:2544) ---------------------------
+def F_4a6e5(m, script):
+    """Debut d'un script de camera (3BCE = 1, 9E9E : mots du script) : camera immobile, axes du
+    monde, premieres commandes ; distance de coupure C42A = 100."""
+    m.sw(0x3BCE, 1)
+    m.svec(VIT + 12 * CAMERA_OBJET, [0, 0, 0])   # (0x26f4a)
+    F_27ae2(m, CAMERA_OBJET)
+    m.sw(0x9E9E, script)
+    F_4a3b0(m)
+    m.sw(0xC42A, 0x64)
+
+
+def F_4a3b0(m):
+    """Commandes du script jusqu'a une attente : -1 fin (3BCC = -1, 3BCE = 0), 0xE n : attendre n
+    pas (BC08), 3 v : vue v sur l'objet 3BCC ; 0xD : fin du lot (attente des rotations)."""
+    import mission
+    while True:
+        p = m.w(0x9E9E) & 0xFFFF
+        op = m.w(p)
+        if op == -1:
+            m.sw(0x3BCC, -1)
+            m.sw(0x3BCE, 0)
+            return
+        if op == 0xE:
+            m.sw(0xBC08, m.w(p + 2))
+            return
+        m.sw(0x9E9E, p + 2)
+        if op == 3:
+            m.sw(0x9E9E, p + 4)
+            mission.F_2a1a4(m, m.w(p + 2), m.w(0x3BCC))
+        elif 0 <= op <= 0x10 and op != 0xD:
+            raise NonModelise("commande %d de la camera scriptee (0x4a3b0)" % op)
+        if m.w(m.w(0x9E9E) & 0xFFFF) == 0xD:
+            return
+
+
+def F_4a68d(m):                          # a chaque pas (0x2988d, 3BCE = 1) : attente du script
+    p = m.w(0x9E9E) & 0xFFFF
+    op = m.w(p)
+    if op == 0xD:                        # (rotations de la camera finies)
+        fini = 1 if (1 if m.w(0xD24A) == m.w(0xCA3A) else 0) == m.w(0xCE98) else 0
+        if not fini:
+            m.sw(0x9E9E, p + 2)
+            F_4a3b0(m)
+    elif op == 0xE:
+        n = m.w(0xBC08)
+        m.sw(0xBC08, n - 1)
+        if n < 1:
+            m.sw(0x9E9E, p + 4)
+            F_4a3b0(m)
+
+
 def F_2988d(m):                          # camera (objet 61) selon le mode de vue (6624)
     if m.w(0x3BCE) == 1:
-        raise NonModelise("0x4a68d")
+        F_4a68d(m)
     vue = m.w(0x6624)
     if vue == 0:                         # cockpit : la camera est le joueur
         F_27bc4(m, 0, CAMERA_OBJET)
@@ -4416,6 +4468,26 @@ def F_2988d(m):                          # camera (objet 61) selon le mode de vu
         v_neg(m, AVANT + 12 * k)
         m.svec(VIT + 12 * k, m.vec(VIT))
         m.svec(pv(k), m.vec(POS))
+    elif vue == 10:                      # (ejection) dans la capsule : camera = objet 6600
+        t = m.b(0x6600)
+        F_27bc4(m, t, CAMERA_OBJET)
+        m.svec(VIT + 12 * CAMERA_OBJET, m.vec(VIT + 12 * t))
+        m.svec(pv(CAMERA_OBJET), m.vec(pv(t)))
+    elif vue == 11:                      # (ejection) vers l'objet 6600, a 600 au moins
+        k, t = CAMERA_OBJET, m.b(0x6600)
+        d = [s32(b - a) for a, b in zip(m.vec(pv(k)), m.vec(pv(t)))]
+        if s32(m.t.longueur(d)) < 0x25800:
+            n = s32(m.t.longueur(d))     # (0x2754f : normalise, sauf s'il est nul)
+            u = [fdiv(c, n) for c in d] if n else list(d)
+            u = [s32(a + fmul(c, -0x25800)) for a, c in zip(d, u)]
+            m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), u)])
+        m.svec(AVANT + 12 * k, d)
+        F_27c33(m, k)
+        m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(VIT + 12 * k))])
+    elif vue == 13:                      # (pilote perdu) la camera recule, nez sur le joueur
+        k = CAMERA_OBJET
+        m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(VIT + 12 * k))])
+        _orienter(m, k, m.vec(POS))      # (0x26c90(0))
     elif vue == 12:                      # pilote automatique : la camera glisse vers sa gauche
         k = CAMERA_OBJET                 #  (10 par pas) et suit le joueur
         t = [fmul(c, -0xA00) for c in m.vec(DROITE + 12 * k)]
@@ -4719,7 +4791,14 @@ def F_6347(m):
         raise NonModelise("vue 8 (0x5fce)")
     if m.w(0x3077) == 0 and m.b(0x6609) in TOUCHES_CAMPAGNE:
         k = m.b(0x6609)                      # (sans nouvel appui : rien, comme l'original)
-        if (si and k != 0x1E) or k in (0x41, 0x58):
+        if k == 0x12:                        # Ctrl E : ejection (0x64c0), si le siege (systeme 7,
+            if si and ctrl and m.b(0xD253) != 4:   # D253) n'est pas detruit : tirage, 0 -> AE = 2
+                if F_ae23(m, m.b(0xD253), 0) == 0:
+                    m.sw(0xAE, 2)
+                else:
+                    import instruments
+                    instruments.F_2229e(m)   # (son de l'echec)
+        elif (si and k != 0x1E) or k in (0x41, 0x58):
             raise NonModelise("touche %x de la campagne (0x6347)" % k)
     k = m.b(0x6609)
     if k in (0x11, 0x14, 0x20, 0x22):        # cockpit (0x24c6d)

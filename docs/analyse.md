@@ -175,6 +175,13 @@ y compris par les talons d'overlays).
 - Plus gros : `10C8` (fichier `0x215a0`, 14 253 octets, 120 entrees : cockpit et instruments du
   vol), `1135` (`0x2c8b0`, 13 963), `110B` (`0x26ad0`, 11 061), `112A` (`0x29800`, 10 739, appele
   par la mise a jour du vol).
+- **Appels lointains dans le code d'un overlay** (2026-10-27) : `rel` octets apres le code, des mots
+  = offsets des segments a reloger ; ces segments bruts (`0x8`, `0x10`, `0x460`...) sont des
+  **selecteurs** : selecteur / 8 = indice dans la table des segments (en-tete FBOV : `+8` offset
+  fichier de la table, `0x11840` ; `+C` 178 entrees de 8 octets, `+0` paragraphe dans l'image).
+  Paragraphe d'un talon : appel de l'overlay par son point d'entree ; sinon racine
+  (`0x1200 + 16 p + off`). Ex. `0x8:0x1f9d` -> `0x3be` -> `0x6d7d`. `overlays.py WC.EXE appels ADR` :
+  les appels lointains resolus de l'overlay qui contient ADR.
 
 ## Conteneur des fichiers de donnees (observe, tous les fichiers de GAMEDAT, 2026-10-20)
 `tools-py/wc/conteneur.py` (resume, `-x` : extraction des blocs).
@@ -1217,6 +1224,42 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   la suite n'est pas rejouable par l'outil) ; le fondu : les 3 appels du banc (deux dans
   l'introduction, la mort ; 63 pas chacun, fondu au noir) identiques pas a pas au modele
   (`mission.fondu`).
+- **Ejection** (2026-10-27 ; **Ctrl E**, `0x64c0` dans `0x6347` : nouvel appui, Ctrl tenu, siege
+  (systeme 7, `D253`) pas detruit (4) ; tirage `0xae23(D253, 0)` : 0 -> `AE = 2`, sinon le son de
+  l'echec `0x2229e`). Aiguillage `0x40514` : `0x3b960`, puis `0x249ea` (campagne : vague du joueur
+  `6EA6 + 0x2A [8CF4]` dans l'etat 3, porte-avions detruit, et pas d'ennemi a moins de 30 000
+  (`0x45afa`) -> `AE = 3`) ; `AE = 3` : `0x3be82` (pilote perdu) ; sinon recupere (`AE = 0`, `2FFE`
+  = 1, `C27C` = max(`C27C` - 1, 0), `C27A` + 1 (ejections ; a la 1re `3006` = 3), `2FFA` = 1, puis la
+  fin de mission). **`0x3b960`** : images des escortes et cockpit rendus, sons de la carte
+  (`0x3f764`), musique ; **vue 9** : 10 pas, cockpit sans verriere (fichier du cockpit, bloc 3) et le
+  pilote qui monte (PILOTANM.VGA bloc 1 : images `[2530 + 2k]`, `[253A + 2k]` si != -1, puis 5 en y + 1 ;
+  k = min(pas, 4) ; y = 199, puis -4, -8... (20 au plus) a partir du 3e pas) ; table des vues de la
+  capsule (COCKPIT.VGA, bloc 8 : `0x76e1`, taille `0x113e1`, malloc `0x4adf`, lecture `0x71f0` ->
+  `9EB2`), `628B` = PILOTANM bloc 2 ; **capsule** : objet `6628` (`0x286b8`), classe `0x38`
+  (`0x2cacc`), `BB8E` = `0x7D00`, axes et position du joueur, vitesse = haut x -5 + celle du joueur ;
+  **vue 10** (`0x3ea73(7)` : COCKPIT.VGA bloc 7 plein ecran, geometrie 0 de la table de la capsule ;
+  camera = l'objet 6600) : 10 pas, le cockpit de la capsule (blocs 0 et 5) qui descend ; camera : axes
+  du joueur tournes (avant = son haut, haut = -son avant), 600 sous la capsule ; **camera scriptee**
+  (overlay `0x4a3b0` ; `0x4a6e5` : `3BCE` = 1, `C42A` = 100 ; script en `2544` : `3 11`, `0xE 70`,
+  `3 10`, `0xE 80`, `3 4`, `-1` ; commandes : -1 fin (`3BCC` = -1, `3BCE` = 0), `0xE n` attente de n
+  pas (`BC08`, `0x4a68d` a chaque pas depuis `0x2988d`), 3 v : vue v sur `3BCC` (`0x2a1a4`), 0xD fin du
+  lot ; les autres commandes (0-0x10 : position, rotations, vitesses de la camera...) ne servent pas
+  ici) ; **vue 11** (`0x3ea73(4)`, rotations de la camera nulles ; la camera vise l'objet 6600 et se
+  replace a 600 de lui s'il est plus pres, puis avance de sa vitesse) ; 201 pas au plus (fin de la
+  musique `0x7f2e`), la capsule tourne (tangage 4, `0x27d1f`), au 10e le chasseur abandonne explose
+  (`0x2e449(0)`, son `0x536`) ; fondu a `2E16`, ecran rempli, palette, musique arretee.
+  **`0x3be82`** (pilote perdu) : AC = 1, cockpit rendu, **vue 13** (`0x3ea73(4)` ; joueur et `662C`
+  immobiles ; camera aux axes de 6600, nez sur le chef de la vague (`0x45353`), 10 dessous et 400
+  derriere, reculant de 35 par pas, nez sur le joueur), `9D60` = TITLE.VGA bloc 1 ; 400 pas, du 160e
+  le texte `[255A]` ("With your carrier destroyed, you drift endlessly through the void..."), du 300e
+  `0x25B1` ("THE END") : **`0x3e665`** (lignes de 16 centrees dans 320 x 128, l'argument y n'est pas
+  lu ; lettres sans echelle, image = lettre - 'A', '.' `0x3A`, ',' `0x3B` ; pas = etendue droite
+  (`0xd565` -> `0xd306`) + 2 ; espace 6) ; fondu. **Verifie** contre l'original (`verif_ia.py -g -q -e
+  20`, campagne, Ctrl E au pas 20 : pilote recupere) : `0x6347`, `0x2a1bd` / `0x2a1a4`, `0x2988d`
+  (vues 10 et 11), `0x4a6e5`, `0x4a68d` (152 appels), `0x5515`, `0x286b8`, `0x2cacc`, `0x249ea`,
+  `0x30cea`, `0x3f459`, `0x30d29`, `0x45353` : 0 ecart. Le pilote perdu (porte-avions detruit) ne se
+  produit pas dans la mission 1 : `0x3be82`, la vue 13 et `0x3e665` ne sont pas verifies contre
+  l'original (68030 = modele : aff68).
 - **Collisions** (modelisees, 0 ecart ; `0x2b89d` selon le type de i) : **leurre** (11,
   `0x2bb31`) : sauf contre son tireur pendant son delai, poussee = vitesse x masse (`0x28802`),
   puis explosion, vitesse nulle. **Missile** (10, `0x2bade`) : test sur l'image (`0x48610`,
