@@ -4678,7 +4678,22 @@ F_2988d:
 	bra	v_copie
 .b:	cmp.w	#4,d0
 	beq	p_vue_poursuite
-	cmp.w	#12,d0
+	cmp.w	#9,d0
+	bne.s	.b12
+	moveq	#0,d0			; mort du joueur : camera a sa place, vers l'arriere
+	moveq	#CAMERA_OBJET,d1
+	bsr	F_27bc4
+	lea	O_DROITE+12*CAMERA_OBJET(a5),a0
+	bsr	v_neg
+	lea	O_AVANT+12*CAMERA_OBJET(a5),a0
+	bsr	v_neg
+	lea	O_VIT(a5),a0
+	lea	O_VIT+12*CAMERA_OBJET(a5),a1
+	bsr	v_copie
+	lea	O_POS(a5),a0
+	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	bra	v_copie
+.b12:	cmp.w	#12,d0
 	bne.s	.nm
 	lea	O_DROITE+12*CAMERA_OBJET(a5),a1	; pilote automatique : la camera glisse vers sa
 	lea	O_POS+12*CAMERA_OBJET(a5),a0	;  gauche (10 par pas) et suit le joueur

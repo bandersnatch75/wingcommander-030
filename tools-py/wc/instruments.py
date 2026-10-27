@@ -970,15 +970,15 @@ def F_3ea73(m, v):
     P.tm_remplir(m, 0xA83C, octet(m, 0x2E16))
     m.sb(0x3BEE, v)
     m.sb(0x9D64, m.b(0xBFF4) + 0x11)
-    if v == 4:                               # plein ecran (320 x 128 en y = 24) : cadre (2E06)
-        if m.w(0x2E06) == 1:
+    if v in (4, 6):                          # plein ecran (4 : 320 x 128 en y = 24, cadre 2E06 ;
+        if v == 4 and m.w(0x2E06) == 1:      #  6 : 320 x 200, geometrie 5)
             if m.l(0x9D76) != 0:
                 P.tm_image(m, ECRAN, 0, 0, m.l(0x9D76), 0)
             else:
                 p = m.frontiere(0x72DB, 8, 6, 0)
                 P.tm_image(m, ECRAN, 0, 0, p, 0)
                 m.frontiere(0x10612, p)
-        frontieres.F_87c1(m, 4)
+        frontieres.F_87c1(m, 5 if v == 6 else 4)
         m.sw(0xC2, 1)
         for k, val in enumerate((0, 0, m.w(0x3BE0) - 1, m.w(0x3BE2) - 1)):
             m.sw(0xA816 + 2 * k, val)

@@ -33,6 +33,8 @@ def _toile(m, desc, clip=None):
 # --- SUPERTM.DRV --------------------------------------------------------------------------------
 def su_dessiner(m, desc, x, y, img, index, angle, ech, drap):
     """Entree 0 (0x15e9) : image mise a l'echelle et tournee ; m.etat_rot : cs:[0x4aa]."""
+    if (img >> 16) & 0xFFFF == 0:       # (segment nul : pas d'image, comme TM.DRV)
+        return
     s, t, rendre = _toile(m, desc)
     m.etat_rot = echelle.dessiner(t, m.collection(img), index & 0xFFFF, x, y, ech & 0xFFFF, angle,
                                   drap & 0xFFFF, s.clip, getattr(m, "etat_rot", 0))
@@ -41,6 +43,8 @@ def su_dessiner(m, desc, x, y, img, index, angle, ech, drap):
 
 def su_effacer(m, desc, x, y, img, index, angle, ech, drap, couleur):
     """Entree 1 (0x1532) : boite englobante du dessin remplie de couleur."""
+    if (img >> 16) & 0xFFFF == 0:
+        return
     s, t, rendre = _toile(m, desc)
     echelle.effacer(t, m.collection(img), index & 0xFFFF, x, y, ech & 0xFFFF, angle, drap & 0xFFFF,
                     s.clip, couleur & 0xFF)

@@ -8,7 +8,8 @@
 # 0) si le vaisseau en a une autre : pour verifier celles que le TrainSim ne choisit pas ; -t : le
 # joueur vise l'adversaire (souris sur sa position a l'ecran) et tire (bouton tenu) ; -c : tous les
 # 60 pas, l'adversaire est place contre le joueur (choc de vaisseaux) ; -a N : touche A (pilote
-# automatique) au pas N ; -p : crochets poses avant
+# automatique) au pas N ; -g : fonctions des overlays reconnues a chaque instruction (lent ; overlays
+# deplaces apres leur lecture) ; -q : ni touches ni souris au hasard (le parcours du script) ; -p : crochets poses avant
 # le clic sur l'adversaire (preparation de la mission, 0x305c7, puis PAS pas) ; -s SCRIPT : autre
 # parcours jusqu'au vol (scripts/campagne.txt : premiere mission de la campagne).
 import random
@@ -82,7 +83,8 @@ FONCTIONS = {
     0x4879A: (lambda m, a: AST.F_4879a(m, ((a & 0xFF) ^ 0x80) - 0x80), 1, 0),
     0x48FCB: (AST.F_48fcb, 2, 0), 0x48F22: (AST.F_48f22, 1, 0), 0x48F3E: (AST.F_48f3e, 1, 0),
     0x48818: (AST.F_48818, 2, 0), 0x48EA0: (AST.F_48ea0, 1, 16), 0x48C7B: (AST.F_48c7b, 2, 16),
-    0x48E80: (AST.F_48e80, 0, 16), 0x3E769: (ia.F_3e769, 1, 0), 0x210BE: (ia.F_210be, 0, 0), 0x31763: (ia.F_31763, 1, 0), 0x2B816: (AST.F_2b816, 2, 0),
+    0x48E80: (AST.F_48e80, 0, 16), 0x3E769: (ia.F_3e769, 1, 0), 0x210BE: (ia.F_210be, 0, 0), 0x3B300: (mission.F_3b300, 0, 0),
+    0x30CEA: (mission.F_30cea, 0, 0), 0x30D29: (mission.F_30d29, 0, 0), 0x3F459: (mission.F_3f459, 0, 0), 0x31763: (ia.F_31763, 1, 0), 0x2B816: (AST.F_2b816, 2, 0),
     0x4868F: (lambda m, j, x, y, z: AST.F_4868f(m, j, [x, y, z]), 4, 0), 0x22B25: (mission.F_22b25, 1, 16),
     0x460DC: (mission.F_460dc, 2, 16), 0x304A9: (mission.F_304a9, 0, 0),
     0x2A1BD: (mission.F_2a1bd, 2, 0), 0x2A893: (mission.F_2a893, 0, 0),
@@ -153,7 +155,9 @@ AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
              0x72DB, 0x10612, 0x3EEDA, 0x3F587, 0x3E96F, 0x3F068, 0x307F9, 0x3EA73,
              0x70C4, 0x5415, 0x3E516, 0x83F6, 0x30AFB,
              # lancement d'une mission de la campagne (tube de lancement)
-             0x3C000)
+             0x3C000,
+             # mort du joueur : memoire du tas proche, police, tampons, sons, palette
+             0x4A10, 0x7550, 0xE101, 0x7F11, 0x7CC4, 0xEE9B, 0xCC00)
 # idem, relevees au site d'appel (overlay 10F0 charge a l'appel puis libere) : site -> (fonction,
 # instruction suivante)
 SITES = {0x2CA96: (0x24F77, 0x2CA9B),
@@ -212,11 +216,17 @@ def adresse(b, off):
 def main():
     a = sys.argv[1:]
     force, tir, choc, cmd, prep, fichier = None, False, False, False, False, None
-    auto = None
-    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"], ["-a"]):
+    auto, partout_g, calme = None, False, False
+    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"], ["-a"], ["-g"], ["-q"]):
         if a[0] == "-a":                 # pilote automatique : touche A au pas N du releve
             auto = int(a[1])
             a = a[2:]
+        elif a[0] == "-g":               # fonctions d'overlays reconnues a chaque instruction
+            partout_g = True
+            a = a[1:]
+        elif a[0] == "-q":               # pas de touches au hasard (cinematiques : une touche abrege)
+            calme = True
+            a = a[1:]
         elif a[0] == "-s":                 # autre parcours (scripts/campagne.txt : vol de la campagne)
             fichier = a[1]
             a = a[2:]
@@ -626,6 +636,23 @@ def main():
         accrocher_affichage()
         accrocher_fonctions()
         accrocher_sites()
+    if partout_g:                        # (overlays charges puis deplaces : leurs entrees reconnues
+        sigs = {}                        #  a chaque instruction, par leurs premiers octets ; aussi
+        for off, crochet in [(o, entree) for o in choix] + [(o, aff_entree) for o in AFFICHAGE]:
+            if off >= 0x20BC0:           #  les affichages)
+                sigs.setdefault(EXE[off:off + 6], []).append((off, EXE[off:off + 24], _masque(off),
+                                                              crochet(off)))
+
+        def partout2(mu, adr, taille, _):
+            if mu.mem_read(adr, 1)[0] != 0x55:
+                return
+            for off, sig, masque, f in sigs.get(bytes(mu.mem_read(adr, 6)), ()):
+                if (off, adr) in fonc_adr or (off, adr) in aff_adr:
+                    continue
+                lu = mu.mem_read(adr, 24)
+                if all(lu[k] == sig[k] for k in range(24) if masque[k]):
+                    f(mu, adr, taille, _)
+        b.mu.hook_add(UC_HOOK_CODE, partout2)
     p0, t0 = b.pas, b.ticks
     touches = ["haut", "bas", "gauche", "droite", "+", "-", "tab"]
     def attente_vide():                  # (vrai si un appel verifie est en cours)
@@ -667,15 +694,15 @@ def main():
                 b.appuyer(rnd.choice(touches + ["espace", "retour", "entree", ".", ",", "inser",
                                                 "suppr", "pave5", "pave7", "pave3", "w", "t", "g"]),
                           rnd.randint(1, 20))
-        elif b.ticks % 20 == 0:
+        elif b.ticks % 20 == 0 and not calme:
             b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
-        if b.ticks % 41 == 0 and not cmd:
+        if b.ticks % 41 == 0 and not cmd and not calme:
             b.appuyer(rnd.choice(touches), rnd.randint(4, 30))
         if auto is not None and b.pas >= p0 + auto:
             b.appuyer("a")
             auto = None
         b.tick()
-    print(f"{b.pas - p0} pas")
+    print(f"{b.pas - p0} pas" + (f" (fin du programme : {b.fini})" if b.fini is not None else "") + f", {b.ticks - t0} ticks")
     if attente_aff or avant_site or attente_ent:
         print("  releves restes ouverts :", [(hex(k), hex(v[0])) for k, v in attente_aff.items()],
               [hex(k) for k in avant_site], [(hex(k), v[0]) for k, v in attente_ent.items()])

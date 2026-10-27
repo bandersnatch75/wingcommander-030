@@ -518,9 +518,13 @@ f_3ea73:
 	move.w	$9f3c(a5),d1
 	add.w	$64d0(a5,d0.w),d1
 	move.w	d1,$8de8(a5)
-.v:	cmp.w	#4,d4			; (4 : plein ecran ; cadre 2E06 : affichage seul)
-	bls	.g
-	NONMOD	126			; autre vue (0x3ea73)
+.v:	cmp.w	#4,d4			; (4 : plein ecran ; cadre 2E06 : affichage seul ; 6 : plein
+	bls	.g			;  ecran 320 x 200, geometrie 5)
+	cmp.w	#6,d4
+	bne.s	.nm
+	moveq	#5,d4
+	bra.s	.g
+.nm:	NONMOD	126			; autre vue (0x3ea73)
 .g:	move.w	d4,d0
 	bsr	F_87c1
 	move.w	#1,$c2(a5)
@@ -1198,10 +1202,46 @@ F_2a1bd:
 	bls	.v
 	ifd	AFFICHAGE
 	cmp.w	#12,d4
-	beq.s	.v12
+	beq	.v12
+	cmp.w	#9,d4
+	beq	.v9
+	cmp.w	#4,d4
+	beq	.v4
 	endc
 	NONMOD	131			; autre vue (0x2a1bd)
 	ifd	AFFICHAGE
+.v4:	moveq	#4,d0			; poursuite (mort du joueur) : plein ecran ; camera a 1 200
+	bsr	aff_3ea73		;  derriere l'objet 6600, ses axes, immobile
+	tst.w	$3bce(a5)
+	bne	.c2
+	move.b	$6600(a5),d0
+	ext.w	d0
+	OV	O_AVANT,d0,a0,d1
+	lea	O_AVANT+12*CAMERA_OBJET(a5),a1
+	bsr	v_copie
+	move.l	a1,a0
+	move.l	#-$4b000,d0
+	bsr	v_fois
+	move.b	$6600(a5),d0
+	ext.w	d0
+	OV	O_POS,d0,a0,d1
+	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	bsr	v_copie
+	lea	O_AVANT+12*CAMERA_OBJET(a5),a0
+	bsr	v_plus
+	move.b	$6600(a5),d0
+	ext.w	d0
+	OV	O_HAUT,d0,a0,d1
+	lea	O_HAUT+12*CAMERA_OBJET(a5),a1
+	bsr	v_copie
+	moveq	#CAMERA_OBJET,d0
+	bsr	o_reorthonormer
+	lea	O_VIT+12*CAMERA_OBJET(a5),a0
+	bsr	v_zero
+	bra	.c2
+.v9:	moveq	#6,d0			; (mort du joueur) plein ecran 320 x 200
+	bsr	aff_3ea73
+	bra	.c2
 .v12:	moveq	#4,d0			; (pilote automatique) plein ecran, camera devant le joueur
 	bsr	aff_3ea73		;  (500 a droite, 2000 devant), immobile, sur lui
 	moveq	#0,d0

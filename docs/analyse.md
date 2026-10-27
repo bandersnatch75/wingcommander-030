@@ -1195,6 +1195,28 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   pilote automatique jusqu'au champ de Nav 2) : 1 500 pas dans le champ, 0 ecart (225 objets crees,
   31 062 collisions) ; entree dans la zone ; tirs (`-k`) : 20 asteroides touches, 4 eclats, 0 ecart.
   Mines (`0x48f3e`, `0x49033` : `660E`) : pas dans cette mission, non verifiees.
+- **Mort du joueur** (2026-10-27 ; fin du vol `[AE]` = 4 : objet 0 detruit `0x2e449`, pilote tue
+  `C8B8`, ou compteur `9D96` ; aiguillage `0x40514`, table `0x4084e` : 4 -> `0x3b300`, puis `0x3f63c`,
+  funerailles `0x3a385(1)`) : `0x3b300` : AC = 1 ; images des escortes rendues (`0x30cea` : tampon de
+  la vue `0xe101`, types 13 `0x30771`, `0x30afb` par place) ; **cockpit rendu** (`0x3f459`, si `2E10`
+  : listes `2DD0` / `2DB2` par `0x3e946`, `75B`, `769`, `75F`, `926`, radio `0x25f61` / `0x31063`,
+  table des vues `9EB2` = 0, `9D64` = classe + 0x11) ; musique (`0x7f11`, `0x7cc4`, `0x7eeb` : hors
+  modele) ; son `0x536`. **Vue 9** (`0x2a1bd` -> `0x3ea73(6)` : geometrie 5, plein ecran 320 x 200 ;
+  `0x2988d` : camera a la place du joueur, tournee vers l'arriere) : 8 pas, les 7 premiers avec la
+  scene (`0x6d7d`) et le cockpit brise (fichier du cockpit, bloc 3), le 8e sur le fond `2E17` ; par
+  dessus, le pilote qui se protege du souffle (PILOTANM.VGA bloc 0, images 0 a 7 en (160, 199)) ;
+  vue recopiee (`0x53bb`). Puis images rechargees (`0x30d29`), **vue 4** (poursuite, camera 0x4B000
+  derriere le joueur, nez sur lui) : 60 pas, le joueur explose au 3e (`0x2e449(0)`). Enfin
+  `0x30cea`, ecran (9EA2) passe en **fondu** a la couleur `2E16` (`0xee9b(1, c, 9EA2)` : couleurs
+  presentes a l'ecran `0xefd6` / `[7A3E]`, lues par `[7A42]` (3 mots de 6 bits), menees ensemble
+  par `0xf039` (Bresenham : ecarts |d|, M le plus grand, erreurs M / 2, un cran quand l'erreur
+  depasse M ; M pas) ; avant chaque pas une attente du retour de balayage `0xe19c` (port 3DA : 70 Hz)
+  puis `[7A46]`), ecran rempli de `2E16`, palette rendue de son ombre (`0xcc00`). Une touche abrege la
+  cinematique (hors modele). **Verifie** : contre l'original (`verif_ia.py -g -q`, scenario de
+  campagne ou le joueur meurt) : `0x30cea`, `0x3f459`, 0 ecart (le releve de `0x23aa2` reste ouvert :
+  la suite n'est pas rejouable par l'outil) ; le fondu : les 3 appels du banc (deux dans
+  l'introduction, la mort ; 63 pas chacun, fondu au noir) identiques pas a pas au modele
+  (`mission.fondu`).
 - **Collisions** (modelisees, 0 ecart ; `0x2b89d` selon le type de i) : **leurre** (11,
   `0x2bb31`) : sauf contre son tireur pendant son delai, poussee = vitesse x masse (`0x28802`),
   puis explosion, vitesse nulle. **Missile** (10, `0x2bade`) : test sur l'image (`0x48610`,

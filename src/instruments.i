@@ -15,7 +15,7 @@ I_PY		equ	$8CDE
 I_SOUS		equ	$8D78
 TAS_PROCHE	equ	$E464		; allocations dans le DGROUP (comme monde.py)
 TAS_LOIN	equ	$8000		; segments des tampons lointains
-TABLE_VUE	equ	$FF00		; table des lignes de la vue (DGROUP, hors du tas proche ; 128 lignes au plus)
+TABLE_VUE	equ	$FE70		; table des lignes de la vue (DGROUP, hors du tas proche ; 200 lignes au plus)
 TABLE_VGA	equ	$830C		; table des lignes de l'ecran (DGROUP)
 
 	section	text

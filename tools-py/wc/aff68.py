@@ -14,6 +14,9 @@
 #   (point, choisi, visites, groupe, vaisseaux du point, mode 10, force), puis l'ecran de droite
 #   redessine (0x24a1f, deux images : clignotement), compares au modele. BRIEFING=1 (campagne) : apres
 #   l'etape, les repliques du briefing (briefing.py), une par une.
+#   Campagne, fin du vol avec AE = 4 : la mort (mission.F_3b300 / mort.i), ses images, l'etat et les pas
+#   du fondu (mission.fondu) compares. CINE=dossier : aussi les images differentes (les deux) ;
+#   PLAGES=1 : plages des ecarts du DGROUP.
 # Binaire brut (une seule section, a $1000) dans build/u68/ ; images.bin : make_images.py.
 import random
 import struct
@@ -37,13 +40,13 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i"]
-SYMS = ["aff_cine", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i"]
+SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
-                                                  0x240000, 0x300000, 0x500000)
+                                                  0x240000, 0x300000, 0x600000)
 PILE, RETOUR = 0xFFFF0, 0xF00
-OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4, "pas": 5}
+OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4, "pas": 5, "mort": 6}
 
 ENTREE = """
 	org	$1000
@@ -54,6 +57,18 @@ ENTREE = """
 ; efface d'abord), 5 un pas du briefing (brief_pas -> d0)
 aff_cine:				; (image d'une cinematique : CINE=dossier)
 	rts
+aff_fondu:				; (fondu de la mort : chaque pas compare a mission.fondu)
+	movem.l	d0-d7/a0-a4,-(sp)
+	bsr	fondu_debut
+	bsr	aff_fondu_vu		; (depart)
+.l:	bsr	fondu_pas
+	beq.s	.f
+	bsr	aff_fondu_vu
+	bra.s	.l
+.f:	movem.l	(sp)+,d0-d7/a0-a4
+	rts
+aff_fondu_vu:
+	rts
 aff_entree:
 	move.l	sp,nm_sp
 	move.l	#.r,nm_retour
@@ -62,6 +77,7 @@ aff_entree:
 	move.l	#aff_crochet,crochet_affichage
 	move.l	#aff_crochet_r,crochet_rapide
 	move.l	#aff_cine,crochet_image
+	move.l	#aff_fondu,crochet_fondu
 	move.l	#.ent,crochet_entree
 	tst.w	d0
 	bne.s	.e
@@ -70,7 +86,10 @@ aff_entree:
 	bsr	init_ecran
 	move.w	$8501(a5),si_6e29
 	rts
-.e:	cmp.w	#5,d0
+.e:	cmp.w	#6,d0
+	bne.s	.e5
+	bra	F_3b300
+.e5:	cmp.w	#5,d0
 	bne.s	.e4
 	bra	brief_pas
 .e4:	cmp.w	#4,d0
@@ -252,6 +271,7 @@ class Aff68:
         mu.mem_write(0x1000, code)
         self.adr = dict(zip(SYMS, struct.unpack(f">{len(SYMS)}L", code[4:4 + 4 * len(SYMS)])))
         images = (RACINE / "build/data/images.bin").read_bytes()
+        assert IMAGES + len(images) <= SCRIPT, "images.bin deborde sur SCRIPT"
         mu.mem_write(IMAGES, images)
         for nom, v in (("aff_images", IMAGES), ("aff_ecran", ECRAN), ("aff_vue", VUE),
                        ("aff_tas", TAS), ("aff_carte", CARTE)):
@@ -282,6 +302,13 @@ class Aff68:
                 d = sum(1 for a, b in zip(e, self.images_modele[n[0]]) if a != b)
                 if d:
                     self.cine_ecarts.append((n[0], d))
+                    if cine:                    # (image differente : les deux en PNG)
+                        from PIL import Image
+                        pal = bytes(min(255, v * 4 + v // 16) for v in self.lire(self.adr["aff_dac"], 768))
+                        for nom, octets in (("68", e), ("mod", self.images_modele[n[0]])):
+                            im = Image.frombytes("P", (320, 200), bytes(octets))
+                            im.putpalette(pal)
+                            im.save(Path(cine) / f"ecart_{n[0]:03d}_{nom}.png")
             n[0] += 1
             if cine and n[0] % 10 == 1:
                 from PIL import Image
@@ -289,6 +316,19 @@ class Aff68:
                 im.putpalette(bytes(min(255, v * 4 + v // 16) for v in self.lire(self.adr["aff_dac"], 768)))
                 im.save(Path(cine) / f"cine_{n[0]:03d}.png")
         mu.hook_add(UC_HOOK_CODE, image, None, self.adr["aff_cine"], self.adr["aff_cine"])
+        self.fondu = f = {"ref": None, "k": 0, "ecarts": 0}     # (fondu : pas compares au modele)
+
+        def fondu(mu_, adr, taille, _):
+            dac = self.lire(self.adr["aff_dac"], 768)
+            if f["ref"] is None:
+                import mission
+                f["ref"] = mission.fondu(dac, self.lire(ECRAN, 64000), self.lire(DGROUP + 0x2E16, 1)[0])
+                f["k"], f["ecarts"] = 0, 0
+                return
+            if f["k"] >= len(f["ref"]) or f["ref"][f["k"]] != dac:
+                f["ecarts"] += 1
+            f["k"] += 1
+        mu.hook_add(UC_HOOK_CODE, fondu, None, self.adr["aff_fondu_vu"], self.adr["aff_fondu_vu"])
         garde = __import__("os").environ.get("GARDE")       # GARDE=debut-fin (DGROUP) : ecritures
         if garde:
             lo, hi = (int(x, 16) for x in garde.split("-"))
@@ -346,13 +386,21 @@ def ecarts(nom, a, b, sortie, base=0, pas=None):
         else:
             ex = ", ".join(f"{base + k:04X} {a[k]:02x}/{b[k]:02x}" for k in d[:12])
         sortie.append(f"  {nom} : {len(d)} octets ({ex})")
+        if __import__("os").environ.get("PLAGES") and not pas:     # (PLAGES=1 : plages d'ecarts)
+            pl = []
+            for k in d:
+                if pl and k - pl[-1][1] <= 8:
+                    pl[-1][1] = k
+                else:
+                    pl.append([k, k])
+            sortie.append("    plages : " + " ".join(f"{base + x:04X}-{base + y:04X}" for x, y in pl[:40]))
     return len(d)
 
 
-def comparer(m, u, quand):
-    """Ecarts entre le monde Python m et le 68030 u (68030 / Python)."""
+def comparer(m, u, quand, vues=False):
+    """Ecarts entre le monde Python m et le 68030 u (68030 / Python) ; vues : etat68.convertir."""
     s = []
-    attendu = etat68.convertir(bytes(m.d[:0x10000]))
+    attendu = etat68.convertir(bytes(m.d[:0x10000]), vues=vues)
     obtenu = u.lire(DGROUP, 0x10000)
     ecarts("DGROUP", obtenu, attendu, s)
     ecarts("ecran", u.lire(ECRAN, 64000), bytes(m.ram[0xA0000:0xA0000 + 64000]), s, pas=320)
@@ -459,6 +507,26 @@ def main():
             return 1
         if r:
             print("fin du vol, AE =", r)
+            if r == 4 and adv is None:       # campagne : mort du joueur (0x3b300)
+                import mission
+                u.images_modele.clear()
+                u.cine_n[0] = 0
+                u.cine_ecarts.clear()
+                try:
+                    mission.F_3b300(m)
+                except ia.NonModelise as e:
+                    print("mort : modele :", e)
+                    return 1
+                nm = u.appel("mort")
+                print(f"  (mort : cinematique, {len(u.images_modele)} images,"
+                      f" {len(u.cine_ecarts)} differentes)" + (f" : {u.cine_ecarts[:4]}" if u.cine_ecarts else ""))
+                fd = u.fondu
+                fd_ok = fd["ref"] is not None and fd["k"] == len(fd["ref"]) and not fd["ecarts"]
+                print(f"  (mort : fondu, {fd['k']} pas sur {len(fd['ref'] or [])}, {fd['ecarts']} differents)")
+                if nm or not comparer(m, u, "mort", vues=True) or u.cine_ecarts or not fd_ok:
+                    print(f"mort : branche non modelisee {nm}") if nm else None
+                    return 1
+                print("mort : 0 ecart")
             break
     print(f"{t + 1} tours : 0 ecart" + (f" ({u.dsp.n} objets projetes par le modele du DSP)" if hasattr(u, "dsp") else ""))
     if image:

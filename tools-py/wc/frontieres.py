@@ -186,8 +186,9 @@ def f_307f9(m, c, place):
             m.so(0xBFE0, s, -1)
 
 
-def f_70c4(m, p):                         # memoire rendue : pointeur nul
-    m.sl(p, 0)
+def f_70c4(m, p):                         # memoire rendue : pointeur nul (None : pointeur de la pile)
+    if p is not None:
+        m.sl(p, 0)
 
 
 # --- cockpit et vue -----------------------------------------------------------------------------------
@@ -256,9 +257,9 @@ def f_3ea73(m, v):
         c = m.b(0xBFF4)
         m.sw(0x8DE6, m.w(0x9F3A) + m.w(0x64CE + 4 * c))
         m.sw(0x8DE8, m.w(0x9F3C) + m.w(0x64D0 + 4 * c))
-    if v not in (0, 1, 2, 3, 4):         # (4 : plein ecran ; cadre 2E06 : affichage seul)
-        raise ia.NonModelise("vue %d (0x3ea73)" % v)
-    F_87c1(m, v)
+    if v not in (0, 1, 2, 3, 4, 6):      # (4 : plein ecran 320 x 128, cadre 2E06 : affichage seul ;
+        raise ia.NonModelise("vue %d (0x3ea73)" % v)       #  6 : plein ecran 320 x 200, geometrie 5)
+    F_87c1(m, 5 if v == 6 else v)
     m.sw(0xC2, 1)
     for k, val in enumerate((0, 0, m.w(0x3BE0) - 1, m.w(0x3BE2) - 1)):
         m.sw(0xA816 + 2 * k, val)

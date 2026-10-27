@@ -112,7 +112,8 @@ main:
 	ifd	AFFICHAGE
 	move.l	#aff_crochet,crochet_affichage
 	move.l	#aff_crochet_r,crochet_rapide
-	move.l	#image_cine,crochet_image	; (pilote automatique : autopilote.i)
+	move.l	#image_cine,crochet_image	; (pilote automatique : autopilote.i ; mort : mort.i)
+	move.l	#fondu_ecran,crochet_fondu	; (mort : mort.i)
 	move.l	#images_bin,aff_images
 	move.l	#ecran_idx,aff_ecran
 	move.l	#vue_idx,aff_vue
@@ -276,7 +277,30 @@ main:
 	move.l	d0,ecran_arriere
 	bra	.boucle
 
-.fin:	lea	msg,a0			; message de sortie
+.fin:
+	ifd	AFFICHAGE
+	cmp.l	#4,d0			; campagne, joueur mort (AE = 4) : cinematique de la mort
+	bne.s	.fm			; (0x3b300, mort.i), jusqu'a l'ecran noir
+	tst.b	campagne
+	beq.s	.fm
+	bsr	horloge50
+	move.l	d0,derniere
+	lea	F_3b300,a0
+	bsr	logique
+	cmp.l	#-1,d0
+	beq.s	.fin2
+	move.l	ecran_avant,a0		; (ecran rempli, palette rendue)
+	bsr	aff_convertir
+	move.l	ecran_avant,a0
+	bsr	show_screen
+	bsr	vsync
+	ifd	ECRAN8
+	bsr	aff_palette_ecrire
+	endc
+	moveq	#4,d0
+.fm:
+	endc
+.fin2:	lea	msg,a0			; message de sortie
 	lea	msg_nm(pc),a1
 	cmp.l	#-1,d0
 	beq.s	.m1
@@ -466,6 +490,51 @@ image_cine:
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
+; Fondu de la mort (crochet_fondu, 0xee9b) : d0 = couleur cible ; un pas par VBL de 70 Hz comme
+; l'original (attente du retour de balayage, port 3DA) : 7 pas tous les 5 ticks de 50 Hz, ecran
+; converti et montre apres ceux de chaque tick.
+fondu_ecran:
+	movem.l	d0-d7/a0-a6,-(sp)
+	bsr	fondu_debut
+	bsr	horloge50
+	move.l	d0,fd_t
+	clr.w	fd_credit
+.l:	bsr	horloge50
+	move.l	d0,d1
+	sub.l	fd_t,d1
+	move.l	d0,fd_t
+	mulu	#7,d1
+	add.w	d1,fd_credit
+	moveq	#0,d5			; (fini ?)
+.p:	cmp.w	#5,fd_credit
+	blt.s	.m
+	subq.w	#5,fd_credit
+	bsr	fondu_pas
+	bne.s	.p
+	moveq	#1,d5
+.m:	move.l	ecran_avant,a0
+	bsr	aff_convertir
+	move.l	ecran_avant,a0
+	bsr	show_screen
+	ifd	ECRAN16
+	bsr	bord_noir
+	endc
+	bsr	vsync
+	ifd	ECRAN8
+	bsr	aff_palette_ecrire
+	endc
+	tst.w	d5
+	beq.s	.l
+	bsr	horloge50
+	move.l	d0,derniere
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+	section	bss
+fd_t:		ds.l	1		; horloge50 du dernier pas
+fd_credit:	ds.w	1		; pas de 70 Hz dus, x 5
+	section	text
+
 ; (logique) replique brief_k prete (brief_jouer) ; avant la premiere : mission, points de navigation,
 ; ecran efface -> d0 = 1, 0 a la fin
 brief_un:
@@ -568,6 +637,12 @@ autotest:
 	bne.s	.r
 	clr.b	$D236+1(a1)
 .r:
+	ifd	MORT			; (VOLMO : joueur mort au tour MORT, AE = 4 force : mort.i)
+	cmp.l	#MORT,d0
+	bne.s	.mo
+	move.w	#4,$AE(a1)
+.mo:
+	endc
 	ifd	AUTOPILOTE		; (VOLAU : touche A au tour 30, pilote automatique ; pas d'arrivee
 	lea	touches,a0		;  forcee)
 	cmp.l	#30,d0
@@ -1113,6 +1188,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"carte.i"
 	include	"briefing.i"
 	include	"autopilote.i"
+	include	"mort.i"
 	include	"depart.i"
 	include	"afficher.i"
 	endc
@@ -1210,8 +1286,8 @@ bord_st:	ds.w	1		; registre 0 de la palette du ST ($ff8240) du bureau
 travail:	ds.b	$10000		; segment des donnees de l'original (ordre 68000), a5
 	ifd	AFFICHAGE
 ecran_idx:	ds.b	64000		; ecran du jeu en index (VGA du PC)
-vue_idx:	ds.b	320*128		; tampon de la vue (lignes de 320 octets ; Hornet : 105 lignes ; plein
-					;  ecran du pilote automatique : 128 ; table FF00)
+vue_idx:	ds.b	320*200		; tampon de la vue (lignes de 320 octets ; Hornet : 105 lignes ; plein
+					;  ecran du pilote automatique : 128, de la mort : 200 ; table FE70)
 tas_loin:	ds.b	$10000		; tas lointain (segments $8000-$8FFF)
 carte_pc:	ds.w	$10000		; place de chaque octet du PC dans a5 (pc_mot)
 	endc

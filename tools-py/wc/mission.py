@@ -391,6 +391,19 @@ def F_2a1bd(m, v, obj):
     m.sw(0xC42A, ia.maxi(m.o(ia.RAYON, obj), 10) if obj != -1 else 10)
     if 0 <= v <= 3:
         m.affichage(0x3EA73, v)
+    elif v == 4:                         # poursuite (mort du joueur) : plein ecran ; camera a 1 200
+        m.affichage(0x3EA73, 4)          #  derriere l'objet 6600, ses axes, immobile
+        if m.w(0x3BCE) == 0:
+            t = m.b(0x6600)
+            k = 0x3D
+            d = [ia.fmul(c, -0x4B000) for c in m.vec(ia.AVANT + 12 * t)]
+            m.svec(ia.POS + 12 * k, [s32(a + b) for a, b in zip(m.vec(ia.pv(t)), d)])
+            m.svec(ia.HAUT + 12 * k, m.vec(ia.HAUT + 12 * t))
+            m.svec(ia.AVANT + 12 * k, d)
+            ia.F_27c33(m, k)
+            m.svec(ia.VIT + 12 * k, [0, 0, 0])
+    elif v == 9:                         # (mort du joueur) plein ecran 320 x 200
+        m.affichage(0x3EA73, 6)
     elif v == 12:                        # (pilote automatique) vue plein ecran, camera devant le
         m.affichage(0x3EA73, 4)          #  joueur (500 a droite, 2000 devant), immobile, sur lui
         ia.F_27bc4(m, 0, 0x3D)
@@ -505,3 +518,155 @@ def F_etape_trainsim(m):
     m.affichage(0x221A9)
     m.affichage(0x221A9)
     F_debut_boucle(m, m.w(0x307B))
+
+
+# --- mort du joueur (0x3b300, apres la boucle du vol : AE = 4) -----------------------------------------
+def F_30771(m):                          # images des types 13 rendues
+    for s in range(10):
+        if m.o(ia.TYPE, s) == 13:
+            m.affichage(0x70C4, 0xC754 + 4 * s)
+            m.so(0xBFE0, s, -1)
+
+
+def F_30cea(m):                          # images des escortes rendues (tampon de la vue rendu, puis rendu)
+    m.affichage(0x5363)
+    F_30771(m)
+    for si in range(3):
+        if m.b(0xC13A + 0xD * si) != -1:
+            m.affichage(0x30AFB, si)
+    m.affichage(0x5386)
+
+
+def F_30d29(m):                          # images des escortes rechargees
+    m.affichage(0x5363)
+    F_30771(m)
+    for si in range(3):
+        c = m.b(0xC13A + 0xD * si)
+        if c != -1:
+            m.affichage(0x307F9, c, si)
+
+
+def F_3e946(m, liste, arg):              # pointeurs d'une liste (6 octets par entree, fin 0) rendus
+    si = liste
+    while m.w(si) != 0:
+        p = m.w(si) & 0xFFFF
+        if m.l(p) != 0:
+            m.affichage(0x70C4, p)          # (arg : non utilise par le modele)
+        si += 6
+
+
+def F_25f61(m):                          # visage de la radio et ses images rendus
+    m.affichage(0x70C4, (0x8E90 + 4 * m.w(0xB08)) & 0xFFFF)
+    for a in (0x808, 0x810, 0x80C):
+        m.affichage(0x70C4, a)
+    for a in (0xB06, 0xB04, 0xB08):
+        m.sw(a, -1)
+
+
+def F_31063(m):                          # textes et visages de la radio (14 parleurs) rendus
+    for p in range(14):
+        for k in range(11):
+            a = 0x8ED6 + 0x2C * p + 4 * k
+            if m.l(a) != 0:
+                m.affichage(0x70C4, a)
+            if m.l(0x8E90 + 4 * p) != 0:
+                m.affichage(0x70C4, 0x8E90 + 4 * p)
+
+
+def F_3f459(m):
+    """Cockpit rendu (2E10) : tampon de la vue, table des vues, police 2, images des listes 2DD0 /
+    2DB2, du cockpit (75B, 769, 75F, 926), de la radio."""
+    if m.w(0x2E10) == 0:
+        return
+    m.sw(0x2E10, 0)
+    m.affichage(0x5363)
+    if m.w(0x9EB2):
+        m.affichage(0x4A10, m.w(0x9EB2))
+        m.sw(0x9EB2, 0)
+    m.affichage(0x7550, 2)
+    if m.l(0xA88C) != 0:
+        m.affichage(0xE101, 0xA96E)
+        m.affichage(0xE101, 0x9F14)
+    m.sb(0x9D64, m.b(0xBFF4) + 0x11)
+    F_3e946(m, 0x2DD0, 4)
+    F_3e946(m, 0x2DB2, 0)
+    for a in (0x75B, 0x769, 0x75F, 0x926):
+        m.affichage(0x70C4, a)
+    F_25f61(m)
+    F_31063(m)
+    m.affichage(0x4A10, m.w(0x8CBE))
+
+
+def fondu(dac, ecran, couleur):
+    """Fondu 0xee9b (affichage seul, reference du 68030 : mort.i) : couleurs presentes a l'ecran
+    (0xefd6, par ordre croissant), leurs composantes (6 bits) menees ensemble vers celles de la
+    couleur cible par 0xf039 (Bresenham : ecarts |d|, plus grand ecart M, erreurs M / 2 ; a chaque
+    pas, erreur + |d|, au-dela de M : -M et un cran vers la cible) ; M pas, une VBL (70 Hz) avant
+    chacun -> DAC apres chaque pas."""
+    presents = sorted(set(ecran))
+    cur = [dac[3 * k + j] for k in presents for j in range(3)]
+    cible = [dac[3 * couleur + j] for _ in presents for j in range(3)]
+    d = [abs(a - b) for a, b in zip(cur, cible)]
+    sens = [1 if a < b else -1 for a, b in zip(cur, cible)]
+    mx = max(d, default=0)
+    err = [mx // 2] * len(d)
+    out, dac = [], bytearray(dac)
+    for _ in range(mx):
+        for i in range(len(d)):
+            err[i] += d[i]
+            if err[i] > mx:
+                err[i] -= mx
+                cur[i] += sens[i]
+        for i, k in enumerate(presents):
+            dac[3 * k:3 * k + 3] = bytes(cur[3 * i:3 * i + 3])
+        out.append(bytes(dac))
+    return out
+
+
+def F_3b300(m):
+    """Mort du joueur (AE = 4) : AC = 1, cockpit rendu, musique ; vue 9 (plein ecran, camera a sa
+    place vers l'arriere) : 7 pas avec le cockpit brise (fichier du cockpit, bloc 3) et le pilote
+    qui se protege du souffle (PILOTANM.VGA, bloc 0, images 0 a 7 en (160, 199)), la 8e sur le fond
+    (2E17) ; puis vue 4 (poursuite) : 60 pas, le joueur explose au 3e ; ecran passe en fondu a la
+    couleur 2E16 (0xee9b : fondu, affichage seul), rempli, palette rendue (0xcc00). (Une touche abrege : hors modele.)"""
+    import cockpit
+    import pilotes as P
+    m.sw(0xAC, 1)
+    F_30cea(m)
+    F_3f459(m)
+    m.affichage(0x7F11)
+    if m.w(0x9D86) == 1:
+        m.affichage(0x7CC4, 0x20)
+    m.affichage(0x7EEB, 0x20, 2, 1)
+    expl = m.affichage_l(0x72DB, 2, 0, 0)
+    brise = m.affichage_l(0x72DB, m.b(0x9D64), 3, 0)
+    cockpit.son(m, 0x536, getattr(m, "ds", 0), 0, 0x7F, 0x40, 0x1E, 0xA)
+    F_2a1bd(m, 9, 0)
+    m.sw(0xB0, 1)
+    for f in range(8):
+        if f == 7:
+            P.tm_remplir(m, 0xA812, m.b(0x2E17) & 0xFF)
+        else:
+            F_6d7d(m)
+            P.tm_image(m, 0xA812, 0, 0, brise, 0)
+        P.tm_image(m, 0xA812, 0xA0, 0xC7, expl, f)
+        m.affichage(0x53BB)
+        m.image()
+    m.affichage(0x5363)
+    m.affichage(0x70C4, None)            # (images rendues : pointeurs de la pile)
+    m.affichage(0x70C4, None)
+    F_30d29(m)
+    F_2a1bd(m, 4, 0)
+    m.sw(0xB0, 1)
+    for f in range(0x3C):
+        if F_6d7d(m):
+            m.affichage(0x53BB)
+        if f == 2:
+            ia.F_2e449(m, 0)
+        m.image()
+    F_30cea(m)
+    m.sw(0x9EA8, 0)
+    m.sw(0x9EAC, 0xC7)
+    m.affichage(0xEE9B, 1, m.b(0x2E16) & 0xFF, 0x9EA2)
+    P.tm_remplir(m, 0x9EA2, m.b(0x2E16) & 0xFF)
+    m.affichage(0xCC00)

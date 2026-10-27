@@ -106,7 +106,9 @@ francais.
   joueur au point au tour 300 : 966 "Objective Reached", sa vague, puis la fin (Echap, tour 400) ; `VOLAS.PRG`
   (`-DCHAMP`) : aussi au point suivant au tour 350, champ d'asteroides de Nav 2 (`scripts/serie.sh
   VOLAS.PRG 1000 16 50` : asteroides de 1050 a 1550), Echap au tour 700 ; `VOLAU.PRG` (`-DAUTOPILOTE`) : touche A au tour 30, pilote
-  automatique (`scripts/serie.sh VOLAU.PRG 400 16 25` : cinematique, puis le cockpit vers 775) ; avant la mission de la
+  automatique (`scripts/serie.sh VOLAU.PRG 400 16 25` : cinematique, puis le cockpit vers 775) ; `VOLMO.PRG` (`-DMORT=200`) : joueur
+  mort au tour 200 (AE = 4 force), cinematique de la mort et fondu au noir (`src/mort.i` ; `scripts/serie.sh VOLMO.PRG 600
+  24 25`) ; avant la mission de la
   campagne, briefing anime (scenes, plan, sous-titres ; 7 pas de 70 Hz toutes les 5 VBL) :
   `src/briefing.i`, Espace / Echap ; `VOLBR.PRG` : VOLAC avec le briefing, `scripts/serie.sh
   VOLBR.PRG 500 24 150` : tout le briefing), preparation de la

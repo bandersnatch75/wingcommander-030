@@ -107,7 +107,7 @@ GLOBALES = (
     (0x6482, 0x26, 2),                             # points d'accroche des armes (suite de 6302)
     (0x6634, 4, 2), (0x663F, 1, 2), (0x7A4C, 1, 2),
     (0x80CC, 1, 2), (0x80DE, 1, 2), (0x80E2, 7, 2), (0x80F3, 2, 2),   # textes, paragraphe
-    (0x830C, 200, 2), (0xFF00, 128, 2),            # tables des lignes : ecran, vue (128 : plein ecran)
+    (0x830C, 200, 2), (0xFE70, 200, 2),            # tables des lignes : ecran, vue (200 : plein ecran)
     (0x84F7, 1, 4), (0x84FD, 1, 4),                # curseur : image, tampon
     (0x8CB2, 4, 2), (0x8CBA, 2, 2), (0x8CBE, 1, 4), (0x8CC8, 22, 2), (0x8D78, 10, 2),   # radar
     (0x8D3E, 2, 2), (0x8D48, 32, 2), (0x8D96, 1, 2), (0x8D9C, 1, 2),  # curseur, champs de texte
@@ -229,12 +229,13 @@ def carte():
 VUES_HORNET = (0xE464, 3704 // 2, 2)
 
 
-def convertir(d, carte_=None):
+def convertir(d, carte_=None, vues=False):
     """Image 68000 (64 Ko) depuis un DGROUP petit-boutiste (et inversement : retourner deux fois
-    les memes champs rend l'image de depart)."""
+    les memes champs rend l'image de depart). vues : table des vues du Hornet convertie meme
+    rendue (0x3f459 : le 68030 la laisse en place, dans son ordre)."""
     sortie = bytearray(d[:0x10000])
-    if carte_ is None and d[0xBFF4] == 0 and d[0x2E10] + d[0x2E11] == 1:   # (Hornet charge ;
-        # 2E10 = 1 : un mot, dans un ordre ou dans l'autre)
+    if carte_ is None and d[0xBFF4] == 0 and (vues or d[0x2E10] + d[0x2E11] == 1):   # (Hornet
+        # charge ; 2E10 = 1 : un mot, dans un ordre ou dans l'autre)
         a, n, t = VUES_HORNET
         for k in range(0x118, n):
             v = struct.unpack_from("<H", d, a + t * k)[0]

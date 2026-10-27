@@ -35,8 +35,9 @@ RACINE = Path(__file__).resolve().parents[2]
 DS = 0x1231                  # segment du DGROUP : celui de WC.EXE sans relogement (pointeurs lointains du DGROUP)
 VUE_SEG = 0x9000             # tampon de la vue (232 x 81, lignes de PAS_VUE octets)
 PAS_VUE = 320                # (comme l'ecran : memes pilotes 68030 pour les deux tampons)
-TABLE_VUE = 0xFF00           # table des lignes de la vue (DGROUP, hors du tas proche : la table
-                             # des vues du Hornet occupe E464-F2DC ; jusqu'a 105 lignes)
+TABLE_VUE = 0xFE70           # table des lignes de la vue (DGROUP, hors du tas proche : la table
+                             # des vues du Hornet occupe E464-F2DC ; jusqu'a 200 lignes : vue 9
+                             # de la mort, plein ecran)
 TM_SEG = 0x3DD4              # pilote TM.DRV (table de recoloriage des caracteres)
 TABLE_VGA = 0x830C           # table des lignes de l'ecran (DGROUP, 200 mots)
 TAS_PROCHE = 0xE464          # allocations dans le DGROUP (table des vues, sauvegardes)

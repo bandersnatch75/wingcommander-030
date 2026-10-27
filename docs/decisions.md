@@ -555,3 +555,27 @@ dans `CLAUDE.md` (Decisions d'architecture).
   nouvelle cible : le 68030 engageait la manoeuvre 10 au lieu de finir la manoeuvre (0x45821).
 - **Suite** : les cinematiques en `[AC]` = 2 (`0x3cb5a`, `0x3d7fc`, `0x3de42`) et leurs vaisseaux
   scriptes (`0x3e81e`).
+
+## 2026-10-27 : mort du joueur (cinematique 0x3b300, jusqu'a l'ecran noir)
+
+- **Fait** : `0x3b300` et ses dependances (cockpit rendu `0x3f459`, images des escortes `0x30cea` /
+  `0x30d29`, vues 9 et 4 de `0x2a1bd` / `0x2988d`, fondu `0xee9b`) : modele `mission.F_3b300`,
+  `mission.fondu` ; 68030 `src/mort.i` (avec AFFICHAGE). VOL.PRG : en campagne, a la fin du vol avec
+  AE = 4, la cinematique puis l'ecran noir, avant le message de sortie. Detail : `docs/analyse.md`,
+  "Mort du joueur".
+- **Falcon** : images montrees par `crochet_image` (comme le pilote automatique) ; le fondu
+  (`crochet_fondu` : `fondu_ecran`, voljeu.s) fait les pas de l'original (attente du retour de
+  balayage du VGA, 70 Hz) a 7 pas tous les 5 ticks de 50 Hz, l'ecran converti et montre apres ceux de
+  chaque tick ; il travaille sur `aff_dac` (gardee, puis rendue a la fin : `0xcc00`). Vue plein ecran
+  de 200 lignes : la table des lignes de la vue passe de FF00 (128 lignes) a **FE70** (200 lignes,
+  jusqu'a FFFF : en FF00, les lignes 128 et suivantes revenaient en DS:0 dans le modele, comme sur le
+  8086, et sortaient du DGROUP sur le 68030) ; `vue_idx` 320 x 200. `images.bin` : PILOTANM.VGA
+  bloc 0 (2,19 Mo ; aff68 : script deplace en $600000, il recouvrait la fin des images).
+- **Verifie** : `NAV=50 aff68.py c 1000` (le joueur meurt au tour 325) : la mort, 68 images identiques
+  au modele, l'etat ensuite, et les 63 pas du fondu du 68030 compares a `mission.fondu` (lui-meme
+  identique a l'original pas a pas, banc) : 0 ecart. Hatari : `VOLMO.PRG` (AE = 4 force au tour 200 ;
+  `scripts/serie.sh VOLMO.PRG 600 24 25`) : cockpit, pilote, poursuite et explosion, fondu, ecran noir.
+  La table des vues du Hornet rendue par `0x3f459` reste en place dans l'ordre du 68030 :
+  `etat68.convertir(vues=True)` pour la comparer apres la mort.
+- **Suite** : l'ejection (touche E), l'appontage (AE = 1 : `0x3c22e`, debriefing `0x39c55`), la fin
+  de mission et les funerailles (`0x3a385`).

@@ -4409,6 +4409,13 @@ def F_2988d(m):                          # camera (objet 61) selon le mode de vu
         m.svec(pv(CAMERA_OBJET), m.vec(pv(0)))
     elif vue == 4:
         _vue_poursuite(m)
+    elif vue == 9:                       # mort du joueur : camera a sa place, vers l'arriere
+        k = CAMERA_OBJET
+        F_27bc4(m, 0, k)
+        v_neg(m, DROITE + 12 * k)
+        v_neg(m, AVANT + 12 * k)
+        m.svec(VIT + 12 * k, m.vec(VIT))
+        m.svec(pv(k), m.vec(POS))
     elif vue == 12:                      # pilote automatique : la camera glisse vers sa gauche
         k = CAMERA_OBJET                 #  (10 par pas) et suit le joueur
         t = [fmul(c, -0xA00) for c in m.vec(DROITE + 12 * k)]

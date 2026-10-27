@@ -46,6 +46,8 @@ BLOCS = {
     # briefing (scenes : briefing.py)
     4: [0, 1, 2, 3, 4, 5],  # BRIEFING.VGA : fonds, ecran mural, commandant, gestes, public (corps, tetes)
     6: [0, 1, 9],        # TALKING.VGA : visages (commandant, Spirit, joueur)
+    # mort du joueur (0x3b300 : mission.F_3b300)
+    2: [0],              # explosion du cockpit (images 0 a 7)
 }
 
 
