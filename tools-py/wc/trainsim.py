@@ -11,7 +11,7 @@ import cockpit  # noqa: E402
 import ia  # noqa: E402
 import mission  # noqa: E402
 import pilotes as P  # noqa: E402
-from ia import ldiv, m16  # noqa: E402
+from ia import ldiv, m16, s32  # noqa: E402
 
 VIEW = 0xA812
 SPARKS = 0x9B1E         # 30 sparks of 12 bytes: frame (-1: free), x, y, colour 0-2, sound (long)
@@ -122,7 +122,7 @@ def game_over(m):
     m.sw(0xC42A, 0x64)
     cam = ia.CAMERA_OBJET
     d = [ia.fmul(c, -0x12C00) for c in m.vec(ia.AVANT + 12 * s)]   # (a local of 0x3b755)
-    m.svec(ia.pv(cam), [ia.s32(a + b) for a, b in zip(m.vec(ia.pv(s)), d)])
+    m.svec(ia.pv(cam), [s32(a + b) for a, b in zip(m.vec(ia.pv(s)), d)])
     m.svec(ia.HAUT + 12 * cam, m.vec(ia.HAUT + 12 * s))
     m.svec(ia.AVANT + 12 * cam, d)
     ia.F_27c33(m, cam)
@@ -142,3 +142,93 @@ def game_over(m):
             di -= 10
     m.affichage(0x7F11)
     m.affichage(0x10612, m.l(0x9D60))
+
+
+# --- high scores (squadron TrainSim table) and new campaign reset ------------------------------------
+TABLE = 0x9DB2          # 6 entries of 5 bytes: pilot (8: the player; 0xff: none), score (long)
+PLAYER = 8
+
+
+def _s8(v):
+    return v - 256 if v & 0x80 else v
+
+
+def _score(m, k):
+    return s32(m.l(TABLE + 5 * k + 1))
+
+
+def F_40a69(m, k, pilot, score):
+    """Entry k = (pilot, score)."""
+    m.sb(TABLE + 5 * k, pilot)
+    m.sl(TABLE + 5 * k + 1, score & 0xFFFFFFFF)
+
+
+def F_40b42(m, pilot):
+    """-> entry of the pilot (searched from the last), or -1."""
+    for k in range(5, -1, -1):
+        if _s8(m.b(TABLE + 5 * k)) == pilot:
+            return k
+    return -1
+
+
+def F_40a97(m):
+    """Table sorted, higher scores first (each entry against the following ones, swapped)."""
+    for si in range(6):
+        for di in range(si + 1, 6):
+            if _score(m, di) > _score(m, si):
+                a, b = TABLE + 5 * si, TABLE + 5 * di
+                m.d[a:a + 5], m.d[b:b + 5] = m.d[b:b + 5], m.d[a:a + 5]
+
+
+def F_40b68(m, pilot, score):
+    """Score of the pilot written (in his entry, else the last), table sorted -> his entry."""
+    k = F_40b42(m, pilot)
+    F_40a69(m, k if k != -1 else 5, pilot, score)
+    F_40a97(m)
+    return F_40b42(m, pilot)
+
+
+def F_40ba8(m):
+    """Initial table: 5 pilots drawn (0xae23(14), not the player, not twice), scores from 10 000 +
+    0x86b6(2000), each 100 + 0x86b6(1500) lower; the player last with 0."""
+    score = 0x2710 + ia.hasard(m, 0x7D0)
+    for si in range(5):
+        while True:
+            di = ia.F_ae23(m, 0xE, 0)
+            if di == PLAYER:
+                continue
+            if any(_s8(m.b(TABLE + 5 * k)) == di for k in range(si)):
+                continue
+            break
+        score -= 0x64 + ia.hasard(m, 0x5DC)
+        F_40a69(m, si, di, score)
+    F_40a69(m, 5, PLAYER, 0)
+
+
+def F_367a0(m):
+    """Pilot pointers: 98CA + 2k -> 9912 + 0x26 k (k < 8), player record C240 = 9A42, 9558 = C274,
+    9556 = C278."""
+    for si in range(8):
+        m.sw(0x98CA + 2 * si, 0x9912 + 0x26 * si)
+    m.sw(0xC240, 0x9A42)
+    m.sw(0x9558, 0xC274)
+    m.sw(0x9556, 0xC278)
+
+
+def F_37869(m):
+    """New campaign: player record (C240 <- 17C8, 0x44 bytes), pilot records (9912 <- 180C, 0x156),
+    high score table (0x40ba8), pointers (0x367a0)."""
+    m.d[0xC240:0xC240 + 0x44] = m.d[0x17C8:0x17C8 + 0x44]
+    m.d[0x9912:0x9912 + 0x156] = m.d[0x180C:0x180C + 0x156]
+    F_40ba8(m)
+    F_367a0(m)
+
+
+def score_place(m, score):
+    """Start of 0x4120e: the player's score (his entry, else 9DCC) lower than score -> written and
+    sorted (0x40b68) -> his place, else -1."""
+    k = F_40b42(m, PLAYER)
+    cur = s32(m.l(0x9DCC)) if k == -1 else _score(m, k)
+    if cur < s32(score):
+        return F_40b68(m, PLAYER, score)
+    return -1

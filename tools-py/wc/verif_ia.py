@@ -94,6 +94,10 @@ FONCTIONS = {
     # TrainSim stages: Victory, fireworks, Game Over (trainsim.py)
     0x3B5C1: (trainsim.victory, 0, 0), 0x3B755: (trainsim.game_over, 0, 0),
     0x3ADE0: (trainsim.F_3ade0, 0, 0), 0x3AE00: (trainsim.F_3ae00, 2, 16),
+    # high scores, new campaign reset
+    0x37869: (trainsim.F_37869, 0, 0), 0x40BA8: (trainsim.F_40ba8, 0, 0), 0x367A0: (trainsim.F_367a0, 0, 0),
+    0x40B42: (trainsim.F_40b42, 1, 16), 0x40B68: (trainsim.F_40b68, 2, 16), 0x40A97: (trainsim.F_40a97, 0, 0),
+    0x40A69: (trainsim.F_40a69, 3, 0),
     0x2A1A4: (mission.F_2a1a4, 2, 0),
     # ejection (Ctrl E) : cinematique, camera scriptee, pilote perdu
     0x3B960: (mission.F_3b960, 0, 0), 0x249EA: (mission.F_249ea, 0, 0),
@@ -200,7 +204,7 @@ HORS = ((0x7700, 0x7A04), (0x84B0, 0x84D0), (0xD400, 0xD580))   # (+ etat des so
 # registres de l'appelant lus a l'entree, ajoutes aux arguments (0x3166d rend di pour une zone)
 REGISTRES = {0x3166D: ("di",)}
 LONGS = {0x4868F: (1, 2, 3), 0x2D09B: (1,), 0x2D124: (1,), 0x8CD1: (0, 1), 0x8BA1: (0,), 0x8BCB: (0,),
-         0x44018: (2,), 0x39424: (4,)}   # arguments 32 bits (indices des arguments longs)
+         0x44018: (2,), 0x39424: (4,), 0x40B68: (1,), 0x40A69: (2,)}   # arguments 32 bits (indices des arguments longs)
 
 
 # campagne (scripts/campagne.txt) : tick d'avant la preparation de la mission (apres le briefing)
