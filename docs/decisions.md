@@ -710,3 +710,41 @@ dans `CLAUDE.md` (Decisions d'architecture).
   AILIER_MORT=1 aff68.py c 100` (funerailles de Hunter : eloge 5 a 8 et son adieu) : 0 ecart. Hatari :
   `scripts/serie.sh VOLMO.PRG 900 40 50` : mort, ceremonie, eloges, salut, salves, "THE END", fondu.
 - **Suite** : ceremonies (`0x33511`), `0x35e33`, cinematiques de fin de campagne, retour au bar (`0x40c66`).
+
+## 2026-10-28 : menu du titre (0x3cb5a, seconde partie)
+
+- **Fait** : le menu (boutons de TITLE.VGA bloc 4, curseur de la souris d'ARROW.VGA bloc 0 : image 1
+  sur un bouton, choix par clic, S, C, Entree, Espace ; message des Secret Missions) : modele
+  `tools-py/wc/title_menu.py`, 68030 `src/title_menu.i` (premier code ecrit en anglais), boucle
+  interactive `title_menu` dans `voljeu.s` : VOL.PRG demarre sur le menu (avec l'affichage, hors
+  AUTOTEST) ; "Start Vega Campaign" -> la mission 1 d'Enyo (briefing) ; touches 1 a 4 -> le
+  TrainSim contre l'adversaire n (essai, en attendant le bar) ; Echap : sortie.
+- **Choix** : sans sauvegarde (pas encore de sauvegarde sur le Falcon), deux boutons ; les Secret
+  Missions ne sont pas portees : `9A8A` = 0, leur message, comme l'original sans l'option `z` de
+  WINGCMDR.CFG (celle de GOG : "v a904 z" -> trois boutons, "Continue" meme sans sauvegarde). La
+  demo d'attente avant le menu (combat scripte, logo, generique) et le calibrage du joystick (touche
+  J) : pas faits.
+- **Falcon** : curseur dessine sur une copie propre de l'ecran, montre quand il bouge ; souris
+  relative d'`ikbd.i` (un pixel par unite) ; une touche compte a l'appui (tenue avant : non).
+- **Banc** : `BANC_SANS=F1,F2` (fichiers retires de GAMEDAT), `BANC_CFG="v a904"` (WINGCMDR.CFG
+  remplace).
+- **Verifie** : contre l'original (banc) : menu a trois boutons et curseur, menu a deux boutons, message
+  des Secret Missions, menu redessine : identiques au pixel. 68030 contre modele (`MENU=1 aff68.py`) :
+  quatre cas (Start, Continue, Secret Missions installees ou non : message ; touches et clics hors
+  boutons ; fondu de 63 pas) : 0 ecart (le texte du message, 280 octets, deborde du tampon A8A6 sur
+  A98E... comme dans l'original). Hatari (`scripts/shot.sh VOL.PRG 500`, `keytest.sh VOL.PRG 31 / 57
+  / 30`) : menu, campagne, message, sans effet.
+- **Suite** : la nouvelle campagne (`0x404c3` : TrainSim scripte, Game Over, nom, scores), le bar et la
+  chambree.
+
+## 2026-10-28 : score du TrainSim au-dessus de la vue dans toutes les versions
+
+- **Decision** (proprietaire) : la variante Performance du score du TrainSim (2026-10-25,
+  `docs/prototype.md` : "Score / Time / 1 UP" sur le mur au-dessus de la vue, seules les fins changees
+  refaites ; ~44 -> ~40 ms par tour dessine, estime) devient le defaut de VOL.PRG et de toutes ses
+  variantes : `SCORE_ECRAN` pose par `voljeu.s` ; `-DSCORE_VUE` : dans la vue, comme l'original
+  (`VOLBV.PRG`, la mesure de reference du test V8). Rien n'est perdu en fidelite : meme texte, meme
+  police, juste au-dessus du cadre. VOLP / VOLAP / VOLBP retires (VOL / VOLA / VOLB le sont).
+- aff68 et memprof68 assemblent les modules sans `voljeu.s` : rendu de reference (score dans la vue),
+  compare au modele ; `DEFS=SCORE_ECRAN` pour la variante.
+- **Verifie** : Hatari `VOLA.PRG` (score au-dessus du cockpit), `VOLAC.PRG` (campagne : inchangee).

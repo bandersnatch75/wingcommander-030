@@ -30,7 +30,7 @@ mkdir -p "$OUT/WC"
 cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/VOLB.PRG \
    "$ROOT"/build/tests/VOLD.PRG "$ROOT"/build/tests/BORDT.PRG \
    "$ROOT"/build/tests/VOLB8.PRG "$ROOT"/build/tests/VOLBD.PRG \
-   "$ROOT"/build/tests/VOLBG.PRG "$ROOT"/build/tests/VOLBP.PRG "$ROOT"/build/tests/VOLG.PRG \
+   "$ROOT"/build/tests/VOLBG.PRG "$ROOT"/build/tests/VOLBV.PRG "$ROOT"/build/tests/VOLG.PRG \
    "$ROOT"/build/tests/DSPT.PRG "$ROOT"/build/tests/RELVOLG.PRG "$ROOT"/build/tests/VOLRG.PRG "$OUT/WC/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'FIN'
 Wing Commander - vol du TrainSim avec le vrai cockpit (tests V de TESTS.TXT)
@@ -42,8 +42,8 @@ V7  VOLB.PRG : mesure (~30 s : 300 tours dessines, puis jusqu'a 300 sans image).
     touche. Dernier releve (kit 2026-10-25 00:46) : 50,90 + 3,10 = 54,0 ms ; sans image 17,16.
 V8  Les variantes, meme mesure que V7 (noter les deux lignes MESURE de chacune) :
     VOLBG.PRG : projection des objets calculee par le DSP (le 68030 envoie, le DSP calcule).
-    VOLBP.PRG : version Performance, score et temps du TrainSim au-dessus du cockpit.
-    Estimation (memprof) : VOLB ~44 ms par tour dessine ; VOLBP ~40.
+    VOLB.PRG : score et temps du TrainSim au-dessus du cockpit (defaut) ; VOLBV.PRG : dans la vue,
+    comme l'original. Estimation (memprof) : VOLB ~40 ms par tour dessine ; VOLBV ~44.
 V9  DSPT.PRG : banc du DSP (rien a l'ecran, ~1 a 2 min), revient seul au bureau. Renvoyer le
     fichier DSPT.BIN ecrit dans ce dossier (exactitude et temps du port hote du DSP).
 V10 RELVOLG.PRG : lance deux fois de suite le vol avec le DSP (VOLRG.PRG, commandes simulees,

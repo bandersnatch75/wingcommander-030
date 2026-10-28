@@ -46,7 +46,7 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i", "funerailles.i"]
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i", "funerailles.i", "title_menu.i"]
 SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
@@ -520,6 +520,8 @@ def main():
         print("init : branche non modelisee", nm) if nm else None
         return 1
     print("init : 0 ecart")
+    if __import__("os").environ.get("MENU"):
+        return menu_case(m, u)
     monde.depart(m, adv)
     nm = u.appel("etape" if adv is not None else "mission")
     if nm or not comparer(m, u, "etape"):
@@ -822,6 +824,73 @@ def debriefing_cas(m, u, a, b):
     mission.fin_suivante(m, ns, nm)
     u.appel("fm_suiv")
     return 0 if comparer(m, u, "serie et mission suivantes", vues=True) else 1
+
+
+def menu_case(m, u):
+    """MENU=1: title menu (title_menu.py / title_menu.i) after the init, each step compared (DGROUP,
+    screen; the fade of the end against mission.fondu): with and without a saved game, events
+    (keys, clicks inside and outside the buttons), the Secret Missions message (9A8A = 0)."""
+    import title_menu as TM
+    base_d, base_e = bytes(m.d[:0x10000]), bytes(m.ram[0xA0000:0xA0000 + 64000])
+    cases = (                            # (saved game, Secret Missions installed, events)
+        (False, 0, [(TM.KEY, 0x32, 160, 100), (TM.CLICK, 0, 10, 10), (TM.CLICK, 0, 160, 100),
+                    (TM.KEY, TM.KEY_C, 0, 0), (TM.KEY, TM.KEY_ENTER, 60, 50)]),
+        (True, 0, [(TM.CLICK, 0, 48, 38), (TM.KEY, TM.KEY_SPACE, 150, 150), (TM.KEY, TM.KEY_C, 0, 0)]),
+        (True, 0, [(TM.KEY, TM.KEY_S, 0, 0)]),
+        (False, 1, [(TM.CLICK, 0, 160, 100)]),
+    )
+    for saved, secret, events in cases:
+        m.d[:0x10000] = base_d
+        m.ram[0xA0000:0xA0000 + 64000] = base_e
+        m.sw(0x9A8A, secret)
+        u.mu.mem_write(DGROUP, etat68.convertir(base_d))
+        u.mu.mem_write(DGROUP + 0x9A8A, struct.pack(">h", secret))
+        u.mu.mem_write(ECRAN, base_e)
+        shown = TM.start(m, saved)
+        u.fonction("tm_start", d0=int(saved))
+        if not comparer(m, u, f"menu (saved {saved}) : start"):
+            return 1
+        for kind, key, x, y in events:
+            m.sw(0x84A4, x)
+            m.sw(0x84A6, y)
+            u.mu.mem_write(DGROUP + 0x84A4, struct.pack(">hh", x, y))
+            c, c68 = TM.cursor(m), u.fonction("tm_cursor") & 0xFFFF
+            r = TM.event(m, shown, kind, key, x, y)
+            r68 = u.fonction("tm_event", d0=kind, d1=key, d2=x, d3=y) & 0xFFFF
+            want = {None: 0xFFFF, "secret": 3}.get(r, r)
+            if r68 != want or c68 != c:
+                print(f"menu : event {kind, key, x, y} : 68030 {r68} cursor {c68}, model {r} cursor {c}")
+                return 1
+            if r == "secret":
+                TM.secret_message(m)
+                u.fonction("tm_message")
+                # (the text, 280 bytes, runs from the buffer A8A6 over A98E..., words in etat68 : the
+                # same bytes on both sides, compared as such, then put back as words)
+                fin = m.d.index(0, 0xA8A6) + 2
+                if u.lire(DGROUP + 0xA8A6, fin - 0xA8A6) != bytes(m.d[0xA8A6:fin]):
+                    print("menu : message : text buffer differs")
+                    return 1
+                u.mu.mem_write(DGROUP + 0xA8A6, etat68.convertir(bytes(m.d[:0x10000]))[0xA8A6:fin])
+                if not comparer(m, u, "menu : message"):
+                    return 1
+                TM.redraw(m, shown)
+                u.fonction("tm_redraw")
+                if not comparer(m, u, "menu : redrawn"):
+                    return 1
+            elif r is not None:
+                u.fondu["ref"] = None
+                TM.finish(m)
+                u.fonction("tm_finish")
+                fd = u.fondu
+                if not (fd["ref"] is not None and fd["k"] == len(fd["ref"]) and not fd["ecarts"]):
+                    print("menu : fade", fd["k"], len(fd["ref"] or []), fd["ecarts"])
+                    return 1
+                if not comparer(m, u, "menu : end"):
+                    return 1
+                print(f"  (menu, saved {saved} : choice {r}, fade {fd['k']} steps)")
+                break
+    print("menu : 0 ecart")
+    return 0
 
 
 def repliques_cas(m, u, reps, nom):

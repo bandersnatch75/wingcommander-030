@@ -32,7 +32,7 @@ BLOCS = {
     0: None,             # FONTS.FNT
     3: None,             # OBJECTS.VGA (decor, eclats)
     8: None,             # COCKPIT.VGA
-    9: [1],              # TITLE.VGA : lettres de "Get Ready"
+    9: [1, 4],           # TITLE.VGA : lettres de "Get Ready", boutons du menu (title_menu.py)
     12: None,            # PLANETS.VGA
     14: [0],             # ARROW.VGA : curseur
     21: None,            # PCSHIP.V04 : cockpit du TrainSim

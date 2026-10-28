@@ -1428,6 +1428,56 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   agonie d'un type 13.
 - Frequence (TrainSim, 500 pas) : Gratha 9 coups (8 sur le joueur), Salthi 4.
 
+## Debut du jeu : main, titre, menu, nouvelle campagne (2026-10-28)
+Releve du code et du banc (`banc.py -s` : Echap x 3, "Start Vega Campaign", nom, indicatif, Entree ;
+captures toutes les 60 ticks).
+- **main** (image, `0x4fe0`-`0x5344`) : options de la ligne de commande (`argv` en `DGROUP:89C6` :
+  `-?`, `-m`, `Z`n (`9A8A` = 1, `9D92` = n), `E` / `V` / `T` (`2E14`), `R` / `A` / `P` (`772C` :
+  carte son), nombres par `0x17ad` = atoi ; serie et mission en `C256` / `C255`, `17DE` / `17DD`),
+  `0x3fa91` (une fois), puis **la boucle** : `0x492c0` (l'introduction : le chef d'orchestre ;
+  sautee si une touche l'a deja interrompue, `0xcfc:23`), `0x104e8(0)`, `3004` = 1, **`0x3cb5a`**
+  (titre et menu) -> 0 : `0x404c3(0)` (campagne de Vega), 2 : `0x404c3(1)` (Secret Missions), 1
+  (Continue) : rien ; puis **`0x40514` tant qu'elle rend non nul** (une mission par appel).
+- **Titre `0x3cb5a`** (overlay `0x3ca60`, 0xC1E octets) :
+  - **Demo d'attente** (sautee si `0xcfc:23`) : musique 0x17, `AC` = 2, lettres (fichier 9 bloc 1
+    en `9D60`), images de la liste `27BF` (`0x3e96f`, budget `9D7E` + 0x55F0 sans carte son), puis
+    en boucle : objets 32-45 liberes (`6EA6`), vague 0x10 (`0x30e9f`), fichier 9 bloc 0 en `9D5C`,
+    camera scriptee (`0x4a6e5(664C)`) ; 25 pas (`0x5515` + `0x6b06`) avec le texte `[2666]` ("In
+    [quote of the game's text removed]
+    (`0x6ca0`), 100 pas avec le logo WING COMMANDER zoome (`0x3ca60` : echelle de 0xC8 a 0x10, -4
+    par image) ; vague 0x11, `0x49123(0)`, 12 textes du generique `[277F + 2k]` (70 pas avec le
+    texte, 40 sans) ; puis jusqu'a la fin de la musique (`0x7f2e`). Une touche (`0x7944`) arrete
+    tout : images rendues, `0x3f63c`, musique rendue.
+  - **Menu** (fait : `title_menu.py`, au pixel pres ; details : `docs/decisions.md`) : `0x4a2df`
+    une fois (`27D1` ; lit la date du DOS, tire jour et mois au hasard si elle est invalide ; ses
+    appels suivants sont neutralises (NOP) dans cette version : sans effet avec une date valide) ; boutons : fichier 9 bloc 4, images 0 "Start Vega
+    Campaign", 1 "Continue Campaign", 2 "Start Secret Missions" ; `0x37c7e` (partie sauvee ?) :
+    boutons (0, 1, 2), sinon (0, 2) ; places dans la table `2797` (10 octets par bouton : valeur,
+    x, y, ... ; fin -1), zones de clic `0xd306`, dessin en `9EA2` (`[7A4A]`) ; curseur de la souris
+    (`8501` = 9EA2, `0xea79(0x245, 0x168)`, `0xca76(0x64, 0xa0)` : position de depart). Boucle des
+    evenements (`0xe990` : 2 clic, 3 et 5 touche, 13 souris deplacee) : touches de la table
+    cs:0xBF2 (Entree, S, J, C, Espace) : S -> bouton 0, C -> bouton 1 (s'il y en a trois), Entree et
+    Espace : comme un clic ; J : calibrage du joystick (textes `2A8F`, `2AB9`, `2AFA`, `76D6`...) ;
+    autres touches (M compris) : `0x7ba1`. Clic : bouton sous la souris (`0x3693e` / `0xd4f6`,
+    bornes comprises) ; curseur : image 1 sur un bouton (`0x3cb0c`), 0 ailleurs. `0x37c7e` :
+    `9A8A` (option `z` / `Z`n : Secret Missions installees) -> vrai ; sinon une des 8 parties de
+    SAVEGAME.WLD (0x33C octets, octet +0x11 non nul) -> vrai, et `9A8A` = 1 si son mot -0x192 est
+    positif.
+    Secret Missions sans `9A8A` : message `2B3C` (avec `2668`) jusqu'a une touche, menu redessine.
+    Fin : images rendues, souris coupee, fondu a 2E16 (`0xee9b`), ecran rempli, palette rendue ->
+    rend le bouton choisi.
+- **Nouvelle campagne `0x404c3(p)`** : `300C` = 1, `0x37869` (etat de la campagne remis a zero :
+  copies `0x49c7`, `0x40ba8`), `3004` = 1, **`0x419ee`** (le TrainSim : avec `3004`, pas de choix de
+  l'adversaire : etape 2 (`3079`), score 4 000 (`9D98`) ; "Get Ready", vague gagnee (`0x3b5c1` :
+  bonus), le joueur detruit (`0x3b755` : explosion `0x2e449`, "Game Over") ; puis le meilleur score :
+  nom et indicatif dans le cockpit, tableau des scores), `3004` = 0 ; `9D90` = `C282` = p ; table des
+  series (fichier `[1E66 + 2 p]` bloc 1 en `[9A88]`, `0x71f0`) ; `9D92` = -1, `1BB6` = 0.
+- **Une mission `0x40514`** (debut) : `0x104e8(0)` ; tant qu'aucune mission n'est choisie :
+  drapeaux de la fin de mission remis (`3006`, `3008` = -1, `2FFA`-`3000` = 0) ; hors `3004` : **le
+  bar `0x36a71`** (rend 5 : le TrainSim `0x419ee`) ; sinon **la chambree `0x38a1d`** (6 : retour au
+  menu, `0x40514` rend 0 ; 7 : la mission). Puis la mission (`0x305c7`, lancement, vol, fin : deja
+  faits).
+
 ## Formats restant a etudier
 - Blocs non graphiques (`SHIPTYPE` bloc 2, `PCSHIP` bloc 6, `COCKPIT` bloc 8, `MIDGAME` 1/2/5),
   `BRIEFING.00n` / `CAMP` / `MODULE` (scripts de campagne et de missions, texte), `FONTS.FNT`,

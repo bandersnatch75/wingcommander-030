@@ -100,7 +100,10 @@ francais.
   (`VOLB8.PRG`) ; images, polices et tables : `make_images.py` ->
   `build/data/images.bin`) ; `-DSANS_AFFICHAGE` : rendu minimal des objets projetes ; part de la tete d'une etape du TrainSim construite depuis WC.EXE
   (`make_vol.py`, `make VOL_ETAT="capture n" -B build/data/vol_etat.bin` : un etat capture),
-  adversaire choisi par 1 a 4 dans les 2 premieres secondes, ou 5 : mission 1 de la campagne
+  demarre sur le menu du titre (`src/title_menu.i`, boucle `title_menu` : "Start Vega Campaign" ;
+  touches 1 a 4 : TrainSim contre l'adversaire n ; Echap : sortie ; `MENU=1 aff68.py` : menu compare
+  au modele `title_menu.py`) ; sans affichage : adversaire choisi par 1 a 4 dans les 2 premieres
+  secondes, ou 5 : mission 1 de la campagne
   (Enyo 1, cockpit du Hornet, tube de lancement ; `-DCAMPAGNE` : forcee ; `VOLAC.PRG` : avec
   `-DAUTOTEST`, `scripts/shot.sh VOLAC.PRG 360` : tube, 450 : vol vers Nav 1 ; radio forcee au tour 100 : 560,
   joueur au point au tour 300 : 966 "Objective Reached", sa vague, puis la fin (Echap, tour 400) ; `VOLAS.PRG`
@@ -130,8 +133,10 @@ francais.
   (Unicorn, cache de donnees du 68030 simule sur 8 placements ; 12,4 cycles par mot + 4,9 par
   instruction, ajuste sur le vrai 030 ; `SOUS=r1,r2` : sous-routines, `MANQUES=n` : conflits de cache) ;
   le profil de Hatari sous-estime.
-  Variante Performance du TrainSim : `-DSCORE_ECRAN` (score sur le mur au-dessus de la vue, seules les fins
-  changees refaites) : `VOLP.PRG`, `VOLAP.PRG`, `VOLBP.PRG` ; `DEFS=SCORE_ECRAN` pour aff68 / memprof68.
+  Score du TrainSim (toutes les versions de VOL, depuis le 2026-10-28) : sur le mur au-dessus de la vue,
+  seules les fins changees refaites (`SCORE_ECRAN`, pose par voljeu.s) ; `-DSCORE_VUE` : dans la vue comme
+  l'original (`VOLBV.PRG` : mesure) ; aff68 / memprof68 assemblent sans (rendu de reference compare au
+  modele) : `DEFS=SCORE_ECRAN` pour la variante.
   Projection sur le DSP (`-DDSP_GEOM`, `src/geom.a56` charge par `src/chargeur.a56`, docs/dsp_geometrie.md) :
   `VOLG.PRG`, `VOLAG.PRG`, `VOLBG.PRG` ; `scripts/geom_test.sh [N]` (DSPT.PRG : calculs et projection du DSP
   contre le modele, temps), `scripts/geom_bout.sh` (sommes du DGROUP par tour, avec / sans DSP, `-DSOMME_ETAT`),
@@ -276,4 +281,7 @@ moteur rend chaque image en logiciel ; le reste se verifie sur vrai materiel (`R
   labels qui sont des directives (`image`...) ; verifier qu'une variante differe (`md5` des .PRG).
 - Adresse video : ecrire `$ff8201`, `$ff8203`, puis `$ff820d` (sinon l'octet bas est remis a 0).
 - MFP sous TOS : fin d'interruption logicielle (`bclr #n,$fffffa0f/11`).
-- Commentaires du code en francais, sans accents (compatibilite outils).
+- Code source en ASCII (compatibilite outils). **Nouveau code (depuis le 2026-10-28) en anglais** :
+  commentaires, etiquettes, noms de fonctions, de variables et de fichiers (le code existant, en
+  francais sans accents, sera traduit plus tard en une fois ; ne pas le melanger dans une meme
+  routine). Les docs (`docs/`) et les explications au proprietaire restent en francais.

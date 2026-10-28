@@ -129,6 +129,9 @@ GLOBALES = (
     (0x2383, 28, 2), (0x24D2, 33, 2), (0x9C86, 16 * 4, 2), (0x9D06, 10 * 3, 2), (0x9D42, 2, 2),
     (0x9D56, 1, 2), (0x9A8C, 2, 2), (0x9AA8, 2, 2), (0x9AB0, 4, 2), (0x9AF0, 7 * 2, 2), (0x9B0C, 2, 2),
     (0x9B16, 2, 2), (0x7732, 1, 2), (0x652, 1, 2), (0x9886, 1, 2),
+    # title menu (title_menu.py): buttons (2797: 3 entries of 5 words, end -1), 27D1, mouse (84A4, 84A6),
+    # Secret Missions installed (9A8A)
+    (0x2797, 16, 2), (0x27D1, 1, 2), (0x84A4, 2, 2), (0x9A8A, 1, 2),
     # fiches des pilotes (9912 + 0x26 k : 8 ailiers puis le joueur, C240) : grade, missions, victoires
 ) + tuple((0x9912 + 0x26 * k + 0x1E, 3, 2) for k in range(9)) + (
     # debriefing du commandant : ailier de la serie, travelling de la salle, ejections, 976E, image

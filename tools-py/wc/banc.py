@@ -72,6 +72,12 @@ class Banc:
             shutil.copytree(src / "GAMEDAT", self.disque / "GAMEDAT")
             for f in list(src.glob("*.EXE")) + list(src.glob("*.CFG")):
                 shutil.copy(f, self.disque)
+            for f in os.environ.get("BANC_SANS", "").split(","):   # BANC_SANS=F1,F2 : fichiers de
+                if f:                                              #  GAMEDAT retires (SAVEGAME.WLD)
+                    (self.disque / "GAMEDAT" / f).unlink()
+            if "BANC_CFG" in os.environ:                           # BANC_CFG="v a904" : WINGCMDR.CFG
+                (self.disque / "WINGCMDR.CFG").write_text(os.environ["BANC_CFG"])   # (sans z : pas de
+                                                                                    #  Secret Missions)
         else:
             self.disque = Path(disque)
         mu = self.mu = Uc(UC_ARCH_X86, UC_MODE_16)

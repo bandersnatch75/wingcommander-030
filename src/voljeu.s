@@ -29,6 +29,9 @@
 
 	ifnd	SANS_AFFICHAGE
 AFFICHAGE	equ	1
+	ifnd	SCORE_VUE		; TrainSim score and time on the wall above the view, only the
+SCORE_ECRAN	equ	1		; changed ends redrawn (Performance way, cockpit.i) ; -DSCORE_VUE :
+	endc				; in the view, as the original
 ECH_BPP		equ	1		; (echelle.i : un octet par pixel, lignes de 320 octets)
 ECH_LIGNE	equ	320
 	ifd	ECRAN8			; (-DECRAN8 : ecran 8 bits en plans, afficher.i ; mesure : pas
@@ -136,6 +139,7 @@ main:
 	st	campagne		; (-DCAMPAGNE : premiere mission de la campagne)
 	endc
 	ifnd	AUTOTEST
+	ifnd	AFFICHAGE		; (with the display : the title menu, below)
 	moveq	#100-1,d4		; adversaire : touches 1 a 4 (2 secondes) ; 5 : campagne
 .ch:	bsr	vsync
 	lea	touches+2,a0
@@ -152,6 +156,7 @@ main:
 .ca:	lea	travail,a5
 	move.w	d0,$3079(a5)
 .cf:
+	endc
 	endc
 	ifd	AFFICHAGE
 	move.l	ecran_avant,a0		; marges du VGA au noir (le TOS a pu les ecrire au changement
@@ -172,6 +177,18 @@ main:
 	bsr	diag_etat
 	endc
 	move.w	$8501(a5),si_6e29
+	ifnd	AUTOTEST
+	bsr	title_menu		; title menu : Start Vega Campaign, or keys 1 to 4 : TrainSim
+	lea	travail,a5
+	tst.w	d0
+	bmi	.fin2			; (Esc : quit)
+	bne.s	.tm
+	st	campagne
+	bra.s	.tm2
+.tm:	and.w	#3,d0			; ($100 + opponent)
+	move.w	d0,$3079(a5)
+.tm2:	move.w	$8501(a5),si_6e29
+	endc
 	tst.b	campagne		; (campagne : briefing d'abord ; AUTOTEST : -DBRIEFING)
 	beq.s	.nb
 	ifd	AUTOTEST
@@ -663,6 +680,186 @@ debriefing_cdt:
 .apres:	move.w	db_joue,d0
 	bsr	fm_apres_debrief
 	moveq	#0,d0
+	rts
+
+; Title menu (title_menu.i), interactive : mouse (relative moves of ikbd.i, left button : click),
+; new key presses (S, C, Enter, Space ; 1 to 4 : the TrainSim against that opponent, a test until
+; the bar is done ; Esc : quit) ; the cursor drawn over a clean copy of the screen, shown when it
+; changes. No saved game yet : two buttons ; Secret Missions not installed (9A8A = 0) : their
+; message until a new key or click. -> d0.w = 0 Start Vega Campaign, $100 + n : TrainSim against
+; opponent n (0 to 3), -1 : Esc.
+title_menu:
+	movem.l	d2-d7/a2-a4,-(sp)
+	lea	travail,a5
+	moveq	#0,d0			; (no saved game)
+	bsr	tm_start
+	bsr	.clean
+	bsr	.held
+	clr.l	souris_dx
+.l:	bsr	vsync
+	lea	travail,a5
+	move.w	souris_dx,d0		; mouse : cursor moved, kept on the screen
+	move.w	souris_dy,d1
+	clr.l	souris_dx
+	move.w	d0,d2
+	or.w	d1,d2
+	beq.s	.b
+	add.w	$84a4(a5),d0
+	bpl.s	.x1
+	moveq	#0,d0
+.x1:	cmp.w	#319,d0
+	ble.s	.x2
+	move.w	#319,d0
+.x2:	add.w	$84a6(a5),d1
+	bpl.s	.y1
+	moveq	#0,d1
+.y1:	cmp.w	#199,d1
+	ble.s	.y2
+	move.w	#199,d1
+.y2:	move.w	d0,$84a4(a5)
+	move.w	d1,$84a6(a5)
+	st	tmn_show
+.b:	move.b	souris_boutons,d0	; left button pressed : a click
+	move.b	tmn_buttons,d1
+	move.b	d0,tmn_buttons
+	not.b	d1
+	and.b	d1,d0
+	btst	#0,d0
+	beq.s	.k
+	moveq	#TM_CLICK,d0
+	moveq	#0,d1
+	bsr	.event
+	bne	.r
+.k:	lea	.keys(pc),a2		; keys newly pressed
+.k1:	moveq	#0,d1
+	move.b	(a2)+,d1
+	beq.s	.k3
+	lea	touches,a0
+	lea	tmn_held,a1
+	tst.b	(a0,d1.w)
+	bne.s	.kp
+	clr.b	(a1,d1.w)		; (released)
+	bra.s	.k1
+.kp:	tst.b	(a1,d1.w)		; (held before : not a new press)
+	bne.s	.k1
+	st	(a1,d1.w)
+	cmp.w	#1,d1			; Esc
+	bne.s	.k2
+	moveq	#-1,d0
+	bra	.r
+.k2:	cmp.w	#5,d1			; 1 to 4 (codes 2 to 5) : TrainSim
+	bgt.s	.k4
+	move.w	d1,d0
+	sub.w	#2-$100,d0
+	bra	.r
+.k4:	moveq	#TM_KEY,d0
+	bsr	.event
+	bne	.r
+	bra.s	.k1
+.k3:	tst.b	tmn_show
+	beq	.l
+	bsr	.show
+	bra	.l
+.r:	movem.l	(sp)+,d2-d7/a2-a4
+	rts
+.keys:	dc.b	1,2,3,4,5,$1f,$2e,$1c,$39,0
+	even
+
+; event d0 (kind), d1 (key) at the mouse -> Z = 0 and d0 = choice when one is made (screen faded)
+.event:
+	move.w	$84a4(a5),d2
+	move.w	$84a6(a5),d3
+	bsr	tm_event
+	tst.w	d0
+	bmi.s	.e0
+	cmp.w	#TM_MESSAGE,d0
+	beq.s	.em
+	move.w	d0,-(sp)
+	bsr	tm_finish
+	move.w	(sp)+,d0
+	moveq	#-1,d1			; (Z = 0)
+	rts
+.em:	bsr	tm_message		; Secret Missions : their message until a new key or click
+	bsr	.screen
+.w:	bsr	vsync
+	move.b	souris_boutons,d0
+	move.b	tmn_buttons,d1
+	move.b	d0,tmn_buttons
+	not.b	d1
+	and.b	d1,d0
+	bne.s	.w2
+	lea	touches,a0
+	lea	tmn_held,a1
+	move.w	#128-1,d1
+.wk:	move.b	(a0,d1.w),d0
+	beq.s	.wz
+	tst.b	(a1,d1.w)
+	beq.s	.w2
+	bra.s	.wn
+.wz:	clr.b	(a1,d1.w)
+.wn:	dbra	d1,.wk
+	bra.s	.w
+.w2:	bsr	.held
+	lea	travail,a5
+	bsr	tm_redraw
+	bsr	.clean
+.e0:	moveq	#0,d0			; (Z = 1)
+	rts
+
+; clean copy of the screen (without the cursor) ; to be shown
+.clean:
+	lea	ecran_idx,a0
+	lea	tmn_clean,a1
+	move.w	#64000/16-1,d0
+.c:	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	dbra	d0,.c
+	st	tmn_show
+	rts
+
+; keys held now : marked held (a key counts when pressed again)
+.held:
+	lea	touches,a0
+	lea	tmn_held,a1
+	move.w	#128-1,d0
+.h:	tst.b	(a0,d0.w)
+	sne	(a1,d0.w)
+	dbra	d0,.h
+	move.b	souris_boutons,tmn_buttons
+	rts
+
+; the clean screen, the cursor (image tm_cursor of [84F7]) at the mouse, shown
+.show:
+	clr.b	tmn_show
+	lea	tmn_clean,a0
+	lea	ecran_idx,a1
+	move.w	#64000/16-1,d0
+.s:	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	dbra	d0,.s
+	bsr	tm_cursor
+	move.w	#TM_SCREEN,p_desc
+	clr.w	p_dclip
+	move.w	$84a4(a5),p_x
+	move.w	$84a6(a5),p_y
+	move.l	$84f7(a5),p_img
+	move.w	d0,p_idx
+	bsr	tm_image
+.screen:
+	move.l	ecran_avant,a0
+	bsr	aff_convertir
+	move.l	ecran_avant,a0
+	bsr	show_screen
+	ifd	ECRAN16
+	bsr	bord_noir
+	endc
+	ifd	ECRAN8
+	bsr	aff_palette_ecrire
+	endc
 	rts
 
 ; Funerailles (0x3a385, funerailles.i) : d0.w = p (1 : le joueur, 0 : un ailier) ; eloges joues par
@@ -1378,6 +1575,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"debriefing.i"
 	include	"fin_mission.i"
 	include	"funerailles.i"
+	include	"title_menu.i"
 	include	"depart.i"
 	include	"afficher.i"
 	endc
@@ -1454,6 +1652,11 @@ ecran_avant:	ds.l	1		; affiche
 rb_un:		ds.l	1		; replique suivante prete (repliques_boucle : brief_un, debrief_un)
 db_joue:	ds.w	1		; debriefing du commandant joue (fm_avant_debrief)
 fu_arg:		ds.w	1		; funerailles : 1 le joueur, 0 un ailier (funerailles)
+tmn_held:	ds.b	128		; title menu : keys held (a press counts once)
+tmn_buttons:	ds.b	1		; mouse buttons last seen
+tmn_show:	ds.b	1		; cursor moved or screen changed : to be shown
+	even
+tmn_clean:	ds.b	64000		; the menu screen without the cursor
 at_tenues:	ds.b	128		; touches tenues au debut de l'attente du debriefing (attente_db)
 ecran_arriere:	ds.l	1		; en cours de dessin
 derniere:	ds.l	1		; horloge50 du dernier tour (pas de 2 ticks)

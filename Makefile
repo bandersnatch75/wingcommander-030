@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
 JEU   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLP VOLAP VOLBP DSPT VOLG VOLAG VOLBG RELVOLG VOLRG
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG
 
 all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -98,7 +98,7 @@ build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/etat68.py tools-
 # VOLA : commandes simulees (captures)
 VOL_DEPS := src/voljeu.s src/vol.i src/ia.i src/combat.i src/boucle.i src/mission.i src/asteroides.i src/entrees.i \
 	src/ikbd.i src/falcon.i build/data/vol_etat.bin build/data/mission.bin $(ECH_SRC) src/pilotes.i \
-	src/texte.i src/cockpit.i src/instruments.i src/depart.i src/carte.i src/briefing.i src/autopilote.i src/mort.i src/ejection.i src/appontage.i src/debriefing.i src/fin_mission.i src/funerailles.i src/afficher.i build/data/images.bin \
+	src/texte.i src/cockpit.i src/instruments.i src/depart.i src/carte.i src/briefing.i src/autopilote.i src/mort.i src/ejection.i src/appontage.i src/debriefing.i src/fin_mission.i src/funerailles.i src/title_menu.i src/afficher.i build/data/images.bin \
 	build/data/c2p8.i
 build/tests/VOL.PRG: $(VOL_DEPS)
 build/tests/VOLA.PRG: OPTS := -DAUTOTEST=1
@@ -145,13 +145,9 @@ build/tests/VOLRG.PRG: OPTS := -DAUTOTEST=1 -DDSP_GEOM=1 -DSANS_ATTENTE=1
 build/tests/VOLRG.PRG: $(GEOM_DEPS)
 build/data/geom_tab.bin: tools-py/wc/test_geom.py
 	$(PY) tools-py/wc/test_geom.py tables
-# variante Performance : score du TrainSim hors de la vue (-DSCORE_ECRAN)
-build/tests/VOLP.PRG: OPTS := -DSCORE_ECRAN=1
-build/tests/VOLP.PRG: $(VOL_DEPS)
-build/tests/VOLAP.PRG: OPTS := -DAUTOTEST=1 -DSCORE_ECRAN=1
-build/tests/VOLAP.PRG: $(VOL_DEPS)
-build/tests/VOLBP.PRG: OPTS := -DBENCH=1 -DSCORE_ECRAN=1
-build/tests/VOLBP.PRG: $(VOL_DEPS)
+# score du TrainSim dans la vue, comme l'original (-DSCORE_VUE ; par defaut : au-dessus, SCORE_ECRAN)
+build/tests/VOLBV.PRG: OPTS := -DBENCH=1 -DSCORE_VUE=1
+build/tests/VOLBV.PRG: $(VOL_DEPS)
 # BORDT : couleur du bord en true color sur vrai Falcon (test V5)
 build/tests/BORDT.PRG: src/bordt.s src/falcon.i
 build/data/images.bin: tools-py/wc/make_images.py tools-py/wc/etat68.py
