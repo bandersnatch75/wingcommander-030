@@ -1472,6 +1472,53 @@ captures toutes les 60 ticks).
   bonus), le joueur detruit (`0x3b755` : explosion `0x2e449`, "Game Over") ; puis le meilleur score :
   nom et indicatif dans le cockpit, tableau des scores), `3004` = 0 ; `9D90` = `C282` = p ; table des
   series (fichier `[1E66 + 2 p]` bloc 1 en `[9A88]`, `0x71f0`) ; `9D92` = -1, `1BB6` = 0.
+- **Le TrainSim `0x419ee`** (nouvelle campagne et bar) : `307B` = `3079` = 0, curseur, ecran 9EA2 et
+  `301E` gardes (locaux), `BFF4` = 4 (cockpit du TrainSim), `9D64` = 0x15, score `9D98` = 0, `C4` = 0 ;
+  hors `3004` : choix de l'adversaire (`0x412d2` puis `0x415d2(3079)`, 0 : retour) ; avec `3004` :
+  **etape 2** (`3079`), **score 4 000**. Musiques 0x14-0x16, `0x2ccfe(9EE6)`, `C282` / `9D90` gardes
+  puis mis a 0 ; **etapes** jusqu'a `3079` = 4 : `3077` = 1, `0x6b9b`, `0x305c7(0, 3079)`, lancement
+  `0x3b4ee` ; avec `3004` : temps `9D96` = 100, `D22C` = octet `[49EC + 0x6F [BFF8]]` + 1, `D24E` = 4,
+  `C430` = `C988` = `C432` = `C98A` = 0, `660B` = 2, `0x312dd` (vague suivante imposee), temps = 25 ;
+  `0x221a9(0)`, `(1)`, boucle `0x6e29([307B])` : 1 (vague gagnee) -> `307B` = 0 avant l'etape 3,
+  sinon **"Victory"** (`0x3b5c1`) ; `3079` + 1 ; autre (perdue) -> `AE` = 4, **"Game Over"**
+  (`0x3b755`), `3079` = 4. Puis `C282`, `9D90` remis, `0x30cea`, `0x3f459`, `0x3f63c`, musiques
+  rendues, **meilleur score** `0x4120e(9D98)`, tableau `0x412d2`, `3077` = 0. Nouvelle campagne
+  (banc) : "Get Ready", vague gagnee (bonus), puis le temps ecoule : le joueur detruit, "Game Over".
+  - **"Victory" `0x3b5c1`** : feu d'artifice (`0x3ade0` : 30 etincelles en `9B1E`, 12 octets : trame
+    (-1 : libre), x, y, couleur 0-2, poignee du son) ; TITLE.VGA bloc 0x11 en `9B1A`, lettres (bloc 1)
+    en `9D60` ; 80 pas (`0x6d7d`) : une chance sur 8 (`0x86b6(7)`) une etincelle nait (apres la
+    premiere image), au hasard dans la vue (`A81A`, `A81C`), couleur 0-2 ; image : `0x3ae00(A812,
+    0x1E)` (image trame + 8 couleur ; trame 1 : son, place selon x (`0x478d`) ; 7 : finie, son
+    rendu `0x8494`) ; "Victory" (`0x251E`) grossissant (`0x3e516`, echelle 0xC800 / di, di de 500
+    a 100 par 10), `0x53bb`. Une touche abrege.
+  - **"Game Over" `0x3b755`** : lettres en `9D60`, le joueur explose (`0x2e449(0)` -> `6600`), vue 4
+    (`6624`), `C42A` = 100 ; camera : position du debris + son avant x -0x2C00 (`0x2707f`, `0x26faa`),
+    axes recopies (`B1B6` -> `B492`), `B792` ; `0x27c33(0x3D)`, `0x26f4a(CDBE)`, `0x2988d`, `0x2a893`,
+    musique 0x16 ; 80 pas, a partir du 21e "Game Over" (`0x2526`) grossissant (di de 700 a 100).
+  - **Meilleur score `0x4120e(score)`** : place dans la table (`0x40b42(8)`, `0x40b68`), avec `3004`
+    : `0x411be` (saisie du nom et de l'indicatif dans le cockpit : le pilote du joueur) ; sinon
+    `0x41116`, message (`0x3113` : la place, ou `0x3157` : le score) `0x4118e`, attente `0x79fe`.
+  - **Saisie `0x410cf(y, x, invite, champ, n)`** : invite (`0x10990`), champ vide (`0x30AA`), puis
+    `0x40e8a(champ, n, mode)` jusqu'a ce qu'elle rende 1 : editeur de ligne dans le contexte courant
+    (copie locale de son descripteur, effacee a la couleur 2) ; curseur : un espace aux couleurs
+    inversees (`0x40da3`), efface par `0x40df6` ; touches (`0x9ff2`) : Entree (texte non vide) -> 1,
+    Echap (texte non vide) -> 0 (champ remis a vide par l'appelant), Retour arriere (`0xcc53` :
+    derniere lettre effacee), caracteres : alphanumeriques (table des types `0x304f`), espace sauf en
+    premier, n au plus ; mode 1 : majuscules (`0x281a`), 2 : chiffres. `0x411be` : nom (13, en
+    `[C240]`) a y + 2, indicatif (13, en `[C240]` + 0xE) a y + 0xA, apres "CONGRATULATIONS!..."
+    (`0x30AE`) dans la zone `300E` (`0x41116` : copie de 9EA2 decoupee en `301E`, remplie de 2E16 ;
+    contexte `9DA0` police 1, couleurs 2E22 / 2E16).
+  - **Remise a zero de la campagne `0x37869`** : fiche du joueur (`C240` <- `17C8`, 0x44 octets),
+    fiches des pilotes (`9912` <- `180C`, 9 x 0x26), table des scores (`0x40ba8` : base 10 000 +
+    `0x86b6(2000)` ; 5 pilotes tires (`0xae23(14)`, pas 8, pas deja pris), score - (100 +
+    `0x86b6(1500)`) a chaque ; 6e : le joueur (8), 0), pointeurs (`0x367a0` : `98CA + 2k` -> `9912 +
+    0x26 k`, `C240` = `9A42`, `9558`, `9556`). Noms du tableau : pilote <= 8 : `9920 + 0x26 id`, sinon
+    `[3027 + 2 id]`.
+  - **Tableau `0x412d2`** : ecran efface, cockpit du TrainSim (fichier `[9D64]` bloc 0) ; contexte
+    `9DA0` (police 1, couleurs 2E22 / 2E16) ; "HIGH SCORES" (`0x3026`) dans une zone (`300E`, `0xdc35`)
+    au milieu de l'ecran de la vue, a une hauteur au hasard (`0xae23(0x4e)` + 0x1D) ; 6 lignes
+    (`0x40c49`, `0x40a52`, `0x40a1f` : nom, score ; formats `0x319E`, `0x31A3`) ; attente
+    (`0x408e8`, `0x40955`) ; zones rendues (`0xe101`).
 - **Une mission `0x40514`** (debut) : `0x104e8(0)` ; tant qu'aucune mission n'est choisie :
   drapeaux de la fin de mission remis (`3006`, `3008` = -1, `2FFA`-`3000` = 0) ; hors `3004` : **le
   bar `0x36a71`** (rend 5 : le TrainSim `0x419ee`) ; sinon **la chambree `0x38a1d`** (6 : retour au

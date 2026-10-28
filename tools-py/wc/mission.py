@@ -546,8 +546,9 @@ def F_etape_trainsim(m):
     ia.F_6b9b(m)
     F_305c7(m, 0, m.w(0x3079))
     F_3b4ee(m)
-    if m.w(0x3004):
-        raise ia.NonModelise("etape avec vague imposee ([3004], 0x41b00)")
+    if m.w(0x3004):                      # (nouvelle campagne : vague imposee, trainsim.py)
+        import trainsim
+        trainsim.forced_wave(m)
     m.affichage(0x221A9)
     m.affichage(0x221A9)
     F_debut_boucle(m, m.w(0x307B))

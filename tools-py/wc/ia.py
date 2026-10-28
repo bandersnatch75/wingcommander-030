@@ -45,7 +45,7 @@ class Mem:
         en memoire, relevees sur l'original, sont rejouees ; rend sa valeur."""
         e = next(self.affichages, None) if self.affichages is not None else None
         if e is None or e[0] != off:
-            raise NonModelise("affichage 0x%x" % off)
+            raise NonModelise("affichage 0x%x" % off + (" (releve : 0x%x)" % e[0] if e else " (releve fini)"))
         for a, v in e[1]:
             self.d[a] = v
         self.dx_affichage = e[3] if len(e) > 3 else 0

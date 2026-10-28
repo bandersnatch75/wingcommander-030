@@ -22,6 +22,7 @@ import banc
 import asteroides as AST
 import ia
 import mission
+import trainsim
 import test_vol
 from overlays import overlays
 from unicorn import UC_HOOK_CODE
@@ -90,6 +91,9 @@ FONCTIONS = {
     0x460DC: (mission.F_460dc, 2, 16), 0x304A9: (mission.F_304a9, 0, 0),
     0x2A1BD: (mission.F_2a1bd, 2, 0), 0x2A893: (mission.F_2a893, 0, 0),
     0x3B4EE: (mission.F_3b4ee, 0, 0), 0x6D7D: (mission.F_6d7d, 0, 16),
+    # TrainSim stages: Victory, fireworks, Game Over (trainsim.py)
+    0x3B5C1: (trainsim.victory, 0, 0), 0x3B755: (trainsim.game_over, 0, 0),
+    0x3ADE0: (trainsim.F_3ade0, 0, 0), 0x3AE00: (trainsim.F_3ae00, 2, 16),
     0x2A1A4: (mission.F_2a1a4, 2, 0),
     # ejection (Ctrl E) : cinematique, camera scriptee, pilote perdu
     0x3B960: (mission.F_3b960, 0, 0), 0x249EA: (mission.F_249ea, 0, 0),
@@ -319,6 +323,18 @@ def main():
     forces = [0]                         # nombre de forcages (-m) faits
     affs, attente_aff, avant_site = [], {}, {}
 
+    def purger():
+        """Records left open whose call has returned (stack back above their entry: the return was
+        missed, e.g. an overlay moved) : dropped, they would hide every later frontier."""
+        sp = b.r('sp')
+        for d in (attente_aff, avant_site):
+            for k, v in list(d.items()):
+                if 0 < ((sp - v[-1]) & 0xFFFF) < 0x8000:
+                    del d[k]
+        for k in list(avant_site):           # (a site, a call to the graphics driver : within a step)
+            if site_pas.get(k, b.pas) != b.pas:
+                del avant_site[k]
+
     def aff_entree(off):
         attendu = EXE[off:off + 8]
         if 0x9A in attendu[:5]:
@@ -327,6 +343,7 @@ def main():
         def f(mu, adr, taille, _):
             if bytes(mu.mem_read(adr, len(attendu))) != attendu:
                 return
+            purger()
             if attente_aff or avant_site:   # (appele par une autre : deja dans son releve)
                 return
 
@@ -505,9 +522,12 @@ def main():
                 b.mu.hook_add(UC_HOOK_CODE, aff_entree(off), None, adr, adr)
     accrocher_affichage()
 
+    site_pas = {}
+
     def site_avant(off, apres):
         def f(mu, adr, taille, _):
             avant_site[apres] = (off, bytes(mu.mem_read(ds, 0x10000)), b.r('sp'))
+            site_pas[apres] = b.pas
         return f
 
     def site_apres(mu, adr, taille, _):

@@ -748,3 +748,18 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - aff68 et memprof68 assemblent les modules sans `voljeu.s` : rendu de reference (score dans la vue),
   compare au modele ; `DEFS=SCORE_ECRAN` pour la variante.
 - **Verifie** : Hatari `VOLA.PRG` (score au-dessus du cockpit), `VOLAC.PRG` (campagne : inchangee).
+
+## 2026-10-28 : nouvelle campagne, debut (TrainSim impose, Game Over) - en cours
+
+- **Fait (modele)** : `tools-py/wc/trainsim.py` : vague imposee de la nouvelle campagne (`3004`, appelee
+  par `mission.F_etape_trainsim`), "Victory" (`0x3b5c1`, feu d'artifice `0x3ade0` / `0x3ae00`), "Game
+  Over" (`0x3b755`). Analyse de la saisie du nom et du tableau des scores : `docs/analyse.md`.
+- **verif_ia** : un releve ouvert dont l'appel est fini (pile remontee au-dessus de son entree ; un
+  site, appel du pilote graphique, d'un pas precedent) est purge : sinon, un retour manque (overlay
+  deplace) cachait toutes les frontieres suivantes. `ia.Mem.affichage` : le message dit la frontiere
+  attendue par le releve.
+- **Verifie** contre l'original (`verif_ia.py -g -q -s nc.txt 400 1 ...`, parcours : Echap x 3, "Start
+  Vega Campaign") : `0x312dd` (vague imposee) et `0x3b755` (Game Over, 80 pas) : 0 ecart. "Victory" :
+  pas sur ce parcours (le temps s'ecoule a l'etape 3), a verifier.
+- **Suite** : saisie du nom et de l'indicatif, tableau des scores, remise a zero de la campagne ; 68030 ;
+  VOL.PRG apres le menu.
