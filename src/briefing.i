@@ -22,6 +22,11 @@ POIGNEE_VISAGE	equ	$01060001	; TALKING.VGA (fichier 6)
 ; d0.w = serie, d1.w = numero -> a0 = briefing de la mission (0 : aucun). Modifie d2-d3.
 brief_mission:
 	move.l	donnees_mission+20,d2
+	bra.s	br_mission
+; d0.w = serie, d1.w = numero -> a0 = debriefing du commandant (meme format). Modifie d2-d3.
+debrief_mission:
+	move.l	donnees_mission+24,d2
+br_mission:
 	lea	donnees_mission,a0
 	add.l	d2,a0
 	move.w	(a0)+,d2		; nombre de missions
@@ -31,7 +36,7 @@ brief_mission:
 	cmp.w	2(a0),d1
 	beq.s	.f
 .s:	move.w	4(a0),d3
-	mulu	#12,d3
+	mulu	#14,d3
 	add.w	6(a0),d3
 	lea	8(a0,d3.w),a0
 .t:	dbra	d2,.l
@@ -41,10 +46,10 @@ brief_mission:
 ; a0 = briefing, d0.w = k -> a1 = replique k, a2 = son texte, a0 = ses chaines. Modifie d1.
 brief_replique:
 	move.w	d0,d1
-	mulu	#12,d1
+	mulu	#14,d1
 	lea	8(a0,d1.l),a1
 	move.w	4(a0),d1
-	mulu	#12,d1
+	mulu	#14,d1
 	lea	8(a0,d1.l),a0
 	moveq	#0,d1
 	move.w	6(a1),d1
@@ -90,12 +95,10 @@ brief_jouer:
 	movem.l	d4/a3,-(sp)
 	move.l	a0,a3
 	move.w	d0,d4
-	moveq	#-1,d1
-	subq.w	#1,d0
-	bmi.s	.p
-	bsr	brief_replique
-	moveq	#0,d1
-	move.b	(a1),d1
+	moveq	#-1,d1			; (scene precedente : celle de la derniere replique jouee ; les
+	tst.w	d0			;  conditions du debriefing sautent des repliques)
+	beq.s	.p
+	move.w	br_dern,d1
 .p:	move.w	d1,br_prec
 	move.l	a3,a0
 	move.w	d4,d0
@@ -112,6 +115,7 @@ brief_jouer:
 	moveq	#0,d0
 	move.b	(a1),d0
 	move.w	d0,br_scene
+	move.w	d0,br_dern
 	move.w	4(a1),d0
 	mulu	#7,d0			; (pas de 70 Hz)
 	divu	#6,d0
@@ -489,6 +493,426 @@ brief_visage_image:
 
 ; d0.w = scene : premiere image (0 salle et ecran mural, 1 salle, 5 fin, 2 et 3 commandant devant
 ; l'ecran, 20 a 30 gros plan) ; autres : non modelisees
+; --- debriefing du commandant (0x35cf8) ------------------------------------------------------------
+; d0.w = serie, d1.w = numero : avant les repliques : donnees de la mission (0x3601a), scene et contexte
+; des sous-titres (0x542b, 0x54aa ; A98E rempli de 2E16), salle (BRIEFING.VGA bloc 6 en [988C]),
+; repliques du debriefing (db_m). (Musique : sans effet ici.)
+debrief_debut:
+	ENTREE
+	move.w	d0,d4
+	move.w	d1,d5
+	bsr	F_3601a
+	bsr	db_542b
+	bsr	F_54aa
+	move.w	$a82a(a5),p_desc
+	clr.w	p_dclip
+	moveq	#0,d0
+	move.b	$2e16(a5),d0
+	move.w	d0,p_coul
+	bsr	tm_remplir
+	move.w	#$a82a,TX_CTX(a5)
+	move.l	#POIGNEE_BRIEF+6,$988C(a5)
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	debrief_mission
+	move.l	a0,db_m
+	SORTIE
+
+; d0.w = k -> d0.w = replique jouee (conditions : brief_condition, sauts sans jouer), -1 a la fin ;
+; la replique est prete (brief_jouer).
+debrief_replique:
+	ENTREE
+	move.w	d0,d4
+.l:	move.l	db_m,a0
+	move.w	d4,d0
+	bsr	brief_replique
+	cmp.b	#BR_FIN,(a1)
+	beq.s	.fin
+	moveq	#0,d0
+	move.w	12(a1),d0		; condition
+	tst.b	(a0,d0.l)
+	beq.s	.j
+	lea	(a0,d0.l),a0
+	bsr	brief_condition
+	tst.w	d0
+	bmi.s	.j
+	cmp.w	d4,d0
+	beq.s	.j
+	move.w	d0,d4
+	bra.s	.l
+.j:	move.l	db_m,a0
+	move.w	d4,d0
+	bsr	brief_jouer
+	move.w	d4,d0
+	SORTIE
+.fin:	moveq	#-1,d0
+	SORTIE
+
+; apres les repliques : salle rendue, scene rendue, decoupe de l'ecran entier (0x5490).
+debrief_fin:
+	clr.l	$988C(a5)
+	clr.w	$9ed6(a5)
+	clr.w	$9ea8(a5)
+	move.w	#$c7,$9eac(a5)
+	rts
+
+; a0 = condition (octets, 0 a la fin) -> d0.w = replique visee par la premiere operation vraie, ou -1
+; (0x3455c ; operations : briefing.condition). Garde les autres registres.
+brief_condition:
+	movem.l	d1-d7/a0-a2,-(sp)
+	move.l	a0,a2
+.op:	moveq	#0,d4
+	move.b	(a2)+,d4
+	beq	.non
+	cmp.w	#1,d4			; aller
+	bne.s	.o2
+	bsr	.nb
+	bra	.oui
+.o2:	lea	.deux(pc),a1		; operations a deux nombres
+.o2l:	move.b	(a1)+,d0
+	beq.s	.un
+	cmp.b	d0,d4
+	bne.s	.o2l
+	bsr	.nb
+	move.w	d0,d5			; a
+	bsr	.nb
+	move.w	d0,d6			; n
+	bsr	.deux_v
+	tst.w	d0
+	bne	.vrai
+	bra.s	.op
+.un:	cmp.w	#6,d4
+	blt.s	.op
+	cmp.w	#38,d4
+	bgt.s	.op
+	bsr	.nb
+	move.w	d0,d6
+	bsr	.un_v
+	tst.w	d0
+	bmi.s	.op			; (sans effet)
+	bne	.vrai
+	bra.s	.op
+.vrai:	move.w	d6,d0
+.oui:	movem.l	(sp)+,d1-d7/a0-a2
+	rts
+.non:	moveq	#-1,d0
+	bra.s	.oui
+.deux:	dc.b	2,3,4,5,11,12,27,28,29,30,31,32,33,34,0
+	even
+
+; nombre suivant (jusqu'a ',' ou ')', 0x34518 / atoi) -> d0.w ; a2 avance apres le separateur
+.nb:	moveq	#0,d0
+	moveq	#0,d1			; signe
+.nl:	moveq	#0,d2
+	move.b	(a2)+,d2
+	cmp.b	#',',d2
+	beq.s	.nf
+	cmp.b	#')',d2
+	beq.s	.nf
+	cmp.b	#'-',d2
+	bne.s	.nc
+	moveq	#1,d1
+	bra.s	.nl
+.nc:	sub.b	#'0',d2
+	bcs.s	.nl
+	cmp.b	#9,d2
+	bhi.s	.nl
+	mulu	#10,d0
+	add.w	d2,d0
+	bra.s	.nl
+.nf:	tst.w	d1
+	beq.s	.nr
+	neg.w	d0
+.nr:	rts
+
+; d4 = operation, d5 = a -> d0.w = 1 vrai, 0 faux
+.deux_v:
+	cmp.w	#2,d4
+	bne.s	.d3
+	cmp.w	$c27e(a5),d5
+	bgt	.v1
+	bra	.v0
+.d3:	cmp.w	#3,d4
+	bne.s	.d4
+	cmp.w	$c27e(a5),d5
+	ble	.v1
+	bra	.v0
+.d4:	cmp.w	#11,d4			; objectif a (D25E + 0x19 a) : bit 1, bit 2
+	beq.s	.dob
+	cmp.w	#12,d4
+	beq.s	.dob
+	cmp.w	#27,d4
+	beq.s	.dob
+	cmp.w	#28,d4
+	beq.s	.dob
+	cmp.w	#31,d4			; drapeaux de l'ailier a (C270 + a)
+	bge.s	.dfl
+	move.w	d5,d0			; 4, 5, 29, 30 : etat de l'ailier a (0x344c2)
+	bsr	.ailier
+	cmp.w	#4,d4
+	bne.s	.d5
+	cmp.w	#3,d0
+	bne	.v1
+	bra	.v0
+.d5:	cmp.w	#5,d4
+	bne.s	.d29
+	cmp.w	#3,d0
+	beq	.v1
+	bra	.v0
+.d29:	cmp.w	#29,d4
+	bne.s	.d30
+	cmp.w	#2,d0
+	beq	.v1
+	bra	.v0
+.d30:	cmp.w	#1,d0
+	beq	.v1
+	bra	.v0
+.dob:	move.w	d5,d0
+	muls	#$19,d0
+	add.w	#$d25e,d0
+	and.l	#$ffff,d0
+	move.b	(a5,d0.l),d0
+	moveq	#2,d1
+	cmp.w	#27,d4
+	blt.s	.dob2
+	moveq	#4,d1
+.dob2:	and.b	d1,d0
+	cmp.w	#11,d4
+	beq.s	.dnul
+	cmp.w	#28,d4
+	beq.s	.dnul
+	tst.b	d0
+	bne	.v1
+	bra	.v0
+.dnul:	tst.b	d0
+	beq	.v1
+	bra	.v0
+.dfl:	move.w	d5,d0
+	add.w	#$c270,d0
+	and.l	#$ffff,d0
+	move.b	(a5,d0.l),d0
+	cmp.w	#31,d4
+	bne.s	.f32
+	btst	#0,d0
+	beq	.v1
+	bra	.v0
+.f32:	cmp.w	#32,d4
+	bne.s	.f33
+	btst	#0,d0
+	bne	.v1
+	bra	.v0
+.f33:	cmp.w	#33,d4
+	bne.s	.f34
+	and.b	#3,d0
+	beq	.v1
+	bra	.v0
+.f34:	btst	#1,d0
+	bne	.v1
+.v0:	moveq	#0,d0
+	rts
+.v1:	moveq	#1,d0
+	rts
+
+; d0.w = ailier p -> d0.w = son etat (0x344c2 : 3 vivant, 1 mort pendant cette mission, 2 avant ;
+; plus tard : C255)
+.ailier:
+	add.w	d0,d0
+	move.w	$c260(a5,d0.w),d1
+	bne.s	.a1
+	moveq	#3,d0
+	rts
+.a1:	move.b	$c256(a5),d0
+	ext.w	d0
+	lsl.w	#2,d0
+	move.b	$c255(a5),d2
+	ext.w	d2
+	add.w	d2,d0
+	cmp.w	d1,d0
+	bne.s	.a2
+	moveq	#1,d0
+	rts
+.a2:	bgt.s	.a3
+	move.w	d2,d0
+	rts
+.a3:	moveq	#2,d0
+	rts
+
+; d4 = operation (6 a 38, un nombre) -> d0.w = 1 vrai, 0 faux, -1 sans effet
+.un_v:
+	move.w	d4,d0
+	sub.w	#6,d0
+	add.w	d0,d0
+	move.w	.ut(pc,d0.w),d0
+	jmp	.ut(pc,d0.w)
+.ut:	dc.w	.u6-.ut,.u7-.ut,.u8-.ut,.u9-.ut,.u10-.ut,.ux-.ut,.ux-.ut,.u13-.ut,.u14-.ut
+	dc.w	.u15-.ut,.u16-.ut,.u17-.ut,.u18-.ut,.u19-.ut,.u20-.ut,.u21-.ut,.u22-.ut,.u23-.ut
+	dc.w	.u24-.ut,.u25-.ut,.u26-.ut,.ux-.ut,.ux-.ut,.ux-.ut,.ux-.ut,.ux-.ut,.ux-.ut,.ux-.ut
+	dc.w	.ux-.ut,.u35-.ut,.u36-.ut,.u37-.ut,.u38-.ut
+.ux:	moveq	#-1,d0
+	rts
+.u6:	tst.w	$9e12(a5)
+	beq	.w1
+	bra	.w0
+.u7:	tst.w	$9e12(a5)
+	bne	.w1
+	bra	.w0
+.u8:	tst.w	$9e16(a5)
+	beq	.w1
+	bra	.w0
+.u9:	tst.w	$9e16(a5)
+	bne	.w1
+	bra	.w0
+.u10:	tst.w	$2ffa(a5)
+	beq	.w1
+	bra	.w0
+.u13:	cmp.w	#4,$976e(a5)
+	beq	.w1
+	bra	.w0
+.u14:	cmp.w	#3,$976e(a5)
+	blt	.w1
+	bra	.w0
+.u15:	cmp.w	#3,$976e(a5)
+	beq	.w1
+	bra	.w0
+.u16:	cmp.w	#1,$2ffc(a5)
+	bne	.w1
+	bra	.w0
+.u17:	tst.w	$2ffe(a5)
+	beq	.w1
+	bra	.w0
+.u18:	cmp.w	#1,$2ffe(a5)
+	bne	.w0
+	cmp.w	#1,$c27a(a5)
+	beq	.w1
+	bra	.w0
+.u19:	cmp.w	#1,$3000(a5)
+	bne	.w1
+	bra	.w0
+.u20:	tst.w	$c242(a5)
+	bne	.w1
+	bra	.w0
+.u21:	cmp.w	#2,$c242(a5)
+	bne	.w1
+	bra	.w0
+.u22:	cmp.w	#3,$c242(a5)
+	bne	.w1
+	bra	.w0
+.u23:	cmp.w	#1,$c242(a5)
+	bne	.w1
+	bra	.w0
+.u24:	cmp.w	#1,$c242(a5)
+	beq	.w0
+	move.w	$c242(a5),d0
+	cmp.w	$3002(a5),d0
+	blt	.w1
+	bra	.w0
+.u25:	cmp.w	#1,$c242(a5)
+	beq	.w1
+	move.w	$c242(a5),d0
+	cmp.w	$3002(a5),d0
+	bge	.w1
+	bra	.w0
+.u26:	cmp.w	#1,$2ffe(a5)
+	bne	.w0
+	cmp.w	#1,$c27a(a5)
+	bgt	.w1
+	bra	.w0
+.u35:	bsr	fm_points		; (d0 possibles, d1 remplis)
+	cmp.w	d0,d1
+	beq	.w1
+	bra	.w0
+.u36:	bsr	fm_points
+	cmp.w	d0,d1
+	blt	.w1
+	bra	.w0
+.u37:	bsr	.tous
+	bne	.w1
+	bra	.w0
+.u38:	bsr	.tous
+	beq	.w1
+.w0:	moveq	#0,d0
+	rts
+.w1:	moveq	#1,d0
+	rts
+; -> Z = 0 si les objectifs 0 a BD18 - 1 sont tous remplis (0x34494)
+.tous:	moveq	#0,d1
+	lea	$d25e(a5),a1
+.tl:	move.b	$bd18(a5),d2
+	ext.w	d2
+	cmp.w	d2,d1
+	bge.s	.tv
+	btst	#1,(a1)
+	beq.s	.tf
+	lea	$19(a1),a1
+	addq.w	#1,d1
+	bra.s	.tl
+.tv:	moveq	#1,d0
+	rts
+.tf:	moveq	#0,d0
+	rts
+
+; 0x3422f : salle du debriefing (BRIEFING.VGA bloc 6, [988C]) : fond (images 2, 3 en x [164F]),
+; plans (4, 5 en [1651] ; 8 en [1657] ; 7 en [1653]), l'ailier de la serie (D90 : image D90 + 9, et 6,
+; en [1655]) s'il est vivant (C260).
+brief_salle_debrief:
+	movem.l	d4,-(sp)
+	move.l	$988C(a5),d2
+	move.w	$164F(a5),d0
+	moveq	#0,d1
+	moveq	#2,d3
+	bsr	brief_image
+	move.w	$164F(a5),d0
+	add.w	#$140,d0
+	moveq	#0,d1
+	move.l	$988C(a5),d2
+	moveq	#3,d3
+	bsr	brief_image
+	move.w	$1651(a5),d0
+	subq.w	#1,d0
+	moveq	#$7f,d1
+	move.l	$988C(a5),d2
+	moveq	#4,d3
+	bsr	brief_image
+	move.w	$1651(a5),d0
+	moveq	#$7f,d1
+	move.l	$988C(a5),d2
+	moveq	#5,d3
+	bsr	brief_image
+	move.w	$1657(a5),d0
+	moveq	#$7f,d1
+	move.l	$988C(a5),d2
+	moveq	#8,d3
+	bsr	brief_image
+	move.w	$D90(a5),d4		; ailier de la serie
+	move.w	d4,d0
+	add.w	d0,d0
+	tst.w	$C260(a5,d0.w)
+	bne.s	.m
+	tst.w	d4
+	beq.s	.a6
+	bsr.s	.ai
+.a6:	move.w	$1655(a5),d0
+	moveq	#$20,d1
+	move.l	$988C(a5),d2
+	moveq	#6,d3
+	bsr	brief_image
+	tst.w	d4
+	bne.s	.m
+	bsr.s	.ai
+.m:	move.w	$1653(a5),d0
+	moveq	#$7f,d1
+	move.l	$988C(a5),d2
+	moveq	#7,d3
+	bsr	brief_image
+	movem.l	(sp)+,d4
+	rts
+.ai:	move.w	$1655(a5),d0
+	moveq	#$20,d1
+	move.l	$988C(a5),d2
+	move.w	d4,d3
+	add.w	#9,d3
+	bra	brief_image
+
 brief_scene:
 	cmp.w	#20,d0
 	blt.s	.s
@@ -787,8 +1211,19 @@ brief_pas:
 	clr.w	br_itere
 	move.w	#-1,br_mint
 	move.w	br_scene,d0
+	cmp.w	#10,d0			; (debriefing : travelling de la salle)
+	bne.s	.i11
+	clr.w	$164F(a5)
+	move.w	#$50,$1651(a5)
+	move.w	#$116,$1653(a5)
+	move.w	#$C8,$1655(a5)
+	move.w	#$158,$1657(a5)
+	rts
+.i11:	cmp.w	#11,d0			; (debriefing : gestes dans cette salle)
+	beq.s	.i2
 	cmp.w	#2,d0
 	bne.s	.i3
+.i2:
 	move.l	br_phon,a0
 	lea	br_lph,a1
 	bra	br_lphon
@@ -844,6 +1279,10 @@ brief_pas:
 	beq	.s3
 	cmp.w	#5,d0
 	beq	.s5
+	cmp.w	#10,d0
+	beq	.s10
+	cmp.w	#11,d0
+	beq	.s11
 	cmp.w	#20,d0
 	blt.s	.nm
 	cmp.w	#30,d0
@@ -881,6 +1320,49 @@ brief_pas:
 	move.w	#$E1,d0
 	moveq	#$22,d1
 	move.l	$975E(a5),d2
+	bsr	brief_image
+	bra	.image
+
+.s10:	move.w	br_n,d4			; 0x3436e : travelling de la salle du debriefing (48 trames)
+	cmp.w	#$30,d4
+	bne.s	.s10i
+	bsr	.attente
+	bra	.att
+.s10i:	move.b	$161D(a5,d4.w),d4
+	ext.w	d4
+	lea	.s10t(pc),a2
+	moveq	#5-1,d5
+.s10l:	move.w	(a2)+,d0		; (decalage du plan, ajout)
+	move.w	(a2)+,d1
+	add.w	d4,d1
+	bpl.s	.s10p
+	moveq	#0,d1
+.s10p:	sub.w	d1,(a5,d0.w)
+	dbra	d5,.s10l
+	bsr	brief_salle_debrief
+	addq.w	#1,br_n
+	bra	.image
+.s10t:	dc.w	$164F,0,$1651,1,$1657,2,$1655,3,$1653,3
+
+.s11:	lea	br_ph,a0		; 0x36424 (11) : gestes du commandant dans la salle du debriefing
+	bsr	br_finie
+	bne.s	.s11i
+	tst.w	br_itere
+	beq.s	.s11a
+	tst.w	br_duree
+	beq	.fin
+.s11a:	bsr	.attente
+	bra	.att
+.s11i:	st	br_itere
+	lea	br_ph,a0
+	bsr	br_lpas
+	bsr	brief_salle_debrief
+	move.w	br_ph+8,d3
+	bmi	.image
+	add.w	#$11,d3
+	move.w	$1657(a5),d0
+	moveq	#$35,d1
+	move.l	$988C(a5),d2
 	bsr	brief_image
 	bra	.image
 
@@ -1185,6 +1667,8 @@ br_phon:	ds.l	1
 br_anim:	ds.l	1
 br_scene:	ds.w	1
 br_prec:	ds.w	1		; scene de la precedente (-1 : premiere)
+br_dern:	ds.w	1		; scene de la derniere replique jouee (brief_jouer)
+db_m:		ds.l	1		; repliques du debriefing (debrief_debut)
 br_duree:	ds.w	1		; duree en pas de 70 Hz
 br_phase:	ds.w	1		; 0 debut, 1 animation, 2 attente, 3 finie
 br_n:		ds.w	1		; trame, ou pas d'attente restants

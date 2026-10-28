@@ -1325,6 +1325,32 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   (`C27C`, `2FFC`, grade +0x1E), `0x35cf8`, ceremonies (`0x33511`), cinematiques de fin (`0x3d7fc`,
   `0x3de42`, `0x4847b`, `0x3e189`), funerailles (`0x3a385`), `0x35e33`, `0x40473`, retour au bar
   (`0x40c66`) : a faire.
+- **Debriefing du commandant** (2026-10-28 ; `0x406e0` : serie et mission de la mission remises, sans
+  ejection : promotion (`0x406fa` : tirage 0-5, `C27C` + tirage > 7 -> `C27C` = 0, `2FFC` si le grade
+  (+0x1E) est sous 3 (`9D90` nul) ou sous 4 (`9D90` positif), `2FFA`), **`0x35cf8(a, b)`**, grade + 1
+  si `2FFC`). `0x35cf8` : musique 0x21 si aucun point ou plus de 70 % des points, sinon 0x22 ; donnees
+  de la mission (`0x3601a`), scene (`0x542b`, `0x54aa`, `A98E` efface) ; `0x35f33` : BRIEFING.000 bloc
+  4 a + b, ses 10 parties (briefing `976A` / `9766`, **debriefing `9762` / `9756`**, conversations du
+  bar...) ; salle du debriefing BRIEFING.VGA bloc 6 (`[988C]`) ; repliques jouees par **`0x34b2e(1,
+  ...)`** ; images rendues. **Conditions des repliques** (mot +5 de la replique : decalage d'une chaine ;
+  `0x3455c`) : operations (octet) suivies de nombres decimaux termines par ',' ou ')' (`0x34518`, atoi
+  `0x29ad`), le dernier etant la replique visee ; la premiere operation vraie fait sauter a cette
+  replique (sans jouer celle-ci), sinon la replique est jouee. 1 aller ; 2 / 3 `C27E` < / >= a ; 4 / 5
+  / 29 / 30 etat de l'ailier a (`0x344c2` : `C260 + 2 a` = mission de sa mort (4 serie + mission), 0
+  vivant : 3 ; cette mission : 1 ; avant : 2 ; apres : l'original rend `C255`) != 3 / == 3 / == 2 / ==
+  1 ; 6 / 7 `9E12` nul / non ; 8 / 9 `9E16` ; 10 `2FFA` nul ; 11 / 12 objectif a (`D25E + 0x19 a`) bit 1
+  non / oui ; 27 / 28 bit 2 oui / non ; 13 `976E` == 4, 14 < 3, 15 == 3 ; 16 `2FFC` != 1 ; 17 `2FFE`
+  nul ; 18 `2FFE` == 1 et `C27A` == 1 ; 26 `C27A` > 1 ; 19 `3000` != 1 ; 20-23 `C242` != 0, 2, 3, 1 ;
+  24 `C242` != 1 et < `3002` ; 25 l'inverse ; 31-34 drapeaux de `C270 + a` (bit 0 non, oui ; bits 1 et
+  0 non ; bit 1) ; 35 / 36 points remplis == / < possibles ; 37 / 38 tous les objectifs remplis
+  (`0x34494`) / non. **Scenes du debriefing** : 10 (`0x3436e`) : travelling de la salle, 48 trames
+  (fond images 2 et 3, plans 4/5, 8, 7, l'ailier de la serie `D90` (image `D90` + 9, et 6) s'il est
+  vivant ; positions `164F`-`1657` diminuees de max(t + k, 0), t = table `161D`) ; 11 (`0x36424(11)`) :
+  gestes du commandant (phonetique) dans cette salle (image geste + 0x11 en (`[1657]`, 0x35)).
+  **Verifie** contre l'original (`verif_briefing.py -d`, appontage force) : ordre des repliques
+  (conditions) et 13 sous-titres sur 13 identiques ; 68030 contre modele (`APPONT=30 aff68.py c 100`) :
+  repliques choisies par le 68030 identiques, 1 841 images, 0 ecart ; fin de serie gagnee (`FIN_SERIE=3000` :
+  Enyo 2, autres branches), 1 237 images, 0 ecart.
 - **Collisions** (modelisees, 0 ecart ; `0x2b89d` selon le type de i) : **leurre** (11,
   `0x2bb31`) : sauf contre son tireur pendant son delai, poussee = vitesse x masse (`0x28802`),
   puis explosion, vitesse nulle. **Missile** (10, `0x2bade`) : test sur l'image (`0x48610`,

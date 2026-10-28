@@ -45,7 +45,8 @@ BLOCS = {
     22: [0, 1, 2], 23: [0, 1, 2], 24: [0, 1, 2], 25: [0, 1, 2],   # SHIPTYPE.V00 a V03
     30: None,            # SHIP.V08 : Tiger's Claw
     # briefing (scenes : briefing.py)
-    4: [0, 1, 2, 3, 4, 5],  # BRIEFING.VGA : fonds, ecran mural, commandant, gestes, public (corps, tetes)
+    4: [0, 1, 2, 3, 4, 5, 6],  # BRIEFING.VGA : fonds, ecran mural, commandant, gestes, public (corps,
+                         #  tetes), salle du debriefing
     6: [0, 1, 9],        # TALKING.VGA : visages (commandant, Spirit, joueur)
     # mort du joueur (0x3b300 : mission.F_3b300), ejection (0x3b960 : mission.F_3b960)
     2: [0, 1, 2],        # PILOTANM.VGA : explosion du cockpit, pilote qui s'ejecte, capsule

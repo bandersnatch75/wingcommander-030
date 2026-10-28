@@ -124,6 +124,8 @@ GLOBALES = (
     (0x2330, 4, 2), (0x2338, 4, 2), (0x237B, 4, 2),
     # fiches des pilotes (9912 + 0x26 k : 8 ailiers puis le joueur, C240) : grade, missions, victoires
 ) + tuple((0x9912 + 0x26 * k + 0x1E, 3, 2) for k in range(9)) + (
+    # debriefing du commandant : ailier de la serie, travelling de la salle, ejections, 976E, image
+    (0xD90, 1, 2), (0x164F, 5, 2), (0xC27A, 1, 2), (0x976E, 1, 2), (0x989C, 1, 4),
     # campagne : pointeur de la table des series, points cumules, drapeaux de la fin de mission
     (0x9A88, 1, 2), (0xC280, 1, 2), (0x2FFA, 3, 2), (0x3000, 2, 2), (0x3006, 3, 2),
     # table des series (CAMP.000 bloc 1 en DFCE : 13 series de 0x5A octets ; +3 seuil, missions en

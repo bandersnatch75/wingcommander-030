@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Donnees de la preparation d'une mission (TrainSim, campagne) pour le 68030 (src/mission.i), tirees de la
 # copie du joueur (jamais diffusees) : build/data/mission.bin.
-#   +0 : 6 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor,
-#     textes radio, briefings ;
+#   +0 : 7 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor,
+#     textes radio, briefings, debriefings ;
 #   missions : nombre (mot), puis par mission : serie, numero (mots), 6 blocs (destination,
 #     taille : mots ; octets, pairs) = ce que 0x3601a copie de MODULE.000 dans le DGROUP ;
 #   cockpits : nombre, puis par cockpit : classe, destination (E464), taille (octets), mots :
@@ -14,9 +14,10 @@
 #   decor : objets de decor des series (CAMP.000, bloc 0 : 13 x 4 x (image, lacet, tangage, roulis)) ;
 #   textes radio : COMMUNIC.DAT tel quel (14 parleurs x 11 textes de 80 octets : 0x3107a) ;
 #   briefings (missions de la campagne, briefing.py) : nombre, puis par mission : serie, numero,
-#     nombre de repliques, taille des chaines (octets) ; repliques (12 octets : scene, parleur, c, 0,
-#     duree en ticks de 60 Hz, decalages du texte, de la phonetique et de l'animation : mots) ;
-#     chaines (0 a la fin de chacune, taille paire).
+#     nombre de repliques, taille des chaines (octets) ; repliques (14 octets : scene, parleur, c, 0,
+#     duree en ticks de 60 Hz, decalages du texte, de la phonetique, de l'animation et de la condition
+#     : mots) ; chaines (0 a la fin de chacune, taille paire) ;
+#   debriefings du commandant : meme format (BRIEFING.000, partie 2 ; conditions : briefing.condition).
 # Les blocs sont dans l'ordre du 68000 (carte de l'etat, etat68.py), a leur place dans le DGROUP.
 # Usage : make_mission.py [SORTIE]
 import struct
@@ -32,8 +33,8 @@ import mission  # noqa: E402
 import briefing  # noqa: E402
 
 RACINE = Path(__file__).resolve().parents[2]
-# missions (serie, numero) : le TrainSim (serie 0 : les 4 adversaires), la campagne (Enyo 1)
-MISSIONS = [(0, b) for b in range(4)] + [(1, 0)]
+# missions (serie, numero) : le TrainSim (serie 0 : les 4 adversaires), la campagne (serie 1 : Enyo 1 et 2)
+MISSIONS = [(0, b) for b in range(4)] + [(1, 0), (1, 1)]
 COCKPITS = (4, 0)                        # classes : TrainSim (PCSHIP.V04), Hornet (PCSHIP.V00)
 CAPSULE = 0x108                          # capsule d'ejection : COCKPIT.VGA (fichier 8), bloc 8 (0x3b960)
 TABLE_SERIES = 0x200                     # table des series de la campagne : CAMP.000 bloc 1 (en DFCE, 9A88)
@@ -86,19 +87,22 @@ def main():
     tailles = struct.pack(">H", n) + tailles
     radio = (mission.GAMEDAT / "COMMUNIC.DAT").read_bytes()
     camp = [x for x in MISSIONS if x[0] > 0]
-    brief = struct.pack(">H", len(camp))
-    for a, b in camp:
-        reps = briefing.repliques(a, b)
-        pool, recs = b"", b""
-        for r in reps:
-            o = []
-            for t in r[4:7]:
-                o.append(len(pool))
-                pool += t + b"\0"
-            recs += struct.pack(">BBBBH3H", r[0], r[1], r[2], 0, r[3], *o)
-        pool += b"\0" * (len(pool) & 1)
-        brief += struct.pack(">HHHH", a, b, len(reps), len(pool)) + recs + pool
-    parts = [missions, cockpit, tailles, decor, radio, brief]
+    def repliques(partie):
+        out = struct.pack(">H", len(camp))
+        for a, b in camp:
+            reps = briefing.repliques(a, b, partie)
+            pool, recs = b"", b""
+            for r in reps:
+                o = []
+                for t in r[4:8]:
+                    o.append(len(pool))
+                    pool += t + b"\0"
+                recs += struct.pack(">BBBBH4H", r[0], r[1], r[2], 0, r[3], *o)
+            pool += b"\0" * (len(pool) & 1)
+            out += struct.pack(">HHHH", a, b, len(reps), len(pool)) + recs + pool
+        return out
+    parts = [missions, cockpit, tailles, decor, radio, repliques(briefing.BRIEFING),
+             repliques(briefing.DEBRIEFING)]
     tete = 4 * len(parts)
     offs, o = [], tete
     for x in parts:

@@ -25,21 +25,147 @@ Y_SOUS_TITRE = 160
 FIN = 254
 
 
-def repliques(serie, numero):
-    """Repliques du briefing de la mission : (scene, parleur, c, duree, texte, phonetique,
-    animation)."""
+BRIEFING, DEBRIEFING = 0, 2              # parties de BRIEFING.000 (repliques ; textes : la suivante)
+
+
+def repliques(serie, numero, partie=BRIEFING):
+    """Repliques du briefing (ou du debriefing) de la mission : (scene, parleur, c, duree, texte,
+    phonetique, animation, condition)."""
     b = mission.bloc(FICHIER, 4 * serie + numero)
     offs = struct.unpack_from("<10I", b, 0)
-    rec, txt = b[offs[0]:offs[1]], b[offs[1]:offs[2]]
+    rec, txt = b[offs[partie]:offs[partie + 1]], b[offs[partie + 1]:offs[partie + 2]]
 
     def s(o):
         return txt[o:txt.index(b"\0", o)]
     out = []
     for k in range(0, len(rec) - 12, 13):
         a, p, c, d, o1, o2, o3, o4 = struct.unpack_from("<BBBH4H", rec, k)
-        out.append((a, p, c, d, s(o2), s(o3), s(o4)))
+        out.append((a, p, c, d, s(o2), s(o3), s(o4), s(o1)))
         if a == FIN:
             break
+    return out
+
+
+# --- conditions des repliques (0x3455c) ------------------------------------------------------------
+def _etat_ailier(m, p):
+    """0x344c2 : ailier p (C260 + 2 p : mission de sa mort, 4 serie + mission ; 0 vivant) : 3 vivant,
+    1 mort pendant cette mission, 2 avant ; plus tard : l'original rend ax tel quel (C255)."""
+    v = m.w(0xC260 + 2 * p)
+    if v == 0:
+        return 3
+    cur = ia.m16(m.b(0xC256) * 4 + m.b(0xC255))
+    if cur == v:
+        return 1
+    return 2 if cur > v else m.b(0xC255)
+
+
+def _tous_objectifs(m):                  # 0x34494 : objectifs 0 a BD18 - 1 tous remplis (0x227ac)
+    return 1 if all(m.b(0xD25E + 0x19 * k) & 2 for k in range(m.b(0xBD18))) else 0
+
+
+def condition(m, cond):
+    """0x3455c : condition d'une replique (octets : operation, puis des nombres separes par des
+    virgules, le dernier etant la replique visee) -> numero de la replique visee (premiere operation
+    vraie), ou None. Operations : 1 aller ; 2 / 3 C27E < / >= a ; 4 / 5 ailier p (0x344c2) != / == 3 ;
+    6 / 7 victoires (9E12) nulles / non ; 8 / 9 victoires de l'ailier (9E16) ; 10 2FFA nul ; 11 / 12
+    objectif k non rempli / rempli (0x227ac) ; 13 976E == 4 ; 14 976E < 3 ; 15 976E == 3 ; 16 2FFC !=
+    1 ; 17 2FFE nul ; 18 2FFE == 1 et C27A == 1 ; 19 3000 != 1 ; 20-23 classe C242 != 0, 2, 3, 1 ; 24
+    C242 != 1 et C242 < 3002 ; 25 C242 == 1 ou C242 >= 3002 ; 26 2FFE == 1 et C27A > 1 ; 27 / 28
+    objectif k bit 2 (0x22766) / non ; 29 / 30 ailier == 2 / == 1 ; 31 / 32 drapeau 1 de C270 + p non /
+    oui (0x44d10) ; 33 drapeaux 2 et 1 non ; 34 drapeau 2 ; 35 points remplis == possibles (0x402af,
+    0x4026e) ; 36 < ; 37 / 38 tous les objectifs / non (0x34494) ; autre : rien."""
+    i = 0
+
+    def nombre():                        # 0x34518 : jusqu'a ',' ou ')' (atoi)
+        nonlocal i
+        j = i
+        while cond[i] not in (0x2C, 0x29):
+            i += 1
+        t = cond[j:i].strip()
+        i += 1
+        try:
+            return int(t)
+        except ValueError:
+            n = b""
+            for ch in t:
+                if not (48 <= ch <= 57 or (not n and ch in b"+-")):
+                    break
+                n += bytes([ch])
+            return int(n) if n not in (b"", b"+", b"-") else 0
+    while i < len(cond):
+        op = cond[i]
+        i += 1
+        c = m.w(0xC242)
+        if op == 1:
+            return nombre()
+        if op in (2, 3, 4, 5, 11, 12, 27, 28, 29, 30, 31, 32, 33, 34):
+            a = nombre()
+            n = nombre()
+            if op == 2:
+                vrai = m.w(0xC27E) < a
+            elif op == 3:
+                vrai = m.w(0xC27E) >= a
+            elif op == 4:
+                vrai = _etat_ailier(m, a) != 3
+            elif op == 5:
+                vrai = _etat_ailier(m, a) == 3
+            elif op == 11:
+                vrai = not m.b(0xD25E + 0x19 * a) & 2
+            elif op == 12:
+                vrai = bool(m.b(0xD25E + 0x19 * a) & 2)
+            elif op == 27:
+                vrai = bool(m.b(0xD25E + 0x19 * a) & 4)
+            elif op == 28:
+                vrai = not m.b(0xD25E + 0x19 * a) & 4
+            elif op == 29:
+                vrai = _etat_ailier(m, a) == 2
+            elif op == 30:
+                vrai = _etat_ailier(m, a) == 1
+            else:
+                f = m.d[(0xC270 + a) & 0xFFFF]
+                if op == 31:
+                    vrai = f & 1 == 0
+                elif op == 32:
+                    vrai = f & 1 != 0
+                elif op == 33:
+                    vrai = f & 2 == 0 and f & 1 == 0
+                else:
+                    vrai = f & 2 != 0
+        elif 6 <= op <= 38 and op not in (27, 28):
+            n = nombre()
+            vrai = {6: m.w(0x9E12) == 0, 7: m.w(0x9E12) != 0, 8: m.w(0x9E16) == 0, 9: m.w(0x9E16) != 0,
+                    10: m.w(0x2FFA) == 0, 13: m.w(0x976E) == 4, 14: m.w(0x976E) < 3, 15: m.w(0x976E) == 3,
+                    16: m.w(0x2FFC) != 1, 17: m.w(0x2FFE) == 0,
+                    18: m.w(0x2FFE) == 1 and m.w(0xC27A) == 1, 19: m.w(0x3000) != 1, 20: c != 0, 21: c != 2,
+                    22: c != 3, 23: c != 1, 24: c != 1 and c < m.w(0x3002),
+                    25: c == 1 or c >= m.w(0x3002), 26: m.w(0x2FFE) == 1 and m.w(0xC27A) > 1,
+                    35: _points(m, True) == _points(m, False), 36: _points(m, True) < _points(m, False),
+                    37: _tous_objectifs(m) != 0, 38: _tous_objectifs(m) == 0}.get(op)
+            if vrai is None:             # (operations sans effet : seul le nombre est lu)
+                continue
+        else:
+            continue
+        if vrai:
+            return n
+    return None
+
+
+def _points(m, remplis):
+    return mission.F_402af(m) if remplis else mission.F_4026e(m)
+
+
+def suite(m, reps):
+    """Repliques jouees (0x34b2e : conditions evaluees avant chaque replique, saut sans la jouer) :
+    numeros dans l'ordre, jusqu'a la fin (254)."""
+    k, out = 0, []
+    while reps[k][0] != FIN:
+        if reps[k][7]:
+            n = condition(m, reps[k][7])
+            if n is not None and n != k:
+                k = n
+                continue
+        out.append(k)
+        k += 1
     return out
 
 
@@ -245,6 +371,26 @@ def _visage_image(m, D, bouche, yeux):
         P.tm_image(m, D, 0, 0, m.l(0x9AE0), 0xB if c == 6 else 0xA)
 
 
+def _salle_debrief(m, D):
+    """0x3422f : salle du debriefing (BRIEFING.VGA bloc 6, [988C]) : fond (images 2, 3 en x [164F]),
+    plans (4, 5 en [1651] ; 8 en [1657] ; 7 en [1653]), l'ailier de la serie (D90 : image D90 + 9, et
+    6, en [1655]) s'il est vivant (C260)."""
+    img = m.l(0x988C)
+    P.tm_image(m, D, m.w(0x164F), 0, img, 2)
+    P.tm_image(m, D, ia.m16(m.w(0x164F) + 0x140), 0, img, 3)
+    P.tm_image(m, D, ia.m16(m.w(0x1651) - 1), 0x7F, img, 4)
+    P.tm_image(m, D, m.w(0x1651), 0x7F, img, 5)
+    P.tm_image(m, D, m.w(0x1657), 0x7F, img, 8)
+    a = m.w(0xD90)
+    if m.w(0xC260 + 2 * a) == 0:
+        if a != 0:
+            P.tm_image(m, D, m.w(0x1655), 0x20, img, a + 9)
+        P.tm_image(m, D, m.w(0x1655), 0x20, img, 6)
+        if a == 0:
+            P.tm_image(m, D, m.w(0x1655), 0x20, img, a + 9)
+    P.tm_image(m, D, m.w(0x1653), 0x7F, img, 7)
+
+
 def scene(m, D, s, c=0xFE):
     """Premiere image de la scene s au tampon D (c : 3e octet de la replique, garde en 1659 sauf FE) :
     0 salle et ecran mural (0x33c57, trame 0), 1 salle (0x33da0), 5 fin (0x33e5e, trame 0) ; 2 et 3
@@ -266,6 +412,8 @@ def scene(m, D, s, c=0xFE):
         m.sl(0x9888, 0)
     elif s == 3:
         _commandant(m, D, m.b(0x15FA))
+    elif s in (10, 11):                  # (debriefing : rien avant l'animation)
+        pass
     else:
         raise ia.NonModelise("scene %d du briefing" % s)
 
@@ -485,6 +633,30 @@ def jouer(m, r, prec):
         yield from _attendre(pas_de(d))
         m.frontiere(0x70C4, 0x9888, 0)
         m.sl(0x9888, 0)
+    elif s_ == 10:                           # 0x3436e : travelling de la salle du debriefing (48)
+        for a, v in ((0x164F, 0), (0x1651, 0x50), (0x1653, 0x116), (0x1655, 0xC8), (0x1657, 0x158)):
+            m.sw(a, v)
+        for si in range(0x30):
+            t = m.b(0x161D + si)
+            for a, k in ((0x164F, 0), (0x1651, 1), (0x1657, 2), (0x1655, 3), (0x1653, 3)):
+                m.sw(a, m.w(a) - ia.maxi(t + k, 0))
+            _salle_debrief(m, SCENE)
+            yield IMAGE
+        yield from _attendre(pas_de(d))
+    elif s_ == 11:                           # 0x36424 (11) : gestes du commandant dans cette salle
+        ph = _Liste(liste_phonetique(m, r[5]))
+        while not ph.finie():
+            if ph.pas() == "fin":
+                minuterie = pas_de(d)
+            _salle_debrief(m, SCENE)
+            if ph.v > -1:
+                P.tm_image(m, SCENE, m.w(0x1657), 0x35, m.l(0x988C), ph.v + 0x11)
+            yield IMAGE
+            if ph.finie():
+                if minuterie <= 0:
+                    return
+                break
+        yield from _attendre(pas_de(d))
     elif s_ == 5:                            # 0x33e5e : le public se leve (40 trames)
         debout = list(m.d[0x15A8:0x15B2])
         for p in range(8):
@@ -527,3 +699,46 @@ def jouer(m, r, prec):
             yield from _attendre(pas_de(d))
     else:
         raise ia.NonModelise("animation de la scene %d du briefing" % s_)
+
+
+# --- debriefing du commandant (0x35cf8) -------------------------------------------------------------
+def debriefing_debut(m, serie, numero):
+    """0x35cf8, avant les repliques : musique selon la reussite (points remplis > 70 % ou aucun
+    point : 0x21, sinon 0x22 ; hors modele), donnees de la mission (0x3601a), scene et contexte des
+    sous-titres (0x542b, 0x54aa ; A98E rempli de 2E16), salle du debriefing (BRIEFING.VGA bloc 6 en
+    [988C])."""
+    pts, rem = mission.F_4026e(m), mission.F_402af(m)
+    k = 0x21 if pts == 0 or int(rem * 100 / pts) > 0x46 else 0x22
+    m.affichage(0x3F764, k)
+    m.affichage(0x7EEB, k, 2, 1)
+    mission.F_3601a(m, serie, numero)
+    m.affichage(0x542B)
+    mission.F_54aa(m)
+    if hasattr(m, "ram"):
+        P.tm_remplir(m, m.w(0xA82A) & 0xFFFF, m.b(0x2E16) & 0xFF)
+    T.F_d820(m, 0xA82A)
+    m.sl(0x988C, m.affichage_l(0x72DB, FICH_BRIEFING, 6, 0))
+
+
+def debriefing_fin(m):
+    """0x35cf8, apres les repliques : images rendues, police 0, scene rendue (0x5490), musique."""
+    m.affichage(0x10612, m.l(0x988C))
+    m.sl(0x988C, 0)
+    m.affichage(0x10612, m.l(0x989C))
+    m.affichage(0x7550, 0)
+    m.affichage(0x5490)
+    m.affichage(0x7F11)
+    m.affichage(0x3F7B4, 0x21)
+    m.affichage(0x3F7B4, 0x22)
+
+
+def promotion(m):
+    """0x406fa (sans ejection) : tirage 0 a 5 ; C27C + tirage > 7 -> C27C = 0, promotion (2FFC) si le
+    grade (+0x1E de la fiche C240) est sous 3 (9D90 nul) ou sous 4 (9D90 positif) ; 2FFA aussi."""
+    r = ia.F_ae23(m, 5, 0)
+    if (m.w(0xC27C) + r) & 0xFFFF > 7:
+        m.sw(0xC27C, 0)
+        g = m.w((m.w(0xC240) & 0xFFFF) + 0x1E)
+        p = 1 if (m.w(0x9D90) == 0 and g < 3) or (m.w(0x9D90) > 0 and g < 4) else 0
+        m.sw(0x2FFC, p)
+        m.sw(0x2FFA, 1 if m.w(0x2FFA) or p else 0)

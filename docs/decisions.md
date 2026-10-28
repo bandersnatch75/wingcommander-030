@@ -663,3 +663,21 @@ dans `CLAUDE.md` (Decisions d'architecture).
   (serie 3), serie gagnee (serie 2, classe 2) : 0 ecart.
 - **Suite** : les scenes apres le bilan (`0x35cf8`, ceremonies `0x33511`, cinematiques de fin,
   funerailles `0x3a385`, retour au bar `0x40c66`).
+
+## 2026-10-28 : debriefing du commandant (conditions des repliques)
+
+- **Fait** : promotion (`0x406fa`), `0x35cf8`, conditions des repliques (`0x3455c`), scenes 10 et 11 du
+  debriefing : modele `briefing.condition`, `suite`, `debriefing_debut` / `_fin`, `promotion`,
+  `mission.fin_avant_debrief` / `fin_apres_debrief` ; 68030 `briefing.i` (`brief_condition`,
+  `debrief_debut`, `debrief_replique`, `debrief_fin`, scenes 10 et 11 dans `brief_pas`),
+  `fin_mission.i` (`fm_avant_debrief`, `fm_apres_debrief`), `voljeu.s` (`repliques_boucle` commune
+  au briefing et au debriefing, `debriefing_cdt` apres l'appontage).
+- **Donnees** : `mission.bin` : missions de la serie 1 (Enyo 1 et 2) ; repliques de 14 octets (+ decalage de la condition), septieme partie
+  : les debriefings (`debrief_mission`) ; `images.bin` : BRIEFING.VGA bloc 6. La scene precedente d'une
+  replique est celle de la derniere jouee (`br_dern` : les conditions sautent des repliques).
+- **Verifie** : contre l'original : ordre des repliques et 13 sous-titres sur 13 (`verif_briefing.py
+  -d`, nouvelle option) ; 68030 contre modele (`APPONT=30 aff68.py c 100`) : 1 841 images, 0 ecart ;
+  Hatari (`VOLAN.PRG`, `scripts/serie.sh VOLAN.PRG 1900 32 120`) : salle, gros plans, sous-titres,
+  comme l'original.
+- **Suite** : ceremonies (`0x33511`), cinematiques de fin de campagne, funerailles (`0x3a385`),
+  retour au bar (`0x40c66`).

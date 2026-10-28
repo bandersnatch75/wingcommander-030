@@ -292,6 +292,7 @@ main:
 	bsr	logique
 	cmp.l	#-1,d0
 	beq	.fin2
+	bsr	debriefing_cdt		; (debriefing du commandant)
 	moveq	#1,d0
 	bra	.fin2
 .fej:	cmp.l	#2,d0			; campagne, ejection (AE = 2 : 0x3b960, ejection.i), puis le
@@ -443,13 +444,20 @@ briefing_jouer:
 	moveq	#0,d1
 	bsr	brief_mission
 	move.l	a0,brief_m
-	beq	.f
+	beq.s	.f
 	clr.w	brief_k
+	lea	brief_un,a0
+	bra.s	repliques_boucle
+.f:	rts
+; Boucle des repliques (briefing, debriefing du commandant) : a0 = replique brief_k prete (logique ;
+; -> d0 = 1, 0 a la fin), puis ses pas (brief_pas) ; Espace : replique suivante, Echap : fin.
+repliques_boucle:
+	move.l	a0,rb_un
 	clr.l	brief_credit
 	clr.w	brief_vu
 	bsr	horloge50
 	move.l	d0,derniere
-.l:	lea	brief_un,a0
+.l:	move.l	rb_un,a0
 	bsr	logique
 	tst.l	d0
 	ble	.f			; (fin, ou branche non modelisee)
@@ -608,6 +616,46 @@ fondu_ecran:
 fd_t:		ds.l	1		; horloge50 du dernier pas
 fd_credit:	ds.w	1		; pas de 70 Hz dus, x 5
 	section	text
+
+; Debriefing du commandant apres le bilan (0x406e0 : promotion, 0x35cf8 ; briefing.i, fin_mission.i).
+debriefing_cdt:
+	lea	fm_avant_debrief,a0
+	bsr	logique
+	move.w	d0,db_joue
+	ble.s	.f
+	lea	.debut,a0
+	bsr	logique
+	clr.w	brief_k
+	lea	debrief_un,a0
+	bsr	repliques_boucle
+	lea	debrief_fin,a0
+	bsr	logique
+.f:	lea	.apres,a0
+	bra	logique
+.debut:	move.b	fm_a,d0
+	ext.w	d0
+	move.b	fm_b,d1
+	ext.w	d1
+	bsr	debrief_debut
+	moveq	#0,d0
+	rts
+.apres:	move.w	db_joue,d0
+	bsr	fm_apres_debrief
+	moveq	#0,d0
+	rts
+
+; (logique) replique du debriefing a partir de brief_k (conditions : debrief_replique) prete -> d0 = 1
+; (brief_k = la replique jouee), 0 a la fin
+debrief_un:
+	move.w	brief_k,d0
+	bsr	debrief_replique
+	tst.w	d0
+	bmi.s	.f
+	move.w	d0,brief_k
+	moveq	#1,d0
+	rts
+.f:	moveq	#0,d0
+	rts
 
 ; (logique) replique brief_k prete (brief_jouer) ; avant la premiere : mission, points de navigation,
 ; ecran efface -> d0 = 1, 0 a la fin
@@ -1355,6 +1403,8 @@ sommes:		ds.l	2000
 sommes_n:	ds.l	1
 	endc
 ecran_avant:	ds.l	1		; affiche
+rb_un:		ds.l	1		; replique suivante prete (repliques_boucle : brief_un, debrief_un)
+db_joue:	ds.w	1		; debriefing du commandant joue (fm_avant_debrief)
 at_tenues:	ds.b	128		; touches tenues au debut de l'attente du debriefing (attente_db)
 ecran_arriere:	ds.l	1		; en cours de dessin
 derniere:	ds.l	1		; horloge50 du dernier tour (pas de 2 ticks)

@@ -50,7 +50,9 @@ SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_t
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0x600000)
 PILE, RETOUR = 0xFFFF0, 0xF00
-OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4, "pas": 5, "mort": 6, "ejection": 7, "perdu": 8, "appontage": 9}
+OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4, "pas": 5, "mort": 6, "ejection": 7, "perdu": 8, "appontage": 9,
+       "debrief_debut": 10, "debrief_rep": 11, "debrief_fin": 12,
+       "fm_avant": 13, "fm_apres": 14}
 
 ENTREE = """
 	org	$1000
@@ -90,7 +92,27 @@ aff_entree:
 	bsr	init_ecran
 	move.w	$8501(a5),si_6e29
 	rts
-.e:	cmp.w	#9,d0
+.e:	cmp.w	#13,d0
+	bne.s	.e14
+	bra	fm_avant_debrief
+.e14:	cmp.w	#14,d0
+	bne.s	.e10
+	move.w	d1,d0
+	bra	fm_apres_debrief
+.e10:	cmp.w	#10,d0
+	bne.s	.e11
+	move.w	d1,d0			; (debriefing : d1 = serie << 8 | numero)
+	lsr.w	#8,d0
+	and.w	#$ff,d1
+	bra	debrief_debut
+.e11:	cmp.w	#11,d0
+	bne.s	.e12
+	move.w	d1,d0
+	bra	debrief_replique
+.e12:	cmp.w	#12,d0
+	bne.s	.e9
+	bra	debrief_fin
+.e9:	cmp.w	#9,d0
 	bne.s	.e8
 	bra	F_appontage		; (appontage : 0x3f459, 0x3c22e)
 .e8:	cmp.w	#8,d0
@@ -593,6 +615,7 @@ def main():
                     m.sw(0x662E, -1)
                     mission.F_3f63c(m)
                     mission.F_39c55(m, mission.F_6f38(m))
+                    a_b = (m.b(0xC256), m.b(0xC255))
                     mission.F_40143(m)
                     mission.F_40301(m)
                 except ia.NonModelise as e:
@@ -607,6 +630,8 @@ def main():
                 print(f"  (bilan : serie {m.b(0xC256)}, mission {m.b(0xC255)}, classe {m.w(0xC242)}, 3008"
                       f" {m.w(0x3008)}, 300A {m.w(0x300A)}, medaille 3006 {m.w(0x3006)}, C27C {m.w(0xC27C)})")
                 print("appontage : 0 ecart")
+                if debriefing_cas(m, u, *a_b):
+                    return 1
             if r == 2 and adv is None:       # campagne : ejection (0x3b960), 0x249ea, pilote perdu
                 import mission
                 u.images_modele.clear()
@@ -694,6 +719,73 @@ def briefing_cas(m, u):
             im.putpalette(bytes(min(255, v * 4 + v // 16) for v in u.lire(u.adr["aff_dac"], 768)))
             im.save(Path(d) / f"replique_{k:02d}.png")
     print(f"{k} repliques ({images} images) : 0 ecart")
+    return 0
+
+
+def debriefing_cas(m, u, a, b):
+    """Apres le bilan : promotion et debriefing du commandant (0x406e0, 0x35cf8) : chaque replique
+    (ordre des conditions : le 68030 rend la replique jouee, comparee a briefing.suite) jouee pas a
+    pas par le modele (briefing.jouer) et le 68030 (debrief_replique, brief_pas), comparees a chaque
+    image ; puis la fin (grade, serie et mission suivantes)."""
+    import briefing
+    from unicorn.m68k_const import UC_M68K_REG_D0
+    ns, nm, joue = mission.fin_avant_debrief(m, a, b)
+    nm68 = u.appel("fm_avant")
+    j68 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
+    if nm68 or j68 != joue or not comparer(m, u, "avant le debriefing", vues=True):
+        print(f"avant le debriefing : 68030 {j68} (nm {nm68}), modele {joue}")
+        return 1
+    if joue:
+        reps = briefing.repliques(a, b, briefing.DEBRIEFING)
+        briefing.debriefing_debut(m, a, b)
+        nm68 = u.appel("debrief_debut", d1=(a << 8) | b)
+        if nm68 or not comparer(m, u, "debut du debriefing", vues=True):
+            print(f"debut du debriefing : branche non modelisee {nm68}") if nm68 else None
+            return 1
+        suite = briefing.suite(m, reps)
+        codes = {briefing.IMAGE: 2, briefing.PAS: 1}
+        k, prec, images = 0, None, 0
+        for j in suite:
+            nm68 = u.appel("debrief_rep", d1=k)
+            k68 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
+            if nm68 or k68 != j:
+                print(f"debriefing : replique 68030 {k68} (nm {nm68}), modele {j}")
+                return 1
+            g = briefing.jouer(m, reps[j], prec)
+            n = 0
+            while True:
+                try:
+                    e = codes[next(g)]
+                except StopIteration:
+                    e = 0
+                except ia.NonModelise as ex:
+                    print(f"debriefing, replique {j} : modele : {ex}")
+                    return 1
+                nm68 = u.appel("pas")
+                d0 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
+                if nm68 or d0 != e:
+                    print(f"debriefing, replique {j}, pas {n} : " + (f"branche non modelisee {nm68}" if nm68
+                                                                     else f"68030 {d0}, modele {e}"))
+                    return 1
+                if e != 1 and not comparer(m, u, f"debriefing, replique {j}, pas {n}", vues=True):
+                    return 1
+                images += e == 2
+                n += 1
+                if not e:
+                    break
+            prec, k = reps[j][0], j + 1
+        nm68 = u.appel("debrief_rep", d1=k)
+        if (u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF) != 0xFFFF:
+            print("debriefing : le 68030 continue apres la derniere replique du modele")
+            return 1
+        briefing.debriefing_fin(m)
+        u.appel("debrief_fin")
+        print(f"  (debriefing du commandant : repliques {suite}, {images} images)")
+    mission.fin_apres_debrief(m, ns, nm, joue)
+    u.appel("fm_apres", d1=int(joue))
+    if not comparer(m, u, "apres le debriefing", vues=True):
+        return 1
+    print("debriefing : 0 ecart")
     return 0
 
 

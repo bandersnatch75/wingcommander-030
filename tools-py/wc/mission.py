@@ -1380,3 +1380,27 @@ def F_40301(m):
     if m.w(di + 2) <= m.w(0x9D94) and m.w(0x3006) == -1:
         m.sl(0x12E6, m.l(p))
         m.sw(0x3006, m.w(di))
+
+
+def fin_avant_debrief(m, a, b):
+    """0x406e0 : serie et mission suivantes gardees, celles de la mission (a, b) remises ; sans
+    ejection (2FFE), promotion (briefing.promotion) et debriefing du commandant -> (serie et mission
+    suivantes, debriefing joue)."""
+    import briefing
+    ns, nm = m.b(0xC256), m.b(0xC255)
+    m.sb(0xC256, a)
+    m.sb(0xC255, b)
+    if m.w(0x2FFE):
+        return ns, nm, False
+    briefing.promotion(m)
+    return ns, nm, True
+
+
+def fin_apres_debrief(m, ns, nm, joue):
+    """Apres le debriefing : promu (2FFC) -> grade + 1 ; serie et mission suivantes remises (0x4082a,
+    apres les scenes qui suivent : ceremonies... a faire)."""
+    if joue and m.w(0x2FFC):
+        f = (m.w(0xC240) & 0xFFFF) + 0x1E
+        m.sw(f, m.w(f) + 1)
+    m.sb(0xC256, ns)
+    m.sb(0xC255, nm)

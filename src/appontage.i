@@ -400,6 +400,8 @@ F_appontage:
 	bsr	F_3f63c
 	bsr	F_6f38
 	bsr	F_39c55
+	move.b	$c256(a5),fm_a		; (serie et mission jouees : le debriefing du commandant)
+	move.b	$c255(a5),fm_b
 	bsr	F_40143
 	bsr	F_40301
 	moveq	#0,d0

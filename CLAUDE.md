@@ -110,7 +110,8 @@ francais.
   mort au tour 200 (AE = 4 force), cinematique de la mort et fondu au noir (`src/mort.i` ; `scripts/serie.sh VOLMO.PRG 600
   24 25`) ; `VOLEJ.PRG` (`-DEJECTION=200`) : ejection au tour 200 (AE = 2 force ; `src/ejection.i` ;
   `scripts/serie.sh VOLEJ.PRG 600 48 40`) ; `VOLAN.PRG` (`-DAPPONTAGE=200`) : au tour 200 joueur
-  devant le porte-avions, appontage et debriefing (`src/appontage.i`, `src/debriefing.i` ;
+  devant le porte-avions, appontage, debriefing au hangar, bilan, debriefing du commandant
+  (`src/appontage.i`, `src/debriefing.i`, `src/fin_mission.i`, `briefing.i` ;
   `scripts/serie.sh VOLAN.PRG 600 40 40`, `VOLAN.PRG 1500 16 40`) ; avant la mission de la
   campagne, briefing anime (scenes, plan, sous-titres ; 7 pas de 70 Hz toutes les 5 VBL) :
   `src/briefing.i`, Espace / Echap ; `VOLBR.PRG` : VOLAC avec le briefing, `scripts/serie.sh
@@ -145,7 +146,7 @@ francais.
   `CINE=dossier` : PNG), `EJECT=n` Ctrl E au tour n (ejection ; `PERDU=1` : pilote perdu), `APPONT=n` appontage (et debriefing, fin de mission ; `FIN_SERIE=n` : fin de la serie), `NAV=n` /
   `RADIO=n` forcent arrivees et messages radio,
   `CAS_NAV=n` : n arrivees forcees appelees directement ; `BRIEFING=1` : repliques du briefing pas a pas).
-  Briefing contre l'original : `tools-py/wc/verif_briefing.py [SERIE NUMERO]` (banc, ~30 s : chaque
+  Briefing contre l'original : `tools-py/wc/verif_briefing.py [-d] [SERIE NUMERO]` (-d : debriefing du commandant) (banc, ~30 s : chaque
   sous-titre au pixel pres), `tools-py/wc/verif_scenes.py [-d]` (~1 min : premiere image de chaque
   scene), `tools-py/wc/verif_carte.py [-i DOSSIER]` (~40 s : plan de navigation, `carte.py`),
   `tools-py/wc/verif_anim.py [-d] [-i DOSSIER]` (~1 min 30 : animations, image par image) ; `BRIEFING_PNG=dossier` avec `BRIEFING=1` : ecrans du 68030. A lancer apres chaque changement de

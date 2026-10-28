@@ -4,7 +4,10 @@
 # l'ecran (lignes 160-199), le modele dessine la replique suivante sur une copie de la memoire de
 # l'original (memes codes $C, $T, $D... ; police 0 retrouvee dans sa memoire) ; zone du sous-titre
 # identique attendue (les scenes ne sont pas modelisees : seule la couleur du texte est comparee).
-# Usage : verif_briefing.py [SERIE NUMERO]   (defaut : 1 0, Enyo 1)
+# Usage : verif_briefing.py [-d] [SERIE NUMERO]   (defaut : 1 0, Enyo 1) ; -d : le debriefing du
+# commandant (0x35cf8) : vol de la campagne, joueur place devant le porte-avions (verif_ia -l),
+# appontage, debriefing au hangar, puis les repliques du debriefing dans l'ordre que donnent leurs
+# conditions (briefing.suite, calcule sur la memoire de l'original au premier sous-titre).
 import hashlib
 import sys
 from pathlib import Path
@@ -19,17 +22,28 @@ import verif_ia  # noqa: E402
 
 
 def main():
-    serie, numero = (int(x) for x in sys.argv[1:3]) if len(sys.argv) > 2 else (1, 0)
-    reps = briefing.repliques(serie, numero)
+    a = sys.argv[1:]
+    debrief = a[:1] == ["-d"]
+    a = a[1:] if debrief else a
+    serie, numero = (int(x) for x in a[:2]) if len(a) > 1 else (1, 0)
+    reps = briefing.repliques(serie, numero, briefing.DEBRIEFING if debrief else briefing.BRIEFING)
     import mission
     police = mission.bloc("FONTS.FNT", 0)[:64]
     lignes = (banc.RACINE / "tools-py/wc/scripts/campagne.txt").read_text().splitlines()
     k = [i for i, l in enumerate(lignes) if "clic 300 50" in l][0]
     b = banc.Banc()
-    b.jouer("\n".join(lignes[:k + 1]))
+    b.jouer("\n".join(lignes if debrief else lignes[:k + 1]))
     ds = b.base + banc.DGROUP
+    suite = None
+    if debrief:                          # (appontage, puis le debriefing du hangar : 2 000 ticks)
+        for _ in range(60):
+            b.tick()
+        verif_ia.placer_appontage(b, ds * 16)
+        t1 = b.ticks
+        while b.ticks < t1 + 1900:
+            b.tick()
     t0, der, i, ok, vus = b.ticks, None, 0, 0, []
-    while b.ticks < t0 + 7000 and i < len(reps) and reps[i][0] != briefing.FIN:
+    while b.ticks < t0 + 7000 and (suite is None or i < len(suite)) and i < len(reps) and reps[i][0] != briefing.FIN:
         b.tick()
         if b.ticks % 5:
             continue
@@ -44,8 +58,14 @@ def main():
         assert a > 0, "police 0 absente de la memoire"
         p_police = ((a >> 4) << 16) | (a & 15)
         o = np.frombuffer(z, np.uint8).reshape(40, 320)
+        if debrief and suite is None:        # (ordre des repliques : conditions sur cette memoire)
+            m = pc.MemPC(bytearray(ram), ds)
+            m.t = verif_ia.test_vol.TABLES
+            suite = briefing.suite(m, reps)
+            print("  suite :", suite)
         meilleur = None
-        for j in (i, i + 1):                 # (la replique suivante, ou une sautee sans texte)
+        cands = (i, i + 1) if suite is None else [suite[x] for x in (i, i + 1) if x < len(suite)]
+        for j in cands:                      # (la replique suivante, ou une sautee sans texte)
             if j >= len(reps) or reps[j][0] == briefing.FIN:
                 continue
             m = pc.MemPC(bytearray(ram), ds)
@@ -61,9 +81,9 @@ def main():
         vus.append((b.ticks - t0, j, d))
         if d == 0:
             ok += 1
-            i = j + 1
+            i = (j if suite is None else suite.index(j)) + 1
         print(f"  tick {b.ticks - t0:5d} : replique {j:2d} ({reps[j][4][:40]!r}) : {d} pixels d'ecart")
-    n = sum(1 for r in reps if r[0] != briefing.FIN)
+    n = len(suite) if suite is not None else sum(1 for r in reps if r[0] != briefing.FIN)
     print(f"{ok} sous-titres sur {n} identiques a l'original")
     return 0 if ok == n else 1
 

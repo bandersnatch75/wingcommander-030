@@ -160,6 +160,61 @@ F_40143:
 	blt.s	.al
 	SORTIE
 
+; 0x406e0 : serie et mission suivantes gardees, celles de la mission (fm_a, fm_b) remises ; sans
+; ejection (2FFE), promotion (0x406fa) -> d0 = 1 : le debriefing du commandant suit, 0 sinon.
+fm_avant_debrief:
+	move.b	$c256(a5),fm_ns
+	move.b	$c255(a5),fm_nm
+	move.b	fm_a,$c256(a5)
+	move.b	fm_b,$c255(a5)
+	moveq	#0,d0
+	tst.w	$2ffe(a5)
+	bne.s	.f
+	ENTREE
+	moveq	#5,d0			; (tirage 0 a 5 ; C27C + tirage > 7 : promotion possible)
+	moveq	#0,d1
+	bsr	F_ae23
+	add.w	$c27c(a5),d0
+	cmp.w	#7,d0
+	bls.s	.p
+	clr.w	$c27c(a5)
+	moveq	#0,d1
+	move.w	$c240(a5),d1
+	move.w	$1e(a5,d1.l),d1		; grade
+	moveq	#0,d0
+	tst.w	$9d90(a5)
+	bne.s	.p1
+	cmp.w	#3,d1
+	blt.s	.p2
+	bra.s	.p3
+.p1:	ble.s	.p3
+	cmp.w	#4,d1
+	bge.s	.p3
+.p2:	moveq	#1,d0
+.p3:	move.w	d0,$2ffc(a5)
+	tst.w	$2ffa(a5)
+	bne.s	.p4
+	tst.w	d0
+	beq.s	.p5
+.p4:	moveq	#1,d0
+.p5:	move.w	d0,$2ffa(a5)
+.p:	moveq	#1,d0
+	SORTIE
+.f:	rts
+
+; d0.w = debriefing joue : promu (2FFC) -> grade + 1 ; serie et mission suivantes remises.
+fm_apres_debrief:
+	tst.w	d0
+	beq.s	.r
+	tst.w	$2ffc(a5)
+	beq.s	.r
+	moveq	#0,d1
+	move.w	$c240(a5),d1
+	addq.w	#1,$1e(a5,d1.l)
+.r:	move.b	fm_ns,$c256(a5)
+	move.b	fm_nm,$c255(a5)
+	rts
+
 ; -> a0 = fiche de la mission courante (9A88 + 0x5A (serie - 1) + 0x14 mission + 0xA)
 fm_fiche:
 	move.b	$c256(a5),d0
@@ -283,3 +338,10 @@ F_40301:
 	move.l	(a5,d0.l),$12e6(a5)
 	move.w	(a3),$3006(a5)
 .f:	SORTIE
+
+	section	bss
+fm_a:	ds.b	1			; serie et mission jouees (avant 0x40301)
+fm_b:	ds.b	1
+fm_ns:	ds.b	1			; serie et mission suivantes (gardees pendant le debriefing)
+fm_nm:	ds.b	1
+	section	text
