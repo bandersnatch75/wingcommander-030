@@ -1211,6 +1211,8 @@ F_2a1bd:
 	beq	.v10
 	cmp.w	#11,d4
 	beq	.v11
+	cmp.w	#15,d4			; (appontage : comme 11)
+	beq	.v11
 	cmp.w	#13,d4
 	beq	.v13
 	endc

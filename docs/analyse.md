@@ -1260,6 +1260,30 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   `0x30cea`, `0x3f459`, `0x30d29`, `0x45353` : 0 ecart. Le pilote perdu (porte-avions detruit) ne se
   produit pas dans la mission 1 : `0x3be82`, la vue 13 et `0x3e665` ne sont pas verifies contre
   l'original (68030 = modele : aff68).
+- **Appontage** (2026-10-28 ; `AE = 1` : `0x2acf9`, porte-avions (classe 8) a moins de 700 de sa coque
+  devant le joueur, `COS_I` > 75 (le joueur lui fait face), `COS_J` > 70 (son nez vers le joueur),
+  `B8` et `C9C` ; aiguillage `0x40514` : `0x3f459`, `0x3c22e(662E)`, `0x3f63c`, puis le debriefing
+  `0x39c55(0x6f38())`). **`0x3c22e`** : `2E06` = 0, images des escortes rendues (`0x30afb(1-3)`),
+  vaisseaux 0-9 retires (`0x30d62` : `0x286e6`), musique ; SCRAMBLE.VGA blocs 8 (pont du porte-avions
+  vu de dessus, 4 images) et 4 (hangar) ; chasseur = image de la classe `C242` (`4A43 + 0x6F c`) ;
+  `9AAE` = A812 ; camera scriptee (script `264A` : 12 position de 3BCC, 11 ses axes, 1
+  rotations (90, 90, 0), 9 objet 63 aux axes de la camera tourne de -90, vitesse + son avant x 20,
+  3 15 : **vue 15** (`0x3ea73(4)`, rotations nulles ; camera : position + vitesse, `0x2b155`,
+  `0x29800`), -1). **100 pas** faits par la cinematique (`0x2988d`, compteur `B0` / `B2`, `0x556c`,
+  `0x5415`, `0x2acf9`, `0x2b06b`, `0x28d7b`, `0x2a9a6`, `0x8818`, `0x8939`, `0x53bb`) : objets 0
+  (chasseur) et s (pont : image 3, `C754 + 4s` = SCRAMBLE bloc 8) dessines a des places imposees
+  (`ACC4` / `AD44` ; type 12 le temps du dessin), echelle du chasseur `B8F6` = (`C6D2` << 4) / n
+  (n = 20, + 2 par pas), son y et son image (`BB02`) par les tables `25C2` / `25F2` (24 pas aller, 24
+  retour), le pont glisse (`9AE6` - 2 par pas). Puis camera sur le porte-avions ; **lutins** (overlay
+  `0x38ea0` : `0x39424` pose, `0x392a5` dessine ; table `2042`, 0x16 octets : x, y, dx, dy, base, image,
+  script (`+B` : un octet par mot, 0x00-0x3F suivante, 0x40 recul, 0x80 | n saut), image (`+D`), angle,
+  echelle, drapeaux ; SUPERTM `[7A8A]` sur `[9AAE]`, a (`9AE6`, `9AE8`) pres) : 0, 1, 3, 4 (hangar) ;
+  **35 pas** (`0x6d7d` ; camera en lacet -1 ; chasseur a l'echelle 0x6000 / n, n de 100 a 66), puis
+  **50 pas** d'arrivee (tables `260A` / `261C`), sons `0x5a6`, `0x56e`, `0x5ae` ; fin : musique arretee,
+  `0x30afb(0)`, `3BCE` = 0, `2E06` = 1. **Verifie** contre l'original (`verif_ia.py -g -q -l 20` :
+  joueur place devant le porte-avions) : `0x392a5` (580 appels), `0x39424`, `0x30d62`, `0x2988d` (vue
+  15), `0x2acf9`, `0x2a1bd`, `0x3f459` : 0 ecart ; 68030 contre modele (`APPONT=30 aff68.py c 100`) :
+  185 images, 0 differente.
 - **Collisions** (modelisees, 0 ecart ; `0x2b89d` selon le type de i) : **leurre** (11,
   `0x2bb31`) : sauf contre son tireur pendant son delai, poussee = vitesse x masse (`0x28802`),
   puis explosion, vitesse nulle. **Missile** (10, `0x2bade`) : test sur l'image (`0x48610`,

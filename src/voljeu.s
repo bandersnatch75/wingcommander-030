@@ -281,7 +281,19 @@ main:
 	ifd	AFFICHAGE
 	tst.b	campagne
 	beq	.fm
-	cmp.l	#2,d0			; campagne, ejection (AE = 2 : 0x3b960, ejection.i), puis le
+	move.w	#1,aff_dac_change	; (cinematique : premiere image convertie en entier ; l'ombre
+					;  de la conversion peut differer de l'ecran montre)
+	cmp.l	#1,d0			; campagne, appontage (AE = 1 : 0x3f459, 0x3c22e, appontage.i)
+	bne.s	.fej
+	bsr	horloge50
+	move.l	d0,derniere
+	lea	F_appontage,a0
+	bsr	logique
+	cmp.l	#-1,d0
+	beq	.fin2
+	moveq	#1,d0
+	bra	.fin2
+.fej:	cmp.l	#2,d0			; campagne, ejection (AE = 2 : 0x3b960, ejection.i), puis le
 	bne.s	.fmo			;  pilote recupere ou perdu (0x249ea : AE = 3 -> 0x3be82)
 	bsr	horloge50
 	move.l	d0,derniere
@@ -669,6 +681,15 @@ autotest:
 	bne.s	.mo
 	move.w	#4,$AE(a1)
 .mo:
+	endc
+	ifd	APPONTAGE		; (VOLAN : au tour APPONTAGE, joueur devant le porte-avions, B8 / C9C =
+	cmp.l	#APPONTAGE,d0		;  1 : appontage, appontage.i)
+	bne.s	.an
+	move.l	a5,-(sp)
+	move.l	a1,a5
+	bsr	ap_placer
+	move.l	(sp)+,a5
+.an:
 	endc
 	ifd	EJECTION		; (VOLEJ : ejection au tour EJECTION, AE = 2 force : ejection.i)
 	cmp.l	#EJECTION,d0
@@ -1223,6 +1244,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"autopilote.i"
 	include	"mort.i"
 	include	"ejection.i"
+	include	"appontage.i"
 	include	"depart.i"
 	include	"afficher.i"
 	endc

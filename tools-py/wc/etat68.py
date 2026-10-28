@@ -111,6 +111,13 @@ GLOBALES = (
     # ejection (ejection.i) : images du pilote, camera scriptee, capsule, image de la capsule
     (0x2530, 5, 2), (0x253A, 5, 2), (0x2544, 11, 2), (0x255A, 1, 2), (0x9E9E, 1, 2), (0x3BCC, 1, 2),
     (0x6628, 1, 2), (0x9D7A, 1, 4),
+    # appontage (appontage.i) : place des scenes, chasseur (25C2 ; 260A et 261C se recouvrent : une
+    # seule plage), script de la camera, lutins (0x16 octets : x, y, dx, dy ; +B script ; +D image ;
+    # +11 angle, +13 echelle ; les octets restent)
+    (0x9AAE, 1, 2), (0x9AE6, 2, 2), (0x25C2, 24, 2), (0x260A, 32, 2), (0x264A, 14, 2),
+) + tuple(e for i in range(5) for e in ((0x2042 + 0x16 * i, 4, 2), (0x204D + 0x16 * i, 1, 2),
+                                       (0x204F + 0x16 * i, 1, 4), (0x2053 + 0x16 * i, 2, 2))
+) + (
     (0x84F7, 1, 4), (0x84FD, 1, 4),                # curseur : image, tampon
     (0x8CB2, 4, 2), (0x8CBA, 2, 2), (0x8CBE, 1, 4), (0x8CC8, 22, 2), (0x8D78, 10, 2),   # radar
     (0x8D3E, 2, 2), (0x8D48, 32, 2), (0x8D96, 1, 2), (0x8D9C, 1, 2),  # curseur, champs de texte

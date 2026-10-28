@@ -4426,9 +4426,36 @@ def F_4a3b0(m):
             m.sw(0xBC08, m.w(p + 2))
             return
         m.sw(0x9E9E, p + 2)
-        if op == 3:
-            m.sw(0x9E9E, p + 4)
-            mission.F_2a1a4(m, m.w(p + 2), m.w(0x3BCC))
+        k, t = CAMERA_OBJET, m.w(0x3BCC)
+
+        def arg():
+            q = m.w(0x9E9E) & 0xFFFF
+            m.sw(0x9E9E, q + 2)
+            return m.w(q)
+
+        def tourner(o):                  # lacet, tangage, roulis (0x27d50, 0x27d1f, 0x27d81)
+            for axe in ("lacet", "tangage", "roulis"):
+                _tourner_objet(m, o, arg(), axe)
+        if op == 0:                      # position de la camera (entiers)
+            m.svec(pv(k), [s32(arg() << 8) for _ in range(3)])
+        elif op == 1:
+            tourner(k)
+        elif op == 2:                    # vitesse = avant x n
+            v_fois(m, AVANT + 12 * k, s32(arg() << 8), VIT + 12 * k)
+        elif op == 3:
+            mission.F_2a1a4(m, arg(), t)
+        elif op == 9:                    # objet 63 aux axes de la camera, tourne ; vitesse de la
+            F_27bc4(m, k, 0x3F)          #  camera + son avant x n
+            tourner(0x3F)
+            n = s32(arg() << 8)
+            u = [fmul(c, n) for c in m.vec(AVANT + 12 * 0x3F)]
+            m.svec(VIT + 12 * k, [s32(a + b) for a, b in zip(m.vec(VIT + 12 * k), u)])
+        elif op == 0xA:                  # vitesse de 3BCC
+            m.svec(VIT + 12 * k, m.vec(VIT + 12 * t))
+        elif op == 0xB:                  # axes de 3BCC
+            F_27bc4(m, t, k)
+        elif op == 0xC:                  # position de 3BCC
+            m.svec(pv(k), m.vec(pv(t)))
         elif 0 <= op <= 0x10 and op != 0xD:
             raise NonModelise("commande %d de la camera scriptee (0x4a3b0)" % op)
         if m.w(m.w(0x9E9E) & 0xFFFF) == 0xD:
@@ -4484,6 +4511,11 @@ def F_2988d(m):                          # camera (objet 61) selon le mode de vu
         m.svec(AVANT + 12 * k, d)
         F_27c33(m, k)
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(VIT + 12 * k))])
+    elif vue == 15:                      # (appontage) la camera avance de sa vitesse, tourne
+        k = CAMERA_OBJET                 #  (rotations, 0x2b155), vers ses consignes (0x29800)
+        m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(VIT + 12 * k))])
+        _rotations(m, k)
+        _actionneur_camera(m)
     elif vue == 13:                      # (pilote perdu) la camera recule, nez sur le joueur
         k = CAMERA_OBJET
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(VIT + 12 * k))])

@@ -406,7 +406,8 @@ def F_2a1bd(m, v, obj):
         m.affichage(0x3EA73, 6)
     elif v == 10:                        # (ejection) dans la capsule
         m.affichage(0x3EA73, 7)
-    elif v == 11:                        # (ejection) vers la capsule ; rotations de la camera nulles
+    elif v in (11, 15):                  # (ejection) vers la capsule, (appontage) camera libre ;
+                                         #  rotations de la camera nulles
         m.affichage(0x3EA73, 4)
         for a in (0xCE98, 0xCA3A, 0xD24A):
             m.sw(a, 0)
@@ -828,3 +829,209 @@ def F_3be82(m):
     m.affichage(0xEE9B, 1, m.b(0x2E16) & 0xFF, 0x9EA2)
     P.tm_remplir(m, 0x9EA2, m.b(0x2E16) & 0xFF)
     m.affichage(0xCC00)
+
+
+# --- appontage (AE = 1 ; 0x40514 : 0x3f459, 0x3c22e(662E), puis 0x3f63c, debriefing 0x39c55) -----
+SPRITES = 0x2042                         # lutins des scenes (overlay 0x38ea0) : 0x16 octets chacun
+
+
+def _s8(v):
+    return ((v & 0xFF) ^ 0x80) - 0x80
+
+
+def F_39424(m, i, x, y, dx, dy, img, ech, angle, drap):
+    """Lutin i : position, deplacement par image, image, echelle, angle, drapeaux ; animation
+    remise au debut (+9 = 0) sauf s'il est fixe (+9 = FF)."""
+    a = SPRITES + 0x16 * i
+    for k, v in enumerate((x, y, dx, dy)):
+        m.sw(a + 2 * k, v)
+    m.sl(a + 0xD, img)
+    if m.d[a + 9] != 0xFF:
+        m.sb(a + 9, 0)
+    m.sw(a + 0x13, ech)
+    m.sw(a + 0x11, angle)
+    m.sb(a + 0x15, drap)
+
+
+def F_392a5(m, i):
+    """Lutin i dessine (SUPERTM, [9AAE]) : animation (script [+B], un octet par mot : 0x00-0x3F
+    image suivante, 0x40 recul, 0x80 | n saut a n), image + base (+8), position += deplacement,
+    a (9AE6, 9AE8) pres."""
+    import pilotes as P
+    a = SPRITES + 0x16 * i
+    f = 0
+    if m.d[a + 9] != 0xFF:
+        n = (m.d[a + 9] + 1) & 0xFF
+        while True:
+            f = m.d[(m.w(a + 0xB) + 2 * _s8(n)) & 0xFFFF]
+            g = f & 0xC0
+            if g == 0:
+                m.sb(a + 9, m.d[a + 9] + 1)
+            elif g == 0x40:
+                m.sb(a + 0xA, 0)
+                n = (n - 1) & 0xFF
+            elif g == 0x80:
+                n = f & 0x3F
+                m.sb(a + 9, n)
+            if not f & 0xC0:
+                break
+    f = (f + m.d[a + 8]) & 0xFF
+    m.sw(a, m.w(a) + m.w(a + 4))
+    x = m16(m.w(0x9AE6) + m.w(a))
+    m.sw(a + 2, m.w(a + 2) + m.w(a + 6))
+    y = m16(m.w(0x9AE8) + m.w(a + 2))
+    if hasattr(m, "ram"):                # (banc : pas d'ecran ; verifie par aff68)
+        P.su_dessiner(m, m.w(0x9AAE) & 0xFFFF, x, y, m.l(a + 0xD), _s8(f), m.w(a + 0x11),
+                      m.w(a + 0x13), _s8(m.b(a + 0x15)))
+
+
+def F_30d62(m):                          # vaisseaux 0-9 retires (0x286e6)
+    for s in range(10):
+        ia.F_286e6(m, s)
+
+
+def F_3c22e(m, s):
+    """Appontage sur le porte-avions s : vaisseaux retires, musique ; camera scriptee (264A) ;
+    100 pas : le pont vu de dessus (SCRAMBLE.VGA bloc 8 a la place de l'image du porte-avions) et
+    le chasseur (image de la classe C242), objets 0 et s dessines a des places imposees a l'ecran
+    (ACC4 / AD44, echelle B8F6), pas faits ici (0x556c, 0x2acf9, 0x2b06b, 0x28d7b, 0x2a9a6, 0x8818,
+    0x8939) ; puis la camera sur le porte-avions, 35 pas dans le hangar (lutins 0, 1, 3, 4 :
+    SCRAMBLE.VGA bloc 4 ; chasseur a l'echelle 0x6000 / n), 50 pas d'arrivee (tables 260A, 261C).
+    (Une touche abrege : hors modele.)"""
+    import cockpit
+    import pilotes as P
+    ds = getattr(m, "ds", 0)
+    e, f15 = 0xB4, 0x10
+    m.sw(0x2E06, 0)
+    for k in (1, 2, 3):
+        m.affichage(0x30AFB, k)
+    F_30d62(m)
+    m.affichage(0x83F6)
+    m.affichage(0x3F764, 0x1C)
+    m.affichage(0x7EEB, 0x1C, 2, 1)
+    pont = m.affichage_l(0x72DB, 1, 8, 0)
+    hangar = m.affichage_l(0x72DB, 1, 4, 0)
+    img = m.l(0x4A43 + 0x6F * m.w(0xC242))
+    m.sw(0x9AAE, 0xA812)
+    m.sw(0x3BCC, s)
+    ia.F_4a6e5(m, 0x264A)
+    m.sw(0x9AE6, 0x208)
+    m.sw(0x9AE8, 0x40)
+    x, di = 0x14, 0x40
+    m.sl(0xC754, img)
+    m.sw(0xB7CA, 0)
+    m.sw(0xBB02, 0x24)
+    m.sw(0xBEB2, 0xB4)
+    m.sw(0xB862, 0x12C)
+    m.sl(0xC754 + 4 * s, pont)
+    m.so(0xB7CA, s, 0)
+    m.so(0xBB02, s, 3)
+    m.so(0xBEB2, s, 0)
+    m.so(0xB8F6, s, 0x100)
+    m.so(0xB862, s, 0x7D0)
+    n = 0x14
+    m.sw(0xB0, 1)
+    for si in range(0x64):
+        m.so(ia.TYPE, 0, 0)
+        m.so(ia.TYPE, s, 0)
+        ia.F_2988d(m)
+        m.sw(0xB0, m.w(0xB0) - 1)
+        if m.w(0xB0) < 1:
+            m.sw(0xB0, m.w(0xB2))
+            m.sw(0xC752, m.w(0xC752) + 1)
+            ia.F_556c(m)
+            m.affichage(0x5415)
+            ia.F_2acf9(m)
+            ia.F_2b06b(m)
+            ia.F_28d7b(m)
+            ia.F_2a9a6(m)
+            if si < 0x18:
+                di = m16(di + m.w(0x25C2 + 2 * si))
+                m.sw(0xBB02, m.b(0x25F2 + si))
+            elif si < 0x30:
+                di = m16(di - m.w(0x25C2 + 2 * (0x2F - si)))
+                m.sw(0xBB02, m.b(0x25F2 + 0x2F - si))
+            q = ((((m.w(0xC6D2) & 0xFFFF) << 4) & 0xFFFF) // (n & 0xFFFF)) & 0xFFFF
+            m.sw(ia.ECRAN_X, x - m.w(0x3BE4))
+            m.sw(0xAD44, di - m.w(0x3BE6))
+            m.sw(0xB8F6, q)
+            m.so(ia.ECRAN_X, s, m.w(0x9AE6) - m.w(0x3BE4))
+            m.so(0xAD44, s, m.w(0x9AE8) - m.w(0x3BE6))
+            m.so(ia.TYPE, 0, 0xC)
+            m.so(ia.TYPE, s, 0xC)
+            m.affichage(0x8818)
+            m.affichage(0x8939)
+            m.affichage(0x53BB)
+        m.sw(0xC0B8, m.w(0xC0B8) + 1)
+        m.sw(0x9AE6, m.w(0x9AE6) - 2)
+        x, n = m16(x + 2), m16(n + 2)
+        m.sw(0xB862, m.w(0xB862) + 0xA)
+        k = ia.CAMERA_OBJET
+        m.svec(ia.pv(k), [ia.s32(a + b) for a, b in zip(m.vec(ia.pv(k)), m.vec(ia.VIT + 12 * k))])
+        m.image()
+    m.so(ia.TYPE, 0, 0)
+    m.so(ia.TYPE, s, 0)
+    ia.F_27bc4(m, s, ia.CAMERA_OBJET)
+    m.svec(ia.pv(ia.CAMERA_OBJET), m.vec(ia.pv(s)))
+    m.sw(0xC42A, m.o(ia.RAYON, s))
+    m.sw(0x9AE6, 0)
+    m.sw(0x9AE8, 0)
+    x, di, n = 0xC8, 0x20, 0x64
+    F_39424(m, 0, 0x64, 0x50, 1, 0, hangar, 0x100, 0, 0)
+    F_39424(m, 1, 0x74, 0x82, 0, 0, hangar, 0x100, 0, 0)
+    F_39424(m, 3, 0x12C, 0x6E, -4, 0, hangar, 0xC0, 0, 0x10)
+    F_39424(m, 4, 0x12D, 0x6E, -4, 0, hangar, 0xC0, 0, 0x10)
+    son = cockpit.son(m, 0x5A6, ds, 1, 0x7F, 0, 0, 0xA)
+    bx, by = 0x3C, 0xA
+
+    def scene(q):
+        P.tm_image(m, 0xA812, m.w(0x9AE6) + 0xEF, m.w(0x9AE8), pont, 0)
+        P.tm_image(m, 0xA812, m.w(0x9AE6) + 0xF0, m.w(0x9AE8), pont, 1)
+        F_392a5(m, 0)
+        P.su_dessiner(m, 0xA812, x, di, img, f15, 0, q, 0)
+        for i in (3, 4, 1):
+            F_392a5(m, i)
+        P.tm_image(m, 0xA812, m.w(0x9AE6) + bx, m.w(0x9AE8) + by, hangar, 0x10)
+        P.tm_image(m, 0xA812, m.w(0x9AE6) + 0x50, m.w(0x9AE8) + 0x86, hangar, 8)
+        P.tm_image(m, 0xA812, e, m.w(0x9AE8), pont, 2)
+        m.affichage(0x53BB)
+
+    q = 0
+    m.sw(0xB0, 1)
+    for si in range(0x23):
+        ia._tourner_objet(m, ia.CAMERA_OBJET, -1, "lacet")
+        if F_6d7d(m):
+            q = m16(int(0x6000 / n))
+            scene(q)
+        m.sw(0x9AE6, m.w(0x9AE6) + 2)
+        e, n, x, di = m16(e + 4), m16(n - 1), m16(x - 2), m16(di + 1)
+        if son:
+            m.affichage(0xB4CE, son, 0xA, 4 * si, 0)
+        m.image()
+    m.sw(0xB0, 1)
+    for si in range(0x32):
+        if F_6d7d(m):
+            scene(q)
+        k = si + 1
+        if k < 9:
+            x = m16(x + m.w(0x260A + 4 * k))
+            di = m16(di + m.w(0x260C + 4 * k))
+        elif k < 0x17:
+            if k == 9:
+                son = cockpit.son(m, 0x56E, ds, 0, 0x7F, int(2 * x / 5), 0, 0xA)
+            di = m16(di + m.w(0x261C + 2 * k))
+        if k == 0x17:
+            m.affichage(0x8494, son, 0)
+            cockpit.son(m, 0x5AE, ds, 0, 0x7F, int(2 * x / 5), 1, 0xA)
+        bx += 1
+        if k % 7 == 0:
+            by -= 1
+        m.image()
+    m.affichage(0x83F6)
+    m.affichage(0x7F11)
+    m.affichage(0x3F7B4, 0x1C)
+    m.affichage(0x30AFB, 0)
+    m.affichage(0x10612, pont)
+    m.affichage(0x10612, hangar)
+    m.sw(0x3BCE, 0)
+    m.sw(0x2E06, 1)

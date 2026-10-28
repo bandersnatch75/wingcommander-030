@@ -18,7 +18,8 @@
 #   du fondu (mission.fondu) compares. CINE=dossier : aussi les images differentes (les deux) ;
 #   PLAGES=1 : plages des ecarts du DGROUP. EJECT=n : Ctrl E au tour n ; fin du vol avec AE = 2 :
 #   l'ejection (mission.F_3b960 / ejection.i), 0x249ea, le pilote perdu (AE = 3 : F_3be82), compares ;
-#   PERDU=1 : AE = 3 force apres 0x249ea (le pilote est perdu).
+#   PERDU=1 : AE = 3 force apres 0x249ea (le pilote est perdu). APPONT=n : au tour n, joueur devant le
+#   porte-avions (verif_ia -l) ; fin du vol avec AE = 1 : l'appontage (mission.F_3c22e / appontage.i).
 # Binaire brut (une seule section, a $1000) dans build/u68/ ; images.bin : make_images.py.
 import random
 import struct
@@ -42,13 +43,13 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i"]
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i"]
 SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0x600000)
 PILE, RETOUR = 0xFFFF0, 0xF00
-OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4, "pas": 5, "mort": 6, "ejection": 7, "perdu": 8}
+OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4, "pas": 5, "mort": 6, "ejection": 7, "perdu": 8, "appontage": 9}
 
 ENTREE = """
 	org	$1000
@@ -88,7 +89,10 @@ aff_entree:
 	bsr	init_ecran
 	move.w	$8501(a5),si_6e29
 	rts
-.e:	cmp.w	#8,d0
+.e:	cmp.w	#9,d0
+	bne.s	.e8
+	bra	F_appontage		; (appontage : 0x3f459, 0x3c22e)
+.e8:	cmp.w	#8,d0
 	bne.s	.e7
 	bra	F_3be82			; (pilote perdu)
 .e7:	cmp.w	#7,d0
@@ -406,6 +410,23 @@ def ecarts(nom, a, b, sortie, base=0, pas=None):
     return len(d)
 
 
+def placer_appontage(m, u):
+    """Joueur devant le porte-avions (classe 8 parmi 0-9) a son rayon + 400, face a lui, immobile ;
+    B8 / C9C = 1 (comme verif_ia -l) : dans le modele et dans le 68030 (ordre 68000)."""
+    c = [m.o(ia.CLASSE, s) for s in range(10)].index(8)
+    av, r = m.vec(ia.AVANT + 12 * c), m.o(ia.RAYON, c)
+    vecs = {ia.POS: [ia.s32(p + x * (r + 400)) for p, x in zip(m.vec(ia.pv(c)), av)],
+            ia.DROITE: [-x for x in m.vec(ia.DROITE + 12 * c)], ia.HAUT: m.vec(ia.HAUT + 12 * c),
+            ia.AVANT: [-x for x in av], ia.VIT: [0, 0, 0]}
+    for a, v in vecs.items():
+        m.svec(a, v)
+        u.mu.mem_write(DGROUP + a, struct.pack(">3i", *v))
+    m.sw(0xB8, 1)
+    u.mu.mem_write(DGROUP + 0xB8, struct.pack(">h", 1))
+    m.sb(0xC9C, 1)
+    u.mu.mem_write(DGROUP + 0xC9C, b"\x01")
+
+
 def comparer(m, u, quand, vues=False):
     """Ecarts entre le monde Python m et le 68030 u (68030 / Python) ; vues : etat68.convertir."""
     s = []
@@ -488,11 +509,14 @@ def main():
     saut = int(__import__("os").environ.get("SAUT", "1"))   # SAUT=n : une image sur n tours
     env = __import__("os").environ
     nav, radio = int(env.get("NAV", "0")), int(env.get("RADIO", "0"))
+    appont = int(env["APPONT"]) if env.get("APPONT") else None
     rnd = random.Random(graine + 100)
     for t in range(tours):
         h = (t + 1) * 12 // 5
         m.sl(0x84B4, h)
         u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", h))
+        if appont is not None and t == appont:      # APPONT=n : joueur devant le porte-avions
+            placer_appontage(m, u)
         if nav and t % nav == nav // 2:
             n = m.b(0x660D)
             if 0 <= n < m.b(0xBD18):
@@ -550,6 +574,24 @@ def main():
                     print(f"mort : branche non modelisee {nm}") if nm else None
                     return 1
                 print("mort : 0 ecart")
+            if r == 1 and adv is None:       # campagne : appontage (0x3f459, 0x3c22e)
+                import mission
+                u.images_modele.clear()
+                u.cine_n[0] = 0
+                u.cine_ecarts.clear()
+                try:
+                    mission.F_3f459(m)
+                    mission.F_3c22e(m, m.w(0x662E))
+                except ia.NonModelise as e:
+                    print("appontage : modele :", e)
+                    return 1
+                nm = u.appel("appontage")
+                print(f"  (appontage : {len(u.images_modele)} images, {len(u.cine_ecarts)} differentes)"
+                      + (f" : {u.cine_ecarts[:4]}" if u.cine_ecarts else ""))
+                if nm or not comparer(m, u, "appontage", vues=True) or u.cine_ecarts:
+                    print(f"appontage : branche non modelisee {nm}") if nm else None
+                    return 1
+                print("appontage : 0 ecart")
             if r == 2 and adv is None:       # campagne : ejection (0x3b960), 0x249ea, pilote perdu
                 import mission
                 u.images_modele.clear()

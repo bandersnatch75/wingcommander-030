@@ -4697,7 +4697,15 @@ F_2988d:
 	beq	p_vue_capsule
 	cmp.w	#11,d0
 	beq	p_vue_vers_capsule
-	cmp.w	#13,d0
+	cmp.w	#15,d0
+	bne.s	.c13
+	lea	O_VIT+12*CAMERA_OBJET(a5),a0	; (appontage) la camera avance de sa vitesse,
+	lea	O_POS+12*CAMERA_OBJET(a5),a1	;  tourne (0x2b155), vers ses consignes (0x29800)
+	bsr	v_plus
+	moveq	#CAMERA_OBJET,d0
+	bsr	o_rotations
+	bra	p_actionneur_camera
+.c13:	cmp.w	#13,d0
 	bne.s	.c12
 	lea	O_VIT+12*CAMERA_OBJET(a5),a0	; (pilote perdu) la camera recule, nez sur le
 	lea	O_POS+12*CAMERA_OBJET(a5),a1	;  joueur
@@ -4819,12 +4827,99 @@ F_4a3b0:
 	bhi.s	.d
 	cmp.w	#$d,d0
 	beq.s	.d
-	NONMOD	201			; autre commande de la camera scriptee
+	bsr	cs_commande
 .d:	moveq	#0,d4
 	move.w	$9e9e(a5),d4
 	cmp.w	#$d,(a5,d4.l)
 	bne	.l
 .f:	move.l	(sp)+,d4
+	rts
+; Commande d0.w du script (ses arguments : cs_arg) : 0 position de la camera (entiers), 1 ses
+; rotations (lacet, tangage, roulis), 2 vitesse = avant x n, 9 objet 63 aux axes de la camera,
+; tourne, vitesse de la camera + son avant x n, 0xA / 0xB / 0xC vitesse / axes / position de 3BCC.
+cs_commande:
+	tst.w	d0
+	bne.s	.c1
+	lea	O_POS+12*CAMERA_OBJET(a5),a0
+	moveq	#3-1,d1
+.p:	move.w	d1,-(sp)
+	bsr	cs_arg
+	lsl.l	#8,d0
+	move.l	d0,(a0)+
+	move.w	(sp)+,d1
+	dbra	d1,.p
+	rts
+.c1:	cmp.w	#1,d0
+	bne.s	.c2
+	moveq	#CAMERA_OBJET,d0
+	bra	cs_tourner
+.c2:	cmp.w	#2,d0
+	bne.s	.c9
+	bsr	cs_arg
+	lsl.l	#8,d0
+	lea	O_AVANT+12*CAMERA_OBJET(a5),a0
+	lea	O_VIT+12*CAMERA_OBJET(a5),a1
+	bsr	v_copie
+	move.l	a1,a0
+	bra	v_fois
+.c9:	cmp.w	#9,d0
+	bne.s	.ca
+	moveq	#CAMERA_OBJET,d0
+	moveq	#$3f,d1
+	bsr	F_27bc4
+	moveq	#$3f,d0
+	bsr	cs_tourner
+	bsr	cs_arg
+	lsl.l	#8,d0
+	lea	O_VIT+12*CAMERA_OBJET(a5),a0
+	lea	O_AVANT+12*$3f(a5),a1
+	bra	v_ajout_fois
+.ca:	cmp.w	#$a,d0
+	bne.s	.cb
+	move.w	$3bcc(a5),d0
+	OV	O_VIT,d0,a0,d1
+	lea	O_VIT+12*CAMERA_OBJET(a5),a1
+	bra	v_copie
+.cb:	cmp.w	#$b,d0
+	bne.s	.cc
+	move.w	$3bcc(a5),d0
+	moveq	#CAMERA_OBJET,d1
+	bra	F_27bc4
+.cc:	cmp.w	#$c,d0
+	bne.s	.nm
+	move.w	$3bcc(a5),d0
+	OV	O_POS,d0,a0,d1
+	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	bra	v_copie
+.nm:	NONMOD	201			; autre commande de la camera scriptee
+; argument suivant du script -> d0.l (mot signe) ; garde a0-a1
+cs_arg:	moveq	#0,d1
+	move.w	$9e9e(a5),d1
+	move.w	(a5,d1.l),d0
+	ext.l	d0
+	addq.w	#2,d1
+	move.w	d1,$9e9e(a5)
+	rts
+; d0.w = objet : tourne de lacet, tangage, roulis (arguments du script ; 0x27d50, 0x27d1f, 0x27d81)
+cs_tourner:
+	move.l	d4,-(sp)
+	move.w	d0,d4
+	bsr	cs_arg
+	move.w	d0,d1
+	move.w	d4,d0
+	moveq	#1,d2
+	bsr	p_tourner_objet
+	bsr	cs_arg
+	move.w	d0,d1
+	move.w	d4,d0
+	moveq	#0,d2
+	bsr	p_tourner_objet
+	bsr	cs_arg
+	move.w	d0,d1
+	move.w	d4,d0
+	moveq	#2,d2
+	bsr	p_tourner_objet
+	move.l	(sp)+,d4
 	rts
 ; A chaque pas (0x2988d, 3BCE = 1 ; 0x4a68d) : 0xD, rotations de la camera finies -> suite ; 0xE :
 ; une attente de moins (a 0 : suite).

@@ -622,10 +622,10 @@ dr_qreduc:	dc.b	0,1,0,0, 1,1,1,1, 1,0,1,0, 0,0,0,1
 dr_qagr:	dc.b	1,1,0,0, 0,1,0,1, 1,0,1,0, 0,0,1,1
 
 	section	bss
-dr_tx:		ds.w	2*256
-dr_ty:		ds.w	2*256
-dr_txc:		ds.w	2*256
-dr_tyc:		ds.w	2*256
+dr_tx:		ds.w	2*512		; (512 indices : images de plus de 256 pixels, comme le pont du
+dr_ty:		ds.w	2*512		;  porte-avions a l'appontage, SCRAMBLE.VGA bloc 8 : 296 et 320)
+dr_txc:		ds.w	2*512
+dr_tyc:		ds.w	2*512
 dr_cl:		ds.l	1
 dr_px:		ds.l	1
 dr_f:		ds.w	1

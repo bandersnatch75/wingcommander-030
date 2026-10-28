@@ -8,7 +8,8 @@
 # 0) si le vaisseau en a une autre : pour verifier celles que le TrainSim ne choisit pas ; -t : le
 # joueur vise l'adversaire (souris sur sa position a l'ecran) et tire (bouton tenu) ; -c : tous les
 # 60 pas, l'adversaire est place contre le joueur (choc de vaisseaux) ; -a N : touche A (pilote
-# automatique) au pas N ; -e N : Ctrl E (ejection) au pas N ; -g : fonctions des overlays
+# automatique) au pas N ; -e N : Ctrl E (ejection) au pas N ; -l N : au pas N, joueur place devant
+# le porte-avions (rayon + 400), face a lui, B8 / C9C = 1 (appontage) ; -g : fonctions des overlays
 # reconnues a chaque instruction (lent ; overlays deplaces apres leur lecture) ; -q : ni touches ni souris au hasard (le parcours du script) ; -p : crochets poses avant
 # le clic sur l'adversaire (preparation de la mission, 0x305c7, puis PAS pas) ; -s SCRIPT : autre
 # parcours jusqu'au vol (scripts/campagne.txt : premiere mission de la campagne).
@@ -93,6 +94,9 @@ FONCTIONS = {
     # ejection (Ctrl E) : cinematique, camera scriptee, pilote perdu
     0x3B960: (mission.F_3b960, 0, 0), 0x249EA: (mission.F_249ea, 0, 0),
     0x4A6E5: (ia.F_4a6e5, 1, 0), 0x4A68D: (ia.F_4a68d, 0, 0), 0x3BE82: (mission.F_3be82, 0, 0),
+    # appontage : cinematique, lutins des scenes
+    0x3C22E: (mission.F_3c22e, 1, 0), 0x39424: (lambda m, x, y, dx, dy, img, e, a, d, i: mission.F_39424(m, i, x, y, dx, dy, img, e, a, d), 9, 0), 0x392A5: (mission.F_392a5, 1, 0),
+    0x30D62: (mission.F_30d62, 0, 0),
     0x2A9A6: (ia.F_2a9a6, 0, 0), 0x2F87D: (ia.F_2f87d, 1, 0), 0x44DE3: (ia.F_44de3, 1, 16),
     0x26BDA: (ia.F_26bda, 1, 32), 0x4522E: (ia.F_4522e, 2, 0), 0x27F90: (ia.F_27f90, 2, 16),
     0x44018: (ia.F_44018, 3, 0), 0x440ED: (ia.F_440ed, 3, 0), 0x459AE: (ia.F_459ae, 3, 0),
@@ -164,7 +168,8 @@ AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
              # ejection : sons de la carte (0x3f764 / 0x3f7b4), fichier de la table des vues
              # (0x76e1, taille 0x113e1, malloc 0x4adf, lecture 0x71f0), musique (0xc942, 0x7f2e)
              0x3F764, 0x3F7B4, 0x76E1, 0x113E1, 0x4ADF, 0x71F0, 0xC942, 0x7F2E,
-             0x3E665)             # (pilote perdu : texte)
+             0x3E665,             # (pilote perdu : texte)
+             0xB4CE, 0x8494)      # (appontage : son modifie, arrete)
 # idem, relevees au site d'appel (overlay 10F0 charge a l'appel puis libere) : site -> (fonction,
 # instruction suivante)
 SITES = {0x2CA96: (0x24F77, 0x2CA9B),
@@ -182,7 +187,7 @@ HORS = ((0x7700, 0x7A04), (0x84B0, 0x84D0), (0xD400, 0xD580))   # (+ etat des so
 # registres de l'appelant lus a l'entree, ajoutes aux arguments (0x3166d rend di pour une zone)
 REGISTRES = {0x3166D: ("di",)}
 LONGS = {0x4868F: (1, 2, 3), 0x2D09B: (1,), 0x2D124: (1,), 0x8CD1: (0, 1), 0x8BA1: (0,), 0x8BCB: (0,),
-         0x44018: (2,)}   # arguments 32 bits (indices des arguments longs)
+         0x44018: (2,), 0x39424: (4,)}   # arguments 32 bits (indices des arguments longs)
 
 
 # campagne (scripts/campagne.txt) : tick d'avant la preparation de la mission (apres le briefing)
@@ -220,16 +225,36 @@ def adresse(b, off):
     raise ValueError(hex(off))
 
 
+def placer_appontage(b, ds):
+    """Joueur devant le porte-avions (classe 8 parmi 0-9) a son rayon + 400, face a lui, vitesse
+    nulle ; B8 / C9C = 1 : l'appontage suit (0x2acf9 : AE = 1)."""
+    rw = lambda a: struct.unpack("<h", bytes(b.mu.mem_read(ds + a, 2)))[0]
+    rv = lambda a: list(struct.unpack("<3i", bytes(b.mu.mem_read(ds + a, 12))))
+    wv = lambda a, v: b.mu.mem_write(ds + a, struct.pack("<3i", *v))
+    c = [rw(ia.CLASSE + 2 * s) for s in range(10)].index(8)
+    av, r = rv(ia.AVANT + 12 * c), rw(ia.RAYON + 2 * c)
+    wv(ia.POS, [p + x * (r + 400) for p, x in zip(rv(ia.pv(c)), av)])
+    wv(ia.DROITE, [-x for x in rv(ia.DROITE + 12 * c)])
+    wv(ia.HAUT, rv(ia.HAUT + 12 * c))
+    wv(ia.AVANT, [-x for x in av])
+    wv(ia.VIT, [0, 0, 0])
+    b.mu.mem_write(ds + 0xB8, b"\x01\x00")
+    b.mu.mem_write(ds + 0xC9C, b"\x01")
+
+
 def main():
     a = sys.argv[1:]
     force, tir, choc, cmd, prep, fichier = None, False, False, False, False, None
-    auto, partout_g, calme, eject = None, False, False, None
-    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"], ["-a"], ["-g"], ["-q"], ["-e"]):
+    auto, partout_g, calme, eject, appontage = None, False, False, None, None
+    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"], ["-a"], ["-g"], ["-q"], ["-e"], ["-l"]):
         if a[0] == "-a":                 # pilote automatique : touche A au pas N du releve
             auto = int(a[1])
             a = a[2:]
         elif a[0] == "-e":               # ejection : Ctrl E au pas N du releve
             eject = int(a[1])
+            a = a[2:]
+        elif a[0] == "-l":               # appontage : joueur devant le porte-avions au pas N
+            appontage = int(a[1])
             a = a[2:]
         elif a[0] == "-g":               # fonctions d'overlays reconnues a chaque instruction
             partout_g = True
@@ -711,6 +736,9 @@ def main():
         if auto is not None and b.pas >= p0 + auto:
             b.appuyer("a")
             auto = None
+        if appontage is not None and b.pas >= p0 + appontage:
+            placer_appontage(b, ds)
+            appontage = None
         if eject is not None and b.pas >= p0 + eject:
             b.appuyer("ctrl", 30)
             b.appuyer("e", 4, b.ticks + 3)

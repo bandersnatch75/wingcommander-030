@@ -606,3 +606,24 @@ dans `CLAUDE.md` (Decisions d'architecture).
   pendant la cinematique (l'abrege : hors modele, comme la mort).
 - **Suite** : l'appontage (AE = 1 : `0x3c22e`, debriefing `0x39c55`), la fin de mission (et ce qui
   suit le pilote recupere), les funerailles (`0x3a385`).
+
+## 2026-10-28 : appontage (AE = 1)
+
+- **Fait** : `0x3c22e` (approche au-dessus du pont, hangar), lutins des scenes (`0x39424`, `0x392a5`),
+  `0x30d62`, commandes 0, 1, 2, 9-12 de la camera scriptee, vue 15 : modele `mission.F_3c22e`...,
+  68030 `src/appontage.i`, `combat.i` (commandes, vue 15), `mission.i`. VOL.PRG : en campagne, AE = 1
+  -> `0x3f459`, `0x3c22e`, avant le message de sortie (le debriefing `0x39c55` : a faire).
+- **Echelle (68030)** : les tables d'axes des angles droits (`echelle_droit.i`, `dr_tx`...) avaient
+  256 entrees ; le pont (SCRAMBLE.VGA bloc 8 : 296 et 320 pixels de large) debordait d'une table sur
+  l'autre (morceau du pont a gauche de l'ecran) : 512 entrees. `echelle68.py` (2 000 cas) : 0 ecart.
+- **VOL.PRG** : au debut d'une cinematique de fin de vol, premiere image convertie en entier
+  (`aff_dac_change`) : l'ombre de la conversion pouvait differer de l'ecran montre (bande de l'ancien
+  cockpit au-dessus de la vue de l'appontage, sous Hatari ; le DGROUP et l'ecran du PC etaient justes).
+- **etat68** : lutins (`2042`, 5 x 0x16), `9AAE`, `9AE6`, `9AE8`, tables `25C2`, `260A`-`2649` (260A et
+  261C se recouvrent : une seule plage), script `264A`.
+- **Verifie** : contre l'original (`verif_ia.py -g -q -l 20`, nouvelle option `-l N` : joueur devant
+  le porte-avions au pas N) : 0 ecart sur les fonctions de l'appontage ; 68030 contre modele
+  (`APPONT=30 aff68.py c 100`) : 185 images, 0 differente, etat identique. Hatari : `VOLAN.PRG`
+  (`scripts/serie.sh VOLAN.PRG 600 40 40`) : approche au-dessus du pont, hangar, "Fin du vol : AE = 1".
+- **Suite** : le debriefing (`0x39c55` : scene du hangar, "You got away pretty clean, sir!"), la fin
+  de mission, les funerailles (`0x3a385`).
