@@ -811,3 +811,13 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - **Verifie** contre l'original (banc : nouvelle campagne puis Entree au tableau des scores ; etat du
   banc donne au modele) : six images de l'animation identiques au pixel (curseur compris) ; survol
   (TrainSim, porte, tableau des victoires : texte d'etat, curseur) identique.
+- **Fait (68030)** : `src/bar.i` (`bar_start`, `bar_step`, `bar_status`, `bar_click`, `bar_finish`) ;
+  VOL.PRG : `bar_play` (un pas toutes les 9 ticks de 60 Hz, souris : ligne d'etat et curseur, clic,
+  Entree, Espace ; Echap : sortie) apres la nouvelle campagne ; la porte -> la mission (en attendant
+  la chambree), le TrainSim -> un vol contre le premier adversaire (en attendant son choix).
+  `mission.bin`, 9e partie : CAMP.000 bloc 2 ; `images.bin` : RECROOM.VGA blocs 0, 3-11.
+- Modele corrige : la fin d'un script (octet 0xFF) n'etait jamais vue (`m.b` signe).
+- **Verifie** : 68030 contre modele (`BAR=1 aff68.py`) : depart, 40 pas (souris sur chaque zone, gestes
+  tires au hasard), clics, fin : 0 ecart ; contre l'original (banc) : 58 pas identiques au pixel ;
+  Hatari (`keyseq.sh`) : nouvelle campagne puis le bar anime.
+- **Suite** : la chambree et "Mission Hangar" (`0x38a1d`).

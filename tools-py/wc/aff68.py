@@ -46,7 +46,7 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i", "funerailles.i", "title_menu.i", "trainsim.i"]
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i", "funerailles.i", "title_menu.i", "trainsim.i", "bar.i"]
 SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
@@ -524,6 +524,8 @@ def main():
         return menu_case(m, u)
     if __import__("os").environ.get("NEW_CAMPAIGN"):
         return new_campaign_case(m, u)
+    if __import__("os").environ.get("BAR"):
+        return bar_case(m, u)
     if __import__("os").environ.get("FORCED"):      # FORCED=1 : TrainSim stage 2 of a new campaign
         for a, v in ((0x3004, 1), (0x3079, 2), (0xC178, 0x10)):   # (3004 : the wave forced ; C178 :
                                                                    #  as the title leaves it)
@@ -848,6 +850,43 @@ def debriefing_cas(m, u, a, b):
     mission.fin_suivante(m, ns, nm)
     u.appel("fm_suiv")
     return 0 if comparer(m, u, "serie et mission suivantes", vues=True) else 1
+
+
+def bar_case(m, u):
+    """BAR=1 : the bar (bar.py / bar.i) of series 1, mission 0, after the init, compared (DGROUP,
+    screen) : start, 40 steps (the mouse moved over the zones), clicks."""
+    import bar as BAR
+    for a, v in ((0xC256, 1), (0xC255, 0)):
+        m.sb(a, v)
+        u.mu.mem_write(DGROUP + a, bytes([v]))
+    s = BAR.start(m)
+    u.fonction("bar_start")
+    if not comparer(m, u, "bar : start"):
+        return 1
+    places = [(160, 100), (100, 70), (170, 85), (220, 85), (200, 60), (300, 100), (50, 150), (5, 5)]
+    for n in range(40):
+        x, y = places[(n // 5) % len(places)]
+        for a, v in ((0x84EE, x), (0x84F0, y)):
+            m.sw(a, v)
+            u.mu.mem_write(DGROUP + a, struct.pack(">h", v))
+        BAR.step(m, s)
+        u.fonction("bar_step")
+        c68 = struct.unpack(">h", u.lire(u.syms["bar_cursor"], 2))[0]
+        if c68 != s.cursor or not comparer(m, u, f"bar : step {n} (mouse {x}, {y})"):
+            print("cursor : 68030", c68, "model", s.cursor)
+            return 1
+    for x, y in places:
+        r = BAR.click(m, s, x, y)
+        r68 = u.fonction("bar_click", d0=x, d1=y) & 0xFFFF
+        if r68 != {None: 0xFFFF}.get(r, r):
+            print(f"bar : click ({x}, {y}) : 68030 {r68}, model {r}")
+            return 1
+    BAR.finish(m, s)
+    u.fonction("bar_finish")
+    if not comparer(m, u, "bar : finish"):
+        return 1
+    print("bar : 0 ecart")
+    return 0
 
 
 def new_campaign_case(m, u):

@@ -138,6 +138,10 @@ GLOBALES = (
     (0x9DCC, 1, 4), (0x300E, 8, 2), (0x301E, 4, 2), (0x9DE2, 8, 2), (0x9DF2, 8, 2), (0x9E02, 8, 2),
     (0xFC80, 8, 2), (0xFC90, 8, 2), (0x9B1A, 1, 4), (0x3039, 6, 2),   # (names of pilots 9-14: 3027 + 2 id)
     (0xC282, 1, 2), (0x9D92, 1, 2), (0x1BB6, 1, 2),
+    # the bar (bar.py): scripts' table, places, zones, texts (near words of far pointers), default
+    # text, status line (98F6-98FE), descriptors (status 98B8, window 9D46)
+    (0x1B28, 13, 2), (0x1B42, 8, 2), (0x1B52, 31, 2), (0x1B98, 3, 2), (0x1B9E, 12, 2), (0x17BA, 2, 2),
+    (0x98F6, 5, 2), (0x98B8, 8, 2), (0x9D46, 8, 2),
     # fiches des pilotes (9912 + 0x26 k : 8 ailiers puis le joueur, C240) : grade, missions, victoires
 ) + tuple((0x9912 + 0x26 * k + 0x1E, 3, 2) for k in range(9)) + (
     # debriefing du commandant : ailier de la serie, travelling de la salle, ejections, 976E, image
@@ -181,7 +185,7 @@ GLOBALES = (
 ) + tuple((0x9912 + 0x26 * k + 0x1E, 1, 2) for k in range(9)   # grades des pilotes (98CA) et du joueur
 ) + tuple((0x9DB3 + 5 * k, 1, 4) for k in range(6)      # (scores of the high score table)
 ) + tuple(e for k in range(30) for e in ((0x9B1E + 12 * k, 4, 2), (0x9B26 + 12 * k, 1, 4))   # (sparks)
-) + tuple(e for c in (0x9EC4, 0x9EE6, 0x9F02, 0x9F24, 0xA890, 0xFC00, 0x9692, 0x96A4, 0x9DA0, 0x9DD0)  # contextes de texte (FC00 :
+) + tuple(e for c in (0x9EC4, 0x9EE6, 0x9F02, 0x9F24, 0xA890, 0xFC00, 0x9692, 0x96A4, 0x9DA0, 0x9DD0, 0x9900)  # contextes de texte (FC00 :
           for e in ((c, 3, 2), (c + 6, 1, 4), (c + 0xC, 2, 2))      # locaux de 0x235b0, cockpit.LOCAUX)
 ) + ((0xFC12, 8, 2),                                                 # (et son cadre)
 ) + tuple((0x443C + 0x80 * c + 0x10 * g, 6, 2) for c in range(5) for g in range(8)   # jauges

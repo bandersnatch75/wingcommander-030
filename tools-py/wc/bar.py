@@ -141,9 +141,9 @@ def start(m):
     s.pilots_rect = None                         # (pieces redrawn each step: pilots, Shotglass)
     for k in (2, 1):
         if s.img[k]:
-            r = _rect(m, s.img[k], m.b(s.script[k]), m.w(PLACES + 4 * k), m.w(PLACES + 4 * k + 2))
+            r = _rect(m, s.img[k], m.b(s.script[k]) & 0xFF, m.w(PLACES + 4 * k), m.w(PLACES + 4 * k + 2))
             s.pilots_rect = r if s.pilots_rect is None else _union(s.pilots_rect, r)
-    s.shotglass_rect = _rect(m, s.img[0], m.b(s.script[0]), m.w(PLACES), m.w(PLACES + 2))
+    s.shotglass_rect = _rect(m, s.img[0], m.b(s.script[0]) & 0xFF, m.w(PLACES), m.w(PLACES + 2))
     s.first = True
     return s
 
@@ -178,7 +178,7 @@ def step(m, s):
     for k in range(3):
         if not s.img[k]:
             continue
-        if m.b(s.script[k]) == 0xFF:
+        if m.b(s.script[k]) & 0xFF == 0xFF:
             if k == 0:
                 r = ia.F_ae23(m, 3, 0) + 9
                 if r == 0xB and ia.F_ae23(m, 3, 0):
@@ -187,7 +187,7 @@ def step(m, s):
                 r = s.pilot[k - 1]
             s.script[k] = m.w(SCRIPTS + 2 * r) & 0xFFFF
         x, y = m.w(PLACES + 4 * k), m.w(PLACES + 4 * k + 2)
-        f = m.b(s.script[k])
+        f = m.b(s.script[k]) & 0xFF
         s.script[k] += 1
         if k:
             _clip(m, CLIP_A, s.pilots_rect)
