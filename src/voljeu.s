@@ -1281,6 +1281,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"ejection.i"
 	include	"appontage.i"
 	include	"debriefing.i"
+	include	"fin_mission.i"
 	include	"depart.i"
 	include	"afficher.i"
 	endc

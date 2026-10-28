@@ -1306,6 +1306,25 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   `0x54aa`, `0x74e5` : pas releves par l'outil (appels proches de frontieres, `0x74e5` -> `0x72db` ;
   `0x54f8`) ; 68030 contre modele (`APPONT=30 aff68.py c 100`) : appontage et debriefing, 245 images,
   0 differente, ecran final (sous-titre) identique ; images semblables aux captures du banc.
+- **Fin de la mission** (2026-10-28). **`0x3f63c`** (avant le debriefing, si `2E12`) : tampon de la vue,
+  decor (`0x3ef82` : `9F46`, objets `2E08` par `0x3eeb7`), asteroides (`0x487be`), objets 0 a 63
+  (`0x286e6`), images des listes `2CDA` / `2D22`, escorte 3, pointeurs d'images des classes remis
+  (`0x3f66b`). Apres le debriefing (`0x406d8`) : **`0x40143`** : fiche du joueur (`C240`, fiches de
+  0x26 octets en `9912` : +0x1E grade, +0x20 missions, +0x22 victoires) : seuils de 5 et 25 victoires
+  (`C250`, `C251`), classe pilotee (`C24C`), missions 1, 5, 10, 15 (`C24B`, `C252`-`C254`), victoires
+  + `9E12`, palier de 5 -> `C27C` + 1 ; ailiers 0-7 (`98CA`) : celui de la mission (`662C`, `D1A2`) une
+  mission et `9E16` victoires, les autres vivants (`C260`) 0 a 2 missions et 0 a `9E12` victoires au
+  hasard (`0x40120`). **`0x40301`** : date (`12E6`) ; points de la mission (`0x402af` : objectifs
+  remplis, `0x227ac` : `D25E + 0x19 i` bit 1 ; `0x4026e` : tous ; egaux -> `C27C` + 1) cumules dans
+  `C280` ; mission suivante (`C255`) ; fin de la serie (fiche de la serie `9A88 + 0x5A (C256 - 1)` :
+  +2 missions, +3 seuil, +5 cinematique `3008`, +6/+7 serie et classe si le seuil est atteint, +8/+9
+  sinon, `300A`) : series faites (`C258`, `C257`), changement de chasseur (`3000`, `2FFA`) ; medaille
+  (`3006`) si le seuil de la mission (+2) est au plus `9D94` (= `C27E` - 15, au moins 0, si `9E42`).
+  Table des series : CAMP.000 bloc 1 (13 series de 0x5A octets ; missions en +0xA + 0x14 k), en `DFCE`
+  dans l'original (tas proche). Ensuite (`0x406e0`) : serie et mission d'avant remises, promotion
+  (`C27C`, `2FFC`, grade +0x1E), `0x35cf8`, ceremonies (`0x33511`), cinematiques de fin (`0x3d7fc`,
+  `0x3de42`, `0x4847b`, `0x3e189`), funerailles (`0x3a385`), `0x35e33`, `0x40473`, retour au bar
+  (`0x40c66`) : a faire.
 - **Collisions** (modelisees, 0 ecart ; `0x2b89d` selon le type de i) : **leurre** (11,
   `0x2bb31`) : sauf contre son tireur pendant son delai, poussee = vitesse x masse (`0x28802`),
   puis explosion, vitesse nulle. **Missile** (10, `0x2bade`) : test sur l'image (`0x48610`,

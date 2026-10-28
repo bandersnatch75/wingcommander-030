@@ -389,15 +389,21 @@ ap_scene:
 	bra	appel_affichage
 
 ; Fin du vol avec AE = 1 (0x40514) : cockpit rendu (0x3f459), appontage sur 662E, AE = 0, 662E = -1,
-; puis le debriefing (0x39c55(0x6f38()) : debriefing.i). (0x3f63c, fin de la mission : a faire.)
+; fin de la mission (0x3f63c : fin_mission.i), debriefing (0x39c55(0x6f38()) : debriefing.i), fiches
+; et bilan (0x40143, 0x40301). (Les scenes qui suivent : a faire.)
 F_appontage:
 	bsr	F_3f459
 	move.w	$662e(a5),d0
 	bsr	F_3c22e
 	clr.w	$ae(a5)
 	move.w	#-1,$662e(a5)
+	bsr	F_3f63c
 	bsr	F_6f38
-	bra	F_39c55
+	bsr	F_39c55
+	bsr	F_40143
+	bsr	F_40301
+	moveq	#0,d0
+	rts
 
 	ifd	APPONTAGE
 ; (VOLAN, autotest) joueur devant le porte-avions (classe 8 parmi 0-9) a son rayon + 400, face a

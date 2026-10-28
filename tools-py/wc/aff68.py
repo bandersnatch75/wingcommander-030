@@ -19,7 +19,8 @@
 #   PLAGES=1 : plages des ecarts du DGROUP. EJECT=n : Ctrl E au tour n ; fin du vol avec AE = 2 :
 #   l'ejection (mission.F_3b960 / ejection.i), 0x249ea, le pilote perdu (AE = 3 : F_3be82), compares ;
 #   PERDU=1 : AE = 3 force apres 0x249ea (le pilote est perdu). APPONT=n : au tour n, joueur devant le
-#   porte-avions (verif_ia -l) ; fin du vol avec AE = 1 : l'appontage (mission.F_3c22e / appontage.i).
+#   porte-avions (verif_ia -l) ; fin du vol avec AE = 1 : l'appontage (mission.F_3c22e / appontage.i),
+#   le debriefing, la fin de la mission ; FIN_SERIE=n : derniere mission de la serie, n points cumules.
 # Binaire brut (une seule section, a $1000) dans build/u68/ ; images.bin : make_images.py.
 import random
 import struct
@@ -43,7 +44,7 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i"]
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i"]
 SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
@@ -517,6 +518,12 @@ def main():
         u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", h))
         if appont is not None and t == appont:      # APPONT=n : joueur devant le porte-avions
             placer_appontage(m, u)
+            if env.get("FIN_SERIE"):                # FIN_SERIE=n : derniere mission de la serie,
+                serie = (m.w(0x9A88) + (m.b(0xC256) - 1) * 0x5A) & 0xFFFF   # n points cumules
+                m.sb(0xC255, m.b(serie + 2) - 1)
+                u.mu.mem_write(DGROUP + 0xC255, bytes([m.d[0xC255]]))
+                m.sw(0xC280, int(env["FIN_SERIE"]))
+                u.mu.mem_write(DGROUP + 0xC280, struct.pack(">h", int(env["FIN_SERIE"])))
         if nav and t % nav == nav // 2:
             n = m.b(0x660D)
             if 0 <= n < m.b(0xBD18):
@@ -584,16 +591,21 @@ def main():
                     mission.F_3c22e(m, m.w(0x662E))
                     m.sw(0xAE, 0)
                     m.sw(0x662E, -1)
+                    mission.F_3f63c(m)
                     mission.F_39c55(m, mission.F_6f38(m))
+                    mission.F_40143(m)
+                    mission.F_40301(m)
                 except ia.NonModelise as e:
                     print("appontage : modele :", e)
                     return 1
                 nm = u.appel("appontage")
-                print(f"  (appontage et debriefing : {len(u.images_modele)} images, {len(u.cine_ecarts)} differentes)"
+                print(f"  (appontage, debriefing, fin de la mission : {len(u.images_modele)} images, {len(u.cine_ecarts)} differentes)"
                       + (f" : {u.cine_ecarts[:4]}" if u.cine_ecarts else ""))
                 if nm or not comparer(m, u, "appontage", vues=True) or u.cine_ecarts:
                     print(f"appontage : branche non modelisee {nm}") if nm else None
                     return 1
+                print(f"  (bilan : serie {m.b(0xC256)}, mission {m.b(0xC255)}, classe {m.w(0xC242)}, 3008"
+                      f" {m.w(0x3008)}, 300A {m.w(0x300A)}, medaille 3006 {m.w(0x3006)}, C27C {m.w(0xC27C)})")
                 print("appontage : 0 ecart")
             if r == 2 and adv is None:       # campagne : ejection (0x3b960), 0x249ea, pilote perdu
                 import mission

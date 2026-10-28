@@ -142,7 +142,7 @@ francais.
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 tours : DGROUP, ecran, vue, tas,
   DAC compares a `monde.py` apres l'etape et chaque tour ; `GARDE=debut-fin` : ecritures dans le
   DGROUP avec la routine ; campagne : `AUTO=n` touche A au tour n (images des cinematiques comparees ;
-  `CINE=dossier` : PNG), `EJECT=n` Ctrl E au tour n (ejection ; `PERDU=1` : pilote perdu), `APPONT=n` appontage, `NAV=n` /
+  `CINE=dossier` : PNG), `EJECT=n` Ctrl E au tour n (ejection ; `PERDU=1` : pilote perdu), `APPONT=n` appontage (et debriefing, fin de mission ; `FIN_SERIE=n` : fin de la serie), `NAV=n` /
   `RADIO=n` forcent arrivees et messages radio,
   `CAS_NAV=n` : n arrivees forcees appelees directement ; `BRIEFING=1` : repliques du briefing pas a pas).
   Briefing contre l'original : `tools-py/wc/verif_briefing.py [SERIE NUMERO]` (banc, ~30 s : chaque

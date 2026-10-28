@@ -100,6 +100,10 @@ FONCTIONS = {
     # debriefing : scene du hangar, etat du chasseur, contexte des sous-titres, polices
     0x39C55: (mission.F_39c55, 1, 0), 0x394D3: (mission.F_394d3, 0, 0), 0x6F38: (mission.F_6f38, 0, 16),
     0x54AA: (mission.F_54aa, 0, 0), 0x74E5: (mission.F_74e5, 4, 0),
+    # fin de la mission : liberation, fiches, bilan
+    0x3F63C: (mission.F_3f63c, 0, 0), 0x3EF82: (mission.F_3ef82, 0, 0), 0x3F66B: (mission.F_3f66b, 0, 0),
+    0x40143: (mission.F_40143, 0, 0), 0x40120: (mission.F_40120, 3, 0), 0x40301: (mission.F_40301, 0, 0),
+    0x4026E: (mission.F_4026e, 0, 16), 0x402AF: (mission.F_402af, 0, 16),
     0x2A9A6: (ia.F_2a9a6, 0, 0), 0x2F87D: (ia.F_2f87d, 1, 0), 0x44DE3: (ia.F_44de3, 1, 16),
     0x26BDA: (ia.F_26bda, 1, 32), 0x4522E: (ia.F_4522e, 2, 0), 0x27F90: (ia.F_27f90, 2, 16),
     0x44018: (ia.F_44018, 3, 0), 0x440ED: (ia.F_440ed, 3, 0), 0x459AE: (ia.F_459ae, 3, 0),

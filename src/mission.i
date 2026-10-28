@@ -1484,12 +1484,34 @@ F_3c0bb_fin:
 ; d0.w = a, d1.w = b : mission b de la serie a de la campagne (0x40514 : a = C256, b = C255) :
 ; preparation, lancement, debut de la boucle (0x6e29(-1)) ; en trois temps aussi : F_mission_debut
 ; (d0, d1 : preparation, debut du lancement), F_3c0bb_pas (25 fois), F_mission_fin.
+; d0.w = serie, d1.w = mission : etat de la campagne avant la mission (l'original : chargement de la
+; partie) : table des series (mission.bin, cle $200 : CAMP.000 bloc 1) en DFCE (9A88), C256, C255.
+; Garde d0-d1.
+campagne_etat:
+	movem.l	d0-d2/a0-a1,-(sp)
+	move.b	d0,$c256(a5)
+	move.b	d1,$c255(a5)
+	move.w	#$200,d0
+	bsr	vues_cockpit
+	moveq	#0,d0
+	move.w	(a0)+,d0		; destination
+	move.w	d0,$9a88(a5)
+	lea	(a5,d0.l),a1
+	move.w	(a0)+,d0
+	bra.s	.s
+.c:	move.b	(a0)+,(a1)+
+.s:	dbra	d0,.c
+	movem.l	(sp)+,d0-d2/a0-a1
+	rts
+
 F_mission:
+	bsr	campagne_etat
 	bsr	F_305c7
 	bsr	F_3c0bb
 	moveq	#-1,d0
 	bra	F_debut_boucle
 F_mission_debut:
+	bsr	campagne_etat
 	bsr	F_305c7
 	bra	F_3c0bb_debut
 F_mission_fin:

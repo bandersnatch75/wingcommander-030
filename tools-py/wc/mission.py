@@ -518,9 +518,23 @@ def F_3c0bb(m):
     m.affichage(0x83F6)
 
 
+TABLE_SERIES = 0xDFCE                    # table des series de la campagne (CAMP.000 bloc 1, tas proche)
+
+
+def campagne_etat(m, a, b):
+    """Etat de la campagne avant la mission (l'original : chargement de la partie, hors du vol) :
+    table des series (CAMP.000 bloc 1) en DFCE (9A88), serie a (C256), mission b (C255)."""
+    t = bloc("CAMP.000", 1)
+    m.d[TABLE_SERIES:TABLE_SERIES + len(t)] = t
+    m.sw(0x9A88, TABLE_SERIES)
+    m.sb(0xC256, a)
+    m.sb(0xC255, b)
+
+
 def F_mission(m, a, b):
-    """Mission b de la serie a de la campagne (0x40514 : a = C256, b = C255) : preparation,
-    lancement (0x3c0bb), puis le debut de la boucle (0x6e29(-1))."""
+    """Mission b de la serie a de la campagne (0x40514 : a = C256, b = C255) : etat de la campagne,
+    preparation, lancement (0x3c0bb), puis le debut de la boucle (0x6e29(-1))."""
+    campagne_etat(m, a, b)
     F_305c7(m, a, b)
     F_3c0bb(m)
     F_debut_boucle(m, -1)
@@ -1223,3 +1237,146 @@ def F_39c55(m, g):
         P.tm_remplir(m, 0xA98E, m.b(0x2E16) & 0xFF)
     m.affichage(0x7F11)
     m.affichage(0x3F7B4, 0x1D)
+
+
+# --- fin de la mission (0x40514 : 0x3f63c avant le debriefing ; 0x40143, 0x40301 apres) ------------
+def F_3eeb7(m, s):                       # objet de decor s rendu (image, fin)
+    m.affichage(0x70C4, (0xC754 + 4 * s) & 0xFFFF)
+    ia.F_286e6(m, s)
+
+
+def F_3ef82(m):                          # decor de la serie rendu (9F46, objets 2E08)
+    m.affichage(0x70C4, 0x9F46)
+    for si in range(4):
+        di = m.w(0x2E08 + 2 * si)
+        if di != -1:
+            F_3eeb7(m, di)
+            m.sw(0x2E08 + 2 * si, -1)
+
+
+def F_3f66b(m):
+    """Images des listes 2CDA / 2D22 rendues, escorte 3 ; pointeurs d'images des classes remis
+    (comme avant la preparation)."""
+    F_3e946(m, 0x2CDA, 0)
+    F_3e946(m, 0x2D22, 0)
+    m.affichage(0x30AFB, 3)
+    for a in (0x5667, 0x57B4, 0x5745, 0x5618, 0x5765, 0x56F6):
+        m.sl(a, 0)
+    for a in (0x5E35, 0x5DC6, 0x5C79, 0x5C0A):
+        m.sl(a, m.l(0x5EA4))
+    m.sl(0x5D57, m.l(0x5CE8))
+
+
+def F_3f63c(m):
+    """Fin de la mission (si 2E12) : tampon de la vue, decor, asteroides (0x487be), objets 0 a 63
+    (0x286e6), images rendus."""
+    import asteroides as AST
+    if m.w(0x2E12) == 0:
+        return
+    m.sw(0x2E12, 0)
+    m.affichage(0x5363)
+    m.sw(0xC2, 0)
+    F_3ef82(m)
+    AST.F_487be(m)
+    for s in range(0x40):
+        ia.F_286e6(m, s)
+    F_3f66b(m)
+
+
+def F_40120(m, p, n, k):                 # fiche du pilote p (98CA + 2 p) : missions + n, victoires + k
+    f = m.w(0x98CA + 2 * p) & 0xFFFF
+    m.sw(f + 0x20, m.w(f + 0x20) + n)
+    m.sw(f + 0x22, m.w(f + 0x22) + k)
+
+
+def F_40143(m):
+    """Fiche du joueur (C240) : seuils de victoires 5 (C250) et 25 (C251), classe pilotee (C24C),
+    missions (+0x20 : 1, 5, 10, 15 -> C24B / C252 a C254), victoires (+0x22 : + 9E12 ; un palier de
+    5 franchi -> C27C + 1) ; ailiers 0-7 : celui de la mission (662C, D1A2) une mission et 9E16
+    victoires, les autres vivants (C260) une chance sur 3 de rien, sinon une mission et 0 a 9E12."""
+    c = m.w(0xC240) & 0xFFFF
+    si, k = m.w(c + 0x22), m.w(0x9E12)
+    if si < 5 and si + k >= 5:
+        m.sb(0xC250, 1)
+    elif si < 0x19 and si + k >= 0x19:
+        m.sb(0xC251, 1)
+    cl = m.w(0xC242)
+    if m.b(0xC24C + cl) == 0:
+        m.sb(0xC24C + cl, 1)
+    si = int(si / 5)
+    m.sw(c + 0x20, m.w(c + 0x20) + 1)
+    n = m.w(c + 0x20)
+    if n == 1:
+        m.sb(0xC24B, 1)
+    if n in (1, 5):
+        m.sb(0xC252, 1)
+    elif n == 10:
+        m.sb(0xC253, 1)
+    elif n == 15:
+        m.sb(0xC254, 1)
+    m.sw(c + 0x22, m.w(c + 0x22) + k)
+    if int(m.w(c + 0x22) / 5) > si:
+        m.sw(0xC27C, m.w(0xC27C) + 1)
+    for di in range(8):
+        if m.w(0x662C) != -1 and m.b(0xD1A2 + m.w(0x662C)) == di:
+            F_40120(m, di, 1, m.w(0x9E16))
+        elif m.w(0xC260 + 2 * di) == 0:
+            r = ia.F_ae23(m, 2, 0)
+            F_40120(m, di, r, 0 if r == 0 else ia.F_ae23(m, m.w(0x9E12), 0))
+
+
+def _fiche_mission(m):                   # 9A88 + 0x5A (serie - 1) + 0x14 mission + 0xA
+    return (m.w(0x9A88) + (m.b(0xC256) - 1) * 0x5A + m.b(0xC255) * 0x14 + 0xA) & 0xFFFF
+
+
+def F_4026e(m):                          # points possibles de la mission (16 objectifs)
+    f = _fiche_mission(m)
+    return m16(sum(m.b(f + 4 + si) for si in range(0x10)))
+
+
+def F_402af(m):                          # points des objectifs remplis (0x227ac : D25E + 0x19 i, bit 1)
+    f = _fiche_mission(m)
+    return m16(sum(m.b(f + 4 + si) for si in range(0x10) if m.b(0xD25E + 0x19 * si) & 2))
+
+
+def F_40301(m):
+    """Bilan : date (12E6) ; points (0x402af / 0x4026e : tous -> C27C + 1) cumules (C280) ; mission
+    suivante (C255) ; fin de la serie : serie et classe suivantes selon les points (fiche de la
+    serie : +2 missions, +3 seuil, +5 cinematique 3008, +6/+7 si atteint, +8/+9 sinon ; 300A),
+    series faites (C258, C257), changement de chasseur (3000, 2FFA) ; medaille (3006) : seuil de la
+    mission (+2) et 9D94 (C27E - 15 au moins 0, si 9E42)."""
+    p = m.w(0x9558) & 0xFFFF
+    m.sl(0x12E6, m.l(p))
+    si = (m.w(0x9A88) + (m.b(0xC256) - 1) * 0x5A) & 0xFFFF
+    di = _fiche_mission(m)
+    a, b = F_402af(m), F_4026e(m)
+    if a == b:
+        m.sw(0xC27C, m.w(0xC27C) + 1)
+    m.sw(0xC280, m.w(0xC280) + a)
+    m.sb(0xC255, m.b(0xC255) + 1)
+    if m.b(0xC255) >= m.b(si + 2):
+        m.sw(0x3002, m.w(0xC242))
+        m.sw(0x3008, m.b(si + 5))
+        m.sb(0xC258 + m.b(0xC257), m.b(0xC256))
+        m.sb(0xC257, m.b(0xC257) + 1)
+        if m.w(si + 3) <= m.w(0xC280):
+            m.sb(0xC256, m.b(si + 6))
+            m.sw(0xC242, m.b(si + 7))
+            m.sw(0x300A, 0)
+        else:
+            m.sb(0xC256, m.b(si + 8))
+            m.sw(0xC242, m.b(si + 9))
+            m.sw(0x300A, 1)
+        if m.w(0x3002) != m.w(0xC242):
+            m.sw(0x3000, 1)
+            m.sw(0x2FFA, 1)
+        m.sw(0xC280, 0)
+        m.sb(0xC255, 0)
+        bx = (m.w(0x9A88) + m.b(0xC256) * 0x5A) & 0xFFFF
+        if m.b(bx + 5) == m.w(0x3008) and m.w(0x3008) < 0x40:
+            m.sw(0x3008, -1)
+    if m.w(0x9E42):
+        m.sw(0x9D94, ia.maxi(m16(m.w(0xC27E) - 0xF), 0))   # (5, 10 ou 15 : toujours 15, l'original)
+    if m.w(di + 2) <= m.w(0x9D94) and m.w(0x3006) == -1:
+        m.sl(0x12E6, m.l(p))
+        m.sw(0x3006, m.w(di))

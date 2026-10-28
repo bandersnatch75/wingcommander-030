@@ -645,3 +645,21 @@ dans `CLAUDE.md` (Decisions d'architecture).
   debriefing), 0 differente, etat et ecran final identiques. Hatari : `VOLAN.PRG` (`scripts/serie.sh
   VOLAN.PRG 1500 16 40`) : hangar, mecanicien, sous-titre 5 s, comme l'original (banc).
 - **Suite** : la fin de mission (`0x3f63c`, ce qui suit le debriefing), les funerailles (`0x3a385`).
+
+## 2026-10-28 : fin de la mission (liberation, fiches, bilan)
+
+- **Fait** : `0x3f63c` (avant le debriefing, comme l'original : l'etat du chasseur `0x6f38` est lu
+  apres), `0x40143`, `0x40301` : modele `mission.F_3f63c`, `F_40143`, `F_40301`... ; 68030
+  `src/fin_mission.i` ; VOL.PRG : appontage, liberation, debriefing, fiches, bilan.
+- **Etat de la campagne** : l'original charge la table des series (CAMP.000 bloc 1) dans le tas proche
+  (`DFCE`, `9A88`) au debut de la partie, hors du vol ; ici `campagne_etat` (`mission.py`, `mission.i`)
+  la pose au debut de la mission (`mission.bin`, cle 0x200, deja dans l'ordre du 68000), avec `C256`
+  (serie) et `C255` (mission). `etat68` : fiches des pilotes (+0x1E, +0x20, +0x22), `9A88`, `C280`,
+  `2FFA`-`2FFE`, `3000`/`3002`, `3006`-`300A`, champs de la table des series.
+- **Verifie** : contre l'original (`verif_ia.py -g -q -l 20`) : `0x40143`, `0x40120` (8 appels),
+  `0x40301`, `0x4026e`, `0x402af` : 0 ecart ; `0x3f63c` non releve (ses appels a `0x70c4` ne se
+  rejouent pas ; `0x286e6`, `0x487be` verifies par ailleurs). 68030 contre modele (`APPONT=30 aff68.py
+  c 100` ; `FIN_SERIE=n` : derniere mission de la serie, n points) : mission suivante, serie perdue
+  (serie 3), serie gagnee (serie 2, classe 2) : 0 ecart.
+- **Suite** : les scenes apres le bilan (`0x35cf8`, ceremonies `0x33511`, cinematiques de fin,
+  funerailles `0x3a385`, retour au bar `0x40c66`).

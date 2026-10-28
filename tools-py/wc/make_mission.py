@@ -7,7 +7,8 @@
 #     taille : mots ; octets, pairs) = ce que 0x3601a copie de MODULE.000 dans le DGROUP ;
 #   cockpits : nombre, puis par cockpit : classe, destination (E464), taille (octets), mots :
 #     table des vues (fichier classe + 0x11 : PCSHIP.V04, PCSHIP.V00 ; bloc 6) ; puis la capsule
-#     d'ejection (classe 0x108 : COCKPIT.VGA, bloc 8) ;
+#     d'ejection (classe 0x108 : COCKPIT.VGA, bloc 8) ; la table des series de la campagne (cle 0x200 :
+#     CAMP.000 bloc 1, en DFCE, deja dans l'ordre du 68000) ;
 #   tailles : nombre, puis (fichier, bloc : mots ; taille : mot long) des images de la liste
 #     2D22 (budget de 0x3e96f) ;
 #   decor : objets de decor des series (CAMP.000, bloc 0 : 13 x 4 x (image, lacet, tangage, roulis)) ;
@@ -35,6 +36,7 @@ RACINE = Path(__file__).resolve().parents[2]
 MISSIONS = [(0, b) for b in range(4)] + [(1, 0)]
 COCKPITS = (4, 0)                        # classes : TrainSim (PCSHIP.V04), Hornet (PCSHIP.V00)
 CAPSULE = 0x108                          # capsule d'ejection : COCKPIT.VGA (fichier 8), bloc 8 (0x3b960)
+TABLE_SERIES = 0x200                     # table des series de la campagne : CAMP.000 bloc 1 (en DFCE, 9A88)
 
 
 def converti(dest, octets):
@@ -62,7 +64,9 @@ def main():
                 ((a << 12) + (b << 10), 0x400, 0x9156), ((128 * a + 32 * b) * 0x2A, 0x540, 0x6E80),
                 ((4 * a + b) * 0x28, 0x28, 0x959C), (a * 0x28, 0x28, 0x9574))):
             missions += bloc(dest, mission.bloc(nom, k)[off:off + n])
-    cockpit = struct.pack(">H", len(COCKPITS) + 1)
+    cockpit = struct.pack(">H", len(COCKPITS) + 2)
+    t = mission.bloc("CAMP.000", 1)      # table des series de la campagne (deja convertie)
+    cockpit += struct.pack(">HHH", TABLE_SERIES, mission.TABLE_SERIES, len(t)) + converti(mission.TABLE_SERIES, t)
     for cls in COCKPITS + (CAPSULE,):    # (tables des vues : des mots)
         if cls == CAPSULE:
             vues = mission.bloc(mission.fichier(m, 8), 8)

@@ -122,6 +122,14 @@ GLOBALES = (
     (0x9ADE, 1, 2), (0x9AB8, 2, 2), (0x9ACC, 2, 2), (0x9AE4, 1, 2), (0x9B10, 1, 2), (0x9AEA, 3, 2),
     (0x9AD8, 1, 4), (0x9ABC, 1, 4), (0x9AC4, 1, 4), (0x9B12, 1, 4), (0x9AC0, 1, 4), (0x9AD4, 1, 4),
     (0x2330, 4, 2), (0x2338, 4, 2), (0x237B, 4, 2),
+    # fiches des pilotes (9912 + 0x26 k : 8 ailiers puis le joueur, C240) : grade, missions, victoires
+) + tuple((0x9912 + 0x26 * k + 0x1E, 3, 2) for k in range(9)) + (
+    # campagne : pointeur de la table des series, points cumules, drapeaux de la fin de mission
+    (0x9A88, 1, 2), (0xC280, 1, 2), (0x2FFA, 3, 2), (0x3000, 2, 2), (0x3006, 3, 2),
+    # table des series (CAMP.000 bloc 1 en DFCE : 13 series de 0x5A octets ; +3 seuil, missions en
+    # +0xA + 0x14 k : +0 medaille, +2 seuil ; le reste : des octets)
+) + tuple(e for s in range(13) for e in ((0xDFCE + 0x5A * s + 3, 1, 2),) + tuple(
+    (0xDFCE + 0x5A * s + 0xA + 0x14 * k, 2, 2) for k in range(4))) + (
 ) + tuple(e for k in range(128) for e in ((0x20B1 + 5 * k, 1, 2), (0x20B3 + 5 * k, 1, 2))
 ) + (
 ) + tuple(e for i in range(5) for e in ((0x2042 + 0x16 * i, 4, 2), (0x204D + 0x16 * i, 1, 2),
