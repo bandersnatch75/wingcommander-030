@@ -841,6 +841,12 @@ title_menu:
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	dbra	d0,.s
+	move.w	#TM_SCREEN,p_desc	; (copied : every line to be converted again, the old cursor
+	clr.w	p_dclip			;  with them)
+	bsr	surface
+	moveq	#0,d0
+	move.w	#199,d1
+	bsr	marquer_lignes
 	bsr	tm_cursor
 	move.w	#TM_SCREEN,p_desc
 	clr.w	p_dclip
