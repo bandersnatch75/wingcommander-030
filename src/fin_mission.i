@@ -2,7 +2,8 @@
 ; 0x40301 apres ; modele : mission.F_3f63c, F_40143, F_40301)
 ; Liberation (vue, decor, asteroides, objets, images), fiches du joueur et des ailiers (missions,
 ; victoires, paliers), bilan de la mission (points, mission ou serie suivante, medaille). Les scenes
-; qui suivent (0x35cf8, ceremonies, funerailles, retour au bar) : a faire.
+; qui suivent : debriefing du commandant (briefing.i), funerailles d'un ailier (funerailles.i) ;
+; ceremonies, retour au bar : a faire.
 
 	section	text
 
@@ -202,7 +203,8 @@ fm_avant_debrief:
 	SORTIE
 .f:	rts
 
-; d0.w = debriefing joue : promu (2FFC) -> grade + 1 ; serie et mission suivantes remises.
+; d0.w = debriefing joue : promu (2FFC) -> grade + 1. (Puis les scenes qui suivent, la serie et la
+; mission de celle qui vient de finir : funerailles d'un ailier... ; enfin fm_suivante.)
 fm_apres_debrief:
 	tst.w	d0
 	beq.s	.r
@@ -211,7 +213,11 @@ fm_apres_debrief:
 	moveq	#0,d1
 	move.w	$c240(a5),d1
 	addq.w	#1,$1e(a5,d1.l)
-.r:	move.b	fm_ns,$c256(a5)
+.r:	rts
+
+; 0x4082a : serie et mission suivantes remises.
+fm_suivante:
+	move.b	fm_ns,$c256(a5)
 	move.b	fm_nm,$c255(a5)
 	rts
 

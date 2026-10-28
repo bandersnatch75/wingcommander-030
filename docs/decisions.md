@@ -681,3 +681,32 @@ dans `CLAUDE.md` (Decisions d'architecture).
   comme l'original.
 - **Suite** : ceremonies (`0x33511`), cinematiques de fin de campagne, funerailles (`0x3a385`),
   retour au bar (`0x40c66`).
+
+## 2026-10-28 : funerailles (0x3a385)
+
+- **Fait** : funerailles du joueur (apres la mort : `0x3b300`, `0x3f63c`, `0x3a385(1)`) et d'un ailier
+  mort pendant la mission (`9E42`, apres le debriefing du commandant, si la campagne continue :
+  `0x3a385(0)`) : modele `tools-py/wc/funerailles.py` (champ d'etoiles `0x3af36` / `0x3b07b`, image de
+  la ceremonie `0x3a15e`, deroulement), `briefing.py` (scene 17 `0x3a314` ; scene au-dela de 0x3b, 255 :
+  la precedente continue ; couleur du parleur gardee en `9886`, 0xff : celle du precedent) ; 68030
+  `src/funerailles.i`, `briefing.i` (`brief_jouer`, `brief_sous_titre`, scene 17 dans `brief_pas`),
+  `voljeu.s` (`funerailles` : eloges par `repliques_boucle`). `ej_texte` prend le tampon (d1) :
+  "THE END" dans la scene.
+- **Ordre de la fin de mission** : la serie et la mission suivantes ne sont remises (`0x4082a`) qu'apres
+  les funerailles de l'ailier, dont les conditions (operation 30 : ailier mort pendant cette mission)
+  lisent celles de la mission jouee : `fm_apres_debrief` (grade) et `fm_suivante` / `mission.fin_suivante`
+  (remise) separes.
+- **Donnees** : `mission.bin`, 8e partie : les 7 listes d'eloges de BRIEFING.000 bloc 0 (cle (0, i) :
+  decalages 8 i et 8 i + 4 de l'en-tete ; joueur : 1 + [239D + 2 serie], puis 0 ; ailier : 6, puis 5) ;
+  `images.bin` : BRIEFING.VGA bloc 9. `etat68` : tables `2383`, `24D2`-`2512`, etoiles `9C86`, `9D06`,
+  etat de la ceremonie (`9A8C`... `9B18`), `23B9`, `7732`, `652`, `9886`.
+- **Falcon** : `772C` = 0 (pas de carte son) : la derniere boucle finit apres 160 images, comme l'original
+  sans musique (avec musique : a la fin de celle-ci, `0x7f2e` : NONMOD 203). L'original passe ensuite a
+  l'introduction et au generique ; VOL.PRG revient au bureau.
+- **Verifie** : contre l'original (captures du banc, scenario de la mort) : les sous-titres sans nom
+  propre ("It is always sad...", "He died...", "Fire!"...) identiques au pixel, les autres ne different
+  que par le nom du pilote ; deroulement et images conformes. 68030 contre modele : `NAV=50 aff68.py c
+  1000` (mort au tour 325, puis funerailles du joueur : 1 476 images, fondu 63 pas) et `APPONT=30
+  AILIER_MORT=1 aff68.py c 100` (funerailles de Hunter : eloge 5 a 8 et son adieu) : 0 ecart. Hatari :
+  `scripts/serie.sh VOLMO.PRG 900 40 50` : mort, ceremonie, eloges, salut, salves, "THE END", fondu.
+- **Suite** : ceremonies (`0x33511`), `0x35e33`, cinematiques de fin de campagne, retour au bar (`0x40c66`).

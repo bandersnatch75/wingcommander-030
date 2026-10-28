@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Donnees de la preparation d'une mission (TrainSim, campagne) pour le 68030 (src/mission.i), tirees de la
 # copie du joueur (jamais diffusees) : build/data/mission.bin.
-#   +0 : 7 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor,
-#     textes radio, briefings, debriefings ;
+#   +0 : 8 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor,
+#     textes radio, briefings, debriefings, eloges ;
 #   missions : nombre (mot), puis par mission : serie, numero (mots), 6 blocs (destination,
 #     taille : mots ; octets, pairs) = ce que 0x3601a copie de MODULE.000 dans le DGROUP ;
 #   cockpits : nombre, puis par cockpit : classe, destination (E464), taille (octets), mots :
@@ -17,7 +17,9 @@
 #     nombre de repliques, taille des chaines (octets) ; repliques (14 octets : scene, parleur, c, 0,
 #     duree en ticks de 60 Hz, decalages du texte, de la phonetique, de l'animation et de la condition
 #     : mots) ; chaines (0 a la fin de chacune, taille paire) ;
-#   debriefings du commandant : meme format (BRIEFING.000, partie 2 ; conditions : briefing.condition).
+#   debriefings du commandant : meme format (BRIEFING.000, partie 2 ; conditions : briefing.condition) ;
+#   eloges des funerailles (BRIEFING.000 bloc 0, funerailles.listes) : meme format, "serie" 0 et
+#   "numero" i : la liste dont l'en-tete du bloc donne les decalages en 8 i et 8 i + 4.
 # Les blocs sont dans l'ordre du 68000 (carte de l'etat, etat68.py), a leur place dans le DGROUP.
 # Usage : make_mission.py [SORTIE]
 import struct
@@ -37,6 +39,7 @@ RACINE = Path(__file__).resolve().parents[2]
 MISSIONS = [(0, b) for b in range(4)] + [(1, 0), (1, 1)]
 COCKPITS = (4, 0)                        # classes : TrainSim (PCSHIP.V04), Hornet (PCSHIP.V00)
 CAPSULE = 0x108                          # capsule d'ejection : COCKPIT.VGA (fichier 8), bloc 8 (0x3b960)
+ELOGES = 7                               # listes des eloges des funerailles (BRIEFING.000 bloc 0)
 TABLE_SERIES = 0x200                     # table des series de la campagne : CAMP.000 bloc 1 (en DFCE, 9A88)
 
 
@@ -88,9 +91,13 @@ def main():
     radio = (mission.GAMEDAT / "COMMUNIC.DAT").read_bytes()
     camp = [x for x in MISSIONS if x[0] > 0]
     def repliques(partie):
-        out = struct.pack(">H", len(camp))
-        for a, b in camp:
-            reps = briefing.repliques(a, b, partie)
+        cles = camp if partie is not None else [(0, i) for i in range(ELOGES)]
+        out = struct.pack(">H", len(cles))
+        for a, b in cles:
+            if partie is None:
+                reps = briefing.repliques_bloc(mission.bloc(briefing.FICHIER, 0), 8 * b, 8 * b + 4)
+            else:
+                reps = briefing.repliques(a, b, partie)
             pool, recs = b"", b""
             for r in reps:
                 o = []
@@ -102,7 +109,7 @@ def main():
             out += struct.pack(">HHHH", a, b, len(reps), len(pool)) + recs + pool
         return out
     parts = [missions, cockpit, tailles, decor, radio, repliques(briefing.BRIEFING),
-             repliques(briefing.DEBRIEFING)]
+             repliques(briefing.DEBRIEFING), repliques(None)]
     tete = 4 * len(parts)
     offs, o = [], tete
     for x in parts:

@@ -1397,10 +1397,14 @@ def fin_avant_debrief(m, a, b):
 
 
 def fin_apres_debrief(m, ns, nm, joue):
-    """Apres le debriefing : promu (2FFC) -> grade + 1 ; serie et mission suivantes remises (0x4082a,
-    apres les scenes qui suivent : ceremonies... a faire)."""
+    """Apres le debriefing : promu (2FFC) -> grade + 1. (Puis les scenes qui suivent, la serie et la
+    mission de celle qui vient de finir : funerailles d'un ailier... ; enfin fin_suivante.)"""
     if joue and m.w(0x2FFC):
         f = (m.w(0xC240) & 0xFFFF) + 0x1E
         m.sw(f, m.w(f) + 1)
+
+
+def fin_suivante(m, ns, nm):
+    """0x4082a : serie et mission suivantes remises."""
     m.sb(0xC256, ns)
     m.sb(0xC255, nm)

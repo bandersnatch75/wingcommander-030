@@ -20,7 +20,9 @@
 #   l'ejection (mission.F_3b960 / ejection.i), 0x249ea, le pilote perdu (AE = 3 : F_3be82), compares ;
 #   PERDU=1 : AE = 3 force apres 0x249ea (le pilote est perdu). APPONT=n : au tour n, joueur devant le
 #   porte-avions (verif_ia -l) ; fin du vol avec AE = 1 : l'appontage (mission.F_3c22e / appontage.i),
-#   le debriefing, la fin de la mission ; FIN_SERIE=n : derniere mission de la serie, n points cumules.
+#   le debriefing, la fin de la mission ; FIN_SERIE=n : derniere mission de la serie, n points cumules ;
+#   AILIER_MORT=p : ailier p mort pendant la mission (puis ses funerailles). Mort du joueur (AE = 4) :
+#   ensuite la fin de la mission (0x3f63c) et les funerailles (funerailles.py / funerailles.i).
 # Binaire brut (une seule section, a $1000) dans build/u68/ ; images.bin : make_images.py.
 import random
 import struct
@@ -44,7 +46,7 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i"]
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i", "funerailles.i"]
 SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
@@ -52,7 +54,7 @@ DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 
 PILE, RETOUR = 0xFFFF0, 0xF00
 OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4, "pas": 5, "mort": 6, "ejection": 7, "perdu": 8, "appontage": 9,
        "debrief_debut": 10, "debrief_rep": 11, "debrief_fin": 12,
-       "fm_avant": 13, "fm_apres": 14}
+       "fm_avant": 13, "fm_apres": 14, "fm_fin": 15, "fu_debut": 16, "fu_cer": 17, "fu_fin": 18, "fm_suiv": 19}
 
 ENTREE = """
 	org	$1000
@@ -92,7 +94,23 @@ aff_entree:
 	bsr	init_ecran
 	move.w	$8501(a5),si_6e29
 	rts
-.e:	cmp.w	#13,d0
+.e:	cmp.w	#19,d0
+	bne.s	.e15
+	bra	fm_suivante
+.e15:	cmp.w	#15,d0
+	bne.s	.e16
+	bra	F_3f63c
+.e16:	cmp.w	#16,d0
+	bne.s	.e17
+	move.w	d1,d0
+	bra	fu_debut
+.e17:	cmp.w	#17,d0
+	bne.s	.e18
+	bra	fu_ceremonie
+.e18:	cmp.w	#18,d0
+	bne.s	.e13
+	bra	fu_salves
+.e13:	cmp.w	#13,d0
 	bne.s	.e14
 	bra	fm_avant_debrief
 .e14:	cmp.w	#14,d0
@@ -540,6 +558,11 @@ def main():
         u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", h))
         if appont is not None and t == appont:      # APPONT=n : joueur devant le porte-avions
             placer_appontage(m, u)
+            if env.get("AILIER_MORT"):              # AILIER_MORT=p : ailier p mort pendant la
+                p = int(env["AILIER_MORT"])         #  mission (9E42 ; C260 + 2 p : 4 serie + mission)
+                for a, v in ((0x9E42, 1), (0xC260 + 2 * p, m.b(0xC256) * 4 + m.b(0xC255))):
+                    m.sw(a, v)
+                    u.mu.mem_write(DGROUP + a, struct.pack(">h", v))
             if env.get("FIN_SERIE"):                # FIN_SERIE=n : derniere mission de la serie,
                 serie = (m.w(0x9A88) + (m.b(0xC256) - 1) * 0x5A) & 0xFFFF   # n points cumules
                 m.sb(0xC255, m.b(serie + 2) - 1)
@@ -603,6 +626,13 @@ def main():
                     print(f"mort : branche non modelisee {nm}") if nm else None
                     return 1
                 print("mort : 0 ecart")
+                mission.F_3f63c(m)
+                nm = u.appel("fm_fin")
+                if nm or not comparer(m, u, "fin de la mission", vues=True):
+                    print(f"fin de la mission : branche non modelisee {nm}") if nm else None
+                    return 1
+                if funerailles_cas(m, u, 1):
+                    return 1
             if r == 1 and adv is None:       # campagne : appontage (0x3f459, 0x3c22e)
                 import mission
                 u.images_modele.clear()
@@ -773,7 +803,7 @@ def debriefing_cas(m, u, a, b):
                 n += 1
                 if not e:
                     break
-            prec, k = reps[j][0], j + 1
+            prec, k = briefing.scene_jouee(reps[j], prec), j + 1
         nm68 = u.appel("debrief_rep", d1=k)
         if (u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF) != 0xFFFF:
             print("debriefing : le 68030 continue apres la derniere replique du modele")
@@ -786,6 +816,106 @@ def debriefing_cas(m, u, a, b):
     if not comparer(m, u, "apres le debriefing", vues=True):
         return 1
     print("debriefing : 0 ecart")
+    if m.w(0x9E42) and ns != 0xFF:       # ailier mort, campagne pas finie : ses funerailles (avant
+        if funerailles_cas(m, u, 0):     #  la serie et la mission suivantes)
+            return 1
+    mission.fin_suivante(m, ns, nm)
+    u.appel("fm_suiv")
+    return 0 if comparer(m, u, "serie et mission suivantes", vues=True) else 1
+
+
+def repliques_cas(m, u, reps, nom):
+    """Repliques reps (0x34b2e) jouees pas a pas par le modele (briefing.jouer) et par le 68030
+    (debrief_replique sur db_m, brief_pas), comparees a chaque image ; ordre des conditions : le
+    68030 rend la replique jouee, comparee a briefing.suite. -> (repliques, images) ou None."""
+    import briefing
+    from unicorn.m68k_const import UC_M68K_REG_D0
+    codes = {briefing.IMAGE: 2, briefing.PAS: 1}
+    k, prec, images = 0, None, 0
+    suite = briefing.suite(m, reps)
+    for j in suite:
+        nm68 = u.appel("debrief_rep", d1=k)
+        k68 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
+        if nm68 or k68 != j:
+            print(f"{nom} : replique 68030 {k68} (nm {nm68}), modele {j}")
+            return None
+        g = briefing.jouer(m, reps[j], prec)
+        n = 0
+        while True:
+            try:
+                e = codes[next(g)]
+            except StopIteration:
+                e = 0
+            except ia.NonModelise as ex:
+                print(f"{nom}, replique {j} : modele : {ex}")
+                return None
+            nm68 = u.appel("pas")
+            d0 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
+            if nm68 or d0 != e:
+                print(f"{nom}, replique {j}, pas {n} : " + (f"branche non modelisee {nm68}" if nm68
+                                                            else f"68030 {d0}, modele {e}"))
+                return None
+            if e != 1 and not comparer(m, u, f"{nom}, replique {j}, pas {n}", vues=True):
+                return None
+            images += e == 2
+            n += 1
+            if not e:
+                break
+        prec, k = briefing.scene_jouee(reps[j], prec), j + 1
+    u.appel("debrief_rep", d1=k)
+    if (u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF) != 0xFFFF:
+        print(f"{nom} : le 68030 continue apres la derniere replique du modele")
+        return None
+    return suite, images
+
+
+def funerailles_cas(m, u, p):
+    """Funerailles (0x3a385(p) : 1 le joueur, 0 un ailier) : debut, premier eloge (pas a pas),
+    ceremonie, second eloge, salves et fin (images de la cinematique et fondu compares)."""
+    import funerailles as FU
+    etapes = []
+    try:
+        a, b = FU.debut(m, p)
+        FU.eloge_debut(m)
+    except ia.NonModelise as e:
+        print("funerailles : modele :", e)
+        return 1
+    nm = u.appel("fu_debut", d1=p)
+    if nm or not comparer(m, u, "debut des funerailles", vues=True):
+        print(f"funerailles : branche non modelisee {nm}") if nm else None
+        return 1
+    for reps, op, nom in ((a, "fu_cer", "premier eloge"), (b, "fu_fin", "second eloge")):
+        r = repliques_cas(m, u, reps, nom)
+        if r is None:
+            return 1
+        etapes.append(f"{nom} : repliques {r[0]}, {r[1]} images")
+        u.images_modele.clear()
+        u.cine_n[0] = 0
+        u.cine_ecarts.clear()
+        u.fondu["ref"] = None                # (le fondu de la mort : deja passe)
+        try:
+            FU.eloge_fin(m)
+            if op == "fu_cer":
+                FU.ceremonie(m)
+                FU.eloge_debut(m)
+            else:
+                FU.salves(m, p)
+        except ia.NonModelise as e:
+            print(f"funerailles ({op}) : modele : {e}")
+            return 1
+        nm = u.appel(op)
+        etapes.append(f"{op} : {len(u.images_modele)} images, {len(u.cine_ecarts)} differentes")
+        fd_ok = True
+        if op == "fu_fin":
+            fd = u.fondu
+            fd_ok = fd["ref"] is not None and fd["k"] == len(fd["ref"]) and not fd["ecarts"]
+            etapes.append(f"fondu : {fd['k']} pas sur {len(fd['ref'] or [])}, {fd['ecarts']} differents")
+        if nm or u.cine_ecarts or not fd_ok or not comparer(m, u, f"funerailles ({op})", vues=True):
+            print(f"funerailles ({op}) : branche non modelisee {nm}" if nm else
+                  f"funerailles ({op}) : ecarts {u.cine_ecarts[:4]}, fondu {fd_ok}")
+            return 1
+    print("  (funerailles : " + " ; ".join(etapes) + ")")
+    print("funerailles : 0 ecart")
     return 0
 
 

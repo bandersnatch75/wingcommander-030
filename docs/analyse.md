@@ -1323,7 +1323,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   Table des series : CAMP.000 bloc 1 (13 series de 0x5A octets ; missions en +0xA + 0x14 k), en `DFCE`
   dans l'original (tas proche). Ensuite (`0x406e0`) : serie et mission d'avant remises, promotion
   (`C27C`, `2FFC`, grade +0x1E), `0x35cf8`, ceremonies (`0x33511`), cinematiques de fin (`0x3d7fc`,
-  `0x3de42`, `0x4847b`, `0x3e189`), funerailles (`0x3a385`), `0x35e33`, `0x40473`, retour au bar
+  `0x3de42`, `0x4847b`, `0x3e189`), funerailles (`0x3a385` : fait), `0x35e33`, `0x40473`, retour au bar
   (`0x40c66`) : a faire.
 - **Debriefing du commandant** (2026-10-28 ; `0x406e0` : serie et mission de la mission remises, sans
   ejection : promotion (`0x406fa` : tirage 0-5, `C27C` + tirage > 7 -> `C27C` = 0, `2FFC` si le grade
@@ -1351,6 +1351,30 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   (conditions) et 13 sous-titres sur 13 identiques ; 68030 contre modele (`APPONT=30 aff68.py c 100`) :
   repliques choisies par le 68030 identiques, 1 841 images, 0 ecart ; fin de serie gagnee (`FIN_SERIE=3000` :
   Enyo 2, autres branches), 1 237 images, 0 ecart.
+- **Funerailles** (2026-10-28 ; `0x3a385(p)` : p = 1 le joueur, apres `0x3b300` et `0x3f63c` ; p = 0 un
+  ailier mort pendant la mission, `9E42`, apres `0x35cf8` si la serie suivante n'est pas -1 (`0x407e1`),
+  avant `0x4082a`) : musique 0x20 (`0x3f764`, `0x7eeb`), `7732` = 1 ; eloges : BRIEFING.000 (fichier
+  `[1E6A + 2 [9D90]]`) bloc 0 : joueur : decalages `4 (k + 2)` / `4 (k + 3)` de l'en-tete, k = 2 `[239D
+  + 2 [C256]]`, puis 0 / 4 (adieu en gros plan, c = 6 : avant-plans 10 et 11 de `[9AE0]`, le salut) ;
+  ailier : 0x30 / 0x34 (le commandant ; operation 30 : l'eloge de l'ailier mort), puis 0x28 / 0x2C
+  (l'adieu du joueur, scene 29) ; joueur : `9D60` = fichier 9 bloc 1 (lettres). Scene `0x542b`,
+  etat (`9AA8` `9AAA` cercueil, `9AB2` son echelle 0x7000 / v, `9A8C` `9A8E` baie, `9B16` `9B18`
+  images 7 et 6, `9B0C` echelle des traits 0x1000 / v, `9AF0` 7 traits, `9AB6` / `9AB0` garde
+  d'honneur) ; `0x54aa`, `0x3eeda(0)`, `[9AE0]` = BRIEFING.VGA bloc 9 ; champ d'etoiles
+  `0x3af36(9ED6, -1, 16)` : 10 fixes (images 0x20-0x25 de `[9F46]`), 16 mobiles (sorte k = 0-15 :
+  vitesse `[24D2 + 2k]` x sens, image `[24F2 + 2k]` + 0-3 ; `0x3b07b` : x + dx, image suivante parmi 4,
+  sortie : nouvelle sorte de l'autre cote). Puis `0x34b2e(3, ...)` (premier eloge ; mode 3 : fond des
+  gros plans 2E25) ; 10 images (`0x3a15e`), "Company..." (`0x109b2`, 2E18), 15 ; "Atten-SHUN!" (son
+  0x636), 10 ; `9AB6` = 3, 10 ; "Prepare arms!", 10 ; `9AB0` = 5 (son 0x60e), 10 ; second eloge ;
+  trois salves : "Fire!", 10 images, traits (`2383` + baie, son 0x5fe), 24 images, le cercueil s'eloigne
+  a partir de la deuxieme ; enfin `0xc942`, le cercueil s'eloigne jusqu'a la fin de la musique
+  (`0x7f2e`) ou, sans musique (`772C` 0 ou 3, `652` nul), 160 images ; joueur : "THE END" (`0x3e665`,
+  `23B9`) a partir de la 110e. Fin : images rendues, `0x3ef82`, `0x5490`, fondu (`0xee9b`), `7732` = 0.
+  Image `0x3a15e` (B0 / B2) : etoiles, baie (0), cercueil (8, `0x7a8a`), garde (1, `9AB6`, `9AB0`),
+  traits (9, - 6 par image), images 7 et 6, "THE END" ; `0x54f8`. Scene 17 du moteur (`0x3a314`) :
+  sous-titre (`0x109b2` "%X%Y%F%s%P", couleur `[9886]`), images de la ceremonie jusqu'a la minuterie.
+  Scenes au-dela de 0x3b (255) : pas de preparation, l'animation de la precedente continue ; parleur
+  0xff : couleur precedente (`9886`). Apres celles du joueur, l'original passe a l'introduction.
 - **Collisions** (modelisees, 0 ecart ; `0x2b89d` selon le type de i) : **leurre** (11,
   `0x2bb31`) : sauf contre son tireur pendant son delai, poussee = vitesse x masse (`0x28802`),
   puis explosion, vitesse nulle. **Missile** (10, `0x2bade`) : test sur l'image (`0x48610`,

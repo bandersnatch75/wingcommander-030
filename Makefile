@@ -98,7 +98,7 @@ build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/etat68.py tools-
 # VOLA : commandes simulees (captures)
 VOL_DEPS := src/voljeu.s src/vol.i src/ia.i src/combat.i src/boucle.i src/mission.i src/asteroides.i src/entrees.i \
 	src/ikbd.i src/falcon.i build/data/vol_etat.bin build/data/mission.bin $(ECH_SRC) src/pilotes.i \
-	src/texte.i src/cockpit.i src/instruments.i src/depart.i src/carte.i src/briefing.i src/autopilote.i src/mort.i src/ejection.i src/appontage.i src/debriefing.i src/fin_mission.i src/afficher.i build/data/images.bin \
+	src/texte.i src/cockpit.i src/instruments.i src/depart.i src/carte.i src/briefing.i src/autopilote.i src/mort.i src/ejection.i src/appontage.i src/debriefing.i src/fin_mission.i src/funerailles.i src/afficher.i build/data/images.bin \
 	build/data/c2p8.i
 build/tests/VOL.PRG: $(VOL_DEPS)
 build/tests/VOLA.PRG: OPTS := -DAUTOTEST=1

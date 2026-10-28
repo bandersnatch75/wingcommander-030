@@ -31,19 +31,31 @@ BRIEFING, DEBRIEFING = 0, 2              # parties de BRIEFING.000 (repliques ; 
 def repliques(serie, numero, partie=BRIEFING):
     """Repliques du briefing (ou du debriefing) de la mission : (scene, parleur, c, duree, texte,
     phonetique, animation, condition)."""
-    b = mission.bloc(FICHIER, 4 * serie + numero)
-    offs = struct.unpack_from("<10I", b, 0)
-    rec, txt = b[offs[partie]:offs[partie + 1]], b[offs[partie + 1]:offs[partie + 2]]
+    return repliques_bloc(mission.bloc(FICHIER, 4 * serie + numero), 4 * partie, 4 * partie + 4)
+
+
+def repliques_bloc(b, orec, otxt):
+    """Repliques d'un bloc de BRIEFING.000 : en tete, aux decalages orec et otxt, ceux des repliques
+    et de leurs textes (mots bas des mots longs, comme 0x3a385)."""
+    rec = struct.unpack_from("<H", b, orec)[0]
+    txt = struct.unpack_from("<H", b, otxt)[0]
 
     def s(o):
-        return txt[o:txt.index(b"\0", o)]
-    out = []
-    for k in range(0, len(rec) - 12, 13):
-        a, p, c, d, o1, o2, o3, o4 = struct.unpack_from("<BBBH4H", rec, k)
+        return b[txt + o:b.index(b"\0", txt + o)]
+    out, k = [], rec
+    while True:
+        a, p, c, d, o1, o2, o3, o4 = struct.unpack_from("<BBBH4H", b, k)
         out.append((a, p, c, d, s(o2), s(o3), s(o4), s(o1)))
         if a == FIN:
             break
+        k += 13
     return out
+
+
+def scene_jouee(r, prec):
+    """Scene de la replique r (0x34b2e) : au-dela de 0x3b (6 bits), pas de preparation : celle de la
+    precedente continue (255 : la suite d'un gros plan)."""
+    return prec if r[0] & 0x3F > 0x3B else r[0]
 
 
 # --- conditions des repliques (0x3455c) ------------------------------------------------------------
@@ -249,7 +261,7 @@ def sous_titre(m, r):
     if m.l(0x9EB4) == 0:
         m.sl(0x9EB4, m.frontiere(0x72DB, 0, 0, 0))
     m.sl(c + 6, m.l(0x9EB4))
-    m.sb(c + 0xA, m.w(COULEURS + 2 * r[1]))
+    m.sb(c + 0xA, m.w(0x9886) if r[1] == 0xFF else m.w(COULEURS + 2 * r[1]))   # (0xff : le precedent)
     F_355e4(m, r[4])
     T.F_7597(m, c, 0, Y_SOUS_TITRE, CHIFFRES, 2)
 
@@ -567,6 +579,23 @@ def _attendre(n):
         yield PAS
 
 
+def _ceremonie(m, r, d):
+    """Scene 17 (preparation : 165B = -1 ; animation 0x3a314) : sous-titre (0x355e4 ; A98E rempli de
+    2E16, 0x109b2 "%X%Y%F%s%P" : x 0, y 160, couleur [9886]) ; puis une image de la ceremonie
+    (funerailles.F_3a15e, B0 = 1 d'abord) par pas jusqu'a la fin de la duree."""
+    import cockpit
+    import funerailles
+    if r[0] == 17:
+        m.sw(0x165B, -1)
+    F_355e4(m, r[4])
+    P.tm_remplir(m, 0xA98E, m.b(0x2E16) & 0xFF)
+    T.F_d820(m, 0xA82A)                  # (contexte des scenes : les autres sous-titres, LOCAUX)
+    T.F_109b2(m, cockpit.chaine_ds(m, 0x246A), 0, 0xA0, m.w(0x9886) & 0xFF, CHIFFRES)
+    m.sw(0xB0, 1)
+    for _ in range(pas_de(d)):
+        yield IMAGE if funerailles.F_3a15e(m) else PAS
+
+
 def _salle_trame(m, si):                 # 0x33c57 : trame si (ecran mural si, tetes du public)
     _salle(m, SCENE, si, lambda p: m.b((m.w(0x137B + 16 * p) & 0xFFFF) + si))
 
@@ -577,7 +606,9 @@ def jouer(m, r, prec):
     attentes de la duree de la replique (0x7adb, minuterie 0x2d0:0xe)."""
     if r[2] != 0xFE:
         m.sw(0x1659, r[2] - 256 if r[2] > 127 else r[2])
-    s_, d = r[0], r[3]
+    s_, d = scene_jouee(r, prec), r[3]
+    if r[1] != 0xFF:                         # couleur du parleur (0xff : celle du precedent)
+        m.sw(0x9886, m.w(COULEURS + 2 * r[1]))
     if prec == 4 and s_ != 4:
         fin_plan(m)
     if s_ == 4:
@@ -585,6 +616,9 @@ def jouer(m, r, prec):
         sous_titre(m, r)
         yield IMAGE
         yield from _attendre(pas_de(d))
+        return
+    if s_ == 17:                             # 0x3a314 : ceremonie des funerailles (funerailles.py)
+        yield from _ceremonie(m, r, d)
         return
     change = s_ != prec
     if change and s_ in (1, 2) or change and 20 <= s_ <= 30:

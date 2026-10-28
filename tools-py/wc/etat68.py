@@ -122,6 +122,13 @@ GLOBALES = (
     (0x9ADE, 1, 2), (0x9AB8, 2, 2), (0x9ACC, 2, 2), (0x9AE4, 1, 2), (0x9B10, 1, 2), (0x9AEA, 3, 2),
     (0x9AD8, 1, 4), (0x9ABC, 1, 4), (0x9AC4, 1, 4), (0x9B12, 1, 4), (0x9AC0, 1, 4), (0x9AD4, 1, 4),
     (0x2330, 4, 2), (0x2338, 4, 2), (0x237B, 4, 2),
+    # funerailles (funerailles.py) : traits des salves (2383 + 4 i, i < 7), eloges selon la serie
+    # (239D + 2 serie, sur la meme grille), "THE END" (23B9) ; etoiles : vitesses (24D2), images
+    # (24F2), sens (2512), mobiles (9C86), fixes (9D06), nombres, descripteur ; ceremonie : baie,
+    # cercueil, garde d'honneur, echelles, traits, images 7 et 6 ; musique (7732, 652) ; parleur (9886)
+    (0x2383, 28, 2), (0x24D2, 33, 2), (0x9C86, 16 * 4, 2), (0x9D06, 10 * 3, 2), (0x9D42, 2, 2),
+    (0x9D56, 1, 2), (0x9A8C, 2, 2), (0x9AA8, 2, 2), (0x9AB0, 4, 2), (0x9AF0, 7 * 2, 2), (0x9B0C, 2, 2),
+    (0x9B16, 2, 2), (0x7732, 1, 2), (0x652, 1, 2), (0x9886, 1, 2),
     # fiches des pilotes (9912 + 0x26 k : 8 ailiers puis le joueur, C240) : grade, missions, victoires
 ) + tuple((0x9912 + 0x26 * k + 0x1E, 3, 2) for k in range(9)) + (
     # debriefing du commandant : ailier de la serie, travelling de la salle, ejections, 976E, image

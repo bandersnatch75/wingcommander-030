@@ -326,10 +326,19 @@ main:
 	lea	F_3b300,a0
 	bsr	logique
 	cmp.l	#-1,d0
-	beq.s	.fin2
+	beq	.fin2
+	lea	.f3f(pc),a0		; fin de la mission (0x3f63c), funerailles du joueur (0x3a385(1))
+	bsr	logique
+	moveq	#1,d0
+	bsr	funerailles
+	cmp.l	#-1,d0
+	beq	.fin2
 	bsr	.ecran
 	moveq	#4,d0
-	bra.s	.fin2
+	bra	.fin2
+.f3f:	bsr	F_3f63c
+	moveq	#0,d0
+	rts
 .ecran:	move.l	ecran_avant,a0		; (ecran rempli, palette rendue)
 	bsr	aff_convertir
 	move.l	ecran_avant,a0
@@ -631,7 +640,19 @@ debriefing_cdt:
 	lea	debrief_fin,a0
 	bsr	logique
 .f:	lea	.apres,a0
+	bsr	logique
+	lea	travail,a5		; ailier mort (9E42), campagne pas finie : ses funerailles
+	tst.w	$9e42(a5)		; (0x3a385(0) ; serie et mission de celle qui vient de finir)
+	beq.s	.s
+	cmp.b	#-1,fm_ns
+	beq.s	.s
+	moveq	#0,d0
+	bsr	funerailles
+.s:	lea	.suiv,a0		; serie et mission suivantes (0x4082a)
 	bra	logique
+.suiv:	bsr	fm_suivante
+	moveq	#0,d0
+	rts
 .debut:	move.b	fm_a,d0
 	ext.w	d0
 	move.b	fm_b,d1
@@ -643,6 +664,32 @@ debriefing_cdt:
 	bsr	fm_apres_debrief
 	moveq	#0,d0
 	rts
+
+; Funerailles (0x3a385, funerailles.i) : d0.w = p (1 : le joueur, 0 : un ailier) ; eloges joues par
+; repliques_boucle (debrief_un) -> d0 = -1 si une branche n'est pas modelisee.
+funerailles:
+	move.w	d0,fu_arg
+	bsr	horloge50
+	move.l	d0,derniere
+	lea	.debut(pc),a0
+	bsr	logique
+	tst.l	d0
+	bmi.s	.f
+	clr.w	brief_k
+	lea	debrief_un,a0
+	bsr	repliques_boucle
+	lea	fu_ceremonie,a0
+	bsr	logique
+	tst.l	d0
+	bmi.s	.f
+	clr.w	brief_k
+	lea	debrief_un,a0
+	bsr	repliques_boucle
+	lea	fu_salves,a0
+	bra	logique
+.f:	rts
+.debut:	move.w	fu_arg,d0
+	bra	fu_debut
 
 ; (logique) replique du debriefing a partir de brief_k (conditions : debrief_replique) prete -> d0 = 1
 ; (brief_k = la replique jouee), 0 a la fin
@@ -1330,6 +1377,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"appontage.i"
 	include	"debriefing.i"
 	include	"fin_mission.i"
+	include	"funerailles.i"
 	include	"depart.i"
 	include	"afficher.i"
 	endc
@@ -1405,6 +1453,7 @@ sommes_n:	ds.l	1
 ecran_avant:	ds.l	1		; affiche
 rb_un:		ds.l	1		; replique suivante prete (repliques_boucle : brief_un, debrief_un)
 db_joue:	ds.w	1		; debriefing du commandant joue (fm_avant_debrief)
+fu_arg:		ds.w	1		; funerailles : 1 le joueur, 0 un ailier (funerailles)
 at_tenues:	ds.b	128		; touches tenues au debut de l'attente du debriefing (attente_db)
 ecran_arriere:	ds.l	1		; en cours de dessin
 derniere:	ds.l	1		; horloge50 du dernier tour (pas de 2 ticks)

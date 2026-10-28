@@ -108,7 +108,7 @@ francais.
   VOLAS.PRG 1000 16 50` : asteroides de 1050 a 1550), Echap au tour 700 ; `VOLAU.PRG` (`-DAUTOPILOTE`) : touche A au tour 30, pilote
   automatique (`scripts/serie.sh VOLAU.PRG 400 16 25` : cinematique, puis le cockpit vers 775) ; `VOLMO.PRG` (`-DMORT=200`) : joueur
   mort au tour 200 (AE = 4 force), cinematique de la mort et fondu au noir (`src/mort.i` ; `scripts/serie.sh VOLMO.PRG 600
-  24 25`) ; `VOLEJ.PRG` (`-DEJECTION=200`) : ejection au tour 200 (AE = 2 force ; `src/ejection.i` ;
+  24 25`), puis fin de la mission et funerailles (`src/funerailles.i` ; `scripts/serie.sh VOLMO.PRG 900 40 50`) ; `VOLEJ.PRG` (`-DEJECTION=200`) : ejection au tour 200 (AE = 2 force ; `src/ejection.i` ;
   `scripts/serie.sh VOLEJ.PRG 600 48 40`) ; `VOLAN.PRG` (`-DAPPONTAGE=200`) : au tour 200 joueur
   devant le porte-avions, appontage, debriefing au hangar, bilan, debriefing du commandant
   (`src/appontage.i`, `src/debriefing.i`, `src/fin_mission.i`, `briefing.i` ;
@@ -143,7 +143,7 @@ francais.
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 tours : DGROUP, ecran, vue, tas,
   DAC compares a `monde.py` apres l'etape et chaque tour ; `GARDE=debut-fin` : ecritures dans le
   DGROUP avec la routine ; campagne : `AUTO=n` touche A au tour n (images des cinematiques comparees ;
-  `CINE=dossier` : PNG), `EJECT=n` Ctrl E au tour n (ejection ; `PERDU=1` : pilote perdu), `APPONT=n` appontage (et debriefing, fin de mission ; `FIN_SERIE=n` : fin de la serie), `NAV=n` /
+  `CINE=dossier` : PNG), `EJECT=n` Ctrl E au tour n (ejection ; `PERDU=1` : pilote perdu), `APPONT=n` appontage (et debriefing, fin de mission ; `FIN_SERIE=n` : fin de la serie ; `AILIER_MORT=p` : ailier p mort, ses funerailles), `NAV=n` /
   `RADIO=n` forcent arrivees et messages radio,
   `CAS_NAV=n` : n arrivees forcees appelees directement ; `BRIEFING=1` : repliques du briefing pas a pas).
   Briefing contre l'original : `tools-py/wc/verif_briefing.py [-d] [SERIE NUMERO]` (-d : debriefing du commandant) (banc, ~30 s : chaque

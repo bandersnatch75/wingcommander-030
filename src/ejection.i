@@ -279,7 +279,8 @@ F_3be82:
 	moveq	#0,d0
 	move.w	$255a(a5),d0
 	lea	(a5,d0.l),a0
-.t2:	bsr	ej_texte
+.t2:	move.w	#$a812,d1
+	bsr	ej_texte
 .e:	move.l	#$53bb,d0
 	bsr	appel_affichage
 .n:	bsr	m_image_cine
@@ -294,11 +295,12 @@ F_3be82:
 	moveq	#0,d0
 	SORTIE
 
-; a0 = chaine : texte centre (0x3e665) dans la vue (A812) : lignes de 16 centrees dans 320 x 128,
-; lettres du bloc [9D60] sans echelle (image = lettre - 'A' ; '.' 0x3A, ',' 0x3B ; pas = etendue
-; droite + 2 ; espace 6 ; autres caracteres sautes).
+; a0 = chaine, d1.w = tampon (A812 : la vue ; 9ED6 : la scene des funerailles) : texte centre
+; (0x3e665) : lignes de 16 centrees dans 320 x 128, lettres du bloc [9D60] sans echelle (image =
+; lettre - 'A' ; '.' 0x3A, ',' 0x3B ; pas = etendue droite + 2 ; espace 6 ; autres caracteres sautes).
 ej_texte:
 	ENTREE
+	move.w	d1,ej_desc
 	move.l	a0,a2
 	moveq	#1,d5			; lignes
 .c:	move.b	(a0)+,d0
@@ -327,8 +329,13 @@ ej_texte:
 	move.w	d4,d0
 	move.w	d5,d1
 	move.l	$9d60(a5),d2
-	move.w	d6,d3
-	bsr	m_image_vue
+	move.w	ej_desc,p_desc
+	clr.w	p_dclip
+	move.w	d4,p_x
+	move.w	d5,p_y
+	move.l	$9d60(a5),p_img
+	move.w	d6,p_idx
+	bsr	tm_image
 	move.w	d6,d0
 	bsr	ej_droite
 	add.w	d0,d4
@@ -406,4 +413,5 @@ ej_droite:
 
 	section	bss
 ej_pas:	ds.w	1			; pas de la montee du pilote, puis de la descente du cockpit
+ej_desc:	ds.w	1			; tampon du texte centre (ej_texte)
 	section	text

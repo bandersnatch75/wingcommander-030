@@ -114,8 +114,20 @@ brief_jouer:
 	move.l	a2,br_anim
 	moveq	#0,d0
 	move.b	(a1),d0
-	move.w	d0,br_scene
+	moveq	#$3f,d1			; (au-dela de 0x3b, 6 bits : pas de preparation, la scene de la
+	and.w	d0,d1			;  precedente continue ; 255 : suite d'un gros plan)
+	cmp.w	#$3b,d1
+	bls.s	.sc
+	move.w	br_prec,d0
+.sc:	move.w	d0,br_scene
 	move.w	d0,br_dern
+	move.b	1(a1),d0		; couleur du parleur en 9886 (0xff : celle du precedent)
+	cmp.b	#$ff,d0
+	beq.s	.cp
+	and.w	#$ff,d0
+	add.w	d0,d0
+	move.w	$2E34(a5,d0.w),$9886(a5)
+.cp:
 	move.w	4(a1),d0
 	mulu	#7,d0			; (pas de 70 Hz)
 	divu	#6,d0
@@ -979,10 +991,14 @@ brief_sous_titre:
 	move.l	#$01000001,$9EB4(a5)
 .p:	move.l	$9EB4(a5),LOCAUX+6(a5)
 	moveq	#0,d0
-	move.b	1(a3),d0		; parleur
-	add.w	d0,d0
+	move.b	1(a3),d0		; parleur (0xff : couleur du precedent, 9886)
+	cmp.b	#$ff,d0
+	bne.s	.pc
+	move.w	$9886(a5),d0
+	bra.s	.pd
+.pc:	add.w	d0,d0
 	move.w	$2E34(a5,d0.w),d0
-	move.b	d0,LOCAUX+$a(a5)
+.pd:	move.b	d0,LOCAUX+$a(a5)
 	move.l	a4,a0
 	bsr	brief_codes
 	move.w	#CHIFFRES,d0
@@ -1177,6 +1193,8 @@ brief_pas:
 	beq.s	.c1
 	bsr	brief_fin_plan
 .c1:	move.w	br_scene,d1
+	cmp.w	#17,d1			; (funerailles : ceremonie)
+	beq	.s17d
 	cmp.w	#BR_PLAN,d1
 	bne.s	.c2
 	bsr	brief_plan		; (a chaque replique : le point choisi suit 1659)
@@ -1283,6 +1301,8 @@ brief_pas:
 	beq	.s10
 	cmp.w	#11,d0
 	beq	.s11
+	cmp.w	#17,d0
+	beq	.s17
 	cmp.w	#20,d0
 	blt.s	.nm
 	cmp.w	#30,d0
@@ -1365,6 +1385,38 @@ brief_pas:
 	move.l	$988C(a5),d2
 	bsr	brief_image
 	bra	.image
+
+.s17d:	move.l	br_rep,a1		; scene 17 (preparation : 165B = -1 ; 0x3a314) : sous-titre (A98E
+	cmp.b	#17,(a1)		;  rempli de 2E16 ; 0x109b2 "%X%Y%F%s%P" : x 0, y 160, couleur [9886])
+	bne.s	.s17s
+	move.w	#-1,$165B(a5)
+.s17s:	move.l	br_txt,a0
+	bsr	brief_codes
+	move.w	#$a98e,d0
+	move.b	$2e16(a5),d1
+	bsr	m_remplir
+	move.w	#$a82a,TX_CTX(a5)	; (contexte des scenes : les autres sous-titres, LOCAUX)
+	lea	txt_args,a1
+	clr.l	(a1)+
+	move.l	#$a0,(a1)+
+	moveq	#0,d0
+	move.b	$9886+1(a5),d0
+	move.l	d0,(a1)+
+	move.l	#CHIFFRES,(a1)+
+	move.w	#$246a,d0
+	bsr	ch_ds
+	bsr	txt_tampon
+	move.w	#1,$b0(a5)
+	move.w	br_duree,br_n
+	move.w	#1,br_phase
+.s17:	tst.w	br_n			; une image de la ceremonie (F_3a15e) par pas, jusqu'a la fin de
+	beq	.fin			; la duree
+	subq.w	#1,br_n
+	bsr	F_3a15e
+	tst.w	d0
+	bne	.image
+	moveq	#BR_PAS,d0
+	SORTIE
 
 .s3:	move.w	br_n,d4			; 0x34037 : travelling (32 trames)
 	beq	.s3d
