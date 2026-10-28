@@ -72,6 +72,9 @@ def tm_image(m, desc, x, y, img, index, clip=None):
     de segment nul (bloc non charge) : rien."""
     if (img >> 16) & 0xFFFF == 0:
         return
+    from images import collection
+    if (index & 0xFFFF) >= len(collection(m.collection(img))):
+        return                           # (image beyond the block: nothing, as image_adr, pilotes.i)
     s, t, rendre = _toile(m, desc, clip)
     echelle.dessiner(t, m.collection(img), index & 0xFFFF, x, y, 0x100, 0, 0, s.clip)
     rendre()

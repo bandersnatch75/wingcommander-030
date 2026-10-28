@@ -1525,6 +1525,30 @@ captures toutes les 60 ticks).
   menu, `0x40514` rend 0 ; 7 : la mission). Puis la mission (`0x305c7`, lancement, vol, fin : deja
   faits).
 
+## Le bar et la chambree (2026-10-29, analyse)
+- **Bar `0x36a71`** (overlay `0x367a0`, 0x10FB octets) -> rend la zone choisie : 4 la porte (chambree
+  `0x38a1d`), 5 le TrainSim (`0x419ee`). Musique 0x1E ; `0x35f33(C256, C255)` : conversations du bar de
+  la mission (BRIEFING.000, parties des conversations ; listes en `9A6A` / `9A76`, 4 octets par
+  personnage) ; table de la serie (`[1E66 + 2 [9D90]]` bloc 2 en `9A86` : par serie et mission, 2
+  octets : les deux pilotes au bar, FF : aucun ; leurs images : fichier 5 bloc pilote + 3, s'ils sont
+  vivants `C260`) ; Shotglass : fichier 5 bloc 0xB (`98EA`) ; noms : "Talk to %s." (`0x1C9A`) avec
+  l'indicatif (`[98CA + 2 p]` + 0xE) dans `[1B9A]` / `[1B9C]`. Zones (table `1B52`, 5 mots : valeur,
+  x0, y0, x1, y1 ; fin -1) : 0 (94, 59, 130, 95) Shotglass, 1 (161, 79, 180, 95) et 2 (210, 79, 240, 95)
+  les pilotes, 3 (180, 50, 250, 75) le tableau des victoires, 4 (275, 50, 319, 135) la porte, 5 (0,
+  100, 120, 190) le TrainSim ; places des images (`1B42` : (94, 59), (161, 79), (202, 79), (158,
+  28)). Decor : fichier 5 bloc 0 (`9A82`) ; scene `9ED6` plein ecran, tampons `98B8` (`0x36973`,
+  `0xdc35`), `98A8`, curseur `98DA` ; champ d'etoiles derriere la vitre (`0x3af36(9D46, -1, 6)`,
+  rectangle (54, 35)-(146, 72)). Boucle : toutes les n ticks (`0xee5e` / `0xe1b6`), les trois
+  personnages animes (scripts d'octets : `[1B28 + 2 k]`, image par octet, FF : fin -> geste d'attente
+  tire au hasard : 9 + `0xae23(3)`), les etoiles (`0x3b07b`), recopie ; evenements (`0xe990`) : clic,
+  Entree, Espace -> zone sous la souris (`0x3693e`) : 0-2 conversation (`0x34b2e(2, ...)` : decor du bar
+  rendu, scene lignes 24-151, sous-titres `0x54aa`, BRIEFING.VGA bloc 1 en `988C` ; ensuite decor et
+  etoiles recharges) ; 3 : `0x375d5` (tableau des victoires, si `[84C0]` ticks ont passe) ; 4, 5 :
+  sortie. Fin : images rendues, decor (`0x3ef82`), police, fondu, musique.
+- **Chambree `0x38a1d`** (overlay `0x379c0`, 0x13B2 octets) : rend 6 (retour au menu) ou 7 (la
+  mission : "Mission Hangar") ; parties sauvees (SAVEGAME.WLD, 8 de 0x33C octets : `0x381e3`). A
+  analyser.
+
 ## Formats restant a etudier
 - Blocs non graphiques (`SHIPTYPE` bloc 2, `PCSHIP` bloc 6, `COCKPIT` bloc 8, `MIDGAME` 1/2/5),
   `BRIEFING.00n` / `CAMP` / `MODULE` (scripts de campagne et de missions, texte), `FONTS.FNT`,

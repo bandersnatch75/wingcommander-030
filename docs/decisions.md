@@ -795,3 +795,19 @@ dans `CLAUDE.md` (Decisions d'architecture).
   contre l'original : toujours pas verifie (une etape 3 gagnee).
 - **Suite** : le bar et la chambree (`0x36a71`, `0x38a1d`) ; l'ecran des scores hors nouvelle campagne
   (message `0x3113` / `0x3157`).
+
+## 2026-10-29 : le bar, la scene et ses sorties (modele)
+
+- **Fait (modele)** : `tools-py/wc/bar.py` : `start` (0x36a71 jusqu'a sa boucle), `step` (un pas de
+  l'animation, toutes les 9 ticks de 60 Hz : partie des pilotes redessinee, Shotglass avec les
+  etoiles derriere la vitre, les pilotes ; scripts d'octets, gestes d'attente de Shotglass tires au
+  hasard), `status` (ligne d'etat : texte de la zone sous la souris, comme 0x7038, sinon " "),
+  `click` (porte 4, TrainSim 5 ; Shotglass, pilotes, scores : plus tard), `finish`. L'original dessine
+  dans un tampon hors ecran (9ED6, `0xdc35`) et en recopie des morceaux ; ici la scene est l'ecran
+  (memes dessins, memes decoupes). Les deux pilotes du bar : lus dans CAMP.000 bloc 2 (l'original le
+  charge en `9A86` dans le tas proche et le rend aussitot ; le monde du Falcon ne rend pas son tas).
+- `pilotes.tm_image` : image au-dela du bloc (une etoile de sorte 15 : `[24F2 + 2 x 15]` lit la table
+  voisine) : rien, comme `image_adr` du 68030 (le modele s'arretait).
+- **Verifie** contre l'original (banc : nouvelle campagne puis Entree au tableau des scores ; etat du
+  banc donne au modele) : six images de l'animation identiques au pixel (curseur compris) ; survol
+  (TrainSim, porte, tableau des victoires : texte d'etat, curseur) identique.
