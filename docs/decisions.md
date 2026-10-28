@@ -761,5 +761,14 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - **Verifie** contre l'original (`verif_ia.py -g -q -s nc.txt 400 1 ...`, parcours : Echap x 3, "Start
   Vega Campaign") : `0x312dd` (vague imposee) et `0x3b755` (Game Over, 80 pas) : 0 ecart. "Victory" :
   pas sur ce parcours (le temps s'ecoule a l'etape 3), a verifier.
-- **Suite** : saisie du nom et de l'indicatif, tableau des scores, remise a zero de la campagne ; 68030 ;
-  VOL.PRG apres le menu.
+- **Fait ensuite (modele)** : remise a zero de la campagne (`0x37869`, table initiale `0x40ba8`, place du
+  score `0x40b68`...), saisie du nom et de l'indicatif (`name_entry` : `0x411be`, `0x410cf`, editeur
+  `0x40e8a`), ecran des scores (`hs_start`, `hs_table`, `hs_scroll_start`, `hs_scroll_step`, `hs_end` :
+  `0x412d2`, `0x408e8`, `0x40955`). L'original dessine le tableau et la bande "SQUADRON: TRAINSIM" dans
+  des tampons hors ecran (`0xdc35`) recopies dans la zone de texte du cockpit (`301E`) ; ici, dessines
+  directement a l'ecran decoupe a cette zone (memes pixels ; descripteurs `9E02`, `9DE2` : l'ecran
+  decoupe) ; tampons de travail en `FC80` / `FC90` / `FCA0` (l'original : sa pile).
+- **Verifie** contre l'original : fonctions de la table (verif_ia) : 0 ecart ; saisie (frappe, nom valide,
+  indicatif, Retour arriere) : zone identique au pixel (banc, captures) ; tableau : ecran entier identique ;
+  defilement de la bande : identique a deux instants (pas 32 et 46).
+- **Suite** : 68030 et VOL.PRG apres le menu ("Victory" : a verifier).
