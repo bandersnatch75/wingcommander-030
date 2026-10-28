@@ -46,7 +46,7 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i", "funerailles.i", "title_menu.i"]
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i", "funerailles.i", "title_menu.i", "trainsim.i"]
 SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
@@ -522,6 +522,13 @@ def main():
     print("init : 0 ecart")
     if __import__("os").environ.get("MENU"):
         return menu_case(m, u)
+    if __import__("os").environ.get("NEW_CAMPAIGN"):
+        return new_campaign_case(m, u)
+    if __import__("os").environ.get("FORCED"):      # FORCED=1 : TrainSim stage 2 of a new campaign
+        for a, v in ((0x3004, 1), (0x3079, 2), (0xC178, 0x10)):   # (3004 : the wave forced ; C178 :
+                                                                   #  as the title leaves it)
+            m.sw(a, v)
+            u.mu.mem_write(DGROUP + a, struct.pack(">h", v))
     monde.depart(m, adv)
     nm = u.appel("etape" if adv is not None else "mission")
     if nm or not comparer(m, u, "etape"):
@@ -607,7 +614,24 @@ def main():
             print(f"tour {t} : branche non modelisee {nm}") if nm else None
             return 1
         if r:
-            print("fin du vol, AE =", r)
+            print("fin du vol, AE =", r, "3079 =", m.w(0x3079), "307B =", m.w(0x307B))
+            fin_ts = env.get("TS_END")
+            if fin_ts and adv is not None:   # TS_END=victory / game_over : TrainSim cinematic
+                import trainsim as TS
+                u.images_modele.clear()
+                u.cine_n[0] = 0
+                u.cine_ecarts.clear()
+                try:
+                    (TS.victory if fin_ts == "victory" else TS.game_over)(m)
+                except ia.NonModelise as e:
+                    print(fin_ts, ": modele :", e)
+                    return 1
+                u.fonction("ts_victory" if fin_ts == "victory" else "ts_game_over")
+                print(f"  ({fin_ts} : {len(u.images_modele)} images, 68030 {u.cine_n[0]}, {len(u.cine_ecarts)} differentes)")
+                if u.cine_ecarts or u.cine_n[0] != len(u.images_modele) or not comparer(m, u, fin_ts, vues=True):
+                    print(f"{fin_ts} : ecarts {u.cine_ecarts[:4]}")
+                    return 1
+                print(fin_ts, ": 0 ecart")
             if r == 4 and adv is None:       # campagne : mort du joueur (0x3b300)
                 import mission
                 u.images_modele.clear()
@@ -824,6 +848,72 @@ def debriefing_cas(m, u, a, b):
     mission.fin_suivante(m, ns, nm)
     u.appel("fm_suiv")
     return 0 if comparer(m, u, "serie et mission suivantes", vues=True) else 1
+
+
+def new_campaign_case(m, u):
+    """NEW_CAMPAIGN=1 : new campaign (trainsim.py / trainsim.i) after the init, compared (DGROUP,
+    screen) : reset (0x37869), score placement, name entry key by key (the model replayed from the
+    start for each prefix of the keys), high score screen (table, each step of the strip)."""
+    import trainsim as TS
+    m.sw(0x3004, 1)
+    u.mu.mem_write(DGROUP + 0x3004, b"\0\1")
+    TS.F_37869(m)
+    u.fonction("ts_37869")
+    if not comparer(m, u, "new campaign : reset (0x37869)"):
+        return 1
+    score = 5885
+    k = TS.score_place(m, score)
+    k68 = u.fonction("ts_score_place", d0=score) & 0xFFFF
+    if (k & 0xFFFF) != k68 or not comparer(m, u, "new campaign : score placed"):
+        print("score place : 68030", k68, "model", k)
+        print("  model ", [(m.b(TS.TABLE + 5 * j), TS._score(m, j)) for j in range(6)])
+        t = u.lire(DGROUP + TS.TABLE, 30)
+        print("  68030 ", [(t[5 * j], struct.unpack_from(">i", t, 5 * j + 1)[0]) for j in range(6)])
+        return 1
+    base_d, base_e = bytes(m.d[:0x10000]), bytes(m.ram[0xA0000:0xA0000 + 64000])
+    keys = list(b"colx") + [8] + list(b"ombani") + [0x0D] + list(b" falc") + [0x1B] + list(b"Fal con2") + [8, 0x0D]
+    u.fonction("ts_ne_start")
+    for n in range(len(keys) + 1):
+        m.d[:0x10000] = base_d
+        m.ram[0xA0000:0xA0000 + 64000] = base_e
+        try:
+            TS.name_entry(m, keys[:n])
+            done = 1
+        except ia.NonModelise:
+            done = 0
+        if n:
+            d68 = u.fonction("ts_ne_key", d0=keys[n - 1]) & 0xFFFF
+            if d68 != done:
+                print(f"name entry, key {n} : 68030 {d68}, model {done}")
+                return 1
+        if not comparer(m, u, f"new campaign : name entry, {n} keys"):
+            return 1
+    print("  (name entry :", bytes(m.d[0x9A42:0x9A42 + 0x1C]), ")")
+    m.sb(0x9D64, 0x15)                   # (cockpit of the TrainSim : 0x419ee)
+    u.mu.mem_write(DGROUP + 0x9D64, b"\x15")
+    TS.hs_start(m)
+    u.fonction("ts_hs_start")
+    if not comparer(m, u, "high scores : start"):
+        return 1
+    TS.hs_table(m)
+    u.fonction("ts_hs_table")
+    if not comparer(m, u, "high scores : table"):
+        return 1
+    TS.hs_scroll_start(m)
+    u.fonction("ts_hs_scroll_start")
+    n = 0
+    while True:
+        r = TS.hs_scroll_step(m)
+        r68 = u.fonction("ts_hs_scroll_step") & 0xFFFF
+        if r68 != int(r) or not comparer(m, u, f"high scores : step {n}"):
+            print("step", n, "68030", r68, "model", r)
+            return 1
+        n += 1
+        if not r:
+            break
+    print(f"  (high scores : {n} steps)")
+    print("new campaign : 0 ecart")
+    return 0
 
 
 def menu_case(m, u):

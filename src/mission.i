@@ -1536,11 +1536,31 @@ F_etape_debut:
 	move.w	$3079(a5),d1
 	bsr	F_305c7
 	bra	F_3b4ee_debut
+; New campaign ([3004], after the launch of the stage) : time 100, D22C = byte [49EC + 0x6F [BFF8]] + 1,
+; D24E = 4, C430 = C988 = C432 = C98A = 0, next wave forced (660B = 2, 0x312dd), time 25.
+ts_forced_wave:
+	move.w	#$64,$9d96(a5)
+	moveq	#0,d0
+	move.w	$bff8(a5),d0
+	mulu	#$6f,d0
+	move.b	$49ec+1(a5,d0.l),d1	; (low byte of the word +0x10 of the class record)
+	addq.b	#1,d1
+	move.b	d1,$d22c(a5)
+	move.b	#4,$d24e(a5)
+	clr.w	$c430(a5)
+	clr.w	$c988(a5)
+	clr.w	$c432(a5)
+	clr.w	$c98a(a5)
+	move.w	#2,$660b(a5)
+	bsr	F_312dd
+	move.w	#$19,$9d96(a5)
+	rts
+
 F_etape_fin:
 	bsr	F_3b4ee_fin
 	tst.w	$3004(a5)
 	beq	.a
-	NONMOD	132			; etape avec vague imposee
+	bsr	ts_forced_wave		; (nouvelle campagne : vague imposee, trainsim.i)
 .a:	move.l	#$221a9,d0
 	bsr	appel_affichage
 	move.l	#$221a9,d0

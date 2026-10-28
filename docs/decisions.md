@@ -771,4 +771,27 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - **Verifie** contre l'original : fonctions de la table (verif_ia) : 0 ecart ; saisie (frappe, nom valide,
   indicatif, Retour arriere) : zone identique au pixel (banc, captures) ; tableau : ecran entier identique ;
   defilement de la bande : identique a deux instants (pas 32 et 46).
-- **Suite** : 68030 et VOL.PRG apres le menu ("Victory" : a verifier).
+- **Fait (68030)** : `src/trainsim.i` (Victory, Game Over, table des scores, remise a zero, saisie par
+  touches : `ts_ne_start` puis `ts_ne_key`, ecran des scores : `ts_hs_*`), `ts_forced_wave` dans
+  `mission.i` ; VOL.PRG : la boucle du vol en sous-routine (`fly`) ; "Start Vega Campaign" ->
+  `new_campaign` : remise a zero, etapes du TrainSim (lancement, vol), "Victory" / "Game Over", fin
+  des etapes (0x30cea, 0x3f459, 0x3f63c), score place, nom et indicatif au clavier (caracteres :
+  tables du clavier du TOS, Keytbl), ecran des scores (12 s, puis la bande toutes les 3 ticks de 60
+  Hz, jusqu'a une touche), puis la campagne (briefing d'Enyo 1, en attendant le bar).
+- **C178 = 0x10** au debut de la nouvelle campagne : l'original y a la valeur laissee par l'ecran du
+  titre (`0x30e9f(0x10)`) ; la vague imposee (`0x312dd`, fiche 660B + C178) ne trouve alors pas de
+  vague et le temps s'ecoule jusqu'a la mort (banc : vague finie au pas 101, mort au pas 125) ; avec 0,
+  la vague 2 viendrait et l'etape serait gagnee. Avec 0x10 : identique (aff68 : AE = 4 en 55 tours).
+- **Falcon** : apres une cinematique, ecran converti en entier (`aff_dac_change`) : la vue y est
+  montree directement en true color. `images.bin` : TITLE.VGA bloc 0x11 (feu d'artifice).
+  `etat68` : champs de la table des scores (mots longs a des adresses impaires), contextes 9DA0 /
+  9DD0, descripteurs, etincelles, pointeurs des noms des pilotes 9-14 (3039...), `MIRRORS` : modeles
+  recopies (17C8 -> C240, 180C -> 9912) cartographies comme leur copie.
+- **Verifie** : 68030 contre modele (aff68) : `NEW_CAMPAIGN=1` (remise a zero, place du score, saisie
+  touche par touche avec Retour arriere, Echap, espace ; ecran des scores, 91 pas de la bande) ;
+  `FORCED=1` (etape 2 imposee) ; `FORCED=1 TS_END=victory` / `game_over` (80 images chacune) : 0
+  ecart. Hatari (`scripts/keyseq.sh VOL.PRG "12:31 30:46 ..." 500 26 100 shots/nc`, nouveau script :
+  touches a des instants donnes) : menu, Get Ready, Game Over, saisie, scores, briefing. "Victory"
+  contre l'original : toujours pas verifie (une etape 3 gagnee).
+- **Suite** : le bar et la chambree (`0x36a71`, `0x38a1d`) ; l'ecran des scores hors nouvelle campagne
+  (message `0x3113` / `0x3157`).

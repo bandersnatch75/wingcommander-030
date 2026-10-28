@@ -594,13 +594,19 @@ lettre_pas:
 
 ; 0x3e516 : "Get Ready" (chaine 0x2514) centre en ([3BE4], [3BE6]) a l'echelle 0xc800 / taille
 aff_get_ready:
-	ENTREE
-	move.l	#$c800,d0
-	moveq	#0,d1
+	move.w	#$2514,d0
 	move.w	lancement_taille,d1
+; 0x3e516 : d0.w = text (DGROUP), d1.w = size : the text centred at ([3BE4], [3BE6]), at the scale
+; 0xc800 / size (letters [9D60])
+aff_scaled_text:
+	ENTREE
+	moveq	#0,d2
+	move.w	d0,d2
+	lea	(a5,d2.l),a2		; chaine
+	move.l	#$c800,d0
+	ext.l	d1
 	divs.l	d1,d0
 	move.w	d0,d7			; e
-	lea	$2514(a5),a2		; chaine
 	moveq	#0,d6			; largeur (0x3e490)
 	move.l	a2,a3
 .l1:	move.b	(a3)+,d0

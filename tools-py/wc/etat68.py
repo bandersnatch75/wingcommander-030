@@ -132,6 +132,12 @@ GLOBALES = (
     # title menu (title_menu.py): buttons (2797: 3 entries of 5 words, end -1), 27D1, mouse (84A4, 84A6),
     # Secret Missions installed (9A8A)
     (0x2797, 16, 2), (0x27D1, 1, 2), (0x84A4, 2, 2), (0x9A8A, 1, 2),
+    # new campaign (trainsim.py): high score scores (longs at odd addresses), 9DCC; text area 300E and
+    # its rectangle 301E, strip / table / screen descriptors, work descriptors (FC80, FC90); sparks of
+    # the fireworks (frame, x, y, colour, sound handle), their images 9B1A
+    (0x9DCC, 1, 4), (0x300E, 8, 2), (0x301E, 4, 2), (0x9DE2, 8, 2), (0x9DF2, 8, 2), (0x9E02, 8, 2),
+    (0xFC80, 8, 2), (0xFC90, 8, 2), (0x9B1A, 1, 4), (0x3039, 6, 2),   # (names of pilots 9-14: 3027 + 2 id)
+    (0xC282, 1, 2), (0x9D92, 1, 2), (0x1BB6, 1, 2),
     # fiches des pilotes (9912 + 0x26 k : 8 ailiers puis le joueur, C240) : grade, missions, victoires
 ) + tuple((0x9912 + 0x26 * k + 0x1E, 3, 2) for k in range(9)) + (
     # debriefing du commandant : ailier de la serie, travelling de la salle, ejections, 976E, image
@@ -173,7 +179,9 @@ GLOBALES = (
     (0x1180, 2, 2), (0x117C, 1, 4), (0x1118, 5 * 8, 2), (0x1192, 6, 2),
 ) + tuple((0x136E + 16 * p + k, 1, 2) for p in range(8) for k in (0, 2, 4, 6, 8, 0xD)
 ) + tuple((0x9912 + 0x26 * k + 0x1E, 1, 2) for k in range(9)   # grades des pilotes (98CA) et du joueur
-) + tuple(e for c in (0x9EC4, 0x9EE6, 0x9F02, 0x9F24, 0xA890, 0xFC00, 0x9692, 0x96A4)  # contextes de texte (FC00 :
+) + tuple((0x9DB3 + 5 * k, 1, 4) for k in range(6)      # (scores of the high score table)
+) + tuple(e for k in range(30) for e in ((0x9B1E + 12 * k, 4, 2), (0x9B26 + 12 * k, 1, 4))   # (sparks)
+) + tuple(e for c in (0x9EC4, 0x9EE6, 0x9F02, 0x9F24, 0xA890, 0xFC00, 0x9692, 0x96A4, 0x9DA0, 0x9DD0)  # contextes de texte (FC00 :
           for e in ((c, 3, 2), (c + 6, 1, 4), (c + 0xC, 2, 2))      # locaux de 0x235b0, cockpit.LOCAUX)
 ) + ((0xFC12, 8, 2),                                                 # (et son cadre)
 ) + tuple((0x443C + 0x80 * c + 0x10 * g, 6, 2) for c in range(5) for g in range(8)   # jauges
@@ -219,6 +227,11 @@ def scripts(d):
     return sorted(mots)
 
 
+# templates copied by bytes over mapped fields (0x37869: player record C240 <- 17C8, pilot records
+# 9912 <- 180C): mapped as their destination (source, destination, length)
+MIRRORS = ((0x17C8, 0xC240, 0x44), (0x180C, 0x9912, 0x156))
+
+
 def construire(d):
     """Carte (adresse, nombre, taille) sans chevauchement, depuis le segment initial d : les
     premiers champs l'emportent (variables, tableaux, scripts, puis fiches)."""
@@ -233,6 +246,9 @@ def construire(d):
             carte_.append((x, 1, t))
     for a, n, t in TABLES + OBJETS + GLOBALES:
         ajouter(a, n, t)
+    for src, dst, n in MIRRORS:          # (templates copied by bytes: laid out as their copy)
+        for a, k, t in [e for e in carte_ if dst <= e[0] < dst + n]:
+            ajouter(a - dst + src, k, t)
     for a in scripts(d):
         ajouter(a, 1, 2)
     for base, nb, taille, mots, longs in (

@@ -183,6 +183,10 @@ main:
 	tst.w	d0
 	bmi	.fin2			; (Esc : quit)
 	bne.s	.tm
+	bsr	new_campaign		; (new campaign : the TrainSim forced, its Game Over, the name, the
+	lea	travail,a5		;  high scores)
+	tst.l	d0
+	bne	.fin
 	st	campagne
 	bra.s	.tm2
 .tm:	and.w	#3,d0			; ($100 + opponent)
@@ -218,82 +222,9 @@ main:
 	bsr	mesurer
 	bra	.sortie
 	endc
-	bsr	horloge50
-	move.l	d0,derniere
+	bsr	fly
+	bra	.fin
 
-.boucle:
-	bsr	horloge50		; un tour tous les deux ticks de 50 Hz
-	move.l	d0,d1
-	sub.l	derniere,d1
-	lsr.l	#1,d1
-	beq.s	.rendu
-	cmp.l	#TOURS_MAX,d1
-	bls.s	.n
-	move.l	d0,derniere		; (trop de retard : on repart de maintenant)
-	moveq	#TOURS_MAX,d1
-	bra.s	.t0
-.n:	move.l	d1,d0
-	add.l	d0,d0
-	add.l	d0,derniere
-.t0:	subq.w	#1,d1
-.tour:
-	ifd	AFFICHAGE
-	ifd	IMAGE_SUR		; (test : -DIMAGE_SUR=n, une image tous les n tours, imposee)
-	move.l	tours,d0
-	addq.l	#1,d0
-	divu	#IMAGE_SUR,d0
-	swap	d0
-	cmp.w	#IMAGE_SUR-1,d0
-	sne	aff_sauter
-	else
-	tst.w	d1			; (d'autres tours suivent : celui-ci sans image ; le
-	sne	aff_sauter		;  dernier dessine : cockpit.i, aff_crochet)
-	endc
-	endc
-	bsr	un_tour
-	tst.l	d0
-	bne	.fin
-	dbra	d1,.tour
-.rendu:
-	ifd	AFFICHAGE
-	move.l	ecran_avant,a0		; (un seul ecran, comme le VGA)
-	bsr	aff_convertir
-	ifd	VERIF_TC
-	move.l	ecran_avant,a0		; (verification : image = ecran en index)
-	bsr	aff_verifier
-	endc
-	move.l	ecran_avant,a0		; adresse redonnee au Videl a chaque image : le TOS 4.04 d'un
-	bsr	show_screen		; vrai Falcon ne garde pas celle de VsetScreen (ecran blanc,
-	bsr	vsync			; 2026-10-24 ; Hatari la garde)
-	ifd	ECRAN16
-	bsr	bord_noir
-	endc
-	ifd	ECRAN8
-	bsr	aff_palette_ecrire	; (palette du jeu redite apres chaque VBL : le TOS 4.04 peut
-	endc				;  y remettre la sienne)
-	ifd	DIAG
-	addq.l	#1,diag_img		; etat apres les images 1, 2, 50 et 200
-	move.l	diag_img,d0
-	cmp.l	#2,d0
-	bls.s	.dg
-	cmp.l	#50,d0
-	beq.s	.dg
-	cmp.l	#200,d0
-	bne.s	.dg2
-.dg:	bsr	diag_etat
-.dg2:
-	endc
-	bra	.boucle
-	endc
-	move.l	ecran_arriere,a0
-	bsr	dessiner
-	move.l	ecran_arriere,a0
-	bsr	show_screen
-	bsr	vsync
-	move.l	ecran_avant,d0
-	move.l	ecran_arriere,ecran_avant
-	move.l	d0,ecran_arriere
-	bra	.boucle
 
 .fin:
 	ifd	AFFICHAGE
@@ -937,6 +868,330 @@ mission_debut:
 	moveq	#1,d0
 	moveq	#0,d1
 	bra	F_mission_debut
+
+; The flight loop (0x6e29's turns) until its end -> d0.l = AE, or -1 (a branch not done : its code in
+; nm_code) : a turn every two ticks of 50 Hz (TOURS_MAX caught up at most), the image after them.
+fly:
+	bsr	horloge50
+	move.l	d0,derniere
+.boucle:
+	bsr	horloge50		; un tour tous les deux ticks de 50 Hz
+	move.l	d0,d1
+	sub.l	derniere,d1
+	lsr.l	#1,d1
+	beq.s	.rendu
+	cmp.l	#TOURS_MAX,d1
+	bls.s	.n
+	move.l	d0,derniere		; (trop de retard : on repart de maintenant)
+	moveq	#TOURS_MAX,d1
+	bra.s	.t0
+.n:	move.l	d1,d0
+	add.l	d0,d0
+	add.l	d0,derniere
+.t0:	subq.w	#1,d1
+.tour:
+	ifd	AFFICHAGE
+	ifd	IMAGE_SUR		; (test : -DIMAGE_SUR=n, une image tous les n tours, imposee)
+	move.l	tours,d0
+	addq.l	#1,d0
+	divu	#IMAGE_SUR,d0
+	swap	d0
+	cmp.w	#IMAGE_SUR-1,d0
+	sne	aff_sauter
+	else
+	tst.w	d1			; (d'autres tours suivent : celui-ci sans image ; le
+	sne	aff_sauter		;  dernier dessine : cockpit.i, aff_crochet)
+	endc
+	endc
+	bsr	un_tour
+	tst.l	d0
+	bne	.end
+	dbra	d1,.tour
+.rendu:
+	ifd	AFFICHAGE
+	move.l	ecran_avant,a0		; (un seul ecran, comme le VGA)
+	bsr	aff_convertir
+	ifd	VERIF_TC
+	move.l	ecran_avant,a0		; (verification : image = ecran en index)
+	bsr	aff_verifier
+	endc
+	move.l	ecran_avant,a0		; adresse redonnee au Videl a chaque image : le TOS 4.04 d'un
+	bsr	show_screen		; vrai Falcon ne garde pas celle de VsetScreen (ecran blanc,
+	bsr	vsync			; 2026-10-24 ; Hatari la garde)
+	ifd	ECRAN16
+	bsr	bord_noir
+	endc
+	ifd	ECRAN8
+	bsr	aff_palette_ecrire	; (palette du jeu redite apres chaque VBL : le TOS 4.04 peut
+	endc				;  y remettre la sienne)
+	ifd	DIAG
+	addq.l	#1,diag_img		; etat apres les images 1, 2, 50 et 200
+	move.l	diag_img,d0
+	cmp.l	#2,d0
+	bls.s	.dg
+	cmp.l	#50,d0
+	beq.s	.dg
+	cmp.l	#200,d0
+	bne.s	.dg2
+.dg:	bsr	diag_etat
+.dg2:
+	endc
+	bra	.boucle
+	endc
+	move.l	ecran_arriere,a0
+	bsr	dessiner
+	move.l	ecran_arriere,a0
+	bsr	show_screen
+	bsr	vsync
+	move.l	ecran_avant,d0
+	move.l	ecran_arriere,ecran_avant
+	move.l	d0,ecran_arriere
+	bra	.boucle
+.end:	rts
+
+; New campaign (0x404c3 with 0x419ee and [3004]) : reset (0x37869) ; the TrainSim from stage 2 with
+; 4 000 points, the wave forced (mission.i, ts_forced_wave), each stage launched and flown (fly) :
+; won, "Victory" after the third, else the next ; lost (the time out) : "Game Over" ; then the end of
+; the stages (0x30cea, 0x3f459, 0x3f63c), the score placed, the name and callsign entered, the high
+; score screen until a key ; [3004] = 0, series 0 (9D90, C282), 9D92 = -1. -> d0.l = 0, AE (Esc in
+; flight : 5) or -1 (a branch not done).
+new_campaign:
+	movem.l	d2-d7/a2-a4,-(sp)
+	lea	.reset(pc),a0
+	bsr	logique
+	tst.l	d0
+	bne	.r
+	lea	travail,a5
+	move.w	$c282(a5),nc_c282
+	move.w	$9d90(a5),nc_9d90
+	clr.w	$c282(a5)
+	clr.w	$9d90(a5)
+.st:	lea	F_etape_debut,a0	; a stage : launched (40 steps), flown
+	move.l	#F_3b4ee_pas,lance_pas
+	move.l	#F_etape_fin,lance_fin
+	move.w	#LANCEMENT_PAS,lancement
+	bsr	logique
+	cmp.l	#-1,d0			; (F_etape_debut leaves d0 : only -1 counts)
+	beq	.r
+	bsr	fly
+	lea	travail,a5
+	cmp.l	#1,d0
+	beq.s	.won
+	cmp.l	#4,d0
+	bne	.r			; (Esc, a branch not done)
+	move.w	#4,$ae(a5)		; lost : "Game Over"
+	bsr	horloge50
+	move.l	d0,derniere
+	lea	ts_game_over,a0
+	bsr	logique
+	tst.l	d0
+	bne	.r
+	lea	travail,a5
+	move.w	#4,$3079(a5)
+	bra.s	.nx
+.won:	cmp.w	#3,$3079(a5)
+	bge.s	.vic
+	clr.w	$307b(a5)
+	bra.s	.inc
+.vic:	bsr	horloge50
+	move.l	d0,derniere
+	lea	ts_victory,a0
+	bsr	logique
+	tst.l	d0
+	bne	.r
+	lea	travail,a5
+.inc:	addq.w	#1,$3079(a5)
+.nx:	cmp.w	#4,$3079(a5)
+	blt	.st
+	move.w	nc_c282,$c282(a5)
+	move.w	nc_9d90,$9d90(a5)
+	lea	.end(pc),a0		; end of the stages, the score placed
+	bsr	logique
+	tst.l	d0
+	bne	.r
+	lea	ts_ne_start,a0		; the name and callsign
+	bsr	.logic0
+	bne	.r
+	move.w	#1,aff_dac_change	; (screen converted whole : the cinematic's view was shown
+	bsr	screen_show		;  straight in true color)
+	bsr	kb_reset
+.k:	bsr	vsync
+	bsr	kb_next
+	tst.w	d0
+	beq.s	.k
+	bsr	kb_ascii
+	tst.w	d0
+	beq.s	.k
+	move.w	d0,nc_key
+	lea	.key(pc),a0
+	bsr	logique
+	move.l	d0,d7
+	bmi	.r
+	bsr	screen_show
+	tst.l	d7
+	beq.s	.k
+	lea	ts_hs_start,a0		; high scores : the table 12 s, then the strip scrolled up (a step
+	bsr	.logic0			;  every 3 ticks of 60 Hz), again, until a key
+	bne	.r
+	move.w	#1,aff_dac_change
+	bsr	kb_reset
+.t:	lea	ts_hs_table,a0
+	bsr	.logic0
+	bne	.r
+	bsr	screen_show
+	bsr	horloge50
+	move.l	d0,d6
+.tw:	bsr	vsync
+	bsr	kb_next
+	tst.w	d0
+	bne.s	.e
+	bsr	horloge50
+	sub.l	d6,d0
+	cmp.l	#600,d0			; (720 ticks of 60 Hz)
+	blt.s	.tw
+	lea	ts_hs_scroll_start,a0
+	bsr	.logic0
+	bne	.r
+	bsr	horloge50
+	mulu.l	#6,d0
+	move.l	d0,d6			; (ticks of 60 Hz x 5)
+.sw:	bsr	vsync
+	bsr	kb_next
+	tst.w	d0
+	bne.s	.e
+	bsr	horloge50
+	mulu.l	#6,d0
+	move.l	d0,d1
+	sub.l	d6,d1
+	cmp.l	#15,d1			; (3 ticks of 60 Hz)
+	blt.s	.sw
+	add.l	#15,d6
+	lea	ts_hs_scroll_step,a0
+	bsr	logique
+	move.l	d0,d7
+	bmi	.r
+	bsr	screen_show
+	tst.l	d7
+	bne.s	.sw
+	bra	.t
+.e:	lea	travail,a5		; [3004] = 0, series 0
+	clr.w	$3077(a5)
+	clr.w	$3004(a5)
+	clr.w	$c282(a5)
+	clr.w	$9d90(a5)
+	move.w	#-1,$9d92(a5)
+	clr.w	$1bb6(a5)
+	moveq	#0,d0
+.r:	movem.l	(sp)+,d2-d7/a2-a4
+	rts
+.logic0:			; (logique for a routine that leaves d0 : Z = 1 when done)
+	move.l	a0,nc_call
+	lea	.call(pc),a0
+	bsr	logique
+	tst.l	d0
+	rts
+.call:	move.l	nc_call,a0
+	jsr	(a0)
+	moveq	#0,d0
+	rts
+.reset:	bsr	ts_37869		; 0x37869 ; 0x419ee : stage 2, 4 000 points, the TrainSim cockpit
+	move.w	#$10,$c178(a5)		; (as the title leaves it, 0x30e9f(0x10) : the forced wave finds
+	move.w	#1,$3004(a5)		;  no wave of its own, the time runs out, as in the original)
+	clr.w	$307b(a5)
+	move.w	#2,$3079(a5)
+	move.l	#$fa0,$9d98(a5)
+	clr.w	$c4(a5)
+	move.b	#4,$bff4(a5)
+	move.b	#$15,$9d64(a5)
+	moveq	#0,d0
+	rts
+.end:	bsr	F_30cea			; (0x419ee after the stages)
+	bsr	F_3f459
+	bsr	F_3f63c
+	move.l	$9d98(a5),d0
+	bsr	ts_score_place
+	moveq	#0,d0
+	rts
+.key:	move.w	nc_key,d0
+	bsr	ts_ne_key
+	ext.l	d0
+	rts
+
+; The screen shown now (index screen converted).
+screen_show:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	ecran_avant,a0
+	bsr	aff_convertir
+	move.l	ecran_avant,a0
+	bsr	show_screen
+	ifd	ECRAN16
+	bsr	bord_noir
+	endc
+	ifd	ECRAN8
+	bsr	aff_palette_ecrire
+	endc
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+; Keys : kb_reset (the keys held now count once released), kb_next -> d0.w = a key newly pressed
+; (its code), or 0 ; kb_ascii : d0.w = code -> d0.w = its character (the TOS keyboard tables,
+; Keytbl : shifted with a Shift key), or 0.
+kb_reset:
+	movem.l	d0/a0-a1,-(sp)
+	lea	touches,a0
+	lea	kb_held,a1
+	move.w	#128-1,d0
+.h:	tst.b	(a0,d0.w)
+	sne	(a1,d0.w)
+	dbra	d0,.h
+	movem.l	(sp)+,d0/a0-a1
+	rts
+kb_next:
+	movem.l	d1/a0-a1,-(sp)
+	lea	touches,a0
+	lea	kb_held,a1
+	moveq	#1,d1
+.l:	tst.b	(a0,d1.w)
+	bne.s	.p
+	clr.b	(a1,d1.w)
+	bra.s	.n
+.p:	tst.b	(a1,d1.w)
+	bne.s	.n
+	st	(a1,d1.w)
+	move.w	d1,d0
+	bra.s	.f
+.n:	addq.w	#1,d1
+	cmp.w	#128,d1
+	blt.s	.l
+	moveq	#0,d0
+.f:	movem.l	(sp)+,d1/a0-a1
+	rts
+kb_ascii:
+	movem.l	d1-d2/a0-a2,-(sp)
+	move.w	d0,-(sp)
+	tst.l	kb_tables
+	bne.s	.t
+	moveq	#-1,d0			; Keytbl(-1, -1, -1) : its tables
+	move.l	d0,-(sp)
+	move.l	d0,-(sp)
+	move.l	d0,-(sp)
+	move.w	#16,-(sp)
+	trap	#14
+	lea	14(sp),sp
+	move.l	d0,kb_tables
+.t:	move.w	(sp)+,d1
+	move.l	kb_tables,a0
+	move.l	(a0),a1			; unshifted
+	tst.b	touches+$2a
+	bne.s	.s
+	tst.b	touches+$36
+	beq.s	.u
+.s:	move.l	4(a0),a1		; shifted
+.u:	and.w	#$7f,d1
+	moveq	#0,d0
+	move.b	(a1,d1.w),d0
+	movem.l	(sp)+,d1-d2/a0-a2
+	rts
 
 ; Un tour : pendant le lancement, un pas de lancement (puis la fin de l'etape), ensuite un tour de
 ; la boucle du vol -> d0 = 0, AE (fin du vol), ou -1 (branche non modelisee : code dans
@@ -1582,6 +1837,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"fin_mission.i"
 	include	"funerailles.i"
 	include	"title_menu.i"
+	include	"trainsim.i"
 	include	"depart.i"
 	include	"afficher.i"
 	endc
@@ -1659,6 +1915,12 @@ rb_un:		ds.l	1		; replique suivante prete (repliques_boucle : brief_un, debrief_
 db_joue:	ds.w	1		; debriefing du commandant joue (fm_avant_debrief)
 fu_arg:		ds.w	1		; funerailles : 1 le joueur, 0 un ailier (funerailles)
 tmn_held:	ds.b	128		; title menu : keys held (a press counts once)
+kb_held:	ds.b	128		; keys held (kb_next)
+kb_tables:	ds.l	1		; TOS keyboard tables (Keytbl), 0 : not read yet
+nc_call:	ds.l	1		; new campaign : routine called by .logic0
+nc_c282:	ds.w	1		; C282, 9D90 kept during the stages
+nc_9d90:	ds.w	1
+nc_key:		ds.w	1		; key given to ts_ne_key
 tmn_buttons:	ds.b	1		; mouse buttons last seen
 tmn_show:	ds.b	1		; cursor moved or screen changed : to be shown
 	even

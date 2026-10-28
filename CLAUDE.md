@@ -16,6 +16,8 @@ francais.
   EmuTOS prend >200 VBL : capturer a 400 minimum.
 - `scripts/serie.sh PROG.PRG VBL NOMBRE [PAS]` : serie de captures (animation image par image,
   avec une variante AUTOTEST).
+- `scripts/keyseq.sh PROG.PRG "t:code ..." VBL N PAS DOSSIER` : touches appuyees a t secondes (temps
+  reel), N captures toutes les PAS VBL (ex. la nouvelle campagne : "12:31 30:46 ...").
 - `scripts/keytest.sh PROG.PRG CODE` : maintient une touche (code ST decimal, 77 = droite) et
   capture 2 images. Toujours faire un temoin avec une touche sans effet (30 = A).
 - `scripts/fige.sh [dossier]` : captures de reference (`-DFIGE=n`) ; `tools-py/compare_png.py ref
@@ -100,7 +102,9 @@ francais.
   (`VOLB8.PRG`) ; images, polices et tables : `make_images.py` ->
   `build/data/images.bin`) ; `-DSANS_AFFICHAGE` : rendu minimal des objets projetes ; part de la tete d'une etape du TrainSim construite depuis WC.EXE
   (`make_vol.py`, `make VOL_ETAT="capture n" -B build/data/vol_etat.bin` : un etat capture),
-  demarre sur le menu du titre (`src/title_menu.i`, boucle `title_menu` : "Start Vega Campaign" ;
+  demarre sur le menu du titre (`src/title_menu.i`, boucle `title_menu` : "Start Vega Campaign" ->
+  nouvelle campagne, `new_campaign` : TrainSim impose, Game Over, nom, scores (`src/trainsim.i`), puis
+  le briefing ;
   touches 1 a 4 : TrainSim contre l'adversaire n ; Echap : sortie ; `MENU=1 aff68.py` : menu compare
   au modele `title_menu.py`) ; sans affichage : adversaire choisi par 1 a 4 dans les 2 premieres
   secondes, ou 5 : mission 1 de la campagne

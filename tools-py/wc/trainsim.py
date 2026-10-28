@@ -178,7 +178,8 @@ def F_40a97(m):
         for di in range(si + 1, 6):
             if _score(m, di) > _score(m, si):
                 a, b = TABLE + 5 * si, TABLE + 5 * di
-                m.d[a:a + 5], m.d[b:b + 5] = m.d[b:b + 5], m.d[a:a + 5]
+                ea, eb = bytes(m.d[a:a + 5]), bytes(m.d[b:b + 5])
+                m.d[a:a + 5], m.d[b:b + 5] = eb, ea
 
 
 def F_40b68(m, pilot, score):
