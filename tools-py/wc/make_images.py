@@ -39,7 +39,8 @@ BLOCS = {
     31: [0, 1, 2], 32: [0, 1, 2], 33: [0, 1, 2], 34: [0, 1, 2],   # SHIPTYPE.V09 a V12
     51: None,            # SHIPTYPE.V29
     # campagne (mission 1 : releves sur le monde du Falcon, monde.py c)
-    1: [4, 7, 8],        # SCRAMBLE.VGA : hangar (appontage), tube de lancement, pont (appontage)
+    1: [1, 3, 4, 5, 6, 7, 8, 9],   # SCRAMBLE.VGA : hangar, support, lutins, mecanicien, bouche, tube,
+                                   #  pont, degats (appontage, debriefing, lancement)
     17: None,            # PCSHIP.V00 : cockpit du Hornet
     22: [0, 1, 2], 23: [0, 1, 2], 24: [0, 1, 2], 25: [0, 1, 2],   # SHIPTYPE.V00 a V03
     30: None,            # SHIP.V08 : Tiger's Claw

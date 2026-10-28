@@ -1035,3 +1035,191 @@ def F_3c22e(m, s):
     m.affichage(0x10612, hangar)
     m.sw(0x3BCE, 0)
     m.sw(0x2E06, 1)
+
+
+# --- debriefing (apres l'appontage : 0x39c55(0x6f38())) -------------------------------------------
+def F_6f38(m):
+    """Etat du chasseur (0 a 3) : pannes (C17A x 5), carburant perdu (D22C x 30 / classe +0x10),
+    blindages perdus (2 x somme de 4 (max - reste) / max, classe +5F a +65) ; seuils 5, 40, 70."""
+    cl = 0x49DC + 0x6F * m.w(ia.CLASSE)
+    di = m16(m.w(0xC17A) * 5)
+    di = m16(di + int((m.b(0xD22C) * 0x1E) / m.w(cl + 0x10)))
+    dx = 0
+    for k, a in enumerate((0xC85E, 0xC860, 0xC862, 0xC864)):
+        mx = m.w(cl + 0x5F + 2 * k)
+        dx = m16(dx + int(m16(m16(mx - m.w(a)) * 4) / mx))
+    di = m16(di + m16(dx * 2))
+    return 0 if di < 5 else 1 if di < 0x28 else 2 if di < 0x46 else 3
+
+
+def F_74e5(m, c, f, coul, fond):
+    """Contexte de texte c : police f (FONTS.FNT bloc f, chargee une fois en 9EB4 + 4 f), couleurs ;
+    contexte courant (0xd820)."""
+    import texte as T
+    if m.l(0x9EB4 + 4 * f) == 0:
+        m.sl(0x9EB4 + 4 * f, m.affichage_l(0x72DB, 0, f, 0x10 if f == 1 else 0))
+    m.sl(c + 6, m.l(0x9EB4 + 4 * f))
+    m.sb(c + 0xA, coul)
+    m.sb(c + 0xB, fond)
+    T.F_d820(m, c)
+
+
+def F_54aa(m):
+    """Contexte des sous-titres des scenes (A82A) : A98E = l'ecran entier (A83C) a partir de la
+    ligne 152, tampon A8A6, police 0, couleurs 2E17 / 2E16."""
+    m.d[0xA98E:0xA99E] = bytes(m.d[0xA83C:0xA84C])
+    m.sw(0xA994, 0x98)
+    m.sw(0xA82A, 0xA98E)
+    m.sw(0xA836, 0xA8A6)
+    m.sb(0xA83A, 2)
+    F_74e5(m, 0xA82A, 0, m.b(0x2E17), m.b(0x2E16))
+    import texte as T
+    T.F_d820(m, 0xA82A)
+
+
+def _image_scene(m, x, y, img, i):       # (banc : pas d'ecran)
+    if hasattr(m, "ram"):
+        import pilotes as P
+        P.tm_image(m, 0x9ED6, x, y, img, i)
+
+
+def F_394d3(m):
+    """Une image de la scene du debriefing (si le compteur B0 arrive a 0 : B2 pas sur B2) dans
+    9ED6 : hangar (SCRAMBLE.VGA bloc 1), lutins 0, 3, 4, 2, chasseur (fichier du cockpit, bloc 8 :
+    selon la classe C242), ses degats (bloc 9 : table 20B0 + 0xA0 c, 5 octets par degat ; ordre
+    9A90), le mecanicien (bloc 5) et sa bouche (bloc 6, image 9AE4) ; montree (0x54f8)."""
+    m.sw(0xB0, m.w(0xB0) - 1)
+    if m.w(0xB0) >= 1:
+        return
+    m.sw(0xB0, m.w(0xB2))
+    x0, y0 = m.w(0x9AB8), m.w(0x9ABA)
+    _image_scene(m, m16(m.w(0x9AE6) - 1), m.w(0x9AE8), m.l(0x9ABC), 0)
+    _image_scene(m, m.w(0x9AE6), m.w(0x9AE8), m.l(0x9ABC), 1)
+    for i in (0, 3, 4, 2):
+        F_392a5(m, i)
+    if m.b(0x9ADC) == 0:
+        _image_scene(m, m16(x0 + 0x28), m16(y0 - 0x28), m.l(0x9AD4), m.w(0x9AE4))
+    c = m.w(0xC242)
+    ch = m.l(0x9AD8)
+    if 0 <= c <= 3:
+        _image_scene(m, m16(x0 + 0xA), m16(y0 - (0x19, 0x10, 0xF, 0xB)[c]), m.l(0x9AC4), m.w(0x9B10))
+        _image_scene(m, x0, y0, ch, 0)
+        if c == 0:                       # (verriere tournee, 0x7a8a)
+            if hasattr(m, "ram"):
+                import pilotes as P
+                P.su_dessiner(m, 0x9ED6, m.w(0x9ACC), m.w(0x9ACE), ch, 1, m.w(0x9AEA), 0xFF, 0)
+        else:
+            dx, dy = ((0x99, 5), (0x94, 0), (0x9E, 6))[c - 1]
+            _image_scene(m, m16(x0 + dx), m16(y0 + dy), ch, 2)
+            _image_scene(m, m.w(0x9ACC), m.w(0x9ACE), ch, 1)
+    for di in range(m.w(0x9ADE)):
+        si = (0x20B0 + c * 0xA0 + _s8(m.b(0x9A90 + di)) * 5) & 0xFFFF
+        _image_scene(m, m16(x0 + m.w(si + 1)), m16(y0 + m.w(si + 3)), m.l(0x9B12), m.b(si))
+    if m.b(0x9ADC) == 1:
+        if m.w(0x9AEC) != -1000:
+            _image_scene(m, m.w(0x9AEC), m.w(0x9AEE), m.l(0x9AC0), 0)
+        _image_scene(m, 0x64, 0x7F, m.l(0x9AD4), m.w(0x9AE4))
+    m.affichage(0x54F8)
+    m.image()
+
+
+def F_39c55(m, g):
+    """Debriefing (etat g du chasseur, 0x6f38) : scene du hangar (tampon 9ED6, 0x542b ; sous-titres
+    0x54aa) ; degats tires au hasard ([2330 + 2 g] parmi 32, sans doublon : 9A90) ; images
+    (cockpit bloc 8 ; SCRAMBLE.VGA blocs 1, 3, 4, 9, 5, 6) ; lutins 3, 4, 0, 2 ; 30 images (le
+    chasseur avance), 30 avec le mecanicien qui parle (bouche : octets [237B + 2 g] apres la 7e) ;
+    sous-titre [2338 + 2 g] (0x109b2, "%X%Y%F%s%P" : x 0, y 160, couleur 2E18) ; attente de 300
+    ticks ou d'une touche (0x7adb). (Une touche abrege : hors modele.)"""
+    import cockpit
+    import texte as T
+    ds = getattr(m, "ds", 0)
+    m.affichage(0x3F764, 0x1D)
+    m.affichage(0x7EEB, 0x1D, 2, 1)
+    m.affichage(0xEA79, 0x184, 0x168)
+    m.affichage(0x542B)
+    m.sw(0x9ADE, m.w(0x2330 + 2 * g))
+    for di in range(m.w(0x9ADE)):
+        while True:
+            r = ia.F_ae23(m, 0x1F, 0) & 0xFF
+            if all(m.d[0x9A90 + k] != r for k in range(di)):
+                break
+        m.sb(0x9A90 + di, r)
+    m.sb(0x9D64, m.b(0xC242) + 0x11)
+    m.sl(0x9AD8, m.affichage_l(0x72DB, m.b(0x9D64), 8, 0))
+    m.sl(0x9ABC, m.affichage_l(0x72DB, 1, 1, 0))
+    m.sl(0x9AC4, m.affichage_l(0x72DB, 1, 3, 0))
+    loc = m.affichage_l(0x72DB, 1, 4, 0)
+    m.sl(0x9B12, m.affichage_l(0x72DB, 1, 9, 0))
+    m.sl(0x9AC0, m.affichage_l(0x72DB, 1, 5, 0))
+    m.sb(0x9ADC, 1)
+    m.sl(0x9AD4, m.affichage_l(0x72DB, 1, 6, 0))
+    F_54aa(m)
+    m.sw(0x9AAE, 0x9ED6)
+    m.sw(0x9AE6, 0x20)
+    m.sw(0x9AE8, 0)
+    F_39424(m, 3, 0x8C, 0x58, 2, 0, loc, 0x80, 0, 0)
+    F_39424(m, 4, 0x8B, 0x58, 2, 0, loc, 0x80, 0, 0)
+    F_39424(m, 0, 0xF0, 0x5E, -1, 0, loc, 0x100, 0, 0x10)
+    F_39424(m, 2, 0xA0, 0x78, 0, 0, loc, 0x100, 0, 0)
+    m.sw(0x9AE4, 0)
+    m.sw(0x9B10, 0x22)
+    m.sw(0x9AEC, -1000)
+    c = m.w(0xC242)
+    if 0 <= c <= 3:                      # place du chasseur, de sa verriere
+        y, dx, dy = ((0x8C, -0x37, -0x19), (0x82, -0x1E, -5), (0x86, 0, -2), (0x7E, -0x1C, -0xD))[c]
+        m.sw(0x9AB8, 0x7C)
+        m.sw(0x9ABA, y)
+        m.sw(0x9ACC, 0x7C + dx)
+        m.sw(0x9ACE, y + dy)
+        if c == 0:
+            m.sw(0x9AEA, 0x168)
+    son = cockpit.son(m, 0x59E, ds, 0, 0x60, 0x40, 0, 9)
+    m.sw(0xB0, 1)
+    for _ in range(0x1E):
+        F_394d3(m)
+        m.sw(0x9ABA, m.w(0x9ABA) - 2)
+        m.sw(0x9ACE, m.w(0x9ACE) - 2)
+    m.affichage(0x8494, son, 0)
+    m.sw(0x9AEC, m.w(0x9AB8) + 0xB4)
+    m.sw(0x9AEE, m.w(0x9ABA) + 0x32)
+    p = m.w(0x237B + 2 * g) & 0xFFFF
+    son = cockpit.son(m, 0x58E, ds, 0, 0x60, 0x40, 0, 9)
+    m.sw(0xB0, 1)
+    for si in range(0x1E):
+        if m.w(0xC752) == 0x1D:
+            m.sw(0xB0, 1)
+        F_394d3(m)
+        m.sw(0x9AEC, m.w(0x9AEC) - 4)
+        m.sw(0x9AEE, m.w(0x9AEE) - 1)
+        if c == 0:
+            m.sw(0x9AEA, m.w(0x9AEA) - 2)
+        elif c in (1, 3) or c == 2 and si:
+            m.sw(0x9ACC, m.w(0x9ACC) + 2)
+        elif c == 2:
+            m.sw(0x9ACE, m.w(0x9ACE) - 1)
+        if si > 6 and m.d[p] != 0x40:
+            m.sw(0x9AE4, _s8(m.d[p]))
+            p += 1
+    m.affichage(0x8494, son, 0)
+    if hasattr(m, "ram"):
+        import pilotes as P
+        P.tm_remplir(m, 0xA98E, m.b(0x2E16) & 0xFF)
+    args = (0, 0xA0, m.b(0x2E18) & 0xFF, m.w(0x2338 + 2 * g) & 0xFFFF)
+    if hasattr(m, "ram"):
+        T.F_109b2(m, cockpit.chaine_ds(m, 0x2457), *args)
+    else:                                # (banc : frontiere, ecritures relevees)
+        m.affichage(0x109B2, 0x2457, *args)
+    m.affichage(0x7550, 0)
+    m.affichage(0x7ADB, 0x12C)
+    m.affichage(0x7F4F)
+    for a in (0x9AD8, 0x9ABC, 0x9AC4):
+        m.affichage(0x10612, m.l(a))
+    m.affichage(0x10612, loc)
+    for a in (0x9B12, 0x9AC0, 0x9AD4):
+        m.affichage(0x10612, m.l(a))
+    m.affichage(0x5490)
+    if hasattr(m, "ram"):
+        import pilotes as P
+        P.tm_remplir(m, 0xA98E, m.b(0x2E16) & 0xFF)
+    m.affichage(0x7F11)
+    m.affichage(0x3F7B4, 0x1D)

@@ -115,6 +115,15 @@ GLOBALES = (
     # seule plage), script de la camera, lutins (0x16 octets : x, y, dx, dy ; +B script ; +D image ;
     # +11 angle, +13 echelle ; les octets restent)
     (0x9AAE, 1, 2), (0x9AE6, 2, 2), (0x25C2, 24, 2), (0x260A, 32, 2), (0x264A, 14, 2),
+    # debriefing : descripteur et contexte des sous-titres (A98E, A82A : comme 9EA2, 9EE6), places du
+    # chasseur, de sa verriere, du mecanicien, images, tables par etat (2330, 2338, 237B), degats
+    # (20B0 : 5 octets par degat, 32 par classe x 4 : image, puis dx, dy en mots)
+    (0xA98E, 8, 2), (0xA82A, 3, 2), (0xA830, 1, 4), (0xA836, 2, 2),
+    (0x9ADE, 1, 2), (0x9AB8, 2, 2), (0x9ACC, 2, 2), (0x9AE4, 1, 2), (0x9B10, 1, 2), (0x9AEA, 3, 2),
+    (0x9AD8, 1, 4), (0x9ABC, 1, 4), (0x9AC4, 1, 4), (0x9B12, 1, 4), (0x9AC0, 1, 4), (0x9AD4, 1, 4),
+    (0x2330, 4, 2), (0x2338, 4, 2), (0x237B, 4, 2),
+) + tuple(e for k in range(128) for e in ((0x20B1 + 5 * k, 1, 2), (0x20B3 + 5 * k, 1, 2))
+) + (
 ) + tuple(e for i in range(5) for e in ((0x2042 + 0x16 * i, 4, 2), (0x204D + 0x16 * i, 1, 2),
                                        (0x204F + 0x16 * i, 1, 4), (0x2053 + 0x16 * i, 2, 2))
 ) + (

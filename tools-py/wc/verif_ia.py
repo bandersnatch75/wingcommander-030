@@ -97,6 +97,9 @@ FONCTIONS = {
     # appontage : cinematique, lutins des scenes
     0x3C22E: (mission.F_3c22e, 1, 0), 0x39424: (lambda m, x, y, dx, dy, img, e, a, d, i: mission.F_39424(m, i, x, y, dx, dy, img, e, a, d), 9, 0), 0x392A5: (mission.F_392a5, 1, 0),
     0x30D62: (mission.F_30d62, 0, 0),
+    # debriefing : scene du hangar, etat du chasseur, contexte des sous-titres, polices
+    0x39C55: (mission.F_39c55, 1, 0), 0x394D3: (mission.F_394d3, 0, 0), 0x6F38: (mission.F_6f38, 0, 16),
+    0x54AA: (mission.F_54aa, 0, 0), 0x74E5: (mission.F_74e5, 4, 0),
     0x2A9A6: (ia.F_2a9a6, 0, 0), 0x2F87D: (ia.F_2f87d, 1, 0), 0x44DE3: (ia.F_44de3, 1, 16),
     0x26BDA: (ia.F_26bda, 1, 32), 0x4522E: (ia.F_4522e, 2, 0), 0x27F90: (ia.F_27f90, 2, 16),
     0x44018: (ia.F_44018, 3, 0), 0x440ED: (ia.F_440ed, 3, 0), 0x459AE: (ia.F_459ae, 3, 0),
@@ -169,7 +172,9 @@ AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
              # (0x76e1, taille 0x113e1, malloc 0x4adf, lecture 0x71f0), musique (0xc942, 0x7f2e)
              0x3F764, 0x3F7B4, 0x76E1, 0x113E1, 0x4ADF, 0x71F0, 0xC942, 0x7F2E,
              0x3E665,             # (pilote perdu : texte)
-             0xB4CE, 0x8494)      # (appontage : son modifie, arrete)
+             0xB4CE, 0x8494,      # (appontage : son modifie, arrete)
+             # debriefing : tampon de la scene, recopie, rendu ; entrees, attente, musique
+             0x542B, 0x54F8, 0x5490, 0xEA79, 0x7ADB, 0x7F4F)
 # idem, relevees au site d'appel (overlay 10F0 charge a l'appel puis libere) : site -> (fonction,
 # instruction suivante)
 SITES = {0x2CA96: (0x24F77, 0x2CA9B),

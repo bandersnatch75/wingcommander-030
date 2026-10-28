@@ -112,7 +112,8 @@ main:
 	ifd	AFFICHAGE
 	move.l	#aff_crochet,crochet_affichage
 	move.l	#aff_crochet_r,crochet_rapide
-	move.l	#image_cine,crochet_image	; (pilote automatique : autopilote.i ; mort : mort.i)
+	move.l	#image_cine,crochet_image
+	move.l	#attente_db,crochet_attente	; (debriefing : debriefing.i)	; (pilote automatique : autopilote.i ; mort : mort.i)
 	move.l	#fondu_ecran,crochet_fondu	; (mort : mort.i)
 	move.l	#images_bin,aff_images
 	move.l	#ecran_idx,aff_ecran
@@ -526,6 +527,40 @@ image_cine:
 	bsr	vsync
 	bra.s	.w
 .ok:	move.l	d0,derniere
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+; Attente du debriefing (crochet_attente, 0x7adb) : d0.w = ticks de 60 Hz, ou une touche nouvellement
+; appuyee (les touches deja tenues, ou celles de l'autotest, ne comptent pas) ; image montree d'abord.
+attente_db:
+	movem.l	d0-d7/a0-a6,-(sp)
+	mulu	#5,d0			; (ticks de 50 Hz)
+	divu	#6,d0
+	and.l	#$ffff,d0
+	move.l	d0,d4
+	lea	touches,a0		; touches tenues au debut
+	lea	at_tenues,a1
+	moveq	#128/4-1,d1
+.c:	move.l	(a0)+,(a1)+
+	dbra	d1,.c
+	bsr	image_cine
+	bsr	horloge50
+	move.l	d0,d5
+.w:	bsr	vsync
+	lea	touches,a0
+	lea	at_tenues,a1
+	moveq	#128-1,d1
+.k:	move.b	(a1)+,d2
+	not.b	d2
+	and.b	(a0)+,d2
+	bne.s	.f
+	dbra	d1,.k
+	bsr	horloge50
+	sub.l	d5,d0
+	cmp.l	d4,d0
+	blt.s	.w
+.f:	bsr	horloge50
+	move.l	d0,derniere
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
@@ -1245,6 +1280,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"mort.i"
 	include	"ejection.i"
 	include	"appontage.i"
+	include	"debriefing.i"
 	include	"depart.i"
 	include	"afficher.i"
 	endc
@@ -1318,6 +1354,7 @@ sommes:		ds.l	2000
 sommes_n:	ds.l	1
 	endc
 ecran_avant:	ds.l	1		; affiche
+at_tenues:	ds.b	128		; touches tenues au debut de l'attente du debriefing (attente_db)
 ecran_arriere:	ds.l	1		; en cours de dessin
 derniere:	ds.l	1		; horloge50 du dernier tour (pas de 2 ticks)
 tours:		ds.l	1		; tours joues (lancement compris)

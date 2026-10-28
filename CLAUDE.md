@@ -110,7 +110,8 @@ francais.
   mort au tour 200 (AE = 4 force), cinematique de la mort et fondu au noir (`src/mort.i` ; `scripts/serie.sh VOLMO.PRG 600
   24 25`) ; `VOLEJ.PRG` (`-DEJECTION=200`) : ejection au tour 200 (AE = 2 force ; `src/ejection.i` ;
   `scripts/serie.sh VOLEJ.PRG 600 48 40`) ; `VOLAN.PRG` (`-DAPPONTAGE=200`) : au tour 200 joueur
-  devant le porte-avions, appontage (`src/appontage.i` ; `scripts/serie.sh VOLAN.PRG 600 40 40`) ; avant la mission de la
+  devant le porte-avions, appontage et debriefing (`src/appontage.i`, `src/debriefing.i` ;
+  `scripts/serie.sh VOLAN.PRG 600 40 40`, `VOLAN.PRG 1500 16 40`) ; avant la mission de la
   campagne, briefing anime (scenes, plan, sous-titres ; 7 pas de 70 Hz toutes les 5 VBL) :
   `src/briefing.i`, Espace / Echap ; `VOLBR.PRG` : VOLAC avec le briefing, `scripts/serie.sh
   VOLBR.PRG 500 24 150` : tout le briefing), preparation de la

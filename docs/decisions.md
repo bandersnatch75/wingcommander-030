@@ -627,3 +627,21 @@ dans `CLAUDE.md` (Decisions d'architecture).
   (`scripts/serie.sh VOLAN.PRG 600 40 40`) : approche au-dessus du pont, hangar, "Fin du vol : AE = 1".
 - **Suite** : le debriefing (`0x39c55` : scene du hangar, "You got away pretty clean, sir!"), la fin
   de mission, les funerailles (`0x3a385`).
+
+## 2026-10-28 : debriefing dans le hangar
+
+- **Fait** : `0x39c55`, `0x394d3`, `0x6f38`, `0x54aa`, `0x74e5` : modele `mission.F_39c55`... ; 68030
+  `src/debriefing.i` ; VOL.PRG : apres l'appontage, AE = 0, `662E` = -1, debriefing (`F_appontage`).
+  `0x3f63c` (fin de la mission, avant le debriefing dans l'original) : a faire.
+- **Falcon** : comme le briefing, le tampon de la scene (`9ED6`) est l'ecran a partir de la ligne 24
+  (l'original : tampon hors ecran recopie par `0x54f8` ; `monde.py` : `0x542b`, `0x54f8`, `0x5490`) ;
+  attente `0x7adb` : `crochet_attente` (voljeu.s : `attente_db`, 300 ticks de 60 Hz ou une touche
+  nouvellement appuyee : les touches tenues, ou celles de l'autotest, ne comptent pas). `etat68` :
+  `A98E`, `A82A`, places du debriefing, images, tables `2330`, `2338`, `237B`, degats (`20B0`).
+  `images.bin` : SCRAMBLE.VGA blocs 1, 3, 5, 6, 9.
+- **Verifie** : contre l'original : `0x6f38` et les lutins, 0 ecart ; `0x394d3`, `0x54aa`, `0x74e5`
+  non releves par `verif_ia` (appels proches de frontieres) : verifies par les images (banc) et
+  aff68. 68030 contre modele (`APPONT=30 aff68.py c 100`) : 245 images (appontage et
+  debriefing), 0 differente, etat et ecran final identiques. Hatari : `VOLAN.PRG` (`scripts/serie.sh
+  VOLAN.PRG 1500 16 40`) : hangar, mecanicien, sous-titre 5 s, comme l'original (banc).
+- **Suite** : la fin de mission (`0x3f63c`, ce qui suit le debriefing), les funerailles (`0x3a385`).

@@ -1284,6 +1284,28 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   joueur place devant le porte-avions) : `0x392a5` (580 appels), `0x39424`, `0x30d62`, `0x2988d` (vue
   15), `0x2acf9`, `0x2a1bd`, `0x3f459` : 0 ecart ; 68030 contre modele (`APPONT=30 aff68.py c 100`) :
   185 images, 0 differente.
+- **Debriefing** (2026-10-28 ; apres l'appontage : `AE` = 0, `662E` = -1, `0x3f63c` (fin de la
+  mission : a faire), puis `0x39c55(0x6f38())`). **`0x6f38`** : etat du chasseur 0 a 3 (pannes `C17A`
+  x 5, + carburant perdu `D22C` x 30 / classe `+0x10`, + 2 x somme des 4 blindages perdus (`C85E`...)
+  x 4 / max (classe `+0x5F`...) ; seuils 5, 40, 70). **`0x39c55(g)`** : musique ; `0x542b` (ecran
+  efface, decoupe lignes 24-151, tampon de la scene `9ED6` 320 x 128 alloue, `0xdc35`) ; `[2330 + 2 g]`
+  degats (0, 8, 16, 24) tires au hasard parmi 32 sans doublon (`0xae23(31, 0)`, `9A90`) ; images :
+  fichier du cockpit bloc 8 (chasseur, `9AD8`), SCRAMBLE.VGA blocs 1 (hangar), 3 (support), 4 (lutins),
+  9 (degats), 5 (mecanicien), 6 (bouche) ; `0x54aa` (contexte des sous-titres `A82A` : `A98E` = ecran
+  a partir de la ligne 152, police 0 par `0x74e5`, couleurs `2E17` / `2E16`) ; lutins 3, 4, 0, 2 ;
+  places selon la classe `C242` (chasseur `9AB8` / `9ABA`, verriere `9ACC` / `9ACE`, angle `9AEA`).
+  **30 images** (`0x394d3` : une image tous les `B2` pas ; hangar, lutins, support, chasseur, verriere
+  (classe 0 : tournee par SUPERTM), degats (table `20B0 + 0xA0 c + 5 d` : image, dx, dy), mecanicien,
+  bouche ; recopie `0x54f8`) : le chasseur avance (y - 2) ; **30 images** : le mecanicien entre (x - 4,
+  y - 1), la verriere s'ouvre, la bouche suit `[237B + 2 g]` (octets, 0x40 a la fin) a partir de la
+  8e ; sous-titre `[2338 + 2 g]` ("You got away pretty clean, sir!", "Looks like it got a little hot
+  [quote of the game's text removed]
+  par `0x109b2` ("%X%Y%F%s%P" : x 0, y 160, couleur `2E18`) ; attente `0x7adb(300)` (ticks de 60 Hz, ou
+  une touche) ; images rendues, `0x5490`. **Verifie** : contre l'original (`verif_ia.py -g -q -l 20`) :
+  `0x6f38` (23 appels) et les lutins (`0x392a5`, 580 appels avec l'appontage) : 0 ecart ; `0x394d3`,
+  `0x54aa`, `0x74e5` : pas releves par l'outil (appels proches de frontieres, `0x74e5` -> `0x72db` ;
+  `0x54f8`) ; 68030 contre modele (`APPONT=30 aff68.py c 100`) : appontage et debriefing, 245 images,
+  0 differente, ecran final (sous-titre) identique ; images semblables aux captures du banc.
 - **Collisions** (modelisees, 0 ecart ; `0x2b89d` selon le type de i) : **leurre** (11,
   `0x2bb31`) : sauf contre son tireur pendant son delai, poussee = vitesse x masse (`0x28802`),
   puis explosion, vitesse nulle. **Missile** (10, `0x2bade`) : test sur l'image (`0x48610`,

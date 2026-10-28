@@ -43,7 +43,7 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i"]
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i"]
 SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
@@ -582,11 +582,14 @@ def main():
                 try:
                     mission.F_3f459(m)
                     mission.F_3c22e(m, m.w(0x662E))
+                    m.sw(0xAE, 0)
+                    m.sw(0x662E, -1)
+                    mission.F_39c55(m, mission.F_6f38(m))
                 except ia.NonModelise as e:
                     print("appontage : modele :", e)
                     return 1
                 nm = u.appel("appontage")
-                print(f"  (appontage : {len(u.images_modele)} images, {len(u.cine_ecarts)} differentes)"
+                print(f"  (appontage et debriefing : {len(u.images_modele)} images, {len(u.cine_ecarts)} differentes)"
                       + (f" : {u.cine_ecarts[:4]}" if u.cine_ecarts else ""))
                 if nm or not comparer(m, u, "appontage", vues=True) or u.cine_ecarts:
                     print(f"appontage : branche non modelisee {nm}") if nm else None

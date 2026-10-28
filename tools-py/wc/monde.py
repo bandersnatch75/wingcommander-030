@@ -173,6 +173,23 @@ class Monde(frontieres.Falcon, pc.MemPC):
         return super().affichage(off, *args)
 
 
+def _542b(m):
+    """0x542b : ecran efface (2E16), decoupe de l'ecran lignes 24 a 151 ; scene (9ED6) : l'ecran a
+    partir de la ligne 24, 320 x 128."""
+    import briefing
+    P.tm_remplir(m, 0xA83C, m.b(0x2E16) & 0xFF)
+    m.sw(0x9EA8, 0x18)
+    m.sw(0x9EAC, 0x97)
+    for k, v in enumerate((0xA000, briefing.TABLE_SCENE, 0, 0, 319, 127, 0, 0xA000)):
+        m.sw(0x9ED6 + 2 * k, v)
+
+
+def _5490(m):                                # 0x5490 : scene rendue, decoupe de l'ecran entier
+    m.frontiere(0xE101, 0x9ED6)
+    m.sw(0x9EA8, 0)
+    m.sw(0x9EAC, 0xC7)
+
+
 def _71f0(m, f, b, p):
     """Bloc b du fichier f lu en DGROUP:p (la table des vues de la capsule : des mots, dans l'ordre
     du 68030 sur le Falcon : m.vues_capsule, pour la comparaison)."""
@@ -310,6 +327,14 @@ AFFICHAGES = {
     0x4ADF: lambda m, n: m.frontiere(0x4ADF, n),
     0x71F0: lambda m, f, b, p: _71f0(m, f, b, p),
     0x3E665: cockpit.F_3e665,                 # (pilote perdu : texte centre)
+    # scenes du hangar (debriefing) : tampon de la scene = l'ecran a partir de la ligne 24 (comme le
+    # briefing ; l'original : 9ED6 hors ecran, recopie par 0x54f8)
+    0x542B: lambda m: _542b(m),
+    0x54F8: lambda m: 0,
+    0x5490: lambda m: _5490(m),
+    0x7ADB: lambda m, *a: 0,                  # (attente : VOL.PRG)
+    0x7F4F: lambda m: 0,
+    0xEA79: lambda m, *a: 0,
 }
 
 
