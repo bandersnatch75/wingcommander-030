@@ -1,158 +1,158 @@
-# Tests sur du vrai materiel
+# Tests on real hardware
 
-Le portage est developpe et verifie sous Hatari (Falcon 16 MHz, EmuTOS 1.4). Cette liste
-rassemble ce qu'Hatari ne peut pas garantir, a verifier sur de vraies machines. Elle s'enrichit
-au fil du travail : **chaque fonction qui depend du materiel y ajoute ses tests** (video, son,
-cache, timings, commandes, accelerateur, TOS 4.04).
+The port is developed and checked under Hatari (Falcon 16 MHz, EmuTOS 1.4). This list
+gathers what Hatari cannot guarantee, to check on real machines. It grows along the
+work : **each feature that depends on the hardware adds its tests here** (video, sound,
+cache, timings, controls, accelerator, TOS 4.04).
 
-Resultat : `OK`, `KO` (avec une description, une photo ou une video de l'ecran), `-` (non fait).
-Noter pour chaque seance : machine, memoire, TOS, moniteur, carte acceleratrice, disque.
+Result : `OK`, `KO` (with a description, a photo or a video of the screen), `-` (not done).
+Note for each session : machine, memory, TOS, monitor, accelerator card, disk.
 
-(Modele de l'atari-port-kit : les tests generiques du socle sont deja la ; ajouter ceux du jeu.)
+(Template of the atari-port-kit : the generic tests of the base are already there ; add those of the game.)
 
-## Kit de test
+## Test kit
 
-Prepare par `scripts/kit-test.sh` dans `kit-test/` (a copier dans un meme dossier du disque) :
+Prepared by `scripts/kit-test.sh` in `kit-test/` (to copy into a single folder of the disk) :
 
-| Fichier | Contenu |
+| File | Contents |
 |---|---|
-| `WINGCOM.PRG` | le jeu tel que distribue |
-| `BANCMEM.PRG` | outil : mesures de la memoire et de l'affichage (section M) ; resultats dans `MESURES.TXT` |
-| `RASTEST.PRG` | outil : effets raster du Videl (section R) |
-| `*.DAT` | les donnees (dans le meme dossier) |
-| `README.TXT`, `TESTS.TXT`, `VERSION.TXT` | readme, cette liste, md5 et version |
+| `WINGCOM.PRG` | the game as distributed |
+| `BANCMEM.PRG` | tool : measures of the memory and of the display (section M) ; results in `MESURES.TXT` |
+| `RASTEST.PRG` | tool : raster effects of the Videl (section R) |
+| `*.DAT` | the data (in the same folder) |
+| `README.TXT`, `TESTS.TXT`, `VERSION.TXT` | readme, this list, md5 and version |
 
-## A. Lancement et systeme
+## A. Launch and system
 
-| N° | Test | Comment | Attendu | Resultat |
+| No. | Test | How | Expected | Result |
 |---|---|---|---|---|
-| A1 | Lancement sous TOS 4.04 (vrai TOS, pas EmuTOS) | depuis le bureau | demarrage sans bombe | - |
-| A2 | Retour au bureau | Echap a chaque ecran | bureau intact : resolution, couleurs, souris, son coupe | - |
-| A3 | Detection de la memoire | 14 Mo, puis 4 Mo | version choisie comme prevu | - |
-| A4 | Lecture des .DAT sur un vrai disque | IDE / CF / SCSI ; chronometrer les chargements | pas d'erreur ; durees notees (Hatari : quasi instantane) | - |
-| A5 | Lancement depuis un sous-dossier | kit dans `C:\WINGCOM\` | les .DAT sont trouves | - |
-| A6 | Avec des accessoires / AUTO (NVDI...) | configuration habituelle | pas de conflit (IKBD et VBL detournees) | - |
+| A1 | Launch under TOS 4.04 (real TOS, not EmuTOS) | from the desktop | start without bombs | - |
+| A2 | Return to the desktop | Esc at each screen | desktop intact : resolution, colours, mouse, sound off | - |
+| A3 | Memory detection | 14 MB, then 4 MB | version chosen as planned | - |
+| A4 | Reading the .DAT files on a real disk | IDE / CF / SCSI ; time the loadings | no error ; durations noted (Hatari : almost instant) | - |
+| A5 | Launch from a subfolder | kit in `C:\WINGCOM\` | the .DAT files are found | - |
+| A6 | With accessories / AUTO (NVDI...) | usual configuration | no conflict (IKBD and VBL hooked) | - |
 
 ## B. Video, RGB / TV (PAL 50 Hz)
 
-| N° | Test | Comment | Attendu | Resultat |
+| No. | Test | How | Expected | Result |
 |---|---|---|---|---|
-| B1 | Ecran 320x200, 256 couleurs | jeu | image stable, bords noirs hors fenetre, pas de dechirure | - |
-| B2 | Couleurs | comparer aux captures de Hatari | memes teintes | - |
-| B3 | Television | si possible | image entiere visible (surbalayage) | - |
-| B4 | Frequence a 50 Hz, bureau en NTSC | TOS 4.04 d'origine (CT60 desactivee), bureau en NTSC (60 Hz) ; lancer le jeu, lire la frequence dans le menu du moniteur ; chronometrer une sequence (musique) | 50 Hz dans le menu ; meme duree qu'en PAL et que sous Hatari (`set_pal_mode` : VsetMode apres VsetScreen ; sinon `measure_vbl` met `vbl_60`). Sur beast-falcon, sans le correctif : 60 Hz, jeu et musique 20 % trop rapides | - |
+| B1 | 320x200 screen, 256 colours | game | stable image, black borders outside the window, no tearing | - |
+| B2 | Colours | compare with the Hatari captures | same hues | - |
+| B3 | Television | if possible | whole image visible (overscan) | - |
+| B4 | Frequency at 50 Hz, desktop in NTSC | original TOS 4.04 (CT60 disabled), desktop in NTSC (60 Hz) ; run the game, read the frequency in the monitor's menu ; time a sequence (music) | 50 Hz in the menu ; same duration as in PAL and under Hatari (`set_pal_mode` : VsetMode after VsetScreen ; otherwise `measure_vbl` sets `vbl_60`). On beast-falcon, without the fix : 60 Hz, game and music 20 % too fast | - |
 
 ## C. Video, VGA (60 Hz)
 
-| N° | Test | Comment | Attendu | Resultat |
+| No. | Test | How | Expected | Result |
 |---|---|---|---|---|
-| C1 | Ecran 320x240 (lignes doublees) | jeu | image centree, bandes noires propres | - |
-| C2 | Vitesse du jeu et de la musique | chronometrer une sequence en VGA et en RGB | memes durees (`clock50`) | - |
-| C3 | Fluidite | defilement | leger tremblement attendu (50 ticks sur 60 images) | - |
+| C1 | 320x240 screen (doubled lines) | game | centred image, clean black bands | - |
+| C2 | Speed of the game and of the music | time a sequence in VGA and in RGB | same durations (`clock50`) | - |
+| C3 | Smoothness | scrolling | slight judder expected (50 ticks over 60 frames) | - |
 
-## D. Performances
+## D. Performance
 
-| N° | Test | Comment | Attendu | Resultat |
+| No. | Test | How | Expected | Result |
 |---|---|---|---|---|
-| D1 | Cadence de reference | variante a barre de mesure (si prevue) aux endroits les plus charges | comme sous Hatari, ou noter l'ecart (vol de bus du Videl) | - |
+| D1 | Reference frame rate | variant with a measure bar (if planned) at the busiest places | as under Hatari, or note the gap (bus stealing of the Videl) | - |
 
-## E. Son
+## E. Sound
 
-| N° | Test | Comment | Attendu | Resultat |
+| No. | Test | How | Expected | Result |
 |---|---|---|---|---|
-| E1 | Musique et bruitages | chaque niveau | comme l'original ; pas de craquements | - |
-| E2 | Son apres retour au bureau | Echap | silence ; DSP et matrice rendus au systeme | - |
+| E1 | Music and sound effects | each level | like the original ; no crackles | - |
+| E2 | Sound after the return to the desktop | Esc | silence ; DSP and matrix given back to the system | - |
 
-## F. Commandes
+## F. Controls
 
-| N° | Test | Comment | Attendu | Resultat |
+| No. | Test | How | Expected | Result |
 |---|---|---|---|---|
-| F1 | Joystick (port 1, IKBD) | directions, diagonales, feu | reponse immediate | - |
-| F2 | Joypad Jaguar/STE (port A) | boutons, directions | **non simulable sous Hatari** | - |
-| F3 | Clavier | touches du jeu, Echap | comme dans Hatari | - |
-| F4 | Souris dans le vol (`VOL.PRG`) | deplacer la souris : le curseur jaune suit, le point blanc du manche (cadre en bas a gauche) s'ecarte ; bouton gauche : tir (points jaunes) ; bouton droit tenu : roulis (barre rouge) ; double clic : postcombustion | souris relative active malgre le mode joystick (`enable_mouse` : commande IKBD `$08` apres `$14`) ; **non simulable sous Hatari sans fenetre** | - |
-| F5 | Clavier dans le vol (`VOL.PRG`) | 1 a 4 dans les 2 premieres secondes (adversaire), puis fleches, pave numerique (7 8 9 4 5 6 1 2 3 0 .), Suppr / Inser, + / -, Tab, Espace, Entree, Maj tenu, Echap | manche (cadre en bas a gauche) comme dans `VOLA.PRG` ; Entree : leurre ; Echap : message de fin | - |
+| F1 | Joystick (port 1, IKBD) | directions, diagonals, fire | immediate response | - |
+| F2 | Jaguar/STE joypad (port A) | buttons, directions | **not simulated under Hatari** | - |
+| F3 | Keyboard | keys of the game, Esc | as in Hatari | - |
+| F4 | Mouse in the flight (`VOL.PRG`) | move the mouse : the yellow cursor follows, the white point of the stick (frame at the bottom left) moves away ; left button : fire (yellow points) ; right button held : roll (red bar) ; double click : afterburner | relative mouse active despite the joystick mode (`enable_mouse` : IKBD command `$08` after `$14`) ; **not simulated under Hatari without a window** | - |
+| F5 | Keyboard in the flight (`VOL.PRG`) | 1 to 4 in the first 2 seconds (opponent), then arrows, numeric keypad (7 8 9 4 5 6 1 2 3 0 .), Del / Ins, + / -, Tab, Space, Return, Shift held, Esc | stick (frame at the bottom left) as in `VOLA.PRG` ; Return : decoy ; Esc : end message | - |
 
-## G. Carte acceleratrice (CT60 / CT63, 68060)
+## G. Accelerator card (CT60 / CT63, 68060)
 
-Points du socle (falcon.i, ikbd.i), deja traites :
-- `flush_caches` : `cpusha bc` + cache des branchements (CABC) sur 68060, CACR sur 68030 ;
-  a appeler apres toute modification de code (correctifs d'un lecteur son d'origine...).
-- `show_screen` : `cpusha dc` avant chaque changement d'ecran (ST-RAM en copie differee).
-- `read_pad` : attente par lectures sur le bus (pas de `nop`, trop courts sur 68060).
-- Instructions absentes du 68060 a eviter : `mulu.l`/`divu.l` 64 bits, `movep`, `cas2`, `chk2`...
-- Hatari : execution correcte en 68060, vitesse NON representative.
+Points of the base (falcon.i, ikbd.i), already handled :
+- `flush_caches` : `cpusha bc` + branch cache (CABC) on 68060, CACR on 68030 ;
+  to call after any code modification (patches of an original sound player...).
+- `show_screen` : `cpusha dc` before each screen change (ST-RAM in copyback).
+- `read_pad` : wait by reads on the bus (no `nop`, too short on 68060).
+- Instructions missing from the 68060 to avoid : 64-bit `mulu.l`/`divu.l`, `movep`, `cas2`, `chk2`...
+- Hatari : correct execution as a 68060, speed NOT representative.
 
-| N° | Test | Comment | Attendu | Resultat |
+| No. | Test | How | Expected | Result |
 |---|---|---|---|---|
-| G1 | Lancement, CT60 active | jeu | comme A1 | - |
-| G2 | Son avec CT60 | E1 | musique juste | - |
-| G3 | Image avec CT60 | jeu | pas de dechets (caches) | - |
-| G4 | Vitesse du jeu | chronometrer comme C2 | meme duree (logique a 50 Hz) | - |
-| G5 | Joypad avec CT60 | F2 | comme sans carte | - |
+| G1 | Launch, CT60 active | game | like A1 | - |
+| G2 | Sound with the CT60 | E1 | right music | - |
+| G3 | Image with the CT60 | game | no garbage (caches) | - |
+| G4 | Speed of the game | time it like C2 | same duration (logic at 50 Hz) | - |
+| G5 | Joypad with the CT60 | F2 | as without the card | - |
 
-## M. Mesures de la memoire et de l'affichage (`BANCMEM.PRG`)
+## M. Measures of the memory and of the display (`BANCMEM.PRG`)
 
-Lancer, attendre ~10 s, lire, une touche ; garder `MESURES.TXT`. Reference Hatari (Falcon nu) :
-ST-RAM ~7300 Ko/s, fenetre 288x200 ST->ST 14,4 ms, chunky->plans ~110 ms.
+Run, wait ~10 s, read, a key ; keep `MESURES.TXT`. Hatari reference (bare Falcon) :
+ST-RAM ~7300 KB/s, window 288x200 ST->ST 14.4 ms, chunky->planes ~110 ms.
 
-| N° | Test | Comment | Attendu | Resultat |
+| No. | Test | How | Expected | Result |
 |---|---|---|---|---|
-| M1 | Falcon nu, RGB | `BANCMEM.PRG` | resultats + `MESURES.TXT` | - |
-| M2 | Falcon + CT60 | idem | copies vers la ST-RAM, 8 / 16 bits | - |
+| M1 | Bare Falcon, RGB | `BANCMEM.PRG` | results + `MESURES.TXT` | - |
+| M2 | Falcon + CT60 | the same | copies to the ST-RAM, 8 / 16 bits | - |
 
-## P. Prototype du moteur du vol (`docs/prototype.md`)
+## P. Prototype of the flight engine (`docs/prototype.md`)
 
-Kit personnel (les PROTO*.PRG contiennent des donnees de la copie GOG du proprietaire). Chaque
-mesure affiche ses resultats a la fin (ms par image) puis attend une touche : noter les chiffres.
+Personal kit (the PROTO*.PRG contain data of the owner's GOG copy). Each
+measure shows its results at the end (ms per frame) then waits for a key : note the figures.
 
-| N° | Test | Comment | Attendu | Resultat |
+| No. | Test | How | Expected | Result |
 |---|---|---|---|---|
-| P1 | `PROTO8B.PRG` (8 bits + plans) | RGB/TV, laisser tourner (~1 min) | chiffres notes ; Hatari : rendu complet 80,5 ms (moyenne), 83,4 ms (pire pas) | - |
-| P2 | `PROTO16B.PRG` (true color 16 bits direct) | idem | Hatari : 21,2 / 25,4 ms ; **l'ecart avec la vraie machine mesure le vol de bus du Videl en true color** | - |
-| P3 | `PROT816B.PRG` (chunky + conversion 16 bits) | idem | Hatari : 28,6 / 31,6 ms | - |
-| P4 | `PROTO16.PRG` (interactif) | regarder 20 s, Echap | image stable, sans dechirure ni bandes ; vaisseaux fluides ; retour au bureau propre | - |
-| P5 | P1 a P3 sur moniteur VGA | idem | chiffres notes (VGA 60 Hz : le Videl lit plus vite) | - |
-| P6 | `PROT16RB.PRG` (16 bits, vaisseaux reduits tournes) | RGB/TV, laisser tourner (~1 min) | chiffres notes ; Hatari : vaisseaux 22,6 ms, rendu complet 36,1 ms (moyenne), 38,0 ms au pas PIRE_R ; a comparer a P2 (cout de la rotation sur la vraie machine) | - |
-| P7 | `PROT16SB.PRG` (P6 + rectangles sales ; tous les vaisseaux tournes, agrandis compris) | idem | Hatari : rendu complet 41,0 ms (moyenne), 48,9 ms (pire pas) | - |
+| P1 | `PROTO8B.PRG` (8 bits + planes) | RGB/TV, let it run (~1 min) | figures noted ; Hatari : full rendering 80.5 ms (average), 83.4 ms (worst step) | - |
+| P2 | `PROTO16B.PRG` (direct 16-bit true colour) | the same | Hatari : 21.2 / 25.4 ms ; **the gap with the real machine measures the bus stealing of the Videl in true colour** | - |
+| P3 | `PROT816B.PRG` (chunky + 16-bit conversion) | the same | Hatari : 28.6 / 31.6 ms | - |
+| P4 | `PROTO16.PRG` (interactive) | watch 20 s, Esc | stable image, without tearing or bands ; smooth ships ; clean return to the desktop | - |
+| P5 | P1 to P3 on a VGA monitor | the same | figures noted (VGA 60 Hz : the Videl reads faster) | - |
+| P6 | `PROT16RB.PRG` (16 bits, reduced turned ships) | RGB/TV, let it run (~1 min) | figures noted ; Hatari : ships 22.6 ms, full rendering 36.1 ms (average), 38.0 ms at step WORST_R ; to compare with P2 (cost of the rotation on the real machine) | - |
+| P7 | `PROT16SB.PRG` (P6 + dirty rectangles ; all the ships turned, enlarged ones included) | the same | Hatari : full rendering 41.0 ms (average), 48.9 ms (worst step) | - |
 
-## V. Vol avec le vrai cockpit (`VOL.PRG`, `VOLB.PRG`, `docs/prototype.md` R3)
+## V. Flight with the real cockpit (`VOL.PRG`, `VOLB.PRG`, `docs/prototype.md` R3)
 
-Dossier `WING\WC\` du kit commun `~/Projets/kit-test` (`~/Projets/kit-test.sh`, avec `LISEZMOI.TXT`) ; kit personnel (images.bin : donnees de la copie GOG du proprietaire, dans les PRG).
+Folder `WING\WC\` of the shared kit `~/Projets/kit-test` (`~/Projets/kit-test.sh`, with `LISEZMOI.TXT`) ; personal kit (images.bin : data of the owner's GOG copy, in the PRGs).
 
-| N° | Test | Comment | Attendu | Resultat |
+| No. | Test | How | Expected | Result |
 |---|---|---|---|---|
-| V1 | `VOLB.PRG` (mesure) | RGB/TV, laisser tourner (~15 s), lire les lignes MESURE puis une touche | chiffres notes ; Hatari : tour 31,5 ms + conversion 7,5 ms = 39,0 ms (budget 40) ; **l'ecart mesure le vol de bus du Videl en true color** | 2026-10-24, Falcon, moniteur NEC (VGA ?) : **tour 66,91 + conversion 14,16 = 81 ms** (x2,1 / Hatari) ; 5415 1,68 ; 8818 2,06 ; 8939 3,25 ; 8897 1,85 ; 23C9E 1,40 ; 6BAE 6,65 ; 53BB 6,35 ; 23DE7 0,25 ; 7A76 1,18 ; 24BBA 8,61 ; 3E516 2,15 |
-| V2 | `VOL.PRG` (interactif) | choisir 1 a 4, Get Ready, voler 1 min (fleches, Espace, + / -, souris) | cockpit, vue, instruments, textes comme le jeu sur PC ; pas de reste d'image dans la vue ; cadence reguliere | 2026-10-24 : **KO, ecran blanc** (VOL, VOLA et VOLB pendant la mesure ; les programmes tournaient : chiffres de VOLB justes). Cause probable : un seul ecran, adresse jamais redonnee au Videl apres VsetScreen / VsetMode (le TOS 4.04 ne la garde pas ; EmuTOS si). Corrige (`show_screen` a chaque image, marges VGA au noir), a refaire |
-| V6 | `VOLB.PRG` (ecran 8 bits) puis `VOLB16.PRG` (true color, `-DSCREEN16`) | ~15 s chacun ; noter la premiere ligne MESURE de chacun | Hatari : 8 bits 30,5 + 14,2 = 44,7 ms ; true color 30,7 + 7,8 = 38,5 ms ; vrai Falcon en true color : 81 ms (V1) ; **l'ecart entre les deux sur le vrai Falcon decide de l'ecran** | 2026-10-24 : VOLB et VOLB16 affichent le jeu puis plantent a la sortie (pas de mesure), avec la palette par VsetRGB / VgetRGB et une sequence de sortie modifiee ; les versions sans ces appels revenaient au bureau. Refait comme Beast (qui revient au bureau sur ce Falcon) : palette ecrite dans les registres du Videl, sauvee et rendue directement, sortie d'origine de falcon.i ; **OK (2026-10-24, kit 18:37) : retour au bureau correct** (comme Beast). **8 bits : tour 63,18 + conversion 21,58 = 84,8 ms ; true color : 66,20 + 15,16 = 81,4 ms**. Le 8 bits ne gagne que 3 ms sur le tour (le vol de bus du Videl pese peu) et perd 6 ms en conversion : le vrai 68030 est ~2,1 fois plus lent que Hatari sur tout le code. **CT60 (68060)** : ~16 ms de tour + ~12 de conversion, en 8 bits comme en true color. -> true color par defaut (`-DSCREEN8` : 8 bits ; VOLB16 devient VOLB, VOLB8 la variante 8 bits) |
-| V7 | Images sautees (`VOLB.PRG` : 2e ligne MESURE, tours sans image ; `VOL.PRG` : une partie) | VOLB ~30 s (300 tours dessines puis jusqu'a 300 sans image) ; VOL : 1 min | VOLB : ms d'un tour sans image (Hatari 10,3 ; logique, cible, pannes, verrouillage). VOL : le jeu a sa vitesse (temps du TrainSim comme sur PC), image moins frequente sur 030, fluide sur 060 ; aucun reste d'image | 2026-10-24 (kits 22:33 / 22:59, apres les lots 1-3 d'optimisation) : **030 : tour 59,03 + conversion 2,95 = 62,0 ms (avant : 81,4) ; sans image 18,84 ms** ; affichages : 24BBA 8,83, 6BAE 6,88, 53BB 6,70, 8939 3,51, 8818 2,15, 8897 1,70, 23C9E 1,23, 7A76 0,93. **CT60 : 16,31 + 1,70 = 18,0 ms ; sans image 3,57**. Rapport vrai 030 / Hatari ~x2 partout, sauf 8818 (etoiles) x5,7 ; 2026-10-25 (kit 00:46, lots 4-6) : **030 : 50,90 + 3,10 = 54,0 ms ; sans image 17,16** (8818 0,28, 6BAE 4,93, 53BB 6,36, 24BBA 8,06, 8939 3,30) ; **CT60 : 15,05 + 1,73 = 16,8 ; sans image 3,40** : sur 030, une image tous les 2 tours a 25 tours/s (~12 images/s) |
-| V8 | `VOLBG.PRG` (projection par le DSP, `docs/dsp_geometry.md`), `VOLBV.PRG` (score du TrainSim dans la vue, comme l'original ; VOLB : au-dessus, par defaut) | comme V7, ~30 s chacun ; noter les deux lignes MESURE | Hatari, tour sans image : VOLB 8,15, VOLBG ~6,95 ms ; memprof (030 reel estime) : VOLB (score au-dessus) ~40,2 ms par tour dessine, VOLBV ~44,3 ; **l'ecart VOLB / VOLBG sur la machine dit si le port hote du DSP (acces d'entree-sortie lents) mange le gain** | - |
-| V9 | `DSPT.PRG` (banc du DSP) | lancer, rien a l'ecran (~1 a 2 min), retour seul au bureau ; renvoyer `DSPT.BIN` | `scripts/geom_test.sh` cote Mac (`test_geom.py compare` sur le fichier renvoye) : 0 ecart, temps fmul / fdiv / longueur / projection par aller-retour, mot du port hote (Hatari : ~1,75 us ; echo 5,5 us) | - |
-| V10 | `RELVOLG.PRG` (deux vols de suite par Pexec, `VOLRG.PRG` : VOLAG sans attente) | ~1 min, puis une touche | deux vols, deux "Fin du vol", "DEUX LANCEMENTS FINIS", retour au bureau ; le DSP charge par `Dsp_ExecBoot` et mis au repos (commande 8) a la sortie : pas de blocage au 2e (test E7 de Tempest) | Hatari : OK |
-| V11 | `VOLG.PRG` (jeu avec le DSP), puis `VOL.PRG` | voler 1 min, Echap ; relancer VOL.PRG depuis le bureau | jeu identique a VOL ; VOL marche apres | - |
-| V5 | `BORDT.PRG` (couleur du bord en true color) | 15 s : noter la couleur du bord a chaque phase | rouge, vert, bleu, ou blanc : le registre qui donne le bord | 2026-10-24 : **rouge, blanc, bleu** : le bord vient de `$ff9800` (registre 0 du Videl), pas de `$ff8240`. VOLA gardait un bord blanc en l'ecrivant a chaque image : le TOS y recopie sa palette (couleur 0 blanche) apres Setscreen ; VOLA (a826d89 : `$ff9800` et `$ff8240` au noir apres chaque image) : **bord noir, OK**. Version suivante : les deux, plus VsetRGB (couleur 0 du TOS au noir, rendue a la sortie) |
-| V4 | `VOLD.PRG` (diagnostic de l'affichage, `-DDIAG`) | lancer, regarder les 3 premieres secondes, attendre la fin (~30 s, tour 400), une touche ; envoyer `VOLDIAG.TXT` | trois bandes rouge, vert, bleu 3 s, puis le cockpit anime ; `VOLDIAG.TXT` : adresses de l'ecran, du Videl et Physbase egales, mode, sommes du DAC, de la palette, de l'ecran en index et de l'ecran true color aux images 1, 2, 50, 200, fin (nm_code, tours) ; une ligne EXCEPTION en cas d'erreur (PC-start : listing `-L`) | 2026-10-24 : bandes visibles, puis cockpit, vol et combat affiches ; VOLDIAG.TXT : au debut le Videl montrait $DE0B00 (ecran du TOS) malgre VsetScreen (notre ecran : $307E00) ; apres show_screen, le notre ; sommes de l'image 1 egales a celles de Hatari. VOL / VOLA / VOLB : notre ecran donne au Videl des le debut, comme VOLD, a refaire |
-| V3 | V1 et V2 sur moniteur VGA | idem | chiffres notes ; affichage identique | - |
+| V1 | `VOLB.PRG` (measure) | RGB/TV, let it run (~15 s), read the MEASURE lines then a key | figures noted ; Hatari : turn 31.5 ms + conversion 7.5 ms = 39.0 ms (budget 40) ; **the gap measures the bus stealing of the Videl in true colour** | 2026-10-24, Falcon, NEC monitor (VGA ?) : **turn 66.91 + conversion 14.16 = 81 ms** (x2.1 / Hatari) ; 5415 1.68 ; 8818 2.06 ; 8939 3.25 ; 8897 1.85 ; 23C9E 1.40 ; 6BAE 6.65 ; 53BB 6.35 ; 23DE7 0.25 ; 7A76 1.18 ; 24BBA 8.61 ; 3E516 2.15 |
+| V2 | `VOL.PRG` (interactive) | choose 1 to 4, Get Ready, fly 1 min (arrows, Space, + / -, mouse) | cockpit, view, instruments, texts like the game on the PC ; no image leftovers in the view ; regular rate | 2026-10-24 : **KO, white screen** (VOL, VOLA and VOLB during the measure ; the programs were running : figures of VOLB right). Probable cause : a single screen, address never given again to the Videl after VsetScreen / VsetMode (TOS 4.04 does not keep it ; EmuTOS does). Fixed (`show_screen` at each frame, VGA margins to black), to redo |
+| V6 | `VOLB.PRG` (8-bit screen) then `VOLB16.PRG` (true colour, `-DSCREEN16`) | ~15 s each ; note the first MEASURE line of each | Hatari : 8 bits 30.5 + 14.2 = 44.7 ms ; true colour 30.7 + 7.8 = 38.5 ms ; real Falcon in true colour : 81 ms (V1) ; **the gap between both on the real Falcon decides the screen** | 2026-10-24 : VOLB and VOLB16 show the game then crash at the exit (no measure), with the palette through VsetRGB / VgetRGB and a modified exit sequence ; the versions without these calls went back to the desktop. Redone like Beast (which goes back to the desktop on this Falcon) : palette written into the registers of the Videl, saved and given back directly, original exit of falcon.i ; **OK (2026-10-24, kit 18:37) : correct return to the desktop** (like Beast). **8 bits : turn 63.18 + conversion 21.58 = 84.8 ms ; true colour : 66.20 + 15.16 = 81.4 ms**. The 8-bit version only gains 3 ms on the turn (the bus stealing of the Videl weighs little) and loses 6 ms in the conversion : the real 68030 is ~2.1 times slower than Hatari on all the code. **CT60 (68060)** : ~16 ms of turn + ~12 of conversion, in 8 bits as in true colour. -> true colour by default (`-DSCREEN8` : 8 bits ; VOLB16 becomes VOLB, VOLB8 the 8-bit variant) |
+| V7 | Skipped frames (`VOLB.PRG` : 2nd MEASURE line, turns without a frame ; `VOL.PRG` : a game) | VOLB ~30 s (300 turns drawn then up to 300 without a frame) ; VOL : 1 min | VOLB : ms of a turn without a frame (Hatari 10.3 ; logic, target, damage, locking). VOL : the game at its speed (time of the TrainSim as on the PC), frames less frequent on 030, smooth on 060 ; no image leftovers | 2026-10-24 (kits 22:33 / 22:59, after the optimisation batches 1-3) : **030 : turn 59.03 + conversion 2.95 = 62.0 ms (before : 81.4) ; without a frame 18.84 ms** ; displays : 24BBA 8.83, 6BAE 6.88, 53BB 6.70, 8939 3.51, 8818 2.15, 8897 1.70, 23C9E 1.23, 7A76 0.93. **CT60 : 16.31 + 1.70 = 18.0 ms ; without a frame 3.57**. Ratio real 030 / Hatari ~x2 everywhere, except 8818 (stars) x5.7 ; 2026-10-25 (kit 00:46, batches 4-6) : **030 : 50.90 + 3.10 = 54.0 ms ; without a frame 17.16** (8818 0.28, 6BAE 4.93, 53BB 6.36, 24BBA 8.06, 8939 3.30) ; **CT60 : 15.05 + 1.73 = 16.8 ; without a frame 3.40** : on 030, one frame every 2 turns at 25 turns/s (~12 frames/s) |
+| V8 | `VOLBG.PRG` (projection by the DSP, `docs/dsp_geometry.md`), `VOLBV.PRG` (score of the TrainSim in the view, like the original ; VOLB : above, by default) | like V7, ~30 s each ; note the two MEASURE lines | Hatari, turn without a frame : VOLB 8.15, VOLBG ~6.95 ms ; memprof (estimated real 030) : VOLB (score above) ~40.2 ms per drawn turn, VOLBV ~44.3 ; **the gap VOLB / VOLBG on the machine tells whether the host port of the DSP (slow I/O accesses) eats the gain** | - |
+| V9 | `DSPT.PRG` (bench of the DSP) | run, nothing on the screen (~1 to 2 min), back to the desktop by itself ; send back `DSPT.BIN` | `scripts/geom_test.sh` on the Mac (`test_geom.py compare` on the file sent back) : 0 gap, time of fmul / fdiv / length / projection per round trip, word of the host port (Hatari : ~1.75 us ; echo 5.5 us) | - |
+| V10 | `RELVOLG.PRG` (two flights in a row by Pexec, `VOLRG.PRG` : VOLAG without waiting) | ~1 min, then a key | two flights, two "End of the flight", "TWO RUNS DONE", return to the desktop ; the DSP loaded by `Dsp_ExecBoot` and put at rest (command 8) at the exit : no hang at the 2nd (test E7 of Tempest) | Hatari : OK |
+| V11 | `VOLG.PRG` (game with the DSP), then `VOL.PRG` | fly 1 min, Esc ; run VOL.PRG again from the desktop | game identical to VOL ; VOL works afterwards | - |
+| V5 | `BORDT.PRG` (colour of the border in true colour) | 15 s : note the colour of the border at each phase | red, green, blue, or white : the register giving the border | 2026-10-24 : **red, white, blue** : the border comes from `$ff9800` (register 0 of the Videl), not from `$ff8240`. VOLA kept a white border while writing it at each frame : the TOS copies its palette there (white colour 0) after Setscreen ; VOLA (a826d89 : `$ff9800` and `$ff8240` to black after each frame) : **black border, OK**. Next version : both, plus VsetRGB (colour 0 of the TOS to black, given back at the exit) |
+| V4 | `VOLD.PRG` (diagnosis of the display, `-DDIAG`) | run, watch the first 3 seconds, wait for the end (~30 s, turn 400), a key ; send `VOLDIAG.TXT` | three bands red, green, blue for 3 s, then the animated cockpit ; `VOLDIAG.TXT` : addresses of the screen, of the Videl and Physbase equal, mode, sums of the DAC, of the palette, of the screen in index and of the true colour screen at frames 1, 2, 50, 200, end (nm_code, turns) ; an EXCEPTION line in case of error (PC-start : `-L` listing) | 2026-10-24 : bands visible, then cockpit, flight and combat shown ; VOLDIAG.TXT : at the start the Videl showed $DE0B00 (the TOS's screen) despite VsetScreen (our screen : $307E00) ; after show_screen, ours ; sums of frame 1 equal to those of Hatari. VOL / VOLA / VOLB : our screen given to the Videl from the start, like VOLD, to redo |
+| V3 | V1 and V2 on a VGA monitor | the same | figures noted ; identical display | - |
 
-## R. Effets raster du Videl (`RASTEST.PRG`)
+## R. Raster effects of the Videl (`RASTEST.PRG`)
 
-Touches 1 a 6 : test ; C : compensation du defilement fin ; Echap : sortie. Photo ou video.
+Keys 1 to 6 : test ; C : compensation of the fine scrolling ; Esc : exit. Photo or video.
 
-| N° | Test | Attendu si ca marche | Resultat |
+| No. | Test | Expected if it works | Result |
 |---|---|---|---|
-| R1 | Palette par bande (1) | 8 bandes de couleurs a gauche | - |
-| R2 | Palette par ligne (2) | degrade continu a gauche | - |
-| R3 | 16 couleurs par ligne (3) | bandes de gris decalees | - |
-| R4 | Adresse par bande (4) | bandes a vitesses differentes | - |
-| R5 | Adresse + defilement fin (5, C) | au pixel, lignes droites avec ou sans C ? | - |
-| R6 | Defilement fin de tout l'ecran (6, C) | idem | - |
+| R1 | Palette per band (1) | 8 colour bands on the left | - |
+| R2 | Palette per line (2) | continuous gradient on the left | - |
+| R3 | 16 colours per line (3) | shifted grey bands | - |
+| R4 | Address per band (4) | bands at different speeds | - |
+| R5 | Address + fine scrolling (5, C) | to the pixel, straight lines with or without C ? | - |
+| R6 | Fine scrolling of the whole screen (6, C) | the same | - |
 
 ## T. TT030
 
-| N° | Test | Comment | Attendu | Resultat |
+| No. | Test | How | Expected | Result |
 |---|---|---|---|---|
-| T1 | Lancement, TOS 3.06 | jeu | demarrage | - |
-| T2 | Image | jeu | fenetre centree, lignes doublees | - |
-| T3 | Couleurs | comparer au Falcon | palette 12 bits du TT | - |
-| T4 | Retour au bureau | Echap | resolution d'origine | - |
-| T5 | Son (DMA 8 bits, mixage 68030) | si prevu | tempo juste, pas de craquements | - |
+| T1 | Launch, TOS 3.06 | game | start | - |
+| T2 | Image | game | centred window, doubled lines | - |
+| T3 | Colours | compare with the Falcon | 12-bit palette of the TT | - |
+| T4 | Return to the desktop | Esc | original resolution | - |
+| T5 | Sound (8-bit DMA, 68030 mixing) | if planned | right tempo, no crackles | - |
