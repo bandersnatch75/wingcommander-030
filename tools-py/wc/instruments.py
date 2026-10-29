@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# Instruments du cockpit (0x24bba, appelee a chaque turn de la loop du flight, 0x6ee3) : choice de la
-# target, pannes au random, jauges (carburant, energie des canons, boucliers, blindage), voyants,
-# radar, vitesses, ecrans de gauche et de droite (modes), cursor des messages. Modele de
-# l'original function par function, sur la memoire du PC (pc.MemPC) ; verifie par check_pc.py.
+# Instruments of the cockpit (0x24bba, called at each turn of the flight loop, 0x6ee3) : choice of the
+# target, random damage, gauges (fuel, energy of the guns, shields, armour), lights,
+# radar, speeds, left and right screens (modes), cursor of the messages. Model of
+# the original function by function, on the memory of the PC (pc.MemPC) ; checked by check_pc.py.
 # docs/analysis.md, "Cockpit".
 import sys
 from pathlib import Path
@@ -15,13 +15,13 @@ from cockpit import (SCREEN, TEAM, X_SCR, F_215d3, F_221c4, octet, s8, s16, soun
                      F_23dcc, F_21b55, F_21bac)
 
 TYPE, PROF, CLASS = 0xBD1A, 0xB862, 0xBFF8
-STATE = 0xCA56                       # 9 : detruit
-FLAG_BITS = 0x8D8E                   # clignotants / voyants (raw), 8CA8 : last state dessine
-BUFFER = 0x9772                     # string de travail (nombres)
+STATE = 0xCA56                       # 9 : destroyed
+FLAG_BITS = 0x8D8E                   # blinkers / lights (bytes), 8CA8 : last state drawn
+BUFFER = 0x9772                     # work string (numbers)
 
 
 def div(a, b):
-    """idiv : quotient tronque to 0."""
+    """idiv : quotient truncated towards 0."""
     q = abs(a) // abs(b)
     return q if (a >= 0) == (b >= 0) else -q
 
@@ -35,7 +35,7 @@ def cls(m):
 
 
 def itoa(m, v, dest=BUFFER):
-    """0x32b1 (base 10, sign) : string en dest ; rend dest."""
+    """0x32b1 (base 10, signed) : string at dest ; returns dest."""
     s = b"%d" % s16(v)
     m.d[dest:dest + len(s) + 1] = s + b"\0"
     return dest
@@ -46,10 +46,10 @@ def strcpy(m, dest, src):
     m.d[dest:dest + len(s)] = s
 
 
-# --- choice de la target (0x240b1) --------------------------------------------------------------------
+# --- choice of the target (0x240b1) -------------------------------------------------------------------
 def F_23f78(m):
-    """Candidats : objects 1 a 9 de type >= 0xC, non detruits, seen, a moins de 0x2EE0 (D240, BE58,
-    number 6649) ; trie par distance (0x2d245) ; rend 1 si l'un est enemy."""
+    """Candidates : objects 1 to 9 of type >= 0xC, not destroyed, seen, closer than 0x2EE0 (D240, BE58,
+    count 6649) ; sorted by distance (0x2d245) ; returns 1 if one is an enemy."""
     enemy = 0
     m.sb(0x6649, 0)
     for i in range(1, 10):
@@ -74,8 +74,8 @@ def F_2229e(m):
 
 
 def F_240b1(m):
-    """Cible du player (C284) : abandon si detruite ; verrouillage manuel (6641) perdu au random
-    (panne 5, une image sur 8) ; sinon la plus near des ennemies (candidats tries)."""
+    """Target of the player (C284) : dropped if destroyed ; manual locking (6641) lost at random
+    (damage 5, one frame in 8) ; else the closest of the enemies (sorted candidates)."""
     si = s8(m.b(0xC284))
     choose = 1
     if si != -1 and m.w(STATE + 2 * si) == 9:
@@ -118,16 +118,16 @@ def F_240b1(m):
         m.sw(0x6638, -1)
 
 
-# --- pannes au random (0x2deda) ---------------------------------------------------------------------
+# --- random damage (0x2deda) --------------------------------------------------------------------------
 def F_2de87(m, i, lim):
     if s8(m.b(0xD24C + i)) > lim:
-        raise ia.NonModelise("panne et message (0x2de87)")
+        raise ia.NonModelise("damage and message (0x2de87)")
     return 0
 
 
 def F_2deda(m, si):
-    """si : registre de l'appelant (0x6e29 : [8501] before la loop) ; octet [si - 0x2DB4] < 4 :
-    une chance sur 250 d'une panne (systeme 2, ou 0 avec degats, ou le carburant D22C)."""
+    """si : register of the caller (0x6e29 : [8501] before the loop) ; byte [si - 0x2DB4] < 4 :
+    one chance in 250 of a damage (system 2, or 0 with damage, or the fuel D22C)."""
     if s8(m.b((si - 0x2DB4) & 0xFFFF)) >= 4:
         return
     if ia.random(m, 0x1F4) >= 2:
@@ -143,9 +143,9 @@ def F_2deda(m, si):
             m.sb(0xD22C, m.b(0xD22C) - 1)
 
 
-# --- jauges et voyants -------------------------------------------------------------------------------
+# --- gauges and lights --------------------------------------------------------------------------------
 def F_21ce6(m, i, per):
-    """Clignotant i : periode per en turns (C0B8) ; >= 20 : eteint ; 0 : bascule a chaque call."""
+    """Blinker i : period per in turns (C0B8) ; >= 20 : off ; 0 : toggles at each call."""
     per = s16(per)
     if per >= 0x14:
         m.sb(FLAG_BITS + i, 0)
@@ -154,10 +154,10 @@ def F_21ce6(m, i, per):
 
 
 def F_21636(m, g, v):
-    """Jauge g (table 443C + 0x80 ship_class + 0x10 g : kind, x0, y0, x1, y1, maximum, images vide et
-    pleine) a v pour cent : deux images (block [9EF8]) au meme point, decoupees par le descripteur
-    A854 (A858..A85E) : part vide puis part pleine ; genres 0 / 1 verticaux, 2 / 3 horizontaux,
-    1 et 3 a l'envers."""
+    """Gauge g (table 443C + 0x80 ship_class + 0x10 g : kind, x0, y0, x1, y1, maximum, empty and
+    full images) at v per cent : two images (block [9EF8]) at the same point, clipped by the descriptor
+    A854 (A858..A85E) : empty part then full part ; kinds 0 / 1 vertical, 2 / 3 horizontal,
+    1 and 3 reversed."""
     t = (s8(m.b(0xBFF4)) << 7) + (g << 4)
     w = lambda k: m.w(t + 0x443C + k)
     maxi = w(0xA)
@@ -202,7 +202,7 @@ def ldiv(a, b):
 
 
 def F_21e3e(m):
-    """Carburant (jauge 0, clignotant 6) et energie des canons (jauge 1) ; alarmes : campagne."""
+    """Fuel (gauge 0, blinker 6) and energy of the guns (gauge 1) ; alarms : campaign."""
     c = cls(m)
     v = ldiv(ia.s32(m.l(0xBE6C) * 100), m.l(c + 0xC)) & 0xFFFF
     F_21ce6(m, 6, v)
@@ -212,20 +212,20 @@ def F_21e3e(m):
 
 
 def alarm(m):
-    """Alarme des boucliers (campagne, over de 0x21e3e) : voyant 3, sound (8D98)."""
+    """Alarm of the shields (campaign, end of 0x21e3e) : light 3, sound (8D98)."""
     if m.w(0x3077) == 0:
         if F_6f38(m) >= 3 and ia.m16(m.w(0xC430) + m.w(0xC432)) < 10:
             F_21ce6(m, 3, 2)
             if m.l(0x8D98) == 0 or rem(m.w(0xC0B8), 10) == 0:
                 m.sl(0x8D98, sound(m))
-        elif m.l(0x8D98) != 0:           # (sound arrete : 0x8494)
+        elif m.l(0x8D98) != 0:           # (sound stopped : 0x8494)
             m.sl(0x8D98, 0)
             m.sb(0x8D91, 0)
 
 
 def F_6f38(m):
-    """Niveau des degats du player (0 a 3) : moteur (C17A x 5), structure (D22C x 30 / [+0x10] de
-    la ship_class), blindages (4 x (max - rest) / max, x 2)."""
+    """Damage level of the player (0 to 3) : engine (C17A x 5), structure (D22C x 30 / [+0x10] of
+    the ship_class), armours (4 x (max - left) / max, x 2)."""
     c = cls(m)
     di = ia.m16(m.w(0xC17A) * 5 + div(ia.m16(s8(m.b(0xD22C)) * 30), m.w(c + 0x10)))
     dx = 0
@@ -237,7 +237,7 @@ def F_6f38(m):
 
 
 def F_21f2b(m):
-    """Boucliers et blindage : jauges 2 a 7, clignotants 0 et 1, nombres (champs 4 et 5)."""
+    """Shields and armour : gauges 2 to 7, blinkers 0 and 1, numbers (fields 4 and 5)."""
     c = cls(m)
     for g, a, k in ((2, 0xC85E, 0x5F), (3, 0xC860, 0x61), (4, 0xC862, 0x65), (5, 0xC864, 0x63)):
         F_21636(m, g, div(m.w(a) * 100, m.w(c + k)))
@@ -248,7 +248,7 @@ def F_21f2b(m):
         F_21889(m, field, itoa(m, m.w(a)))
 
 
-def F_21bfa(m, i, r):                    # un ship de l'equipe 1 a moins de r de i ?
+def F_21bfa(m, i, r):                    # a ship of team 1 closer than r to i ?
     for s in range(10):
         if m.w(TYPE + 2 * s) >= 0xC and m.w(TEAM + 2 * s) == 1 \
                 and ia.F_2840a(m, ia.pv(i), ia.pv(s), r):
@@ -257,8 +257,8 @@ def F_21bfa(m, i, r):                    # un ship de l'equipe 1 a moins de r de
 
 
 def F_21c4e(m, f):
-    """Pilot automatique permis (voyant AUTO, 8D92) : step near du point de navigation (8 000),
-    step d'enemy a moins de 16 000, step de C362 ; f : message de refus (wctext 0x814, 0x821, 0x82C)."""
+    """Autopilot allowed (light AUTO, 8D92) : not near the navigation point (8 000),
+    no enemy closer than 16 000, no C362 ; f : refusal message (text 0x814, 0x821, 0x82C)."""
     if m.b(0xBD18) == 0:
         return 0
     si = 0
@@ -268,15 +268,15 @@ def F_21c4e(m, f):
         si = 0x821
     elif m.w(0xC362) != 0:
         si = 0x82C
-    if f and si:                         # (message de refus en bas de l'scrn de droite)
+    if f and si:                         # (refusal message at the bottom of the right screen)
         import cockpit
         cockpit.F_21b81(m, si, m.ds, m.b(0x2E19) & 0xFF, 3)
     return 0 if si else 1
 
 
 def F_21d42(m):
-    """Voyants 0 a 6 : image (block [9EF8]) redessinee when le flag change (8D8E / 8CA8) ;
-    toutes les 4 images, 8D92 = point de navigation atteint (0x21c4e)."""
+    """Lights 0 to 6 : image (block [9EF8]) redrawn when the flag changes (8D8E / 8CA8) ;
+    every 4 frames, 8D92 = navigation point reached (0x21c4e)."""
     if rem(m.w(0xC752), 4) == 0:
         m.sb(0x8D92, F_21c4e(m, 0))
     c = s8(m.b(0xBFF4))
@@ -291,7 +291,7 @@ def F_21d42(m):
 
 
 def F_24217(m):
-    """Voyant 2 (missile enemy verrouille sur le player) et voix."""
+    """Light 2 (enemy missile locked on the player) and voice."""
     if ia.F_45589(m, 0):
         F_21ce6(m, 2, 1)
         music(m, 3, 1, -1)
@@ -300,22 +300,22 @@ def F_24217(m):
 
 
 def music(m, n, mode, arg):
-    """0x7eeb : theme musical n (0x7d96, pilote de la music : sound state, DGROUP 7700-79FF, et les
-    pieces charges ; boundary : le Falcon a sa music). Rend 1."""
+    """0x7eeb : musical theme n (0x7d96, music driver : its state, DGROUP 7700-79FF, and the
+    pieces loaded ; boundary : the Falcon has its music). Returns 1."""
     m.musics = getattr(m, "musics", []) + [(n, mode, arg)]
     return 1
 
 
-# --- textes des champs ----------------------------------------------------------------------------
+# --- texts of the fields ------------------------------------------------------------------------------
 def F_215e6(m, desc, x0, y0, x1, y1, col):
-    """Rectangle rempli (TM 11 sur une copy du descripteur), s'il n'est step vide."""
+    """Filled rectangle (TM 11 on a copy of the descriptor), if it is not empty."""
     if x0 <= x1 and y0 <= y1:
         P.tm_fill(m, desc, col, clip=(x0, y0, x1, y1))
 
 
 def F_21889(m, field, string):
-    """Champ de wctext (table 8D48 + 8 field : contexte, x, y, over du wctext precedent ; x = -0x63 :
-    absent) : wctext, puis bg (2E16) jusqu'a la over du precedent."""
+    """Text field (table 8D48 + 8 field : context, x, y, end of the previous text ; x = -0x63 :
+    absent) : text, then background (2E16) up to the end of the previous one."""
     t = 0x8D48 + 8 * field
     if m.w(t + 2) == -0x63:
         return
@@ -337,7 +337,7 @@ def F_21838(m, field, c):
 
 
 def F_221fa(m):
-    """Vitesses : setpoint (B9F6 >> 8) x 10 (field 2) et reelle |CAE2| x 10 (field 3)."""
+    """Speeds : setpoint (B9F6 >> 8) x 10 (field 2) and real |CAE2| x 10 (field 3)."""
     T.F_d820(m, 0x9EC4)
     v = s16((ia.s32(m.l(0xB9F6)) >> 8) * 10)
     F_21889(m, 2, itoa(m, v))
@@ -346,11 +346,11 @@ def F_221fa(m):
 
 
 # --- radar (0x231de) ------------------------------------------------------------------------------
-PX, PY, SUB = 0x8CC8, 0x8CDE, 0x8D78   # points du radar (x, y ; colour dessous), objects 1 a 10
+PX, PY, SUB = 0x8CC8, 0x8CDE, 0x8D78   # points of the radar (x, y ; colour underneath), objects 1 to 10
 
 
 def F_23013(m):
-    """Points du radar effaces (colour sauvee rendue), marque du point de navigation rendue."""
+    """Points of the radar cleared (saved colour given back), mark of the navigation point given back."""
     c = m.w(0x77B)
     if c != -1:
         P.tm_point(m, SCREEN, m.w(PX + 2 * c), m.w(PY + 2 * c), m.w(SUB + 2 * c))
@@ -367,8 +367,8 @@ def F_23013(m):
 
 
 def F_2314b(m, i):
-    """Couleur du point de l'objet i (ou None) : chasseur 2E1A enemy / 2E18 ami / 2E1C ; big
-    ship 2E1D / 2E17 (ship_class 8) / 2E1F ; type 11 (missile) 2E19 si [C284 + i] = 0."""
+    """Colour of the point of object i (or None) : fighter 2E1A enemy / 2E18 friend / 2E1C ; big
+    ship 2E1D / 2E17 (ship_class 8) / 2E1F ; type 11 (missile) 2E19 if [C284 + i] = 0."""
     t = m.w(TYPE + 2 * i)
     e = m.w(TEAM + 2 * i)
     if t < 0xB:
@@ -383,7 +383,7 @@ def F_2314b(m, i):
 
 
 def F_22ed7(m, i, az, el):
-    """Point du radar : x = az / 4 (|az| < 45) ou az / 6, y = -el / 3, + centre ; borne (table
+    """Radar point : x = az / 4 (|az| < 45) or az / 6, y = -el / 3, + centre ; bounded (table
     475C + 12 cockpit)."""
     t = 0x475C + 12 * s8(m.b(0xBFF4))
     x = div(az, 4) if abs(az) < 0x2D else div(az, 6)
@@ -398,8 +398,8 @@ def F_22ed7(m, i, az, el):
 
 
 def F_231de(m):
-    """Radar : objects 1 a 9 a moins de 0xEA6000 (24.8), point a la colour de l'objet (la target
-    77B clignote) ; mode 5 de l'scrn 1 : marque du point de navigation (image 2 de [A84C])."""
+    """Radar : objects 1 to 9 closer than 0xEA6000 (24.8), point in the colour of the object (the target
+    77B blinks) ; mode 5 of screen 1 : mark of the navigation point (image 2 of [A84C])."""
     F_23013(m)
     c = s8(m.b(0xC284))
     m.sw(0x77B, c)
@@ -411,18 +411,18 @@ def F_231de(m):
             continue
         L, az, el = ia._spherical(m, m.vec(0xCE9A + 12 * i))
         if L == 0:
-            raise ia.NonModelise("objet sur la camera (0x27262)")
+            raise ia.NonModelise("object on the camera (0x27262)")
         if ia.s32(L) >= 0xEA6000:
             continue
         F_22ed7(m, i, az, el)
         m.sw(SUB + 2 * i, P.tm_read_point(m, SCREEN, m.w(0x8CBA), m.w(0x8CBC)))
         if i != m.w(0x77B):
             P.tm_point(m, SCREEN, m.w(0x8CBA), m.w(0x8CBC), col)
-    if ia.F_22029(m, 1) == 5:            # point de navigation choisi : image 2 de [A84C]
+    if ia.F_22029(m, 1) == 5:            # chosen navigation point : image 2 of [A84C]
         import mission
         L, az, el = mission.F_230d2(m, 1)
         if L == 0:
-            raise ia.NonModelise("point de navigation sur la camera (0x230d2)")
+            raise ia.NonModelise("navigation point on the camera (0x230d2)")
         F_22ed7(m, 0xA, az, el)
         P.tm_save(m, SCREEN, m.l(0x8CBE), m.w(0x8CBA), m.w(0x8CBC), m.l(0xA84C), 2)
         P.tm_image(m, SCREEN, m.w(0x8CBA), m.w(0x8CBC), m.l(0xA84C), 2)
@@ -434,11 +434,11 @@ def F_231de(m):
             P.tm_point(m, SCREEN, m.w(PX + 2 * c), m.w(PY + 2 * c), col)
 
 
-# --- ecrans de gauche et de droite (0x24a1f) ----------------------------------------------------------
+# --- left and right screens (0x24a1f) -----------------------------------------------------------------
 def F_2211a(m, i):
-    """Ecran i efface (colour 2E16 ; mode 0 : frame, outside model) ; mode retenu en CA46 + 2 i."""
+    """Screen i cleared (colour 2E16 ; mode 0 : frame, outside the model) ; mode kept at CA46 + 2 i."""
     if ia.F_22029(m, i) == 0:
-        raise ia.NonModelise("scrn du cockpit eteint (0x23f12)")
+        raise ia.NonModelise("cockpit screen off (0x23f12)")
     P.tm_fill(m, 0x9F4A if i == 1 else 0x9F36, octet(m, 0x2E16))
     m.sw(0xCA46 + 2 * i, ia.F_22029(m, i))
 
@@ -451,9 +451,9 @@ def F_22178(m, i):
 
 
 def F_25480(m):
-    """Ecran de droite, mode 3 : title (AUTO TARGETTING / LOCKED TARGET), name et distance de la
-    target (field 1), sound image (ship_class +0x6B : 4 parties, pleines si la protection est au-dessus
-    de la moitie) et ses boucliers (images de [A99E])."""
+    """Right screen, mode 3 : title (AUTO TARGETTING / LOCKED TARGET), name and distance of the
+    target (field 1), its image (ship_class +0x6B : 4 parts, full if the protection is above
+    half) and its shields (images of [A99E])."""
     T.F_7597(m, 0x9F24, m.w(0x9F4E), m.w(0x9F50), 0xA70, 2)
     if m.w(0x6641) != 0:
         T.F_10990(m, T.string_near(m, 0xA71), octet(m, 0x2E1A), 0xA78, octet(m, 0x2E22))
@@ -497,9 +497,9 @@ def F_25480(m):
 
 
 def F_2575d(m):
-    """Ecran de droite, mode 3, a chaque turn : redessine (0x25480) si la target a change ou une image
-    sur 8 ; distance (field 1 : TOO FAR au-dela de 30000, ----- m outside de view) ; over du
-    clignotement du verrouillage."""
+    """Right screen, mode 3, at each turn : redrawn (0x25480) if the target has changed or one frame
+    in 8 ; distance (field 1 : TOO FAR beyond 30000, ----- m outside the view) ; end of the
+    blinking of the locking."""
     si = s8(m.b(0xC284))
     if m.w(STATE + 2 * si) == 9:
         raise ia.NonModelise("target detruite (0x221a9)")
@@ -532,8 +532,8 @@ def F_2575d(m):
 
 
 def F_24a1f(m):
-    """Ecrans du cockpit (0 : gauche, contexte 9F02 ; 1 : droite, 9F24) selon leur mode (0x22029) :
-    a un changement de mode, efface et dessine ; sinon mise a jour."""
+    """Screens of the cockpit (0 : left, context 9F02 ; 1 : right, 9F24) according to their mode (0x22029) :
+    at a change of mode, cleared and drawn ; else update."""
     T.F_d820(m, 0x9F02)
     new = F_22178(m, 0)
     mode = ia.F_22029(m, 0)
@@ -541,7 +541,7 @@ def F_24a1f(m):
         if new:
             F_225d3(m)
     elif mode in (0, 2, 8):
-        raise ia.NonModelise("scrn 0, mode %d" % mode)
+        raise ia.NonModelise("screen 0, mode %d" % mode)
     if ia.F_22029(m, 0) == 0:
         m.sl(0x8D2B, 0)
     else:
@@ -566,7 +566,7 @@ def F_24a1f(m):
         else:
             radio.F_25dc4(m)
     elif mode in (0, 6):
-        raise ia.NonModelise("scrn 1, mode %d" % mode)
+        raise ia.NonModelise("screen 1, mode %d" % mode)
     m1 = ia.F_22029(m, 1)
     if m1 in (0, 6):
         m.sl(0x8D3A, 0)
@@ -576,10 +576,10 @@ def F_24a1f(m):
         raise ia.NonModelise("0x2435d")
 
 
-# --- scrn de navigation (mode 5 de l'scrn de droite) -------------------------------------------
+# --- navigation screen (mode 5 of the right screen) ---------------------------------------------------
 def F_22848(m, n):
-    """Nom du point de navigation n : NONE (au-dela de la table), UNKNOWN (wctext commencant par '?'
-    et point step encore seen), sinon [D25F] (pointeur near)."""
+    """Name of navigation point n : NONE (beyond the table), UNKNOWN (text starting with '?'
+    and point not seen yet), else [D25F] (near pointer)."""
     if m.b(0xBD18) <= n:
         return 0x87D
     if octet(m, m.w(0xD261 + 0x19 * n)) == 0x3F and not _nav_flags(m, n, 4):
@@ -588,7 +588,7 @@ def F_22848(m, n):
 
 
 def F_227e5(m):
-    """Distance au point (field 0) : "n km" (C686 > 0) ou CALCULATING ; 775 = C686."""
+    """Distance to the point (field 0) : "n km" (C686 > 0) or CALCULATING ; 775 = C686."""
     c = ia.s32(m.l(0xC686))
     if c > 0:
         t = b"%d km" % c
@@ -600,7 +600,7 @@ def F_227e5(m):
 
 
 def F_2288d(m):
-    """Ecran de droite, mode 5 : COMP NAVIGATION, destination, distance (field 0), (N)ew Objective."""
+    """Right screen, mode 5 : COMP NAVIGATION, destination, distance (field 0), (N)ew Objective."""
     T.F_7597(m, 0x9F24, m.w(0x9F4E), m.w(0x9F50), 0x88A, 2)
     T.F_10990(m, T.string_near(m, 0x89A), F_22848(m, m.b(0x660D)))
     T.F_10990(m, T.string_near(m, 0x8AD))
@@ -610,7 +610,7 @@ def F_2288d(m):
 
 
 def F_22e38(m, n):
-    """Le point n est un ship perdu : types 2, 3 (fiche +0x26 non nulle), 4 (+0x26 = 3)."""
+    """Point n is a lost ship : types 2, 3 (record +0x26 not zero), 4 (+0x26 = 3)."""
     r = 0x19 * n
     e = m.b(0x6EA6 + 0x2A * m.b(0xD25D + r))
     t = m.w(0xD25B + r)
@@ -620,8 +620,8 @@ def F_22e38(m, n):
 
 
 def F_22e95(m):
-    """Mise a jour de l'scrn de navigation : point choisi suivi (0x22d87), distance redessinee
-    when elle change."""
+    """Update of the navigation screen : chosen point followed (0x22d87), distance redrawn
+    when it changes."""
     if F_22e38(m, m.b(0x660D)):
         F_22a5f(m)
         m.sw(0xCA46 + 2, 0)                     # (0x221a9 (1))
@@ -631,20 +631,20 @@ def F_22e95(m):
         F_227e5(m)
 
 
-# --- cursor des messages et divers --------------------------------------------------------------
+# --- cursor of the messages and miscellaneous ---------------------------------------------------------
 def F_2472c(m):
-    """Curseur des messages (75F, 763..767) : anime puis libere."""
+    """Cursor of the messages (75F, 763..767) : animated then released."""
     if m.w(0x767) == 0x7FFF:
         m.sw(0x767, 0)
     if not F_215d3(m):
         if m.l(0x763) != 0:
-            raise ia.NonModelise("memoire du cursor rendue (0x70c4)")
+            raise ia.NonModelise("memory of the cursor freed (0x70c4)")
         return
     if m.w(0x767) == 0:
         sound(m, 0x5EE, m.ds, 0, 0x7F, div(s16(m.w(0x8D3E) * 2), 5), 3, 1)
     m.sw(0x767, m.w(0x767) + 1)
     if m.w(0x767) == 3:
-        raise ia.NonModelise("cursor des messages (0x24660)")
+        raise ia.NonModelise("cursor of the messages (0x24660)")
     if F_215d3(m) and m.l(0x763) != 0 and m.l(0x75F) != 0:
         P.tm_save(m, SCREEN, m.l(0x75F), m.w(0x8D3E), m.w(0x8D40),
                     m.l(0x763), m.w(0x767))
@@ -653,8 +653,8 @@ def F_2472c(m):
 
 
 def F_2498d(m, k, msg):
-    """Message radio msg du ship k, montre (0x26230) si l'scrn de droite n'est step en mode 4,
-    outside TrainSim et lancement, view du cockpit, step de message en cours."""
+    """Radio message msg of ship k, shown (0x26230) if the right screen is not in mode 4,
+    outside TrainSim and launch, cockpit view, no message in progress."""
     if ia.F_22029(m, 1) != 4 and m.w(0x3077) == 0 and m.w(0xAC) == 0 and m.w(0x6624) == 0 \
             and not F_221c4(m):
         import cockpit
@@ -662,8 +662,8 @@ def F_2498d(m, k, msg):
 
 
 def F_2449b(m):
-    """Communications (campagne) : messages radio en waiting (D236 + k) dits ; rarement (1 sur
-    5 000), un enemy au combat (modes 4, 6 ; pilote named, ou 1 fois sur 5) en prepare un (2, 3)."""
+    """Communications (campaign) : waiting radio messages (D236 + k) said ; rarely (1 in
+    5 000), an enemy in combat (modes 4, 6 ; named pilot, or 1 time in 5) prepares one (2, 3)."""
     if m.w(0xAC) != 0 or m.w(0x3077) != 0:
         return
     k = 1
@@ -684,9 +684,9 @@ def F_2449b(m):
 
 
 def F_224e6(m):
-    """Arme qui part sur l'scrn des armes (76D : image inside [A864], -1 : rien) : bg render (TM 8,
-    buffer 769), l'image monte (ou descend : type 0x21) de 76E pixels (qui croit), bg saved et
-    image dessinee si l'scrn 0 est en mode 1 ; over when elle sort de la zone (9F3C - 10, 9F40)."""
+    """Weapon leaving on the weapons screen (76D : image in [A864], -1 : nothing) : background freed (TM 8,
+    buffer 769), the image goes up (or down : type 0x21) by 76E pixels (growing), background saved and
+    image drawn if screen 0 is in mode 1 ; end when it leaves the area (9F3C - 10, 9F40)."""
     if octet(m, 0x76D) == 0xFF:
         return
     see = 1 if m.w(0x6624) == 0 and ia.F_22029(m, 0) == 1 else 0
@@ -707,8 +707,8 @@ def F_224e6(m):
 
 
 def F_249ea(m):
-    """Campagne : le ship de la premiere fiche de type 8 (8CF4 : le porte-avions) perdu, et plus
-    d'enemy a moins de 30 000 du player : over du flight (AE = 3)."""
+    """Campaign : the ship of the first record of type 8 (8CF4 : the carrier) lost, and no more
+    enemy closer than 30 000 to the player : end of the flight (AE = 3)."""
     if m.w(0x3077) != 0:
         return
     if m.b(0x6EA6 + 0x2A * m.w(0x8CF4)) == 3 and not ia.F_45afa(m, 0, 0x7530):
@@ -720,7 +720,7 @@ def F_243cc(m):
         raise ia.NonModelise("0x243cc")
 
 
-# --- points de navigation (0x22d87 : un par turn) ---------------------------------------------------
+# --- navigation points (0x22d87 : one per turn) -------------------------------------------------------
 def _nav_flags(m, n, bit):                # 0x22766 (4), 0x22789 (1), 0x227ac (2) : flags D25E
     return 1 if m.b(0xD25E + 0x19 * n) & bit == bit else 0
 
@@ -730,20 +730,20 @@ def F_227cf(m, n, bit):
 
 
 def F_22d18(m, n, d, j):
-    """Point n seen (flag 4) a moins de 16 000, si sound ship j (s'il y en a un) est a l'scrn."""
+    """Point n seen (flag 4) closer than 16 000, if its ship j (if there is one) is on the screen."""
     if not _nav_flags(m, n, 4) and d < 0x3E80 and (j == -1 or m.o(ia.SCREEN_X, j) != -0x7FFF):
         F_227cf(m, n, 4)
 
 
 def F_22d4f(m, n, d):
-    """Arrivee au point n : a moins de 6 000 (types 3, 4 : ships) ou 1 500."""
+    """Arrival at point n : closer than 6 000 (types 3, 4 : ships) or 1 500."""
     if (0x1770 if m.w(0xD25B + 0x19 * n) in (3, 4) else 0x5DC) > d:
         F_22bb7(m, n, 0)
 
 
 def F_22b64(m):
-    """Un ship 0-9 en flight (type >= 12) en mode 10 (AE4C) dont le point (C8AE) n'est step au-dela
-    du point courant de la lst (C684)."""
+    """A ship 0-9 in flight (type >= 12) in mode 10 (AE4C) whose point (C8AE) is not beyond
+    the current point of the list (C684)."""
     for si in range(10):
         if m.w(TYPE + 2 * si) >= 0xC and m.w(0xAE4C + 2 * si) == 0xA \
                 and m.b(0xC8AE + si) <= m.b(0xC684):
@@ -756,8 +756,8 @@ def F_22b9c(m):
 
 
 def F_22a5f(m):
-    """Point following de la lst (C684 + 1) ; after trois turns de lst without point valable :
-    retour au first (C684 = 0, 660D = C462). Rend 1 si un point a ete found."""
+    """Next point of the list (C684 + 1) ; after three turns of the list without a valid point :
+    back to the first one (C684 = 0, 660D = C462). Returns 1 if a point was found."""
     import mission
     si = 0
     while si < 3:
@@ -772,8 +772,8 @@ def F_22a5f(m):
 
 
 def F_22ab4(m):
-    """Objectif atteint : first point de la lst (C462) ni a skip ni deja visite ; au bout de la
-    lst : le first, puis le following valable (0x22a5f) ; scrn de droite a redessiner."""
+    """Objective reached : first point of the list (C462) neither to skip nor already visited ; at the end
+    of the list : the first one, then the next valid one (0x22a5f) ; right screen to redraw."""
     import mission
     mission.F_229d5(m, 0)
     while True:
@@ -789,11 +789,11 @@ def F_22ab4(m):
 
 
 def F_22bb7(m, n, force):
-    """Arrivee au point n. Point choisi (660D) : "Objective Reached" (ou "Already Visited"), objectif
-    following (0x22ab4) ; sauf si un ship du group (D3E6) attend (0x22b9c) et que le point en a un
-    other : "Wait for <ship_class>" (type 1 : rien si sound ship 0x6EA6 est en state 1). Point d'un
-    other type que 1, step choisi ou atteint : visite (flag 1) ; message radio 6 de sound ship
-    s'il est du group et step encore visite."""
+    """Arrival at point n. Chosen point (660D) : "Objective Reached" (or "Already Visited"), next
+    objective (0x22ab4) ; unless a ship of the group (D3E6) is waiting (0x22b9c) and the point has another
+    one : "Wait for <class>" (type 1 : nothing if its ship 0x6EA6 is in state 1). Point of another
+    type than 1, not chosen or reached : visited (flag 1) ; radio message 6 of its ship
+    if it belongs to the group and was not yet visited."""
     r = 0x19 * n
     t = m.w(0xD25B + r)
     c = m.w(0xD3E6)
@@ -821,7 +821,7 @@ def F_22bb7(m, n, force):
 
 
 def F_22d87(m, n):
-    """Point de navigation n (un par turn, C0B8 modulo BD18) : position (0x22b25), seen, arrive."""
+    """Navigation point n (one per turn, C0B8 modulo BD18) : position (0x22b25), seen, arrived."""
     import mission
     j = mission.F_22b25(m, n)
     if _nav_flags(m, n, 4) and _nav_flags(m, n, 1) and m.b(0x660D) != n:
@@ -837,12 +837,12 @@ def F_22d87(m, n):
 
 
 def F_24bba_logic(m, si=0):
-    """Tour without image (VOL.PRG : rattrapage) : de 0x24bba, ce qui change l'state du jeu seulement :
-    target (0x240b1), pannes (0x2deda), points de navigation (0x22d87), et en view du cockpit :
-    alarm, distance du radar (0x230d2), suivi du point choisi (mode 5 de l'scrn de droite deja
-    affiche : 0x22d87), voyant AUTO (0x21c4e), communications (0x2449b) ; over de mission (0x249ea).
-    (Un changement de mode de l'scrn de droite pendant un turn without image n'est seen qu'au turn
-    dessine following.)"""
+    """Turn without a frame (VOL.PRG : catching up) : from 0x24bba, only what changes the state of the game :
+    target (0x240b1), damage (0x2deda), navigation points (0x22d87), and in the cockpit view :
+    alarm, distance of the radar (0x230d2), following of the chosen point (mode 5 of the right screen already
+    shown : 0x22d87), light AUTO (0x21c4e), communications (0x2449b) ; end of mission (0x249ea).
+    (A change of mode of the right screen during a turn without a frame is only seen at the next
+    drawn turn.)"""
     F_240b1(m)
     F_2deda(m, si)
     n = m.b(0xBD18)
@@ -869,7 +869,7 @@ def F_24bba_logic(m, si=0):
 
 
 def F_24bba(m, si=0):
-    """Instruments, a chaque turn de la loop du flight (0x6ee3)."""
+    """Instruments, at each turn of the flight loop (0x6ee3)."""
     F_240b1(m)
     F_2deda(m, si)
     n = m.b(0xBD18)
@@ -891,12 +891,12 @@ def F_24bba(m, si=0):
     F_249ea(m)
 
 
-# --- scrn des armes (mode 1 de l'scrn 0) ---------------------------------------------------------
+# --- weapons screen (mode 1 of screen 0) --------------------------------------------------------------
 def F_225d3(m):
-    """Ecran de gauche, mode 1 : title (0x83F, centre), trait, weapon choisie (6632 : ship_class +0 de
-    l'weapon, ou 0x770) et canon (6630 : 0x770 si -1, 0x84E si 0x80), silhouette du ship du
-    player (image 0 de [A864] en 8DE6 / 8DE8) et ses armes (image 2 (type - 0x18) + loaded + 1, en
-    6452 / 6454 + 4 x emplacement)."""
+    """Left screen, mode 1 : title (0x83F, centred), line, chosen weapon (6632 : ship_class +0 of
+    the weapon, or 0x770) and gun (6630 : 0x770 if -1, 0x84E if 0x80), silhouette of the ship of the
+    player (image 0 of [A864] at 8DE6 / 8DE8) and its weapons (image 2 (type - 0x18) + loaded + 1, at
+    6452 / 6454 + 4 x slot)."""
     di = 0xC472
     si = di + 5 * m.w(0x6632) + 1
     F_2211a(m, 0)
@@ -923,10 +923,10 @@ def F_225d3(m):
         si += 5
 
 
-# --- cockpit au begin d'une stage (0x3ea73) -----------------------------------------------------------
+# --- cockpit at the start of a stage (0x3ea73) --------------------------------------------------------
 def F_3e9f7(m):
-    """Couleurs des voyants (B9 a BE) et du bg de la view (indice [2E25] : bleu 8) depuis 2E00
-    (TM entree 5 : registres du DAC, raw bas des words r, v, b)."""
+    """Colours of the lights (B9 to BE) and of the background of the view (index [2E25] : blue 8) from 2E00
+    (TM entry 5 : registers of the DAC, low bytes of the words r, g, b)."""
     c = bytes(m.d[0x2E00:0x2E06])
     for si in range(6):
         a = 0xA868 + 6 * si
@@ -943,8 +943,8 @@ def _dac(m, i, a):
 
 
 def F_245c7(m):
-    """Quatre voyants fixes (8CB2 + 2 i = 1 : image i du block 4 du fname du cockpit, place
-    07B8 / 07BA + 0x10 cockpit + 4 i) ; le block est loaded puis render."""
+    """Four fixed lights (8CB2 + 2 i = 1 : image i of block 4 of the cockpit's file, place
+    07B8 / 07BA + 0x10 cockpit + 4 i) ; the block is loaded then freed."""
     if m.l(0x75B) == 0:
         m.sl(0x75B, m.boundary(0x72DB, s8(m.b(0x9D64)), 4, 0))
     k = s8(m.b(0xBFF4))
@@ -956,11 +956,11 @@ def F_245c7(m):
 
 
 def F_3ea73(m, v):
-    """Vue v du cockpit (au begin de l'stage : v = 0, view before ; 4 : full scrn, pilote
-    automatique) : scrn efface (2E16), image du
-    cockpit (block 0 du fname [9D64] = ship_class + 0x11, ou image gardee en 9D66), couleurs,
-    voyants, ecrans de gauche et de droite redessines, radar ; geometrie de la view (0x87c1), sound
-    buffer (alloue : 0x5386)."""
+    """View v of the cockpit (at the start of the stage : v = 0, front view ; 4 : full screen, auto
+    pilot) : screen cleared (2E16), image of the
+    cockpit (block 0 of file [9D64] = ship_class + 0x11, or image kept at 9D66), colours,
+    lights, left and right screens redrawn, radar ; geometry of the view (0x87c1), its
+    buffer (allocated : 0x5386)."""
     import boundaries
     if F_221c4(m):
         import cockpit
@@ -971,7 +971,7 @@ def F_3ea73(m, v):
         else:
             F_5386(m)
         return
-    if m.w(0xA812) != 0:                     # 0x5363 : buffer de la view render
+    if m.w(0xA812) != 0:                     # 0x5363 : buffer of the view freed
         m.boundary(0xE101, 0xA812)
     saved = bytes(m.d[0x9EA2:0x9EB2])
     for k, val in enumerate((0, 0, 0x13F, 0xC7)):
@@ -979,10 +979,10 @@ def F_3ea73(m, v):
     P.tm_fill(m, 0xA83C, octet(m, 0x2E16))
     m.sb(0x3BEE, v)
     m.sb(0x9D64, m.b(0xBFF4) + 0x11)
-    if v in (4, 6, 7):                       # full scrn (4 : 320 x 128 en y = 24, frame 2E06 ;
-        if v == 4 and m.w(0x2E06) == 1 or v == 7:   #  6 : 320 x 200, geometrie 5 ; 7 : capsule
-            k, b = (0x9D7A, 7) if v == 7 else (0x9D76, 6)   #  d'ejection, COCKPIT.VGA block 7,
-            if m.l(k) != 0:                  #  geometrie 0 de sa table, 9EB2)
+    if v in (4, 6, 7):                       # full screen (4 : 320 x 128 at y = 24, frame 2E06 ;
+        if v == 4 and m.w(0x2E06) == 1 or v == 7:   #  6 : 320 x 200, geometry 5 ; 7 : ejection
+            k, b = (0x9D7A, 7) if v == 7 else (0x9D76, 6)   #  pod, COCKPIT.VGA block 7,
+            if m.l(k) != 0:                  #  geometry 0 of its table, 9EB2)
                 P.tm_image(m, SCREEN, 0, 0, m.l(k), 0)
             else:
                 p = m.boundary(0x72DB, 8, b, 0)
@@ -996,7 +996,7 @@ def F_3ea73(m, v):
         m.d[0x9EA2:0x9EB2] = saved
         return
     if v != 0:
-        raise ia.NonModelise("view %d du cockpit (0x3ea73)" % v)
+        raise ia.NonModelise("view %d of the cockpit (0x3ea73)" % v)
     if m.l(0x9D66) != 0:
         P.tm_image(m, SCREEN, 0, 0, m.l(0x9D66), 0)
     else:
@@ -1008,7 +1008,7 @@ def F_3ea73(m, v):
     for i in range(7):                       # 0x21ccb
         m.sb(0x8CA8 + i, 0)
         m.sb(FLAG_BITS + i, 0)
-    m.sw(0xCA46, 0)                          # 0x221a9 (0), (1) : ecrans a redessiner
+    m.sw(0xCA46, 0)                          # 0x221a9 (0), (1) : screens to redraw
     m.sw(0xCA48, 0)
     F_24a1f(m)
     F_23013(m)
@@ -1023,7 +1023,7 @@ def F_3ea73(m, v):
 
 
 def F_5386(m):
-    """Tampon de la view alloue (0xdc35) et rempli du bg, s'il n'existe step."""
+    """Buffer of the view allocated (0xdc35) and filled with the background, if it does not exist."""
     if m.w(0xC2) != 0 and m.w(0xA812) == 0:
         if m.boundary(0xDC35, 0xA812, octet(m, 0x2E25), 0x20) & 0xFFFF == 0:
             raise ia.NonModelise("memoire insuffisante (0x61bd)")
