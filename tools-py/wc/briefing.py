@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# Briefing minimal d'une mission de la campagne : les replies de BRIEFING.000 en sub-titres, without
-# les scenes (salle, plan, visages animes). Sous-title comme l'original (verifie au pixel near sur
-# les 24 replies de la mission 1 : check_briefing.py) : font 0 de FONTS.FNT, paragraph centre
-# en y = 160 sur toute la width, colour du parleur (table 2E34), codes remplaces (0x355e4).
-# BRIEFING.000 : block 4 x series + number ; en head, 10 decalages (words longs) : replies et textes
-# du briefing, du debriefing, puis des conversations du bar. Replique (13 raw) : scene (0 title,
-# 1-5 salle, plan..., 20 commandant, 21 ailier, 29 player ; 254 : over), parleur (colour), ?, duration,
-# decalages du name, du wctext, de la phonetique (motion des levres), de l'animation.
+# Minimal briefing of a campaign mission : the lines of BRIEFING.000 as subtitles, without
+# the scenes (room, map, animated faces). Subtitle like the original (checked to the pixel on
+# the 24 lines of mission 1 : check_briefing.py) : font 0 of FONTS.FNT, paragraph centred
+# at y = 160 over the whole width, colour of the speaker (table 2E34), codes replaced (0x355e4).
+# BRIEFING.000 : block 4 x series + number ; in the header, 10 offsets (longs) : lines and texts
+# of the briefing, of the debriefing, then of the conversations of the bar. Line (13 bytes) : scene (0 title,
+# 1-5 room, map..., 20 commander, 21 wingman, 29 player ; 254 : end), speaker (colour), ?, duration,
+# offsets of the name, of the text, of the phonetics (motion of the lips), of the animation.
 import struct
 import sys
 from pathlib import Path
@@ -18,25 +18,25 @@ import pilots as P  # noqa: E402
 import wctext as T  # noqa: E402
 
 FILE = "BRIEFING.000"
-COLOURS = 0x2E34                # colour du parleur (words)
-DIGITS = 0x9772                # wctext after les codes
-LOCALS = 0xFC00                  # contexte (0x11) et descripteur (0x10) du sub-title (cockpit.LOCALS)
+COLOURS = 0x2E34                # colour of the speaker (words)
+DIGITS = 0x9772                # text after the codes
+LOCALS = 0xFC00                  # context (0x11) and descriptor (0x10) of the subtitle (cockpit.LOCALS)
 Y_SUBTITLE = 160
 END = 254
 
 
-BRIEFING, DEBRIEFING = 0, 2              # parties de BRIEFING.000 (replies ; textes : la suivante)
+BRIEFING, DEBRIEFING = 0, 2              # parts of BRIEFING.000 (lines ; texts : the next one)
 
 
 def replies(series, num, part=BRIEFING):
-    """Repliques du briefing (ou du debriefing) de la mission : (scene, parleur, c, duration, wctext,
-    phonetique, animation, condition)."""
+    """Lines of the briefing (or of the debriefing) of the mission : (scene, speaker, c, duration, text,
+    phonetics, animation, condition)."""
     return replies_block(mission.block(FILE, 4 * series + num), 4 * part, 4 * part + 4)
 
 
 def replies_block(b, orec, otxt):
-    """Repliques d'un block de BRIEFING.000 : en head, aux decalages orec et otxt, ceux des replies
-    et de leurs textes (words bas des words longs, comme 0x3a385)."""
+    """Lines of a block of BRIEFING.000 : in the header, at the offsets orec and otxt, those of the lines
+    and of their texts (low words of the longs, like 0x3a385)."""
     rec = struct.unpack_from("<H", b, orec)[0]
     txt = struct.unpack_from("<H", b, otxt)[0]
 
@@ -53,15 +53,15 @@ def replies_block(b, orec, otxt):
 
 
 def scene_played(r, prev):
-    """Scene de la reply r (0x34b2e) : au-dela de 0x3b (6 bits), step de preparation : celle de la
-    precedente continue (255 : la rest d'un gros plan)."""
+    """Scene of line r (0x34b2e) : beyond 0x3b (6 bits), no preparation : that of the
+    previous one goes on (255 : the continuation of a close-up)."""
     return prev if r[0] & 0x3F > 0x3B else r[0] & 0x3F
 
 
-# --- conditions des replies (0x3455c) ------------------------------------------------------------
+# --- conditions of the lines (0x3455c) ----------------------------------------------------------------
 def _state_wingman(m, p):
-    """0x344c2 : ailier p (C260 + 2 p : mission de sa mort, 4 series + mission ; 0 vivant) : 3 vivant,
-    1 mort pendant cette mission, 2 before ; plus tard : l'original rend ax tel quel (C255)."""
+    """0x344c2 : wingman p (C260 + 2 p : mission of his death, 4 series + mission ; 0 alive) : 3 alive,
+    1 dead during this mission, 2 before ; later : the original returns ax as it is (C255)."""
     v = m.w(0xC260 + 2 * p)
     if v == 0:
         return 3
@@ -71,24 +71,24 @@ def _state_wingman(m, p):
     return 2 if cur > v else m.b(0xC255)
 
 
-def _all_objectives(m):                  # 0x34494 : objectifs 0 a BD18 - 1 every filled (0x227ac)
+def _all_objectives(m):                  # 0x34494 : objectives 0 to BD18 - 1 all completed (0x227ac)
     return 1 if all(m.b(0xD25E + 0x19 * k) & 2 for k in range(m.b(0xBD18))) else 0
 
 
 def condition(m, cond):
-    """0x3455c : condition d'une reply (raw : operation, puis des nombres separes par des
-    virgules, le last etant la reply aim) -> number de la reply aim (premiere operation
-    vraie), ou None. Operations : 1 aller ; 2 / 3 C27E < / >= a ; 4 / 5 ailier p (0x344c2) != / == 3 ;
-    6 / 7 victoires (9E12) nulles / non ; 8 / 9 victoires de l'ailier (9E16) ; 10 2FFA nul ; 11 / 12
-    objectif k non rempli / rempli (0x227ac) ; 13 976E == 4 ; 14 976E < 3 ; 15 976E == 3 ; 16 2FFC !=
-    1 ; 17 2FFE nul ; 18 2FFE == 1 et C27A == 1 ; 19 3000 != 1 ; 20-23 ship_class C242 != 0, 2, 3, 1 ; 24
-    C242 != 1 et C242 < 3002 ; 25 C242 == 1 ou C242 >= 3002 ; 26 2FFE == 1 et C27A > 1 ; 27 / 28
-    objectif k bit 2 (0x22766) / non ; 29 / 30 ailier == 2 / == 1 ; 31 / 32 flag 1 de C270 + p non /
-    aye (0x44d10) ; 33 flags 2 et 1 non ; 34 flag 2 ; 35 points filled == possibles (0x402af,
-    0x4026e) ; 36 < ; 37 / 38 every les objectifs / non (0x34494) ; other : rien."""
+    """0x3455c : condition of a line (bytes : operation, then numbers separated by
+    commas, the last one being the line aimed at) -> number of the line aimed at (first true
+    operation), or None. Operations : 1 go to ; 2 / 3 C27E < / >= a ; 4 / 5 wingman p (0x344c2) != / == 3 ;
+    6 / 7 victories (9E12) zero / not ; 8 / 9 victories of the wingman (9E16) ; 10 2FFA zero ; 11 / 12
+    objective k not completed / completed (0x227ac) ; 13 976E == 4 ; 14 976E < 3 ; 15 976E == 3 ; 16 2FFC !=
+    1 ; 17 2FFE zero ; 18 2FFE == 1 and C27A == 1 ; 19 3000 != 1 ; 20-23 ship_class C242 != 0, 2, 3, 1 ; 24
+    C242 != 1 and C242 < 3002 ; 25 C242 == 1 or C242 >= 3002 ; 26 2FFE == 1 and C27A > 1 ; 27 / 28
+    objective k bit 2 (0x22766) / not ; 29 / 30 wingman == 2 / == 1 ; 31 / 32 flag 1 of C270 + p not /
+    yes (0x44d10) ; 33 flags 2 and 1 not ; 34 flag 2 ; 35 points completed == possible (0x402af,
+    0x4026e) ; 36 < ; 37 / 38 all the objectives / not (0x34494) ; other : nothing."""
     i = 0
 
-    def number():                        # 0x34518 : jusqu'a ',' ou ')' (atoi)
+    def number():                        # 0x34518 : up to ',' or ')' (atoi)
         nonlocal i
         j = i
         while cond[i] not in (0x2C, 0x29):
@@ -153,7 +153,7 @@ def condition(m, cond):
                     25: c == 1 or c >= m.w(0x3002), 26: m.w(0x2FFE) == 1 and m.w(0xC27A) > 1,
                     35: _points(m, True) == _points(m, False), 36: _points(m, True) < _points(m, False),
                     37: _all_objectives(m) != 0, 38: _all_objectives(m) == 0}.get(op)
-            if true is None:             # (operations without effet : seul le number est lu)
+            if true is None:             # (operations without effect : only the number is read)
                 continue
         else:
             continue
@@ -167,8 +167,8 @@ def _points(m, filled):
 
 
 def cont(m, reps):
-    """Repliques jouees (0x34b2e : conditions evaluees before chaque reply, skip without la play) :
-    numeros inside l'order, jusqu'a la over (254)."""
+    """Lines played (0x34b2e : conditions evaluated before each line, jump without playing it) :
+    numbers in order, up to the end (254)."""
     k, out = 0, []
     while reps[k][0] != END:
         if reps[k][7]:
@@ -191,10 +191,10 @@ def _dec(v, width=0):
 
 
 def F_355e4(m, src):
-    """Texte src (raw) avec ses codes remplaces inside DIGITS : $C callsign du player ([C240] +
-    0xE), $N / $P sound name, $R sound grade (17BE ; '.' double evite), $S name de la series (9574), $T heure
-    ([9556] : raw heure, minutes : %02d:%02d), $D date ([9558] : jour, annee : %03d.%03d de l'annee
-    puis du jour), $E (12E8, 12E6), $K / $L (9E12, 9E16 : %d) ; A, W : outside model ; other : rien."""
+    """Text src (bytes) with its codes replaced in DIGITS : $C callsign of the player ([C240] +
+    0xE), $N / $P his name, $R his rank (17BE ; double '.' avoided), $S name of the series (9574), $T time
+    ([9556] : bytes hour, minutes : %02d:%02d), $D date ([9558] : day, year : %03d.%03d of the year
+    then of the day), $E (12E8, 12E6), $K / $L (9E12, 9E16 : %d) ; A, W : outside the model ; other : nothing."""
     m.d[DIGITS] = 0
     p = m.w(0xC240) & 0xFFFF
     i = 0
@@ -229,18 +229,18 @@ def F_355e4(m, src):
         elif c == 0x4C:
             _strcat(m, _dec(m.w(0x9E16)))
         elif c in (0x41, 0x57):
-            raise ia.NonModelise("code $%c du briefing (0x355e4)" % c)
+            raise ia.NonModelise("code $%c of the briefing (0x355e4)" % c)
     _strcat(m, src[i:])
     return DIGITS
 
 
-SCENE = 0x9ED6                   # descripteur du buffer de la scene
-TABLE_SCENE = 0x830C + 2 * 24    # (Falcon : lines 24 a 151 de l'scrn, TABLE_VGA de world.py)
+SCENE = 0x9ED6                   # descriptor of the buffer of the scene
+TABLE_SCENE = 0x830C + 2 * 24    # (Falcon : lines 24 to 151 of the screen, TABLE_VGA of world.py)
 
 
 def begin(m):
-    """Ecran efface (noir) before la premiere reply ; sur le Falcon, buffer de la scene = l'scrn a
-    partir de la line 24 (l'original : buffer outside scrn recopie en y = 24) ; images de la salle."""
+    """Screen cleared (black) before the first line ; on the Falcon, buffer of the scene = the screen from
+    line 24 (the original : off-screen buffer copied at y = 24) ; images of the room."""
     P.tm_fill(m, 0x9EA2, 0)
     for k, v in enumerate((0xA000, TABLE_SCENE, 0, 0, 319, 127, 0, 0xA000)):
         m.sw(SCENE + 2 * k, v)
@@ -248,9 +248,9 @@ def begin(m):
 
 
 def subtitle(m, r):
-    """Replique r : zone du sub-title (y 160 a 199) effacee, wctext centre (font 0, colour du
-    parleur [2E34 + 2 p]). Contexte et descripteur inside LOCALS (copies de 9EE6 et de l'scrn 9EA2) ;
-    font 0 chargee une fois, gardee en 9EB4 (comme 0x74e5)."""
+    """Line r : area of the subtitle (y 160 to 199) cleared, text centred (font 0, colour of the
+    speaker [2E34 + 2 p]). Context and descriptor in LOCALS (copies of 9EE6 and of the screen 9EA2) ;
+    font 0 loaded once, kept at 9EB4 (like 0x74e5)."""
     c, desc = LOCALS, LOCALS + 0x12
     m.d[desc:desc + 0x10] = bytes(m.d[0x9EA2:0x9EB2])
     for k, v in enumerate((0, Y_SUBTITLE, 319, 199)):
@@ -261,35 +261,35 @@ def subtitle(m, r):
     if m.l(0x9EB4) == 0:
         m.sl(0x9EB4, m.boundary(0x72DB, 0, 0, 0))
     m.sl(c + 6, m.l(0x9EB4))
-    m.sb(c + 0xA, m.w(0x9886) if r[1] == 0xFF else m.w(COLOURS + 2 * r[1]))   # (0xff : le precedent)
+    m.sb(c + 0xA, m.w(0x9886) if r[1] == 0xFF else m.w(COLOURS + 2 * r[1]))   # (0xff : the previous one)
     F_355e4(m, r[4])
     T.F_7597(m, c, 0, Y_SUBTITLE, DIGITS, 2)
 
 
-# --- scenes (premiere image de chacune ; animations : play, plus bas) ----------------------------
-# Tampon de la scene : descripteur (320 x 128 ; l'original : 9ED6, outside scrn, recopie en y = 24) ;
-# images : [988C] BRIEFING.VGA block 0 (bgs), [975A] block 1 (scrn wall), [975E] block 3 (gestes du
-# commandant), [987E] block 4 (body du public), [9872] block 5 (tetes), [9888] block 2 (commandant
-# ahead l'scrn) ; fname 4 = BRIEFING.VGA.
-# Public : 8 fiches de 16 raw en 136E (x, y du body, x, y de la head, scale, presence 1378,
-# image de la head 1379, number d'images 137A, table des images par trame [137B]) ; par trame f :
-# angle de la head 14E8 + 0x18 p + 2 f, decalages 1428 / 1488 + 0xC p + f (raw).
+# --- scenes (first image of each one ; animations : play, below) --------------------------------------
+# Buffer of the scene : descriptor (320 x 128 ; the original : 9ED6, off screen, copied at y = 24) ;
+# images : [988C] BRIEFING.VGA block 0 (backgrounds), [975A] block 1 (wall screen), [975E] block 3 (gestures of the
+# commander), [987E] block 4 (bodies of the audience), [9872] block 5 (heads), [9888] block 2 (commander
+# in front of the screen) ; file 4 = BRIEFING.VGA.
+# Audience : 8 records of 16 bytes at 136E (x, y of the body, x, y of the head, scale, presence 1378,
+# image of the head 1379, number of images 137A, table of the images per frame [137B]) ; per frame f :
+# angle of the head 14E8 + 0x18 p + 2 f, offsets 1428 / 1488 + 0xC p + f (bytes).
 FILE_BRIEFING = 4
-FILE_COCKPIT = 8                 # COCKPIT.VGA (block 2 : frame du plan de navigation)
+FILE_COCKPIT = 8                 # COCKPIT.VGA (block 2 : frame of the navigation map)
 IMAGES = ((0x988C, 0), (0x975A, 1), (0x975E, 3), (0x987E, 4), (0x9872, 5))
-AUDIENCE = IMAGES[3:]              # (body et tetes : rendus par les scenes du commandant)
+AUDIENCE = IMAGES[3:]              # (bodies and heads : freed by the scenes of the commander)
 
 
 def load_images(m):
-    """Images de la salle (0x33310 : begin du briefing ; 0x10:0x23b = chargement d'un block)."""
+    """Images of the room (0x33310 : start of the briefing ; 0x10:0x23b = loading of a block)."""
     for a, block in IMAGES:
         if m.l(a) == 0:
             m.sl(a, m.boundary(0x72DB, FILE_BRIEFING, block, 0))
 
 
 def F_35151(m, D, p, f, v):
-    """Pilot p du public, trame f : head (SUPERTM, image [1379] (+ v si v < [137A]), angle, scale
-    [1376]) puis body (image f, without angle) ; rien si absent (1378 = 0)."""
+    """Pilot p of the audience, frame f : head (SUPERTM, image [1379] (+ v if v < [137A]), angle, scale
+    [1376]) then body (image f, without angle) ; nothing if absent (1378 = 0)."""
     a = 0x136E + 16 * p
     if m.b(a + 0xA) == 0:
         return
@@ -305,7 +305,7 @@ def F_35151(m, D, p, f, v):
 
 
 def _room(m, D, wall, v):
-    for a, block in AUDIENCE:                   # (public render par une scene du commandant : recharge)
+    for a, block in AUDIENCE:                   # (audience freed by a scene of the commander : reload)
         if m.l(a) == 0:
             m.sl(a, m.boundary(0x72DB, FILE_BRIEFING, block, 0))
     P.tm_image(m, D, 0, 0, m.l(0x988C), 0)
@@ -316,9 +316,9 @@ def _room(m, D, wall, v):
 
 
 def _commander(m, D, image):
-    """Commandant ahead l'scrn (block 2 de BRIEFING.VGA, loaded pour la scene) : bgs 1 et 2 (x -0x60
-    et 0xE0), commandant en (0xF0, 0x7F), bg 3 en (0xFC, 0x7F)."""
-    for a in (0x9888, 0x987E, 0x9872):           # (images rendues : 0x10:0x24)
+    """Commander in front of the screen (block 2 of BRIEFING.VGA, loaded for the scene) : backgrounds 1 and 2 (x -0x60
+    and 0xE0), commander at (0xF0, 0x7F), background 3 at (0xFC, 0x7F)."""
+    for a in (0x9888, 0x987E, 0x9872):           # (images freed : 0x10:0x24)
         if m.l(a):
             m.boundary(0x70C4, a, 0)
             m.sl(a, 0)
@@ -330,15 +330,15 @@ def _commander(m, D, image):
 
 
 FILE_FACES = 6                         # TALKING.VGA
-# 0x357c2 : bg des gros plans selon [1659] (0 -> 4, 1 -> 5... ; -1 (5-7, au-dela de 13) : rempli de
-# 2E16 ; 2, 8 : effet de zoom (0x4c0:0x2a), outside model)
+# 0x357c2 : background of the close-ups according to [1659] (0 -> 4, 1 -> 5... ; -1 (5-7, beyond 13) : filled with
+# 2E16 ; 2, 8 : zoom effect (0x4c0:0x2a), outside the model)
 BGS_FACE = {0: 4, 1: 5, 3: 1, 4: 2, 5: -1, 6: -1, 7: -1, 9: 2, 10: 0, 11: 1, 12: 0, 13: 1}
 
 
 def _face(m, D, si):
-    """Gros plan du parleur si (scene 20 + si : 0x357c2 puis 0x35b0c(-1, -1)) : bg [165D] (image de
-    [988C]), visage (TALKING.VGA block si, image 0) ; eyes et mouth (positions 12EA + 8 si) : par
-    l'animation, step sur la premiere image ; before-plans [9AE0] (1659 = 5 : image 10 ; 6 : 10 et 11)."""
+    """Close-up of speaker si (scene 20 + si : 0x357c2 then 0x35b0c(-1, -1)) : background [165D] (image of
+    [988C]), face (TALKING.VGA block si, image 0) ; eyes and mouth (positions 12EA + 8 si) : by
+    the animation, not on the first image ; foregrounds [9AE0] (1659 = 5 : image 10 ; 6 : 10 and 11)."""
     c = m.w(0x1659)
     if c in (2, 8):                      # stars behind the character (the bar : 0x34b2e mode 2)
         import funeral
@@ -365,9 +365,9 @@ def _face(m, D, si):
 
 
 def _face_image(m, D, mouth, eyes):
-    """0x35b0c : image d'un gros plan : bg (selon [9770] et [165D]), visage [9888] image 0, eyes
-    (image eyes + 0xB en (98A4, 98A6)) et mouth (image mouth + 1 en (98A0, 98A2)) si > -1,
-    before-plans [9AE0] (1659 = 5 : image 10 ; 6 : 10 et 11)."""
+    """0x35b0c : image of a close-up : background (according to [9770] and [165D]), face [9888] image 0, eyes
+    (image eyes + 0xB at (98A4, 98A6)) and mouth (image mouth + 1 at (98A0, 98A2)) if > -1,
+    foregrounds [9AE0] (1659 = 5 : image 10 ; 6 : 10 and 11)."""
     c = m.w(0x1659)
     if m.w(0x165F) == 1:                 # (stars : 0x3b07b)
         import funeral
@@ -395,9 +395,9 @@ def _face_image(m, D, mouth, eyes):
 
 
 def _room_debrief(m, D):
-    """0x3422f : salle du debriefing (BRIEFING.VGA block 6, [988C]) : bg (images 2, 3 en x [164F]),
-    plans (4, 5 en [1651] ; 8 en [1657] ; 7 en [1653]), l'ailier de la series (D90 : image D90 + 9, et
-    6, en [1655]) s'il est vivant (C260)."""
+    """0x3422f : room of the debriefing (BRIEFING.VGA block 6, [988C]) : background (images 2, 3 at x [164F]),
+    layers (4, 5 at [1651] ; 8 at [1657] ; 7 at [1653]), the wingman of the series (D90 : image D90 + 9, and
+    6, at [1655]) if he is alive (C260)."""
     img = m.l(0x988C)
     P.tm_image(m, D, m.w(0x164F), 0, img, 2)
     P.tm_image(m, D, ia.m16(m.w(0x164F) + 0x140), 0, img, 3)
@@ -415,10 +415,10 @@ def _room_debrief(m, D):
 
 
 def scene(m, D, s, c=0xFE):
-    """Premiere image de la scene s au buffer D (c : 3e octet de la reply, kept en 1659 sauf FE) :
-    0 salle et scrn wall (0x33c57, trame 0), 1 salle (0x33da0), 5 over (0x33e5e, trame 0) ; 2 et 3
-    commandant ahead l'scrn (0x35061 ; 0x34037 : image [15FA] de sound animation) ; 20 a 30 gros plan
-    du parleur s - 20 (0x357c2). Autres scenes (4 : plan de navigation) : outside model."""
+    """First image of scene s in buffer D (c : 3rd byte of the line, kept at 1659 except FE) :
+    0 room and wall screen (0x33c57, frame 0), 1 room (0x33da0), 5 end (0x33e5e, frame 0) ; 2 and 3
+    commander in front of the screen (0x35061 ; 0x34037 : image [15FA] of its animation) ; 20 to 30 close-up
+    of speaker s - 20 (0x357c2). Other scenes (4 : navigation map) : outside the model."""
     if c != 0xFE:
         m.sw(0x1659, c - 256 if c > 127 else c)
     if 20 <= s <= 30:
@@ -431,32 +431,32 @@ def scene(m, D, s, c=0xFE):
         _room(m, D, 0, lambda p: 0)
     elif s == 2:
         _commander(m, D, 0)
-        m.boundary(0x70C4, 0x9888, 0)           # (render after l'image : 0x35061)
+        m.boundary(0x70C4, 0x9888, 0)           # (freed after the image : 0x35061)
         m.sl(0x9888, 0)
     elif s == 3:
         _commander(m, D, m.b(0x15FA))
-    elif s in (10, 11):                  # (debriefing : rien before l'animation)
+    elif s in (10, 11):                  # (debriefing : nothing before the animation)
         pass
     else:
-        raise ia.NonModelise("scene %d du briefing" % s)
+        raise ia.NonModelise("scene %d of the briefing" % s)
 
 
-TABLE_PLAN = 0x830C + 2 * 4     # (Falcon : plan a l'scrn a partir de la line 4)
+TABLE_PLAN = 0x830C + 2 * 4     # (Falcon : map on the screen from line 4)
 
 
 def prepare(m, series, num):
-    """Avant le briefing (comme l'original au begin du briefing) : payload de la mission (0x3601a) et
-    points de navigation (0x31c3e), que le plan montre."""
+    """Before the briefing (like the original at the start of the briefing) : data of the mission (0x3601a) and
+    navigation points (0x31c3e), which the map shows."""
     mission.F_3601a(m, series, num)
     mission.F_31c3e(m)
 
 
 def plan(m):
-    """Scene 4 (0x3633b, 0x32c84) : zone de la scene effacee (2E16), point choisi 660D = [1659], plan
-    de navigation (navmap.F_32a62 : frame COCKPIT.VGA block 2 en [117C], positions des points de
-    ship 0x22b25) inside un buffer de 260 x 156 que l'original recopie a l'scrn en y = 4 ; sur le
-    Falcon, ce buffer est l'scrn a partir de la line 4 (puis le descripteur de la scene est render ;
-    font 2 rendue : 0x7550)."""
+    """Scene 4 (0x3633b, 0x32c84) : area of the scene cleared (2E16), chosen point 660D = [1659], navigation
+    map (navmap.F_32a62 : frame COCKPIT.VGA block 2 at [117C], positions of the ship
+    points 0x22b25) in a buffer of 260 x 156 that the original copies to the screen at y = 4 ; on the
+    Falcon, this buffer is the screen from line 4 (then the descriptor of the scene is given back ;
+    font 2 freed : 0x7550)."""
     import navmap
     P.tm_fill(m, SCENE, m.b(0x2E16) & 0xFF)
     m.sb(0x660D, m.w(0x1659))
@@ -473,8 +473,8 @@ def plan(m):
 
 
 def end_plan(m):
-    """Fin de la scene 4 (0x3633b) : scrn rempli de 2E16 de la line 4 (haut de la recopie du plan,
-    9EA8 = 4) a la line 151."""
+    """End of scene 4 (0x3633b) : screen filled with 2E16 from line 4 (top of the copy of the map,
+    9EA8 = 4) to line 151."""
     d = LOCALS + 0x12
     m.d[d:d + 0x10] = bytes(m.d[0x9EA2:0x9EB2])
     for k, v in enumerate((0, 4, 319, 0x97)):
@@ -483,9 +483,9 @@ def end_plan(m):
 
 
 def reply(m, r, prev):
-    """Replique r (prev : scene de la precedente, None au begin) : [1659] = 3e octet (sauf FE) ; scene
-    redessinee si elle change (le plan, scene 4 : a chaque reply, le point choisi following [1659]) ;
-    sub-title."""
+    """Line r (prev : scene of the previous one, None at the start) : [1659] = 3rd byte (except FE) ; scene
+    redrawn if it changes (the map, scene 4 : at each line, the chosen point following [1659]) ;
+    subtitle."""
     if r[2] != 0xFE:
         m.sw(0x1659, r[2] - 256 if r[2] > 127 else r[2])
     if prev == 4 and r[0] != 4:
@@ -497,21 +497,21 @@ def reply(m, r, prev):
     subtitle(m, r)
 
 
-# --- animations (un step par retour de balayage du VGA : 70 Hz ; durees en ticks de 60 Hz) -----------
-# Chaque reply est jouee step a step (play : generateur) : a chaque step, "image" si une image est
-# affichee (l'original : 0x54f8, waiting du retour de balayage puis recopie du buffer), sinon "step".
-# Sur le Falcon, 7 step every les 5 VBL (70 Hz) ; l'image affichee est le last state.
+# --- animations (one step per vertical retrace of the VGA : 70 Hz ; durations in ticks of 60 Hz) -----
+# Each line is played step by step (play : generator) : at each step, "image" if an image is
+# shown (the original : 0x54f8, wait for the vertical retrace then copy of the buffer), else "step".
+# On the Falcon, 7 steps every 5 VBLs (70 Hz) ; the image shown is the last state.
 IMAGE, STEP = "image", "step"
 
 
 def steps_of(duration):
-    """Duree en ticks de 60 Hz -> step de 70 Hz."""
+    """Duration in ticks of 60 Hz -> steps of 70 Hz."""
     return duration * 7 // 6
 
 
 def list_phonetic(m, t):
-    """0x3553e : mouth de chaque lettre (table 167A ; '$' : 9) et sound number de step (chiffres qui
-    suivent, 1 sinon) ; others caracteres : rien. Fin : -1."""
+    """0x3553e : mouth of each letter (table 167A ; '$' : 9) and its number of steps (digits that
+    follow, 1 else) ; other characters : nothing. End : -1."""
     out, i = [], 0
     while i < len(t):
         c = t[i]
@@ -532,8 +532,8 @@ def list_phonetic(m, t):
 
 
 def list_animation(t):
-    """0x354a0 : "RA45,81,01," -> R : reprise (-2) ; sinon (chiffre hexadecimal, number jusqu'a la
-    virgule) : image des eyes et sound number de step. Fin : -1."""
+    """0x354a0 : "RA45,81,01," -> R : restart (-2) ; else (hexadecimal digit, number up to the
+    comma) : image of the eyes and its number of steps. End : -1."""
     out, i, k = [], 0, 0
     while i < len(t):
         c = t[i]
@@ -553,14 +553,14 @@ def list_animation(t):
 
 
 class _List:
-    """Lecture d'une lst (0x3595f, 0x36424) : compteur de step ; au first step, l'element 0 est
-    saute (le pointeur advance before la read, comme l'original)."""
+    """Reading of a list (0x3595f, 0x36424) : step counter ; at the first step, element 0 is
+    skipped (the pointer advances before the read, like the original)."""
 
     def __init__(self, l):
         self.l, self.k, self.n, self.v = l, 0, 0, 0
 
     def step(self):
-        """-> "over" la premiere fois que la over est lue, sinon None ; self.v : value current."""
+        """-> "over" the first time the end is read, else None ; self.v : current value."""
         n = self.n
         self.n -= 1
         if n != 0:
@@ -591,36 +591,36 @@ def _wait(n):
 
 
 def _ceremony(m, r, d):
-    """Scene 17 (preparation : 165B = -1 ; animation 0x3a314) : sub-title (0x355e4 ; A98E rempli de
-    2E16, 0x109b2 "%X%Y%F%s%P" : x 0, y 160, colour [9886]) ; puis une image de la ceremony
-    (funeral.F_3a15e, B0 = 1 d'abord) par step jusqu'a la over de la duration."""
+    """Scene 17 (preparation : 165B = -1 ; animation 0x3a314) : subtitle (0x355e4 ; A98E filled with
+    2E16, 0x109b2 "%X%Y%F%s%P" : x 0, y 160, colour [9886]) ; then one image of the ceremony
+    (funeral.F_3a15e, B0 = 1 first) per step until the end of the duration."""
     import cockpit
     import funeral
     if r[0] == 17:
         m.sw(0x165B, -1)
     F_355e4(m, r[4])
     P.tm_fill(m, 0xA98E, m.b(0x2E16) & 0xFF)
-    T.F_d820(m, 0xA82A)                  # (contexte des scenes : les others sub-titres, LOCALS)
+    T.F_d820(m, 0xA82A)                  # (context of the scenes : the other subtitles, LOCALS)
     T.F_109b2(m, cockpit.string_ds(m, 0x246A), 0, 0xA0, m.w(0x9886) & 0xFF, DIGITS)
     m.sw(0xB0, 1)
     for _ in range(steps_of(d)):
         yield IMAGE if funeral.F_3a15e(m) else STEP
 
 
-def _room_frame(m, si):                 # 0x33c57 : trame si (scrn wall si, tetes du public)
+def _room_frame(m, si):                 # 0x33c57 : frame si (wall screen si, heads of the audience)
     _room(m, SCENE, si, lambda p: m.b((m.w(0x137B + 16 * p) & 0xFFFF) + si))
 
 
 def play(m, r, prev):
-    """Replique r jouee step a step (prev : scene de la precedente, None au begin) : preparation de la
-    scene si elle change (premiere image : affichee), sub-title, puis l'animation de la scene ;
-    attentes de la duration de la reply (0x7adb, minuterie 0x2d0:0xe)."""
+    """Line r played step by step (prev : scene of the previous one, None at the start) : preparation of the
+    scene if it changes (first image : shown), subtitle, then the animation of the scene ;
+    waits for the duration of the line (0x7adb, timer 0x2d0:0xe)."""
     if r[0] != 0xFF:                         # (accessory : bit 0x40 of the scene)
         m.sw(0x1661, 1 if r[0] & 0x40 else 0)
     if r[2] != 0xFE:
         m.sw(0x1659, r[2] - 256 if r[2] > 127 else r[2])
     s_, d = scene_played(r, prev), r[3]
-    if r[1] != 0xFF:                         # colour du parleur (0xff : celle du precedent)
+    if r[1] != 0xFF:                         # colour of the speaker (0xff : that of the previous one)
         m.sw(0x9886, m.w(COLOURS + 2 * r[1]))
     if prev == 4 and s_ != 4:
         end_plan(m)
@@ -630,12 +630,12 @@ def play(m, r, prev):
         yield IMAGE
         yield from _wait(steps_of(d))
         return
-    if s_ == 17:                             # 0x3a314 : ceremony des funeral (funeral.py)
+    if s_ == 17:                             # 0x3a314 : ceremony of the funeral (funeral.py)
         yield from _ceremony(m, r, d)
         return
     change = s_ != prev
     if change and s_ in (1, 2) or change and 20 <= s_ <= 30:
-        scene(m, SCENE, s_)                  # (0x33da0, 0x35061, 0x357c2 : affichee)
+        scene(m, SCENE, s_)                  # (0x33da0, 0x35061, 0x357c2 : shown)
         subtitle(m, r)
         yield IMAGE
     else:
@@ -645,22 +645,22 @@ def play(m, r, prev):
             _room_frame(m, si)
             yield IMAGE
         yield from _wait(steps_of(d))
-    elif s_ == 1:                            # 0x36424 (1) : rien, waiting
+    elif s_ == 1:                            # 0x36424 (1) : nothing, wait
         yield from _wait(steps_of(d))
-    elif s_ == 2:                            # 0x36424 (2) : gestes du commandant (block 3)
+    elif s_ == 2:                            # 0x36424 (2) : gestures of the commander (block 3)
         ph = _List(list_phonetic(m, r[5]))
         while not ph.finished():
             if ph.step() == "over":
-                minuterie = steps_of(d)
+                close_timer = steps_of(d)
             if ph.v > -1:
                 P.tm_image(m, SCENE, 0xE1, 0x22, m.l(0x975E), ph.v)
             yield IMAGE
             if ph.finished():
-                if minuterie <= 0:               # (minuterie echue : output without waiting)
+                if close_timer <= 0:               # (timer expired : exit without waiting)
                     return
                 break
         yield from _wait(steps_of(d))
-    elif s_ == 3:                            # 0x34037 : travelling (32 frames)
+    elif s_ == 3:                            # 0x34037 : tracking shot (32 frames)
         x0, xc, xf, di = -0x60, 0xF0, 0xFC, 0
         v8 = va = vc = 0
         _commander(m, SCENE, m.b(0x15FA))
@@ -680,7 +680,7 @@ def play(m, r, prev):
         yield from _wait(steps_of(d))
         m.boundary(0x70C4, 0x9888, 0)
         m.sl(0x9888, 0)
-    elif s_ == 10:                           # 0x3436e : travelling de la salle du debriefing (48)
+    elif s_ == 10:                           # 0x3436e : tracking shot of the debriefing room (48)
         for a, v in ((0x164F, 0), (0x1651, 0x50), (0x1653, 0x116), (0x1655, 0xC8), (0x1657, 0x158)):
             m.sw(a, v)
         for si in range(0x30):
@@ -690,21 +690,21 @@ def play(m, r, prev):
             _room_debrief(m, SCENE)
             yield IMAGE
         yield from _wait(steps_of(d))
-    elif s_ == 11:                           # 0x36424 (11) : gestes du commandant inside cette salle
+    elif s_ == 11:                           # 0x36424 (11) : gestures of the commander in this room
         ph = _List(list_phonetic(m, r[5]))
         while not ph.finished():
             if ph.step() == "over":
-                minuterie = steps_of(d)
+                close_timer = steps_of(d)
             _room_debrief(m, SCENE)
             if ph.v > -1:
                 P.tm_image(m, SCENE, m.w(0x1657), 0x35, m.l(0x988C), ph.v + 0x11)
             yield IMAGE
             if ph.finished():
-                if minuterie <= 0:
+                if close_timer <= 0:
                     return
                 break
         yield from _wait(steps_of(d))
-    elif s_ == 5:                            # 0x33e5e : le public se leve (40 frames)
+    elif s_ == 5:                            # 0x33e5e : the audience stands up (40 frames)
         standing = list(m.d[0x15A8:0x15B2])
         for p in range(8):
             m.sb(0x137D + 16 * p, 0)
@@ -724,14 +724,14 @@ def play(m, r, prev):
                     m.sb(0x137D + 16 * p, f + 1)
             yield IMAGE
         yield from _wait(steps_of(d))
-    elif 20 <= s_ <= 30:                     # 0x3595f : gros plan, mouth et eyes
+    elif 20 <= s_ <= 30:                     # 0x3595f : close-up, mouth and eyes
         ph = _List(list_phonetic(m, r[5]))
         an = _List(list_animation(r[6]) if r[6] else [(-1, 0)])
-        minuterie = None
+        close_timer = None
         m.sw(0xB0, 1)
         while not (ph.finished() and an.finished()):
-            if ph.step() == "over" and minuterie is None:
-                minuterie = steps_of(d)
+            if ph.step() == "over" and close_timer is None:
+                close_timer = steps_of(d)
             an.step()
             if an.v == 0xA:
                 an.v = -1
@@ -742,23 +742,23 @@ def play(m, r, prev):
                 yield IMAGE
             else:
                 yield STEP
-            if minuterie is not None:            # (0x260:6 : minuterie echue)
-                if minuterie <= 0:
+            if close_timer is not None:            # (0x260:6 : timer expired)
+                if close_timer <= 0:
                     return
-                minuterie -= 1
-        if minuterie is None:
+                close_timer -= 1
+        if close_timer is None:
             _face_image(m, SCENE, -1, -1)
             yield IMAGE
             yield from _wait(steps_of(d))
     else:
-        raise ia.NonModelise("animation de la scene %d du briefing" % s_)
+        raise ia.NonModelise("animation of scene %d of the briefing" % s_)
 
 
-# --- debriefing du commandant (0x35cf8) -------------------------------------------------------------
+# --- debriefing of the commander (0x35cf8) ------------------------------------------------------------
 def debriefing_start(m, series, num):
-    """0x35cf8, before les replies : music selon la reussite (points filled > 70 % ou aucun
-    point : 0x21, sinon 0x22 ; outside model), payload de la mission (0x3601a), scene et contexte des
-    sub-titres (0x542b, 0x54aa ; A98E rempli de 2E16), salle du debriefing (BRIEFING.VGA block 6 en
+    """0x35cf8, before the lines : music according to the success (points completed > 70 % or no
+    point : 0x21, else 0x22 ; outside the model), data of the mission (0x3601a), scene and context of the
+    subtitles (0x542b, 0x54aa ; A98E filled with 2E16), debriefing room (BRIEFING.VGA block 6 at
     [988C])."""
     pts, rem = mission.F_4026e(m), mission.F_402af(m)
     k = 0x21 if pts == 0 or int(rem * 100 / pts) > 0x46 else 0x22
@@ -774,7 +774,7 @@ def debriefing_start(m, series, num):
 
 
 def debriefing_end(m):
-    """0x35cf8, after les replies : images rendues, font 0, scene rendue (0x5490), music."""
+    """0x35cf8, after the lines : images freed, font 0, scene freed (0x5490), music."""
     m.display(0x10612, m.l(0x988C))
     m.sl(0x988C, 0)
     m.display(0x10612, m.l(0x989C))
@@ -786,8 +786,8 @@ def debriefing_end(m):
 
 
 def promotion(m):
-    """0x406fa (without ejection) : draw 0 a 5 ; C27C + draw > 7 -> C27C = 0, promotion (2FFC) si le
-    grade (+0x1E de la fiche C240) est sub 3 (9D90 nul) ou sub 4 (9D90 positif) ; 2FFA aussi."""
+    """0x406fa (without ejection) : draw 0 to 5 ; C27C + draw > 7 -> C27C = 0, promotion (2FFC) if the
+    rank (+0x1E of record C240) is below 3 (9D90 zero) or below 4 (9D90 positive) ; 2FFA too."""
     r = ia.F_ae23(m, 5, 0)
     if (m.w(0xC27C) + r) & 0xFFFF > 7:
         m.sw(0xC27C, 0)
