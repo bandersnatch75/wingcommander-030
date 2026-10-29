@@ -541,7 +541,7 @@ def flight_draw(m, s):
     import cockpit
     if m.b(0xC684) != s.prev:
         s.prev = m.b(0xC684)
-        cockpit.sound(m, 0x5DE, m.ds, 0, 0x7F, 0x40, 1)
+        cockpit.sound(m, 0x5DE, m.ds, 0, 0x7F, 0x40, 1, 1)
         F_32e2e(m)
     _clip(m, SCREEN, 0x20, 0x18, 0x121, 0xB1)
     F_32977(m, m.w(0x9556) & 0xFFFF)
@@ -589,7 +589,7 @@ def flight_finish(m, s):
     m.boundary(0xEC9D)
     m.boundary(0x10612, m.l(0x117C))
     T.F_d820(m, 0xA890)
-    cockpit.sound(m, 0x5DE, m.ds, 0, 0x7F, 0x40, 1)
+    cockpit.sound(m, 0x5DE, m.ds, 0, 0x7F, 0x40, 1, 1)
     m.d[0x84EE:0x84EE + 0x1A] = s.inputs
     mouse_to(m, m.w(0x84EE), m.w(0x84F0))
     mission.F_2a1a4(m, 0, 0)

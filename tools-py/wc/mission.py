@@ -500,12 +500,11 @@ def F_3c0bb(m):
     """Launch of a campaign mission : music, cockpit view imposed, sound, 25 steps
     (0x6d7d) with the launch tube (0x3c000, 4 lines ; 0x53bb, 0x24bba : outside the model) ; AC = 1
     during the launch. (A key stops it : outside the model.)"""
-    m.display(0x7EEB)
+    m.display(0x7EEB, ia.F_80db(m), 1, 0)
     m.sl(0x9D58, m.display_l(0x72DB, 1, 7, 0))
     m.sw(0xAC, 1)
     F_2a1a4(m, 0, 0)
-    if m.w(0x654):
-        m.sound()
+    ia.snd(m, 0x5B6, 0, 0x7F, 0x40, 0, 0xA)
     m.sw(0xB0, 1)
     tube = [m.w(0x25BA + 2 * k) for k in range(4)]   # (local copy of 25BA ; growing step)
     step = 1

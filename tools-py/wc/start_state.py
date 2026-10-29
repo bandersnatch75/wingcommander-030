@@ -101,8 +101,8 @@ class MemSuivie(ia.Mem):
         super().svec(a, v)
 
     # loop turns : sounds and displays without effect, scripted inputs (like test_ia68.py)
-    def sound(self):
-        return 0 if self.loop is not None else super().sound()
+    def sound(self, *args):
+        return 0 if self.loop is not None else super().sound(*args)
 
     def display(self, off, *args):
         return 0 if self.loop is not None else super().display(off, *args)

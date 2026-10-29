@@ -217,8 +217,9 @@ def alarm(m):
         if F_6f38(m) >= 3 and ia.m16(m.w(0xC430) + m.w(0xC432)) < 10:
             F_21ce6(m, 3, 2)
             if m.l(0x8D98) == 0 or rem(m.w(0xC0B8), 10) == 0:
-                m.sl(0x8D98, sound(m))
+                m.sl(0x8D98, sound(m, 0x616, m.ds, 0, 0x7F, 0x40, 1, 1))
         elif m.l(0x8D98) != 0:           # (sound stopped : 0x8494)
+            m.display(0x8494, m.l(0x8D98) & 0xFFFF, (m.l(0x8D98) >> 16) & 0xFFFF, 1)
             m.sl(0x8D98, 0)
             m.sb(0x8D91, 0)
 

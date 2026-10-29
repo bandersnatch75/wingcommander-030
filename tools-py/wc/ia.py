@@ -17,6 +17,19 @@ DIST, COS_I, COS_J = 0xCE96, 0xB854, 0xACC2
 THREAT, DELAY_THREAT = 0x9E2E, 0x9E18    # per object : closest threat, delay (steps)
 
 
+ARGS_COMPARED = (0x7EEB, 0x8494)        # displays whose arguments check_ia compares with the original's
+
+
+class Handle(int):
+    """A handle of the original's sound driver (0xb343) with its arguments (record, flags, volume, pan,
+    id, priority ; check_ia)."""
+
+    def __new__(cls, v, args=None):
+        o = int.__new__(cls, v)
+        o.args = args
+        return o
+
+
 class Mem:
     """Copy of the data segment ; signed words / longs / bytes, vectors."""
 
@@ -46,6 +59,10 @@ class Mem:
         e = next(self.displays, None) if self.displays is not None else None
         if e is None or e[0] != off:
             raise NotModelled("display 0x%x" % off + (" (recorded : 0x%x)" % e[0] if e else " (records exhausted)"))
+        if off in ARGS_COMPARED and args and len(e) > 4:   # (the sound's calls : their arguments too)
+            if tuple(x & 0xFFFF for x in args) != e[4][:len(args)]:
+                raise NotModelled("display 0x%x %s, the original : %s" % (off, [hex(x & 0xFFFF) for x in args],
+                                                                         [hex(x) for x in e[4][:len(args)]]))
         for a, v in e[1]:
             self.d[a] = v
         self.dx_display = e[3] if len(e) > 3 else 0
@@ -56,17 +73,28 @@ class Mem:
         ax = self.display(off, *args)
         return ((self.dx_display & 0xFFFF) << 16) | (ax & 0xFFFF)
 
+    def music_over(self):
+        """7A01 : the piece over (written by the sound's interrupt ; check_ia : the original's at each
+        0x814d)."""
+        v = next(self.overs, None) if getattr(self, "overs", None) is not None else None
+        return self.w(0x7A01) if v is None else v
+
     def map_request(self):
         """Key N, the right screen already in navigation : the map in flight (0x32e7f, modal)."""
         raise NotModelled("navigation map in flight (0x32e7f)")
 
-    def sound(self):
+    def sound(self, *args):
         """Handle returned by the sound driver (0xb343, outside the model : it only writes into its
-        state, DGROUP:7700-79FF)."""
+        state, DGROUP:7700-79FF) ; args (record, flags, volume, pan, id, priority) : compared with the
+        original's (check_ia : Handle.args)."""
         v = next(self.sounds, None) if self.sounds is not None else None
         if v is None:
             raise NotModelled("sound driver")
-        return v
+        a = getattr(v, "args", None)
+        if args and a is not None and tuple(x & 0xFFFF for x in args) != a:
+            raise NotModelled("sound %s, the original : %s" % ([hex(x & 0xFFFF) for x in args],
+                                                               [hex(x) for x in a]))
+        return int(v)
 
     def w(self, a):
         return struct.unpack_from("<h", self.d, a & 0xFFFF)[0]
@@ -2092,9 +2120,17 @@ def F_2244c(m, k):
     F_24fad(m, typ)
 
 
+def snd(m, rec, flags, vol, pan, ident, prio):
+    """0x8465 : a sound effect if [654] (driver 0xb343 : its handle)."""
+    if m.w(0x654) == 0:
+        return 0
+    return m.sound(rec, flags, vol, pan, ident, prio)
+
+
 def F_84b2(m, sound, s, prio):
     """Sound effect sound for object s : volume according to the distance to the camera (DGROUP:AC9E ; nothing
-    below 10), panning according to the axis B192 (for the driver) ; the driver (0xb343, outside the model) returns a handle, stored at
+    below 10), pan by the axis B192 (0x40 - rel.B192 / 4, rel normalised), id s (guns : 0x40 + a counter's
+    bit) ; record 0x516 + 8 sound ; the driver (0xb343, outside the model) returns a handle, stored at
     8A8C + 4 s (m.sound)."""
     if m.w(0x772C) == 0 or m.w(0x654) == 0:
         return
@@ -2102,9 +2138,13 @@ def F_84b2(m, sound, s, prio):
     v = maxi(0, m16(0x7F - (ldiv(s32(m.t.length(rel)), 500) >> 8)))
     if v < 10:
         return
+    ident = s
     if sound == 8:                         # guns : two channels (0x40 + counter & 1)
+        ident = 0x40 + (m.w(0x8A82) & 1)
         m.sw(0x8A82, m.w(0x8A82) + 1)
-    m.sl(0x8A8C + 4 * s, m.sound())
+    u = flight.normalise(m.t, rel)          # pan : 0x40 - (rel.B192) / 4
+    pan = m16(0x40 - (s32(flight.dot(u, m.vec(0xB192)) << 6) >> 8))
+    m.sl(0x8A8C + 4 * s, m.sound(0x516 + 8 * sound, 0, v, pan, ident, prio))
 
 
 def F_2f782(m, i, k, typ, delay):
@@ -3237,22 +3277,23 @@ def F_2e295(m, t, s):
     F_2e213(m, t, k, -1)
 
 
-def F_7fff(m, t, s):                     # music of the victory (0x7eeb : outside the model)
+def F_7fff(m, t, s):                     # music of the victory (0x7eeb : the piece by the victory)
     if m.w(0x65A) == 0 or m.w(0x3077):
         return
     if m.o(TEAM, s) == 1:
         if not F_45299(m, 1):
-            m.display(0x7EEB)
+            m.display(0x7EEB, 0xA, 3, 0)
         elif t != 0:
             return
         elif m.b(0xD1A2 + s) != -1 or F_ae23(m, 3, 0) == 0:
-            m.display(0x7EEB)
+            m.display(0x7EEB, 9, 3, 0)
         else:
-            m.display(0x7EEB)
+            m.display(0x7EEB, 6, 3, 0)
     elif s == m.w(0x662C):
-        m.display(0x7EEB)
+        m.display(0x7EEB, 8, 3, 0)
     elif m.o(TEAM, s) == 0:
-        m.display(0x7EEB)
+        k = 0xB if m.w(0xAE4C) in (1, 3) and m.o(0xC974, s) == m.w(0xD3E6) else 7
+        m.display(0x7EEB, k, 3, 0)
 
 
 def F_2e30a(m, t, s):
@@ -3698,7 +3739,7 @@ def F_312dd(m):
     """Next wave : TrainSim (3077) : music, time ; wave record (DGROUP:682F + 0x4D x
     (660B + C178)) : ships created (0x3166d) and placed between 5 000 and 10 000 from the player."""
     if m.w(0x3077):
-        m.display(0x7EEB)
+        m.display(0x7EEB, 0x15, 2, 0)
         m.sw(0xC4, 0x3C if m.w(0x660B) == -1 else 0x1E)
         F_6b50(m)
         F_6b9b(m)
@@ -4127,8 +4168,9 @@ def _motion(m, i):                    # 0x2b1e0 (flight.motion)
     o = _read_object(m, i)
     r = flight.motion(m.t, o)
     if o["type"] >= 11 and o["state"] == 1 and o["c364"] != 1 and r["state"] == -1 \
-            and m.l(0x9152) != 0:
-        m.sl(0x9152, 0)                  # end of the afterburner : sound stopped (0x8494)
+            and m.l(0x9152) != 0:            # end of the afterburner : its sound stopped (0x8494)
+        m.display(0x8494, m.l(0x9152) & 0xFFFF, (m.l(0x9152) >> 16) & 0xFFFF, 0)
+        m.sl(0x9152, 0)
     m.svec(SPEED + 12 * i, r["speed"])
     m.svec(pv(i), r["position"])
     m.so(STATE, i, r["state"])
@@ -4203,8 +4245,10 @@ def F_55be(m):
         for k in range(6):
             F_5549(m, 0xA868 + 6 * k)
             m.display(0x7A46)
-    elif m.l(0x8D98) != 0:
-        raise NotModelled("0x8494")
+    elif m.l(0x8D98) != 0:               # (another view : the shields' alarm stopped)
+        m.display(0x8494, m.l(0x8D98) & 0xFFFF, (m.l(0x8D98) >> 16) & 0xFFFF, 1)
+        m.sl(0x8D98, 0)
+        m.sb(0x8D91, 0)
 
 
 def F_450da(m):
@@ -4709,13 +4753,126 @@ def _view_chase(m):
 
 
 def F_5515(m):
-    """A flight step : upkeep, lifetime, objects, camera, sound (outside the model), counter."""
+    """A flight step : upkeep, lifetime, objects, camera, the sound's director, counter."""
     F_55be(m)
     F_2acf9(m)
     F_2b06b(m)
     F_2988d(m)
-    m.display(0x8247)
+    F_8247(m)
     m.sw(0xC0B8, m.w(0xC0B8) + 1)
+
+
+# --- the sound's director of the flight (0x8247 ; music : 0x814d, 0x80db) ------------------------------
+MISSION_MUSIC = {1: 0x12, 2: 0x11, 3: 0x10, 9: 0x10}    # (0x80db : by the mission's kind AE4C ; else 0xF)
+
+
+def F_463c0(m, k):
+    """Objective of navigation point k done ? (by its kind AE4C + 2 k : 0 always ; 1, 3, 4 : its pilot
+    record D3E6 + 2 k present ; 2 : missing or destroyed (0x45f74))."""
+    import mission
+    t = m.w(0xAE4C + 2 * k)
+    if t == 0:
+        return 1
+    if t in (1, 3, 4):
+        return 0 if mission.F_45f74(m, m.w(0xD3E6 + 2 * k)) else 1
+    if t == 2:
+        return mission.F_45f74(m, m.w(0xD3E6 + 2 * k))
+    return 0
+
+
+def F_80db(m):
+    """The piece of the flight without enemies : by the mission's kind ; the point reached (D25B + 0x19
+    [660D] = 1) : 0xC, or 0xD / 0xE if its objective is done."""
+    si = MISSION_MUSIC.get(m.w(0xAE4C), 0xF)
+    if m.w(0xD25B + 0x19 * m.b(0x660D)) == 1:
+        if F_463c0(m, 0):
+            si = 0xE if m.w(0xAE4C) else 0xD
+        else:
+            si = 0xC
+    return si
+
+
+def F_4555b(m, j):
+    """The player's target (C284) behind j, its nose on him ?"""
+    si = m.b(0xC284)
+    if F_451dd(m, si):
+        return 0
+    return 1 if F_4546b(m, si, j) else 0
+
+
+def F_814d(m):
+    """The music of the flight (0x7eeb, after the current piece) : TrainSim 0x14 ; in combat (658) every 16
+    steps or at the piece's end : 3 aimed at by a big ship, 1 / 2 by the situation (0x4549b, 0x4555b), else by
+    the enemies (0x6f38 : 2 or more 4, 1 : 5, 0 : 0) ; the end of the combat (0x45299(1) false : 658 = 0) ;
+    without combat : 0x80db, the combat starts (0x45299(2))."""
+    import mission
+    over = m.music_over()                # (7A01 : read at the entry)
+    if m.w(0x65A) == 0:
+        return
+    if m.w(0x3077):
+        m.display(0x7EEB, 0x14, 1, 0)
+        return
+    si = -1
+    if m.w(0x658):
+        if not (m.w(0xC0B8) & 0xF and over == 0):
+            if m.w(0x656):
+                m.sw(0x656, 0)
+            if F_45589(m, 0):
+                si = 3
+            elif F_4549b(m, 0):
+                si = 1
+            elif F_4555b(m, 0):
+                si = 2
+            else:
+                di = mission.F_6f38(m)
+                si = 4 if di >= 2 else 5 if di == 1 else 0
+            if not F_45299(m, 1):
+                m.sw(0x658, 0)
+    elif not (m.w(0xC0B8) & 0xF and over == 0):
+        si = F_80db(m)
+        if F_45299(m, 2):
+            m.sw(0x658, 1)
+    m.display(0x7EEB, si, 1, 0)
+
+
+def F_8247(m):
+    """The sound's director of the flight (each step) : the music (0x814d) ; ships of type 9 at rest
+    (B862 = 0) and more than 100 away (C8C2) : sound 6 if theirs is over ; one fighter (types 0xC, 0xD) on
+    screen, closer than 0x4F6, passing by (its position in 20 ticks against the camera : dot < 0xDD) : the
+    sound of the fly-by (2 : record 0x526 changed : note 0, time 1, target 0x7F ; 65E, 660)."""
+    if m.w(0x772C) == 0:
+        return
+    F_814d(m)
+    if m.w(0x654) == 0:
+        return
+    for si in range(0x40):
+        if m.w(0x65E) == si:
+            m.sw(0x65E, -1)
+        t = m.o(TYPE, si)
+        if t == 9:
+            if m.o(0xB862, si) == 0 and m.o(0xC8C2, si) & 0xFFFF > 0x64:
+                h = m.l(0x8A8C + 4 * si)
+                if h == 0 or m.d[(h + 1) & 0xFFFF] == 0:
+                    F_84b2(m, 6, si, 1)
+        elif t in (0xC, 0xD):
+            if m.o(SCREEN_X, si) == -0x7FFF or m.o(0xB862, si) & 0xFFFF >= 0x4F6:
+                continue
+            if m.w(0x65E) == -1:
+                ahead = [s32(p + fmul(v, 0x1400)) for p, v in zip(m.vec(pv(si)), m.vec(SPEED + 12 * si))]
+                cam = m.vec(0xAC9E)
+                e = [s32(a - c) for a, c in zip(ahead, cam)]
+                f = [s32(a - c) for a, c in zip(m.vec(pv(si)), cam)]
+                if flight.dot(e, f) < 0xDD:
+                    m.sw(0x65E, si)
+                    m.sw(0x660, 0xA)
+                    m.sb(0x528, 0)
+                    m.sw(0x52A, 1)
+                    m.sb(0x52C, 0x7F)
+                    F_84b2(m, 2, si, 8)
+            elif m.w(0x65E) == si:
+                m.sw(0x660, m.w(0x660) - 1)
+                if m.w(0x660) == 0:
+                    m.sw(0x65E, -1)
 
 
 # --- commands of the player (03BE, 1135) --------------------------------------------------------------
@@ -4778,7 +4935,7 @@ def F_2fe2e(m, d):
     if F_222c0(m, 0):
         d = m16(d - 2)
         if m.w(0xC0B8) - int(m.w(0xC0B8) / 3) * 3 == 0:
-            m.sound()
+            snd(m, 0x52E, 0, 0x7F, 0x40, 1, 1)
     F_2d09b(m, 0, s32(d << 8))
 
 
@@ -4788,7 +4945,7 @@ def F_2fe88(m):
     if m.l(0xBE6C) <= 0:
         return
     if F_222c0(m, 0):
-        m.sound()
+        snd(m, 0x52E, 0, 0x7F, 0x40, 1, 1)
         return
     if m.o(STATE, 0) != 1:
         n = 8
@@ -4801,7 +4958,7 @@ def F_2fe88(m):
     F_2f80d(m, 0, n)
     if m.l(0x9152) != 0 and m.w(0xC0B8) != 0:
         return
-    m.sl(0x9152, m.sound())
+    m.sl(0x9152, snd(m, 0x576, 0, 0x7F, 0x40, 0, 1))
 
 
 def _mouse(m, ev, buttons0):            # 0x5aed, class 13 : cursor -> stick

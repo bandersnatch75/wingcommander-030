@@ -67,7 +67,7 @@ class MemIntro(MemOrig):
             raise ValueError("music : no position after %d" % self.w(0x7730))
         self.sw(0x7730, later[0])
 
-    def sound(self):
+    def sound(self, *args):
         return 0
 
     def image(self):

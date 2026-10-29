@@ -58,6 +58,7 @@ class World(boundaries.Falcon, pc.MemPC):
         self.near = HEAP_NEAR
         self.far = HEAP_FAR
         self.musics = []
+        self.snd_log = []                      # sound effects (record, flags, volume, pan, id, priority)
 
     def map_request(self):                     # (key N : the caller plays the map, navmap.flight_*)
         self.map_pending = 1
@@ -146,7 +147,10 @@ class World(boundaries.Falcon, pc.MemPC):
         assert self.near < TABLE_VIEW, "tas near full"
         return a
 
-    def sound(self):
+    def sound(self, *args):
+        """The Falcon's sound effects : handle 0 ; logged (aff68 : against the 68030's calls)."""
+        if args:
+            self.snd_log.append(tuple(x & 0xFFFF for x in args))
         return 0
 
     def turn(self, inputs_):

@@ -124,7 +124,7 @@ def step(m, s):
             s.drop_v += 1
             if s.drop_y > 0x73:
                 s.drop_y, s.splash, s.drop_wait = -99, 0x25, 0x14
-                cockpit.sound(m, 0x62E, 0, 0x7F, 0x78, 1, 0xA)
+                cockpit.sound(m, 0x62E, 0, 0, 0x7F, 0x78, 1, 0xA)
     if s.drop_y != -99:
         _image(m, 0x12A, s.drop_y, s, _div(s.drop_y, 0x28) + 0x1B)
         _image(m, 0x131, 0x2E, s, 0x23)

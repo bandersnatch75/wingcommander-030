@@ -122,6 +122,9 @@ FUNCTIONS = {
     0x44018: (ia.F_44018, 3, 0), 0x440ED: (ia.F_440ed, 3, 0), 0x459AE: (ia.F_459ae, 3, 0),
     0x45299: (ia.F_45299, 1, 16), 0x4573C: (ia.F_4573c, 2, 0), 0x453A9: (ia.F_453a9, 1, 16),
     0x477E8: (ia.F_477e8, 1, 0),
+    # the sound's director of the flight
+    0x8247: (ia.F_8247, 0, 0), 0x814D: (ia.F_814d, 0, 0), 0x80DB: (ia.F_80db, 0, 16),
+    0x463C0: (ia.F_463c0, 1, 16), 0x4555B: (ia.F_4555b, 1, 16),
     # shot
     0x2E92D: (ia.F_2e92d, 2, 16), 0x2E960: (ia.F_2e960, 3, 16), 0x27613: (ia.F_27613, 3, 0),
     0x27C33: (ia.F_27c33, 1, 0), 0x27AE2: (ia.F_27ae2, 1, 0), 0x27BC4: (ia.F_27bc4, 2, 0),
@@ -174,7 +177,7 @@ FUNCTIONS = {
 }
 # outside the model, writes recorded then replayed : text, lights, voices, weapon selection of the cockpit,
 # music (0x7eeb)
-DISPLAY = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
+DISPLAY = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386,
              0x21AA4, 0x21BAC,    # (radio : a screen's message removed, the menu's prompt)
              0x23EE1, 0x61DB,     # (keys V, F8, M : message in the view)
              0x106BD,             # (F6 : free memory -> full screen 4 or 6)
@@ -335,7 +338,8 @@ def main():
     stats = {off: [0, 0, None] for off in choice}
     waiting = {}
     hooks = {}
-    sounds, wait_sound = [], set()
+    sounds, wait_sound, sound_args = [], set(), {}
+    overs = []                           # 7A01 at each entry of 0x814d (the interrupt's : replayed)
     inputs_log, wait_ent = [], {}        # input module : (kind, writes, value, event)
     keyboard = (b.base + 0x8EE) * 16      # table of the keys of the int 9 handler
     forced = [0]                         # number of forcings (-m) done
@@ -368,19 +372,20 @@ def main():
             sp = b.r('sp')
             ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
             ret = cs * 16 + ip
-            wait_disp[ret] = (off, bytes(mu.mem_read(ds, 0x10000)), sp)
+            wait_disp[ret] = (off, bytes(mu.mem_read(ds, 0x10000)),
+                              struct.unpack("<4H", mu.mem_read(b.r('ss') * 16 + sp + 4, 8)), sp)
             if ("aff", ret) not in hooks:
                 hooks["aff", ret] = mu.hook_add(UC_HOOK_CODE, disp_return, None, ret, ret)
         return f
 
     def disp_return(mu, addr, size, _):       # (retf or retf n)
-        if addr not in wait_disp or not 4 <= ((b.r('sp') - wait_disp[addr][2]) & 0xFFFF) <= 16:
+        if addr not in wait_disp or not 4 <= ((b.r('sp') - wait_disp[addr][-1]) & 0xFFFF) <= 16:
             return
-        off, before, sp = wait_disp.pop(addr)
+        off, before, args, sp = wait_disp.pop(addr)
         after = bytes(mu.mem_read(ds, 0x10000))
         lim = 0x10000 if glob[0] else (sp - 0x1000) & 0xFFFF   # (stage : everything, stack included)
         disps.append((off, [(x, after[x]) for x in range(lim) if before[x] != after[x]], b.r('ax'),
-                     b.r('dx')))
+                     b.r('dx'), args))
 
     def sound_entry(mu, addr, size, _):
         if wait_disp or before_site or wait_sound:   # (sound played by the display, or by another
@@ -389,6 +394,9 @@ def main():
         ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
         ret = cs * 16 + ip
         wait_sound.add((ret, (sp + 4) & 0xFFFF))
+        if addr == address(b, PILOT_SOUND):      # (its arguments : record, flags, volume, pan, id, priority)
+            w = struct.unpack("<9H", mu.mem_read(b.r('ss') * 16 + sp, 18))
+            sound_args[(ret, (sp + 4) & 0xFFFF)] = (w[2], w[4], w[5], w[6], w[7], w[8])
         if ("sound", ret) not in hooks:
             hooks["sound", ret] = mu.hook_add(UC_HOOK_CODE, sound_return, None, ret, ret)
 
@@ -396,7 +404,7 @@ def main():
         key = (addr, b.r('sp'))
         if key in wait_sound:
             wait_sound.discard(key)
-            sounds.append(ia.s32((b.r('dx') << 16) | b.r('ax')))
+            sounds.append(ia.Handle(ia.s32((b.r('dx') << 16) | b.r('ax')), sound_args.pop(key, None)))
 
     def ent_entry(off):
         kind, iptr = INPUT_FUNCS[off]
@@ -458,12 +466,15 @@ def main():
                 args.append(ia.m16(b.r(r_)))
             ret = cs * 16 + ip
             n0e = len(inputs_log)
+            k0 = len(overs)
+            if off == 0x814D:                # (7A01 : the piece over, written by the interrupt)
+                overs.append(struct.unpack("<h", mu.mem_read(ds + 0x7A01, 2))[0])
             if off == 0x6347:                # (Ctrl, Alt, Shift : read in the table of the keys)
                 t = bytes(mu.mem_read(keyboard, 0x200))
                 inputs_log.append(("keyboard", [], (t[0x13F], t[0x15A], t[0x14C] | t[0x158]), None))
             waiting.setdefault((ret, (sp + 4) & 0xFFFF), []).append(
                 (off, args, bytes(mu.mem_read(ds, 0x10000)), sp, len(sounds), forced[0], len(disps),
-                 n0e))
+                 n0e, k0))
             if ret not in hooks:
                 hooks[ret] = mu.hook_add(UC_HOOK_CODE, retour, None, ret, ret)
         return f
@@ -472,13 +483,14 @@ def main():
         key = (addr, b.r('sp'))
         if key not in waiting or not waiting[key]:
             return
-        off, args, before, sp, n0, f0, a0, n0e = waiting[key].pop()
+        off, args, before, sp, n0, f0, a0, n0e, k0 = waiting[key].pop()
         if f0 != forced[0]:                  # forcing during the call (callers of 0x477e8)
             stats.setdefault(("forcing during the call", hex(off)), [0, 0, None])[0] += 1
             return
         after = bytes(mu.mem_read(ds, 0x10000))
         model, nargs, render = FUNCTIONS[off]
         m = ia.Mem(before, test_flight.TABLES)
+        m.overs = iter(overs[k0:])
         m.sounds = iter(sounds[n0:])
         m.displays = iter(disps[a0:])
         m.inputs = iter(inputs_log[n0e:])
@@ -615,7 +627,7 @@ def main():
             for (ret, s), v in list(waiting.items()):
                 if v and s == sp:
                     retour(mu, ret, size, _)
-            for ret, (o_, av_, s0) in list(wait_disp.items()):
+            for ret, (o_, av_, ar_, s0) in list(wait_disp.items()):
                 if 4 <= ((sp - s0) & 0xFFFF) <= 16:
                     disp_return(mu, ret, size, _)
             if mu.mem_read(addr, 1)[0] != 0x55:
@@ -641,7 +653,7 @@ def main():
             got = mu.mem_read(addr, 24)
             if all(got[k] == sig_e[k] for k in range(24) if msq_e[k]):
                 stage["front"] = (bytes(mu.mem_read(ds, 0x10000)), len(sounds), len(disps),
-                                  len(inputs_log), b.r('sp'))
+                                  len(inputs_log), b.r('sp'), len(overs))
         # Campaign : mission (a, b) of 0x40514, from the entry of 0x305c7 (overlay 1150, recognised
         # by its signature ; arguments on the stack) to the first turn ; hooks everywhere from this call.
         # (Hooks placed shortly before the preparation, after the briefing : translation cache empty.)
@@ -659,7 +671,7 @@ def main():
             wait_ent.clear()
             stage["mission"] = struct.unpack("<hh", mu.mem_read(b.r('ss') * 16 + b.r('sp') + 4, 4))
             stage["front"] = (bytes(mu.mem_read(ds, 0x10000)), len(sounds), len(disps),
-                              len(inputs_log), b.r('sp'))
+                              len(inputs_log), b.r('sp'), len(overs))
             h_glob[0] = b.mu.hook_add(UC_HOOK_CODE, everywhere)
             b.mu.ctl_flush_tb()
         if fname:
@@ -683,7 +695,7 @@ def main():
         b.mu.hook_del(h_turn)
         b.mu.hook_del(h_head)
         if "front" in stage:
-            before, n0, a0, e0, sp0 = stage["front"]
+            before, n0, a0, e0, sp0, k0 = stage["front"]
             after = stage["after"]
             if __import__("os").environ.get("STAGE"):    # (state of the head and boundaries : analysis)
                 import pickle
@@ -692,6 +704,7 @@ def main():
                                 + ((stage["mission"],) if fname else ()), f)
             m = ia.Mem(before, test_flight.TABLES)
             m.sounds, m.displays, m.inputs = iter(sounds[n0:]), iter(disps[a0:]), iter(inputs_log[e0:])
+            m.overs = iter(overs[k0:])
             try:
                 if fname:
                     name = "mission %d, %d (0x305c7, 0x6e29 -> first turn)" % stage["mission"]

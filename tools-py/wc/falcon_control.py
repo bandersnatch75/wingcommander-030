@@ -28,8 +28,8 @@ class MemOrig(ia.Mem):
     """Loop turns : sounds and displays without effect, scripted inputs."""
     loop = None
 
-    def sound(self):
-        return 0 if self.loop is not None else super().sound()
+    def sound(self, *args):
+        return 0 if self.loop is not None else super().sound(*args)
 
     def display(self, off, *args):
         return 0 if self.loop is not None else super().display(off, *args)

@@ -72,7 +72,7 @@ class MemT(ia.Mem):
         _, v, ev = self.file.pop(0)
         return v, ev
 
-    def sound(self):
+    def sound(self, *args):
         self.nsons += 1
         return self.nsons
 
@@ -286,7 +286,7 @@ FIELDS_VAIS = ([(a, 12) for a in state68.VECTORS + (0xADC4, 0xCA6A)]
 class MemF(ia.Mem):
     """Memory of the forcings : sounds and displays without effect."""
 
-    def sound(self):
+    def sound(self, *args):
         return 0
 
     def display(self, off):

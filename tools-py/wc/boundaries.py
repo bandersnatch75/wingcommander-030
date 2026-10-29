@@ -43,7 +43,7 @@ class Falcon:
         f = BOUNDARIES.get(off)
         return (f(self, *args) or 0) if f else 0
 
-    def sound(self):
+    def sound(self, *args):
         self.nsons_falcon = getattr(self, "nsons_falcon", 0) + 1
         return self.nsons_falcon
 

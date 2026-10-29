@@ -120,7 +120,8 @@ def sound(m, *args):
     """0x8465 : a sound (driver 0xb343 : its handle, recorded in the bench), if [654]."""
     if m.w(0x654) == 0:
         return 0
-    return m.sound()
+    rec, _, flags, vol, pan, ident, prio = (list(args) + [0] * 7)[:7]
+    return m.sound(rec, flags, vol, pan, ident, prio)
 
 
 def F_221c4(m):
