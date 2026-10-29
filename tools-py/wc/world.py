@@ -131,7 +131,7 @@ class World(boundaries.Falcon, pc.MemPC):
         if off == 0xE101:                     # buffer of the view freed
             self.sw(args[0], 0)
             return 0
-        raise ia.NonModelise("boundary 0x%x (world)" % off)
+        raise ia.NotModelled("boundary 0x%x (world)" % off)
 
     def alloc_near(self, n, d=None):
         a = self.near
@@ -154,7 +154,7 @@ class World(boundaries.Falcon, pc.MemPC):
         if kind in ("d8d", "cursor"):
             return 0, None
         if not getattr(self, "file", None) or self.file[0][0] != kind:
-            raise ia.NonModelise("input %s (script)" % kind)
+            raise ia.NotModelled("input %s (script)" % kind)
         _, v, ev = self.file.pop(0)
         return v, ev
 
@@ -340,6 +340,9 @@ DISPLAYS = {
     0x24C6D: lambda m, *a: radio.F_24c6d(m, *a) if a == (1, 4) else 0,
     0x21AA4: lambda m, si: cockpit.F_21aa4(m, si),
     0x21BAC: lambda m, *a: cockpit.F_21bac(m, *a),
+    # keys V, F8 (0x23ee1 : text of the DGROUP) and M (0x61db) of the campaign : message in the view
+    0x23EE1: lambda m, off, _, col, d: cockpit.F_23ee1(m, off, m.ds, col, d),
+    0x61DB: lambda m, d, fmt, *a: cockpit.F_61db(m, d, fmt, *a),
 }
 
 

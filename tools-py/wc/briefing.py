@@ -229,7 +229,7 @@ def F_355e4(m, src):
         elif c == 0x4C:
             _strcat(m, _dec(m.w(0x9E16)))
         elif c in (0x41, 0x57):
-            raise ia.NonModelise("code $%c of the briefing (0x355e4)" % c)
+            raise ia.NotModelled("code $%c of the briefing (0x355e4)" % c)
     _strcat(m, src[i:])
     return DIGITS
 
@@ -438,7 +438,7 @@ def scene(m, D, s, c=0xFE):
     elif s in (10, 11):                  # (debriefing : nothing before the animation)
         pass
     else:
-        raise ia.NonModelise("scene %d of the briefing" % s)
+        raise ia.NotModelled("scene %d of the briefing" % s)
 
 
 TABLE_PLAN = 0x830C + 2 * 4     # (Falcon : map on the screen from line 4)
@@ -751,7 +751,7 @@ def play(m, r, prev):
             yield IMAGE
             yield from _wait(steps_of(d))
     else:
-        raise ia.NonModelise("animation of scene %d of the briefing" % s_)
+        raise ia.NotModelled("animation of scene %d of the briefing" % s_)
 
 
 # --- debriefing of the commander (0x35cf8) ------------------------------------------------------------

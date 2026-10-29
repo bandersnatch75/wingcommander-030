@@ -68,7 +68,7 @@ class MemT(ia.Mem):
             self.log.append(0xEAD0 if kind == "d8d" else 0xCA76)
             return 0, None
         if not self.file or self.file[0][0] != kind:
-            raise ia.NonModelise("input %s (script)" % kind)
+            raise ia.NotModelled("input %s (script)" % kind)
         _, v, ev = self.file.pop(0)
         return v, ev
 
@@ -764,7 +764,7 @@ def playable(states, c):
     try:
         d = apply(states[s], forcings) if forcings else states[s]
         OPS[op][1](MemT(d), args)
-    except ia.NonModelise:
+    except ia.NotModelled:
         pass
     except Exception:
         return False
@@ -946,7 +946,7 @@ def continuous(m, image, output, r, nsteps, stats, examples, ident, op=CONTINUOU
                     wrong.append(("value", k, val))
             else:
                 ia.F_5515(m)
-        except ia.NonModelise as e:
+        except ia.NotModelled as e:
             nm = str(e)
         except Exception as e:
             wrong.append(("model", k, repr(e)))
@@ -954,7 +954,7 @@ def continuous(m, image, output, r, nsteps, stats, examples, ident, op=CONTINUOU
             break
         if nm is not None or code:
             if (nm is None) != (code == 0):
-                wrong.append(("non modelise", k, code, nm))
+                wrong.append(("not modelled", k, code, nm))
             st[3] += 1
             STOPS[f"{nm} (step {k})"] = STOPS.get(f"{nm} (step {k})", 0) + 1
             if not code:
@@ -1020,7 +1020,7 @@ def compare():
             nm = None
             try:
                 rv = OPS[op][1](m, args)
-            except ia.NonModelise as e:
+            except ia.NotModelled as e:
                 nm = str(e)
                 rv = None
             record_map(m, sizes, absent, conflicts, op)
@@ -1030,7 +1030,7 @@ def compare():
             if nm is not None or code:
                 st[2] += 1
                 if (nm is None) != (code == 0):
-                    wrong.append(("non modelise", code, nm))
+                    wrong.append(("not modelled", code, nm))
             else:
                 final = bytearray(origin)
                 for a, v in diffs:

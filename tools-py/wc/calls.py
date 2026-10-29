@@ -13,7 +13,7 @@ def calls_to(d, ovs, target):
     targets = set()
     o = find(ovs, target)
     if o:  # overlay function : called through its stub
-        rel = target - o["fname"]
+        rel = target - o["file_off"]
         targets |= {(o["seg"], 0x20 + 5 * k) for k, e in enumerate(o["entries"]) if e == rel}
     res = []
     for m in re.finditer(re.escape(b"\x9a"), d):

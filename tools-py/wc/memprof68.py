@@ -73,7 +73,7 @@ def main():
     cache = os.environ.get("CACHE") == "1"
     long_integer = os.environ.get("LONG") == "1"            # LONG=1 : a miss reads the whole long
     lacks = Counter()
-    random = random.Random(7)
+    rng = random.Random(7)
     zones = (aff68.DGROUP, 0xF0000, 0x110000)              # (code, DGROUP, stack, the rest)
 
     class Cache:
@@ -110,7 +110,7 @@ def main():
             return words
 
     nplac = int(os.environ.get("PLACEMENTS", "8"))
-    caches = [Cache((0, 0, 0, 0))] + [Cache(tuple(4 * random.randrange(64) for _ in range(4)))
+    caches = [Cache((0, 0, 0, 0))] + [Cache(tuple(4 * rng.randrange(64) for _ in range(4)))
                                       for _ in range(nplac - 1)]
 
     def in_cache(kind, ad, size):

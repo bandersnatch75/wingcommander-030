@@ -20,7 +20,7 @@ MODES, DEPTH, KEPT = 0xBF32, 0xD1A0, 0xCA46
 STATE, RECIPIENT, COUNT, VALID, SILENCE = 0xADD, 0xB03, 0xAD8, 0xADA, 0xADE
 TEXTS, VALUES, TITLE, TITLE_BUF = 0x8EC8, 0x8E89, 0x8E4A, 0x8E4C
 MESSAGES = 0xAE9        # texts of the messages 0-12 ("Never mind...", "Attack my target!"...)
-WINGMAN, TARGET = 0x662C, 0xC284
+WINGMAN = 0x662C
 SCREEN_CTX, SCREEN_DESC = 0x9F24, 0x9F4A
 
 
@@ -79,7 +79,7 @@ def F_24c6d(m, i, mode):
     if m.w(0x6624) != 0:
         return
     if ia.F_222c0(m, 3) or mode == 4 and ia.F_222c0(m, 4):
-        raise ia.NonModelise("radio or screen damaged (0x222fa)")
+        raise ia.NotModelled("radio or screen damaged (0x222fa)")
     cockpit.sound(m, 0x5DE, getattr(m, "ds", 0), 0, 0x7F, i, 1, 1)
     if ia.F_22029(m, i) != mode:
         F_24c3d(m, i)
@@ -92,7 +92,7 @@ def F_24c6d(m, i, mode):
     elif mode == 4:
         F_25dc4(m)
     else:
-        raise ia.NonModelise("screen %d again in mode %d (0x24c6d)" % (i, mode))
+        raise ia.NotModelled("screen %d again in mode %d (0x24c6d)" % (i, mode))
 
 
 # --- the menu ------------------------------------------------------------------------------------
@@ -104,7 +104,7 @@ def close(m):                           # 0x25a64 (the mode popped)
     if is_open(m):
         pop(m, 1)
     else:
-        raise ia.NonModelise("radio closed when not open (0x4e65 '!stop')")
+        raise ia.NotModelled("radio closed when not open (0x4e65 '!stop')")
 
 
 def clear(m, valid):                    # 0x2594e
@@ -297,7 +297,7 @@ def _can_rtb(m, j, role):               # 0x26787 (role: C94C)
         return 1 if not ia.F_45afa(m, 0, 0x2710) else 0
     if role == 8:
         return 1 if m.o(0xAE4C, j) == 8 else 0
-    raise ia.NonModelise("return to base, role 9 (0x463c0)")
+    raise ia.NotModelled("return to base, role 9 (0x463c0)")
 
 
 def _busy(m, j):                        # 0x26660: order 5
@@ -381,4 +381,4 @@ def F_267f7(m, sender, j, msg):
         _reply(m, j, 1)
         m.sb(SILENCE, 1 if msg == 10 else 0)
     elif msg == 12:
-        raise ia.NonModelise("request landing (0x26470)")
+        raise ia.NotModelled("request landing (0x26470)")

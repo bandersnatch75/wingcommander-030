@@ -191,7 +191,7 @@ def _occupy(m, x, y, r, aye):
 def F_32219(m, x, y, r, full, col, aye):
     """Circle (ellipse r x r 7 / 8 : entry 19 ; filled : entry 20, outside the model)."""
     if full:
-        raise ia.NonModelise("ellipse pleine (TM 0x441f)")
+        raise ia.NotModelled("ellipse pleine (TM 0x441f)")
     P.tm_ellipse(m, m.w(CTX_NAMES) & 0xFFFF, x, y, r, div(r * 7, 8), col)
     _occupy(m, x, y, r, aye)
 
@@ -341,5 +341,5 @@ def F_32a62(m, title, player):
     F_31940(m, 2, c, 0x1280)
     F_31940(m, 0, c, 0x1288, F_32a29(m, m.b(0x660D)))
     if player:
-        raise ia.NonModelise("navigation map in flight (0x329d3)")
+        raise ia.NotModelled("navigation map in flight (0x329d3)")
     F_3259c(m, player)

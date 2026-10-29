@@ -141,7 +141,7 @@ def f_307f9(m, c, place):
     if c == -1:
         return
     if c >= 0x3A or c < -1:
-        raise ia.NonModelise("ship_class %d outside the table (0x307f9)" % c)
+        raise ia.NotModelled("ship_class %d outside the table (0x307f9)" % c)
     r = 0xC13A + 0xD * place
     if m.l(r + 1):
         return
@@ -176,7 +176,7 @@ def f_307f9(m, c, place):
                 m.sl(0xC754 + 4 * s, m.l(r + 1))
         return
     if m.w(0x7680):
-        raise ia.NonModelise("images in paged memory (0x307f9, [7680])")
+        raise ia.NotModelled("images in paged memory (0x307f9, [7680])")
     h = handle(f, 0x25)
     m.sl(r + 9, h)
     m.sl(cl + 0x6B, h)
@@ -203,7 +203,7 @@ def f_3f068(m, cls):
     if m.w(0x2E10) == 1:
         if m.b(0xBFF4) == cls:
             return
-        raise ia.NonModelise("other cockpit (0x3f459)")
+        raise ia.NotModelled("other cockpit (0x3f459)")
     m.sw(0x2E10, 1)
     m.sb(0xBFF4, cls)
     m.sb(0x9D64, cls + 0x11)
@@ -258,7 +258,7 @@ def f_3ea73(m, v):
         m.sw(0x8DE6, m.w(0x9F3A) + m.w(0x64CE + 4 * c))
         m.sw(0x8DE8, m.w(0x9F3C) + m.w(0x64D0 + 4 * c))
     if v not in (0, 1, 2, 3, 4, 6):      # (4 : full screen 320 x 128, frame 2E06 : display only ;
-        raise ia.NonModelise("view %d (0x3ea73)" % v)       #  6 : full screen 320 x 200, geometry 5)
+        raise ia.NotModelled("view %d (0x3ea73)" % v)       #  6 : full screen 320 x 200, geometry 5)
     F_87c1(m, 5 if v == 6 else v)
     m.sw(0xC2, 1)
     for k, val in enumerate((0, 0, m.w(0x3BE0) - 1, m.w(0x3BE2) - 1)):
@@ -274,7 +274,7 @@ def f_30afb(m, place):
     c = m.b(r)
     c = c - 256 if c > 127 else c
     if c >= 0x3A or c < 0:
-        raise ia.NonModelise("ship_class %d outside the table (0x30afb)" % c)
+        raise ia.NotModelled("ship_class %d outside the table (0x30afb)" % c)
     cl = 0x49DC + 0x6F * c
     if m.w(cl + 2) == 0xD:
         for s in range(1, 10):           # 0x307ab
@@ -282,7 +282,7 @@ def f_30afb(m, place):
                 m.sl(0xC754 + 4 * s, 0)
                 m.so(0xBFE0, s, -1)
         if m.w(0x7680):
-            raise ia.NonModelise("images in paged memory (0x30afb, [7680])")
+            raise ia.NotModelled("images in paged memory (0x30afb, [7680])")
         m.sl(r + 9, 0)
         m.sl(cl + 0x6B, 0)
     if m.l(r + 1) == 0:

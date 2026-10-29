@@ -56,7 +56,7 @@ def _script(m, kind):
     if kind in ("d8d", "cursor"):
         return 0, None
     if not m.loop or m.loop[0][0] != kind:
-        raise ia.NonModelise("input %s (script)" % kind)
+        raise ia.NotModelled("input %s (script)" % kind)
     _, v, ev = m.loop.pop(0)
     return v, ev
 

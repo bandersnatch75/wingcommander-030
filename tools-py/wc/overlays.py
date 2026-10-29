@@ -29,12 +29,12 @@ def overlays(d):
             if img[e:e + 2] != b"\xcd\x3f":
                 break
             entries.append(struct.unpack("<H", img[e + 2:e + 4])[0])
-        res.append(dict(seg=a // 16, fname=F + 0x10 + off, size=size, rel=rel, entries=entries))
+        res.append(dict(seg=a // 16, file_off=F + 0x10 + off, size=size, rel=rel, entries=entries))
     return res
 
 def find(ovs, file_addr):
     for o in ovs:
-        if o["fname"] <= file_addr < o["fname"] + o["size"]:
+        if o["file_off"] <= file_addr < o["file_off"] + o["size"]:
             return o
     return None
 
@@ -49,19 +49,19 @@ def target(d, sel, off, ovs=None, segs=None):
     p = (segs or segments(d))[sel // 8]
     for o in ovs:
         if o["seg"] == p:
-            return o["fname"] + o["entries"][(off - 0x20) // 5]
+            return o["file_off"] + o["entries"][(off - 0x20) // 5]
     return 0x1200 + p * 16 + off
 
 def calls(d, o):
     # [(file offset of the instruction, sel, off, target)] of the relocated lcalls of overlay o
     ovs, segs = overlays(d), segments(d)
-    c = d[o["fname"]:o["fname"] + o["size"]]
-    over = o["fname"] + o["size"]
+    c = d[o["file_off"]:o["file_off"] + o["size"]]
+    over = o["file_off"] + o["size"]
     res = []
     for x in sorted(struct.unpack(f"<{o['rel'] // 2}H", d[over:over + o["rel"]])):
         if x >= 3 and c[x - 3] == 0x9A:
             off, sel = struct.unpack("<HH", c[x - 2:x + 2])
-            res.append((o["fname"] + x - 3, sel, off, target(d, sel, off, ovs, segs)))
+            res.append((o["file_off"] + x - 3, sel, off, target(d, sel, off, ovs, segs)))
     return res
 
 if __name__ == "__main__":
@@ -72,7 +72,7 @@ if __name__ == "__main__":
         sys.exit()
     ovs = overlays(d)
     for o in ovs:
-        begin = d[o["fname"]:o["fname"] + 3].hex()
-        print(f"seg {o['seg']:04x} fname {o['fname']:06x} code {o['size']:5d} rel {o['rel']:4d} "
+        begin = d[o["file_off"]:o["file_off"] + 3].hex()
+        print(f"seg {o['seg']:04x} file {o['file_off']:06x} code {o['size']:5d} rel {o['rel']:4d} "
               f"entries {len(o['entries']):3d} begin {begin}")
     print(len(ovs), "overlays,", sum(o["size"] for o in ovs), "bytes of code")

@@ -92,7 +92,7 @@ def new_line(m):
     c = ctx(m)
     y = m.w(c + 4) + m.fw(font(m))
     if y >= m.w((m.w(c) & 0xFFFF) + 0xA):
-        raise ia.NonModelise("scrolling of the text (0xd996)")
+        raise ia.NotModelled("scrolling of the text (0xd996)")
     m.sw(c + 4, y)
 
 
@@ -269,7 +269,7 @@ def paragraph(m, p):
             if chr__(begin) != 0 and span <= place:
                 m.sw(c + 2, m.w(c + 2) + ((place - span + 1) & 0xFFFF) // 2)
         elif al != 0:
-            raise ia.NonModelise("paragraph justifie (0xd72f)")
+            raise ia.NotModelled("paragraph justifie (0xd72f)")
         for i in range(begin, m.w(0x80EA) & 0xFFFF):
             if chr__(i) == 0:
                 break
@@ -318,7 +318,7 @@ def sprintf(m, dest, fmt, *args):
     elif fmt == b"%d":
         s = b"%d" % s16(args[0])
     else:
-        raise ia.NonModelise("format %r (0x2746)" % fmt)
+        raise ia.NotModelled("format %r (0x2746)" % fmt)
     if dest is None:
         return s
     m.d[dest:dest + len(s) + 1] = s + b"\0"

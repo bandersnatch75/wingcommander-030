@@ -391,7 +391,7 @@ def edit(m, field, n, mode, keys):
                     T.F_d83e(m, y, x)
                     _print(m, bytes(buf))
                     _cursor(m)
-    raise ia.NonModelise("name entry: keys ran out")
+    raise ia.NotModelled("name entry: keys ran out")
 
 
 def F_410cf(m, dx, y, prompt, field, n, keys):

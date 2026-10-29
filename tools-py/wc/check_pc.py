@@ -142,7 +142,7 @@ def main():
         st = stats[name]
         try:
             cockpit.SITES[name][2](m, *args)
-        except ia.NonModelise as e:
+        except ia.NotModelled as e:
             st[0] += 1
             st[2] += 1
             st[3] = st[3] or str(e)
@@ -262,7 +262,7 @@ def main():
         overlay : mandatory passage of the far calls, at a fixed address."""
         for o in check_ia.OVS:
             for k, e in enumerate(o["entries"]):
-                if o["fname"] + e == off:
+                if o["file_off"] + e == off:
                     return b.base * 16 + o["seg"] * 16 + 0x20 + 5 * k
         return None
     for off in cockpit.BOUNDARIES:

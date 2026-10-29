@@ -161,7 +161,7 @@ def main():
             for e in briefing.play(m, r, prev):
                 if e == briefing.IMAGE:
                     mod.append(buffer(bytes(m.ram), ds))
-        except ia.NonModelise as ex:
+        except ia.NotModelled as ex:
             print(f"  reply {kr} (scene {r[0]}) : model : {ex}")
             continue
         o = images[n]

@@ -669,7 +669,101 @@ F_6347:
 	bra	.ts
 .tc3:	bsr	rd_close
 	bra	.ts
-.tc1:
+.tc1:	cmp.w	#$23,d0			; H : "Form on my wing." (wingman not in formation, 0x65c8)
+	beq.s	.th
+	cmp.w	#$30,d0			; B : "Break and attack." (in formation and an enemy closer
+	bne.s	.tv			;  than 14 000, 0x657b)
+.th:	move.w	$662C(a5),d1
+	bmi	.ts
+	move.w	d1,d2
+	add.w	d2,d2
+	cmp.w	#8,$CDE2(a5,d2.w)
+	beq.s	.tb
+	cmp.w	#$23,d0
+	bne	.ts
+	moveq	#9,d2
+	bra.s	.tr
+.tb:	cmp.w	#$30,d0
+	bne	.ts
+	moveq	#0,d0
+	move.w	#$36B0,d1
+	bsr	F_45afa
+	tst.w	d0
+	beq	.ts
+	move.w	$662C(a5),d1
+	moveq	#7,d2
+.tr:	moveq	#0,d0
+	bsr	rd_267f7
+	bra	.ts
+.tv:	cmp.w	#$42,d0			; F8 : camera on the missiles 6643 (0x673e)
+	bne.s	.tv1
+	clr.w	$C6(a5)
+	eor.w	#1,$6643(a5)
+	move.w	$6643(a5),d0
+	move.l	#(SEG_DS<<16)|$29D,d3	; "MISSILE CAMERA ON" / "OFF"
+	move.l	#(SEG_DS<<16)|$2AF,d6
+	bra.s	.tm
+.tv1:	cmp.w	#$2F,d0			; V (without Ctrl) : video images (faces) suppressed ADF (0x6529)
+	bne.s	.tv2
+	tst.b	bc_keyboard
+	bne	.ts
+	tst.b	$ADF(a5)
+	seq	d0
+	and.w	#1,d0
+	move.b	d0,$ADF(a5)
+	move.l	#(SEG_DS<<16)|$271,d3	; "VIDEO IMAGES SUPRESSED" / "ENABLED"
+	move.l	#(SEG_DS<<16)|$288,d6
+.tm:	moveq	#0,d1
+	tst.w	d0
+	beq.s	.tm0
+	move.l	d3,d0
+	move.b	$2E1A(a5),d1
+	bra.s	.tm1
+.tm0:	move.l	d6,d0
+	move.b	$2E1C(a5),d1
+.tm1:	moveq	#$14,d2
+	bsr	radio_23ee1
+	bra	.ts
+.tv2:	cmp.w	#$32,d0			; M (without Ctrl) : speed of the messages ADC (0x62e7) :
+	bne.s	.tv3			;  "MESSAGES SPEED IS NOW %d." (0x61db)
+	tst.b	bc_keyboard
+	bne	.ts
+	move.b	$ADC(a5),d0
+	addq.b	#1,d0
+	cmp.b	#5,d0
+	blt.s	.tv4
+	moveq	#0,d0
+.tv4:	move.b	d0,$ADC(a5)
+	moveq	#1,d0
+	bsr	radio_2372e		; (old message stopped and cleared)
+	lea	$244(a5),a0
+	lea	$8DF8(a5),a1
+	moveq	#0,d2			; length
+.tv5:	move.b	(a0)+,d0
+	cmp.b	#'%',d0
+	bne.s	.tv6
+	addq.l	#1,a0			; (%d : 1 to 5)
+	move.b	$ADC(a5),d0
+	add.b	#'1',d0
+.tv6:	move.b	d0,(a1)+
+	beq.s	.tv7
+	addq.w	#1,d2
+	bra.s	.tv5
+.tv7:	lsr.w	#1,d2			; duration (0x610a)
+	cmp.w	#5,d2
+	ble.s	.tv8
+	moveq	#5,d2
+.tv8:	addq.w	#5,d2
+	move.b	$ADC(a5),d0
+	ext.w	d0
+	addq.w	#1,d0
+	muls	d0,d2
+	move.l	#(SEG_DS<<16)|$8DF8,d0
+	moveq	#0,d1
+	move.b	$2E1A(a5),d1
+	bsr	radio_23ee1
+	bra	.ts
+.tv3:
 	endc
 	lea	.campagne(pc),a0
 .tk:	move.b	(a0)+,d1

@@ -121,7 +121,7 @@ def F_240b1(m):
 # --- random damage (0x2deda) --------------------------------------------------------------------------
 def F_2de87(m, i, lim):
     if s8(m.b(0xD24C + i)) > lim:
-        raise ia.NonModelise("damage and message (0x2de87)")
+        raise ia.NotModelled("damage and message (0x2de87)")
     return 0
 
 
@@ -411,7 +411,7 @@ def F_231de(m):
             continue
         L, az, el = ia._spherical(m, m.vec(0xCE9A + 12 * i))
         if L == 0:
-            raise ia.NonModelise("object on the camera (0x27262)")
+            raise ia.NotModelled("object on the camera (0x27262)")
         if ia.s32(L) >= 0xEA6000:
             continue
         F_22ed7(m, i, az, el)
@@ -422,7 +422,7 @@ def F_231de(m):
         import mission
         L, az, el = mission.F_230d2(m, 1)
         if L == 0:
-            raise ia.NonModelise("navigation point on the camera (0x230d2)")
+            raise ia.NotModelled("navigation point on the camera (0x230d2)")
         F_22ed7(m, 0xA, az, el)
         P.tm_save(m, SCREEN, m.l(0x8CBE), m.w(0x8CBA), m.w(0x8CBC), m.l(0xA84C), 2)
         P.tm_image(m, SCREEN, m.w(0x8CBA), m.w(0x8CBC), m.l(0xA84C), 2)
@@ -438,7 +438,7 @@ def F_231de(m):
 def F_2211a(m, i):
     """Screen i cleared (colour 2E16 ; mode 0 : frame, outside the model) ; mode kept at CA46 + 2 i."""
     if ia.F_22029(m, i) == 0:
-        raise ia.NonModelise("cockpit screen off (0x23f12)")
+        raise ia.NotModelled("cockpit screen off (0x23f12)")
     P.tm_fill(m, 0x9F4A if i == 1 else 0x9F36, byte(m, 0x2E16))
     m.sw(0xCA46 + 2 * i, ia.F_22029(m, i))
 
@@ -502,7 +502,7 @@ def F_2575d(m):
     blinking of the locking."""
     si = s8(m.b(0xC284))
     if m.w(STATE + 2 * si) == 9:
-        raise ia.NonModelise("target detruite (0x221a9)")
+        raise ia.NotModelled("target detruite (0x221a9)")
     if si != -1 and m.w(TYPE + 2 * si) < 0xC:
         m.sb(0xC284, 0xFF)
         si = -1
@@ -541,7 +541,7 @@ def F_24a1f(m):
         if new:
             F_225d3(m)
     elif mode in (0, 2, 8):
-        raise ia.NonModelise("screen 0, mode %d" % mode)
+        raise ia.NotModelled("screen 0, mode %d" % mode)
     if ia.F_22029(m, 0) == 0:
         m.sl(0x8D2B, 0)
     else:
@@ -566,14 +566,14 @@ def F_24a1f(m):
         else:
             radio.F_25dc4(m)
     elif mode in (0, 6):
-        raise ia.NonModelise("screen 1, mode %d" % mode)
+        raise ia.NotModelled("screen 1, mode %d" % mode)
     m1 = ia.F_22029(m, 1)
     if m1 in (0, 6):
         m.sl(0x8D3A, 0)
     else:
         F_21b55(m, 0x8D2F)
     if m.w(0x3077) and m.l(0xA88C) != 0:
-        raise ia.NonModelise("0x2435d")
+        raise ia.NotModelled("0x2435d")
 
 
 # --- navigation screen (mode 5 of the right screen) ---------------------------------------------------
@@ -638,13 +638,13 @@ def F_2472c(m):
         m.sw(0x767, 0)
     if not F_215d3(m):
         if m.l(0x763) != 0:
-            raise ia.NonModelise("memory of the cursor freed (0x70c4)")
+            raise ia.NotModelled("memory of the cursor freed (0x70c4)")
         return
     if m.w(0x767) == 0:
         sound(m, 0x5EE, m.ds, 0, 0x7F, div(s16(m.w(0x8D3E) * 2), 5), 3, 1)
     m.sw(0x767, m.w(0x767) + 1)
     if m.w(0x767) == 3:
-        raise ia.NonModelise("cursor of the messages (0x24660)")
+        raise ia.NotModelled("cursor of the messages (0x24660)")
     if F_215d3(m) and m.l(0x763) != 0 and m.l(0x75F) != 0:
         P.tm_save(m, SCREEN, m.l(0x75F), m.w(0x8D3E), m.w(0x8D40),
                     m.l(0x763), m.w(0x767))
@@ -717,7 +717,7 @@ def F_249ea(m):
 
 def F_243cc(m):
     if m.l(0xA88C) != 0:
-        raise ia.NonModelise("0x243cc")
+        raise ia.NotModelled("0x243cc")
 
 
 # --- navigation points (0x22d87 : one per turn) -------------------------------------------------------
@@ -996,7 +996,7 @@ def F_3ea73(m, v):
         m.d[0x9EA2:0x9EB2] = saved
         return
     if v != 0:
-        raise ia.NonModelise("view %d of the cockpit (0x3ea73)" % v)
+        raise ia.NotModelled("view %d of the cockpit (0x3ea73)" % v)
     if m.l(0x9D66) != 0:
         P.tm_image(m, SCREEN, 0, 0, m.l(0x9D66), 0)
     else:
@@ -1013,7 +1013,7 @@ def F_3ea73(m, v):
     F_24a1f(m)
     F_23013(m)
     if m.l(0xA88C) != 0:
-        raise ia.NonModelise("0x243eb")
+        raise ia.NotModelled("0x243eb")
     boundaries.F_87c1(m, 0)
     m.sw(0xC2, 1)
     for k, val in enumerate((0, 0, m.w(0x3BE0) - 1, m.w(0x3BE2) - 1)):
@@ -1026,4 +1026,4 @@ def F_5386(m):
     """Buffer of the view allocated (0xdc35) and filled with the background, if it does not exist."""
     if m.w(0xC2) != 0 and m.w(0xA812) == 0:
         if m.boundary(0xDC35, 0xA812, byte(m, 0x2E25), 0x20) & 0xFFFF == 0:
-            raise ia.NonModelise("memoire insuffisante (0x61bd)")
+            raise ia.NotModelled("memoire insuffisante (0x61bd)")

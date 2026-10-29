@@ -35,7 +35,7 @@ class Mem:
         poll (0xd8e:0xa), state (0xcfc:0x795), d8d (0xd8d:0), cursor (0xb87:6)."""
         e = next(self.inputs, None) if self.inputs is not None else None
         if e is None or e[0] != kind:
-            raise NonModelise("input %s" % kind)
+            raise NotModelled("input %s" % kind)
         for a, v in e[1]:
             self.d[a] = v
         return e[2], e[3]
@@ -45,7 +45,7 @@ class Mem:
         into memory, recorded on the original, are replayed ; returns its value."""
         e = next(self.displays, None) if self.displays is not None else None
         if e is None or e[0] != off:
-            raise NonModelise("display 0x%x" % off + (" (releve : 0x%x)" % e[0] if e else " (releve done)"))
+            raise NotModelled("display 0x%x" % off + (" (releve : 0x%x)" % e[0] if e else " (releve done)"))
         for a, v in e[1]:
             self.d[a] = v
         self.dx_display = e[3] if len(e) > 3 else 0
@@ -61,7 +61,7 @@ class Mem:
         state, DGROUP:7700-79FF)."""
         v = next(self.sounds, None) if self.sounds is not None else None
         if v is None:
-            raise NonModelise("sound driver")
+            raise NotModelled("sound driver")
         return v
 
     def w(self, a):
@@ -483,7 +483,7 @@ def F_43e01(m, i):
     return 0
 
 
-class NonModelise(Exception):
+class NotModelled(Exception):
     """Branch of the original not modelled yet (met : counted apart by check_ia)."""
 
 
@@ -2118,7 +2118,7 @@ def F_2f782(m, i, k, typ, delay):
     m.sb(0xAE75 + s, delay)
     m.so(0xBB8E, s, _byte8(delay))
     if i == 0:
-        raise NonModelise("missile of the player (0x2244c)")
+        raise NotModelled("missile of the player (0x2244c)")
     F_2c9c0(m, i, k)
     return s
 
@@ -2271,9 +2271,9 @@ def F_41f68(m, i):
     (0x286e6) beyond 16 000 from the player."""
     c = m.o(0xC960, i)
     if not F_451dd(m, c) and m.o(0xAE4C, c) == 5:
-        raise NonModelise("escorte en fuite (0x44473)")
+        raise NotModelled("escorte en fuite (0x44473)")
     if m.o(TEAM, i) == 0:
-        raise NonModelise("navigation (0x41ea8)")
+        raise NotModelled("navigation (0x41ea8)")
     _aim_vec(m, i, 0, [0, -256 if i & 1 else 256, 0])
     if F_44ee4(m, i) and (percent(m) < 50 or F_45afa(m, i, 16000)):
         F_2f80d(m, i, 40)
@@ -2285,7 +2285,7 @@ def F_41f68(m, i):
 
 def F_42df7(m, i):
     """Order 2 (combat) : leader lost -> 0x42c7c ; then according to the tactical mode (CDE2 + 2 i) : -1
-    -> mode 1 ; 4 and 6 -> target (0x420b3) then 0x421ac ; the others : NonModelise."""
+    -> mode 1 ; 4 and 6 -> target (0x420b3) then 0x421ac ; the others : NotModelled."""
     di = F_45353(m, m.o(0xD3E6, i))
     if di == -1 and m.o(TYPE, -1) != 1:
         F_42c7c(m, i)
@@ -2297,7 +2297,7 @@ def F_42df7(m, i):
     elif mode in (1, 8):
         F_42d29(m, i, di)
     else:
-        raise NonModelise("mode tactique %d" % mode)
+        raise NotModelled("mode tactique %d" % mode)
 
 
 def F_4260f(m, i, dmax, e):
@@ -2440,7 +2440,7 @@ def F_4310f(m, i):
     elif o == 5:
         F_41f68(m, i)
     else:
-        raise NonModelise("order %d" % o)
+        raise NotModelled("order %d" % o)
     if m.b(0xC942 + i) > 0:
         m.sb(0xC942 + i, m.b(0xC942 + i) - 1)
 
@@ -2691,7 +2691,7 @@ def F_2acf9(m):
                 if m.o(MANOEUVRE, s) == 1:
                     m.so(0xC6D2, s, (m.o(0xC6D2, s) & 0xFFFF) >> 1)
                 if m.o(STATE, s) == 9 and m.o(TYPE, s) == 13:
-                    raise NonModelise("agony of a type 13 (0x2e36e)")
+                    raise NotModelled("agony of a type 13 (0x2e36e)")
             elif m.o(0xBB8E, s) == 0:
                 if m.o(STATE, s) == 9:
                     if m.w(0x662C) != -1 and m.b(0xCA3C + s) == 0 and m.o(TEAM, s) == 1 \
@@ -2838,7 +2838,7 @@ def _damage(m, src, tgt, deg, d):
     if random(m, 0x63) == 0:             # once in 100
         if src == 0 or src == m.w(0x662C) or m.o(TYPE, src) != 12:
             if src != -1 and m.o(TYPE, src) >= 12 and m.w(0x662C) != -1:
-                raise NonModelise("variable non initialisee (0x2d349)")
+                raise NotModelled("variable non initialisee (0x2d349)")
             return 0                     # (uninitialised value : without effect without a wingman)
         if m.o(TEAM, src) == 1:
             F_24410(m, src, 6)
@@ -2857,7 +2857,7 @@ def F_2d349(m, src, tgt, deg, d):
 def _lights(m, i):                      # side of the player hit by i (lights A868-A886)
     L, az, el = _spherical(m, m.vec(CAMERA + 12 * i))
     if L == 0:                           # (0x27262 does not write azimuth and elevation : uninitialised
-        raise NonModelise("voyants : vector nul (0x27262)")   #  variables of the original)
+        raise NotModelled("voyants : vector nul (0x27262)")   #  variables of the original)
     if m16(abs(el)) < 45:
         if m16(abs(az)) < 45:
             m.sw(0xA86E, 0x38)
@@ -3000,7 +3000,7 @@ def F_2d78b(m, src, tgt, deg, k):
         return F_2db23(m, src, deg, k)
     lim = m.w(_class(m.o(CLASS, tgt)) + 0x10)
     if m.o(TYPE, tgt) == 13:
-        raise NonModelise("damage of a type 13 (0x2d78b)")
+        raise NotModelled("damage of a type 13 (0x2d78b)")
     named = m.b(0xD1A2 + tgt) != -1
     if named:
         x = maxi(1, cdiv(deg, 40))
@@ -3271,7 +3271,7 @@ def F_2e36e(m, s):
     k = F_286b8(m)
     if k == -1:
         if m.o(TYPE, s) == 13:
-            raise NonModelise("memory of a type 13 freed (0x70c4)")
+            raise NotModelled("memory of a type 13 freed (0x70c4)")
         m.so(0xBFE0, s, -1)
         k = s
     else:
@@ -3305,7 +3305,7 @@ def _explosion_ship(m, s):           # 0x2e449, types 12 and 13
     m.so(0xBB8E, s, 8)
     m.sb(0x6EA6 + 0x2A * m.o(0xC974, s), 3)
     if m.o(TYPE, s) == 13:
-        raise NonModelise("explosion of a type 13 (0x2d666)")
+        raise NotModelled("explosion of a type 13 (0x2d666)")
     r = F_2e36e(m, s)
     F_2e67f(m, s, m.w(_class(m.o(CLASS, s)) + 0x12))
     if m.o(SCREEN_X, s) != -0x7FFF:
@@ -4032,7 +4032,7 @@ def F_42d29(m, i, j):
             return
     e = F_45a56(m, i, 10000)
     if e != -1 and ((m16(m.w(DIST) * 3) & 0xFFFF) < d or m.o(TYPE, j) == 1):
-        raise NonModelise("group combat (0x4567e)")
+        raise NotModelled("group combat (0x4567e)")
     if d < 5000:
         F_46337(m, i, j, 4)
     else:
@@ -4179,7 +4179,7 @@ def F_55be(m):
             F_5549(m, 0xA868 + 6 * k)
             m.display(0x7A46)
     elif m.l(0x8D98) != 0:
-        raise NonModelise("0x8494")
+        raise NotModelled("0x8494")
 
 
 def F_450da(m):
@@ -4316,11 +4316,11 @@ def F_4334e(m, i):
     o = m.o(0xAE4C, i)
     if o == -1:
         if m.o(CLASS, i) == 0x15:
-            raise NonModelise("type 13 of ship_class 0x15 (0x43323)")
+            raise NotModelled("type 13 of ship_class 0x15 (0x43323)")
     elif o == 5:
         F_41f68(m, i)
     else:
-        raise NonModelise("order %d of a type 13 (0x4334e)" % o)
+        raise NotModelled("order %d of a type 13 (0x4334e)" % o)
 
 
 def F_2c0d0(m, i):
@@ -4329,14 +4329,14 @@ def F_2c0d0(m, i):
     if m.w(0xAC) == 4:
         return
     if m.w(0xAC) == 2 and m.o(TYPE, i) >= 12:
-        raise NonModelise("0x3e81e")
+        raise NotModelled("0x3e81e")
     t = m.o(TYPE, i)
     if t == 12:
         F_4310f(m, i)
     elif t == 13:
         F_4334e(m, i)
     elif t == 1:
-        raise NonModelise("decision of type %d" % t)
+        raise NotModelled("decision of type %d" % t)
     elif t == 10:
         F_43536(m, i)
     elif t == 11:
@@ -4393,7 +4393,7 @@ def F_2b06b(m):
     for i in range(61):
         t = m.o(TYPE, i)
         if t == 1:
-            raise NonModelise("object of type 1 (0x434cf)")
+            raise NotModelled("object of type 1 (0x434cf)")
         if t <= 3:
             continue
         F_2b67b(m, i)
@@ -4480,7 +4480,7 @@ def F_4a3b0(m):
         elif op == 0xC:                  # position of 3BCC
             m.svec(pv(k), m.vec(pv(t)))
         elif 0 <= op <= 0x10 and op != 0xD:
-            raise NonModelise("command %d of the scripted camera (0x4a3b0)" % op)
+            raise NotModelled("command %d of the scripted camera (0x4a3b0)" % op)
         if m.w(m.w(0x9E9E) & 0xFFFF) == 0xD:
             return
 
@@ -4550,7 +4550,7 @@ def F_2988d(m):                          # camera (object 61) according to the v
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(SPEED + 12 * k))])
         _orient(m, k, m.vec(POS))      # (0x26c90)
     else:
-        raise NonModelise("view %d (0x2988d)" % view)
+        raise NotModelled("view %d (0x2988d)" % view)
 
 
 def _actuator_camera(m):               # 0x29800 (flight.servo on the rotations of the camera)
@@ -4843,7 +4843,7 @@ def F_6347(m):
     si = 1 if m.b(0x660A) != m.b(0x6609) else 0
     ctrl = m.keyboard[0]
     if m.w(0x6624) == 8:
-        raise NonModelise("view 8 (0x5fce)")
+        raise NotModelled("view 8 (0x5fce)")
     if m.w(0x3077) == 0 and m.b(0x6609) in KEYS_CAMPAIGN:
         k = m.b(0x6609)                      # (without a new press : nothing, like the original)
         if k == 0x12:                        # Ctrl E : ejection (0x64c0), if the seat (system 7,
@@ -4867,8 +4867,32 @@ def F_6347(m):
                     m.display(0x24C6D, 1, 4)
                 else:
                     radio.close(m)
+        elif k in (0x23, 0x30):              # H : "Form on my wing." (wingman not in formation, 0x65c8) ;
+            import radio                     #  B : "Break and attack." (in formation, an enemy
+            a = m.w(0x662C)                  #  closer than 14 000, 0x657b)
+            if si and a != -1:
+                if k == 0x23 and m.w(0xCDE2 + 2 * a) != 8:
+                    radio.F_267f7(m, 0, a, 9)
+                elif k == 0x30 and m.w(0xCDE2 + 2 * a) == 8 and F_45afa(m, 0, 0x36B0):
+                    radio.F_267f7(m, 0, a, 7)
+        elif k in (0x2F, 0x32, 0x42):        # V (without Ctrl) : video images (faces) ADF (0x6529) ;
+            if si and (k == 0x42 or not ctrl):    #  M (without Ctrl) : speed of the messages ADC
+                if k == 0x32:                     #  (0x62e7) ; F8 : camera on the missiles 6643 (0x673e)
+                    m.sb(0xADC, (m.b(0xADC) + 1) % 5)
+                    m.display(0x61DB, 0, 0x244, m.b(0xADC) + 1)    # ("MESSAGES SPEED IS NOW %d.")
+                else:
+                    if k == 0x2F:
+                        a, on, off = 0xADF, 0x271, 0x288
+                        m.sb(a, 0 if m.b(a) else 1)
+                        v = m.b(a)
+                    else:
+                        m.sw(0xC6, 0)
+                        a, on, off = 0x6643, 0x29D, 0x2AF
+                        m.sw(a, m.w(a) ^ 1)
+                        v = m.w(a)
+                    m.display(0x23EE1, on if v else off, 0, m.b(0x2E1A if v else 0x2E1C) & 0xFF, 0x14)
         elif (si and k != 0x1E) or k in (0x41, 0x58):
-            raise NonModelise("key %x of the campaign (0x6347)" % k)
+            raise NotModelled("key %x of the campaign (0x6347)" % k)
     k = m.b(0x6609)
     if k in (0x11, 0x14, 0x20, 0x22):        # cockpit (0x24c6d)
         if si:
@@ -4877,29 +4901,29 @@ def F_6347(m):
         return -1
     elif k in (0x0C, 0x4A, 0x0D, 0x4E):
         if ctrl:
-                raise NonModelise("Ctrl + / - (rate of the rendering, 0x630f)")
+                raise NotModelled("Ctrl + / - (rate of the rendering, 0x630f)")
         F_2fe2e(m, -1 if k in (0x0C, 0x4A) else 1)
     elif k == 0x0E:
         m.sl(SETPOINT, 0)
     elif k in (0x0F, 0x37):
         F_2fe88(m)
     elif k == 0x19:
-        raise NonModelise("pause (0x62af)")
+        raise NotModelled("pause (0x62af)")
     elif k == 0x1C:
         if si and m.w(0x6632) != -1:
             if m.w(_weapon(0, m.w(0x6632)) + 1) == 0x21:
-                raise NonModelise("missile of the player (0x303cf)")
+                raise NotModelled("missile of the player (0x303cf)")
             if m.w(0x6626) == -1:
                 s = F_2f67e(m, 0)            # decoy of the player
                 m.sw(0x6626, s)
                 if m.w(0x6643) == 1 and s != -1:
-                    raise NonModelise("camera on the decoy (0x2a1bd)")
+                    raise NotModelled("camera on the decoy (0x2a1bd)")
     elif k == 0x26:
         if si:
-            raise NonModelise("sound (L, 0x6993)")
+            raise NotModelled("sound (L, 0x6993)")
     elif k in (0x2F, 0x32):
         if si and ctrl:
-            raise NonModelise("Ctrl %x" % k)
+            raise NotModelled("Ctrl %x" % k)
     elif k == 0x39:
         F_59ea(m)
     elif k == 0x1E and m.w(0x3077) == 0:     # A : autopilot (right screen : navigation)
@@ -4909,7 +4933,7 @@ def F_6347(m):
                 m.display(0x24C6D, 1, 5)
             F_210be(m)
     if m.w(0xB6) and k in (0x32, 0x24, 0x2C, 0x53):
-        raise NonModelise("debugging keys (B6)")
+        raise NotModelled("debugging keys (B6)")
     return 0
 
 
@@ -5074,7 +5098,7 @@ def _view_object(m, i, v):                 # 0x29178 (type 3) : angle of the obj
     v = [s32(-c) for c in v]
     L, az, el = _spherical(m, v)
     if L == 0:
-        raise NonModelise("view of an object on the camera (0x29178)")
+        raise NotModelled("view of an object on the camera (0x29178)")
     F_27ae2(m, OBJ63)
     _rotate_object(m, OBJ63, m16(-az), "yaw")
     _rotate_object(m, OBJ63, m16(-el), "pitch")
@@ -5124,7 +5148,7 @@ def F_29246(m, i, v):
     v = [s32(-c) for c in v]
     L, az, el = _spherical(m, v)
     if L == 0:
-        raise NonModelise("ship on the camera (0x29246)")
+        raise NotModelled("ship on the camera (0x29246)")
     A, C = flight.rotate(m.t, m16(-az), A, C, yaw=True)
     B, C = flight.rotate(m.t, m16(-el), B, C)
     B = flight.normalise(m.t, B)
@@ -5133,7 +5157,7 @@ def F_29246(m, i, v):
     w2 = _in_frame(m, m.vec(CAMERA_TOP), i)
     L, a2, e2 = _spherical(m, w1)
     if L == 0:
-        raise NonModelise("view of a ship (0x29246)")
+        raise NotModelled("view of a ship (0x29246)")
     az, el = a2, e2
     strip = int(el / 30) + 3
     r = el - int(el / 30) * 30

@@ -29,7 +29,7 @@ class MemPC(ia.Mem):
         replayed ; returns dx:ax. On the Falcon : loading by handle, fixed buffers."""
         e = next(self.boundaries, None) if getattr(self, "boundaries", None) is not None else None
         if e is None or e[0] != off:
-            raise ia.NonModelise("boundary 0x%x" % off)
+            raise ia.NotModelled("boundary 0x%x" % off)
         for a, v in e[1]:
             self.ram[a] = v
         return e[2]

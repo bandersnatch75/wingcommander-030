@@ -734,10 +734,12 @@ what the original does between the choice of the opponent and the first step, an
   in mode 4, view 0 (`6624`), key - 2 < `[AD8]` -> **`0x25ed8(key - 2)`** ; C (0x2E) `0x647d` :
   message in progress (`0x221c4`) -> `0x26004` ; otherwise right screen not in mode 4 -> `0x24c6d(1, 4)`,
   otherwise `0x25a64` (menu closed) ; S (0x1F, with Ctrl) : sound (`0x8418` / `0x8427` according to `654`) ; H
-  (0x23) : `[662C]` (the wingman) not the carrier -> `0x267f7(0, 662C, 9)` ; V (0x2F, without Ctrl) :
-  `ADF` toggles, message `0x271` / `0x288` (`0x23ee1`, colour 2E1A / 2E1C, 20) ; B (0x30) : the wingman
-  is the carrier (type `CDE2` = 8) and `0x45afa(0, 0x36b0)` -> `0x267f7(0, 662C, 7)` ; N (0x31) :
-  `0x24c6d(1, 5)` (map) ; M (0x32, without Ctrl) : `0x62e7` ; F1-F7 (0x3B-0x41) : views
+  (0x23) : `[662C]` (the wingman) not in formation (tactical mode `CDE2` != 8) -> `0x267f7(0, 662C, 9)` ;
+  V (0x2F, without Ctrl) : `ADF` (video images of the faces) toggles, message `0x271` / `0x288` ("VIDEO
+  IMAGES SUPRESSED" / "ENABLED" : `0x23ee1`, colour 2E1A / 2E1C, 20) ; B (0x30) : the wingman in
+  formation (`CDE2` = 8) and `0x45afa(0, 0x36b0)` -> `0x267f7(0, 662C, 7)` ; N (0x31) :
+  `0x24c6d(1, 5)` (map) ; M (0x32, without Ctrl) : `0x62e7` (`ADC` = (ADC + 1) % 5, "MESSAGES SPEED IS
+  NOW %d." through `0x61db`) ; F1-F7 (0x3B-0x41) : views
   `0x2a1bd(0 / 2 / 1 / 3 / 4 / 0xE / 7, 0)` (F7 : if there is a target `C284`), `C6` = 0 ; F8 (0x42) :
   `6643` toggles (message `0x29D` / `0x2AF`) ; F9 (0x43) : `0x5f6c`, `0x2a1a4(4, [6600])` ; F12
   (0x58) : `0x4843d`.

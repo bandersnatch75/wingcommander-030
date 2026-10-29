@@ -907,7 +907,7 @@ in `CLAUDE.md` (Architecture decisions).
   (`-DSTART_MISSION` : mission 1 without briefing) : menu "VID-COM SYSTEM / To: SPIRIT", choice, answer
   of Spirit in the view. Trap : `keyseq.sh` (hatari-event keydown) sends the next key for 1-9
   (and Esc : nothing) ; recorded in memory (`$3e0`) to see it.
-- **Next** : the other keys of the campaign (views F1-F9, map N, S, H, V, B, M, F12).
+- **Next** : the other keys of the campaign (views F1-F9, map N, S, H, V, B, M, F12) : H, B, V, M, F8 done (below).
 
 ## 2026-10-29 : the source code in English
 - **Decision** (owner) : the whole project in English : code (identifiers, comments, messages), docs,
@@ -915,3 +915,32 @@ in `CLAUDE.md` (Architecture decisions).
   (only the displayed messages change) ; the regression tests pass. Old names -> new :
   `docs/english-names.txt` (applied by the kit's `migrate/rename.py`). Falcon-side file names (PRG,
   DAT, BIN, TXT) keep their names.
+- **Caught afterwards** (aff68 `NAV=100 ... c 420`, a gap at turn 167 that the shorter runs did not
+  reach ; bisected to the Python renames) : in `asteroids.py`, two names became `SPEED` (`VIT`, the
+  speeds of the objects, imported from ia, and `VITESSE`, the player's speed 0x39A2) : the local one
+  hid the other and the speeds of the field's objects went to 0x39A2 + 12 s. Now `PLAYER_SPEED`.
+  Systematic check (old and new token streams aligned, two old names -> one new name in a file) :
+  the other cases are harmless (attributes, locals of different functions) except `memprof68.py`
+  (`random = random.Random(7)` in a function : now `rng`). Also : overlay key `"fname"` -> `"file_off"`
+  (a file offset), `NonModelise` -> `NotModelled`, IAT script (OUTPUT<n>.BIN, `-DHATARI_STOP`).
+
+## 2026-10-29 : keys H, B, V, M, F8 of the campaign
+- `ia.F_6347` (0x6347, jump table at 0x6392) : **H** (0x23, new press) : wingman `662C` present and
+  not in formation (`CDE2` != 8) -> `0x267f7(0, 662C, 9)` "Form on my wing." ; **B** (0x30) : wingman in
+  formation and an enemy closer than 14 000 (`0x45afa(0, 0x36b0)`) -> message 7 "Break and attack." ;
+  **V** (0x2F, without Ctrl) : `ADF` toggled (video images of the faces), "VIDEO IMAGES SUPRESSED" /
+  "ENABLED" (0x271 / 0x288, colour 2E1A / 2E1C, 20 turns : `0x23ee1`) ; **M** (0x32, without Ctrl) :
+  `ADC` = (ADC + 1) % 5, "MESSAGES SPEED IS NOW %d." (0x61db : sprintf, old message cleared by
+  `0x2372e(1)`, copy to 8DF8, duration (min(5, length / 2) + 5) x (ADC + 1)) ; **F8** (0x42) : `C6` = 0,
+  `6643` ^= 1, "MISSILE CAMERA ON" / "OFF". In check_ia, 0x23ee1 and 0x61db are display functions
+  (recorded, replayed) ; world.py does them (cockpit.F_23ee1, new cockpit.F_61db).
+- Quirk : 0x2372e erases the "old message" 70E:710 even if none was ever shown (0:0, the PC's
+  vectors) ; the model reads an empty text there (first MB at 0), the 68030 too (`far_addr` : 0:0 ->
+  empty string).
+- **Checked** : against the original (`check_ia.py -q -s campaign.txt -r "30:h,50:v,70:m,90:f8,..."`,
+  and `-a 20 -r "60:b,...,100:h..."` in combat : B then H, 2 messages) : 0 gap ; 68030 against the model
+  (`KEYS=... NAV=100 aff68.py c 420`) : 0 difference. `bench.KEYS` : f6-f12.
+- **Next** : views F1-F7 / F9 (0x2a1bd : 1-3 side and rear cockpits, 0x3ea73 ; 4 chase ; 0xE : camera
+  0x2c530 ; 7 : target, if `C284` ; F9 : 0x5f6c then view 4 on 6600 ; the camera of 1-3 = axes of the
+  player copied and negated, 0x29eea...), map N (`0x24c6d(1, 5)`), Ctrl S (sound, 0x8418 / 0x8427),
+  F12 (0x4843d : waits for a key sequence through the BIOS : a cheat ? not done).

@@ -46,7 +46,13 @@ far_addr:
 	bne.s	.t
 	lea	(a5,d0.l),a0
 	rts
-.t:	cmp.w	#$8000,d1
+.t:	tst.w	d1			; 0:0 (old message never shown, 0x2372e : the PC's vectors
+	bne.s	.t1			;  ; the model : first MB at 0) : empty text
+	tst.w	d0
+	bne.s	.nm
+	lea	.zero(pc),a0
+	rts
+.t1:	cmp.w	#$8000,d1
 	blo.s	.nm
 	cmp.w	#VIEW_SEG,d1
 	bhs.s	.nm
@@ -58,6 +64,7 @@ far_addr:
 	add.l	d0,a0
 	rts
 .nm:	NONMOD	60
+.zero:	dc.l	0
 
 ; d0.l = handle ($100 + file : offset block + 1) -> a0 = start of the block (images.bin). Modifies
 ; d0-d1.

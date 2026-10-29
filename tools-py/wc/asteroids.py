@@ -15,7 +15,7 @@ from ia import (POS, SPEED, RIGHT, TOP, FRONT, TYPE, CLASS, SCREEN_X, pv, random
 
 ZONES, NZONES, ZONE = 0xCDF6, 0xBFF6, 0xC362
 PLACES = 0x6610                          # 20 bytes : objects of the field (-1 : free)
-SPEED, NUMBER = 0x39A2, 0x39A4         # speed of the player (0x2d1ed), objects of the field
+PLAYER_SPEED, NUMBER = 0x39A2, 0x39A4  # speed of the player (0x2d1ed), objects of the field
 O3F = 0x3F                               # computation object (place of a new object)
 
 
@@ -45,7 +45,7 @@ def F_487be(m):                          # area left : objects of the field give
 
 
 def F_487e5(m):
-    return abs(0x19 - m.w(SPEED)) * 2
+    return abs(0x19 - m.w(PLAYER_SPEED)) * 2
 
 
 def F_487f8(m):
@@ -179,7 +179,7 @@ def F_48ed8(m):                          # new object of the field -> its number
 
 
 def F_48e80(m):                          # radius kept according to the speed
-    return ia.F_46435(m, 0, 0x14, m.w(SPEED), 0x10CC, 0xC1C)
+    return ia.F_46435(m, 0, 0x14, m.w(PLAYER_SPEED), 0x10CC, 0xC1C)
 
 
 def F_48ea0(m, s):                       # s still close enough to the player ?
@@ -208,7 +208,7 @@ def F_48fcb(m, s, k):
 
 
 def F_49033(m):
-    raise ia.NonModelise("field d'asteroids, 660E (0x49033)")
+    raise ia.NotModelled("field d'asteroids, 660E (0x49033)")
 
 
 def F_490b7(m):
@@ -218,14 +218,14 @@ def F_490b7(m):
     if m.w(0x660E):
         F_49033(m)
     else:
-        m.sw(SPEED, ia.F_2d1ed(m, 0))
+        m.sw(PLAYER_SPEED, ia.F_2d1ed(m, 0))
     for k in range(20):
         b = m.b(PLACES + k)
         if b != -1:
             F_48fcb(m, b, k)
         else:
             di = k
-    if di != -1 and random(m, 0xD7) < m16(m.w(SPEED) + 0x1E):
+    if di != -1 and random(m, 0xD7) < m16(m.w(PLAYER_SPEED) + 0x1E):
         m.sb(PLACES + di, F_48ed8(m))
 
 

@@ -113,7 +113,7 @@ class MemSuivie(ia.Mem):
         if kind in ("d8d", "cursor"):
             return 0, None
         if not self.loop or self.loop[0][0] != kind:
-            raise ia.NonModelise("input %s (script)" % kind)
+            raise ia.NotModelled("input %s (script)" % kind)
         _, v, ev = self.loop.pop(0)
         return v, ev
 
@@ -140,7 +140,7 @@ def reads(stage, turns, seed):
         try:
             if ia.loop_turn(m):
                 break
-        except ia.NonModelise:
+        except ia.NotModelled:
             break
     return prep, set(m.read), m.reader
 
@@ -205,7 +205,7 @@ def play(stage, departure, turns, seed):
     states = []
     try:
         stage_play(m, stage)
-    except ia.NonModelise as e:
+    except ia.NotModelled as e:
         return states, str(e)
     states.append(bytes(m.d))
     for keyboard, peek, states_c, evs in test_ia68.script_inputs(random.Random(seed), turns):
@@ -213,7 +213,7 @@ def play(stage, departure, turns, seed):
             ("state", e, None) for e in states_c] + [("poll", e[0], e) for e in evs]
         try:
             over = ia.loop_turn(m)
-        except ia.NonModelise as e:
+        except ia.NotModelled as e:
             return states, str(e)
         states.append(bytes(m.d))
         if over:

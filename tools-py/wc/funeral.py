@@ -140,7 +140,7 @@ def lists(m, p):
     (0x30, 0x34 : conditions 30 according to the wingman), then the farewell of the player (0x28, 0x2C). -> (first,
     second)."""
     if m.w(0x9D90) != 0:
-        raise ia.NonModelise("funeral : file of the eulogies [1E6A + 2 [9D90]]")
+        raise ia.NotModelled("funeral : file of the eulogies [1E6A + 2 [9D90]]")
     b = mission.block(briefing.FILE, 0)
     if p:
         k = 2 * m.w(0x239D + 2 * mission._s8(m.b(0xC256)))

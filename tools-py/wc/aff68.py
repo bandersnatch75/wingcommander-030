@@ -613,7 +613,7 @@ def main():
         m.turn(script[t])
         try:
             r = ia.loop_turn(m)
-        except ia.NonModelise as e:
+        except ia.NotModelled as e:
             print(f"turn {t} : model : {e}")
             return 0
         u.cine_gaps.clear()
@@ -636,7 +636,7 @@ def main():
                 u.cine_gaps.clear()
                 try:
                     (TS.victory if end_ts == "victory" else TS.game_over)(m)
-                except ia.NonModelise as e:
+                except ia.NotModelled as e:
                     print(end_ts, ": model :", e)
                     return 1
                 u.function("ts_victory" if end_ts == "victory" else "ts_game_over")
@@ -652,7 +652,7 @@ def main():
                 u.cine_gaps.clear()
                 try:
                     mission.F_3b300(m)
-                except ia.NonModelise as e:
+                except ia.NotModelled as e:
                     print("mort : model :", e)
                     return 1
                 nm = u.call("mort")
@@ -687,7 +687,7 @@ def main():
                     a_b = (m.b(0xC256), m.b(0xC255))
                     mission.F_40143(m)
                     mission.F_40301(m)
-                except ia.NonModelise as e:
+                except ia.NotModelled as e:
                     print("landing : model :", e)
                     return 1
                 nm = u.call("landing")
@@ -709,7 +709,7 @@ def main():
                 try:
                     mission.F_3b960(m)
                     mission.F_249ea(m)
-                except ia.NonModelise as e:
+                except ia.NotModelled as e:
                     print("ejection : model :", e)
                     return 1
                 nm = u.call("ejection")
@@ -719,7 +719,7 @@ def main():
                 if not nm and m.w(0xAE) == 3:
                     try:
                         mission.F_3be82(m)
-                    except ia.NonModelise as e:
+                    except ia.NotModelled as e:
                         print("pilote perdu : model :", e)
                         return 1
                     nm = u.call("perdu")
@@ -766,7 +766,7 @@ def briefing_case(m, u):
                 e = codes[next(g)]
             except StopIteration:
                 e = 0
-            except ia.NonModelise as ex:
+            except ia.NotModelled as ex:
                 print(f"reply {k} : model : {ex}")
                 return 1
             nm = u.call("step")
@@ -827,7 +827,7 @@ def debriefing_case(m, u, a, b):
                     e = codes[next(g)]
                 except StopIteration:
                     e = 0
-                except ia.NonModelise as ex:
+                except ia.NotModelled as ex:
                     print(f"debriefing, reply {j} : model : {ex}")
                     return 1
                 nm68 = u.call("step")
@@ -1011,7 +1011,7 @@ def new_campaign_case(m, u):
         try:
             TS.name_entry(m, keys[:n])
             done = 1
-        except ia.NonModelise:
+        except ia.NotModelled:
             done = 0
         if n:
             d68 = u.function("ts_ne_key", d0=keys[n - 1]) & 0xFFFF
@@ -1137,7 +1137,7 @@ def replies_case(m, u, reps, name):
                 e = codes[next(g)]
             except StopIteration:
                 e = 0
-            except ia.NonModelise as ex:
+            except ia.NotModelled as ex:
                 print(f"{name}, reply {j} : model : {ex}")
                 return None
             nm68 = u.call("step")
@@ -1168,7 +1168,7 @@ def funeral_case(m, u, p):
     try:
         a, b = FU.begin(m, p)
         FU.eulogy_start(m)
-    except ia.NonModelise as e:
+    except ia.NotModelled as e:
         print("funeral : model :", e)
         return 1
     nm = u.call("fu_start", d1=p)
@@ -1191,7 +1191,7 @@ def funeral_case(m, u, p):
                 FU.eulogy_start(m)
             else:
                 FU.volleys(m, p)
-        except ia.NonModelise as e:
+        except ia.NotModelled as e:
             print(f"funeral ({op}) : model : {e}")
             return 1
         nm = u.call(op)
@@ -1255,7 +1255,7 @@ def case_nav(m, u, n, seed):
             instruments.F_24a1f(m)
             m.sl(0x84B4, m.l(0x84B4) + 40)
             instruments.F_24a1f(m)
-        except ia.NonModelise as e:
+        except ia.NotModelled as e:
             print(f"case {c} : model : {e}")
             continue
         r = u.function("nav_22bb7", d0=k, d1=force)

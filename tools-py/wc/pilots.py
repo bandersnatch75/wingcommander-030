@@ -288,7 +288,7 @@ def tm_line(m, desc, xa, ya, xb, yb, colour):
     e6a = _s16(xa - xb)
     dx, dy = abs(e6a), (yb - ya) & 0xFFFF
     if not (x0 <= xa <= x1 and x0 <= xb <= x1 and yb <= y1 and ya >= y0):
-        raise ia.NonModelise("oblique line clipped (TM 0x3ce7)")
+        raise ia.NotModelled("oblique line clipped (TM 0x3ce7)")
     step = -1 if e6a > 0 else 1
     x, y = xa, ya
     if dx < dy:

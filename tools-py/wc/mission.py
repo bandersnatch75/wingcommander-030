@@ -101,7 +101,7 @@ def F_319f2(m, ax, ay, x, z):           # point of the map (x / 100 / 256, z / 1
     m.sw(ax, m16(ldiv(x, 100) >> 8))
     m.sw(ay, m16(ldiv(z, 100) >> 8))
     if m.w(0x1114):
-        raise ia.NonModelise("navmap agrandie (0x319c3)")
+        raise ia.NotModelled("navmap agrandie (0x319c3)")
 
 
 def F_31c3e(m):
@@ -430,7 +430,7 @@ def F_2a1bd(m, v, obj):
         m.svec(ia.SPEED + 12 * 0x3D, [0, 0, 0])
         ia._orient(m, 0x3D, m.vec(ia.POS))          # (0x26c90)
     else:
-        raise ia.NonModelise("view %d (0x2a1bd)" % v)
+        raise ia.NotModelled("view %d (0x2a1bd)" % v)
     if m.w(0x3BCE) == 1:
         m.sw(0x3BCE, 0)
         ia.F_2988d(m)
@@ -750,7 +750,7 @@ def F_3b960(m):
     p = m.display(0x4ADF, n)
     m.sw(0x9EB2, p)
     if p == 0:
-        raise ia.NonModelise("memoire epuisee (0x61bd)")
+        raise ia.NotModelled("memoire epuisee (0x61bd)")
     m.display(0x71F0, 8, 8, p)
     m.sl(0x628B, m.display_l(0x72DB, 2, 2, 0))
     s = ia.F_286b8(m)                    # pod

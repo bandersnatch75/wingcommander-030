@@ -31,7 +31,7 @@ def F_53bb(m):
     else:
         P.su_copy(m, VIEW, SCREEN, m.w(0x3BEC) & 0xFFFF)
     if m.w(0xBE):
-        raise ia.NonModelise("debugging texts (0x4e82)")
+        raise ia.NotModelled("debugging texts (0x4e82)")
 
 
 def strip_trainsim(m):
@@ -405,7 +405,7 @@ def F_26004(m):
     70A = 0."""
     m.sw(0x8D96, 0)
     if ia.F_22029(m, 1) == 6:
-        raise ia.NonModelise("screen of the face freed (0x25fb7)")
+        raise ia.NotModelled("screen of the face freed (0x25fb7)")
     m.sl(0x70A, 0)
 
 
@@ -475,7 +475,7 @@ def F_26230(m, k, msg):
     if q == -1:
         return
     if m.b(0xAE0) != 0 and m.b(0xADF) == 0:
-        raise ia.NonModelise("face of the radio message (0x26058)")
+        raise ia.NotModelled("face of the radio message (0x26058)")
     t = m.l(0x8ED6 + 0x2C * q + 4 * msg)
     if 0 <= p <= 7:
         name = m.w(0x98CA + 2 * p) + 0xE
@@ -491,6 +491,20 @@ def F_26230(m, k, msg):
     duration = s16((min(5, n >> 1) + 5) * (s8(m.b(0xADC)) + 1))
     strcpy(m, 0x8DF8, r)                                              # 0x2602d
     F_23ee1(m, 0x8DF8, m.ds, byte(m, 0x2E19), duration)
+
+
+def F_61db(m, duration, fmt, *args):
+    """Message of the cockpit (key M...) : text fmt (near) formatted (one %d), old message
+    cleared, copied to 8DF8, colour 2E1A ; duration 0 : (min(5, length / 2) + 5) x (ADC + 1)."""
+    s_ = T.string_near(m, fmt)
+    if args:
+        s_ = s_.replace(b"%d", str(args[0]).encode(), 1)
+    if duration == 0:
+        duration = s16((min(5, len(s_) >> 1) + 5) * (s8(m.b(0xADC)) + 1))   # 0x610a
+    F_2372e(m, 1)
+    s_ += b"\0"
+    m.d[0x8DF8:0x8DF8 + len(s_)] = s_
+    F_23ee1(m, 0x8DF8, m.ds, byte(m, 0x2E1A), duration)
 
 
 def F_23c9e(m):
@@ -556,7 +570,7 @@ def _box_letter(m, c, e):
     tmp = 0xFFF0                               # (local rectangle of the original : on its stack)
     saved = bytes(m.d[tmp:tmp + 8])
     if not P.su_box(m, VIEW, 0, 0, m.l(0x9D60), c, 0, e, 0, tmp):
-        raise ia.NonModelise("letter outside the view (0x3e490)")
+        raise ia.NotModelled("letter outside the view (0x3e490)")
     x1 = m.w(tmp + 4)
     m.d[tmp:tmp + 8] = saved
     return x1
@@ -647,7 +661,7 @@ def F_3c000(m, n):
     tmp = 0xFFF0                               # (local rectangle of the original : on its stack)
     saved = bytes(m.d[tmp:tmp + 8])
     if not P.su_box(m, VIEW, x, y, m.l(0x9D58), 1, 0, si, 0, tmp):
-        raise ia.NonModelise("tube outside the view (0x3c000)")
+        raise ia.NotModelled("tube outside the view (0x3c000)")
     x0, x1 = m.w(tmp), m.w(tmp + 4)
     m.d[tmp:tmp + 8] = saved
     P.su_draw(m, VIEW, s16(x0 - 1), y, m.l(0x9D58), 0, 0, si, 0)
@@ -686,11 +700,11 @@ def size_image(m, n, img):
     """0xd2c2 : bytes of a save of the rectangle of image n (width + 3 below 12 pixels)."""
     from images import collection, word
     if (img >> 16) & 0xFFFF == 0:
-        raise ia.NonModelise("image block missing (0xd2c2)")
+        raise ia.NotModelled("image block missing (0xd2c2)")
     block = m.collection(img)
     offs = collection(block)
     if n >= len(offs) or 4 * n >= word(block, 4):
-        raise ia.NonModelise("image outside the block (0xd306)")
+        raise ia.NotModelled("image outside the block (0xd306)")
     dr, ga, ha, ba = (word(block, offs[n] + 2 * k, True) for k in range(4))
     w = (dr + ga + 1) & 0xFFFF
     if w < 0xC:
@@ -750,7 +764,7 @@ def F_3f068(m, cls):
     if m.w(0x2E10) == 1:
         if byte(m, 0xBFF4) == cls & 0xFF:
             return
-        raise ia.NonModelise("other cockpit (0x3f459)")
+        raise ia.NotModelled("other cockpit (0x3f459)")
     m.sw(0x2E10, 1)
     m.sb(0xBFF4, cls)
     m.sb(0x9D64, cls + 0x11)
@@ -761,7 +775,7 @@ def F_3f068(m, cls):
         m.sb(0x8CA8 + i, 0)
         m.sb(0x8D8E + i, 0)
     if F_221c4(m):                            # 0x5363
-        raise ia.NonModelise("end of the target of the communications (0x26004)")
+        raise ia.NotModelled("end of the target of the communications (0x26004)")
     if m.w(0xA812) != 0:
         m.boundary(0xE101, 0xA812)
     list_images(m, 0x2DD0, s8(m.b(0x9D64)))
@@ -778,7 +792,7 @@ def F_3f068(m, cls):
     m.d[0x9F3A:0x9F42] = m.d[0x470C + 8 * k:0x470C + 8 * k + 8]
     m.d[0x9F4E:0x9F56] = m.d[0x4734 + 8 * k:0x4734 + 8 * k + 8]
     if m.l(0xA88C) != 0:
-        raise ia.NonModelise("0x3f20f")
+        raise ia.NotModelled("0x3f20f")
     list_images(m, 0x2DB2, 0)
     m.sl(0x8CBE, (m.ds << 16) | m.boundary(0x4ADF, size_image(m, 2, m.l(0xA84C)) & 0xFFFF))
     m.sl(0x769, 0)

@@ -19,7 +19,7 @@ def resolve(ovs, seg, off, d=None, in_overlay=False):
         if o["seg"] == seg and off >= 0x20 and (off - 0x20) % 5 == 0:
             k = (off - 0x20) // 5
             if k < len(o["entries"]):
-                return o["fname"] + o["entries"][k], f"ovl {seg:04x}"
+                return o["file_off"] + o["entries"][k], f"ovl {seg:04x}"
     return seg * 16 + off + 0x1200, "resident"
 
 if __name__ == "__main__":

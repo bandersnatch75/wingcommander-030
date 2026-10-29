@@ -176,6 +176,7 @@ FUNCTIONS = {
 # music (0x7eeb)
 DISPLAY = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
              0x21AA4, 0x21BAC,    # (radio : a screen's message removed, the menu's prompt)
+             0x23EE1, 0x61DB,     # (keys V, F8, M : message in the view)
              # rendering and cockpit (drawing, dust 0x2a9a6, flames of the engines 0x2f8ea / 0x2fab7)
              0x24C6D, 0x23AA2, 0x2F8EA, 0x2FAB7, 0x8818, 0x8939, 0x23C9E, 0x221E2,
              0x23DCC, 0x53BB, 0x23DE7, 0x8897, 0x24BBA, 0xD820, 0x6BAE, 0x2746, 0xD83E, 0x109B2,
@@ -234,17 +235,17 @@ def address(b, off):
     if off < 0x20BC0:
         return b.base * 16 + off - 0x1200
     for o in OVS:
-        if o["fname"] <= off < o["fname"] + o["size"]:
-            if o["fname"] not in _LOADED and o["fname"] in _READ:
-                _LOADED[o["fname"]] = _READ[o["fname"]]
-            if o["fname"] not in _LOADED:
+        if o["file_off"] <= off < o["file_off"] + o["size"]:
+            if o["file_off"] not in _LOADED and o["file_off"] in _READ:
+                _LOADED[o["file_off"]] = _READ[o["file_off"]]
+            if o["file_off"] not in _LOADED:
                 try:
-                    _LOADED[o["fname"]] = test_flight.loaded(b, o["fname"])
+                    _LOADED[o["file_off"]] = test_flight.loaded(b, o["file_off"])
                 except AssertionError:
-                    _LOADED[o["fname"]] = None
-            if _LOADED[o["fname"]] is None:
+                    _LOADED[o["file_off"]] = None
+            if _LOADED[o["file_off"]] is None:
                 raise AssertionError("overlay missing")
-            return _LOADED[o["fname"]] + off - o["fname"]
+            return _LOADED[o["file_off"]] + off - o["file_off"]
     raise ValueError(hex(off))
 
 
@@ -481,8 +482,8 @@ def main():
         m.inputs = iter(inputs_log[n0e:])
         try:
             r = model(m, *args)
-        except ia.NonModelise as e:
-            nm = stats.setdefault(("non modelise", str(e)), [0, 0, None])
+        except ia.NotModelled as e:
+            nm = stats.setdefault(("not modelled", str(e)), [0, 0, None])
             nm[0] += 1
             if nm[0] == 1 and "DEBUG" in __import__("os").environ:
                 print("  (", hex(off), "displays releves :", [hex(x[0]) for x in disps[a0:a0 + 30]], ")")
@@ -579,15 +580,15 @@ def main():
     def reading(b_, path, pos, lin, n):    # overlay read from WC.EXE : hooks at its place
         if path.name.upper() != "WC.EXE":
             return
-        loaded = [o for o in OVS if pos <= o["fname"] < pos + n]
+        loaded = [o for o in OVS if pos <= o["file_off"] < pos + n]
         for o in loaded:
-            _READ[o["fname"]] = lin + o["fname"] - pos
+            _READ[o["file_off"]] = lin + o["file_off"] - pos
         if loaded:
             attach_display()
             hook_functions()
             hook_sites()
             for o in loaded:
-                del _READ[o["fname"]]
+                del _READ[o["file_off"]]
     b.after_read.append(reading)
     rnd = random.Random(seed)
     if prep:
@@ -701,8 +702,8 @@ def main():
                         and not any(d <= x < f for d, f in OUT)]
                 print(f"  {name} (stack {stack_min[0]:#x}-{sp0:#x}) : {len(diff)} byte(s) with a gap"
                       + (f" {[(hex(x), before[x], after[x], m.d[x]) for x in diff[:8]]}" if diff else ""))
-            except ia.NonModelise as e:
-                print("  preparation : non modelise :", e)
+            except ia.NotModelled as e:
+                print("  preparation : not modelled :", e)
         if h_glob[0] is not None:
             b.mu.hook_del(h_glob[0])
         wait_disp.clear()               # (calls in progress at the first turn : outside the recordings)
