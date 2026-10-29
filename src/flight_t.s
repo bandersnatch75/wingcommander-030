@@ -1,16 +1,16 @@
-; flight_t.s - test de src/flight.i (logique du vol, 68030) contre le modele Python : les cas de
-; build/data/volt.bin (tools-py/wc/test_flight68.py cas) sont calcules un par un, les resultats
-; ecrits dans C:\VOLT.BIN ; puis test_flight68.py comparer (scripts/flight68_test.sh).
-; volt.bin : etat du vol (64 Ko, tables comprises, ordre 68000), nombre de cas (mot), puis par
-; cas : operation (mot), 0 (mot), 6 mots longs d'entree. Sortie : 4 mots longs par cas.
+; flight_t.s - test of src/flight.i (flight logic, 68030) against the Python model : the cases of
+; build/data/volt.bin (tools-py/wc/test_flight68.py case) are computed one by one, the results
+; written to C:\VOLT.BIN ; then test_flight68.py compare (scripts/flight68_test.sh).
+; volt.bin : flight state (64 KB, tables included, 68000 order), number of cases (word), then per
+; case : operation (word), 0 (word), 6 input longs. Output : 4 longs per case.
 
 	include	"falcon.i"
 
 main:
-	cmp.w	#60,cpu_type		; (multiplication et division 64 bits sauf sur 68060 : flight.i)
+	cmp.w	#60,cpu_type		; (64-bit multiplication and division except on 68060 : flight.i)
 	slo	flight_fast
 	lea	state,a5
-	bsr	flight_factors_ready	; (table des facteurs : flight.i)
+	bsr	flight_factors_ready	; (table of the factors : flight.i)
 	lea	case,a4
 	lea	output,a3
 	move.w	number,d7
@@ -80,14 +80,14 @@ op_length:
 	bsr	flight_length
 	move.l	d0,resultat
 	rts
-op_random:				; entree : etat, n
+op_random:				; input : state, n
 	move.l	entree,E_RANDOM(a5)
 	move.l	entree+4,d0
 	bsr	flight_random
 	move.l	d0,resultat
 	move.l	E_RANDOM(a5),resultat+4
 	rts
-op_hypot:				; resultat : racine, compteur, somme laissee
+op_hypot:				; result : root, counter, sum left
 	clr.w	T_ROOT_N(a5)
 	move.l	#-1,T_ROOT(a5)
 	move.l	#-1,T_ROOT+4(a5)
@@ -148,4 +148,4 @@ case	equ	state+$10002
 	section	bss
 entree:		ds.l	6
 resultat:	ds.l	4
-output:		ds.b	16*40000		; (40 000 cas au plus)
+output:		ds.b	16*40000		; (40 000 cases at most)

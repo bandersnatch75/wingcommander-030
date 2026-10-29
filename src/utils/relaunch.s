@@ -1,8 +1,8 @@
-; relaunch.s - lanceur de test : execute deux fois VOLRG.PRG (VOLAG sans attente de touche), pour verifier la relance apres un
-; retour au bureau (DSP charge par Dsp_ExecBoot, flight_game.s ; repris de tempest-falcon). Le 1er se
-; termine seul (commandes simulees : Echap au tour 400). Console : deux "Fin du vol", puis
-; "DEUX LANCEMENTS FINIS", une touche pour revenir au bureau. VOLRG.PRG est cherche dans le
-; dossier courant (celui du lanceur quand on l'ouvre depuis le bureau : WC\ du kit).
+; relaunch.s - test launcher : runs VOLRG.PRG twice (VOLAG without waiting for a key), to check the relaunch
+; after a return to the desktop (DSP loaded by Dsp_ExecBoot, flight_game.s ; taken from tempest-falcon). The 1st
+; ends by itself (simulated controls : Esc at turn 400). Console : two "Fin du vol", then
+; "DEUX LANCEMENTS FINIS", a key to go back to the desktop. VOLRG.PRG is looked for in the
+; current folder (the launcher's when it is opened from the desktop : WC\ of the kit).
 	move.l	4(sp),a5
 	lea	stack,sp
 	move.l	#$1000,-(sp)		; Mshrink

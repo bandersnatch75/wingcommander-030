@@ -1,33 +1,33 @@
-; ikbd.i - lecture directe du clavier et du joystick (interruption ACIA, vecteur $118)
-; (atari-port-kit, issu de Shadow of the Beast)
+; ikbd.i - direct reading of the keyboard and the joystick (ACIA interrupt, vector $118)
+; (atari-port-kit, from Shadow of the Beast)
 ;
-; Les octets du processeur clavier (IKBD) arrivent par l'ACIA clavier ($fffffc00/02). On decode :
-; - les paquets joystick 1 ($ff + etat : bit 0 haut, 1 bas, 2 gauche, 3 droite, 7 feu) -> joy1
-; - les appuis/relachements de touches (code < $f6, bit 7 = relache) -> table `touches`
-;   (un octet par code de touche, $ff = enfoncee)
-; - les paquets souris relative ($f8-$fb + dx, dy) -> souris_dx / souris_dy (cumules, a remettre
-;   a zero par le jeu), souris_boutons (bit 0 gauche, bit 1 droit) ; activer_souris : souris
-;   relative (sans elle, la commande joystick $14 la coupe)
-; Les autres paquets (horloge, etat) sont ignores. Le TOS ne recoit plus le clavier
-; pendant que la routine est installee : tester les touches avec `touches`.
+; The bytes of the keyboard processor (IKBD) arrive through the keyboard ACIA ($fffffc00/02). Decoded :
+; - joystick 1 packets ($ff + state : bit 0 up, 1 down, 2 left, 3 right, 7 fire) -> joy1
+; - key presses/releases (code < $f6, bit 7 = released) -> table `keys`
+;   (one byte per key code, $ff = held)
+; - relative mouse packets ($f8-$fb + dx, dy) -> mouse_dx / mouse_dy (accumulated, to be reset
+;   by the game), mouse_buttons (bit 0 left, bit 1 right) ; enable_mouse : relative mouse
+;   (without it, the joystick command $14 turns it off)
+; The other packets (clock, status) are ignored. The TOS no longer receives the keyboard
+; while the routine is installed : test the keys with `keys`.
 ;
-; installer_ikbd / retirer_ikbd : a appeler en superviseur.
+; install_ikbd / remove_ikbd : to call in supervisor mode.
 ;
-; Commandes du jeu : commandes_lire, a chaque tick (d0.b au format JOY_* : joystick, joypad, fleches, Espace).
-; Elles sont aussi relevees a chaque VBL (cmd_vbl, dans la file VBL du TOS, $456) et cumulees (cmd_cumul) : un
-; appui bref, enfonce puis relache entre deux images, n'est pas perdu quand plusieurs ticks s'enchainent (25
-; img/s, image lente : sans cela, un appui d'une VBL sur deux est perdu, mesure dans Beast). Releve :
-; cmd_releve (defaut commandes_instant ; un jeu peut y mettre la sienne). Il ne cumule que si le jeu a lu les
-; commandes depuis moins de CMD_VIE VBL : rien d'ancien (le bouton de l'ecran de titre) au premier tick.
+; Game controls : controls_read, at each tick (d0.b in the JOY_* format : joystick, joypad, arrows, Space).
+; They are also sampled at each VBL (cmd_vbl, in the TOS's VBL queue, $456) and accumulated (cmd_accum) : a
+; short press, held then released between two images, is not lost when several ticks follow each other (25
+; img/s, slow image : without it, one press of a VBL in two is lost, measured in Beast). Sampling :
+; cmd_poll (default controls_now ; a game can put its own there). It accumulates only if the game read the
+; controls less than CMD_LIFE VBLs ago : nothing old (the title screen's button) at the first tick.
 ;
-; Joypad STE / Jaguar du port A (ports etendus du Falcon, lus directement : lire_pad, ou
-; joy_tout = joystick + joypad). Quatre lignes, choisies par un bit a 0 dans $ff9202 (bits 0-3) ;
-; on lit alors $ff9202 (bits 8-11) et $ff9200 (bits 0-1), actifs a 0 :
-;   ligne 0 : haut, bas, gauche, droite ; Pause (bit 0), A (bit 1)
-;   ligne 1 : *, 7, 4, 1 ; B        ligne 2 : 0, 8, 5, 2 ; C       ligne 3 : #, 9, 6, 3 ; Option
-; Sans joypad (ou Hatari sans --joy2), tout se lit a 1 : rien d'appuye.
+; STE / Jaguar joypad of port A (the Falcon's extended ports, read directly : read_pad, or
+; joy_all = joystick + joypad). Four rows, chosen by a bit at 0 in $ff9202 (bits 0-3) ;
+; then $ff9202 (bits 8-11) and $ff9200 (bits 0-1) are read, active at 0 :
+;   row 0 : up, down, left, right ; Pause (bit 0), A (bit 1)
+;   row 1 : *, 7, 4, 1 ; B        row 2 : 0, 8, 5, 2 ; C       row 3 : #, 9, 6, 3 ; Option
+; Without a joypad (or Hatari without --joy2), everything reads 1 : nothing pressed.
 
-ACIA_KBD	equ	$fffffc00	; controle/etat (+2 : donnees)
+ACIA_KBD	equ	$fffffc00	; control/status (+2 : data)
 ACIA_MIDI	equ	$fffffc04
 MFP_ISRB	equ	$fffffa11
 VEC_ACIA	equ	$118
@@ -39,17 +39,17 @@ KEY_RIGHT	equ	$4d
 KEY_DOWN	equ	$50
 KEY_SPACE	equ	$39
 
-JOY_UP	equ	0		; bits de joy1 / pad (et du resultat de joy_tout)
+JOY_UP	equ	0		; bits of joy1 / pad (and of joy_all's result)
 JOY_DOWN		equ	1
 JOY_LEFT	equ	2
 JOY_RIGHT	equ	3
 JOY_FIRE		equ	7
-CMD_LIFE		equ	10		; VBL de releve apres une lecture du jeu (cmd_vbl)
+CMD_LIFE		equ	10		; VBLs of sampling after a read by the game (cmd_vbl)
 
-JPAD_BUTTONS	equ	$ffff9200	; lecture : boutons du port A en bits 0-1
-JPAD_ROWS	equ	$ffff9202	; ecriture : ligne lue ; lecture : port A en bits 8-11
-JPAD_DELAY	equ	$fffffa01	; lu pour attendre (GPIP du MFP, sans effet de bord)
-PAD_A		equ	0		; bits de pad_boutons
+JPAD_BUTTONS	equ	$ffff9200	; read : port A's buttons in bits 0-1
+JPAD_ROWS	equ	$ffff9202	; write : row read ; read : port A in bits 8-11
+JPAD_DELAY	equ	$fffffa01	; read to wait (the MFP's GPIP, no side effect)
+PAD_A		equ	0		; bits of pad_buttons
 PAD_B		equ	1
 PAD_C		equ	2
 PAD_OPTION	equ	3
@@ -58,8 +58,8 @@ PAD_PAUSE	equ	4
 	section	text
 
 install_ikbd:
-	pea	ikbd_cmd_joy		; Ikbdws : joystick en mode evenements
-	clr.w	-(sp)			; (nombre d'octets - 1)
+	pea	ikbd_cmd_joy		; Ikbdws : joystick in event mode
+	clr.w	-(sp)			; (number of bytes - 1)
 	move.w	#25,-(sp)
 	trap	#14
 	addq.l	#8,sp
@@ -73,7 +73,7 @@ install_ikbd:
 	tst.l	cmd_poll
 	bne.s	.r
 	move.l	#controls_now,cmd_poll
-.r:	move.l	$456.w,a0		; une place libre de la file VBL du TOS
+.r:	move.l	$456.w,a0		; a free place in the TOS's VBL queue
 	move.w	$454.w,d0
 	subq.w	#1,d0
 	bmi.s	.f
@@ -87,7 +87,7 @@ install_ikbd:
 .f:	rts
 
 remove_ikbd:
-	move.l	cmd_slot,d0		; (le releve des commandes : hors de la file VBL)
+	move.l	cmd_slot,d0		; (the controls' sampling : out of the VBL queue)
 	beq.s	.r
 	move.l	d0,a0
 	clr.l	(a0)
@@ -98,14 +98,14 @@ remove_ikbd:
 	move.w	#$2700,sr
 	move.l	d0,VEC_ACIA.w
 	move.w	(sp)+,sr
-	pea	ikbd_cmd_mouse		; Ikbdws : souris relative (mode du bureau)
+	pea	ikbd_cmd_mouse		; Ikbdws : relative mouse (the desktop's mode)
 	clr.w	-(sp)
 	move.w	#25,-(sp)
 	trap	#14
 	addq.l	#8,sp
 .over:	rts
 
-; Souris relative en plus des evenements du joystick 1 (a appeler apres installer_ikbd)
+; Relative mouse on top of joystick 1's events (to call after install_ikbd)
 enable_mouse:
 	pea	ikbd_cmd_mouse		; Ikbdws : $08
 	clr.w	-(sp)
@@ -114,8 +114,8 @@ enable_mouse:
 	addq.l	#8,sp
 	rts
 
-; d0.b = commandes du jeu (a chaque tick) : celles du moment et celles relevees par la VBL depuis la derniere
-; lecture, remises a zero
+; d0.b = game controls (at each tick) : those of the moment and those sampled by the VBL since the last
+; read, reset
 controls_read:
 	move.l	a0,-(sp)
 	move.l	cmd_poll,a0
@@ -129,7 +129,7 @@ controls_read:
 	move.w	(sp)+,sr
 	rts
 
-; d0.b = commandes du moment : joystick, joypad, fleches, Espace
+; d0.b = controls of the moment : joystick, joypad, arrows, Space
 controls_now:
 	bsr	joy_all
 	tst.b	keys+KEY_RIGHT
@@ -149,7 +149,7 @@ controls_now:
 	bset	#JOY_FIRE,d0
 .k5:	rts
 
-; file VBL du TOS (registres sauves par le TOS) : releve des commandes tant que le jeu les lit
+; TOS VBL queue (registers saved by the TOS) : controls sampled while the game reads them
 cmd_vbl:
 	tst.w	cmd_life
 	beq.s	.f
@@ -165,26 +165,26 @@ ikbd_irq:
 	movem.l	d0-d1/a0,-(sp)
 .encore:
 	move.b	ACIA_KBD.w,d0
-	bpl.s	.midi			; bit 7 : pas de demande d'interruption clavier
-	btst	#0,d0			; octet recu ?
+	bpl.s	.midi			; bit 7 : no keyboard interrupt request
+	btst	#0,d0			; byte received ?
 	beq.s	.midi
 	move.b	ACIA_KBD+2.w,d0
 	bsr.s	ikbd_byte
 	bra.s	.encore
-.midi:	btst	#0,ACIA_MIDI.w		; vider l'ACIA MIDI (meme interruption)
+.midi:	btst	#0,ACIA_MIDI.w		; empty the MIDI ACIA (same interrupt)
 	beq.s	.over
 	move.b	ACIA_MIDI+2.w,d0
 .over:	movem.l	(sp)+,d0-d1/a0
-	bclr	#6,MFP_ISRB.w		; fin d'interruption (MFP en mode EOI logiciel)
+	bclr	#6,MFP_ISRB.w		; end of interrupt (MFP in software EOI mode)
 	rte
 
-; Traite un octet recu de l'IKBD (d0.b)
+; Handles a byte received from the IKBD (d0.b)
 ikbd_byte:
 	tst.b	ikbd_left
 	bne.s	.paquet
 	cmp.b	#$f6,d0
-	bcs.s	.touche			; < $f6 : appui ou relachement de touche
-	move.b	d0,ikbd_type		; en-tete de paquet : longueur selon le type
+	bcs.s	.touche			; < $f6 : key press or release
+	move.b	d0,ikbd_type		; packet header : length by type
 	moveq	#0,d1
 	move.b	d0,d1
 	sub.w	#$f6,d1
@@ -197,20 +197,20 @@ ikbd_byte:
 	bne.s	.s
 	move.b	d0,joy1
 .over:	rts
-.s:	move.b	ikbd_type,d1		; souris relative : $f8-$fb (bit 0 droit, bit 1 gauche)
+.s:	move.b	ikbd_type,d1		; relative mouse : $f8-$fb (bit 0 right, bit 1 left)
 	and.b	#$fc,d1
 	cmp.b	#$f8,d1
 	bne.s	.over
 	ext.w	d0
 	tst.b	ikbd_left
 	beq.s	.dy
-	add.w	d0,mouse_dx		; (premier octet)
+	add.w	d0,mouse_dx		; (first byte)
 	move.b	ikbd_type,d1
 	moveq	#0,d0
-	lsr.b	#1,d1			; droit
+	lsr.b	#1,d1			; right
 	bcc.s	.b1
 	moveq	#2,d0
-.b1:	lsr.b	#1,d1			; gauche
+.b1:	lsr.b	#1,d1			; left
 	bcc.s	.b2
 	addq.b	#1,d0
 .b2:	move.b	d0,mouse_buttons
@@ -230,28 +230,28 @@ ikbd_byte:
 	sf	(a0,d1.w)
 	rts
 
-; d0.b = joystick 1 (paquets IKBD) + joypad du port A (directions, A = feu)
+; d0.b = joystick 1 (IKBD packets) + port A's joypad (directions, A = fire)
 joy_all:
 	bsr.s	read_pad
 	move.b	joy1,d0
 	or.b	pad,d0
 	rts
 
-; Lit le joypad du port A : pad (format de joy1 : directions, bit 7 = A), pad_boutons (PAD_A...)
-; et pad_touches (bit n = touche n du clavier du joypad, 10 = *, 11 = #). Preserve les registres.
+; Reads port A's joypad : pad (joy1's format : directions, bit 7 = A), pad_buttons (PAD_A...)
+; and pad_keys (bit n = key n of the joypad's keypad, 10 = *, 11 = #). Keeps the registers.
 read_pad:
-	tst.w	machine_tt		; (TT : pas de port joypad, bus error)
+	tst.w	machine_tt		; (TT : no joypad port, bus error)
 	beq.s	.pad
 	rts
 .pad:
 	movem.l	d0-d5/a0,-(sp)
-	move.w	sr,-(sp)		; (interruptions masquees : le releve de la VBL, cmd_vbl, choisit
-	or.w	#$0700,sr		;  aussi les lignes du port)
-	moveq	#0,d2			; boutons
-	moveq	#0,d3			; touches
-	move.w	#$fffe,JPAD_ROWS	; ligne 0 : directions, A, Pause
-	tst.b	JPAD_DELAY		; (le temps que les lignes se stabilisent : deux lectures
-	tst.b	JPAD_DELAY		;  sur le bus du Falcon, meme duree avec un 68060 rapide)
+	move.w	sr,-(sp)		; (interrupts masked : the VBL's sampling, cmd_vbl, also chooses
+	or.w	#$0700,sr		;  the port's rows)
+	moveq	#0,d2			; buttons
+	moveq	#0,d3			; keys
+	move.w	#$fffe,JPAD_ROWS	; row 0 : directions, A, Pause
+	tst.b	JPAD_DELAY		; (time for the rows to settle : two reads
+	tst.b	JPAD_DELAY		;  on the Falcon's bus, same duration with a fast 68060)
 	move.w	JPAD_ROWS,d0
 	not.w	d0
 	lsr.w	#8,d0
@@ -259,14 +259,14 @@ read_pad:
 	move.w	JPAD_BUTTONS,d1
 	btst	#1,d1
 	bne.s	.a
-	bset	#7,d0			; A = feu (JOY_FEU)
+	bset	#7,d0			; A = fire (JOY_FIRE)
 	bset	#PAD_A,d2
 .a:	move.b	d0,pad
 	btst	#0,d1
 	bne.s	.p
 	bset	#PAD_PAUSE,d2
 .p:	lea	pad_keymap,a0
-	moveq	#1,d1			; lignes 1-3 : B, C, Option (bit = numero de ligne) et touches
+	moveq	#1,d1			; rows 1-3 : B, C, Option (bit = number of the row) and keys
 .l:	moveq	#-1,d0
 	bclr	d1,d0
 	move.w	d0,JPAD_ROWS
@@ -287,7 +287,7 @@ read_pad:
 	addq.w	#1,d1
 	cmp.w	#4,d1
 	bne.s	.l
-	move.w	#$ffff,JPAD_ROWS	; plus de ligne choisie
+	move.w	#$ffff,JPAD_ROWS	; no row chosen
 	move.w	(sp)+,sr
 	move.b	d2,pad_buttons
 	move.w	d3,pad_keys
@@ -295,31 +295,31 @@ read_pad:
 	rts
 
 	section	data
-; octets de donnees apres l'en-tete, pour $f6 (etat), $f7 (souris absolue), $f8-$fb (souris
-; relative), $fc (horloge), $fd (rapport joysticks), $fe/$ff (joystick 0/1)
+; data bytes after the header, for $f6 (status), $f7 (absolute mouse), $f8-$fb (relative
+; mouse), $fc (clock), $fd (joystick report), $fe/$ff (joystick 0/1)
 ikbd_lengths:	dc.b	7,5,2,2,2,2,6,2,1,1
 ikbd_cmd_joy:	dc.b	$14
 ikbd_cmd_mouse: dc.b	$08
-; touches des lignes 1-3 du joypad (bits 8, 9, 10, 11 de $ff9202) -> numero de bit de pad_touches
+; keys of the joypad's rows 1-3 (bits 8, 9, 10, 11 of $ff9202) -> bit number in pad_keys
 pad_keymap:	dc.b	10,7,4,1, 0,8,5,2, 11,9,6,3
 	even
 
 	section	bss
-cmd_slot:	ds.l	1		; place de cmd_vbl dans la file VBL du TOS (0 : aucune)
-cmd_poll:	ds.l	1		; releve des commandes (routine -> d0.b ; defaut commandes_instant)
-cmd_life:	ds.w	1		; VBL de releve restantes (remis a CMD_VIE a chaque lecture du jeu)
-cmd_accum:	ds.b	1		; commandes relevees depuis la derniere lecture du jeu
+cmd_slot:	ds.l	1		; place of cmd_vbl in the TOS's VBL queue (0 : none)
+cmd_poll:	ds.l	1		; controls' sampling (routine -> d0.b ; default controls_now)
+cmd_life:	ds.w	1		; VBLs of sampling left (set back to CMD_LIFE at each read by the game)
+cmd_accum:	ds.b	1		; controls sampled since the last read by the game
 	even
 ikbd_old:	ds.l	1
 keys:	ds.b	128
 joy1:		ds.b	1
-pad:		ds.b	1		; joypad du port A, au format de joy1 (lire_pad)
+pad:		ds.b	1		; port A's joypad, in joy1's format (read_pad)
 pad_buttons:	ds.b	1
 	even
 pad_keys:	ds.w	1
-mouse_dx:	ds.w	1		; deplacements cumules de la souris (remis a zero par le jeu)
+mouse_dx:	ds.w	1		; accumulated mouse moves (reset by the game)
 mouse_dy:	ds.w	1
-mouse_buttons:	ds.b	1		; bit 0 gauche, bit 1 droit
+mouse_buttons:	ds.b	1		; bit 0 left, bit 1 right
 ikbd_left:	ds.b	1
 ikbd_type:	ds.b	1
 	even

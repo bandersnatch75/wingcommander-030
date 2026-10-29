@@ -1,8 +1,8 @@
-; diag.i - diagnostic sur une vraie machine (-DDIAG : VOLD.PRG ; docs/hardware-tests.md, V4),
-; repris de tempest-falcon. Macro NOTE "texte",valeur : ajoute la ligne "texte XXXXXXXX" (valeur
-; en hexadecimal) a VOLDIAG.TXT (dossier courant), ouvert puis ferme a chaque ligne : apres un
-; blocage, le fichier montre la derniere etape franchie. Sans DIAG, rien. Preserve les registres ;
-; valeur : pas d'adressage par sp. Routines : diag_code.i.
+; diag.i - diagnosis on a real machine (-DDIAG : VOLD.PRG ; docs/hardware-tests.md, V4), taken
+; from tempest-falcon. Macro NOTE "text",value : appends the line "text XXXXXXXX" (value in
+; hexadecimal) to VOLDIAG.TXT (current folder), opened then closed for each line : after a hang,
+; the file shows the last step passed. Without DIAG, nothing. Keeps the registers ; value : no
+; addressing through sp. Routines : diag_code.i.
 
 NOTE	macro
 	ifd	DIAG

@@ -210,7 +210,7 @@ tm_redraw:
 	bra	tm_buttons
 
 ; end of the menu : buttons released, scene of the whole screen ; fade to 2E16, screen filled,
-; palette restored (crochet_fondu : ej_fondu).
+; palette restored (hook_fade : ej_fade).
 tm_finish:
 	clr.l	tm_block
 	bra	ej_fade

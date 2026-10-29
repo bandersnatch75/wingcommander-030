@@ -1,21 +1,21 @@
-; loader.a56 - chargeur des programmes DSP qui ne tiennent pas dans les 512 mots de P interne
-; (geom.a56 : calculs du vol, etude). Charge par Dsp_ExecBoot (XBIOS 110), qui remet le DSP a zero :
-; Dsp_ExecProg (109) suppose le chargeur du TOS dans le DSP et bloque si notre programme y tourne
-; encore (relance apres un retour au bureau, 2026-10-24, comme beast-falcon).
+; loader.a56 - loader of the DSP programs that do not fit in the 512 words of internal P
+; (geom.a56 : flight computations, study). Loaded by Dsp_ExecBoot (XBIOS 110), which resets the DSP :
+; Dsp_ExecProg (109) assumes the TOS loader is in the DSP and hangs if our program still runs
+; there (relaunch after a return to the desktop, 2026-10-24, like beast-falcon).
 ;
-; P:0 recopie le corps du chargeur en P:CHG (memoire externe, hors du programme a charger), puis y
-; saute. Le corps recoit par le port hote le binaire de Dsp_ExecProg tel quel (blocs : type,
-; adresse, nombre de mots, mots ; memoire P seule), puis le type 3 (fin) : saut en P:0.
-; Image pour Dsp_ExecBoot : tools-py/dsp.py (marque BOOT_RELOGE : la partie haute est mise a la
-; suite de la partie basse, en chg_src).
+; P:0 copies the loader's body to P:LD (external memory, outside the program to load), then jumps
+; there. The body receives through the host port Dsp_ExecProg's binary as it is (blocks : type,
+; address, number of words, words ; P memory only), then type 3 (end) : jump to P:0.
+; Image for Dsp_ExecBoot : tools-py/dsp.py (mark BOOT_RELOGE : the high part is put after the
+; low part, at ld_src).
 ;BOOT_RELOGE
 ;EXPORT ld_start
 
 PBC	equ	$ffe0
 HSR	equ	$ffe9		; bit 0 : mot recu
 HRX	equ	$ffeb
-LD	equ	$7f00		; (memoire externe, hors du programme a charger)
-LD_N	equ	24		; mots du corps (chg_fin-chg_debut, verifie par dsp.py)
+LD	equ	$7f00		; (external memory, outside the program to load)
+LD_N	equ	24		; words of the body (ld_end-ld_start, checked by dsp.py)
 
 	org	p:0
 	move	#ld_src,r0
@@ -27,9 +27,9 @@ ld_cop	jmp	LD
 ld_src
 
 	org	p:LD
-ld_start	movep	#1,x:PBC	; port hote
+ld_start	movep	#1,x:PBC	; host port
 ld_block	jclr	#0,x:HSR,ld_block
-	movep	x:HRX,b		; type (0 = P ; 3 = fin)
+	movep	x:HRX,b		; type (0 = P ; 3 = end)
 	move	#>3,x0
 	cmp	x0,b
 	jeq	0

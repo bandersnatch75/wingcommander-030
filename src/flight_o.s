@@ -1,16 +1,16 @@
-; flight_o.s - test des fonctions d'un objet de src/flight.i (rotations, mouvement, actionneur, consigne,
-; postcombustion) sur des etats tires de parties reelles : build/data/volo.bin (tools-py/wc/
-; test_objet68.py cas) : nombre d'etats (mot), etats (64 Ko chacun, ordre 68000), nombre de cas,
-; puis par cas : operation, etat, objet, etat force, minuteur force (mots ; 0x7FFF : sans), argument
-; (mot long). Chaque cas part d'une copie de son etat ; les champs de l'objet et l'etat global
-; touches (table zones) sont ecrits dans C:\VOLO.BIN (128 octets par cas).
+; flight_o.s - test of the object functions of src/flight.i (rotations, motion, actuator, setpoint,
+; afterburner) on states taken from real games : build/data/volo.bin (tools-py/wc/
+; test_objet68.py case) : number of states (word), states (64 KB each, 68000 order), number of cases,
+; then per case : operation, state, object, forced state, forced timer (words ; 0x7FFF : none), argument
+; (long). Each case starts from a copy of its state ; the object's fields and the global state
+; touched (table zones) are written to C:\VOLO.BIN (128 bytes per case).
 
 	include	"falcon.i"
 
 NO	equ	$7fff
 
 main:
-	cmp.w	#60,cpu_type		; (multiplication et division 64 bits sauf sur 68060 : flight.i)
+	cmp.w	#60,cpu_type		; (64-bit multiplication and division except on 68060 : flight.i)
 	slo	flight_fast
 	lea	payload,a0
 	move.w	(a0)+,d0
@@ -27,11 +27,11 @@ main:
 	bra	.rest
 .case:	move.w	d7,compte
 	move.l	pcas,a4
-	movem.w	(a4)+,d0-d4		; op, etat, objet, etat force, minuteur force
+	movem.w	(a4)+,d0-d4		; op, state, object, forced state, forced timer
 	move.l	(a4)+,arg
 	move.l	a4,pcas
 	movem.w	d0-d4,op
-	move.l	states,a0		; copie de l'etat
+	move.l	states,a0		; copy of the state
 	moveq	#0,d1
 	move.w	snap,d1
 	swap	d1
@@ -44,7 +44,7 @@ main:
 	move.l	(a0)+,(a1)+
 	dbra	d1,.cp
 	lea	travail,a5
-	tst.b	fac_ready		; (table des facteurs, une fois : flight.i)
+	tst.b	fac_ready		; (table of the factors, once : flight.i)
 	bne.s	.fp
 	bsr	flight_factors_ready
 .fp:
@@ -60,14 +60,14 @@ main:
 	add.w	d0,d0
 	move.w	.ops(pc,d0.w),d0
 	jsr	.ops(pc,d0.w)
-	lea	travail,a5		; zones -> sortie
+	lea	travail,a5		; zones -> output
 	move.l	pos_output,a1
 	move.l	a1,a2
 	lea	zones(pc),a3
-.z:	move.l	(a3)+,d0		; adresse
+.z:	move.l	(a3)+,d0		; address
 	beq.s	.zf
-	move.w	(a3)+,d1		; pas par objet
-	move.w	(a3)+,d2		; octets
+	move.w	(a3)+,d1		; step per object
+	move.w	(a3)+,d2		; bytes
 	mulu.w	objet,d1
 	add.l	d1,d0
 	lea	(a5,d0.l),a0
@@ -125,20 +125,20 @@ op_versc:
 op_pc:	move.w	objet,d0
 	move.w	arg+2,d1
 	bra	flight_afterburner
-op_rotr:				; roulis force a arg, puis rotations
+op_rotr:				; roll forced to arg, then rotations
 	move.w	objet,d0
 	add.w	d0,d0
 	move.w	arg+2,$D1AC(a5,d0.w)
 	move.w	objet,d0
 	bra	flight_rotations
-op_mvt364:				; C364 force a arg, puis mouvement
+op_mvt364:				; C364 forced to arg, then motion
 	move.w	objet,d0
 	add.w	d0,d0
 	move.w	arg+2,$C364(a5,d0.w)
 	move.w	objet,d0
 	bra	flight_motion
 
-; zones ecrites : adresse (mot long), pas par objet, octets (memes zones : test_objet68.py)
+; zones written : address (long), step per object, bytes (same zones : test_objet68.py)
 zones:	dc.l	$A9C2
 	dc.w	12,12
 	dc.l	$CAE2

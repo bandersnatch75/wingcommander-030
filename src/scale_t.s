@@ -1,15 +1,15 @@
-; scale_t.s - test de src/scale.i (reduction tournee) contre le modele Python :
-; les cas de build/data/echt.bin (tools-py/wc/test_scale.py cas) sont dessines un par un dans un
-; tampon (fond $ff, ou $00ff en 16 bits avec une palette identite), ecrit avec l'etat final dans
-; C:\ECHT.BIN ; puis test_scale.py comparer (scripts/scale_test.sh).
-; -DECH_BPP=2 : sortie 16 bits ; -DBENCH=1 : mesure (16 bits, dans l'ecran, sans fichier) : tous
-; les cas REPET fois, temps par cas sur la console.
+; scale_t.s - test of src/scale.i (rotated reduction) against the Python model :
+; the cases of build/data/echt.bin (tools-py/wc/test_scale.py case) are drawn one by one into a
+; buffer (background $ff, or $00ff in 16 bits with an identity palette), written with the final state to
+; C:\ECHT.BIN ; then test_scale.py compare (scripts/scale_test.sh).
+; -DECH_BPP=2 : 16-bit output ; -DBENCH=1 : measure (16 bits, on the screen, no file) : every
+; case REPET times, time per case on the console.
 
 	ifnd	SCL_BPP
 SCL_BPP		equ	1
 	endc
 	ifd	BENCH
-SCL_LINE	equ	640		; l'ecran 16 bits
+SCL_LINE	equ	640		; the 16-bit screen
 REPET		equ	20
 	else
 SCL_LINE	equ	320*SCL_BPP
@@ -22,7 +22,7 @@ main:
 	lea	payload,a0
 	lea	2(a0),a1
 	move.l	a1,scl_trig
-	lea	palette,a1		; palette identite (16 bits : le mot = l'index)
+	lea	palette,a1		; identity palette (16 bits : the word = the index)
 	move.l	a1,scl_palette
 	moveq	#0,d0
 .pal:	move.w	d0,(a1)+
@@ -42,10 +42,10 @@ main:
 	tst.w	d0
 	bmi	.over
 	move.w	d0,fname
-	moveq	#0,d7			; cas
+	moveq	#0,d7			; case
 .case:	cmp.w	payload,d7
 	beq.s	.ferme
-	lea	buffer,a0		; fond
+	lea	buffer,a0		; background
 	ifeq	SCL_BPP-1
 	move.l	#$ffffffff,d0
 	else
@@ -73,7 +73,7 @@ main:
 	addq.l	#4,sp
 .over:	rts
 
-; d0.l octets depuis a0 -> fichier (Fwrite). Garde d7.
+; d0.l bytes from a0 -> file (Fwrite). Keeps d7.
 write:	move.l	a0,-(sp)
 	move.l	d0,-(sp)
 	move.w	fname,-(sp)
@@ -83,9 +83,9 @@ write:	move.l	a0,-(sp)
 	rts
 	endc
 
-; d0.w = numero du cas -> variables d'scale.i, a0 = image. Garde d7.
+; d0.w = number of the case -> variables of scale.i, a0 = image. Keeps d7.
 set_case:
-	lea	payload,a1		; (pas de "donnees+722" : mal calcule par vasm en sortie TOS)
+	lea	payload,a1		; (no "payload+722" : computed wrongly by vasm in TOS output)
 	lea	2+720(a1),a1
 	mulu	#24,d0
 	add.l	d0,a1
@@ -103,7 +103,7 @@ set_case:
 	rts
 
 	ifd	BENCH
-; Tous les cas REPET fois dans l'ecran (sans effacer) ; compteur a 200 Hz ($4ba).
+; Every case REPET times on the screen (no erasing) ; counter at 200 Hz ($4ba).
 mesure:
 	move.w	#1,exit_wait
 	move.l	$4ba.w,d6
@@ -120,11 +120,11 @@ mesure:
 	bra.s	.c
 .s:	dbra	d5,.r
 	move.l	$4ba.w,d0
-	sub.l	d6,d0			; ticks de 5 ms
+	sub.l	d6,d0			; ticks of 5 ms
 	mulu	#5000,d0		; -> us
 	move.w	payload,d1
 	mulu	#REPET,d1
-	divu.l	d1,d0			; us par cas
+	divu.l	d1,d0			; us per case
 	lea	wctext,a0
 	move.l	a0,exit_msg
 	lea	t_mes,a1

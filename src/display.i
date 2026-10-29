@@ -1,35 +1,35 @@
-; display.i - ecran du jeu en index (aff_ecran : 320 x 200, un octet par pixel, comme le VGA du
-; PC) montre par le Falcon, dans les etendues ecrites depuis la conversion precedente (ec_x0 / ec_x1,
-; marquees par pilots.i), seulement ce qui a change (copie d'ombre aff_ombre).
-; - ECRAN8 (defaut de VOL) : ecran 8 bits en plans entrelaces ; blocs de 32 pixels changes
-;   convertis par c2p8.i (kit : tools-py/c2p_gen.py) au meme decalage ; palette du DAC ecrite
-;   dans les registres du Videl a chaque changement (et redite apres chaque VBL par le programme :
-;   aff_palette_ecrire), sans reconversion. Le Videl lit deux fois moins qu'en true color.
-; - sinon (ECRAN16) : true color, mots longs (4 pixels) changes convertis en RGB565 ; palette
-;   changee : tout l'ecran.
-; A inclure apres departure.i.
+; display.i - the game's index screen (disp_screen : 320 x 200, one byte per pixel, like the PC's
+; VGA) shown by the Falcon, within the extents written since the previous conversion (ec_x0 / ec_x1,
+; marked by pilots.i), only what changed (shadow copy disp_shadow).
+; - ECRAN8 (VOL's default) : 8-bit screen in interleaved planes ; changed blocks of 32 pixels
+;   converted by c2p8.i (kit : tools-py/c2p_gen.py) at the same offset ; the DAC's palette written
+;   to the Videl's registers at each change (and written again after each VBL by the program :
+;   disp_palette_write), with no reconversion. The Videl reads half as much as in true colour.
+; - else (ECRAN16) : true colour, changed longs (4 pixels) converted to RGB565 ; palette
+;   changed : the whole screen.
+; To include after departure.i.
 
 	section	text
 
 	ifd	ECRAN8
-; a0 = ecran (plans entrelaces, 320 octets par ligne : un bloc de 32 pixels en index et ses deux
-; groupes de 16 pixels ont le meme decalage)
+; a0 = screen (interleaved planes, 320 bytes per line : a block of 32 pixels in index and its two
+; groups of 16 pixels have the same offset)
 disp_convert:
 	movem.l	d2-d7/a2-a6,-(sp)
-	bsr	txm_clear		; (marque de texte en attente)
-	move.l	a0,-(sp)		; (ecran)
+	bsr	txm_clear		; (text mark pending)
+	move.l	a0,-(sp)		; (screen)
 	tst.w	disp_dac_change
 	beq	.p
 	clr.w	disp_dac_change
 	bsr	disp_palette_tos
-.p:	move.l	(sp)+,a2		; ecran
+.p:	move.l	(sp)+,a2		; screen
 	sf	c8_all
-	tst.b	c8_done			; premiere fois : tout l'ecran
+	tst.b	c8_done			; first time : the whole screen
 	bne	.d
 	st	c8_done
 	st	c8_all
-.d:	move.l	disp_screen,a3		; lignes : seulement l'etendue ecrite (ec_x0 / ec_x1, par blocs
-	lea	disp_shadow,a4		; de 32 pixels)
+.d:	move.l	disp_screen,a3		; lines : only the extent written (ec_x0 / ec_x1, by blocks
+	lea	disp_shadow,a4		; of 32 pixels)
 	lea	ec_x0,a5
 	move.w	#200-1,c8_y
 .y:	move.w	(a5),d0
@@ -42,7 +42,7 @@ disp_convert:
 	moveq	#0,d0
 	move.w	#319,d1
 .y1:	cmp.w	d0,d1
-	blt	.ny			; (rien d'ecrit)
+	blt	.ny			; (nothing written)
 	tst.w	d0
 	bpl.s	.k0
 	moveq	#0,d0
@@ -54,24 +54,24 @@ disp_convert:
 	sub.w	d0,d1
 	bmi	.ny
 	move.w	d1,c8_x
-	movem.l	a2-a4,c8_line		; (debut de la ligne)
+	movem.l	a2-a4,c8_line		; (start of the line)
 	lsl.w	#5,d0
 	add.w	d0,a2
 	add.w	d0,a3
 	add.w	d0,a4
 .x:	tst.b	c8_all
 	bne	.cv
-	move.l	a3,a0			; bloc de 32 pixels change ?
+	move.l	a3,a0			; block of 32 pixels changed ?
 	move.l	a4,a1
 	moveq	#8-1,d0
 .c:	cmpm.l	(a0)+,(a1)+
 	dbne	d0,.c
 	beq	.n
-.cv:	movem.l	(a3),d0-d7		; ombre mise a jour
+.cv:	movem.l	(a3),d0-d7		; shadow updated
 	movem.l	d0-d7,(a4)
 	move.l	a3,a0
 	move.l	a2,a1
-	include	"c2p8.i"		; (32 pixels de a0 -> 0-31(a1) ; d0-d7/a6)
+	include	"c2p8.i"		; (32 pixels from a0 -> 0-31(a1) ; d0-d7/a6)
 .n:	lea	32(a2),a2
 	lea	32(a3),a3
 	lea	32(a4),a4
@@ -86,25 +86,25 @@ disp_convert:
 .over:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
-; aff_dac (256 x 3 octets de 6 bits) -> aff_pal_v (format du Videl : RRRRRRxx GGGGGGxx 00000000
-; BBBBBBxx), puis ecrite dans les registres (comme Beast : jamais VsetRGB, le retour au bureau
-; plantait sur le vrai Falcon avec). Modifie d0-d3/a0-a1.
+; disp_dac (256 x 3 bytes of 6 bits) -> disp_pal_v (the Videl's format : RRRRRRxx GGGGGGxx 00000000
+; BBBBBBxx), then written to the registers (like Beast : never VsetRGB, the return to the desktop
+; crashed on the real Falcon with it). Modifies d0-d3/a0-a1.
 disp_palette_tos:
 	lea	disp_dac,a0
 	lea	disp_pal_v,a1
 	move.w	#256-1,d2
 .l:	moveq	#0,d0
-	move.b	(a0)+,d0		; rouge
+	move.b	(a0)+,d0		; red
 	lsl.w	#8,d0
-	move.b	(a0)+,d0		; vert
+	move.b	(a0)+,d0		; green
 	swap	d0
 	moveq	#0,d1
-	move.b	(a0)+,d1		; bleu
+	move.b	(a0)+,d1		; blue
 	or.w	d1,d0
 	lsl.l	#2,d0
 	move.l	d0,(a1)+
 	dbra	d2,.l
-; aff_pal_v -> registres de couleur (adr_palette). Garde les registres.
+; disp_pal_v -> colour registers (palette_addr). Keeps the registers.
 disp_palette_write:
 	movem.l	d0/a0-a1,-(sp)
 	lea	disp_pal_v,a0
@@ -116,10 +116,10 @@ disp_palette_write:
 	rts
 
 	section	bss
-disp_pal_v:	ds.l	256		; palette du jeu au format du Videl
-disp_shadow:	ds.b	64000		; index deja convertis
+disp_pal_v:	ds.l	256		; the game's palette in the Videl's format
+disp_shadow:	ds.b	64000		; indexes already converted
 c8_y:		ds.w	1
-c8_line:		ds.l	3		; (debut de la ligne : ecran, index, ombre)
+c8_line:		ds.l	3		; (start of the line : screen, index, shadow)
 c8_x:		ds.w	1
 c8_all:	ds.b	1
 c8_done:	ds.b	1
@@ -128,10 +128,10 @@ c8_done:	ds.b	1
 
 	else
 
-; a0 = ecran true color (320 x 200 x 2)
+; a0 = true colour screen (320 x 200 x 2)
 disp_convert:
 	movem.l	d2-d7/a2-a6,-(sp)
-	bsr	txm_clear		; (marque de texte en attente)
+	bsr	txm_clear		; (text mark pending)
 	move.l	a0,a2
 	lea	disp_pal565,a3
 	tst.w	disp_dac_change
@@ -139,7 +139,7 @@ disp_convert:
 	clr.w	disp_dac_change
 	bsr	disp_palette565
 	bra	.whole
-.d:	move.l	disp_screen,a0		; lignes : seulement l'etendue ecrite (ec_x0 / ec_x1, par 4 pixels)
+.d:	move.l	disp_screen,a0		; lines : only the extent written (ec_x0 / ec_x1, by 4 pixels)
 	lea	disp_shadow,a1
 	moveq	#0,d4			; (2 y)
 	move.w	#200-1,d5
@@ -147,7 +147,7 @@ disp_convert:
 	move.w	(a4,d4.l),d2
 	move.w	400(a4,d4.l),d3
 	cmp.w	d2,d3
-	blt.s	.n			; (rien d'ecrit)
+	blt.s	.n			; (nothing written)
 	move.w	#$7FFF,(a4,d4.l)
 	move.w	#-$8000,400(a4,d4.l)
 	tst.w	d2
@@ -158,7 +158,7 @@ disp_convert:
 	move.w	#319,d3
 .k1:	lsr.w	#2,d2
 	lsr.w	#2,d3
-	sub.w	d2,d3			; (mots longs - 1)
+	sub.w	d2,d3			; (longs - 1)
 	bmi.s	.n
 	moveq	#0,d0
 	move.w	d2,d0
@@ -172,7 +172,7 @@ disp_convert:
 	addq.l	#8,a4
 	dbra	d3,.l
 	bra.s	.n
-.cv:	move.l	-4(a5),d0		; 4 pixels changes : ombre et true color
+.cv:	move.l	-4(a5),d0		; 4 pixels changed : shadow and true colour
 	move.l	d0,-4(a6)
 	moveq	#0,d1
 	rol.l	#8,d0
@@ -195,7 +195,7 @@ disp_convert:
 	dbra	d5,.y
 .over:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
-.whole:	bsr	ec_erase		; tout l'ecran (palette changee)
+.whole:	bsr	ec_erase		; the whole screen (palette changed)
 	move.l	disp_screen,a0
 	lea	disp_shadow,a1
 	move.w	#64000/4-1,d7
@@ -219,11 +219,11 @@ disp_convert:
 	rts
 
 	ifd	VERIF_TC
-; (verification) ecran true color a0 recalcule depuis l'ecran en index : pixels differents
-; ajoutes a verif_tc (une ombre a jour n'est pas exigee : seule l'image compte)
+; (check) true colour screen a0 computed again from the index screen : pixels differing
+; added to check_tc (an updated shadow is not required : only the image counts)
 disp_check:
 	movem.l	d0-d3/a0-a3,-(sp)
-	tst.w	disp_dac_change		; (palette changee, pas encore convertie : rien)
+	tst.w	disp_dac_change		; (palette changed, not yet converted : nothing)
 	bne.s	.f
 	move.l	disp_screen,a1
 	lea	disp_pal565,a2
@@ -243,19 +243,19 @@ check_tc:	ds.l	1
 	section	text
 	endc
 
-; aff_dac (256 x 3 octets de 6 bits) -> aff_pal565
+; disp_dac (256 x 3 bytes of 6 bits) -> disp_pal565
 disp_palette565:
 	lea	disp_dac,a0
 	lea	disp_pal565,a1
 	move.w	#256-1,d2
 .c:	moveq	#0,d0
-	move.b	(a0)+,d0		; rouge 6 -> 5 bits
+	move.b	(a0)+,d0		; red 6 -> 5 bits
 	lsr.w	#1,d0
 	lsl.w	#6,d0
-	or.b	(a0)+,d0		; vert 6 bits
+	or.b	(a0)+,d0		; green 6 bits
 	lsl.w	#5,d0
 	moveq	#0,d1
-	move.b	(a0)+,d1		; bleu 6 -> 5 bits
+	move.b	(a0)+,d1		; blue 6 -> 5 bits
 	lsr.w	#1,d1
 	or.w	d1,d0
 	move.w	d0,(a1)+
@@ -264,7 +264,7 @@ disp_palette565:
 
 	section	bss
 disp_pal565:	ds.w	256
-disp_shadow:	ds.b	64000		; index deja convertis
+disp_shadow:	ds.b	64000		; indexes already converted
 	even
 	section	text
 	endc
