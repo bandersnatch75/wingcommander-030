@@ -1162,3 +1162,15 @@ in `CLAUDE.md` (Architecture decisions).
 - Model `ia.F_6347` ; **checked** : `check_ia -r "80:ctrl-s,120:ctrl-m"` (new : "ctrl-x" presses x with
   Ctrl held) : 0 gap (a deliberate error is found : the keys do reach the paths). 68030 `loop.i` ; aff68
   `KEYS="t:c1f"` (Ctrl) : 0 gap, with and without SOUND=1.
+
+## 2026-10-29 : the screen of the machine, the MT-32's start
+- VOL.PRG (interactive : `PRE_VIDEO`, falcon.i : `pre_video` before any video change) : the screen of the
+  machine of the kit's projects (`src/hardware.i`, from tempest-falcon / beast-falcon : TOS text ; machine,
+  processor, TOS, monitor, memories, DSP, the sound ; refused : not a Falcon030 or a TT030, a monochrome
+  monitor), then on it the MT-32's start (`snd_mt32` : "PREPARING THE ROLAND MT-32", n / 76 ; Midiws ;
+  Esc : skipped, without an MT-32). The wait after each message : 40 ms (the MT-32 needs ~40 ms after a long
+  sysex ; the original's 240 ms made 18 s of a white screen, the owner thought it had hung) : ~6 s, mostly
+  the sending itself (10 179 bytes at 31 250 bauds : 3.3 s). The text stays until the game's first image
+  (< 1 s). To confirm on a real MT-32 (test E3).
+- Space / Esc during the introduction and the demo : checked in Hatari in real time (each scene, the
+  fireworks, the demo's text) : they leave it.

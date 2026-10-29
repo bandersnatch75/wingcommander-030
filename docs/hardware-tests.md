@@ -62,7 +62,8 @@ Prepared by `scripts/kit-test.sh` in `kit-test/` (to copy into a single folder o
 |---|---|---|---|---|
 | E1 | Music and sound effects | each level | like the original ; no crackles | - |
 | E2 | Sound after the return to the desktop | Esc | silence ; DSP and matrix given back to the system | - |
-| E3 | Roland MT-32 (or CM-32L / CM-64) on the MIDI OUT port (`VOL.PRG`) | power on the MT-32, launch | its display shows "Origin Sound System!", ~18 s of start (76 messages ; Space held : shorter), then the introduction's music, in time with the conductor ; the demo's music ; the bar's, the barracks' | - |
+| E3 | Roland MT-32 (or CM-32L / CM-64) on the MIDI OUT port (`VOL.PRG`) | power on the MT-32, launch | the screen of the machine, "PREPARING THE ROLAND MT-32", 1 to 76 in ~6 s (40 ms after each message ; the original waited 240 ms) ; the MT-32's display shows "Origin Sound System!" ; then the introduction's music, in time with the conductor, the custom sounds right (sound effects in flight) ; if the timbres sound wrong : a longer wait (SND_WAIT, sound.i) | - |
+| E3b | Without an MT-32 | Esc on the screen of the machine | the start skipped at once, the game goes on | - |
 | E4 | MIDI bytes not lost (the ACIA's interrupt) | a whole introduction, keys pressed meanwhile | no hanging note, no wrong instrument ; the keyboard still answers | - |
 | E5 | The MIDI port at the exit | Esc in the menu | all notes off ; the desktop's MIDI as before (a MIDI program launched afterwards works) | - |
 

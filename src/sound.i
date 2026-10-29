@@ -3,15 +3,14 @@
 ; music.i, sent by the MIDI ACIA's interrupt (ikbd.i : midi_tx -> mu_tx ; the transmitter's interrupt on
 ; while bytes wait : mu_kick) ; the original's 60 Hz interrupt (0xc129) : Timer A at 59.94 Hz
 ; (2 457 600 / 200 / 205 ; mu_timer). The start : the original's 76 messages to the MT-32 (its display,
-; 37 timbres and patches of WINGLDR.TIM : music.bin, make_music.py), each followed by its wait (240 ms ;
-; Space or Esc held : 40 ms) : 18 s. The game's calls : call_snd (ia.i : the original's offset in d0,
+; 37 timbres and patches of WINGLDR.TIM : music.bin, make_music.py), each followed by 40 ms (the original :
+; 240 ms, 18 s), on the screen of the machine (snd_mt32, before the video ; Esc : skipped) : ~6 s. The game's calls : call_snd (ia.i : the original's offset in d0,
 ; the arguments in d1-d5 / a0) -> snd_hook, the 60 Hz interrupt masked during each.
 ; Pieces : the blocks of MUSIC.MID, all in memory (the original : two buffers, loaded on demand ; 0x3f764,
 ; 0x3f7b4 : nothing here).
 
 SND_LOG		equ	$30000		; (DEBUG_MEM : bytes logged)
-SND_WAIT	equ	48		; ticks of 200 Hz after each start message (the original : 240 ms)
-SND_WAIT_KEY	equ	8		; (Space or Esc held : 40 ms)
+SND_WAIT	equ	8		; ticks of 200 Hz after each start message (40 ms ; the original : 240 ms)
 MFP_ISRA	equ	$fffffa0f
 VEC_TIMER_A	equ	$134
 ACIA_TX_ON	equ	$b5		; MIDI ACIA : 8N1, /16, receiver's and transmitter's interrupts
@@ -29,7 +28,7 @@ SND_UNLOCK	macro
 	section	text
 
 ; Installs the player (supervisor ; a5 = the state) : the sound's state (772C = 1 : Roland MT-32, as the
-; original after its start 0xc4ae), the MT-32's start, Timer A, call_snd
+; original after its start 0xc4ae), Timer A, call_snd
 snd_install:
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.l	a5,snd_a5
@@ -57,8 +56,7 @@ snd_install:
 	clr.w	mu_head
 	clr.w	mu_tail
 	sf	mu_txon
-	move.l	#mu_tx,midi_tx
-	bsr	snd_start
+	move.l	#mu_tx,midi_tx			; (the MT-32's start : snd_mt32, before the video)
 	move.l	VEC_TIMER_A.w,snd_old_ta
 	pea	mu_timer			; Xbtimer(Timer A, prescaler 200, 205 : 59.94 Hz)
 	move.w	#205,-(sp)
@@ -111,38 +109,78 @@ snd_flush:
 	move.w	mu_head,mu_tail
 .f:	rts
 
-; The start : the messages of music.bin, each sent then its wait
-snd_start:
-	lea	music_bin,a2
-	move.l	(a2),d0
+; The MT-32's start (pre_video : the TOS's text screen of hardware.i, before the game) : the 76 messages
+; of music.bin by Midiws, each followed by SND_WAIT ticks of 200 Hz (the MT-32 needs ~40 ms after a long
+; message ; the original waits 240 ms : 18 s) ; their number shown ; Esc : the rest skipped (no MT-32).
+snd_mt32:
+	movem.l	d3-d7/a4-a6,-(sp)
+	move.w	mt_line,d0
+	lea	snd_t_start(pc),a0
+	bsr	mt_centre
+	move.w	mt_line,d0
+	addq.w	#1,d0
+	lea	snd_t_esc(pc),a0
+	bsr	mt_centre
+	lea	music_bin,a4
+	move.l	(a4),d0
 	lsl.l	#2,d0
-	move.l	4(a2,d0.l),d0
-	lea	(a2,d0.l),a2
-	move.w	(a2)+,d3
-	subq.w	#1,d3
-.m:	move.w	(a2)+,d2
-	move.w	d2,d1
-	subq.w	#1,d1
-.b:	move.b	(a2)+,d0
-	bsr	mu_byte
-	dbra	d1,.b
-	btst	#0,d2
+	move.l	4(a4,d0.l),d0
+	lea	(a4,d0.l),a4
+	move.w	(a4)+,d6			; messages
+	moveq	#0,d5				; sent
+.m:	move.w	(a4)+,d4			; length
+	move.l	a4,-(sp)			; Midiws(length - 1, bytes)
+	move.w	d4,d0
+	subq.w	#1,d0
+	move.w	d0,-(sp)
+	move.w	#12,-(sp)
+	trap	#14
+	addq.l	#8,sp
+	add.w	d4,a4
+	btst	#0,d4
 	beq.s	.e
-	addq.l	#1,a2
-.e:	SND_LOCK
-	SND_UNLOCK
-	bsr	snd_flush
-	moveq	#SND_WAIT,d1
-	tst.b	keys+KEY_SPACE
-	bne.s	.k
-	tst.b	keys+KEY_ESC
+	addq.l	#1,a4
+.e:	addq.w	#1,d5
+	move.w	mt_line,d0			; "n / 76"
+	addq.w	#3,d0
+	moveq	#0,d1
+	move.w	mt_c0,d1
+	add.w	#MT_WIDTH/2-3,d1
+	bsr	mt_pos
+	lea	mt_buf,a1
+	moveq	#0,d0
+	move.w	d5,d0
+	bsr	mt_dec_buf
+	move.b	#' ',(a1)+
+	move.b	#'/',(a1)+
+	move.b	#' ',(a1)+
+	moveq	#0,d0
+	move.w	d6,d0
+	bsr	mt_dec_buf
+	clr.b	(a1)
+	lea	mt_buf,a0
+	bsr	mt_txt
+	move.l	$4ba.w,d7
+	add.l	#SND_WAIT,d7
+.w:	bsr	mt_key				; (Esc : the rest skipped)
 	beq.s	.t
-.k:	moveq	#SND_WAIT_KEY,d1
-.t:	add.l	$4ba.w,d1
-.w:	cmp.l	$4ba.w,d1
+	move.w	#2,-(sp)
+	move.w	#2,-(sp)
+	trap	#13
+	addq.l	#4,sp
+	swap	d0
+	cmp.b	#1,d0
+	beq.s	.x
+.t:	cmp.l	$4ba.w,d7
 	bhi.s	.w
-	dbra	d3,.m
+	cmp.w	d6,d5
+	blt	.m
+.x:	bsr	mt_empty			; (the text stays until the game's screen)
+	movem.l	(sp)+,d3-d7/a4-a6
 	rts
+snd_t_start:	dc.b	"PREPARING THE ROLAND MT-32 (MIDI)",0
+snd_t_esc:	dc.b	"(ESC : SKIP, WITHOUT AN MT-32)",0
+	even
 
 ; The MIDI ACIA's transmitter free (ikbd.i, interrupt ; d0-d1/a0) : the next byte of the ring ; the ring
 ; empty : the transmitter's interrupt off

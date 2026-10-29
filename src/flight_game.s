@@ -46,15 +46,16 @@ AUTOTEST	equ	1
 BENCH_TURNS	equ	300
 	endc
 
-	include	"falcon.i"
-	include	"ikbd.i"
-	ifd	DISPLAY			; the sound on a Roland MT-32 (MIDI port : sound.i) : the interactive
-	ifnd	AUTOTEST		;  program (-DNO_MUSIC : without)
+	ifd	DISPLAY			; the interactive program : the screen of the machine at the start
+	ifnd	AUTOTEST		;  (hardware.i, pre_video) ; the sound on a Roland MT-32 (MIDI port :
+PRE_VIDEO	equ	1		;  sound.i ; -DNO_MUSIC : without)
 	ifnd	NO_MUSIC
 MT32		equ	1
 	endc
 	endc
 	endc
+	include	"falcon.i"
+	include	"ikbd.i"
 	include	"diag.i"
 
 TURNS_MAX	equ	8		; turns caught up at most per frame (all without a frame except the
@@ -2354,6 +2355,19 @@ msg_vt:		dc.b	", wrong pixels : ",0
 	ifd	MT32
 	include	"music.i"
 	include	"sound.i"
+	endc
+	ifd	PRE_VIDEO
+; Before any video change (falcon.i) : the screen of the machine, then the MT-32's start on it -> Z = 1
+; if the machine does not fit
+pre_video:
+	bsr	screen_hardware
+	beq.s	.f
+	ifd	MT32
+	bsr	snd_mt32
+	endc
+	moveq	#1,d0
+.f:	rts
+	include	"hardware.i"
 	endc
 	include	"departure.i"
 	include	"display.i"

@@ -66,6 +66,10 @@ start:
 	trap	#1
 	addq.l	#6,sp
 	move.l	d0,old_ssp
+	ifd	PRE_VIDEO
+	bsr	pre_video		; (the program, before any video change, TOS text : Z = 1 to quit)
+	beq	sys_exit
+	endc
 
 	; save the video state
 	move.w	#2,-(sp)		; Physbase
