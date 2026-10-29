@@ -1,17 +1,17 @@
-# Rotation en agrandissement decoupee au rectangle (SUPERTM.DRV, block 0) : model Python des 8
-# traces decoupes (4 familles de tetes x segments / colonnes), au niveau des registres de
-# l'original : retenues, emprunts, sauts signes, compteurs d'octet. Utilise par scale.py when la
-# box de l'image tournee deborde du rectangle de cut ; verifie contre l'original (supertm.py).
+# Rotation in enlargement clipped to the rectangle (SUPERTM.DRV, block 0) : Python model of the 8
+# clipped drawings (4 families of heads x segments / columns), at the level of the registers of
+# the original : carries, borrows, signed jumps, byte counters. Used by scale.py when the
+# box of the turned image overflows the clipping rectangle ; checked against the original (supertm.py).
 #
-# Familles (head commune, puis routine segments si |cos| < |sin| raw, colonnes sinon) :
-#   41 : 0x4424 + 0x4514 / 0x4877 (x et y avancent)     42 : 0x4c0e + 0x4cfa / 0x5038 (x et y reculent)
-#   5c : 0x61f0 + 0x62e1 / 0x65d2 (x recule, y advance)  5e : 0x696c + 0x69e2 / 0x6db7
-# Une routine decoupee between par un border (skip d'un number entier de step le long de la line, puis
-# des pixels de l'image qu'il couvre), trace en phases (border d'entree, milieu, border de output) et
-# reprend la routine non decoupee d'scale.py when plus aucun border n'est a craindre (dra & 9 ou
-# dra & 6 nul selon le direction). Noms : cs:[0x5xx] de l'original (c559 : pixels restants du pixel
-# courant, c56f / c571 : place restante en x / y, dra : bords franchis 1 gauche 2 haut 4 droite
-# 8 bas, x565 / y567 : step sautes a l'entree).
+# Families (common head, then segments routine if |cos| < |sin| bytes, columns else) :
+#   41 : 0x4424 + 0x4514 / 0x4877 (x and y advance)     42 : 0x4c0e + 0x4cfa / 0x5038 (x and y go back)
+#   5c : 0x61f0 + 0x62e1 / 0x65d2 (x goes back, y advances)  5e : 0x696c + 0x69e2 / 0x6db7
+# A clipped routine enters by an edge (jump of a whole number of steps along the line, then
+# of the pixels of the image it covers), draws in phases (entry edge, middle, exit edge) and
+# takes back the unclipped routine of scale.py when no edge is to be feared any more (dra & 9 or
+# dra & 6 zero according to the direction). Names : cs:[0x5xx] of the original (c559 : pixels left of the current
+# pixel, c56f / c571 : room left in x / y, dra : edges crossed 1 left 2 top 4 right
+# 8 bottom, x565 / y567 : steps skipped at the entry).
 
 
 def s8(v):
@@ -20,11 +20,11 @@ def s8(v):
 
 
 def chr_(v):
-    """retenue (addition) ou emprunt (soustraction) d'une operation 8 bits"""
+    """carry (addition) or borrow (subtraction) of an 8-bit operation"""
     return 1 if (v >> 8) or v < 0 else 0
 
 class Seg41D:
-    """0x4424 (head commune) + 0x4514 (routine segments, decoupee)."""
+    """0x4424 (common head) + 0x4514 (segments routine, clipped)."""
 
     def __init__(s, write, clip):
         s.write, s.clip = write, clip
@@ -38,7 +38,7 @@ class Seg41D:
         c559 = ((Sp >> 8) + (a >> 8)) & 0xFF
         f55f = a & 0xFF
         Y = p54a + ((t >> 8) & 0xFFFF)
-        Y0 = Y                                   # di (y before les sauts)
+        Y0 = Y                                   # di (y before the jumps)
         t2 = u * bl
         f4a6 = t2 & 0xFF
         f55e = f4a6
@@ -49,7 +49,7 @@ class Seg41D:
         if X > cx1:
             return
         d = Y - cy0
-        if d < 0:                                # entree par le haut : skip le long de la line
+        if d < 0:                                # entry by the top : jump along the line
             d = -d
             num = (d << 8) - f4a7
             k = num // bh + (1 if num % bh else 0)
@@ -67,7 +67,7 @@ class Seg41D:
         cx0, cy0, cx1, cy1 = s.clip
         n = len(px)
         i = 0
-        width = xs                                # width du first segment
+        width = xs                                # width of the first segment
         ch_ = ys
         dl = dh = 0
         if ch_:
@@ -84,7 +84,7 @@ class Seg41D:
                     break
         width = (width + 1) & 0xFFFF
         a = X + width - cx0
-        if a < 0:                                # entree par la gauche
+        if a < 0:                                # entry by the left
             d = -a
             num = (d << 8) - f4a6
             k = num // bl + (1 if num % bl else 0)
@@ -211,7 +211,7 @@ class Seg41D:
                     if output == 3:
                         phase = 3
                         continue
-                # 0x4745 : pixel following (phase 1)
+                # 0x4745 : next pixel (phase 1)
                 while True:
                     i += 1
                     v = f55f + (Sp & 0xFF)
@@ -228,7 +228,7 @@ class Seg41D:
             if phase == 2:                       # 0x477b
                 if not (s8(c559) > 0):
                     phase = 1
-                    # (le code repart par le pixel following de la phase 1)
+                    # (the code goes on with the next pixel of phase 1)
                     while True:
                         i += 1
                         v = f55f + (Sp & 0xFF)
@@ -360,7 +360,7 @@ class Seg41D:
                     c559 = chv
 
     def rest_4172(s, px, i, n, Xd, Yd, cl, ch, dl, dh, ah, c559, f55f, bl, bh, Sp):
-        """Retour inside la routine non decoupee 0x4172 en 0x41a1 (registres courants)."""
+        """Return into the unclipped routine 0x4172 at 0x41a1 (current registers)."""
         first = True
         while True:
             if not first or s8(c559) > 0:
@@ -405,7 +405,7 @@ class Seg41D:
 
 
 class Col41D(Seg41D):
-    """0x4424 (head commune) + 0x4877 (routine colonnes, decoupee)."""
+    """0x4424 (common head) + 0x4877 (columns routine, clipped)."""
 
     def trace(s, px, c0, sc, bl, bh, Cp, Sp, p548, p54a, xs, ys):
         cx0, cy0, cx1, cy1 = s.clip
@@ -444,14 +444,14 @@ class Col41D(Seg41D):
         cx0, cy0, cx1, cy1 = s.clip
         n = len(px)
         i = 0
-        haut = ys
+        height = ys
         ch_ = xs
         dl = dh = 0
         if ch_:
             while True:
                 v = dh - bh
                 dh = v & 0xFF
-                haut = (haut + chr_(v)) & 0xFFFF
+                height = (height + chr_(v)) & 0xFFFF
                 v = dl - bl
                 dl = v & 0xFF
                 c = chr_(v)
@@ -459,7 +459,7 @@ class Col41D(Seg41D):
                 ch_ = (ch_ - c) & 0xFF
                 if not (old - c > 0):
                     break
-        haut = (haut + 1) & 0xFFFF
+        height = (height + 1) & 0xFFFF
         a = X - cx0
         if a < 0:
             d = -a
@@ -489,7 +489,7 @@ class Col41D(Seg41D):
             if not fy < cy1:
                 dra |= 8
         else:
-            if c571 + haut <= 0:
+            if c571 + height <= 0:
                 return
             dra |= 8
         if dra & 3:
@@ -544,7 +544,7 @@ class Col41D(Seg41D):
         bp = Y - (cl - 1)
         if bp >= cy0:
             return s.p2(px, i, n, Xd, Yd, X, cl, ch, dl, dh, ah, c558, f55e, c56f, c571, dra, bl, bh, Cp)
-        # phase 1 : colonnes qui traversent le border haut
+        # phase 1 : columns crossing the top edge
         if c558 == 0:
             r = s.following(px, i, n, f55e, Cp, True)
             if r is None:
@@ -717,7 +717,7 @@ class Col41D(Seg41D):
             i, n, f55e, c558 = r
 
     def rest_41fe(s, px, i, n, Xd, Yd, cl, ch, dl, dh, ah, c558, f55e, bl, bh, Cp):
-        """Retour inside la routine non decoupee 0x41fe en 0x4233."""
+        """Return into the unclipped routine 0x41fe at 0x4233."""
         X, Y = Xd, Yd
         while True:
             if c558 != 0:
@@ -763,7 +763,7 @@ def ceil_div(num, div):
 
 
 class Tete42:
-    """0x4c0e : head du trace mirror cut (x et y reculent ; entree par la droite)."""
+    """0x4c0e : head of the mirrored clipped drawing (x and y go back ; entry by the right)."""
 
     def __init__(s, write, clip):
         s.write, s.clip = write, clip
@@ -802,7 +802,7 @@ class Tete42:
 
 
 class Seg42D(Tete42):
-    """0x4c0e + 0x4cfa (segments, mirror, cut)."""
+    """0x4c0e + 0x4cfa (segments, mirror, clipped)."""
 
     def following(s, i, n, f55f, Sp):
         while True:
@@ -837,7 +837,7 @@ class Seg42D(Tete42):
                     break
         width = (width + 1) & 0xFFFF
         d = Y - cy1
-        if d > 0:                                # entree par le bas
+        if d > 0:                                # entry by the bottom
             k = ceil_div((d << 8) - f4a7, bh)
             v = k * bh + f4a7
             f4a7 = v & 0xFF
@@ -1065,7 +1065,7 @@ class Seg42D(Tete42):
             e['i'], e['n'], e['f55f'], e['c559'] = r
 
     def rest_42ef(s, e, bl, bh, Sp, px):
-        """retour inside 0x42ef en 0x432d (non cut, registres courants)"""
+        """return into 0x42ef at 0x432d (unclipped, current registers)"""
         i, n, f55f, c559 = e['i'], e['n'], e['f55f'], e['c559']
         X, Y, cl, ch, dl, dh, ah = e['Xd'], e['Yd'], e['cl'], e['ch'], e['dl'], e['dh'], e['ah']
         first = True
@@ -1105,7 +1105,7 @@ class Seg42D(Tete42):
 
 
 class Col42D(Tete42):
-    """0x4c0e + 0x5038 (colonnes, mirror, cut)."""
+    """0x4c0e + 0x5038 (columns, mirror, clipped)."""
 
     def following(s, e, Cp):
         i, n, f55e = e['i'], e['n'], e['f55e']
@@ -1134,14 +1134,14 @@ class Col42D(Tete42):
         cx0, cy0, cx1, cy1 = s.clip
         n = len(px)
         i = 0
-        haut = ys
+        height = ys
         ch_ = xs
         dl = dh = 0
         if ch_:
             while True:
                 v = dh + bh
                 dh = v & 0xFF
-                haut = (haut + (v >> 8)) & 0xFFFF
+                height = (height + (v >> 8)) & 0xFFFF
                 v = dl + bl
                 dl = v & 0xFF
                 c = v >> 8
@@ -1149,10 +1149,10 @@ class Col42D(Tete42):
                 ch_ = (ch_ - c) & 0xFF
                 if not (old - c > 0):
                     break
-        haut = (haut + 1) & 0xFFFF
+        height = (height + 1) & 0xFFFF
         d = Y - cy1
-        if d > 0 and d - haut > 0:              # column entierement sub le border bas
-            d2 = d - haut
+        if d > 0 and d - height > 0:              # column entirely below the bottom edge
+            d2 = d - height
             k = ceil_div((d2 << 8) - f4a7, bh)
             v = k * bh + f4a7
             f4a7 = v & 0xFF
@@ -1173,7 +1173,7 @@ class Col42D(Tete42):
         c571 = Y + 1 - cy0
         if c571 <= 0:
             return
-        fy = Y0 - (((((n & 0xFFFF) * Sp + f55f) >> 8) + haut) & 0xFFFF)
+        fy = Y0 - (((((n & 0xFFFF) * Sp + f55f) >> 8) + height) & 0xFFFF)
         if fy > cy1:
             return
         if fy < cy0:
@@ -1371,7 +1371,7 @@ class Col42D(Tete42):
                 return
 
     def rest_438a(s, e):
-        """retour inside 0x438a en 0x43bf (non cut, registres courants)"""
+        """return into 0x438a at 0x43bf (unclipped, current registers)"""
         bl, bh, px = e['bl'], e['bh'], e['px']
         X, Y = e['Xd'], e['Yd']
         cl, ch, dl, dh, ah = e['cl'], e['ch'], e['dl'], e['dh'], e['ah']
@@ -1418,7 +1418,7 @@ def skip_x_right(X, Y, f4a6, f4a7, cx1, bl, bh):
 
 
 def skip_pixels(cpt, frac0, f55, P):
-    """skip de pixels de l'image after une entree : (q, nouveau f55, compteur de lines/colonnes)"""
+    """jump of pixels of the image after an entry : (q, new f55, counter of lines/columns)"""
     num = ((cpt & 0xFFFF) << 8) + frac0 - f55
     q = num // P
     t = q * P
@@ -1432,7 +1432,7 @@ def skip_pixels(cpt, frac0, f55, P):
 
 
 class Tete5c:
-    """0x61f0 : x recule, y advance ; entree par le haut."""
+    """0x61f0 : x goes back, y advances ; entry by the top."""
 
     def __init__(s, write, clip):
         s.write, s.clip = write, clip
@@ -1712,7 +1712,7 @@ class Seg5cD(Tete5c):
 
 
 class Col5cD(Tete5c):
-    """0x61f0 + 0x65d2 (colonnes)."""
+    """0x61f0 + 0x65d2 (columns)."""
 
     def following(s, e):
         Cp = e['Cp']
@@ -1742,14 +1742,14 @@ class Col5cD(Tete5c):
         cx0, cy0, cx1, cy1 = s.clip
         n = len(px)
         i = 0
-        haut = ys
+        height = ys
         ch_ = xs
         dl = dh = 0
         if ch_:
             while True:
                 v = dh - bh
                 dh = v & 0xFF
-                haut = (haut + chr_(v)) & 0xFFFF
+                height = (height + chr_(v)) & 0xFFFF
                 v = dl - bl
                 dl = v & 0xFF
                 c = chr_(v)
@@ -1757,7 +1757,7 @@ class Col5cD(Tete5c):
                 ch_ = (ch_ - c) & 0xFF
                 if not (old - c > 0):
                     break
-        haut = (haut + 1) & 0xFFFF
+        height = (height + 1) & 0xFFFF
         if X - cx1 > 0:
             dx, dy, f4a6, f4a7 = skip_x_right(X, Y, f4a6, f4a7, cx1, bl, bh)
             X -= dx
@@ -1780,7 +1780,7 @@ class Col5cD(Tete5c):
             if not fy < cy1:
                 dra |= 8
         else:
-            if c571 + haut <= 0:
+            if c571 + height <= 0:
                 return
             dra |= 8
         if dra & 6:
@@ -1989,7 +1989,7 @@ class Col5cD(Tete5c):
 
 
 class Tete5e:
-    """0x696c : x advance, y recule ; step de cut inside la head."""
+    """0x696c : x advances, y goes back ; clipping step in the head."""
 
     def __init__(s, write, clip):
         s.write, s.clip = write, clip
@@ -2028,14 +2028,14 @@ class Seg5eD(Tete5e):
         cx0, cy0, cx1, cy1 = s.clip
         n = len(px)
         i = 0
-        haut = xs
+        height = xs
         ch_ = ys
         dl = dh = 0
         if ch_:
             while True:
                 v = dl + bl
                 dl = v & 0xFF
-                haut = (haut + (v >> 8)) & 0xFFFF
+                height = (height + (v >> 8)) & 0xFFFF
                 v = dh + bh
                 dh = v & 0xFF
                 c = v >> 8
@@ -2043,8 +2043,8 @@ class Seg5eD(Tete5e):
                 ch_ = (ch_ - c) & 0xFF
                 if not (old - c > 0):
                     break
-        haut = (haut + 1) & 0xFFFF
-        a = X + haut - cx0
+        height = (height + 1) & 0xFFFF
+        a = X + height - cx0
         if a < 0:
             k = ceil_div(((-a) << 8) - f4a6, bl)
             v = k * bl + f4a6
@@ -2120,7 +2120,7 @@ class Seg5eD(Tete5e):
         return s.p1(e, True)
 
     def advance(s, e):
-        """boucles A et B communes (line suivante)"""
+        """loops A and B shared (next line)"""
         bl, bh = e['bl'], e['bh']
         e['Yd'] -= 1
         while True:
@@ -2286,7 +2286,7 @@ class Seg5eD(Tete5e):
 
 
 class Col5eD(Tete5e):
-    """0x696c + 0x6db7 (colonnes)."""
+    """0x696c + 0x6db7 (columns)."""
 
     following = Col5cD.following
     column = Col5cD.column
@@ -2295,14 +2295,14 @@ class Col5eD(Tete5e):
         cx0, cy0, cx1, cy1 = s.clip
         n = len(px)
         i = 0
-        haut = ys
+        height = ys
         ch_ = xs
         dl = dh = 0
         if ch_:
             while True:
                 v = dh + bh
                 dh = v & 0xFF
-                haut = (haut + (v >> 8)) & 0xFFFF
+                height = (height + (v >> 8)) & 0xFFFF
                 v = dl + bl
                 dl = v & 0xFF
                 c = v >> 8
@@ -2310,7 +2310,7 @@ class Col5eD(Tete5e):
                 ch_ = (ch_ - c) & 0xFF
                 if not (old - c > 0):
                     break
-        haut = (haut + 1) & 0xFFFF
+        height = (height + 1) & 0xFFFF
         if X - cx0 < 0:
             k = ceil_div(((cx0 - X) << 8) - f4a6, bl)
             v = k * bl + f4a6
@@ -2323,8 +2323,8 @@ class Col5eD(Tete5e):
             Y -= (v >> 8) & 0xFFFF
             dra |= 1
         a = Y - cy1
-        if a > 0 and a - haut > 0:
-            k = ceil_div(((a - haut) << 8) - f4a7, bh)
+        if a > 0 and a - height > 0:
+            k = ceil_div(((a - height) << 8) - f4a7, bh)
             v = k * bh + f4a7
             f4a7 = v & 0xFF
             Y -= (v >> 8) & 0xFFFF
@@ -2345,7 +2345,7 @@ class Col5eD(Tete5e):
         c571 = Y + 1 - cy0
         if c571 <= 0:
             return
-        fy = Y0 - (((((n & 0xFFFF) * Sp + f55f) >> 8) + haut) & 0xFFFF)
+        fy = Y0 - (((((n & 0xFFFF) * Sp + f55f) >> 8) + height) & 0xFFFF)
         if fy > cy1:
             return
         if fy < cy0:
@@ -2565,6 +2565,6 @@ class Col5eD(Tete5e):
                 return
 
 
-# (trace, segments ?) -> ship_class
+# (drawing, segments ?) -> ship_class
 TRACES = {("41", True): Seg41D, ("41", False): Col41D, ("42", True): Seg42D, ("42", False): Col42D,
           ("5c", True): Seg5cD, ("5c", False): Col5cD, ("5e", True): Seg5eD, ("5e", False): Col5eD}
