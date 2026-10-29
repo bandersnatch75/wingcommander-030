@@ -227,6 +227,7 @@ F_210be:
 	bge.s	.r1
 	clr.w	AP_RESTORE(a6)
 .r1:	bsr	F_304a9
+	SND	$b76f			; (0x83f6 : the sound effects stopped)
 	move.l	#$83f6,d0
 	bsr	call_display
 	clr.w	$704(a5)

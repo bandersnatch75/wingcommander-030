@@ -156,6 +156,8 @@ F_3b300:
 	bsr	call_display
 	move.l	#$7eeb,d0
 	bsr	call_display
+	SND	$7f11			; the music of the death
+	SND	$7eeb,#$20,#2,#1
 	handle	#2,#0,d6		; explosion
 	move.b	$9d64(a5),d1
 	ext.w	d1

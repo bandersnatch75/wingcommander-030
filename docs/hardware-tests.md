@@ -62,6 +62,9 @@ Prepared by `scripts/kit-test.sh` in `kit-test/` (to copy into a single folder o
 |---|---|---|---|---|
 | E1 | Music and sound effects | each level | like the original ; no crackles | - |
 | E2 | Sound after the return to the desktop | Esc | silence ; DSP and matrix given back to the system | - |
+| E3 | Roland MT-32 (or CM-32L / CM-64) on the MIDI OUT port (`VOL.PRG`) | power on the MT-32, launch | its display shows "Origin Sound System!", ~18 s of start (76 messages ; Space held : shorter), then the introduction's music, in time with the conductor ; the demo's music ; the bar's, the barracks' | - |
+| E4 | MIDI bytes not lost (the ACIA's interrupt) | a whole introduction, keys pressed meanwhile | no hanging note, no wrong instrument ; the keyboard still answers | - |
+| E5 | The MIDI port at the exit | Esc in the menu | all notes off ; the desktop's MIDI as before (a MIDI program launched afterwards works) | - |
 
 ## F. Controls
 

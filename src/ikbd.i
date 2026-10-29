@@ -171,9 +171,16 @@ ikbd_irq:
 	move.b	ACIA_KBD+2.w,d0
 	bsr.s	ikbd_byte
 	bra.s	.encore
-.midi:	btst	#0,ACIA_MIDI.w		; empty the MIDI ACIA (same interrupt)
+.midi:	move.b	ACIA_MIDI.w,d0		; the MIDI ACIA (same interrupt) : a byte received (emptied),
+	btst	#0,d0			;  the transmitter free : midi_tx (the next byte ; d0-d1/a0)
+	beq.s	.tx
+	move.b	ACIA_MIDI+2.w,d1
+.tx:	btst	#1,d0
 	beq.s	.over
-	move.b	ACIA_MIDI+2.w,d0
+	move.l	midi_tx,d1
+	beq.s	.over
+	move.l	d1,a0
+	jsr	(a0)
 .over:	movem.l	(sp)+,d0-d1/a0
 	bclr	#6,MFP_ISRB.w		; end of interrupt (MFP in software EOI mode)
 	rte
@@ -310,6 +317,7 @@ cmd_poll:	ds.l	1		; controls' sampling (routine -> d0.b ; default controls_now)
 cmd_life:	ds.w	1		; VBLs of sampling left (set back to CMD_LIFE at each read by the game)
 cmd_accum:	ds.b	1		; controls sampled since the last read by the game
 	even
+midi_tx:	ds.l	1		; the MIDI ACIA's transmitter free : routine (d0-d1/a0 ; 0 : none)
 ikbd_old:	ds.l	1
 keys:	ds.b	128
 joy1:		ds.b	1

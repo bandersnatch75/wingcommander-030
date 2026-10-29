@@ -130,6 +130,8 @@ F_3c22e:
 	bsr	call_display
 	move.l	#$7eeb,d0
 	bsr	call_display
+	SND	$b76f			; (0x83f6 : the sound effects stopped)
+	SND	$7eeb,#$1c,#2,#1	; the music
 	handle	#1,#8,d0		; deck
 	move.l	d0,ap_deck
 	handle	#1,#4,d0		; hangar
@@ -321,6 +323,8 @@ F_3c22e:
 	bsr	call_display
 	move.l	#$7f11,d0
 	bsr	call_display
+	SND	$b76f			; the sound effects and the music stopped
+	SND	$7f11
 	move.l	#$3f7b4,d0
 	bsr	call_display
 	moveq	#0,d0

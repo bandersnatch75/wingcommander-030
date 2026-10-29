@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Main program (to replace by the game) and test variants (build/tests/)
 GAME   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG
+TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU
 
 all: build/$(GAME).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -99,8 +99,12 @@ build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/state68.py tools
 VOL_DEPS := src/flight_game.s src/flight.i src/ia.i src/combat.i src/loop.i src/mission.i src/asteroids.i src/inputs.i \
 	src/ikbd.i src/falcon.i build/data/flight_state.bin build/data/mission.bin $(SCL_SRC) src/pilots.i \
 	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
+	src/music.i src/sound.i build/data/music.bin \
 	build/data/c2p8.i
 build/tests/VOL.PRG: $(VOL_DEPS)
+# VOLMU : the MT-32's counters at $3e0 (bytes sent, ticks, 7730, the ring ; scripts/memtrace.sh)
+build/tests/VOLMU.PRG: OPTS := -DDEBUG_MEM=1
+build/tests/VOLMU.PRG: $(VOL_DEPS)
 build/tests/VOLA.PRG: OPTS := -DAUTOTEST=1
 build/tests/VOLA.PRG: $(VOL_DEPS)
 # VOLAC : first mission of the campaign (Enyo 1), simulated commands
@@ -150,6 +154,8 @@ build/tests/VOLBV.PRG: OPTS := -DBENCH=1 -DSCORE_VIEW=1
 build/tests/VOLBV.PRG: $(VOL_DEPS)
 # BORDT : colour of the border in true colour on a real Falcon (test V5)
 build/tests/BORDT.PRG: src/border_t.s src/falcon.i
+build/data/music.bin: tools-py/wc/make_music.py tools-py/wc/music.py
+	$(PY) tools-py/wc/make_music.py
 build/data/images.bin: tools-py/wc/make_images.py tools-py/wc/state68.py
 	$(PY) tools-py/wc/make_images.py
 build/data/flight_state.bin: tools-py/wc/make_vol.py tools-py/wc/state68.py tools-py/wc/start_state.py

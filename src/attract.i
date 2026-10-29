@@ -3,7 +3,8 @@
 ; in cinematic mode (AC = 2 : the ships of waves 0x10 and 0x11 follow their scripts, F_3e81e ; the
 ; scripted camera 664C : view 15, full screen without the frame) : "In the distant future..." (25 steps),
 ; the fight (110), the WING COMMANDER logo zoomed (100), the credits in an asteroid field that follows
-; the camera (wave 0x11, 660E = 1 : 12 texts, 70 steps each, then 40) ; again until a key (hook_key ;
+; the camera (wave 0x11, 660E = 1 : 12 texts, 70 steps each, then 40) ; with music (772C = 1 : sound.i)
+; steps until its end ; again until a key (hook_key ;
 ; at_key_left : a key after n checks, aff68). Images shown : hook_image.
 ; To include after intro.i, ejection.i, death.i, mission_end.i.
 
@@ -183,7 +184,8 @@ at_cycle:
 	bsr	F_30e9f
 	handle	#9,#0,d0
 	move.l	d0,AT_LOGO(a5)
-	move.w	#$664C,d0		; (0x7eeb : the music)
+	SND	$7eeb,#$17,#2,#1	; the music
+	move.w	#$664C,d0
 	bsr	F_4a6e5
 	move.w	#1,$B0(a5)
 	moveq	#$19,d0			; "In the distant future..." (25 steps)
@@ -251,7 +253,24 @@ at_cycle:
 	blt	.c
 	tst.w	d6
 	bne	.y
-	moveq	#0,d0			; (0x7f2e : without music, again at once)
+	tst.w	$652(a5)		; with music : steps until its end (0xc942 : nothing next, 0x7f2e)
+	beq.s	.a
+	cmp.w	#0,$772C(a5)
+	beq.s	.a
+	cmp.w	#3,$772C(a5)
+	beq.s	.a
+	SND	$c942,#0,#0
+.w:	move.l	#$7f2e,d0
+	bsr	call_snd
+	tst.w	d0
+	bne.s	.a
+	moveq	#1,d0
+	sub.l	a0,a0
+	bsr	at_steps
+	tst.w	d0
+	bne	.y
+	bra.s	.w
+.a:	moveq	#0,d0			; (again)
 	LEAVE
 .zy:	clr.l	AT_LOGO(a5)
 .y:	moveq	#1,d0
@@ -274,6 +293,8 @@ at_cycle:
 ; (music and sounds : no effect here)
 at_finish:
 	ENTER
+	SND	$7f11			; the music and the sound effects stopped
+	SND	$83f6
 	lea	AT_IMAGES(a5),a0		; (0x10612 : the letters, the logo : nothing for the handles)
 	bsr	F_3e946
 	move.l	$5CE8(a5),$5D57(a5)

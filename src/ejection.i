@@ -20,6 +20,7 @@ F_3b960:
 	bsr	call_display
 	move.l	#$7eeb,d0
 	bsr	call_display
+	SND	$7eeb,#$1f,#2,#1	; the music
 	moveq	#9,d0
 	moveq	#0,d1
 	bsr	F_2a1bd
@@ -186,6 +187,7 @@ F_3b960:
 	move.w	#1,$b0(a5)
 	move.l	#$c942,d0
 	bsr	call_display
+	SND	$c942,#0,#0		; (nothing after the piece)
 	moveq	#0,d4
 .d:	move.w	$6628(a5),d0		; the capsule turns
 	moveq	#4,d1
@@ -205,8 +207,8 @@ F_3b960:
 	bsr	m_image_cine
 	cmp.w	#$c8,d4
 	bgt.s	.over
-	move.l	#$7f2e,d0		; (end of the music : never here)
-	bsr	call_display
+	move.l	#$7f2e,d0		; (the end of the music)
+	bsr	call_snd
 	tst.w	d0
 	beq.s	.d
 .over:	clr.w	$3bce(a5)
@@ -215,6 +217,7 @@ F_3b960:
 	bsr	F_30cea
 	move.l	#$7f11,d0
 	bsr	call_display
+	SND	$7f11			; the music stopped
 	move.l	#$3f7b4,d0
 	bsr	call_display
 	moveq	#0,d0			; (logic : -1 would be a branch not done)

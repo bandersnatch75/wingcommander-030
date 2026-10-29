@@ -2,8 +2,9 @@
 ; the original image by image : check_intro.py) : the orchestra in front of the Earth (TITLE.VGA
 ; blocks 6 to 17), the musicians' letters, the conductor's gestures, the zoom, the OriginFX logo coming
 ; from afar, the fireworks around it. The path of the original with a sound card : the music's
-; position (7730) sets the durations ; until a music player gives it, the clock of the images (one
-; VBL per image or per turn of a wait) and the ticks measured on the bench (in_ticks). The scene is the
+; position (7730) sets the durations : with a player (VOL.PRG, 772C = 1 : sound.i), the music's ; else
+; the clock of the images (one VBL per image or per turn of a wait) and the ticks measured on the bench
+; (in_ticks). The sound : call_snd. The scene is the
 ; screen from line 24 (db_542b). Images shown : hook_image ; a key : hook_key (Esc : in_esc) ;
 ; the fade at the start (0xf1e8) : hook_fadein ; at the end (0xee9b) : hook_fade.
 ; To include after death.i, debriefing.i and trainsim.i.
@@ -42,7 +43,10 @@ F_492c0:
 	move.l	IN_BACK+4*11(a5),$9B1A(a5)
 	handle	#9,#3,d0
 	move.l	d0,IN_LOGO(a5)
-	bsr	db_542b			; (0xc8aa : the music started)
+	bsr	db_542b
+	move.l	#$c8aa,d0		; the music started
+	move.l	IN_MUSIC(a5),d1
+	bsr	call_snd
 	bsr	in_494af
 	tst.b	in_esc
 	bne.s	.e
@@ -65,7 +69,10 @@ F_492c0:
 	bne.s	.e
 	move.w	d7,d0
 	bsr	in_49d62
-.e:	sf	in_esc			; (0xc2ee : the music stopped)
+.e:	sf	in_esc
+	move.l	#$c2ee,d0		; the music stopped
+	moveq	#0,d1
+	bsr	call_snd
 	move.l	hook_fade,d1		; (0xee9b : fade to 2E16 ; display only)
 	beq.s	.fd
 	move.l	d1,a0
@@ -105,8 +112,10 @@ in_clock:
 	addq.w	#1,d1
 	cmp.w	#5,d1
 	blt.s	.l
-.f:	move.w	d1,$7730(a5)
-	movem.l	(sp)+,d0-d1/a0
+.f:	tst.w	$772c(a5)		; (a player : 7730 is the music's)
+	bne.s	.p
+	move.w	d1,$7730(a5)
+.p:	movem.l	(sp)+,d0-d1/a0
 	rts
 in_ticks:	dc.w	339,608,1051,1277,1402
 
@@ -319,11 +328,19 @@ in_496a2:
 	move.w	#1,$B0(a5)
 	moveq	#0,d4
 .l:	move.b	$39B2(a5,d4.w),d5
+	moveq	#$60,d3
 	cmp.b	#$70,d5
 	beq.s	.n
+	moveq	#0,d3
 	cmp.b	#$71,d5
 	bne.s	.d
-.n:	move.w	#1,$B0(a5)		; ((0x8a88 : the note)
+.n:	cmp.w	#1,$772c(a5)		; the note ('p' : on, 'q' : off ; Roland : channel 10, note 0x25)
+	bne.s	.n1
+	move.l	#$8a88,d0
+	moveq	#$a,d1
+	moveq	#$25,d2
+	bsr	call_snd
+.n1:	move.w	#1,$B0(a5)
 .d:	bsr	in_due
 	beq.s	.k
 	moveq	#$18,d0
@@ -603,6 +620,8 @@ in_fw_image:
 in_49d62:
 	ENTER
 	move.w	d0,d6			; y
+	move.l	#$b76f,d0		; the sound effects stopped
+	bsr	call_snd
 	bsr	ts_3ade0
 	moveq	#0,d7			; di
 .l:	tst.w	d7

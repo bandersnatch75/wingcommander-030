@@ -24,7 +24,7 @@ ts_3ade0:
 	rts
 
 ; d0.w = descriptor, d1.w = n : sparks n - 1 down to 0 drawn (image frame + 8 colour of [9B1A] at x,
-; y) ; frame 1 : a sound (no handle kept on the Falcon) ; after frame 7 : free (0x3ae00) -> d0.w = free
+; y) ; frame 1 : a sound (call_snd, its handle kept) ; after frame 7 : free, its sound released (0x3ae00) -> d0.w = free
 ; sparks.
 ts_3ae00:
 	ENTER
@@ -39,7 +39,7 @@ ts_3ae00:
 	cmp.w	#-1,(a2)
 	bne.s	.d
 	addq.w	#1,d7
-	bra.s	.n
+	bra	.n
 .d:	move.w	d6,p_desc
 	clr.w	p_dclip
 	move.w	2(a2),p_x
@@ -53,13 +53,30 @@ ts_3ae00:
 	move.w	(a2),d0
 	addq.w	#1,(a2)
 	cmp.w	#7,d0
-	bne.s	.s
-	move.w	#-1,(a2)		; (0x8494 : its sound released)
-	bra.s	.n
+	bne	.s
+	move.w	#-1,(a2)
+	move.l	#$8494,d0		; its sound released
+	moveq	#0,d1
+	move.w	8(a2),d1
+	move.w	d5,d2
+	bsr	call_snd
+	bra	.n
 .s:	cmp.w	#1,(a2)
-	bne.s	.n
-	bsr	disp_sound			; (0x63e, placed by x)
-	clr.l	8(a2)
+	bne	.n
+	move.w	2(a2),d4		; a sound (0x8465 : record 0x63e) placed by x : pan 0x7f - 0x7f x / 0x13f
+	muls.w	#$7f,d4
+	divs.w	#$13f,d4
+	neg.w	d4
+	add.w	#$7f,d4
+	and.w	#$ff,d4
+	move.l	#$8465,d0
+	move.w	#$63e,d1
+	moveq	#0,d2
+	moveq	#$7f,d3
+	move.w	#1,a0			; (priority ; id : the spark, d5)
+	bsr	call_snd
+	move.w	d0,8(a2)		; (its handle : offset, segment 0)
+	clr.w	$a(a2)
 .n:	dbra	d5,.l
 .f:	move.w	d7,d0
 	LEAVE
@@ -160,6 +177,7 @@ ts_game_over:
 	bsr	v_zero
 	bsr	F_2988d
 	bsr	F_2a893
+	SND	$7eeb,#$16,#2,#1	; the music of the Game Over
 	move.w	#$2bc,d7		; size
 	move.w	#1,$b0(a5)
 	moveq	#0,d5
@@ -180,6 +198,7 @@ ts_game_over:
 .t:	addq.w	#1,d5
 	cmp.w	#$50,d5
 	blt.s	.l
+	SND	$7f11			; the music stopped
 	moveq	#0,d0			; (0x10612 : 9D60 released, left as it is)
 	LEAVE
 

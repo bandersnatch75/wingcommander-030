@@ -1,0 +1,389 @@
+; sound.i - the sound player of VOL.PRG : a Roland MT-32 on the Falcon's MIDI port (the original's path,
+; 772C = 1 ; music.i : the sequencer and the sound effects of WC.EXE). The MIDI bytes : the ring of
+; music.i, sent by the MIDI ACIA's interrupt (ikbd.i : midi_tx -> mu_tx ; the transmitter's interrupt on
+; while bytes wait : mu_kick) ; the original's 60 Hz interrupt (0xc129) : Timer A at 59.94 Hz
+; (2 457 600 / 200 / 205 ; mu_timer). The start : the original's 76 messages to the MT-32 (its display,
+; 37 timbres and patches of WINGLDR.TIM : music.bin, make_music.py), each followed by its wait (240 ms ;
+; Space or Esc held : 40 ms) : 18 s. The game's calls : call_snd (ia.i : the original's offset in d0,
+; the arguments in d1-d5 / a0) -> snd_hook, the 60 Hz interrupt masked during each.
+; Pieces : the blocks of MUSIC.MID, all in memory (the original : two buffers, loaded on demand ; 0x3f764,
+; 0x3f7b4 : nothing here).
+
+SND_LOG		equ	$30000		; (DEBUG_MEM : bytes logged)
+SND_WAIT	equ	48		; ticks of 200 Hz after each start message (the original : 240 ms)
+SND_WAIT_KEY	equ	8		; (Space or Esc held : 40 ms)
+MFP_ISRA	equ	$fffffa0f
+VEC_TIMER_A	equ	$134
+ACIA_TX_ON	equ	$b5		; MIDI ACIA : 8N1, /16, receiver's and transmitter's interrupts
+ACIA_TX_OFF	equ	$95		; (the receiver's only : the TOS's setting)
+
+SND_LOCK	macro
+	move.w	sr,-(sp)
+	or.w	#$0700,sr
+	endm
+SND_UNLOCK	macro
+	bsr	mu_kick
+	move.w	(sp)+,sr
+	endm
+
+	section	text
+
+; Installs the player (supervisor ; a5 = the state) : the sound's state (772C = 1 : Roland MT-32, as the
+; original after its start 0xc4ae), the MT-32's start, Timer A, call_snd
+snd_install:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	a5,snd_a5
+	lea	MU_SLOTS(a5),a0			; (the state of the DGROUP : bytes of the PC ; the words and
+	move.w	#14*$20-1,d0			;  the longs : set here, 68000 order)
+.c:	clr.b	(a0)+
+	dbra	d0,.c
+	move.w	#1,MU_CARD(a5)
+	move.w	#1,MU_FREE(a5)
+	clr.w	MU_POS(a5)
+	clr.w	MU_BRANCH(a5)
+	move.w	#1,MU_ENDING(a5)
+	move.w	#1,MU_ON(a5)
+	move.w	#$100,MU_VOL(a5)
+	move.w	#$100,MU_VOLT(a5)
+	clr.l	MU_FADE(a5)			; (773C, 773E)
+	clr.l	MU_NOSTOP(a5)			; (7740, 7742)
+	clr.l	MU_NEXT(a5)
+	clr.l	MU_PIECE(a5)
+	move.l	#10000,MU_TICKT(a5)
+	clr.l	MU_TIME(a5)
+	move.w	#1,MU_OVER(a5)
+	clr.w	MU_FLAGS(a5)
+	clr.w	MU_NTRACKS(a5)
+	clr.w	mu_head
+	clr.w	mu_tail
+	sf	mu_txon
+	move.l	#mu_tx,midi_tx
+	bsr	snd_start
+	move.l	VEC_TIMER_A.w,snd_old_ta
+	pea	mu_timer			; Xbtimer(Timer A, prescaler 200, 205 : 59.94 Hz)
+	move.w	#205,-(sp)
+	move.w	#7,-(sp)
+	clr.w	-(sp)
+	move.w	#31,-(sp)
+	trap	#14
+	lea	12(sp),sp
+	move.l	snd_a5,a5
+	move.l	#snd_hook,hook_snd
+	SND_LOCK				; (the game's volume : 200, set by the original before the
+	move.w	#$c8,d0				;  introduction)
+	bsr	mu_c985
+	SND_UNLOCK
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+; Removes the player : the sound stopped (0xc622), the bytes sent, Timer A off, the MIDI ACIA as the
+; TOS's
+snd_remove:
+	movem.l	d0-d2/a0-a2/a5,-(sp)
+	tst.l	hook_snd
+	beq.s	.f
+	clr.l	hook_snd
+	move.l	snd_a5,a5
+	SND_LOCK
+	bsr	mu_c622
+	SND_UNLOCK
+	bsr	snd_flush
+	move.w	#13,-(sp)			; Jdisint(Timer A)
+	move.w	#26,-(sp)
+	trap	#14
+	addq.l	#4,sp
+	move.l	snd_old_ta,VEC_TIMER_A.w
+	clr.l	midi_tx
+	move.b	#ACIA_TX_OFF,ACIA_MIDI.w
+	sf	mu_txon
+.f:	movem.l	(sp)+,d0-d2/a0-a2/a5
+	rts
+
+; The ring sent (at most 1 s : nothing connected, an emulator without MIDI)
+snd_flush:
+	move.l	$4ba.w,d1
+	add.l	#200,d1
+.w:	move.w	mu_tail,d0
+	cmp.w	mu_head,d0
+	beq.s	.f
+	cmp.l	$4ba.w,d1
+	bhi.s	.w
+	move.w	mu_head,mu_tail
+.f:	rts
+
+; The start : the messages of music.bin, each sent then its wait
+snd_start:
+	lea	music_bin,a2
+	move.l	(a2),d0
+	lsl.l	#2,d0
+	move.l	4(a2,d0.l),d0
+	lea	(a2,d0.l),a2
+	move.w	(a2)+,d3
+	subq.w	#1,d3
+.m:	move.w	(a2)+,d2
+	move.w	d2,d1
+	subq.w	#1,d1
+.b:	move.b	(a2)+,d0
+	bsr	mu_byte
+	dbra	d1,.b
+	btst	#0,d2
+	beq.s	.e
+	addq.l	#1,a2
+.e:	SND_LOCK
+	SND_UNLOCK
+	bsr	snd_flush
+	moveq	#SND_WAIT,d1
+	tst.b	keys+KEY_SPACE
+	bne.s	.k
+	tst.b	keys+KEY_ESC
+	beq.s	.t
+.k:	moveq	#SND_WAIT_KEY,d1
+.t:	add.l	$4ba.w,d1
+.w:	cmp.l	$4ba.w,d1
+	bhi.s	.w
+	dbra	d3,.m
+	rts
+
+; The MIDI ACIA's transmitter free (ikbd.i, interrupt ; d0-d1/a0) : the next byte of the ring ; the ring
+; empty : the transmitter's interrupt off
+mu_tx:
+	move.w	mu_tail,d0
+	cmp.w	mu_head,d0
+	beq.s	.off
+	lea	mu_buf,a0
+	move.b	(a0,d0.w),ACIA_MIDI+2.w
+	ifd	DEBUG_MEM
+	move.l	d0,-(sp)			; (the bytes sent : count at $3e0, the first ones in snd_log)
+	move.b	(a0,d0.w),d0
+	move.l	$3e0.w,d1
+	cmp.l	#SND_LOG,d1
+	bhs.s	.lg
+	lea	snd_log,a0
+	move.b	d0,(a0,d1.l)
+.lg:	addq.l	#1,$3e0.w
+	move.l	(sp)+,d0
+	endc
+	addq.w	#1,d0
+	and.w	#MU_BUF-1,d0
+	move.w	d0,mu_tail
+	cmp.w	mu_head,d0
+	bne.s	.r
+.off:	tst.b	mu_txon
+	beq.s	.r
+	move.b	#ACIA_TX_OFF,ACIA_MIDI.w
+	sf	mu_txon
+.r:	rts
+
+; Bytes waiting : the transmitter's interrupt on (the ACIA asks at once if it is free ; interrupts masked)
+mu_kick:
+	move.l	d0,-(sp)
+	move.w	mu_tail,d0
+	cmp.w	mu_head,d0
+	beq.s	.f
+	tst.b	mu_txon
+	bne.s	.f
+	st	mu_txon
+	move.b	#ACIA_TX_ON,ACIA_MIDI.w
+.f:	move.l	(sp)+,d0
+	rts
+
+; Timer A (59.94 Hz) : the original's interrupt 0xc129
+mu_timer:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	snd_a5,a5
+	ifd	DEBUG_MEM
+	addq.l	#1,$3e4.w			; (ticks ; 7730, 772C ; the ring : head, tail ; snd_log)
+	move.w	MU_POS(a5),$3e8.w
+	move.w	MU_CARD(a5),$3ea.w
+	move.l	#snd_log,$3f0.w
+	move.w	mu_head,$3ec.w
+	move.w	mu_tail,$3ee.w
+	endc
+	bsr	mu_c129
+	bsr	mu_kick
+	movem.l	(sp)+,d0-d7/a0-a6
+	bclr	#5,MFP_ISRA.w			; (MFP in software end of interrupt)
+	rte
+
+; d1.w = number of a piece (block of MUSIC.MID) -> a0 = its address
+snd_piece:
+	lea	music_bin,a0
+	and.l	#$ffff,d1
+	lsl.l	#2,d1
+	move.l	4(a0,d1.l),d1
+	add.l	d1,a0
+	rts
+
+; call_snd (ia.i) : d0 = the original's function, arguments d1-d5 / a0 -> d0 ; the other registers kept
+snd_hook:
+	movem.l	d1-d7/a0-a6,-(sp)
+	move.l	snd_a5,a5
+	cmp.l	#$7f4f,d0			; (a wait : the interrupt on)
+	bne.s	.k
+	bsr	snd_7f4f
+	bra.s	.y
+.k:	SND_LOCK
+	lea	snd_table(pc),a1
+.l:	move.l	(a1)+,d6
+	beq.s	.n
+	move.l	(a1)+,a2
+	cmp.l	d6,d0
+	bne.s	.l
+	jsr	(a2)
+	bra.s	.x
+.n:	moveq	#0,d0
+.x:	SND_UNLOCK
+.y:	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+snd_table:
+	dc.l	$7eeb,snd_7eeb,$7f11,snd_7f11,$7f2e,snd_7f2e,$c942,snd_c942,$c8aa,snd_c8aa
+	dc.l	$c2ee,snd_c2ee,$8a88,snd_8a88,$b76f,mu_b76f,$b724,snd_b724,$8494,snd_8494
+	dc.l	$83f6,snd_83f6,$8465,snd_8465,$3f764,snd_none,$3f7b4,snd_none
+	dc.l	0
+
+snd_none:
+	moveq	#0,d0
+	rts
+
+; 0x7f4f : the end of the piece awaited (nothing after it ; 652 = 0 : stopped at once) ; a new key :
+; stopped (the interrupt on : not locked)
+snd_7f4f:
+	tst.w	$652(a5)
+	beq.s	.s
+	SND_LOCK
+	sub.l	a0,a0
+	moveq	#0,d0
+	bsr	mu_c942
+	SND_UNLOCK
+	bsr	kb_reset
+.l:	tst.w	MU_OVER(a5)
+	bne.s	.f
+	bsr	vsync
+	move.l	snd_a5,a5
+	bsr	kb_next
+	move.l	snd_a5,a5
+	tst.w	d0
+	beq.s	.l
+.s:	SND_LOCK
+	moveq	#0,d0
+	bsr	mu_c2ee
+	SND_UNLOCK
+.f:	moveq	#0,d0
+	rts
+
+; 0x7eeb : d1.w = piece, d2.w = mode (0 at once, 1 after the current one, 2 after a fade of d3.w ticks,
+; 3 after the current one, then the current one again, 4 : stopped, faded in d3.w ticks) -> 1 (0x7d96 :
+; nothing if a piece is queued or the same one plays)
+snd_7eeb:
+	cmp.w	#-1,d1
+	beq.s	.f
+	tst.l	MU_NEXT(a5)
+	bne.s	.f
+	bsr	snd_piece
+	cmp.l	MU_PIECE(a5),a0
+	beq.s	.f
+	tst.w	d2
+	bne.s	.m1
+	bsr	mu_c8aa
+	bra.s	.f
+.m1:	cmp.w	#1,d2
+	bne.s	.m2
+	moveq	#0,d0
+	bsr	mu_c942
+	bra.s	.f
+.m2:	cmp.w	#2,d2
+	bne.s	.m3
+	move.w	d3,d0
+	moveq	#0,d1
+	bsr	mu_c8d6
+	bra.s	.f
+.m3:	cmp.w	#3,d2
+	bne.s	.m4
+	moveq	#4,d0
+	bsr	mu_c942
+	bra.s	.f
+.m4:	cmp.w	#4,d2
+	bne.s	.f
+	move.w	d3,d0
+	bsr	mu_c2ee
+.f:	moveq	#1,d0
+	rts
+
+snd_7f11:				; 0x7f11 : the music stopped
+	moveq	#0,d0
+	bra	mu_c2ee
+
+snd_7f2e:				; 0x7f2e : -> d0.w = 1 when the piece is over
+	moveq	#0,d0
+	tst.w	MU_OVER(a5)
+	beq.s	.f
+	moveq	#1,d0
+.f:	rts
+
+snd_c942:				; 0xc942 : d1.l = piece (handle of file 7 : block + 1 ; 0 : none),
+	sub.l	a0,a0			;  d2.w = flags
+	tst.l	d1
+	beq.s	.n
+	subq.w	#1,d1
+	bsr	snd_piece
+.n:	move.w	d2,d0
+	bra	mu_c942
+
+snd_c8aa:				; 0xc8aa : d1.l = piece (handle of file 7 : block + 1) at once
+	subq.w	#1,d1
+	bsr	snd_piece
+	bra	mu_c8aa
+
+snd_c2ee:				; 0xc2ee : d1.w = 0 at once, else faded in d1 ticks
+	move.w	d1,d0
+	bra	mu_c2ee
+
+snd_8a88:				; the driver's note : d1.w = channel, d2.w = note, d3.w = velocity
+	move.w	d1,d0
+	move.w	d2,d1
+	move.w	d3,d2
+	bra	mu_note
+
+snd_b724:				; 0xb724 : d1.l = slot (DGROUP offset, 0 : all), d2.w = id
+	move.l	d1,d0
+	move.w	d2,d1
+	bra	mu_b724
+
+snd_8494:				; 0x8494 : d1.l = slot (0 : none), d2.w = id
+	tst.l	d1
+	bne.s	snd_b724
+	rts
+
+snd_83f6:				; 0x83f6 : the sound effects stopped, the handles of the flight cleared
+	bsr	mu_b76f
+	clr.l	$9152(a5)
+	clr.l	$8d98(a5)
+	rts
+
+; 0x8465 : a sound effect (if 654) : d1.w = its record (DGROUP offset), d2.w = flags, d3.w = volume,
+; d4.w = pan, d5.w = id, a0.w = priority -> d0.l = handle (the slot's DGROUP offset, 0 : none)
+snd_8465:
+	moveq	#0,d0
+	tst.w	$654(a5)
+	beq.s	.f
+	move.w	a0,d6
+	moveq	#0,d0
+	move.w	d1,d0
+	lea	(a5,d0.l),a0
+	move.w	d2,d0
+	move.w	d3,d1
+	move.w	d4,d2
+	move.w	d5,d3
+	move.w	d6,d4
+	bra	mu_b343
+.f:	rts
+
+	section	bss
+snd_a5:		ds.l	1		; the state (DGROUP)
+snd_old_ta:	ds.l	1		; Timer A's vector before us
+mu_txon:	ds.b	1		; the MIDI ACIA's transmitter interrupt on
+	even
+	ifd	DEBUG_MEM
+snd_log:	ds.b	SND_LOG
+	endc
+	section	text

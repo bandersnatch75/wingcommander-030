@@ -1409,6 +1409,7 @@ F_3b4ee_end:
 	move.l	#$5415,d0
 	bsr	call_display
 	clr.w	$ac(a5)
+	SND	$b76f			; (0x83f6 : the sound effects stopped)
 	move.l	#$83f6,d0
 	bra	call_display
 
@@ -1508,6 +1509,7 @@ F_3c0bb_end:
 	move.l	#$5415,d0
 	bsr	call_display
 	clr.w	$ac(a5)
+	SND	$b76f			; (0x83f6 : the sound effects stopped)
 	move.l	#$83f6,d0
 	bra	call_display
 

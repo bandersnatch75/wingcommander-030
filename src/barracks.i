@@ -31,6 +31,7 @@ br_image:
 ; background, each slot's light 0xA, its picture and light 9 when used) ; mouse at (160, 100).
 barracks_start:
 	ENTER
+	SND	$7eeb,#$23,#2,#1	; the barracks' music
 	move.w	#BAR_SCENE,d0		; scene = the whole screen
 	move.w	#C_SCREEN,d1
 	bsr	ts_copy_desc

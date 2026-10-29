@@ -3162,7 +3162,7 @@ F_2e295:				; d0.w = t, d1.w = s
 .f:	rts
 .rank:	dc.b	1,2,2,3,3,6,4,4,6,7,7,8,8
 	even
-; d0.w = t, d1.w = s : music of the victory (0x7fff ; 0x7eeb : outside the model).
+; d0.w = t, d1.w = s : music of the victory (0x7fff : 0x7eeb, the piece by the victory ; call_snd).
 F_7fff:
 	tst.w	$65a(a5)
 	beq	.r
@@ -3177,22 +3177,41 @@ F_7fff:
 	bne	.b
 	moveq	#1,d0
 	bsr	F_45299
+	moveq	#$a,d1			; (the piece)
 	tst.w	d0
 	beq	.m
 	tst.w	d4
 	bne	.f
+	moveq	#9,d1
 	cmp.b	#-1,O_D1A2(a5,d5.w)
 	bne	.m
 	moveq	#3,d0
 	moveq	#0,d1
 	bsr	F_ae23
+	moveq	#9,d1
+	tst.w	d0
+	beq	.m
+	moveq	#6,d1
 	bra	.m
-.b:	cmp.w	G_WINGMAN(a5),d5
+.b:	moveq	#8,d1
+	cmp.w	G_WINGMAN(a5),d5
 	beq	.m
 	tst.w	d0
 	bne	.f
+	moveq	#7,d1			; an enemy : 0xB if 0xAE4C = 1 or 3 and C974 + 2 s = D3E6
+	cmp.w	#3,$ae4c(a5)
+	beq.s	.c
+	cmp.w	#1,$ae4c(a5)
+	bne.s	.m
+.c:	move.w	d5,d0
+	add.w	d0,d0
+	move.w	$c974(a5,d0.w),d0
+	cmp.w	$d3e6(a5),d0
+	bne.s	.m
+	moveq	#$b,d1
 .m:	move.l	#$7eeb,d0
 	bsr	call_display
+	SND	$7eeb,d1,#3,#0
 .f:	movem.l	(sp)+,d4-d5
 .r:	rts
 ; d0.w = t, d1.w = s : victory of t over s (music ; opponents : radio, points, counters).
@@ -3999,6 +4018,7 @@ F_312dd:
 	beq	.a
 	move.l	#$7eeb,d0
 	bsr	call_display
+	SND	$7eeb,#$15,#2,#0	; the TrainSim's music
 	move.w	#$1e,d0
 	cmp.w	#-1,$660b(a5)
 	bne	.a0

@@ -24,6 +24,7 @@ fu_start:
 	tst.w	$9d90(a5)
 	bne	.nm
 	move.w	#1,$7732(a5)
+	SND	$7eeb,#$20,#1,#0	; the music of the funeral (after the current piece)
 	moveq	#0,d1			; eulogies : lists 8 i (player : 1 + [239D + 2 [C256]], then 0 ;
 	moveq	#6,d4			;  wingman : 6, then 5)
 	moveq	#5,d5
@@ -142,8 +143,7 @@ fu_ceremony:
 ; After the second eulogy (fu_eulogy_end first) : scene erased (2E25) ; three volleys (q) : "Fire!"
 ; (colour 2E18), 10 images, subtitle erased ; 7 lines (table 2383 + bay, scale 0x10 : 9B0C + 1
 ; at each image), 24 images ; the coffin advances from the second (fu_advance). Then it
-; moves away until the 160th image (772C = 0 on the Falcon ; else the end of the music : not
-; done) ; player : "THE END" from the 110th (23B9). End : letters released (player), scenery
+; moves away until the 160th image (772C = 0) or the end of the music (with a player : sound.i) ; player : "THE END" from the 110th (23B9). End : letters released (player), scenery
 ; released (0x3ef82), scene released (0x5490), fade to colour 2E16, screen filled, palette restored.
 fu_volleys:
 	ENTER
@@ -195,6 +195,7 @@ fu_volleys:
 	blt	.q
 	moveq	#0,d4			; si
 	move.w	#1,$b0(a5)
+	SND	$c942,#0,#0		; (nothing after the piece)
 .f:	bsr	fu_image_cine
 	moveq	#1,d0			; (the bay and images 7 and 6 follow with no condition)
 	bsr	fu_advance
@@ -214,10 +215,15 @@ fu_volleys:
 	tst.w	$652(a5)
 	beq.s	.f3
 	cmp.w	#3,d0
-	bne	.nm
+	beq.s	.f3
+	move.l	#$7f2e,d0		; with music : until its end
+	bsr	call_snd
+	tst.w	d0
+	beq	.f
+	bra.s	.f4
 .f3:	cmp.w	#$a0,d4
-	ble.s	.f
-	tst.w	fu_p
+	ble	.f
+.f4:	tst.w	fu_p
 	beq.s	.r
 	clr.l	$9d60(a5)		; (0x70c4)
 .r:	clr.l	$9f46(a5)		; scenery released (0x3ef82 : 0x70c4, objects 2E08)
@@ -239,9 +245,9 @@ fu_volleys:
 	move.w	#$c7,$9eac(a5)
 	bsr	ej_fade
 	clr.w	$7732(a5)
+	SND	$7f11			; the music stopped
 	moveq	#0,d0
 	LEAVE
-.nm:	NONMOD	203			; (end at the end of the music, 0x7f2e)
 
 ; d0.w = q : the coffin moves away (q > 0) : 9AA8 - 1, 9AAA - 1 if 9AA8 is even, scale 9AB2 + 1 ;
 ; past x 0xA0 : the bay (9A8C + 1) and images 7 and 6 (9B16 + 2) follow.

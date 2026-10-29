@@ -99,6 +99,7 @@ bar_image:
 ; 100) ; rectangles redrawn each step (pilots ; Shotglass with the window).
 bar_start:
 	ENTER
+	SND	$7eeb,#$1e,#2,#1	; the bar's music
 	moveq	#3,d0
 	moveq	#0,d1
 	bsr	F_ae23
@@ -539,6 +540,7 @@ bar_click:
 
 ; end : the stars' images (0x3ef82), screen filled with 2E16
 bar_finish:
+	SND	$7f11			; the music stopped
 	bsr.s	bar_3ef82
 	move.w	#C_SCREEN,d0
 	move.b	$2e16(a5),d1

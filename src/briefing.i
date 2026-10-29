@@ -547,6 +547,20 @@ debrief_start:
 	ENTER
 	move.w	d0,d4
 	move.w	d1,d5
+	bsr	fm_points		; the music : 0x21 if no point or more than 70 % met, else 0x22
+	moveq	#$21,d2
+	tst.w	d0
+	beq.s	.mu
+	mulu.w	#100,d1
+	divu.w	d0,d1
+	cmp.w	#$46,d1
+	bhi.s	.mu
+	moveq	#$22,d2
+.mu:	moveq	#0,d1
+	move.w	d2,d1
+	SND	$7eeb,d1,#2,#1
+	move.w	d4,d0
+	move.w	d5,d1
 	bsr	F_3601a
 	bsr	db_542b
 	bsr	F_54aa
@@ -596,6 +610,7 @@ debrief_reply:
 
 ; after the lines : room freed, scene freed, clipping of the whole screen (0x5490).
 debrief_end:
+	SND	$7f11			; the music stopped
 	clr.l	$988C(a5)
 	clr.w	$9ed6(a5)
 	clr.w	$9ea8(a5)

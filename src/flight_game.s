@@ -48,6 +48,13 @@ BENCH_TURNS	equ	300
 
 	include	"falcon.i"
 	include	"ikbd.i"
+	ifd	DISPLAY			; the sound on a Roland MT-32 (MIDI port : sound.i) : the interactive
+	ifnd	AUTOTEST		;  program (-DNO_MUSIC : without)
+	ifnd	NO_MUSIC
+MT32		equ	1
+	endc
+	endc
+	endc
 	include	"diag.i"
 
 TURNS_MAX	equ	8		; turns caught up at most per frame (all without a frame except the
@@ -173,6 +180,10 @@ main:
 .mg2:	lea	state_mem,a5		; screen of the game at the start (world.init_screen)
 	bsr	init_display
 	bsr	init_screen
+	ifd	MT32
+	bsr	snd_install		; (772C = 1 : the original's path with a Roland MT-32)
+	lea	state_mem,a5
+	endc
 	ifd	DIAG
 	bsr	diag_state
 	endc
@@ -386,6 +397,9 @@ main:
 .memoire:
 	move.l	#msg_memory,exit_msg
 .output:
+	ifd	MT32
+	bsr	snd_remove
+	endc
 	ifd	DSP_GEOM
 	tst.b	dsp_geom		; DSP at rest (command 8 : host port interrupts
 	beq.s	.sd			;  off, waiting) ; the next program reloads it by
@@ -1253,7 +1267,8 @@ barracks_play:
 .tab:	dc.l	barracks_start,barracks_step,barracks_status,barracks_click,.over
 	dc.w	10			; (2 ticks of 60 Hz)
 	dc.l	0
-.over:	rts
+.over:	move.l	#$7f11,d0		; (0x38cf4 : the music stopped)
+	bra	call_snd
 
 ; d0.w = k : the bar's conversation k (bar_talk_start ; replies played by replies_loop, with
 ; their conditions : debrief_un ; bar_talk_end), or 3 : the killboard (bar_killboard, shown until a
@@ -2336,6 +2351,10 @@ msg_vt:		dc.b	", wrong pixels : ",0
 	include	"barracks.i"
 	include	"intro.i"
 	include	"attract.i"
+	ifd	MT32
+	include	"music.i"
+	include	"sound.i"
+	endc
 	include	"departure.i"
 	include	"display.i"
 	endc
@@ -2392,6 +2411,11 @@ data_mission:
 	cnop	0,4
 images_bin:
 	incbin	"images.bin"		; (make_images.py : files of the player)
+	endc
+	ifd	MT32
+	cnop	0,4
+music_bin:
+	incbin	"music.bin"		; (make_music.py : MUSIC.MID, the MT-32's start)
 	endc
 	ifd	DSP_GEOM
 	even

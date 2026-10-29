@@ -1098,3 +1098,31 @@ in `CLAUDE.md` (Architecture decisions).
   are in 16-bit arithmetic on the offset (`FE 02 02 44 FF` : minus 0xFF44 = forwards 0xBC).
 - **Next** : the Falcon's side (MIDI ACIA by interrupt, 60 Hz timer, the start's sysex), the game's side
   (`0x7eeb` / `0x7cc4` : the pieces in two buffers, `0x3f764`, `0x7f11`, `0x7f2e`, `0x8247`, `0x84b2`...).
+
+## 2026-10-29 : the MT-32 on the Falcon (VOL.PRG)
+- **Falcon** `src/sound.i` (VOL.PRG, `-DMT32` : the interactive program ; `-DNO_MUSIC` : without) : the
+  sound's state set as the original's after its start (772C = 1, 772E = 1, 7736 = 1, volume 0x100, then
+  0xc985(200) like the game) ; the MT-32's start : the 76 messages of `music.bin` (`make_music.py` :
+  `music.start_messages`), 240 ms after each like the original (Space or Esc held : 40 ms) : 18 s ; the
+  MIDI bytes : the ring of music.i, sent by the MIDI ACIA's transmitter interrupt (ikbd.i : `midi_tx`, the
+  shared vector $118 ; on while bytes wait, `mu_kick`) ; the 60 Hz interrupt : Timer A (prescaler 200,
+  205 : 59.94 Hz) ; the game's calls : `call_snd` (ia.i ; macros `SND`, `SFX` ; the 60 Hz interrupt
+  masked during each ; 0x7f4f waits with it on). All the pieces in memory (the original's two buffers :
+  0x3f764 / 0x3f7b4 do nothing) ; `0x7eeb` like `0x7d96` (nothing if a piece is queued or the same one
+  plays).
+- **Wired** : the introduction (0xc8aa, the conductor's notes : channel 10, note 0x25 ; 7730 is the
+  music's when 772C = 1, the clock of the images else), the fireworks' sounds (0x8465 / 0x8494, TrainSim
+  too), the demo (0x7eeb 0x17, its end : 0xc942 then 0x7f2e), the Game Over (0x16), the TrainSim (0x15), the
+  victories in flight (0x7fff : the piece by the victory, 6 to 0xB), the bar (0x1E), the barracks (0x23),
+  the commander's debriefing (0x21 / 0x22), the mission's debriefing (0x1D, the mechanic's sounds, 0x7f4f),
+  the death (0x20), the ejection (0x1F, its end), the landing (0x1C), the funeral (0x20, its end : no more
+  NONMOD 203). Not yet : the launch (0x3c0bb : its piece from 0x80db -> 0x463c0, not modelled), the
+  flight's director (0x8247 : the music by the situation, the engines' sounds), the other sound effects
+  (`disp_sound`, `call_sound` : 0x84b2's pan), Ctrl S.
+- **Checked** : Hatari, VOLMU.PRG (the bytes sent logged) : the 10 179 bytes of the start then the
+  introduction's music identical to the original's (bench) up to the fireworks ; only the conductor's notes
+  (they follow the images) and the sparks' pan (random) placed otherwise. Without a player (aff68, IAT :
+  hook_snd = 0) the logic is unchanged : the regression suite.
+- Trap : the `handle` macro gives the block + 1 (an image's handle : never 0) ; `snd_c8aa` takes 1 off.
+- To listen under Hatari : an MT-32 emulator (Munt) and Hatari's MIDI (`--midi on`, PortMidi : the output
+  port chosen in hatari.cfg, `sMidiOutPortName`).

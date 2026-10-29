@@ -255,6 +255,7 @@ F_39c55:
 	bsr	call_display
 	move.l	#$7eeb,d0
 	bsr	call_display
+	SND	$7eeb,#$1d,#2,#1	; the music
 	bsr	db_542b
 	add.w	d4,d4			; (2 g)
 	move.w	$2330(a5,d4.w),$9ade(a5)
@@ -326,13 +327,16 @@ F_39c55:
 	tst.w	d6
 	bne.s	.p
 	move.w	#$168,$9aea(a5)
-.p:	bsr	disp_sound			; (sound 0x59e)
+.p:
+	SFX	#$59e,#0,#$60,#$40,#0,#9	; the fighter's sound
+	move.l	d0,db_snd
 	move.w	#1,$b0(a5)
 	moveq	#$1e-1,d7		; the fighter advances
 .a:	bsr	F_394d3
 	subq.w	#2,$9aba(a5)
 	subq.w	#2,$9ace(a5)
 	dbra	d7,.a
+	SND	$8494,db_snd,#0		; (released)
 	move.w	$9ab8(a5),d0		; mechanic
 	add.w	#$b4,d0
 	move.w	d0,$9aec(a5)
@@ -341,7 +345,8 @@ F_39c55:
 	move.w	d0,$9aee(a5)
 	moveq	#0,d6
 	move.w	$237b(a5,d4.w),d6	; mouth : bytes, 0x40 at the end
-	bsr	disp_sound			; (sound 0x58e)
+	SFX	#$58e,#0,#$60,#$40,#0,#9	; the mechanic's sound
+	move.l	d0,db_snd
 	move.w	#1,$b0(a5)
 	moveq	#0,d7
 .b:	cmp.w	#$1d,$c752(a5)
@@ -374,6 +379,7 @@ F_39c55:
 .b5:	addq.w	#1,d7
 	cmp.w	#$1e,d7
 	blt	.b
+	SND	$8494,db_snd,#0
 	move.w	#$a98e,p_desc		; subtitle (0x109b2 : "%X%Y%F%s%P")
 	clr.w	p_dclip
 	moveq	#0,d0
@@ -399,7 +405,8 @@ F_39c55:
 	move.l	d0,a0
 	move.w	#$12c,d0		; (300 ticks of 60 Hz or a key)
 	jsr	(a0)
-.w:	clr.w	$9ed6(a5)		; scene released, the whole screen's clip (0x5490)
+.w:	SND	$7f4f			; the end of the music awaited (a key : stopped)
+	clr.w	$9ed6(a5)		; scene released, the whole screen's clip (0x5490)
 	clr.w	$9ea8(a5)
 	move.w	#$c7,$9eac(a5)
 	move.w	#$a98e,p_desc
@@ -408,6 +415,7 @@ F_39c55:
 	move.b	$2e16(a5),d0
 	move.w	d0,p_col
 	bsr	tm_fill
+	SND	$7f11			; the music stopped
 	moveq	#0,d0
 	LEAVE
 .l3:	dc.w	3,$8c,$58,2,0,$80,0,0
@@ -422,5 +430,6 @@ F_39c55:
 	dc.w	$7e,-$d,-$1c,0
 
 	section	bss
+db_snd:	ds.l	1		; handle of the sound effect of F_39c55
 hook_wait: ds.l	1		; the debriefing's wait (0x7adb ; VOL.PRG : flight_game.s) : d0.w = ticks
 	section	text
