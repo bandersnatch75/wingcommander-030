@@ -506,7 +506,8 @@ status_text:
 	SORTIE
 
 ; d0.w = x, d1.w = y : a click, Enter or Space (0x3693e : the first zone holding it) -> d0.w = 4 the
-; door, 5 the TrainSim, else -1 (Shotglass, the pilots, the scores : not done yet)
+; door, 5 the TrainSim, 0-2 a conversation (Shotglass, a pilot, if there), else -1 (the scores : not
+; done yet)
 bar_click:
 	lea	BAR_ZONES(a5),a0
 	moveq	#0,d2
@@ -521,8 +522,13 @@ bar_click:
 	cmp.w	8(a0),d1
 	bgt.s	.n
 	cmp.w	#BAR_DOOR,d2
-	blt.s	.no
-	move.w	d2,d0
+	bge.s	.r
+	cmp.w	#3,d2			; (0-2 : the character there)
+	bge.s	.no
+	lea	bar_img_b,a0
+	tst.l	(a0,d2.w*4)
+	beq.s	.no
+.r:	move.w	d2,d0
 	rts
 .n:	lea	10(a0),a0
 	addq.w	#1,d2
@@ -532,6 +538,13 @@ bar_click:
 
 ; end : the stars' images (0x3ef82), screen filled with 2E16
 bar_finish:
+	bsr.s	bar_3ef82
+	move.w	#C_ECRAN,d0
+	move.b	$2e16(a5),d1
+	bra	m_remplir
+
+; 0x3ef82 : the series' scenery (the stars' images 9F46, objects 2E08) released
+bar_3ef82:
 	movem.l	d4-d5,-(sp)
 	clr.l	$9f46(a5)
 	moveq	#0,d4
@@ -547,11 +560,72 @@ bar_finish:
 .d1:	addq.w	#1,d4
 	cmp.w	#4,d4
 	blt.s	.d
+	movem.l	(sp)+,d4-d5
+	rts
+
+; d0.w = k : before the conversation k (0x37301 ; model : bar.talk_start) : the stars' images and the
+; background released ; scene : the screen from line 24, screen filled with 2E16 (0x542b) ;
+; subtitles (0x54aa) ; RECROOM.VGA block 1 (backgrounds of the close-ups) in [988C] ; [9770] = 2 ;
+; db_m = its replies (mission.bin, parts 9-11 : Shotglass, pilot 1, pilot 2), played by debrief_un.
+bar_talk_start:
+	ENTREE
+	move.w	d0,d4
+	bsr	bar_3ef82
+	bsr	db_542b
+	bsr	F_54aa
+	move.l	#POIGNEE_BAR+1,$988c(a5)
+	move.w	#2,$9770(a5)
+	move.b	$c256(a5),d0
+	ext.w	d0
+	move.b	$c255(a5),d1
+	ext.w	d1
+	lea	donnees_mission+36,a0
+	move.l	(a0,d4.w*4),d2
+	bsr	br_mission
+	move.l	a0,db_m
+	beq.s	.nm
+	moveq	#0,d0
+	SORTIE
+.nm:	NONMOD	210			; (no conversation for this mission : another campaign)
+
+; after the replies (model : bar.talk_end) : 0x34b2e's end (subtitle, faces ; the close-ups' stars) ;
+; the bar back : [988C] released, whole screen, the window and its stars (6, to the left),
+; background, screen filled with 2E16 ; the next step redraws everything.
+bar_talk_end:
+	ENTREE
+	bsr	fu_eloge_fin
+	cmp.w	#1,$165f(a5)
+	bne.s	.s
+	bsr	bar_3ef82
+	clr.w	$165f(a5)
+.s:	clr.l	$988c(a5)
+	clr.w	$9ea8(a5)
+	move.w	#$c7,$9eac(a5)
+	move.w	#BAR_SCENE,d0
+	move.w	#C_ECRAN,d1
+	bsr	ts_copy_desc
+	clr.w	BAR_SCENE+4(a5)
+	clr.w	BAR_SCENE+6(a5)
+	move.w	#$13f,BAR_SCENE+8(a5)
+	move.w	#$c7,BAR_SCENE+$a(a5)
+	move.w	#BAR_WINDOW,d0
+	moveq	#$36,d1
+	moveq	#$23,d2
+	move.w	#$92,d3
+	moveq	#$48,d4
+	bsr	bar_clip
+	moveq	#0,d0
+	bsr	f_3eeda
+	move.w	#BAR_WINDOW,d0
+	moveq	#-1,d1
+	moveq	#6,d2
+	bsr	fu_etoiles_init
+	move.l	#POIGNEE_BAR,bar_background
 	move.w	#C_ECRAN,d0
 	move.b	$2e16(a5),d1
 	bsr	m_remplir
-	movem.l	(sp)+,d4-d5
-	rts
+	st	bar_first
+	SORTIE
 
 	section	bss
 bar_img_b:	ds.l	3		; images of Shotglass and the two pilots (0 : none)

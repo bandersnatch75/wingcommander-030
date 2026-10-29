@@ -114,13 +114,19 @@ brief_jouer:
 	move.l	a2,br_anim
 	moveq	#0,d0
 	move.b	(a1),d0
-	moveq	#$3f,d1			; (au-dela de 0x3b, 6 bits : pas de preparation, la scene de la
+	cmp.b	#$ff,d0			; accessory : bit 0x40 of the scene (1661 ; 0xff : unchanged)
+	beq.s	.ac
+	clr.w	$1661(a5)
+	btst	#6,d0
+	beq.s	.ac
+	move.w	#1,$1661(a5)
+.ac:	moveq	#$3f,d1			; (au-dela de 0x3b, 6 bits : pas de preparation, la scene de la
 	and.w	d0,d1			;  precedente continue ; 255 : suite d'un gros plan)
 	cmp.w	#$3b,d1
 	bls.s	.sc
-	move.w	br_prec,d0
-.sc:	move.w	d0,br_scene
-	move.w	d0,br_dern
+	move.w	br_prec,d1
+.sc:	move.w	d1,br_scene
+	move.w	d1,br_dern
 	move.b	1(a1),d0		; couleur du parleur en 9886 (0xff : celle du precedent)
 	cmp.b	#$ff,d0
 	beq.s	.cp
@@ -395,15 +401,36 @@ brief_visage:
 	move.w	d0,d4			; si
 	move.w	$1659(a5),d5		; c
 	cmp.w	#2,d5
-	beq	.nm
+	beq.s	.st
 	cmp.w	#8,d5
-	beq	.nm
+	beq.s	.st
 	moveq	#-1,d0
 	cmp.w	#13,d5
 	bhi.s	.f0
 	move.b	.fonds(pc,d5.w),d0
 	ext.w	d0
 .f0:	move.w	d0,$165D(a5)
+	bra.s	.f1
+.st:	move.w	d5,d0			; stars behind the character (the bar) : 2 : background 0, stars in
+	lsr.w	#3,d0			;  the scene cut at y 0x4C (9D46) ; 8 : background 1, stars in the
+	move.w	d0,$165D(a5)		;  whole scene
+	moveq	#0,d0
+	bsr	f_3eeda
+	move.w	#BR_SCENE,d0
+	cmp.w	#2,d5
+	bne.s	.s8
+	lea	BR_SCENE(a5),a0
+	lea	$9D46(a5),a1
+	moveq	#16-1,d0
+.sc:	move.b	(a0)+,(a1)+
+	dbra	d0,.sc
+	move.w	#$4C,$9D50(a5)
+	move.w	#$9D46,d0
+.s8:	moveq	#-1,d1
+	moveq	#$10,d2
+	bsr	fu_etoiles_init
+	move.w	#1,$165F(a5)
+.f1:
 	cmp.w	$165B(a5),d4
 	beq.s	.l
 	clr.l	$9888(a5)
@@ -428,23 +455,21 @@ brief_visage:
 	moveq	#-1,d0
 	moveq	#-1,d1
 	bra	brief_visage_image
-.nm:	NONMOD	139			; (gros plan : zoom)
 .fonds:	dc.b	4,5,-1,1,2,-1,-1,-1,-1,2,0,1,0,1
 
 ; 0x35b0c : d0.w = bouche, d1.w = yeux : image d'un gros plan : fond (selon [9770] et [165D]), visage
 ; [9888] image 0, yeux (image yeux + 0xB en (98A4, 98A6)) et bouche (image bouche + 1 en (98A0,
-; 98A2)) si > -1, avant-plans [9AE0] (1659 = 5 : image 10 ; 6 : 10 et 11) ; effet ou accessoire :
-; non modelises
+; 98A2)) si > -1, accessory ([9890] image max(165B, 1), 1661), avant-plans [9AE0] (1659 = 5 : image
+; 10 ; 6 : 10 et 11) ; stars first when 165F (0x3b07b)
 brief_visage_image:
 	movem.l	d4-d7,-(sp)
 	move.w	d0,d6
 	move.w	d1,d7
 	move.w	$1659(a5),d5
 	cmp.w	#1,$165F(a5)
-	beq	.nm
-	tst.w	$1661(a5)
-	bne	.nm
-	move.w	$9770(a5),d0
+	bne.s	.e
+	bsr	fu_etoiles
+.e:	move.w	$9770(a5),d0
 	cmp.w	#3,d0
 	bne.s	.t1
 	move.b	C_FOND(a5),d0
@@ -483,7 +508,17 @@ brief_visage_image:
 	moveq	#1,d3
 	add.w	d6,d3
 	bsr	brief_image
-.o:	cmp.w	#5,d5
+.o:	tst.w	$1661(a5)
+	beq.s	.o2
+	moveq	#0,d0
+	moveq	#0,d1
+	move.l	$9890(a5),d2
+	move.w	$165B(a5),d3
+	cmp.w	#1,d3
+	bge.s	.o1
+	moveq	#1,d3
+.o1:	bsr	brief_image
+.o2:	cmp.w	#5,d5
 	beq.s	.a5
 	cmp.w	#6,d5
 	bne.s	.f
@@ -501,7 +536,6 @@ brief_visage_image:
 	bsr	brief_image
 .f:	movem.l	(sp)+,d4-d7
 	rts
-.nm:	NONMOD	139			; (gros plan : effet ou accessoire)
 
 ; d0.w = scene : premiere image (0 salle et ecran mural, 1 salle, 5 fin, 2 et 3 commandant devant
 ; l'ecran, 20 a 30 gros plan) ; autres : non modelisees
@@ -1229,6 +1263,12 @@ brief_pas:
 	clr.w	br_itere
 	move.w	#-1,br_mint
 	move.w	br_scene,d0
+	cmp.w	#20,d0			; (close-ups : B0 = 1, 0x3595f)
+	blt.s	.i0
+	cmp.w	#30,d0
+	bgt.s	.i0
+	move.w	#1,$B0(a5)
+.i0:
 	cmp.w	#10,d0			; (debriefing : travelling de la salle)
 	bne.s	.i11
 	clr.w	$164F(a5)
@@ -1562,10 +1602,15 @@ brief_pas:
 	cmp.w	#$A,br_an+8
 	bne.s	.sv3
 	move.w	#-1,br_an+8
-.sv3:	move.w	br_ph+8,d0
+.sv3:	subq.w	#1,$B0(a5)		; (an image every [B2] steps)
+	bgt.s	.svp
+	move.w	$B2(a5),$B0(a5)
+	move.w	br_ph+8,d0
 	move.w	br_an+8,d1
 	bsr	brief_visage_image
 	bra.s	.image
+.svp:	moveq	#BR_PAS,d0
+	SORTIE
 
 .att:	tst.w	br_n			; attente
 	beq.s	.fin

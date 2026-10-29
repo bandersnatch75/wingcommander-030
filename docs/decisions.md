@@ -848,3 +848,26 @@ dans `CLAUDE.md` (Decisions d'architecture).
   scene animee (goutte, eclaboussure, lampe), environ 25 changements d'ecran par seconde.
 - **Suite** : conversations du bar (`0x34b2e` mode 2), tableau des victoires (`0x375d5`), parties
   sauvees (`0x38943`, SAVEGAME.WLD), medailles.
+
+## 2026-10-29 : conversations du bar (0x34b2e mode 2)
+- Le moteur des repliques (briefing.py / briefing.i, deja verifie sur le briefing et les funerailles)
+  joue aussi les conversations du bar ; complements : scene masquee sur 6 bits, accessoire (bit 0x40,
+  `1661`), fonds 2 et 8 des gros plans (champ d'etoiles derriere le personnage, `165F`), compteur
+  `B0` / `B2` des gros plans (`0x3595f`). Modele `bar.talk` (`talk_start`, `talk_end`).
+- **Verifie** contre l'original : `verif_anim.py -b k` (banc : `campagne.txt` jusqu'au bar, clic sur
+  le personnage ; l'etat de l'original pris a l'appel de `0x3af36` par la scene, pour comparer aussi sa
+  mise en place) : Shotglass 8 repliques sur 8, pilote 1 10 sur 10, pilote 2 7 sur 7 identiques image
+  par image ; le briefing toujours 21 sur 21. Pieges de l'outil : les repliques se numerotent depuis le
+  debut de la liste (`[9A6A + 4 k]`), pas depuis la premiere vue (le clic du banc abrege la premiere) ;
+  la recopie doit etre accrochee avant le clic.
+- **Fait (68030)** : briefing.i (memes complements), bar.i (`bar_talk_start`, `bar_talk_end`,
+  `bar_3ef82`, `bar_click` rend 0-2), `mission.bin` parties 9-11 (les trois listes, format des
+  briefings), `images.bin` : RECROOM.VGA bloc 1, TALKING.VGA en entier. VOL.PRG : `scene_play` appelle
+  la routine de la scene pour les resultats 0-2 (`bar_talk` : `repliques_boucle` avec les conditions,
+  Espace : replique suivante) puis reprend. `-DSTART_BAR` : VOL.PRG commence au bar (serie 1, mission
+  0), souris sur Shotglass (Hatari : Entree lance la conversation). aff68 : SCRIPT deplace en
+  0xA00000 (images.bin depasse 3 Mo).
+- **Verifie** : `BAR=1 aff68.py` : les trois conversations pas a pas (4 824 images), la fin et un pas
+  du bar : 0 ecart ; Hatari : conversation de Shotglass, Espace, retour au bar anime. Echap envoye par
+  `keyseq.sh` n'a pas arrete la conversation (Espace, oui) : a essayer a la main.
+- **Suite** : tableau des victoires (`0x375d5`), parties sauvees (`0x38943`), medailles.

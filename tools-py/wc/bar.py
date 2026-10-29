@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# The bar (0x36a71; the conversations, 0x34b2e mode 2, and the pilot scores, 0x375d5, come later):
+# The bar (0x36a71; the pilot scores, 0x375d5, come later):
 # background (file 5 block 0), Shotglass and the two pilots of the mission at their tables (file 5
 # blocks 0xB and pilot + 3), animated by scripts of bytes, stars behind the window; status line (the
-# text of the zone under the mouse); a click, Enter or Space on a zone: 4 the door (barracks), 5 the
-# TrainSim. The original draws into a buffer off the screen (9ED6, 0xdc35) and copies pieces of it;
+# text of the zone under the mouse); a click, Enter or Space on a zone: 0-2 a conversation (talk), 4
+# the door (barracks), 5 the TrainSim. The original draws into a buffer off the screen (9ED6, 0xdc35) and copies pieces of it;
 # here the scene is the screen itself (same drawings, same clips: same pixels). Same conventions as
 # mission.py (Mem: DGROUP little-endian; boundaries: m.affichage). Without a screen (bench), drawing
 # is skipped.
@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import briefing  # noqa: E402
 import cockpit  # noqa: E402
 import funerailles  # noqa: E402
 import ia  # noqa: E402
@@ -34,6 +35,7 @@ TEXTS = 0x1B9E          # text of each zone (far pointers; [1B98], [1B9A], [1B9C
 DEFAULT_TEXT = 0x17BA   # far pointer: " "
 CLIP_A, CLIP_B = 0xFC80, 0xFC90          # (the original: descriptors on its stack)
 DOOR, TRAINSIM = 4, 5
+TALK_PARTS = (4, 8, 6)  # BRIEFING.000 part of the replies of Shotglass, pilot 1, pilot 2 (0x35f33)
 
 
 def _has_screen(m):
@@ -234,15 +236,66 @@ def zone_at(m, x, y):
 
 
 def click(m, s, x, y):
-    """A click, Enter or Space at (x, y) (0x3693e: the first zone holding it) -> DOOR, TRAINSIM, or
-    None (Shotglass, the pilots, the scores: not done yet)."""
+    """A click, Enter or Space at (x, y) (0x3693e: the first zone holding it) -> DOOR, TRAINSIM, 0-2
+    (a conversation: Shotglass, a pilot, if there), or None (the scores: not done yet)."""
     k = 0
     while m.w(ZONES + 10 * k) != -1:
         e = ZONES + 10 * k + 2
         if m.w(e) <= x <= m.w(e + 4) and m.w(e + 2) <= y <= m.w(e + 6):
-            return k if k in (DOOR, TRAINSIM) else None
+            if k in (DOOR, TRAINSIM) or k < 3 and s.img[k]:
+                return k
+            return None
         k += 1
     return None
+
+
+def talk_start(m, s, k):
+    """Before the conversation k (0x37301): the stars' images (0x3ef82) and the background released;
+    scene: the screen from line 24 (Falcon; the original: its buffer 9ED6 cut at y 0x7F, copied at
+    y 0x18 : 0x542b's), screen filled with 2E16; subtitles (0x54aa); RECROOM.VGA block 1 (the
+    backgrounds of the close-ups) in [988C]; 0x34b2e mode 2 ([9770]). -> the replies (BRIEFING.000
+    block 4 series + mission, part TALK_PARTS[k])."""
+    mission.F_3ef82(m)
+    m.affichage(0x10612, s.background)
+    m.affichage(0x542B)
+    mission.F_54aa(m)
+    m.sl(0x988C, m.affichage_l(0x72DB, BAR_FILE, 1, 0))
+    m.sw(0x9770, 2)
+    return briefing.repliques(mission._s8(m.b(0xC256)), mission._s8(m.b(0xC255)), TALK_PARTS[k])
+
+
+def talk_end(m, s):
+    """After the replies: 0x34b2e's end (subtitle cleared, face images released ; stars' images
+    released if the close-ups had stars: 165F) ; the bar back (0x3738e): [988C] released, whole
+    screen, the window and its stars (6, to the left), background, screen filled with 2E16; the
+    next step redraws everything."""
+    funerailles.eloge_fin(m)
+    if m.w(0x165F) == 1:
+        mission.F_3ef82(m)
+        m.sw(0x165F, 0)
+    m.frontiere(0x70C4, 0x988C, 0)
+    m.sl(0x988C, 0)
+    m.sw(0x9EA8, 0)
+    m.sw(0x9EAC, 0xC7)
+    m.d[SCENE:SCENE + 0x10] = m.d[SCREEN:SCREEN + 0x10]
+    _desc_full(m, SCENE)
+    _clip(m, WINDOW, (0x36, 0x23, 0x92, 0x48))
+    m.affichage(0x3EEDA, 0)
+    funerailles.etoiles_init(m, WINDOW, -1, 6)
+    s.background = m.affichage_l(0x72DB, BAR_FILE, 0, 0)
+    if _has_screen(m):
+        P.tm_remplir(m, SCREEN, m.b(0x2E16) & 0xFF)
+    s.first = True
+
+
+def talk(m, s, k):
+    """The conversation k, step by step (briefing.jouer: IMAGE or PAS)."""
+    reps = talk_start(m, s, k)
+    prec = None
+    for j in briefing.suite(m, reps):
+        yield from briefing.jouer(m, reps[j], prec)
+        prec = briefing.scene_jouee(reps[j], prec)
+    talk_end(m, s)
 
 
 def finish(m, s):

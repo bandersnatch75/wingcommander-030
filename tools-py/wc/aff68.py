@@ -50,7 +50,7 @@ MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i",
 SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
-                                                  0x240000, 0x300000, 0x600000)
+                                                  0x240000, 0x300000, 0xA00000)
 PILE, RETOUR = 0xFFFF0, 0xF00
 OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4, "pas": 5, "mort": 6, "ejection": 7, "perdu": 8, "appontage": 9,
        "debrief_debut": 10, "debrief_rep": 11, "debrief_fin": 12,
@@ -882,6 +882,23 @@ def bar_case(m, u):
         r68 = u.fonction("bar_click", d0=x, d1=y) & 0xFFFF
         if r68 != {None: 0xFFFF}.get(r, r):
             print(f"bar : click ({x}, {y}) : 68030 {r68}, model {r}")
+            return 1
+    for k in range(3):                   # the conversations, step by step, then a step of the bar
+        if not s.img[k]:
+            continue
+        reps = BAR.talk_start(m, s, k)
+        u.fonction("bar_talk_start", d0=k)
+        if not comparer(m, u, f"bar : talk {k}, start", vues=True):
+            return 1
+        r = repliques_cas(m, u, reps, f"bar : talk {k}")
+        if r is None:
+            return 1
+        print(f"  (talk {k} : replies {r[0]}, {r[1]} images)")
+        BAR.talk_end(m, s)
+        u.fonction("bar_talk_end")
+        BAR.step(m, s)
+        u.fonction("bar_step")
+        if not comparer(m, u, f"bar : talk {k}, end and a step"):
             return 1
     BAR.finish(m, s)
     u.fonction("bar_finish")

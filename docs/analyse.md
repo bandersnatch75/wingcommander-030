@@ -1519,6 +1519,14 @@ captures toutes les 60 ticks).
     au milieu de l'ecran de la vue, a une hauteur au hasard (`0xae23(0x4e)` + 0x1D) ; 6 lignes
     (`0x40c49`, `0x40a52`, `0x40a1f` : nom, score ; formats `0x319E`, `0x31A3`) ; attente
     (`0x408e8`, `0x40955`) ; zones rendues (`0xe101`).
+- **Gros plans (`0x357c2`, `0x35b0c`, `0x3595f`), complements vus au bar** : la scene d'une replique
+  est son octet masque sur 6 bits (`[bp-0xa]`), le bit 0x40 met `1661` (accessoire : `[9890]`,
+  TALKING.VGA bloc 0xB, image max(`165B`, 1), dessinee apres la bouche) ; 0xFF : `1661` inchange. Fonds
+  `1659` = 2 (`165D` = 0 ; `0x3eeda(0)`, `9D46` = `9ED6` coupe en y 0x4C, etoiles `0x3af36(9D46, -1,
+  0x10)`) et 8 (`165D` = 1, etoiles dans toute la scene) : `165F` = 1, les etoiles avancent (`0x3b07b`)
+  avant chaque image du gros plan ; a la fin de `0x34b2e`, `165F` : `0x3ef82`, `165F` = 0. `0x3595f` :
+  une image tous les `[B2]` pas (`B0` = 1 au debut ; `B2` = 1 dans le banc) ; une touche (`0x7944`)
+  abrege la replique (le clic du banc, encore tenu, abrege la premiere conversation).
 - **Une mission `0x40514`** (debut) : `0x104e8(0)` ; tant qu'aucune mission n'est choisie :
   drapeaux de la fin de mission remis (`3006`, `3008` = -1, `2FFA`-`3000` = 0) ; hors `3004` : **le
   bar `0x36a71`** (rend 5 : le TrainSim `0x419ee`) ; sinon **la chambree `0x38a1d`** (6 : retour au
@@ -1541,9 +1549,13 @@ captures toutes les 60 ticks).
   rectangle (54, 35)-(146, 72)). Boucle : toutes les n ticks (`0xee5e` / `0xe1b6`), les trois
   personnages animes (scripts d'octets : `[1B28 + 2 k]`, image par octet, FF : fin -> geste d'attente
   tire au hasard : 9 + `0xae23(3)`), les etoiles (`0x3b07b`), recopie ; evenements (`0xe990`) : clic,
-  Entree, Espace -> zone sous la souris (`0x3693e`) : 0-2 conversation (`0x34b2e(2, ...)` : decor du bar
-  rendu, scene lignes 24-151, sous-titres `0x54aa`, BRIEFING.VGA bloc 1 en `988C` ; ensuite decor et
-  etoiles recharges) ; 3 : `0x375d5` (tableau des victoires, si `[84C0]` ticks ont passe) ; 4, 5 :
+  Entree, Espace -> zone sous la souris (`0x3693e`) : 0-2 conversation, si le personnage est la
+  (`[98EA + 4 k]`) (faite : `bar.talk`, identique image par image a l'original : `verif_anim.py -b k`) :
+  etoiles (`0x3ef82`) et decor rendus, scene `9ED6` coupee en y 0x7F et recopiee en y 0x18 (`9EA8`,
+  `9EAC`), sous-titres `0x54aa`, ecran rempli de 2E16, RECROOM.VGA bloc 1 (fonds des gros plans) en
+  `988C`, **`0x34b2e(2, [9A6A + 4 k], [9A76 + 4 k])`** (repliques : BRIEFING.000 parties 4 Shotglass,
+  8 le pilote 1, 6 le pilote 2 ; `0x35f33`) ; ensuite `988C` rendu, decoupe de l'ecran entier, vitre et
+  ses etoiles (6), decor recharge, ecran rempli de 2E16, le pas suivant redessine tout (`[bp-0x17]`) ; 3 : `0x375d5` (tableau des victoires, si `[84C0]` ticks ont passe) ; 4, 5 :
   sortie. Fin : images rendues, decor (`0x3ef82`), police, fondu, musique.
 - **Chambree `0x38a1d`** (overlay `0x379c0`, 0x13B2 octets ; faite : `barracks.py`, au pixel pres
   contre le banc, 748 pas sur 749 : le seul ecart est le curseur au premier pas) -> rend 7 (la mission :

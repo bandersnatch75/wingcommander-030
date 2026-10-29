@@ -182,6 +182,12 @@ main:
 	move.w	#1,$300c(a5)		; (test : the barracks first, a game loaded)
 	bra.s	.brk
 	endc
+	ifd	START_BAR
+	move.w	#1,$300c(a5)		; (test : the bar first, the mouse on Shotglass ; series 1,
+	move.b	#1,$c256(a5)		;  mission 0)
+	clr.b	$c255(a5)
+	bra	.bar
+	endc
 	bsr	title_menu		; title menu : Start Vega Campaign, or keys 1 to 4 : TrainSim
 	lea	travail,a5
 	tst.w	d0
@@ -1138,21 +1144,43 @@ new_campaign:
 ; BAR_TRAINSIM, or -1 (Esc, or a branch not done).
 bar_play:
 	lea	.tab(pc),a0
-	bra.s	scene_play
+	bra	scene_play
 .tab:	dc.l	bar_start,bar_step,bar_status,bar_click,bar_finish
 	dc.w	45			; (9 ticks of 60 Hz)
+	dc.l	bar_talk		; (clicks 0-2 : a conversation)
 
 ; The barracks (barracks.i), interactive : a step every 2 ticks of 60 Hz. -> d0.l = BR_MISSION,
 ; BR_BACK, BR_QUIT, or -1 (Esc, or a branch not done).
 barracks_play:
 	lea	.tab(pc),a0
-	bra.s	scene_play
+	bra	scene_play
 .tab:	dc.l	barracks_start,barracks_step,barracks_status,barracks_click,.fin
 	dc.w	10			; (2 ticks of 60 Hz)
+	dc.l	0
 .fin:	rts
 
+; d0.w = k : the bar's conversation k (bar_talk_start ; replies played by repliques_boucle, with
+; their conditions : debrief_un ; bar_talk_end) -> d0.l = -1 if a branch is not done.
+bar_talk:
+	move.w	d0,bt_k
+	lea	.start(pc),a0
+	bsr	logique
+	tst.l	d0
+	bmi.s	.f
+	move.w	#1,aff_dac_change	; (screen converted whole)
+	clr.w	brief_k
+	lea	debrief_un,a0
+	bsr	repliques_boucle
+	lea	bar_talk_end,a0
+	bsr	logique
+	move.w	#1,aff_dac_change
+.f:	rts
+.start:	move.w	bt_k,d0
+	bra	bar_talk_start
+
 ; A scene with zones, interactive (a0 = its routines : start, step, status line, click (d0.w = x, d1.w
-; = y -> d0.w = a result, or -1), finish ; then the step's period in units of 1/300 s) : a step each
+; = y -> d0.w = a result, or -1), finish ; then the step's period in units of 1/300 s ; then a routine
+; for the results 0-2, after which the scene goes on : d0.w = the result, or 0 : none) : a step each
 ; period (the clock 84B4 : ticks of 60 Hz) ; the mouse (relative moves of ikbd.i) : status line and
 ; cursor (bar_cursor) ; a click (left button), Enter or Space on a zone ; Esc : quit. -> d0.l = the
 ; click's result, or -1 (Esc).
@@ -1164,6 +1192,10 @@ scene_play:
 	tst.l	d0
 	bne	.err
 	lea	travail,a5
+	ifd	START_BAR
+	move.w	#112,$84ee(a5)
+	move.w	#77,$84f0(a5)
+	endc
 	move.w	#1,aff_dac_change	; (screen converted whole)
 	bsr	kb_reset
 	clr.l	souris_dx
@@ -1203,7 +1235,7 @@ scene_play:
 	bne.s	.c
 	bsr	kb_next
 	cmp.w	#1,d0			; Esc
-	beq.s	.q
+	beq	.q
 	cmp.w	#$1c,d0			; Enter, Space : as a click
 	beq.s	.c
 	cmp.w	#$39,d0
@@ -1224,7 +1256,25 @@ scene_play:
 	jsr	(a0)
 	tst.w	d0
 	bmi	.l
-	move.w	d0,d7
+	cmp.w	#3,d0			; (0-2 : the scene's routine, then on)
+	bge.s	.c2
+	move.l	scene_tab,a0
+	move.l	22(a0),d1
+	beq.s	.c2
+	move.l	d1,a0
+	jsr	(a0)
+	tst.l	d0
+	bmi	.err
+	lea	travail,a5
+	bsr	kb_reset
+	clr.l	souris_dx
+	move.b	souris_boutons,tmn_buttons
+	bsr	horloge50
+	mulu.l	#6,d0
+	move.l	d0,d6
+	st	d7
+	bra	.l
+.c2:	move.w	d0,d7
 	lea	.fin(pc),a0
 	bsr	logique
 	ext.l	d7
@@ -2154,6 +2204,7 @@ kb_held:	ds.b	128		; keys held (kb_next)
 kb_tables:	ds.l	1		; TOS keyboard tables (Keytbl), 0 : not read yet
 nc_call:	ds.l	1		; new campaign : routine called by .logic0
 scene_tab:	ds.l	1		; scene_play : the scene's routines
+bt_k:		ds.w	1		; bar_talk : the conversation
 nc_c282:	ds.w	1		; C282, 9D90 kept during the stages
 nc_9d90:	ds.w	1
 nc_key:		ds.w	1		; key given to ts_ne_key

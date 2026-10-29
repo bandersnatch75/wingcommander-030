@@ -48,8 +48,10 @@ BLOCS = {
     # briefing (scenes : briefing.py)
     4: [0, 1, 2, 3, 4, 5, 6, 9],   # BRIEFING.VGA : fonds, ecran mural, commandant, gestes, public
                          #  (corps, tetes), salle du debriefing, funerailles (funerailles.py)
-    6: [0, 1, 9],        # TALKING.VGA : visages (commandant, Spirit, joueur)
-    5: [0] + list(range(3, 13)),   # RECROOM.VGA : bar (decor ; pilotes 0-7 : blocs 3-10 ; Shotglass 0xB), chambree 0xC
+    6: None,             # TALKING.VGA : visages (commandant, pilotes, joueur, Shotglass ; bloc 0xB :
+                         #  accessoires)
+    5: [0, 1] + list(range(3, 13)),   # RECROOM.VGA : bar (decor ; fonds des gros plans 1 ; pilotes
+                                      #  0-7 : blocs 3-10 ; Shotglass 0xB), chambree 0xC
     # mort du joueur (0x3b300 : mission.F_3b300), ejection (0x3b960 : mission.F_3b960)
     2: [0, 1, 2],        # PILOTANM.VGA : explosion du cockpit, pilote qui s'ejecte, capsule
 }

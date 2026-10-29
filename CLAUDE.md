@@ -106,7 +106,9 @@ francais.
   nouvelle campagne, `new_campaign` : TrainSim impose, Game Over, nom, scores (`src/trainsim.i`), puis
   le bar (`src/bar.i`, `bar_play` ; `BAR=1 aff68.py`) : la porte -> la chambree (`src/barracks.i`,
   `barracks_play` ; `BARRACKS=1 aff68.py` ; `-DSTART_BARRACKS` : VOL.PRG commence dans la chambree) :
-  "Mission Hangar" -> le briefing, "Return to the Bar" -> le bar ; le TrainSim -> un vol ;
+  "Mission Hangar" -> le briefing, "Return to the Bar" -> le bar ; Shotglass, les pilotes : leur
+  conversation (`bar_talk` ; `verif_anim.py -b k` : contre l'original ; `-DSTART_BAR` : VOL.PRG
+  commence au bar, souris sur Shotglass) ; le TrainSim -> un vol ;
   touches 1 a 4 : TrainSim contre l'adversaire n ; Echap : sortie ; `MENU=1 aff68.py` : menu compare
   au modele `title_menu.py`) ; sans affichage : adversaire choisi par 1 a 4 dans les 2 premieres
   secondes, ou 5 : mission 1 de la campagne

@@ -8,7 +8,9 @@
 # lecture du port 3DA : ses pas sont plus rapides que les 70 Hz du VGA, les minuteries (60 Hz)
 # coupent donc les gros plans apres un nombre d'images different : seules les images communes sont
 # comparees, nombres affiches. Plan de navigation (scene 4) : verif_carte.py.
-# Usage : verif_anim.py [-d]
+# -b K : a bar conversation instead (K : 0 Shotglass, 1 and 2 the pilots ; the bench goes to the bar
+# and clicks on the character ; 0x34b2e mode 2).
+# Usage : verif_anim.py [-d] [-i DIR] [-b K]
 import struct
 import sys
 from pathlib import Path
@@ -36,6 +38,11 @@ class MemAnim(MemOrig):
         super().__init__(ram, ds)
         self.fin = fin
 
+    def affichage(self, off, *args):
+        if off == 0x3EEDA:               # (the stars' images : already in the original's memory)
+            return 0
+        return super().affichage(off, *args)
+
     def frontiere(self, off, *args):
         if off == 0x72DB:
             import mission
@@ -49,17 +56,37 @@ class MemAnim(MemOrig):
 
 def main():
     lignes = (banc.RACINE / "tools-py/wc/scripts/campagne.txt").read_text().splitlines()
-    k = [i for i, l in enumerate(lignes) if "clic 300 50" in l][0]
+    talk = int(sys.argv[sys.argv.index("-b") + 1]) if "-b" in sys.argv else None
+    if talk is None:
+        k = [i for i, l in enumerate(lignes) if "clic 300 50" in l][0]
+        script = lignes[:k + 1]
+    else:
+        k = [i for i, l in enumerate(lignes) if "clic 295 70" in l][0]
+        script = lignes[:k] + ["+155 clic %d %d" % ((112, 77), (170, 87), (225, 87))[talk]]
     b = banc.Banc()
-    b.jouer("\n".join(lignes[:k + 1]))
+    avant = [None]             # (the bar : memory when the stars' init, 0x3af36, starts)
+    b.jouer("\n".join(script[:-1] if talk is not None else script))
+    if talk is not None:                 # (0xae23's first call from 0x3af36 : its return address)
+        def init(mu, adr, taille, _):
+            dg = (b.base + banc.DGROUP) * 16
+            if avant[0] is not None or struct.unpack("<H", mu.mem_read(dg + 0x9770, 2))[0] != 2:
+                return                   # (the bar's own stars : not this one)
+            ss, sp = b.r('ss'), b.r('sp')
+            ip, cs = struct.unpack("<HH", mu.mem_read(ss * 16 + sp, 4))
+            f = cs * 16 + ip - (0x3AF8D - 0x3AF36)
+            if bytes(mu.mem_read(f, 12)) == verif_ia.EXE[0x3AF36:0x3AF42]:
+                avant[0] = (bytes(mu.mem_read(0, 0x100000)),
+                            struct.unpack("<H", mu.mem_read((b.base + banc.DGROUP) * 16 + 0x7A8C, 2))[0])
+        a_ = b.base * 16 + 0xAE23 - 0x1200
+        b.mu.hook_add(UC_HOOK_CODE, init, None, a_, a_)
     ds = b.base + banc.DGROUP
+    poses = set()
     t0 = b.ticks
     images = {}                # replique -> [images du tampon]
     etats = {}                 # replique -> memoire a la derniere recopie avant elle
     fins = {}                  # replique -> memoire a sa derniere recopie
     der = [None]               # memoire de la derniere recopie
     premiere = []              # pointeur de la replique 0 (13 octets par replique)
-    poses = set()
 
     def copie(mu, adr, taille, _):
         ss, bp = b.r('ss'), b.r('bp')
@@ -79,19 +106,35 @@ def main():
         if rep is None:
             return
         if not premiere:
-            premiere.append(rep[0])
+            if talk is not None:         # (the list's start : [9A6A + 4 k], k : 0, 1 -> 9A6E, 2 -> 9A72)
+                premiere.append(struct.unpack("<H", mu.mem_read(ds * 16 + 0x9A6A + 4 * talk, 2))[0])
+            else:
+                premiere.append(rep[0])
         n = (rep[0] - premiere[0]) // 13
         ram = bytes(mu.mem_read(0, 0x100000))
         e = (ram, struct.unpack("<H", mu.mem_read(ds * 16 + 0x7A8C, 2))[0])
         if n not in images:
             images[n] = []
-            etats[n] = der[0] or e     # (replique 0 : sa premiere image, sautee)
+            etats[n] = der[0] or avant[0] or e   # (first reply seen : the bar, the state at the
+                                                  #  stars' init ; else its first image, skipped)
         images[n].append(tampon(ram, ds))
         fins[n] = e
         if reps[n][0] != 4:            # (pendant le plan, 9ED6 decrit le tampon du plan)
             der[0] = e
 
-    reps = [r for r in briefing.repliques(*monde.CAMPAGNE) if r[0] != briefing.FIN]
+    if talk is None:
+        reps = [r for r in briefing.repliques(*monde.CAMPAGNE) if r[0] != briefing.FIN]
+    else:
+        import mission
+        o = (0x10, 0x20, 0x18)[talk]
+        reps = [r for r in briefing.repliques_bloc(mission.bloc(briefing.FICHIER, 4 * monde.CAMPAGNE[0]
+                + monde.CAMPAGNE[1]), o, o + 4) if r[0] != briefing.FIN]
+        print("replies", [(r[0], r[1], r[4][:40]) for r in reps])
+    if talk is not None:                 # (the copy hooked before the click)
+        off, seg = struct.unpack_from("<HH", b.dgroup(), 0x7A5A)
+        poses.add(seg * 16 + off)
+        b.mu.hook_add(UC_HOOK_CODE, copie, None, seg * 16 + off, seg * 16 + off)
+        b.jouer(script[-1])
     while b.ticks < t0 + 5900:
         b.tick()
         if b.ticks % 30 == 0:
@@ -108,7 +151,7 @@ def main():
         if r[0] == 4:
             continue
         n = kr
-        prec = reps[kr - 1][0] if kr else None
+        prec = briefing.scene_jouee(reps[kr - 1], None) if kr - 1 in images else None
         ram, seg_rot = etats[n]
         m = MemAnim(bytearray(ram), ds, fins[n][0])
         m.t = verif_ia.test_vol.TABLES
@@ -122,7 +165,7 @@ def main():
             print(f"  replique {kr} (scene {r[0]}) : modele : {ex}")
             continue
         o = images[n]
-        if n == 0:
+        if n == min(images) and talk is None:    # (the first reply seen : its first image, skipped)
             o, mod = o[1:], mod[1:]
         c = min(len(o), len(mod))
         ecarts = [i for i in range(c) if (o[i] != mod[i]).any()]

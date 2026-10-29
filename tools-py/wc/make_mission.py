@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Donnees de la preparation d'une mission (TrainSim, campagne) pour le 68030 (src/mission.i), tirees de la
 # copie du joueur (jamais diffusees) : build/data/mission.bin.
-#   +0 : 9 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor,
-#     textes radio, briefings, debriefings, eloges, pilotes du bar ;
+#   +0 : 12 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor,
+#     textes radio, briefings, debriefings, eloges, pilotes du bar, conversations du bar (3) ;
 #   missions : nombre (mot), puis par mission : serie, numero (mots), 6 blocs (destination,
 #     taille : mots ; octets, pairs) = ce que 0x3601a copie de MODULE.000 dans le DGROUP ;
 #   cockpits : nombre, puis par cockpit : classe, destination (E464), taille (octets), mots :
@@ -20,7 +20,9 @@
 #   debriefings du commandant : meme format (BRIEFING.000, partie 2 ; conditions : briefing.condition) ;
 #   eloges des funerailles (BRIEFING.000 bloc 0, funerailles.listes) : meme format, "serie" 0 et
 #   "numero" i : la liste dont l'en-tete du bloc donne les decalages en 8 i et 8 i + 4.
-#   pilots of the bar (bar.py): CAMP.000 block 2 as it is (8 bytes a series, 2 a mission).
+#   pilots of the bar (bar.py): CAMP.000 block 2 as it is (8 bytes a series, 2 a mission) ;
+#   conversations of the bar (bar.talk): Shotglass, pilot 1, pilot 2 (BRIEFING.000 parts 4, 8, 6) :
+#   the briefings' format.
 # Les blocs sont dans l'ordre du 68000 (carte de l'etat, etat68.py), a leur place dans le DGROUP.
 # Usage : make_mission.py [SORTIE]
 import struct
@@ -28,6 +30,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import bar  # noqa: E402
 import etat68  # noqa: E402
 import etat_depart  # noqa: E402
 import frontieres  # noqa: E402
@@ -110,7 +113,8 @@ def main():
             out += struct.pack(">HHHH", a, b, len(reps), len(pool)) + recs + pool
         return out
     parts = [missions, cockpit, tailles, decor, radio, repliques(briefing.BRIEFING),
-             repliques(briefing.DEBRIEFING), repliques(None), mission.bloc("CAMP.000", 2)]
+             repliques(briefing.DEBRIEFING), repliques(None), mission.bloc("CAMP.000", 2)] + \
+        [repliques(p) for p in bar.TALK_PARTS]
     tete = 4 * len(parts)
     offs, o = [], tete
     for x in parts:

@@ -55,7 +55,7 @@ def repliques_bloc(b, orec, otxt):
 def scene_jouee(r, prec):
     """Scene de la replique r (0x34b2e) : au-dela de 0x3b (6 bits), pas de preparation : celle de la
     precedente continue (255 : la suite d'un gros plan)."""
-    return prec if r[0] & 0x3F > 0x3B else r[0]
+    return prec if r[0] & 0x3F > 0x3B else r[0] & 0x3F
 
 
 # --- conditions des repliques (0x3455c) ------------------------------------------------------------
@@ -340,9 +340,17 @@ def _visage(m, D, si):
     [988C]), visage (TALKING.VGA bloc si, image 0) ; yeux et bouche (positions 12EA + 8 si) : par
     l'animation, pas sur la premiere image ; avant-plans [9AE0] (1659 = 5 : image 10 ; 6 : 10 et 11)."""
     c = m.w(0x1659)
-    if c in (2, 8):
-        raise ia.NonModelise("fond %d d'un gros plan (0x357c2 : zoom)" % c)
-    m.sw(0x165D, FONDS_VISAGE.get(c, -1))
+    if c in (2, 8):                      # stars behind the character (the bar : 0x34b2e mode 2)
+        import funerailles
+        m.sw(0x165D, c // 8)             # (2 : background 0, stars in the scene cut at y 0x4C ; 8 :
+        m.affichage(0x3EEDA, 0)          #  background 1, stars in the whole scene)
+        if c == 2:
+            m.d[0x9D46:0x9D56] = m.d[D:D + 0x10]
+            m.sw(0x9D50, 0x4C)
+        funerailles.etoiles_init(m, 0x9D46 if c == 2 else D, -1, 0x10)
+        m.sw(0x165F, 1)
+    else:
+        m.sw(0x165D, FONDS_VISAGE.get(c, -1))
     if m.w(0x165B) != si and m.l(0x9888):
         m.frontiere(0x70C4, 0x9888, 0)
         m.sl(0x9888, 0)
@@ -361,8 +369,9 @@ def _visage_image(m, D, bouche, yeux):
     (image yeux + 0xB en (98A4, 98A6)) et bouche (image bouche + 1 en (98A0, 98A2)) si > -1,
     avant-plans [9AE0] (1659 = 5 : image 10 ; 6 : 10 et 11)."""
     c = m.w(0x1659)
-    if m.w(0x165F) == 1 or m.w(0x1661) != 0:
-        raise ia.NonModelise("gros plan avec effet ou accessoire (0x35b0c)")
+    if m.w(0x165F) == 1:                 # (stars : 0x3b07b)
+        import funerailles
+        funerailles.etoiles(m)
     t = m.w(0x9770)
     if t == 3:
         P.tm_remplir(m, D, m.b(0x2E25) & 0xFF)
@@ -377,6 +386,8 @@ def _visage_image(m, D, bouche, yeux):
         P.tm_image(m, D, m.w(0x98A4), m.w(0x98A6), m.l(0x9888), yeux + 0xB)
     if bouche > -1:
         P.tm_image(m, D, m.w(0x98A0), m.w(0x98A2), m.l(0x9888), bouche + 1)
+    if m.w(0x1661):                      # accessory (scene + 0x40) : [9890] image max(speaker, 1)
+        P.tm_image(m, D, 0, 0, m.l(0x9890), max(m.w(0x165B), 1))
     if c in (5, 6):
         if c == 6:
             P.tm_image(m, D, 0, 0, m.l(0x9AE0), 0xA)
@@ -604,6 +615,8 @@ def jouer(m, r, prec):
     """Replique r jouee pas a pas (prec : scene de la precedente, None au debut) : preparation de la
     scene si elle change (premiere image : affichee), sous-titre, puis l'animation de la scene ;
     attentes de la duree de la replique (0x7adb, minuterie 0x2d0:0xe)."""
+    if r[0] != 0xFF:                         # (accessory : bit 0x40 of the scene)
+        m.sw(0x1661, 1 if r[0] & 0x40 else 0)
     if r[2] != 0xFE:
         m.sw(0x1659, r[2] - 256 if r[2] > 127 else r[2])
     s_, d = scene_jouee(r, prec), r[3]
@@ -715,14 +728,20 @@ def jouer(m, r, prec):
         ph = _Liste(liste_phonetique(m, r[5]))
         an = _Liste(liste_animation(r[6]) if r[6] else [(-1, 0)])
         minuterie = None
+        m.sw(0xB0, 1)
         while not (ph.finie() and an.finie()):
             if ph.pas() == "fin" and minuterie is None:
                 minuterie = pas_de(d)
             an.pas()
             if an.v == 0xA:
                 an.v = -1
-            _visage_image(m, SCENE, ph.v, an.v)
-            yield IMAGE
+            m.sw(0xB0, m.w(0xB0) - 1)            # (an image every [B2] steps)
+            if m.w(0xB0) < 1:
+                m.sw(0xB0, m.w(0xB2))
+                _visage_image(m, SCENE, ph.v, an.v)
+                yield IMAGE
+            else:
+                yield PAS
             if minuterie is not None:            # (0x260:6 : minuterie echue)
                 if minuterie <= 0:
                     return
