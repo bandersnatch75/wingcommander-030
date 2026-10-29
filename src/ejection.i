@@ -402,7 +402,7 @@ ej_right:
 	movem.l	d2-d5,-(sp)
 	move.l	$9d60(a5),p_img
 	move.w	d0,p_idx
-	bsr	etendues
+	bsr	image_extents
 	beq.s	.z
 	move.w	d2,d0
 	movem.l	(sp)+,d2-d5

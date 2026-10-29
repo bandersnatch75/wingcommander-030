@@ -1236,7 +1236,7 @@ tm_image:
 	rts
 
 ; extents of image p_img / p_idx -> d2 = ri, d3 = le, d4 = to, d5 = bo ; Z = 1 : image absent
-etendues:
+image_extents:
 	move.l	p_img,d0
 	move.w	p_idx,d1
 	bsr	image_addr
@@ -1249,7 +1249,7 @@ etendues:
 tm_erase_image:
 	movem.l	d2-d7/a2-a6,-(sp)
 	bsr	surface
-	bsr	etendues
+	bsr	image_extents
 	beq.s	.f
 	move.w	p_x,d0
 	sub.w	d3,d0			; x - le
@@ -1735,7 +1735,7 @@ tm_line:
 tm_save:
 	movem.l	d2-d7/a2-a6,-(sp)
 	bsr	surface
-	bsr	etendues
+	bsr	image_extents
 	beq	.f
 	lea	s_clip,a1
 	move.w	d3,d6

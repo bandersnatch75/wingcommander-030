@@ -1,14 +1,14 @@
 #!/bin/bash
 # Projection sur le DSP (docs/dsp_geometry.md), de bout en bout dans Hatari : VOLA (commandes
 # simulees, une image tous les IMG tours, defaut 2) sans puis avec -DDSP_GEOM, somme du DGROUP apres
-# chaque tour (-DSOMME_ETAT -> C:\SOMME.BIN) : les deux suites doivent etre identiques.
+# chaque tour (-DSUM_STATE -> C:\SOMME.BIN) : les deux suites doivent etre identiques.
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 make -s build/data/geom.dsp build/data/loader.boot build/data/geom_tab.bin || exit 1
 for name in ref dsp; do
   opt=""; [ $name = dsp ] && opt="-DDSP_GEOM=1"
-  tools/bin/vasmm68k_mot -m68030 -Ftos -nosym -quiet -I src -I build/data -DAUTOTEST=1 -DSOMME_ETAT=1 \
-    -DIMAGE_SUR=${IMG:-2} $opt -o emu/hd/VOLS.PRG src/flight_game.s || exit 1
+  tools/bin/vasmm68k_mot -m68030 -Ftos -nosym -quiet -I src -I build/data -DAUTOTEST=1 -DSUM_STATE=1 \
+    -DIMAGE_EVERY=${IMG:-2} $opt -o emu/hd/VOLS.PRG src/flight_game.s || exit 1
   rm -f emu/hd/SOMME.BIN
   SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$HATARI" "${HATARI_OPTS[@]}" --sound off --fast-forward on \
     --run-vbls "${VBL:-6000}" --auto "C:\\VOLS.PRG" >/dev/null 2>&1

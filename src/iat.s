@@ -81,7 +81,7 @@ main:
 .cs:	dbra	d6,.cor
 	move.l	script_end,pcas
 	lea	origin,a0		; origin -> work
-	lea	travail,a1
+	lea	state_mem,a1
 	move.w	#$10000/16-1,d1
 .cp2:	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
@@ -92,7 +92,7 @@ main:
 	clr.w	naff
 	clr.w	nm_code
 	clr.l	value
-	lea	travail,a5
+	lea	state_mem,a5
 	tst.b	fac_ready		; (table of the factors, once : flight.i)
 	bne.s	.fp
 	bsr	flight_factors_ready
@@ -164,14 +164,14 @@ enregistrer:
 	addq.l	#4,a2
 	moveq	#0,d5
 	lea	origin,a0
-	lea	travail,a1
+	lea	state_mem,a1
 	move.w	#$10000/4-1,d7
 .cmp:	cmpm.l	(a0)+,(a1)+
 	bne.s	.dif
 .cmps:	dbra	d7,.cmp
 	bra.s	.cmpf
 .dif:	move.l	a1,d0
-	sub.l	#travail+4,d0
+	sub.l	#state_mem+4,d0
 	move.w	d0,(a2)+
 	move.l	-4(a1),d0
 	move.l	d0,(a2)+
@@ -372,5 +372,5 @@ nsons:		ds.w	1
 naff:		ds.w	1
 log:	ds.l	256
 origin:	ds.b	$10000
-travail:	ds.b	$10000
+state_mem:	ds.b	$10000
 output:		ds.b	BUFFER

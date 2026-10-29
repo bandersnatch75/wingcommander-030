@@ -31,7 +31,7 @@ bar_set_zone:
 	move.w	d0,d6
 	move.l	d2,p_img
 	move.w	d1,p_idx
-	bsr	etendues		; (d2 right, d3 left, d4 top, d5 bottom)
+	bsr	image_extents		; (d2 right, d3 left, d4 top, d5 bottom)
 	move.w	d6,d0
 	lsl.w	#2,d0
 	move.w	BAR_PLACES(a5,d0.w),d1	; x
@@ -288,7 +288,7 @@ bar_rect_b:
 	lea	bar_img_b,a0
 	move.l	(a0,d0.w),p_img
 	move.w	d1,p_idx
-	bsr	etendues
+	bsr	image_extents
 	move.w	(sp)+,d0
 	lsl.w	#2,d0
 	move.w	BAR_PLACES(a5,d0.w),d1	; x

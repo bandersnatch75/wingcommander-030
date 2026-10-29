@@ -107,19 +107,19 @@ build/tests/VOLA.PRG: $(VOL_DEPS)
 build/tests/VOLAC.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1
 build/tests/VOLAC.PRG: $(VOL_DEPS)
 # VOLAS : la meme, joueur place au point suivant au tour 350 : champ d'asteroides
-build/tests/VOLAS.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DCHAMP=1
+build/tests/VOLAS.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DFIELD=1
 build/tests/VOLAS.PRG: $(VOL_DEPS)
 # VOLAU : la meme, touche A (pilote automatique) au tour 30
-build/tests/VOLAU.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DAUTOPILOTE=1
+build/tests/VOLAU.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DAUTOPILOT=1
 build/tests/VOLAU.PRG: $(VOL_DEPS)
 # VOLMO : la meme, joueur mort au tour 200 (AE = 4 force) : cinematique de la mort (death.i)
-build/tests/VOLMO.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DMORT=200
+build/tests/VOLMO.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DDEATH=200
 build/tests/VOLMO.PRG: $(VOL_DEPS)
 # VOLEJ : la meme, ejection au tour 200 (AE = 2 force) : ejection, pilote perdu ou recupere (ejection.i)
 build/tests/VOLEJ.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DEJECTION=200
 build/tests/VOLEJ.PRG: $(VOL_DEPS)
 # VOLAN : la meme, au tour 200 joueur place devant le porte-avions : appontage (landing.i)
-build/tests/VOLAN.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DAPPONTAGE=200
+build/tests/VOLAN.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DLANDING=200
 build/tests/VOLAN.PRG: $(VOL_DEPS)
 # VOLBR : la meme, avec le briefing (commandes simulees)
 build/tests/VOLBR.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DBRIEFING=1
@@ -141,12 +141,12 @@ build/tests/VOLAG.PRG: $(GEOM_DEPS)
 build/tests/VOLBG.PRG: OPTS := -DBENCH=1 -DDSP_GEOM=1
 build/tests/VOLBG.PRG: $(GEOM_DEPS)
 build/tests/RELVOLG.PRG: src/utils/relaunch.s
-build/tests/VOLRG.PRG: OPTS := -DAUTOTEST=1 -DDSP_GEOM=1 -DSANS_ATTENTE=1
+build/tests/VOLRG.PRG: OPTS := -DAUTOTEST=1 -DDSP_GEOM=1 -DNO_WAIT=1
 build/tests/VOLRG.PRG: $(GEOM_DEPS)
 build/data/geom_tab.bin: tools-py/wc/test_geom.py
 	$(PY) tools-py/wc/test_geom.py tables
-# score du TrainSim dans la vue, comme l'original (-DSCORE_VUE ; par defaut : au-dessus, SCORE_ECRAN)
-build/tests/VOLBV.PRG: OPTS := -DBENCH=1 -DSCORE_VUE=1
+# score du TrainSim dans la vue, comme l'original (-DSCORE_VIEW ; par defaut : au-dessus, SCORE_ECRAN)
+build/tests/VOLBV.PRG: OPTS := -DBENCH=1 -DSCORE_VIEW=1
 build/tests/VOLBV.PRG: $(VOL_DEPS)
 # BORDT : couleur du bord en true color sur vrai Falcon (test V5)
 build/tests/BORDT.PRG: src/border_t.s src/falcon.i

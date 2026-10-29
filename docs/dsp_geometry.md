@@ -76,7 +76,7 @@ Le 68030 : ~140 us par objet (3,3 ms / 23).
 3. Exactitude : aff68 (DGROUP, ecran) et IAT tels quels : un DSP dans Unicorn n'existe pas ; pour
    aff68, un modele Python du programme DSP (les memes formules : flight.py) branche a la place du
    port hote, et la verification bit a bit dans Hatari (geom_test.sh, puis le vol complet par
-   VERIF_TC et une comparaison de DGROUP).
+   CHECK_TC et une comparaison de DGROUP).
 4. Cohabitation avec la musique (plus tard) : tick du son en interruption "host command" (etude
    de Tempest, `docs/dsp_calcul.md`).
 
@@ -105,8 +105,8 @@ Cout estime : 2 a 3 jours. Gain : ~4,5 ms par paire de tours sur 030 (a confirme
 2. Cote 68030 et ordre des ecritures : `DEFS=DSP_GEOM aff68.py` (port hote emule, modele du DSP) :
    **0 ecart**, 4 adversaires, SAUT 1 et 3, 200 tours (~5 000 objets projetes chacun).
 3. De bout en bout, vrai DSP (Hatari) : `scripts/geom_tip.sh` (VOLA sans / avec, somme du DGROUP
-   apres chaque tour, `-DSOMME_ETAT`) : **identique a chacun des 401 tours**, une image par tour, sur 2
-   et sur 3. VERIF_TC 0.
+   apres chaque tour, `-DSUM_STATE`) : **identique a chacun des 401 tours**, une image par tour, sur 2
+   et sur 3. CHECK_TC 0.
 
 ## Mesures (Hatari ; a refaire sur la machine : VOLB / VOLBG, DSPT)
 
@@ -121,7 +121,7 @@ par objet, ~60 us, n'a pas encore ete optimise : registres au lieu de la memoire
 Comme Tempest : programme charge par `Dsp_ExecBoot` (remet le DSP a zero : pas de blocage a la
 relance, contrairement a `Dsp_ExecProg`), et en sortie la commande 8 met le DSP au repos
 (interruptions du port hote coupees, attente). Verifie dans Hatari : `RELVOLG.PRG` (deux vols de
-suite par Pexec, `VOLRG.PRG` = VOLAG sans attente de touche, `-DSANS_ATTENTE`) : deux "Fin du vol",
+suite par Pexec, `VOLRG.PRG` = VOLAG sans attente de touche, `-DNO_WAIT`) : deux "Fin du vol",
 puis "DEUX LANCEMENTS FINIS". Sur la machine : test E7 de Tempest a refaire avec RELVOLG.
 
 ## Optimisation du DSP (2026-10-25)

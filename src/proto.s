@@ -874,7 +874,7 @@ mesures:
 	lea	wctext,a0
 	move.l	a0,exit_msg
 	lea	t_title,a1
-	bsr	copier
+	bsr	copy_str
 	move.l	screen_back,screen_drawing
 	ifne	CHUNKY
 	move.l	chunky,target
@@ -891,7 +891,7 @@ mesures:
 	beq.s	.pire
 	move.l	d0,a3			; routine
 	move.l	(a2)+,a1		; name
-	bsr	copier
+	bsr	copy_str
 	move.l	a0,-(sp)		; (a0 : text)
 	clr.w	step
 	move.l	$4ba.w,d6
@@ -914,7 +914,7 @@ mesures:
 	add.b	#'0',d5
 	move.b	d5,(a0)+
 	lea	t_ms,a1
-	bsr	copier
+	bsr	copy_str
 	bra.s	.e
 .pire:	lea	stages_worst,a2		; the worst step (close ship at scale 2.2), REPEATS times
 .e2:	move.l	(a2)+,d0
@@ -922,7 +922,7 @@ mesures:
 	move.l	d0,a3
 	move.l	(a2)+,a1
 	move.l	(a2)+,a4		; step measured
-	bsr	copier
+	bsr	copy_str
 	move.l	a0,-(sp)
 	move.w	#REPEATS-1,d7
 	move.l	$4ba.w,d6
@@ -944,13 +944,13 @@ mesures:
 	add.b	#'0',d5
 	move.b	d5,(a0)+
 	lea	t_ms,a1
-	bsr	copier
+	bsr	copy_str
 	bra.s	.e2
 .f:	clr.b	(a0)
 	rts
 
-copier:	move.b	(a1)+,(a0)+
-	bne.s	copier
+copy_str:	move.b	(a1)+,(a0)+
+	bne.s	copy_str
 	subq.l	#1,a0
 	rts
 

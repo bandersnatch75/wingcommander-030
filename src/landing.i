@@ -407,7 +407,7 @@ F_landing:
 	moveq	#0,d0
 	rts
 
-	ifd	APPONTAGE
+	ifd	LANDING
 ; (VOLAN, autotest) player in front of the carrier (class 8 among 0-9) at its radius + 400, facing
 ; it, motionless ; B8 / C9C = 1 : the landing follows (0x2acf9 : AE = 1). Keeps the registers.
 ap_place:

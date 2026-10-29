@@ -116,7 +116,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
 | vaisseaux / rendu, pas 51 (vaisseau 0 reduit a 0,98, tourne) | - | 34,7 / 48,1 |
 
   **Hors budget (40 ms)** en l'etat. Profil (instructions comptees dans Unicorn ; temps dans
-  Hatari avec `-DECH_PROFIL=1`, qui saute les boucles de pixels) :
+  Hatari avec `-DSCL_PROFILE=1`, qui saute les boucles de pixels) :
   - boucles de pixels : 66 % des instructions (11 400 pixels source parcourus par image, comme
     l'original qui lit tous les pixels des lignes tracees ; ~5 700 ecrits) mais **~10,6 ms**
     seulement : elles tiennent dans le cache d'instructions (1,9 cycle par instruction) ;
@@ -145,7 +145,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
 | vaisseaux / rendu, pas 51 | - | 34,7 / 48,1 | 24,5 / **38,0** |
 
   **Dans le budget de 40 ms**, avec peu de marge (2 ms au pas 51 ; logique, instruments et son
-  pas encore comptes). Hors boucles de pixels (`-DECH_PROFIL=1`) : 23 -> 12,5 ms (dont ~4 ms
+  pas encore comptes). Hors boucles de pixels (`-DSCL_PROFILE=1`) : 23 -> 12,5 ms (dont ~4 ms
   pour le vaisseau 0 agrandi, sans rotation) ; instructions par image : 45 000 -> 31 000,
   presque toutes sur des registres. Les boucles de pixels (~10 ms) sont maintenant le gros du
   cout.
@@ -427,7 +427,7 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
 ## Ecran 8 bits pour VOL (2026-10-24, apres la mesure sur vrai Falcon)
 - Vrai Falcon (V1) : **81 ms par tour en true color** (tour 66,9 + conversion 14,2), 2,1 fois
   Hatari : le Videl lit 128 000 octets par trame en true color et ralentit chaque acces du 68030
-  a la ST-RAM. VOL passe en **8 bits en plans** (`ECRAN8`, defaut ; `-DECRAN16` : true color) :
+  a la ST-RAM. VOL passe en **8 bits en plans** (`ECRAN8`, defaut ; `-DSCREEN16` : true color) :
   le Videl lit deux fois moins.
 - `display.i` : dans les lignes marquees, chaque bloc de 32 pixels change (8 mots longs compares
   a l'ombre) est converti par `c2p8.i` (kit) au meme decalage (32 octets d'index = 2 groupes de
@@ -453,8 +453,8 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
   reference haute (25 tours/s tenus), le 68030 a rendre acceptable.
 
 ## Optimisation du vol, lot 1 (2026-10-24, sous Hatari)
-Profileur de Hatari (`scripts/profile_flight.sh`, `-DIMAGE_SUR=1`), exactitude gardee : `aff68.py`
-(ecran en index, avec `SAUT=n`), `-DVERIF_TC` (image true color = ecran en index, 0 pixel faux ;
+Profileur de Hatari (`scripts/profile_flight.sh`, `-DIMAGE_EVERY=1`), exactitude gardee : `aff68.py`
+(ecran en index, avec `SAUT=n`), `-DCHECK_TC` (image true color = ecran en index, 0 pixel faux ;
 une erreur volontaire est bien vue), `flight68_test.sh`, `ia68_test.sh 1 23`.
 - Recopie de la vue directe en true color (`su_copy`, `disp_tc`) : chaque groupe de 4 pixels
   compare a l'ecran en index, ecrit (index et RGB565) s'il a change ; ces lignes ne passent plus
@@ -477,7 +477,7 @@ une erreur volontaire est bien vue), `flight68_test.sh`, `ia68_test.sh 1 23`.
   que ce qui a ete ecrit (par 4 pixels en true color, 32 en 8 bits) : 2,3 -> 0,76 ms de travail par
   tour.
 - `tx_ctx` garde l'adresse de la police (meme pointeur lointain) ; descripteur lu en ligne.
-- Logique (profil d'un vol presque sans images, `-DIMAGE_SUR=1000`) : 9,1 -> 8,0 ms par tour
+- Logique (profil d'un vol presque sans images, `-DIMAGE_EVERY=1000`) : 9,1 -> 8,0 ms par tour
   - `m_fmul`, `m_fdiv`, `m_scal` sans registres sauves sur 68030 / 68040 (`fm_r` : d0-d3) ;
   - `flight_factor` : table des 65 536 quotients (`flight_factors_ready`, au lancement, par le code de
     l'arbre de l'original : meme resultat par construction ; 128 Ko) : 0,83 -> 0,51 ms.
@@ -557,7 +557,7 @@ une erreur volontaire est bien vue), `flight68_test.sh`, `ia68_test.sh 1 23`.
 - `flight_factor` : normalisations par `bfffo` au lieu de boucles bit a bit ; `vz_erase` : seulement
   les lignes marquees (`vz_ymin` / `vz_ymax`).
 - Estime (memprof68, 8 placements) : tour dessine 54,0 -> ~48,9 ms ; aff68 0 ecart (4 adversaires,
-  SAUT 1 et 3), VERIF_TC 0 (avec et sans images sautees), vol68_test 0.
+  SAUT 1 et 3), CHECK_TC 0 (avec et sans images sautees), vol68_test 0.
 
 ## Optimisation du vol, lot 8 : logique, recopie, jauges (2026-10-25)
 - Produits 24.8 (`FM_SUM`, `fm_r`, `flight_fmul_r`) par `muls.l` 64 bits signe : signe x (|a| x |b|
@@ -585,7 +585,7 @@ une erreur volontaire est bien vue), `flight68_test.sh`, `ia68_test.sh 1 23`.
   que leur valeur ne change pas.
 - Estime (memprof68, 8 placements) : tour dessine 48,9 -> 45,6 ms (54,0 mesures avant le lot 7),
   tour sans image 16,0 -> 13,6 ms (17,16 mesures). 0 ecart : aff68 (4 adversaires, SAUT 1 et 3),
-  VERIF_TC (avec et sans images sautees), vol68_test, IAT toutes operations.
+  CHECK_TC (avec et sans images sautees), vol68_test, IAT toutes operations.
 
 ## Optimisation du vol, lot 9 (2026-10-25)
 - `flight_hypot` : paires de bits de tete nulles de la racine sautees d'un coup (`bfffo`).
@@ -598,7 +598,7 @@ une erreur volontaire est bien vue), `flight68_test.sh`, `ia68_test.sh 1 23`.
   prenaient le nom de routines : O_ADC4, O_DROITE, SEG_DS... etaient la projection `F_28d7b` et
   `flight_factor`).
 - Estime : tour dessine 45,6 -> 44,9 ms, sans image 13,6 -> 13,5. 0 ecart (aff68 4 adversaires SAUT 1
-  et 3, VERIF_TC, vol68_test, IAT).
+  et 3, CHECK_TC, vol68_test, IAT).
 - Reste en tete du tour dessine : logique 13, instruments 6,6, recopie de la vue 7,4, objets, ligne du
   score du TrainSim (3,7, plus la bande remplie apres chaque recopie, 1,4, et sa comparaison a la
   recopie) : la sauter exactement demande de comparer le texte caractere par caractere (le temps change
@@ -620,7 +620,7 @@ une erreur volontaire est bien vue), `flight68_test.sh`, `ia68_test.sh 1 23`.
 ## Lot 10 (2026-10-25) et ligne du score
 - `tm_image` : 60 % des segments n'ont qu'un point (etoiles, debris du decor : 165 par tour) ;
   raccourci dans les deux chemins (sans et avec decoupe). Estime 44,9 -> 44,7 ms par tour dessine ;
-  aff68 0 ecart (adversaires 0, 2, 3), VERIF_TC 0.
+  aff68 0 ecart (adversaires 0, 2, 3), CHECK_TC 0.
 - La ligne du score, sa bande et le contexte de ses textes (0x6BAE, 0x7A76, 0xD820) ne sont appeles
   que dans le TrainSim (`F_6bfa` / `F_6ca0`, `G_TRAINSIM`) : absents des missions de la campagne ;
   leur cout (~5 a 6 ms par image : texte 3,7, bande 1,4, comparaison a la recopie) ne concerne que le
@@ -636,7 +636,7 @@ une erreur volontaire est bien vue), `flight68_test.sh`, `ia68_test.sh 1 23`.
   (`sc_dirty` : marquer_zone, pixel_adr, su_recopier) la fait refaire entiere. Plus de bande ni de
   texte dans la vue (0x7A76 sans effet) ; contexte du texte laisse comme l'original le laisse.
 - `VOLP.PRG`, `VOLAP.PRG` (AUTOTEST), `VOLBP.PRG` (BENCH). Estime (memprof68, `DEFS=SCORE_SCREEN`) :
-  44,7 -> 40,2 ms par tour dessine. VERIF_TC 0 (avec et sans images sautees) ; captures
+  44,7 -> 40,2 ms par tour dessine. CHECK_TC 0 (avec et sans images sautees) ; captures
   `shots/volap*.png`. Version normale inchangee (aff68 0 ecart).
 
 ## Lot 11 (2026-10-25) : ou en est-on

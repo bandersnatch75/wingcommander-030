@@ -1,44 +1,44 @@
-; flight_game.s - boucle du vol de Wing Commander sur le Falcon (VOL.PRG) : la logique 68030 (flight.i,
-; ia.i, combat.i, loop.i, au bit pres comme l'original) tourne a 25 pas par seconde sur
-;  (un tour de boucle 0x6ec3 tous les deux ticks de 50 Hz, 4 au plus rattrapes), avec
-; les commandes du joueur (clavier, souris : inputs.i, a la maniere du module 0xcfc). Depart :
-; la tete d'une etape du TrainSim construite depuis le WC.EXE du joueur (build/data/flight_state.bin,
-; make_vol.py ; donnees de la mission : mission.bin, make_mission.py) ; adversaire choisi par les
-; touches 1 a 4 dans les deux premieres secondes (1 Salthi, 2 Dralthi, 3 Krant, 4 Gratha), ou 5 :
-; premiere mission de la campagne (Enyo 1 ; -DCAMPAGNE : forcee) ; puis preparation de la mission
-; et lancement (TrainSim : 40 pas, "Get Ready" ; campagne : 25 pas, tube) (mission.i), un pas par
-; tour.
-; Affichage (par defaut) : celui de l'original, au pixel pres, en 68030 (scale.i,
-; pilots.i, text.i, cockpit.i, instruments.i, departure.i : vue, cockpit, textes, instruments,
-; "Get Ready") dans un ecran en index comme le VGA du PC, converti en true color (display.i : les
-; pixels changes) ; images, polices et tables tirees des fichiers du joueur (images.bin,
-; make_images.py) ; flammes des reacteurs : sans effet (R4).
-; -DSANS_AFFICHAGE : rendu minimal, separe de la logique : les objets projetes par le tour
-; (SCREEN_X ACC4, AD44, echelle B8F6) en carres colores, le curseur de la souris, le temps du
-; TrainSim (9D96), le nom de la mission (barre) pendant le lancement.
-; Ecran true color 320x200 (falcon.i par defaut).
-; -DBENCH=1 (VOLB) : commandes simulees, BENCH_TURNS tours d'affilee sans attendre la VBL ; temps
-; moyen d'un tour (logique et dessin en index) et de la conversion, sur la console (MESURE).
+; flight_game.s - flight loop of Wing Commander on the Falcon (VOL.PRG) : the 68030 logic (flight.i,
+; ia.i, combat.i, loop.i, to the bit like the original) runs at 25 steps per second
+;  (one loop turn 0x6ec3 every two ticks of 50 Hz, 4 caught up at most), with
+; the commands of the player (keyboard, mouse : inputs.i, the way of module 0xcfc). Start :
+; the head of a TrainSim stage built from the player's WC.EXE (build/data/flight_state.bin,
+; make_vol.py ; data of the mission : mission.bin, make_mission.py) ; opponent chosen by the
+; keys 1 to 4 in the first two seconds (1 Salthi, 2 Dralthi, 3 Krant, 4 Gratha), or 5 :
+; first mission of the campaign (Enyo 1 ; -DCAMPAIGN : forced) ; then preparation of the mission
+; and launch (TrainSim : 40 steps, "Get Ready" ; campaign : 25 steps, tube) (mission.i), one step per
+; turn.
+; Display (default) : that of the original, to the pixel, in 68030 (scale.i,
+; pilots.i, text.i, cockpit.i, instruments.i, departure.i : view, cockpit, texts, instruments,
+; "Get Ready") in a screen in index like the PC's VGA, converted to true colour (display.i : the
+; changed pixels) ; images, fonts and tables taken from the player's files (images.bin,
+; make_images.py) ; flames of the engines : without effect (R4).
+; -DNO_DISPLAY : minimal rendering, separate from the logic : the objects projected by the turn
+; (SCREEN_X ACC4, AD44, scale B8F6) as coloured squares, the mouse cursor, the time of the
+; TrainSim (9D96), the name of the mission (bar) during the launch.
+; True colour screen 320x200 (falcon.i default).
+; -DBENCH=1 (VOLB) : simulated commands, BENCH_TURNS turns in a row without waiting for the VBL ; average
+; time of a turn (logic and drawing in index) and of the conversion, on the console (MEASURE).
 ;
-; Commandes (celles de l'original, codes PC) : fleches / pave numerique = manche, Espace = tir,
-; Entree = leurre, + / - = vitesse, Retour arriere = vitesse 0, Tab = postcombustion, souris =
-; manche (bouton gauche : tir, droit : roulis), Echap = fin.
-; Sortie : message (fin du vol et AE, ou branche non modelisee et son code ; nombre de tours).
-; -DAUTOTEST=1 (VOLT... ) : commandes simulees (captures sans intervention), Echap au tour 400
-; (-DPROFIL : sans fin, scripts/profile_flight.sh).
+; Commands (those of the original, PC codes) : arrows / numeric keypad = stick, Space = fire,
+; Return = decoy, + / - = speed, Backspace = speed 0, Tab = afterburner, mouse =
+; stick (left button : fire, right : roll), Esc = end.
+; Exit : message (end of the flight and AE, or branch not modelled and its code ; number of turns).
+; -DAUTOTEST=1 (VOLT... ) : simulated commands (captures without intervention), Esc at turn 400
+; (-DPROFILE : endless, scripts/profile_flight.sh).
 
-	ifnd	SANS_AFFICHAGE
+	ifnd	NO_DISPLAY
 DISPLAY	equ	1
-	ifnd	SCORE_VUE		; TrainSim score and time on the wall above the view, only the
-SCORE_SCREEN	equ	1		; changed ends redrawn (Performance way, cockpit.i) ; -DSCORE_VUE :
+	ifnd	SCORE_VIEW		; TrainSim score and time on the wall above the view, only the
+SCORE_SCREEN	equ	1		; changed ends redrawn (Performance way, cockpit.i) ; -DSCORE_VIEW :
 	endc				; in the view, as the original
-SCL_BPP		equ	1		; (scale.i : un octet par pixel, lignes de 320 octets)
+SCL_BPP		equ	1		; (scale.i : one byte per pixel, lines of 320 bytes)
 SCL_LINE	equ	320
-	ifd	SCREEN8			; (-DECRAN8 : ecran 8 bits en plans, display.i ; mesure : pas
-VSETMODE_MODE	equ	$23		;  plus rapide, vrai 68030 84,8 ms par tour contre 81,4 en true
-SCR_SIZE	equ	320*200		;  color, 68060 ~28 ms pour les deux ; 2026-10-24)
+	ifd	SCREEN8			; (-DSCREEN8 : 8-bit screen in planes, display.i ; measure : not
+VSETMODE_MODE	equ	$23		;  faster, real 68030 84.8 ms per turn against 81.4 in true
+SCR_SIZE	equ	320*200		;  colour, 68060 ~28 ms for both ; 2026-10-24)
 	else
-ECRAN16		equ	1		; ecran true color (defaut)
+SCREEN16		equ	1		; true colour screen (default)
 	endc
 	endc
 	ifd	BENCH
@@ -50,30 +50,30 @@ BENCH_TURNS	equ	300
 	include	"ikbd.i"
 	include	"diag.i"
 
-TURNS_MAX	equ	8		; tours rattrapes au plus par image (tous sans image sauf le
-					;  dernier : disp_skip ; 68030 : logique ~30 ms par tour)
-CX		equ	160		; centre de la vue a l'ecran
+TURNS_MAX	equ	8		; turns caught up at most per frame (all without a frame except the
+					;  last one : disp_skip ; 68030 : logic ~30 ms per turn)
+CX		equ	160		; centre of the view on screen
 CY		equ	90
 
 main:
-	cmp.w	#60,cpu_type		; (multiplication et division 64 bits du 68030 / 68040 : flight.i)
+	cmp.w	#60,cpu_type		; (64-bit multiplication and division of the 68030 / 68040 : flight.i)
 	slo	flight_fast
 	ifd	DIAG
-	move.l	sp,diag_stack		; (pieges : retour de main)
+	move.l	sp,diag_stack		; (traps : return from main)
 	endc
 	bsr	install_ikbd
 	bsr	enable_mouse
-	move.l	a6,screen_front		; deux ecrans true color
+	move.l	a6,screen_front		; two true colour screens
 	ifd	SCREEN8
-	move.l	palette_addr,a0		; palette du systeme gardee, rendue a la sortie (comme Beast,
-	lea	pal_saved,a1		; qui revient au bureau sur le vrai Falcon : registres ecrits
-	move.w	#256-1,d0		; directement, jamais VsetRGB / VgetRGB)
+	move.l	palette_addr,a0		; system palette kept, given back at the exit (like Beast,
+	lea	pal_saved,a1		; which goes back to the desktop on the real Falcon : registers written
+	move.w	#256-1,d0		; directly, never VsetRGB / VgetRGB)
 .ps:	move.l	(a0)+,(a1)+
 	dbra	d0,.ps
 	endc
-	ifd	ECRAN16
-	move.l	palette_addr,a0		; bord de l'ecran au noir (black_border) ; registres du bureau
-	move.l	(a0),old_border	; gardes, rendus a la sortie
+	ifd	SCREEN16
+	move.l	palette_addr,a0		; border of the screen to black (black_border) ; registers of the desktop
+	move.l	(a0),old_border	; kept, given back at the exit
 	tst.w	machine_tt
 	bne.s	.bt
 	move.w	$ffff8240.w,border_st
@@ -83,9 +83,9 @@ main:
 	bsr	diag_start
 	else
 	ifd	DISPLAY
-	move.l	a6,a0			; notre ecran au Videl des le debut (vrai Falcon : apres
-	bsr	show_screen		; VsetScreen, il montrait encore celui du TOS ; VOLDIAG.TXT,
-	bsr	vsync			; 2026-10-24), pris a la VBL suivante
+	move.l	a6,a0			; our screen given to the Videl from the start (real Falcon : after
+	bsr	show_screen		; VsetScreen, it still showed the TOS's ; VOLDIAG.TXT,
+	bsr	vsync			; 2026-10-24), taken at the next VBL
 	bsr	vsync
 	endc
 	endc
@@ -94,18 +94,18 @@ main:
 	bsr	alloc_margin_tt
 	beq	.memoire
 	move.l	d0,screen_back
-	lea	payload,a0		; etat de depart
-	lea	travail,a1
+	lea	payload,a0		; starting state
+	lea	state_mem,a1
 	move.w	#$10000/16-1,d0
 .cp:	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	dbra	d0,.cp
-	lea	travail,a5		; table des facteurs (flight.i, tables de l'arbre dans l'etat)
+	lea	state_mem,a5		; table of the factors (flight.i, tables of the tree in the state)
 	bsr	flight_factors_ready
 	ifd	DSP_GEOM
-	tst.w	machine_tt		; projection sur le DSP (Falcon, CT60 ; pas le TT)
+	tst.w	machine_tt		; projection on the DSP (Falcon, CT60 ; not the TT)
 	bne.s	.step_dsp
 	bsr	dg_load
 	st	dsp_geom
@@ -116,31 +116,31 @@ main:
 	move.l	#disp_hook,hook_display
 	move.l	#disp_hook_r,hook_fast
 	move.l	#image_cine,hook_image
-	move.l	#wait_db,hook_wait	; (debriefing : debriefing.i)	; (pilote automatique : autopilot.i ; mort : death.i)
-	move.l	#fade_screen,hook_fade	; (mort : death.i)
+	move.l	#wait_db,hook_wait	; (debriefing : debriefing.i)	; (autopilot : autopilot.i ; death : death.i)
+	move.l	#fade_screen,hook_fade	; (death : death.i)
 	move.l	#images_bin,disp_images
 	move.l	#screen_idx,disp_screen
 	move.l	#view_idx,disp_view
 	move.l	#heap_far,disp_heap
 	move.l	#map_pc,disp_map
-	ifd	ECRAN16
-	move.l	screen_front,disp_tc	; (recopie de la vue directement en true color : pilots.i)
+	ifd	SCREEN16
+	move.l	screen_front,disp_tc	; (copy of the view directly in true colour : pilots.i)
 	move.l	#disp_pal565,disp_tc_pal
 	endc
 	else
 	move.l	#c_display,hook_display
 	endc
 	move.l	#ent_hook,hook_entry
-	move.w	#CX,ent_x		; (souris au centre)
+	move.w	#CX,ent_x		; (mouse at the centre)
 	move.w	#CY,ent_y
 	move.w	#CX,ent_px
 	move.w	#CY,ent_py
 	ifd	CAMPAIGN
-	st	campagne		; (-DCAMPAGNE : premiere mission de la campagne)
+	st	campaign_on		; (-DCAMPAIGN : first mission of the campaign)
 	endc
 	ifnd	AUTOTEST
 	ifnd	DISPLAY		; (with the display : the title menu, below)
-	moveq	#100-1,d4		; adversaire : touches 1 a 4 (2 secondes) ; 5 : campagne
+	moveq	#100-1,d4		; opponent : keys 1 to 4 (2 seconds) ; 5 : campaign
 .ch:	bsr	vsync
 	lea	keys+2,a0
 	moveq	#5-1,d0
@@ -151,16 +151,16 @@ main:
 	bra.s	.cf
 .cc:	cmp.w	#4,d0
 	bne.s	.ca
-	st	campagne
+	st	campaign_on
 	bra.s	.cf
-.ca:	lea	travail,a5
+.ca:	lea	state_mem,a5
 	move.w	d0,$3079(a5)
 .cf:
 	endc
 	endc
 	ifd	DISPLAY
-	move.l	screen_front,a0		; marges du VGA au noir (le TOS a pu les ecrire au changement
-	move.l	vga_margin,d0		; de mode)
+	move.l	screen_front,a0		; VGA margins to black (the TOS may have written them when changing
+	move.l	vga_margin,d0		; mode)
 	beq.s	.mg2
 	move.l	a0,a1
 	sub.l	d0,a1
@@ -170,7 +170,7 @@ main:
 	clr.l	(a0)+
 	subq.l	#1,d0
 	bne.s	.mg
-.mg2:	lea	travail,a5		; ecran du jeu au demarrage (monde.init_ecran)
+.mg2:	lea	state_mem,a5		; screen of the game at the start (world.init_screen)
 	bsr	init_display
 	bsr	init_screen
 	ifd	DIAG
@@ -184,7 +184,7 @@ main:
 	endc
 	ifd	START_MISSION
 	move.w	#1,$300c(a5)		; (test : the first mission at once : briefing, flight)
-	st	campagne
+	st	campaign_on
 	bra	.tm2
 	endc
 	ifd	START_BAR
@@ -194,33 +194,33 @@ main:
 	bra	.bar
 	endc
 	bsr	title_menu		; title menu : Start Vega Campaign, or keys 1 to 4 : TrainSim
-	lea	travail,a5
+	lea	state_mem,a5
 	tst.w	d0
-	bmi	.fin2			; (Esc : quit)
+	bmi	.quit			; (Esc : quit)
 	bne.s	.tm
 	bsr	new_campaign		; (new campaign : the TrainSim forced, its Game Over, the name, the
-	lea	travail,a5		;  high scores)
+	lea	state_mem,a5		;  high scores)
 	tst.l	d0
 	bne	.over
 .bar:	bsr	bar_play		; the bar : the door -> the barracks, the TrainSim -> a training
-	lea	travail,a5		;  flight (its choice of enemy : not yet)
+	lea	state_mem,a5		;  flight (its choice of enemy : not yet)
 	tst.l	d0
-	bmi	.fin2			; (Esc : quit)
+	bmi	.quit			; (Esc : quit)
 	cmp.w	#BAR_TRAINSIM,d0
 	beq.s	.tm2
 .brk:	bsr	barracks_play		; the barracks : "Mission Hangar" -> the mission, "Return to the
-	lea	travail,a5		;  Bar"
+	lea	state_mem,a5		;  Bar"
 	cmp.l	#BR_BACK,d0
 	beq.s	.bar
 	cmp.l	#BR_MISSION,d0
-	bne	.fin2			; (Esc, "Exit to DOS" : quit)
-	st	campagne
+	bne	.quit			; (Esc, "Exit to DOS" : quit)
+	st	campaign_on
 	bra.s	.tm2
 .tm:	and.w	#3,d0			; ($100 + opponent)
 	move.w	d0,$3079(a5)
 .tm2:	move.w	$8501(a5),si_6e29
 	endc
-	tst.b	campagne		; (campagne : briefing d'abord ; AUTOTEST : -DBRIEFING)
+	tst.b	campaign_on		; (campaign : briefing first ; AUTOTEST : -DBRIEFING)
 	beq.s	.nb
 	ifd	AUTOTEST
 	ifd	BRIEFING
@@ -233,17 +233,17 @@ main:
 	endc
 .nb:
 	endc
-	lea	F_stage_start,a0	; preparation de la mission, debut du lancement
+	lea	F_stage_start,a0	; preparation of the mission, start of the launch
 	move.l	#F_3b4ee_step,launch_step
 	move.l	#F_stage_end,launch_end
 	move.w	#LAUNCH_STEP,d0
-	tst.b	campagne
+	tst.b	campaign_on
 	beq.s	.lt
-	lea	mission_start,a0	; (campagne : mission 1 d'Enyo, lancement de 25 pas)
+	lea	mission_start,a0	; (campaign : mission 1 of Enyo, launch of 25 steps)
 	move.l	#F_3c0bb_step,launch_step
 	move.l	#F_mission_end,launch_end
 	move.w	#LAUNCH_C,d0
-.lt:	move.w	d0,lancement
+.lt:	move.w	d0,launch_left
 	bsr	logique
 	cmp.l	#-1,d0
 	beq	.over
@@ -257,66 +257,66 @@ main:
 
 .over:
 	ifd	DISPLAY
-	tst.b	campagne
+	tst.b	campaign_on
 	beq	.fm
-	move.w	#1,disp_dac_change	; (cinematique : premiere image convertie en entier ; l'ombre
-					;  de la conversion peut differer de l'ecran montre)
-	cmp.l	#1,d0			; campagne, appontage (AE = 1 : 0x3f459, 0x3c22e, landing.i)
+	move.w	#1,disp_dac_change	; (cinematic : first image converted entirely ; the shadow
+					;  of the conversion may differ from the screen shown)
+	cmp.l	#1,d0			; campaign, landing (AE = 1 : 0x3f459, 0x3c22e, landing.i)
 	bne.s	.fej
 	bsr	clock50
 	move.l	d0,last
 	lea	F_landing,a0
 	bsr	logique
 	cmp.l	#-1,d0
-	beq	.fin2
-	bsr	debriefing_cdr		; (debriefing du commandant)
+	beq	.quit
+	bsr	debriefing_cdr		; (debriefing of the commander)
 	moveq	#1,d0
-	bra	.fin2
-.fej:	cmp.l	#2,d0			; campagne, ejection (AE = 2 : 0x3b960, ejection.i), puis le
-	bne.s	.fmo			;  pilote recupere ou perdu (0x249ea : AE = 3 -> 0x3be82)
+	bra	.quit
+.fej:	cmp.l	#2,d0			; campaign, ejection (AE = 2 : 0x3b960, ejection.i), then the
+	bne.s	.fmo			;  pilot rescued or lost (0x249ea : AE = 3 -> 0x3be82)
 	bsr	clock50
 	move.l	d0,last
 	lea	F_3b960,a0
 	bsr	logique
 	cmp.l	#-1,d0
-	beq	.fin2
+	beq	.quit
 	bsr	.scrn
 	lea	F_249ea,a0
 	bsr	logique
-	lea	travail,a5
+	lea	state_mem,a5
 	moveq	#2,d0
 	cmp.w	#3,$ae(a5)
-	bne	.fin2
+	bne	.quit
 	bsr	clock50
 	move.l	d0,last
 	lea	F_3be82,a0
 	bsr	logique
 	cmp.l	#-1,d0
-	beq	.fin2
+	beq	.quit
 	bsr	.scrn
 	moveq	#3,d0
-	bra	.fin2
-.fmo:	cmp.l	#4,d0			; campagne, joueur mort (AE = 4) : cinematique de la mort
-	bne.s	.fm			; (0x3b300, death.i), jusqu'a l'ecran noir
+	bra	.quit
+.fmo:	cmp.l	#4,d0			; campaign, player dead (AE = 4) : cinematic of the death
+	bne.s	.fm			; (0x3b300, death.i), until the black screen
 	bsr	clock50
 	move.l	d0,last
 	lea	F_3b300,a0
 	bsr	logique
 	cmp.l	#-1,d0
-	beq	.fin2
-	lea	.f3f(pc),a0		; fin de la mission (0x3f63c), funerailles du joueur (0x3a385(1))
+	beq	.quit
+	lea	.f3f(pc),a0		; end of the mission (0x3f63c), funeral of the player (0x3a385(1))
 	bsr	logique
 	moveq	#1,d0
 	bsr	funeral
 	cmp.l	#-1,d0
-	beq	.fin2
+	beq	.quit
 	bsr	.scrn
 	moveq	#4,d0
-	bra	.fin2
+	bra	.quit
 .f3f:	bsr	F_3f63c
 	moveq	#0,d0
 	rts
-.scrn:	move.l	screen_front,a0		; (ecran rempli, palette rendue)
+.scrn:	move.l	screen_front,a0		; (screen filled, palette given back)
 	bsr	disp_convert
 	move.l	screen_front,a0
 	bsr	show_screen
@@ -327,22 +327,22 @@ main:
 	rts
 .fm:
 	endc
-.fin2:	lea	msg,a0			; message de sortie
+.quit:	lea	msg,a0			; exit message
 	lea	msg_nm(pc),a1
 	cmp.l	#-1,d0
 	beq.s	.m1
 	lea	msg_ae(pc),a1
 	move.w	d0,nm_code
-.m1:	bsr	copier
+.m1:	bsr	copy_str
 	move.w	nm_code,d0
 	bsr	utoa
 	lea	msg_turns(pc),a1
-	bsr	copier
+	bsr	copy_str
 	move.l	turns,d0
 	bsr	utoa
-	ifd	VERIF_TC
+	ifd	CHECK_TC
 	lea	msg_vt(pc),a1
-	bsr	copier
+	bsr	copy_str
 	move.l	check_tc,d0
 	cmp.l	#$ffff,d0
 	bls.s	.vt
@@ -352,7 +352,7 @@ main:
 	move.b	#13,(a0)+
 	move.b	#10,(a0)+
 	clr.b	(a0)
-	ifd	SOMME_ETAT
+	ifd	SUM_STATE
 	clr.w	-(sp)			; Fcreate("SOMME.BIN"), Fwrite, Fclose
 	pea	name_sum
 	move.w	#$3c,-(sp)
@@ -375,30 +375,30 @@ main:
 .sf:
 	endc
 	move.l	#msg,exit_msg
-	ifnd	SANS_ATTENTE		; (-DSANS_ATTENTE : test de relance, RELVOLG.PRG)
-	move.w	#1,exit_wait	; (message lu avant le retour au bureau)
+	ifnd	NO_WAIT		; (-DNO_WAIT : relaunch test, RELVOLG.PRG)
+	move.w	#1,exit_wait	; (message read before the return to the desktop)
 	endc
 	bra.s	.output
 .memoire:
 	move.l	#msg_memory,exit_msg
 .output:
 	ifd	DSP_GEOM
-	tst.b	dsp_geom		; DSP au repos (commande 8 : interruptions du port hote
-	beq.s	.sd			;  coupees, attente) ; le prochain programme le recharge par
-	moveq	#8,d0			;  Dsp_ExecBoot (relance : RELVOLG.PRG)
+	tst.b	dsp_geom		; DSP at rest (command 8 : host port interrupts
+	beq.s	.sd			;  off, waiting) ; the next program reloads it by
+	moveq	#8,d0			;  Dsp_ExecBoot (relaunch : RELVOLG.PRG)
 	bsr	dg_write
 	sf	dsp_geom
 .sd:
 	endc
 	ifd	SCREEN8
-	lea	pal_saved,a0		; (palette du systeme rendue)
+	lea	pal_saved,a0		; (system palette given back)
 	move.l	palette_addr,a1
 	move.w	#256-1,d0
 .pr:	move.l	(a0)+,(a1)+
 	dbra	d0,.pr
 	endc
-	ifd	ECRAN16
-	move.l	palette_addr,a0		; (couleur 0 du bureau rendue)
+	ifd	SCREEN16
+	move.l	palette_addr,a0		; (colour 0 of the desktop given back)
 	move.l	old_border,(a0)
 	tst.w	machine_tt
 	bne.s	.st
@@ -414,18 +414,18 @@ main:
 	bsr	remove_ikbd
 	rts
 
-copier:	move.b	(a1)+,(a0)+		; chaine a1 -> a0 (sans le 0)
-	bne.s	copier
+copy_str:	move.b	(a1)+,(a0)+		; string a1 -> a0 (without the 0)
+	bne.s	copy_str
 	subq.l	#1,a0
 	rts
 
 	ifd	DISPLAY
-; Briefing de la mission (briefing.i) : repliques jouees pas a pas (brief_step : un pas de l'original
-; = un retour de balayage du VGA, 70 Hz ; ici 7 pas tous les 5 VBL de 50 Hz, ) ; apres les
-; pas d'une VBL, l'ecran est montre s'il a change (le dernier etat ; les pas sans image comptent
-; aussi : gestes du commandant). Espace : replique suivante, Echap : fin.
+; Briefing of the mission (briefing.i) : lines played step by step (brief_step : one step of the original
+; = one vertical retrace of the VGA, 70 Hz ; here 7 steps every 5 VBLs of 50 Hz) ; after the
+; steps of a VBL, the screen is shown if it has changed (the last state ; the steps without a frame count
+; too : gestures of the commander). Space : next line, Esc : end.
 briefing_play:
-	lea	travail,a5
+	lea	state_mem,a5
 	moveq	#1,d0
 	moveq	#0,d1
 	bsr	brief_mission
@@ -435,8 +435,8 @@ briefing_play:
 	lea	brief_un,a0
 	bra.s	replies_loop
 .f:	rts
-; Boucle des repliques (briefing, debriefing du commandant) : a0 = replique brief_k prete (logique ;
-; -> d0 = 1, 0 a la fin), puis ses pas (brief_step) ; Espace : replique suivante, Echap : fin.
+; Loop of the lines (briefing, debriefing of the commander) : a0 = line brief_k ready (logic ;
+; -> d0 = 1, 0 at the end), then its steps (brief_step) ; Space : next line, Esc : end.
 replies_loop:
 	move.l	a0,rb_un
 	clr.l	brief_credit
@@ -446,15 +446,15 @@ replies_loop:
 .l:	move.l	rb_un,a0
 	bsr	logique
 	tst.l	d0
-	ble	.f			; (fin, ou branche non modelisee)
-.p:	cmp.l	#5,brief_credit		; (pas dus)
+	ble	.f			; (end, or branch not modelled)
+.p:	cmp.l	#5,brief_credit		; (steps due)
 	blt.s	.m
 	subq.l	#5,brief_credit
 	lea	brief_step,a0
 	bsr	logique
 	tst.l	d0
 	bmi	.f
-	beq	.s			; (replique finie)
+	beq	.s			; (line finished)
 	cmp.l	#BR_IMAGE,d0
 	bne.s	.p
 	st	brief_seen
@@ -466,7 +466,7 @@ replies_loop:
 	bsr	disp_convert
 	move.l	screen_front,a0
 	bsr	show_screen
-	ifd	ECRAN16
+	ifd	SCREEN16
 	bsr	black_border
 	endc
 .w:	bsr	vsync
@@ -474,7 +474,7 @@ replies_loop:
 	move.l	d0,d1
 	sub.l	last,d1
 	move.l	d0,last
-	cmp.l	#10,d1			; (retard : 10 VBL rattrapees au plus)
+	cmp.l	#10,d1			; (late : 10 VBLs caught up at most)
 	bls.s	.w2
 	moveq	#10,d1
 .w2:	mulu	#7,d1
@@ -484,7 +484,7 @@ replies_loop:
 	bne.s	.f
 	tst.b	KEY_SPACE(a0)
 	beq	.p
-.r:	bsr	vsync			; (Espace relache)
+.r:	bsr	vsync			; (Space released)
 	lea	keys,a0
 	tst.b	KEY_SPACE(a0)
 	bne.s	.r
@@ -492,22 +492,22 @@ replies_loop:
 	move.l	d0,last
 .s:	addq.w	#1,brief_k
 	bra	.l
-.f:	bsr	vsync			; (Echap relache : il terminerait le vol)
+.f:	bsr	vsync			; (Esc released : it would end the flight)
 	lea	keys,a0
 	tst.b	KEY_ESC(a0)
 	bne.s	.f
 	rts
 
-; Image d'une cinematique (hook_image : pilote automatique, 120 pas montres pendant un tour de
-; boucle) : ecran converti et montre, puis attente de son tick (un pas tous les deux ticks de 50 Hz,
-; comme les tours) ; la boucle repart ensuite de maintenant (derniere).
+; Image of a cinematic (hook_image : autopilot, 120 steps shown during one loop
+; turn) : screen converted and shown, then wait for its tick (one step every two ticks of 50 Hz,
+; like the turns) ; the loop then starts again from now (last).
 image_cine:
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.l	screen_front,a0
 	bsr	disp_convert
 	move.l	screen_front,a0
 	bsr	show_screen
-	ifd	ECRAN16
+	ifd	SCREEN16
 	bsr	black_border
 	endc
 	ifd	SCREEN8
@@ -524,15 +524,15 @@ image_cine:
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-; Attente du debriefing (hook_wait, 0x7adb) : d0.w = ticks de 60 Hz, ou une touche nouvellement
-; appuyee (les touches deja tenues, ou celles de l'autotest, ne comptent pas) ; image montree d'abord.
+; Wait of the debriefing (hook_wait, 0x7adb) : d0.w = ticks of 60 Hz, or a key newly
+; pressed (the keys already held, or those of the autotest, do not count) ; image shown first.
 wait_db:
 	movem.l	d0-d7/a0-a6,-(sp)
-	mulu	#5,d0			; (ticks de 50 Hz)
+	mulu	#5,d0			; (ticks of 50 Hz)
 	divu	#6,d0
 	and.l	#$ffff,d0
 	move.l	d0,d4
-	lea	keys,a0		; touches tenues au debut
+	lea	keys,a0		; keys held at the start
 	lea	at_held,a1
 	moveq	#128/4-1,d1
 .c:	move.l	(a0)+,(a1)+
@@ -558,9 +558,9 @@ wait_db:
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-; Fondu de la mort (hook_fade, 0xee9b) : d0 = couleur cible ; un pas par VBL de 70 Hz comme
-; l'original (attente du retour de balayage, port 3DA) : 7 pas tous les 5 ticks de 50 Hz, ecran
-; converti et montre apres ceux de chaque tick.
+; Fade of the death (hook_fade, 0xee9b) : d0 = target colour ; one step per VBL of 70 Hz like
+; the original (wait for the vertical retrace, port 3DA) : 7 steps every 5 ticks of 50 Hz, screen
+; converted and shown after those of each tick.
 fade_screen:
 	movem.l	d0-d7/a0-a6,-(sp)
 	bsr	fade_start
@@ -573,7 +573,7 @@ fade_screen:
 	move.l	d0,fd_t
 	mulu	#7,d1
 	add.w	d1,fd_credit
-	moveq	#0,d5			; (fini ?)
+	moveq	#0,d5			; (finished ?)
 .p:	cmp.w	#5,fd_credit
 	blt.s	.m
 	subq.w	#5,fd_credit
@@ -584,7 +584,7 @@ fade_screen:
 	bsr	disp_convert
 	move.l	screen_front,a0
 	bsr	show_screen
-	ifd	ECRAN16
+	ifd	SCREEN16
 	bsr	black_border
 	endc
 	bsr	vsync
@@ -599,11 +599,11 @@ fade_screen:
 	rts
 
 	section	bss
-fd_t:		ds.l	1		;  du dernier pas
-fd_credit:	ds.w	1		; pas de 70 Hz dus, x 5
+fd_t:		ds.l	1		;  of the last step
+fd_credit:	ds.w	1		; steps of 70 Hz due, x 5
 	section	text
 
-; Debriefing du commandant apres le bilan (0x406e0 : promotion, 0x35cf8 ; briefing.i, mission_end.i).
+; Debriefing of the commander after the summary (0x406e0 : promotion, 0x35cf8 ; briefing.i, mission_end.i).
 debriefing_cdr:
 	lea	fm_before_debrief,a0
 	bsr	logique
@@ -618,14 +618,14 @@ debriefing_cdr:
 	bsr	logique
 .f:	lea	.after,a0
 	bsr	logique
-	lea	travail,a5		; ailier mort (9E42), campagne pas finie : ses funerailles
-	tst.w	$9e42(a5)		; (0x3a385(0) ; serie et mission de celle qui vient de finir)
+	lea	state_mem,a5		; dead wingman (9E42), campaign not finished : his funeral
+	tst.w	$9e42(a5)		; (0x3a385(0) ; series and mission of the one just finished)
 	beq.s	.s
 	cmp.b	#-1,fm_ns
 	beq.s	.s
 	moveq	#0,d0
 	bsr	funeral
-.s:	lea	.next,a0		; serie et mission suivantes (0x4082a)
+.s:	lea	.next,a0		; next series and mission (0x4082a)
 	bra	logique
 .next:	bsr	fm_next
 	moveq	#0,d0
@@ -650,14 +650,14 @@ debriefing_cdr:
 ; opponent n (0 to 3), -1 : Esc.
 title_menu:
 	movem.l	d2-d7/a2-a4,-(sp)
-	lea	travail,a5
+	lea	state_mem,a5
 	moveq	#0,d0			; (no saved game)
 	bsr	tm_start
 	bsr	.clean
 	bsr	.held
 	clr.l	mouse_dx
 .l:	bsr	vsync
-	lea	travail,a5
+	lea	state_mem,a5
 	move.w	mouse_dx,d0		; mouse : cursor moved, kept on the screen
 	move.w	mouse_dy,d1
 	clr.l	mouse_dx
@@ -760,7 +760,7 @@ title_menu:
 .wn:	dbra	d1,.wk
 	bra.s	.w
 .w2:	bsr	.held
-	lea	travail,a5
+	lea	state_mem,a5
 	bsr	tm_redraw
 	bsr	.clean
 .e0:	moveq	#0,d0			; (Z = 1)
@@ -820,7 +820,7 @@ title_menu:
 	bsr	disp_convert
 	move.l	screen_front,a0
 	bsr	show_screen
-	ifd	ECRAN16
+	ifd	SCREEN16
 	bsr	black_border
 	endc
 	ifd	SCREEN8
@@ -828,8 +828,8 @@ title_menu:
 	endc
 	rts
 
-; Funerailles (0x3a385, funeral.i) : d0.w = p (1 : le joueur, 0 : un ailier) ; eloges joues par
-; replies_loop (debrief_un) -> d0 = -1 si une branche n'est pas modelisee.
+; Funeral (0x3a385, funeral.i) : d0.w = p (1 : the player, 0 : a wingman) ; eulogies played by
+; replies_loop (debrief_un) -> d0 = -1 if a branch is not modelled.
 funeral:
 	move.w	d0,fu_arg
 	bsr	clock50
@@ -854,8 +854,8 @@ funeral:
 .begin:	move.w	fu_arg,d0
 	bra	fu_start
 
-; (logique) replique du debriefing a partir de brief_k (conditions : debrief_reply) prete -> d0 = 1
-; (brief_k = la replique jouee), 0 a la fin
+; (logic) line of the debriefing from brief_k (conditions : debrief_reply) ready -> d0 = 1
+; (brief_k = the line played), 0 at the end
 debrief_un:
 	move.w	brief_k,d0
 	bsr	debrief_reply
@@ -867,10 +867,10 @@ debrief_un:
 .f:	moveq	#0,d0
 	rts
 
-; (logique) replique brief_k prete (brief_play) ; avant la premiere : mission, points de navigation,
-; ecran efface -> d0 = 1, 0 a la fin
+; (logic) line brief_k ready (brief_play) ; before the first one : mission, navigation points,
+; screen cleared -> d0 = 1, 0 at the end
 brief_un:
-	tst.w	brief_k			; (avant la premiere replique : mission et points de navigation)
+	tst.w	brief_k			; (before the first line : mission and navigation points)
 	bne.s	.m
 	moveq	#1,d0
 	moveq	#0,d1
@@ -892,7 +892,7 @@ brief_un:
 	rts
 	endc
 
-; Mission de la campagne jouee (serie 1, numero 0 : Enyo 1) : preparation, debut du lancement.
+; Campaign mission played (series 1, number 0 : Enyo 1) : preparation, start of the launch.
 mission_start:
 	moveq	#1,d0
 	moveq	#0,d1
@@ -904,14 +904,14 @@ fly:
 	bsr	clock50
 	move.l	d0,last
 .loop:
-	bsr	clock50		; un tour tous les deux ticks de 50 Hz
+	bsr	clock50		; one turn every two ticks of 50 Hz
 	move.l	d0,d1
 	sub.l	last,d1
 	lsr.l	#1,d1
 	beq.s	.render
 	cmp.l	#TURNS_MAX,d1
 	bls.s	.n
-	move.l	d0,last		; (trop de retard : on repart de maintenant)
+	move.l	d0,last		; (too late : we start again from now)
 	moveq	#TURNS_MAX,d1
 	bra.s	.t0
 .n:	move.l	d1,d0
@@ -920,16 +920,16 @@ fly:
 .t0:	subq.w	#1,d1
 .turn:
 	ifd	DISPLAY
-	ifd	IMAGE_SUR		; (test : -DIMAGE_SUR=n, une image tous les n tours, imposee)
+	ifd	IMAGE_EVERY		; (test : -DIMAGE_EVERY=n, one frame every n turns, imposed)
 	move.l	turns,d0
 	addq.l	#1,d0
-	divu	#IMAGE_SUR,d0
+	divu	#IMAGE_EVERY,d0
 	swap	d0
-	cmp.w	#IMAGE_SUR-1,d0
+	cmp.w	#IMAGE_EVERY-1,d0
 	sne	disp_skip
 	else
-	tst.w	d1			; (d'autres tours suivent : celui-ci sans image ; le
-	sne	disp_skip		;  dernier dessine : cockpit.i, disp_hook)
+	tst.w	d1			; (other turns follow : this one without a frame ; the
+	sne	disp_skip		;  last one draws : cockpit.i, disp_hook)
 	endc
 	endc
 	bsr	one_turn
@@ -938,23 +938,23 @@ fly:
 	dbra	d1,.turn
 .render:
 	ifd	DISPLAY
-	move.l	screen_front,a0		; (un seul ecran, comme le VGA)
+	move.l	screen_front,a0		; (a single screen, like the VGA)
 	bsr	disp_convert
-	ifd	VERIF_TC
-	move.l	screen_front,a0		; (verification : image = ecran en index)
+	ifd	CHECK_TC
+	move.l	screen_front,a0		; (check : frame = screen in index)
 	bsr	disp_check
 	endc
-	move.l	screen_front,a0		; adresse redonnee au Videl a chaque image : le TOS 4.04 d'un
-	bsr	show_screen		; vrai Falcon ne garde pas celle de VsetScreen (ecran blanc,
-	bsr	vsync			; 2026-10-24 ; Hatari la garde)
-	ifd	ECRAN16
+	move.l	screen_front,a0		; address given again to the Videl at each frame : the TOS 4.04 of a
+	bsr	show_screen		; real Falcon does not keep that of VsetScreen (white screen,
+	bsr	vsync			; 2026-10-24 ; Hatari keeps it)
+	ifd	SCREEN16
 	bsr	black_border
 	endc
 	ifd	SCREEN8
-	bsr	disp_palette_write	; (palette du jeu redite apres chaque VBL : le TOS 4.04 peut
-	endc				;  y remettre la sienne)
+	bsr	disp_palette_write	; (palette of the game written again after each VBL : the TOS 4.04 may
+	endc				;  put its own back)
 	ifd	DIAG
-	addq.l	#1,diag_img		; etat apres les images 1, 2, 50 et 200
+	addq.l	#1,diag_img		; state after the frames 1, 2, 50 and 200
 	move.l	diag_img,d0
 	cmp.l	#2,d0
 	bls.s	.dg
@@ -990,7 +990,7 @@ new_campaign:
 	bsr	logique
 	tst.l	d0
 	bne	.r
-	lea	travail,a5
+	lea	state_mem,a5
 	move.w	$c282(a5),nc_c282
 	move.w	$9d90(a5),nc_9d90
 	clr.w	$c282(a5)
@@ -998,12 +998,12 @@ new_campaign:
 .st:	lea	F_stage_start,a0	; a stage : launched (40 steps), flown
 	move.l	#F_3b4ee_step,launch_step
 	move.l	#F_stage_end,launch_end
-	move.w	#LAUNCH_STEP,lancement
+	move.w	#LAUNCH_STEP,launch_left
 	bsr	logique
 	cmp.l	#-1,d0			; (F_stage_start leaves d0 : only -1 counts)
 	beq	.r
 	bsr	fly
-	lea	travail,a5
+	lea	state_mem,a5
 	cmp.l	#1,d0
 	beq.s	.won
 	cmp.l	#4,d0
@@ -1015,7 +1015,7 @@ new_campaign:
 	bsr	logique
 	tst.l	d0
 	bne	.r
-	lea	travail,a5
+	lea	state_mem,a5
 	move.w	#4,$3079(a5)
 	bra.s	.nx
 .won:	cmp.w	#3,$3079(a5)
@@ -1028,7 +1028,7 @@ new_campaign:
 	bsr	logique
 	tst.l	d0
 	bne	.r
-	lea	travail,a5
+	lea	state_mem,a5
 .inc:	addq.w	#1,$3079(a5)
 .nx:	cmp.w	#4,$3079(a5)
 	blt	.st
@@ -1103,7 +1103,7 @@ new_campaign:
 	tst.l	d7
 	bne.s	.sw
 	bra	.t
-.e:	lea	travail,a5		; [3004] = 0, series 0
+.e:	lea	state_mem,a5		; [3004] = 0, series 0
 	clr.w	$3077(a5)
 	clr.w	$3004(a5)
 	clr.w	$c282(a5)
@@ -1113,7 +1113,7 @@ new_campaign:
 	moveq	#0,d0
 .r:	movem.l	(sp)+,d2-d7/a2-a4
 	rts
-.logic0:			; (logique for a routine that leaves d0 : Z = 1 when done)
+.logic0:			; (logic for a routine that leaves d0 : Z = 1 when done)
 	move.l	a0,nc_call
 	lea	.call(pc),a0
 	bsr	logique
@@ -1223,7 +1223,7 @@ scene_play:
 	bsr	logique
 	tst.l	d0
 	bne	.err
-	lea	travail,a5
+	lea	state_mem,a5
 	ifd	START_BAR
 	move.w	#112,$84ee(a5)
 	move.w	#77,$84f0(a5)
@@ -1253,7 +1253,7 @@ scene_play:
 	bsr	.show
 	sf	d7
 .m:	bsr	vsync
-	lea	travail,a5
+	lea	state_mem,a5
 	bsr	mouse_poll		; moved : the status line and the cursor
 	tst.w	d0
 	beq.s	.b
@@ -1284,7 +1284,7 @@ scene_play:
 	add.w	20(a0),d6		; (the period)
 	st	d7
 	bra	.l
-.c:	lea	travail,a5
+.c:	lea	state_mem,a5
 	move.w	$84ee(a5),d0
 	move.w	$84f0(a5),d1
 	move.l	scene_tab,a0
@@ -1301,7 +1301,7 @@ scene_play:
 	jsr	(a0)
 	tst.l	d0
 	bmi	.err
-	lea	travail,a5
+	lea	state_mem,a5
 	bsr	kb_reset
 	clr.l	mouse_dx
 	move.b	mouse_buttons,tmn_buttons
@@ -1331,7 +1331,7 @@ scene_play:
 	jsr	(a0)
 	moveq	#0,d0
 	rts
-.logic0:			; (logique for a routine that leaves d0 : Z = 1 when done)
+.logic0:			; (logic for a routine that leaves d0 : Z = 1 when done)
 	move.l	a0,nc_call
 	lea	.call(pc),a0
 	bsr	logique
@@ -1342,12 +1342,12 @@ scene_play:
 	moveq	#0,d0
 	rts
 .show:	movem.l	d2-d7,-(sp)		; the screen with the cursor (bar_cursor) shown, then its lines
-	lea	travail,a5		;  put back (and converted again)
+	lea	state_mem,a5		;  put back (and converted again)
 	move.l	$84f7(a5),p_img
 	move.w	bar_cursor,p_idx
 	moveq	#0,d6			; (lines y0 d6 to y1 d7 : none)
 	moveq	#-1,d7
-	bsr	etendues		; (d4 top, d5 bottom)
+	bsr	image_extents		; (d4 top, d5 bottom)
 	beq.s	.s0
 	move.w	$84f0(a5),d6
 	move.w	d6,d7
@@ -1391,7 +1391,7 @@ scene_play:
 	bsr	mark_lines
 .s5:	movem.l	(sp)+,d2-d7
 	rts
-.lines:	lea	travail,a5		; (a0 : line y0 of the screen, a1 : of the copy, d0.w : blocks of
+.lines:	lea	state_mem,a5		; (a0 : line y0 of the screen, a1 : of the copy, d0.w : blocks of
 	move.w	d6,d0			;  16 bytes in lines y0-y1, 0 if none)
 	mulu	#320,d0
 	lea	screen_idx,a0
@@ -1443,7 +1443,7 @@ screen_show:
 	bsr	disp_convert
 	move.l	screen_front,a0
 	bsr	show_screen
-	ifd	ECRAN16
+	ifd	SCREEN16
 	bsr	black_border
 	endc
 	ifd	SCREEN8
@@ -1512,27 +1512,27 @@ kb_ascii:
 	movem.l	(sp)+,d1-d2/a0-a2
 	rts
 
-; Un tour : pendant le lancement, un pas de lancement (puis la fin de l'etape), ensuite un tour de
-; la boucle du vol -> d0 = 0, AE (fin du vol), ou -1 (branche non modelisee : code dans
-; nm_code). Garde d1.
+; A turn : during the launch, a launch step (then the end of the stage), afterwards a turn of
+; the flight loop -> d0 = 0, AE (end of the flight), or -1 (branch not modelled : code in
+; nm_code). Keeps d1.
 one_turn:
 	move.l	d1,-(sp)
 	ifd	AUTOTEST
 	bsr	autotest
 	endc
 	addq.l	#1,turns
-	move.l	turns,d0		; horloge de l'original (84B4, ticks de 60 Hz : clignotements des
-	mulu.l	#12,d0			; messages) : 2,4 par tour (25 tours/s)
+	move.l	turns,d0		; clock of the original (84B4, ticks of 60 Hz : blinking of the
+	mulu.l	#12,d0			; messages) : 2.4 per turn (25 turns/s)
 	divu.l	#5,d0
-	lea	travail,a0
+	lea	state_mem,a0
 	move.l	d0,$84B4(a0)
-	tst.w	lancement
+	tst.w	launch_left
 	beq.s	.b
 	move.l	launch_step,a0
 	bsr	logique
 	cmp.l	#-1,d0
 	beq.s	.f
-	subq.w	#1,lancement
+	subq.w	#1,launch_left
 	bne.s	.z
 	move.l	launch_end,a0
 	bsr	logique
@@ -1543,9 +1543,9 @@ one_turn:
 .b:	lea	loop_turn,a0
 	bsr	logique
 .f:
-	ifd	SOMME_ETAT		; (test : somme du DGROUP apres chaque tour -> SOMME.BIN)
+	ifd	SUM_STATE		; (test : sum of the DGROUP after each turn -> SOMME.BIN)
 	movem.l	d0-d2/a0-a1,-(sp)
-	lea	travail,a0
+	lea	state_mem,a0
 	moveq	#0,d0
 	move.w	#$10000/4-1,d1
 .so:	rol.l	#1,d0
@@ -1562,11 +1562,11 @@ one_turn:
 	move.l	(sp)+,d1
 	rts
 
-; a0 = routine de la logique -> d0 (0 si rien), -1 pour une branche non modelisee.
+; a0 = routine of the logic -> d0 (0 if nothing), -1 for a branch not modelled.
 logique:
 	move.l	sp,nm_sp
 	move.l	#.nm,nm_return
-	lea	travail,a5
+	lea	state_mem,a5
 	jsr	(a0)
 	ext.l	d0
 	rts
@@ -1574,23 +1574,23 @@ logique:
 	rts
 
 	ifd	AUTOTEST
-; Commandes simulees, selon le tour : rien, haut, tir, droite + vitesse, roulis, Echap (400).
+; Simulated commands, according to the turn : nothing, up, fire, right + speed, roll, Esc (400).
 autotest:
-	ifd	CAMPAIGN		; (VOLAC : message radio de l'ailier au tour 100 ; au tour 300, joueur
-	move.l	turns,d0		; place pres du point de navigation choisi : arrivee)
-	lea	travail,a1
+	ifd	CAMPAIGN		; (VOLAC : radio message of the wingman at turn 100 ; at turn 300, player
+	move.l	turns,d0		; placed near the chosen navigation point : arrival)
+	lea	state_mem,a1
 	cmp.l	#100,d0
 	bne.s	.r
 	clr.b	$D236+1(a1)
 .r:
-	ifd	MORT			; (VOLMO : joueur mort au tour MORT, AE = 4 force : death.i)
-	cmp.l	#MORT,d0
+	ifd	DEATH			; (VOLMO : player dead at turn DEATH, AE = 4 forced : death.i)
+	cmp.l	#DEATH,d0
 	bne.s	.mo
 	move.w	#4,$AE(a1)
 .mo:
 	endc
-	ifd	APPONTAGE		; (VOLAN : au tour APPONTAGE, joueur devant le porte-avions, B8 / C9C =
-	cmp.l	#APPONTAGE,d0		;  1 : appontage, landing.i)
+	ifd	LANDING		; (VOLAN : at turn LANDING, player in front of the carrier, B8 / C9C =
+	cmp.l	#LANDING,d0		;  1 : landing, landing.i)
 	bne.s	.an
 	move.l	a5,-(sp)
 	move.l	a1,a5
@@ -1598,21 +1598,21 @@ autotest:
 	move.l	(sp)+,a5
 .an:
 	endc
-	ifd	EJECTION		; (VOLEJ : ejection au tour EJECTION, AE = 2 force : ejection.i)
+	ifd	EJECTION		; (VOLEJ : ejection at turn EJECTION, AE = 2 forced : ejection.i)
 	cmp.l	#EJECTION,d0
 	bne.s	.ej
 	move.w	#2,$AE(a1)
 .ej:
 	endc
-	ifd	AUTOPILOTE		; (VOLAU : touche A au tour 30, pilote automatique ; pas d'arrivee
-	lea	keys,a0		;  forcee)
+	ifd	AUTOPILOT		; (VOLAU : key A at turn 30, autopilot ; no forced
+	lea	keys,a0		;  arrival)
 	cmp.l	#30,d0
 	seq	$1e(a0)
 	bra.s	.n
 	endc
 	cmp.l	#300,d0
-	ifd	CHAMP			; (VOLAS : au tour 350, joueur place au point suivant : la vague de
-	beq.s	.p			;  Nav 2 et son champ d'asteroides)
+	ifd	FIELD			; (VOLAS : at turn 350, player placed at the next point : the wave of
+	beq.s	.p			;  Nav 2 and its asteroid field)
 	cmp.l	#350,d0
 	endc
 	bne.s	.n
@@ -1634,9 +1634,9 @@ autotest:
 	sf	KEY_RIGHT(a0)
 	sf	$4e(a0)
 	sf	$53(a0)
-	ifnd	PROFIL
+	ifnd	PROFILE
 	ifnd	BENCH
-	ifd	CHAMP
+	ifd	FIELD
 	cmp.l	#700,d0
 	else
 	cmp.l	#400,d0
@@ -1659,22 +1659,22 @@ autotest:
 .c:	cmp.l	#250,d0
 	bhs.s	.d
 	st	KEY_RIGHT(a0)
-	st	$4e(a0)			; + (pave)
+	st	$4e(a0)			; + (keypad)
 	rts
 .d:	cmp.l	#300,d0
 	bhs.s	.f
-	st	$53(a0)			; Suppr : roulis
+	st	$53(a0)			; Del : roll
 .f:	rts
 	endc
 
 	ifd	BENCH
-; BENCH_TURNS tours d'affilee (lancement compris) : Timer C (200 Hz) cumule pendant les tours et
-; pendant les conversions -> msg (MESURE, centiemes de ms par tour). d0 = 0 (ou fin du vol).
+; BENCH_TURNS turns in a row (launch included) : Timer C (200 Hz) accumulated during the turns and
+; during the conversions -> msg (MEASURE, hundredths of ms per turn). d0 = 0 (or end of the flight).
 mesurer:
-	move.l	screen_front,a0		; (adresse donnee au Videl : voir .rendu de main)
+	move.l	screen_front,a0		; (address given to the Videl : see .render of main)
 	bsr	show_screen
 	bsr	vsync
-	ifd	ECRAN16
+	ifd	SCREEN16
 	bsr	black_border
 	endc
 	ifd	SCREEN8
@@ -1698,7 +1698,7 @@ mesurer:
 	add.l	d1,b_conv
 	subq.w	#1,b_n
 	bpl.s	.t
-	move.l	turns,b_div		; puis BENCH_TURNS tours sans image (logique seule, rattrapage)
+	move.l	turns,b_div		; then BENCH_TURNS turns without a frame (logic only, catching up)
 	move.l	turns,b_n1
 	clr.l	b_skip
 	st	disp_skip
@@ -1715,38 +1715,38 @@ mesurer:
 .f:	sf	disp_skip
 	lea	msg,a0
 	lea	msg_b1(pc),a1
-	bsr	copier
+	bsr	copy_str
 	move.l	b_div,d0
 	bsr	utoa
 	lea	msg_b2(pc),a1
-	bsr	copier
+	bsr	copy_str
 	move.l	b_turn,d0
 	bsr	.cms
 	lea	msg_b3(pc),a1
-	bsr	copier
+	bsr	copy_str
 	move.l	b_conv,d0
 	bsr	.cms
 	lea	msg_b4(pc),a1
-	bsr	copier
-	move.b	#13,(a0)+		; tours sans image
+	bsr	copy_str
+	move.b	#13,(a0)+		; turns without a frame
 	move.b	#10,(a0)+
 	lea	msg_b5(pc),a1
-	bsr	copier
+	bsr	copy_str
 	move.l	turns,d0
 	sub.l	b_div,d0
 	move.l	d0,-(sp)
 	bsr	utoa
 	lea	msg_b6(pc),a1
-	bsr	copier
+	bsr	copy_str
 	move.l	(sp)+,d0
 	beq.s	.s0
 	move.l	d0,b_div
 	move.l	b_skip,d0
 	bsr	.cms
 .s0:	lea	msg_b4(pc),a1
-	bsr	copier
-	move.l	b_n1,b_div		; (temps des affichages : sur les tours dessines)
-	lea	disp_table,a2		; temps de chaque affichage (offset de l'original : ms)
+	bsr	copy_str
+	move.l	b_n1,b_div		; (time of the displays : over the drawn turns)
+	lea	disp_table,a2		; time of each display (offset of the original : ms)
 	lea	disp_prof,a3
 .p:	move.l	(a2),d0
 	beq.s	.pf
@@ -1758,7 +1758,7 @@ mesurer:
 	move.b	#13,(a0)+
 	move.b	#10,(a0)+
 	lea	msg_b1(pc),a1
-	bsr	copier
+	bsr	copy_str
 	bsr	hex
 	move.b	#' ',(a0)+
 	move.l	d2,d0
@@ -1768,11 +1768,11 @@ mesurer:
 	move.b	#10,(a0)+
 	clr.b	(a0)
 	move.l	#msg,exit_msg
-	move.w	#1,exit_wait	; (vraie machine : chiffres lus avant le retour au bureau)
+	move.w	#1,exit_wait	; (real machine : figures read before the return to the desktop)
 	rts
-.cms:	mulu.l	#500,d0			; ticks de 5 ms -> centiemes de ms par tour (b_div tours)
+.cms:	mulu.l	#500,d0			; ticks of 5 ms -> hundredths of ms per turn (b_div turns)
 	divu.l	b_div,d0
-	divu	#100,d0			; ms, puis 2 decimales
+	divu	#100,d0			; ms, then 2 decimals
 	move.l	d0,-(sp)
 	bsr	utoa
 	move.b	#'.',(a0)+
@@ -1782,7 +1782,7 @@ mesurer:
 	bhs.s	.c2
 	move.b	#'0',(a0)+
 .c2:	bra	utoa
-; d0.l -> chiffres hexadecimaux en a0 (sans les zeros de tete)
+; d0.l -> hexadecimal digits at a0 (without the leading zeros)
 hex:	movem.l	d1-d3,-(sp)
 	moveq	#8-1,d1
 	moveq	#0,d3
@@ -1801,7 +1801,7 @@ hex:	movem.l	d1-d3,-(sp)
 	rts
 .chif:	dc.b	"0123456789ABCDEF"
 msg_b1:	dc.b	"MEASURE ",0
-msg_b2:	dc.b	" : tour ",0		; (lignes courtes : bureau en 40 colonnes)
+msg_b2:	dc.b	" : tour ",0		; (short lines : desktop in 40 columns)
 msg_b3:	dc.b	" conv ",0
 msg_b4:	dc.b	0
 msg_b5:	dc.b	"MEASURE ",0
@@ -1810,9 +1810,9 @@ msg_b6:	dc.b	" sans image ",0
 	endc
 
 	ifd	DIAG
-; Debut (VOLD) : VOLDIAG.TXT vide, pieges ; ecran, marge, adresse du Videl, Physbase, mode ;
-; trois bandes rouge, vert, bleu dans notre ecran, montrees 3 s (le Videl affiche-t-il notre
-; ecran en true color ?).
+; Start (VOLD) : VOLDIAG.TXT empty, traps ; screen, margin, address of the Videl, Physbase, mode ;
+; three bands red, green, blue in our screen, shown 3 s (does the Videl show our
+; screen in true colour ?).
 diag_start:
 	bsr	diag_clear
 	bsr	traps_set
@@ -1834,7 +1834,7 @@ diag_start:
 	addq.l	#4,sp
 	move.l	d0,diag_v
 	NOTE	"  VsetMode(-1)",diag_v
-	move.l	screen_front,a0		; bandes
+	move.l	screen_front,a0		; bands
 	move.w	#200-1,d1
 .y:	moveq	#107-1,d0
 .r:	move.w	#$f800,(a0)+
@@ -1861,8 +1861,8 @@ diag_start:
 	NOTE	"  Physbase",diag_v
 	rts
 
-; etat de l'affichage : image, tours, Videl, sommes du DAC, de la palette RGB565, de l'ecran en
-; index et de l'ecran true color, premieres couleurs
+; state of the display : frame, turns, Videl, sums of the DAC, of the RGB565 palette, of the screen in
+; index and of the true colour screen, first colours
 diag_state:
 	NOTE	"image",diag_img
 	NOTE	"  tours",turns
@@ -1875,7 +1875,7 @@ diag_state:
 	move.l	d0,diag_v
 	NOTE	"  somme DAC",diag_v
 	NOTE	"  DAC 0-3",disp_dac
-	ifd	ECRAN16
+	ifd	SCREEN16
 	lea	disp_pal565,a0
 	move.l	#512,d1
 	bsr	diag_sum
@@ -1910,12 +1910,12 @@ diag_state:
 	rts
 	endc
 
-	ifd	ECRAN16
-; Bord de l'ecran au noir : en true color, le Videl le prend dans son registre de couleur 0
-; ($ff9800 : BORDT.PRG sur vrai Falcon, 2026-10-24 ; Hatari --borders on). Ecrit apres chaque
-; VBL (le TOS 4.04 le remet au blanc du bureau), avec le registre 0 de la palette du ST ($ff8240 :
-; sans effet dans BORDT, mais c'est avec les deux que le bord de VOLA est devenu noir sur le vrai
-; Falcon). Garde les registres.
+	ifd	SCREEN16
+; Border of the screen to black : in true colour, the Videl takes it from its colour register 0
+; ($ff9800 : BORDT.PRG on a real Falcon, 2026-10-24 ; Hatari --borders on). Written after each
+; VBL (the TOS 4.04 puts it back to the desktop's white), with register 0 of the ST palette ($ff8240 :
+; without effect in BORDT, but it is with both that the border of VOLA became black on the real
+; Falcon). Keeps the registers.
 black_border:
 	move.l	a0,-(sp)
 	move.l	palette_addr,a0
@@ -1928,17 +1928,17 @@ black_border:
 
 	endc
 
-; Crochets hors modele : sons (poignee 0), affichages (sans effet, rendent 0).
+; Hooks outside the model : sounds (handle 0), displays (without effect, return 0).
 c_sound:
 c_display:
 	moveq	#0,d0
 	rts
 
-; --- rendu (true color 320x200) : a0 = ecran --------------------------------------------------
+; --- rendering (true colour 320x200) : a0 = screen ----------------------------------------------------
 draw:
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.l	a0,a6
-	lea	SCR_SIZE(a0),a1		; effacer
+	lea	SCR_SIZE(a0),a1		; clear
 	moveq	#0,d0
 	moveq	#0,d1
 	moveq	#0,d2
@@ -1951,8 +1951,8 @@ draw:
 	move.w	#SCR_SIZE/32-1,d0
 .e:	movem.l	d1-d7/a2,-(a1)		; (a2 : 0)
 	dbra	d0,.e
-	lea	travail,a5
-	move.w	$9d96(a5),d2		; temps du TrainSim : barre en haut (1 px pour 16)
+	lea	state_mem,a5
+	move.w	$9d96(a5),d2		; time of the TrainSim : bar at the top (1 px per 16)
 	asr.w	#4,d2
 	ble.s	.o
 	cmp.w	#320,d2
@@ -1961,20 +1961,20 @@ draw:
 .t:	moveq	#0,d0
 	moveq	#2,d1
 	moveq	#2,d3
-	move.w	#$4208,d4		; gris
+	move.w	#$4208,d4		; grey
 	bsr	carre
-.o:	move.w	#CX-6,d0		; reticule au centre
+.o:	move.w	#CX-6,d0		; reticle at the centre
 	move.w	#CY,d1
 	moveq	#13,d2
 	moveq	#1,d3
-	move.w	#$07e0,d4		; vert
+	move.w	#$07e0,d4		; green
 	bsr	carre
 	move.w	#CX,d0
 	move.w	#CY-6,d1
 	moveq	#1,d2
 	moveq	#13,d3
 	bsr	carre
-	moveq	#0,d5			; objets 0 a 60 projetes par le tour
+	moveq	#0,d5			; objects 0 to 60 projected by the turn
 .obj:	move.w	d5,d6
 	add.w	d6,d6
 	move.w	O_SCREEN_X(a5,d6.w),d0
@@ -1983,7 +1983,7 @@ draw:
 	move.w	O_TYPE(a5,d6.w),d7
 	beq	.os
 	move.w	$ad44(a5,d6.w),d1
-	move.w	$b8f6(a5,d6.w),d2	; echelle -> cote 2 a 12
+	move.w	$b8f6(a5,d6.w),d2	; scale -> side 2 to 12
 	lsr.w	#8,d2
 	addq.w	#2,d2
 	cmp.w	#12,d2
@@ -1996,10 +1996,10 @@ draw:
 	add.w	#CY,d1
 	sub.w	d3,d1
 	move.w	d2,d3
-	and.w	#15,d7			; couleur selon le type
+	and.w	#15,d7			; colour according to the type
 	add.w	d7,d7
-	move.w	couleurs(pc,d7.w),d4
-	cmp.w	#12*2,d7		; vaisseaux : selon la classe (adversaires du TrainSim)
+	move.w	type_colours(pc,d7.w),d4
+	cmp.w	#12*2,d7		; ships : according to the class (opponents of the TrainSim)
 	blt.s	.k
 	move.w	O_CLASS(a5,d6.w),d7
 	sub.w	#9,d7
@@ -2012,7 +2012,7 @@ draw:
 .os:	addq.w	#1,d5
 	cmp.w	#$3d,d5
 	blt	.obj
-	move.w	#20,d0			; manche : cadre, crans lacet / tangage (point), roulis (barre)
+	move.w	#20,d0			; stick : frame, yaw / pitch notches (point), roll (bar)
 	move.w	#150,d1
 	moveq	#41,d2
 	moveq	#41,d3
@@ -2041,7 +2041,7 @@ draw:
 	moveq	#2,d3
 	move.w	#$f800,d4
 	bsr	carre
-	move.w	$3079(a5),d0		; adversaire choisi : carre de sa couleur en haut a droite
+	move.w	$3079(a5),d0		; chosen opponent : square of its colour at the top right
 	cmp.w	#3,d0
 	bhi.s	.na
 	add.w	d0,d0
@@ -2052,7 +2052,7 @@ draw:
 	moveq	#12,d2
 	moveq	#12,d3
 	bsr	carre
-.na:	tst.w	lancement		; lancement : nom de la mission (barre de sa taille)
+.na:	tst.w	launch_left		; launch : name of the mission (bar of its size)
 	beq.s	.nl
 	move.w	launch_size,d2
 	lsr.w	#1,d2
@@ -2064,28 +2064,28 @@ draw:
 	moveq	#6,d3
 	move.w	#$ffff,d4
 	bsr	carre
-.nl:	move.w	ent_x,d0		; curseur de la souris
+.nl:	move.w	ent_x,d0		; mouse cursor
 	subq.w	#1,d0
 	move.w	ent_y,d1
 	subq.w	#1,d1
 	moveq	#3,d2
 	moveq	#3,d3
-	move.w	#$ffe0,d4		; jaune
+	move.w	#$ffe0,d4		; yellow
 	bsr	carre
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-colours_opp:				; Salthi (rouge), Dralthi (orange), Krant (vert), Gratha (violet)
+colours_opp:				; Salthi (red), Dralthi (orange), Krant (green), Gratha (purple)
 	dc.w	$f800,$fc00,$07e0,$f81f
-couleurs:				; RGB565 par type d'objet (0-15)
+type_colours:				; RGB565 per object type (0-15)
 	dc.w	$ffff,$ffff,$841f,$841f,$8410,$f800,$fc00,$ffff
 	dc.w	$ffe0,$f81f,$ffff,$07ff,$07ff,$07ff,$ffff,$ffff
 
-; Carre plein decoupe a l'ecran : a6 = ecran, d0.w = x, d1.w = y, d2.w = largeur, d3.w =
-; hauteur, d4.w = couleur. Garde les registres.
+; Filled square clipped to the screen : a6 = screen, d0.w = x, d1.w = y, d2.w = width, d3.w =
+; height, d4.w = colour. Keeps the registers.
 carre:
 	movem.l	d0-d3/d5/a0,-(sp)
-	tst.w	d0			; decoupe
+	tst.w	d0			; clipping
 	bge.s	.x0
 	add.w	d0,d2
 	moveq	#0,d0
@@ -2128,7 +2128,7 @@ carre:
 msg_nm:		dc.b	"Branche non modelisee ",0
 msg_ae:		dc.b	"Fin du vol : AE = ",0
 msg_turns:	dc.b	", tours : ",0
-	ifd	VERIF_TC
+	ifd	CHECK_TC
 msg_vt:		dc.b	", pixels faux : ",0
 	endc
 	even
@@ -2165,8 +2165,8 @@ msg_vt:		dc.b	", pixels faux : ",0
 	endc
 	include	"diag_code.i"
 	ifd	DSP_GEOM
-; DSP : chargeur par Dsp_ExecBoot (remet le DSP a zero), geom.a56 par le port hote, type 3 (fin),
-; puis les tables des facteurs (commande 4 ; docs/dsp_geometry.md)
+; DSP : loader by Dsp_ExecBoot (resets the DSP), geom.a56 through the host port, type 3 (end),
+; then the tables of the factors (command 4 ; docs/dsp_geometry.md)
 dg_load:
 	movem.l	d0-d2/a0-a2,-(sp)
 	clr.w	-(sp)
@@ -2175,7 +2175,7 @@ dg_load:
 	move.w	#110,-(sp)
 	trap	#14
 	lea	12(sp),sp
-	lea	dg_code,a0		; (apres un appel au systeme : registres recharges)
+	lea	dg_code,a0		; (after a system call : registers reloaded)
 	move.w	#DSP_GEOM_WORDS-1,d1
 .c:	moveq	#0,d0
 	move.b	(a0)+,d0
@@ -2203,7 +2203,7 @@ dg_load:
 
 	section	data
 msg_memory:	dc.b	"Memoire insuffisante",13,10,0
-	ifd	SOMME_ETAT
+	ifd	SUM_STATE
 name_sum:	dc.b	"SOMME.BIN",0
 	endc
 	even
@@ -2215,7 +2215,7 @@ data_mission:
 	ifd	DISPLAY
 	cnop	0,4
 images_bin:
-	incbin	"images.bin"		; (make_images.py : fichiers du joueur)
+	incbin	"images.bin"		; (make_images.py : files of the player)
 	endc
 	ifd	DSP_GEOM
 	even
@@ -2228,14 +2228,14 @@ dg_tables:	incbin	"geom_tab.bin"
 	endc
 
 	section	bss
-	ifd	SOMME_ETAT
+	ifd	SUM_STATE
 sums:		ds.l	2000
 sums_n:	ds.l	1
 	endc
-screen_front:	ds.l	1		; affiche
-rb_un:		ds.l	1		; replique suivante prete (replies_loop : brief_un, debrief_un)
-db_played:	ds.w	1		; debriefing du commandant joue (fm_before_debrief)
-fu_arg:		ds.w	1		; funerailles : 1 le joueur, 0 un ailier (funerailles)
+screen_front:	ds.l	1		; shown
+rb_un:		ds.l	1		; next line ready (replies_loop : brief_un, debrief_un)
+db_played:	ds.w	1		; debriefing of the commander played (fm_before_debrief)
+fu_arg:		ds.w	1		; funeral : 1 the player, 0 a wingman (funeral)
 tmn_held:	ds.b	128		; title menu : keys held (a press counts once)
 kb_held:	ds.b	128		; keys held (kb_next)
 kb_tables:	ds.l	1		; TOS keyboard tables (Keytbl), 0 : not read yet
@@ -2249,35 +2249,35 @@ tmn_buttons:	ds.b	1		; mouse buttons last seen
 tmn_show:	ds.b	1		; cursor moved or screen changed : to be shown
 	even
 tmn_clean:	ds.b	64000		; the menu screen without the cursor
-at_held:	ds.b	128		; touches tenues au debut de l'attente du debriefing (wait_db)
-screen_back:	ds.l	1		; en cours de dessin
-last:	ds.l	1		;  du dernier tour (pas de 2 ticks)
-turns:		ds.l	1		; tours joues (lancement compris)
-launch_step:	ds.l	1		; pas du lancement (TrainSim : F_3b4ee_step ; campagne : F_3c0bb_step)
-launch_end:	ds.l	1		; fin du lancement et de l'etape (F_stage_end, F_mission_end)
-brief_m:	ds.l	1		; briefing : donnees de la mission, replique en cours
+at_held:	ds.b	128		; keys held at the start of the wait of the debriefing (wait_db)
+screen_back:	ds.l	1		; being drawn
+last:	ds.l	1		;  of the last turn (steps of 2 ticks)
+turns:		ds.l	1		; turns played (launch included)
+launch_step:	ds.l	1		; steps of the launch (TrainSim : F_3b4ee_step ; campaign : F_3c0bb_step)
+launch_end:	ds.l	1		; end of the launch and of the stage (F_stage_end, F_mission_end)
+brief_m:	ds.l	1		; briefing : data of the mission, current line
 brief_k:	ds.w	1
-brief_credit:	ds.l	1		; pas de 70 Hz dus, x 5
-brief_seen:	ds.w	1		; (image a montrer)
-campagne:	ds.b	1		; premiere mission de la campagne (touche 5, -DCAMPAGNE)
+brief_credit:	ds.l	1		; steps of 70 Hz due, x 5
+brief_seen:	ds.w	1		; (image to show)
+campaign_on:	ds.b	1		; first mission of the campaign (key 5, -DCAMPAIGN)
 	even
-lancement:	ds.w	1		; pas de lancement restants
+launch_left:	ds.w	1		; launch steps left
 msg:		ds.b	1024
 	even
 	ifd	SCREEN8
-pal_saved:	ds.l	256		; palette du systeme (registres du Videl) du bureau
+pal_saved:	ds.l	256		; system palette (registers of the Videl) of the desktop
 	endc
-	ifd	ECRAN16
-old_border:	ds.l	1		; registre de couleur 0 du bureau
-border_st:	ds.w	1		; registre 0 de la palette du ST ($ff8240) du bureau
+	ifd	SCREEN16
+old_border:	ds.l	1		; colour register 0 of the desktop
+border_st:	ds.w	1		; register 0 of the ST palette ($ff8240) of the desktop
 	endc
-travail:	ds.b	$10000		; segment des donnees de l'original (ordre 68000), a5
+state_mem:	ds.b	$10000		; data segment of the original (68000 order), a5
 	ifd	DISPLAY
-screen_idx:	ds.b	64000		; ecran du jeu en index (VGA du PC)
-view_idx:	ds.b	320*200		; tampon de la vue (lignes de 320 octets ; Hornet : 105 lignes ; plein
-					;  ecran du pilote automatique : 128, de la mort : 200 ; table FE70)
-heap_far:	ds.b	$10000		; tas lointain (segments $8000-$8FFF)
-map_pc:	ds.w	$10000		; place de chaque octet du PC dans a5 (pc_word)
+screen_idx:	ds.b	64000		; screen of the game in index (VGA of the PC)
+view_idx:	ds.b	320*200		; buffer of the view (lines of 320 bytes ; Hornet : 105 lines ; full
+					;  screen of the autopilot : 128, of the death : 200 ; table FE70)
+heap_far:	ds.b	$10000		; far heap (segments $8000-$8FFF)
+map_pc:	ds.w	$10000		; place of each PC byte in a5 (pc_word)
 	endc
 	ifd	DIAG
 diag_v:		ds.l	1

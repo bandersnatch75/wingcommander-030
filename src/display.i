@@ -5,7 +5,7 @@
 ;   converted by c2p8.i (kit : tools-py/c2p_gen.py) at the same offset ; the DAC's palette written
 ;   to the Videl's registers at each change (and written again after each VBL by the program :
 ;   disp_palette_write), with no reconversion. The Videl reads half as much as in true colour.
-; - else (ECRAN16) : true colour, changed longs (4 pixels) converted to RGB565 ; palette
+; - else (SCREEN16) : true colour, changed longs (4 pixels) converted to RGB565 ; palette
 ;   changed : the whole screen.
 ; To include after departure.i.
 
@@ -218,7 +218,7 @@ disp_convert:
 	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
-	ifd	VERIF_TC
+	ifd	CHECK_TC
 ; (check) true colour screen a0 computed again from the index screen : pixels differing
 ; added to check_tc (an updated shadow is not required : only the image counts)
 disp_check:

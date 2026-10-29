@@ -43,7 +43,7 @@ tm_start:
 	move.w	d7,d0
 	add.w	d0,d0
 	move.w	(a0,d0.w),p_idx
-	bsr	etendues		; (d2 right, d3 left, d4 top, d5 bottom)
+	bsr	image_extents		; (d2 right, d3 left, d4 top, d5 bottom)
 	move.w	(a2),d0			; x
 	move.w	2(a2),d1		; y
 	move.w	d0,d6

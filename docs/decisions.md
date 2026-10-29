@@ -339,7 +339,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
   `0x234a7` : minuterie `6638`, perception qui laisse `G_COS_J` lu ensuite par la logique).
 - Verifie : `world.py` (`m.skip`) 1 000 tours, 4 adversaires, une image sur 2, 3 ou 4 : etat du
   jeu identique aux tours tous dessines ; `aff68.py` avec `SAUT=n` : 68030 = Python. A l'ecran
-  (`-DIMAGE_SUR=n` : une image tous les n tours, imposee), cockpit correct ; meme fin de partie.
+  (`-DIMAGE_EVERY=n` : une image tous les n tours, imposee), cockpit correct ; meme fin de partie.
 
 ## 2026-10-25 : etat de depart d'une mission de la campagne (Enyo 1)
 
@@ -742,7 +742,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - **Decision** (proprietaire) : la variante Performance du score du TrainSim (2026-10-25,
   `docs/prototype.md` : "Score / Time / 1 UP" sur le mur au-dessus de la vue, seules les fins changees
   refaites ; ~44 -> ~40 ms par tour dessine, estime) devient le defaut de VOL.PRG et de toutes ses
-  variantes : `SCORE_SCREEN` pose par `flight_game.s` ; `-DSCORE_VUE` : dans la vue, comme l'original
+  variantes : `SCORE_SCREEN` pose par `flight_game.s` ; `-DSCORE_VIEW` : dans la vue, comme l'original
   (`VOLBV.PRG`, la mesure de reference du test V8). Rien n'est perdu en fidelite : meme texte, meme
   police, juste au-dessus du cadre. VOLP / VOLAP / VOLBP retires (VOL / VOLA / VOLB le sont).
 - aff68 et memprof68 assemblent les modules sans `flight_game.s` : rendu de reference (score dans la vue),

@@ -36,14 +36,14 @@ main:
 	move.w	snap,d1
 	swap	d1
 	add.l	d1,a0
-	lea	travail,a1
+	lea	state_mem,a1
 	move.w	#$10000/16-1,d1
 .cp:	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	dbra	d1,.cp
-	lea	travail,a5
+	lea	state_mem,a5
 	tst.b	fac_ready		; (table of the factors, once : flight.i)
 	bne.s	.fp
 	bsr	flight_factors_ready
@@ -60,7 +60,7 @@ main:
 	add.w	d0,d0
 	move.w	.ops(pc,d0.w),d0
 	jsr	.ops(pc,d0.w)
-	lea	travail,a5		; zones -> output
+	lea	state_mem,a5		; zones -> output
 	move.l	pos_output,a1
 	move.l	a1,a2
 	lea	zones(pc),a3
@@ -201,5 +201,5 @@ number:		ds.w	1
 states:		ds.l	1
 pcas:		ds.l	1
 pos_output:	ds.l	1
-travail:	ds.b	$10000
+state_mem:	ds.b	$10000
 output:		ds.b	128*12000

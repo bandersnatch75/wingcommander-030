@@ -100,7 +100,7 @@ francais.
   `instruments.i`, `departure.i`, `scale.i` en 8 bits ; ecran en index converti par `src/display.i`,
   lignes marquees : true color (defaut) ou 8 bits en plans par `c2p8.i` avec `-DSCREEN8`
   (`VOLB8.PRG`) ; images, polices et tables : `make_images.py` ->
-  `build/data/images.bin`) ; `-DSANS_AFFICHAGE` : rendu minimal des objets projetes ; part de la tete d'une etape du TrainSim construite depuis WC.EXE
+  `build/data/images.bin`) ; `-DNO_DISPLAY` : rendu minimal des objets projetes ; part de la tete d'une etape du TrainSim construite depuis WC.EXE
   (`make_vol.py`, `make VOL_ETAT="capture n" -B build/data/flight_state.bin` : un etat capture),
   demarre sur le menu du titre (`src/title_menu.i`, boucle `title_menu` : "Start Vega Campaign" ->
   nouvelle campagne, `new_campaign` : TrainSim impose, Game Over, nom, scores (`src/trainsim.i`), puis
@@ -118,12 +118,12 @@ francais.
   (Enyo 1, cockpit du Hornet, tube de lancement ; `-DCAMPAIGN` : forcee ; `VOLAC.PRG` : avec
   `-DAUTOTEST`, `scripts/shot.sh VOLAC.PRG 360` : tube, 450 : vol vers Nav 1 ; radio forcee au tour 100 : 560,
   joueur au point au tour 300 : 966 "Objective Reached", sa vague, puis la fin (Echap, tour 400) ; `VOLAS.PRG`
-  (`-DCHAMP`) : aussi au point suivant au tour 350, champ d'asteroides de Nav 2 (`scripts/series.sh
-  VOLAS.PRG 1000 16 50` : asteroids de 1050 a 1550), Echap au turn 700 ; `VOLAU.PRG` (`-DAUTOPILOTE`) : touche A au turn 30, pilote
-  automatique (`scripts/series.sh VOLAU.PRG 400 16 25` : cinematique, puis le cockpit vers 775) ; `VOLMO.PRG` (`-DMORT=200`) : joueur
+  (`-DFIELD`) : aussi au point suivant au tour 350, champ d'asteroides de Nav 2 (`scripts/series.sh
+  VOLAS.PRG 1000 16 50` : asteroids de 1050 a 1550), Echap au turn 700 ; `VOLAU.PRG` (`-DAUTOPILOT`) : touche A au turn 30, pilote
+  automatique (`scripts/series.sh VOLAU.PRG 400 16 25` : cinematique, puis le cockpit vers 775) ; `VOLMO.PRG` (`-DDEATH=200`) : joueur
   mort au tour 200 (AE = 4 force), cinematique de la mort et fondu au noir (`src/death.i` ; `scripts/series.sh VOLMO.PRG 600
   24 25`), puis over de la mission et funeral (`src/funeral.i` ; `scripts/series.sh VOLMO.PRG 900 40 50`) ; `VOLEJ.PRG` (`-DEJECTION=200`) : ejection au turn 200 (AE = 2 force ; `src/ejection.i` ;
-  `scripts/series.sh VOLEJ.PRG 600 48 40`) ; `VOLAN.PRG` (`-DAPPONTAGE=200`) : au tour 200 joueur
+  `scripts/series.sh VOLEJ.PRG 600 48 40`) ; `VOLAN.PRG` (`-DLANDING=200`) : au tour 200 joueur
   devant le porte-avions, appontage, debriefing au hangar, bilan, debriefing du commandant
   (`src/landing.i`, `src/debriefing.i`, `src/mission_end.i`, `briefing.i` ;
   `scripts/series.sh VOLAN.PRG 600 40 40`, `VOLAN.PRG 1500 16 40`) ; avant la mission de la
@@ -135,8 +135,8 @@ francais.
   600`, message de over to VBL 1250) ; `VOLB.PRG` (`-DBENCH=1` : 300 turns d'affilee, time du turn
   et de la conversion, puis des tours sans image, puis de chaque affichage : `scripts/bench.sh VOLB.PRG 6000` ;
   budget 40 ms). Images sautees : quand plusieurs tours sont dus, tous sauf le dernier passent sans image
-  (`disp_skip`, `cockpit.i` ; `world.py` : `m.skip`) ; `-DIMAGE_SUR=n` : une image tous les n tours
-  (test) ; `SAUT=n tools-py/wc/aff68.py ...` : verification ; `-DVERIF_TC` (VOL) : image true color comparee
+  (`disp_skip`, `cockpit.i` ; `world.py` : `m.skip`) ; `-DIMAGE_EVERY=n` : une image tous les n tours
+  (test) ; `SAUT=n tools-py/wc/aff68.py ...` : verification ; `-DCHECK_TC` (VOL) : image true color comparee
   a l'ecran en index a chaque image, pixels faux dans le message de fin ; `flight_fast` (mis par le
   programme sauf sur 68060 ; `RAPIDE=0` dans aff68) : `mulu.l` / `divu.l` 64 bits dans flight.i et ia.i (`fm_r`) ;
   `flight_factors_ready` (a appeler au lancement, a5 = etat) : table des facteurs de vol_facteur ;
@@ -145,16 +145,16 @@ francais.
   instruction, ajuste sur le vrai 030 ; `SUB=r1,r2` : sous-routines, `MANQUES=n` : conflits de cache) ;
   le profil de Hatari sous-estime.
   Score du TrainSim (toutes les versions de VOL, depuis le 2026-10-28) : sur le mur au-dessus de la vue,
-  seules les fins changees refaites (`SCORE_SCREEN`, pose par flight_game.s) ; `-DSCORE_VUE` : dans la vue comme
+  seules les fins changees refaites (`SCORE_SCREEN`, pose par flight_game.s) ; `-DSCORE_VIEW` : dans la vue comme
   l'original (`VOLBV.PRG` : mesure) ; aff68 / memprof68 assemblent sans (rendu de reference compare au
   modele) : `DEFS=SCORE_SCREEN` pour la variante.
   Projection sur le DSP (`-DDSP_GEOM`, `src/geom.a56` charge par `src/loader.a56`, docs/dsp_geometry.md) :
   `VOLG.PRG`, `VOLAG.PRG`, `VOLBG.PRG` ; `scripts/geom_test.sh [N]` (DSPT.PRG : calculs et projection du DSP
-  contre le modele, temps), `scripts/geom_tip.sh` (sommes du DGROUP par tour, avec / sans DSP, `-DSOMME_ETAT`),
+  contre le modele, temps), `scripts/geom_tip.sh` (sommes du DGROUP par tour, avec / sans DSP, `-DSUM_STATE`),
   `DEFS=DSP_GEOM aff68.py` (port hote emule par le modele). a56 : `jclr #n,x:addr` en adresse courte.
   Relance (DSP par Dsp_ExecBoot, commande 8 d'arret en sortie) : `RELVOLG.PRG` (deux fois `VOLRG.PRG`,
-  `-DSANS_ATTENTE`). P interne du DSP : routines chaudes avant `end_int` (< $200, verifie par dsp.py).
-  `scripts/profile_flight.sh [DEBUT [END [N]]]` : profileur de Hatari en vol (`-DPROFIL`).
+  `-DNO_WAIT`). P interne du DSP : routines chaudes avant `end_int` (< $200, verifie par dsp.py).
+  `scripts/profile_flight.sh [DEBUT [END [N]]]` : profileur de Hatari en vol (`-DPROFILE`).
   **Affichage 68030 contre le monde du Falcon en Python** : `tools-py/wc/aff68.py [ADVERSAIRE
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 turns : DGROUP, scrn, view, tas,
   DAC compares a `world.py` apres l'etape et chaque tour ; `GARDE=begin-over` : ecritures dans le
@@ -186,7 +186,7 @@ francais.
   reduite aux compteurs ; ecran plus change par le TOS : mesures seulement) : ~0,5 ms par image.
 - Rotation et mise a l'echelle sur le 68030 : `src/scale.i` (`scl_draw` : tous les cas de
   SUPERTM ; `rot_reduced` ; `scale_enl.i` + `scale_dec.i` : agrandissement tourne et ses traces
-  decoupes, 16 bits ; `scale_straight.i` : 0/90/180/270 ; `SCL_BPP` 1 ou 2 ; `-DECH_PROFIL=1` : sans
+  decoupes, 16 bits ; `scale_straight.i` : 0/90/180/270 ; `SCL_BPP` 1 ou 2 ; `-DSCL_PROFILE=1` : sans
   les boucles de pixels de la reduction). Prototype : `-DANGLE0=1` (angle 0 par `rot_straight`).
   **Verification : `scripts/scale_test.sh [N [GRAINE]]`** (Hatari : `ECHT.PRG`, `BPP=2` :
   `ECHT16.PRG` ; cas tires par `tools-py/wc/test_scale.py`, compares a `scale.py`, 0 ecart
