@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# Funerailles (0x3a385 : du player after sa mort, ou d'un ailier mort pendant la mission) : model des
-# fonctions de l'original, memes conventions que mission.py (Mem : DGROUP en petit-boutiste ; boundaries
-# : m.display). Ceremonie inside la baie de lancement (BRIEFING.VGA block 9 en [9AE0]) ahead un field
-# d'stars (0x3af36 / 0x3b07b, images du scenery de la series [9F46]) ; eloges joues par le moteur du
-# briefing (0x34b2e, mode 3 ; replies de BRIEFING.000 block 0 ; scene 17 : la ceremony, 0x3a314).
+# Funeral (0x3a385 : of the player after his death, or of a wingman dead during the mission) : model of the
+# functions of the original, same conventions as mission.py (Mem : DGROUP little-endian ; boundaries
+# : m.display). Ceremony in the launch bay (BRIEFING.VGA block 9 at [9AE0]) in front of a field
+# of stars (0x3af36 / 0x3b07b, images of the scenery of the series [9F46]) ; eulogies played by the engine of the
+# briefing (0x34b2e, mode 3 ; lines of BRIEFING.000 block 0 ; scene 17 : the ceremony, 0x3a314).
 import sys
 from pathlib import Path
 
@@ -17,8 +17,8 @@ import wctext as T  # noqa: E402
 from ia import m16  # noqa: E402
 
 SCENE = 0x9ED6
-FIXED, MOVING = 0x9D06, 0x9C86          # stars : fixes (x, y, image : 6 raw), mobiles (x, y, dx,
-SPEEDS, IMAGES = 0x24D2, 0x24F2        #  image : 8 raw) ; par sorte : speed, premiere image
+FIXED, MOVING = 0x9D06, 0x9C86          # stars : fixed (x, y, image : 6 bytes), moving (x, y, dx,
+SPEEDS, IMAGES = 0x24D2, 0x24F2        #  image : 8 bytes) ; per kind : speed, first image
 
 
 def _desc(m):
@@ -27,8 +27,8 @@ def _desc(m):
 
 
 def stars_init(m, desc, direction, n):
-    """0x3af36 : field d'stars inside desc : 10 n / 16 fixes (images 0x20 a 0x25) et n mobiles (sorte
-    0 a 15 : speed [24D2] x direction, image [24F2] + 0 a 3), places au random inside la cut."""
+    """0x3af36 : field of stars in desc : 10 n / 16 fixed (images 0x20 to 0x25) and n moving (kind
+    0 to 15 : speed [24D2] x direction, image [24F2] + 0 to 3), placed at random in the clipping."""
     m.sw(0x9D56, desc)
     m.sw(0x2512, direction)
     _, x0, y0, x1, y1 = _desc(m)
@@ -50,8 +50,8 @@ def stars_init(m, desc, direction, n):
 
 
 def stars(m):
-    """0x3b07b : cut remplie (2E25), stars fixes, puis les mobiles (deplacees ; image suivante
-    parmi 4 ; sorties d'un cote : nouvelle sorte, de l'other cote)."""
+    """0x3b07b : clipping filled (2E25), fixed stars, then the moving ones (moved ; next image
+    among 4 ; gone out on one side : new kind, on the other side)."""
     d, x0, y0, x1, y1 = _desc(m)
     h = m16(y1 - y0)
     img = m.l(0x9F46)
@@ -83,7 +83,7 @@ def stars(m):
             m.sw(a + 6, m.w(IMAGES + 2 * k) + ia.F_ae23(m, 3, 0))
 
 
-def _image(m, d, x, y, img, i):          # (bench : step d'scrn)
+def _image(m, d, x, y, img, i):          # (bench : no screen)
     if hasattr(m, "ram"):
         P.tm_image(m, d, x, y, img, i)
 
@@ -94,11 +94,11 @@ def _su(m, d, x, y, img, i, scl):
 
 
 def F_3a15e(m):
-    """Une image de la ceremony (B2 step sur B2) : stars, baie (BRIEFING.VGA block 9 [9AE0] : image 0
-    en (9A8C, 9A8E)), cercueil (8, a l'scale 0x7000 / [9AB2], en (9AA8, 9AAA)), kept d'honneur (1,
-    [9AB6], [9AB0]), volleys (7 traits : image 9 a l'scale 0x1000 / [9B0C], 9AF0 + 4 i, - 6 par image,
-    finies au-dessus de la cut), images 7 et 6 en (9B16, 9B18), "THE END" (23B9 : 0x3e665) ;
-    montree (0x54f8). -> True si une image est faite."""
+    """An image of the ceremony (B2 steps in B2) : stars, bay (BRIEFING.VGA block 9 [9AE0] : image 0
+    at (9A8C, 9A8E)), coffin (8, at scale 0x7000 / [9AB2], at (9AA8, 9AAA)), honour guard (1,
+    [9AB6], [9AB0]), volleys (7 lines : image 9 at scale 0x1000 / [9B0C], 9AF0 + 4 i, - 6 per image,
+    finished above the clipping), images 7 and 6 at (9B16, 9B18), "THE END" (23B9 : 0x3e665) ;
+    shown (0x54f8). -> True if an image is done."""
     m.sw(0xB0, m.w(0xB0) - 1)
     if m.w(0xB0) >= 1:
         return False
@@ -132,15 +132,15 @@ def F_3a15e(m):
     return True
 
 
-# --- deroulement (0x3a385) ---------------------------------------------------------------------------
+# --- course (0x3a385) ---------------------------------------------------------------------------------
 def lists(m, p):
-    """Eloges (BRIEFING.000 block 0 ; fname [1E6A + 2 [9D90]] : campagne de Vega seule) : player (p
-    = 1) : replies du commandant selon la series (k = 2 [239D + 2 [C256]] : decalages 4 (k + 2) et
-    4 (k + 3) de l'en-head), puis l'adieu de l'ailier (0, 4) ; ailier mort (p = 0) : le commandant
-    (0x30, 0x34 : conditions 30 selon l'ailier), puis l'adieu du player (0x28, 0x2C). -> (first,
+    """Eulogies (BRIEFING.000 block 0 ; file [1E6A + 2 [9D90]] : Vega campaign only) : player (p
+    = 1) : lines of the commander according to the series (k = 2 [239D + 2 [C256]] : offsets 4 (k + 2) and
+    4 (k + 3) of the header), then the farewell of the wingman (0, 4) ; dead wingman (p = 0) : the commander
+    (0x30, 0x34 : conditions 30 according to the wingman), then the farewell of the player (0x28, 0x2C). -> (first,
     second)."""
     if m.w(0x9D90) != 0:
-        raise ia.NonModelise("funeral : fname des eloges [1E6A + 2 [9D90]]")
+        raise ia.NonModelise("funeral : file of the eulogies [1E6A + 2 [9D90]]")
     b = mission.block(briefing.FILE, 0)
     if p:
         k = 2 * m.w(0x239D + 2 * mission._s8(m.b(0xC256)))
@@ -149,7 +149,7 @@ def lists(m, p):
     return briefing.replies_block(b, 0x30, 0x34), briefing.replies_block(b, 0x28, 0x2C)
 
 
-def _text(m, addr, *args):               # 0x109b2 inside le contexte des sub-titres (A82A)
+def _text(m, addr, *args):               # 0x109b2 in the context of the subtitles (A82A)
     if hasattr(m, "ram"):
         T.F_109b2(m, cockpit.string_ds(m, addr), *args)
     else:
@@ -162,7 +162,7 @@ def _fill(m, desc, col):
 
 
 def _images(m, n):
-    """n calls de 0x3a15e (images faites : m.image)."""
+    """n calls of 0x3a15e (images done : m.image)."""
     for _ in range(n):
         if F_3a15e(m):
             m.image()
@@ -173,13 +173,13 @@ def _sound(m, addr, v):
 
 
 def begin(m, p):
-    """0x3a385 jusqu'au first eulogy : music (0x3f764, 0x7eeb ; outside model), 7732 = 1, eloges
-    (BRIEFING.000 block 0 loaded), 23B9 = 0 ("THE END" cache), player : 9D60 = fname 9 block 1 ; scene
-    (0x542b ; buffer 9ED6 = l'scrn a partir de la line 24 sur le Falcon), cercueil (9AA8, 9AAA :
-    0xB4, 0x46 ; scale 0x7000 / [9AB2] : 0x70), baie en (9A8C, 9A8E) = (0, 0), images 7 et 6 en
-    (0x1E, 0), volleys (9B0C = 0x10, 7 traits 9AF0 effaces), kept d'honneur (9AB6 = 2, 9AB0 = 4) ;
-    sub-titres (0x54aa), scenery de la series 0 (0x3eeda : [9F46], les stars), BRIEFING.VGA block 9 en
-    [9AE0] ; scene remplie (2E25), field d'stars (0x3af36 : 16 mobiles to la gauche). -> eloges
+    """0x3a385 up to the first eulogy : music (0x3f764, 0x7eeb ; outside the model), 7732 = 1, eulogies
+    (BRIEFING.000 block 0 loaded), 23B9 = 0 ("THE END" hidden), player : 9D60 = file 9 block 1 ; scene
+    (0x542b ; buffer 9ED6 = the screen from line 24 on the Falcon), coffin (9AA8, 9AAA :
+    0xB4, 0x46 ; scale 0x7000 / [9AB2] : 0x70), bay at (9A8C, 9A8E) = (0, 0), images 7 and 6 at
+    (0x1E, 0), volleys (9B0C = 0x10, 7 lines 9AF0 cleared), honour guard (9AB6 = 2, 9AB0 = 4) ;
+    subtitles (0x54aa), scenery of series 0 (0x3eeda : [9F46], the stars), BRIEFING.VGA block 9 at
+    [9AE0] ; scene filled (2E25), field of stars (0x3af36 : 16 moving to the left). -> eulogies
     (first, second)."""
     m.display(0x3F764, 0x20)
     m.sw(0x7732, 1)
@@ -204,15 +204,15 @@ def begin(m, p):
 
 
 def eulogy_start(m):
-    """0x34b2e (mode 3) before les replies : [9770] = 3 (bgs des gros plans : 2E25), aucun parleur
-    (9886 : colour du first)."""
+    """0x34b2e (mode 3) before the lines : [9770] = 3 (backgrounds of the close-ups : 2E25), no speaker
+    (9886 : colour of the first)."""
     m.sw(0x9770, 3)
 
 
 def eulogy_end(m):
-    """0x34b2e after les replies : sub-title efface (A98E rempli de 2E16), visage et eyes rendus
-    (0x34af1 : 9890, 9888) ; contexte de wctext des scenes (A82A ; Falcon : celui des sub-titres des
-    replies, LOCALS, before)."""
+    """0x34b2e after the lines : subtitle cleared (A98E filled with 2E16), face and eyes freed
+    (0x34af1 : 9890, 9888) ; text context of the scenes (A82A ; Falcon : that of the subtitles of the
+    lines, LOCALS, before)."""
     _fill(m, 0xA98E, 0x2E16)
     T.F_d820(m, 0xA82A)
     for a in (0x9890, 0x9888):
@@ -221,10 +221,10 @@ def eulogy_end(m):
 
 
 def ceremony(m):
-    """Apres le first eulogy : scene (2E25) et sub-title (2E16) effaces ; 10 images ; "Company..."
-    (colour 2E18), 15 images ; "Atten-SHUN!" (sound 0x636 a la premiere des 10 images) ; kept
-    d'honneur au kept-a-vous (9AB6 = 3), 10 images ; "Prepare arms!", 10 images ; armes presentees
-    (9AB0 = 5 ; sound 0x60e), 10 images. (B0 = 1 before chaque group ; une touche abrege : outside
+    """After the first eulogy : scene (2E25) and subtitle (2E16) cleared ; 10 images ; "Company..."
+    (colour 2E18), 15 images ; "Atten-SHUN!" (sound 0x636 at the first of the 10 images) ; honour
+    guard at attention (9AB6 = 3), 10 images ; "Prepare arms!", 10 images ; arms presented
+    (9AB0 = 5 ; sound 0x60e), 10 images. (B0 = 1 before each group ; a key shortens : outside the
     model.)"""
     _fill(m, SCENE, 0x2E25)
     _fill(m, 0xA98E, 0x2E16)
@@ -258,8 +258,8 @@ def ceremony(m):
 
 
 def _advance(m, q):
-    """Le cercueil s'eloigne (after la premiere salve) : 9AA8 - 1, 9AAA - 1 si 9AA8 est pair,
-    scale 9AB2 + 1 ; passe x 0xA0 : la baie (9A8C + 1) et les images 7 et 6 (9B16 + 2) suivent."""
+    """The coffin moves away (after the first volley) : 9AA8 - 1, 9AAA - 1 if 9AA8 is even,
+    scale 9AB2 + 1 ; past x 0xA0 : the bay (9A8C + 1) and the images 7 and 6 (9B16 + 2) follow."""
     if q > 0:
         m.sw(0x9AA8, m.w(0x9AA8) - 1)
         if m.w(0x9AA8) % 2 == 0:
@@ -271,13 +271,13 @@ def _advance(m, q):
 
 
 def volleys(m, p):
-    """Apres le second eulogy : scene effacee (2E25) ; trois volleys (q) : "Fire!" (colour 2E18 ; sound
-    0x606 a la deuxieme), 10 images, sub-title efface ; 7 traits (table 2383 + baie, scale 0x10 :
-    9B0C + 1 a chaque image ; sound 0x5fe), 24 images ; le cercueil advance a partir de la deuxieme
-    (_advance). Puis il s'eloigne (0xc942 : music) jusqu'a la 160e image (sur le Falcon : 772C = 0 ;
-    sinon over de la music, 0x7f2e) ; player : "THE END" a partir de la 110e (23B9). Fin : 9D60 render
-    (player), eloges et images rendus, scenery render (0x3ef82), font 0 rendue, scene rendue (0x5490),
-    fade a la colour 2E16 (0xee9b), scrn rempli, palette rendue ; music (outside model)."""
+    """After the second eulogy : scene cleared (2E25) ; three volleys (q) : "Fire!" (colour 2E18 ; sound
+    0x606 at the second one), 10 images, subtitle cleared ; 7 lines (table 2383 + bay, scale 0x10 :
+    9B0C + 1 at each image ; sound 0x5fe), 24 images ; the coffin advances from the second one
+    (_advance). Then it moves away (0xc942 : music) up to the 160th image (on the Falcon : 772C = 0 ;
+    else end of the music, 0x7f2e) ; player : "THE END" from the 110th (23B9). End : 9D60 freed
+    (player), eulogies and images freed, scenery freed (0x3ef82), font 0 freed, scene freed (0x5490),
+    fade to colour 2E16 (0xee9b), screen filled, palette given back ; music (outside the model)."""
     _fill(m, SCENE, 0x2E25)
     for q in range(3):
         _fill(m, 0xA98E, 0x2E16)
@@ -307,7 +307,7 @@ def volleys(m, p):
     while True:
         if F_3a15e(m):
             m.image()
-        m.sw(0x9AA8, m.w(0x9AA8) - 1)    # (la baie et les images 7 et 6 suivent without condition)
+        m.sw(0x9AA8, m.w(0x9AA8) - 1)    # (the bay and the images 7 and 6 follow without condition)
         if m.w(0x9AA8) % 2 == 0:
             m.sw(0x9AAA, m.w(0x9AAA) - 1)
         m.sw(0x9AB2, m.w(0x9AB2) + 1)
@@ -343,8 +343,8 @@ def volleys(m, p):
 
 
 def F_3a385(m, p):
-    """Funerailles (p = 1 : du player ; 0 : d'un ailier mort, 9E42), d'un seul tenant : begin, first
-    eulogy, ceremony, second eulogy, volleys (images : m.image ; replies : briefing.play)."""
+    """Funeral (p = 1 : of the player ; 0 : of a wingman dead, 9E42), in one go : start, first
+    eulogy, ceremony, second eulogy, volleys (images : m.image ; lines : briefing.play)."""
     a, b = begin(m, p)
     for reps in (a, b):
         eulogy(m, reps)
@@ -354,7 +354,7 @@ def F_3a385(m, p):
 
 
 def eulogy(m, reps):
-    """0x34b2e (3, replies) : conditions (briefing.rest), chaque reply jouee (images : m.image)."""
+    """0x34b2e (3, lines) : conditions (briefing.rest), each line played (images : m.image)."""
     eulogy_start(m)
     prev = None
     for j in briefing.rest(m, reps):
