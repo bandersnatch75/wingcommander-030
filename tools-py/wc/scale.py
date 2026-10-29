@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-# Reimplementation de la mise a l'scale, des miroirs et de la rotation des images de Wing
-# Commander (SUPERTM.DRV, block 0, entree 0x15e9), comparee pixel par pixel au code original execute
-# par supertm.py (Unicorn). Description : docs/analysis.md, "Mise a l'scale des images".
+# Reimplementation of the scaling, of the mirrors and of the rotation of the images of Wing
+# Commander (SUPERTM.DRV, block 0, entry 0x15e9), compared pixel by pixel with the original code executed
+# by supertm.py (Unicorn). Description : docs/analysis.md, "Scaling of the images".
 #
-# Domaines verifies (0 gap) : angle 0 et 180 (every flags, toutes scales), angle 90 et 270
-# (every flags, toutes scales), rotation de whole angle en reduction (every flags, trace
-# cut exact compris), rotation en agrandissement (every flags, traces decoupes compris :
-# enlarged_cut.py). Etat kept d'un call a l'other compris.
+# Domains checked (0 gap) : angle 0 and 180 (all flags, all scales), angle 90 and 270
+# (all flags, all scales), rotation of any angle in reduction (all flags, exact clipped
+# drawing included), rotation in enlargement (all flags, clipped drawings included :
+# enlarged_cut.py). State kept from one call to the next included.
 #
-# Aiguillage de l'original : angle >= 180 -> angle - 180 et flags ^ 0x30 (demi-turn = deux
-# miroirs) ; flags 0x10 = mirror horizontal, 0x20 = vertical ; s < 0x100 : reduction (un pixel
-# written par retenue d'un accumulateur 8 bits), sinon agrandissement ; s = 0x100 without angle ni
-# flag : copy directe (meme resultat que la regle).
+# Dispatch of the original : angle >= 180 -> angle - 180 and flags ^ 0x30 (half turn = two
+# mirrors) ; flags 0x10 = horizontal mirror, 0x20 = vertical ; s < 0x100 : reduction (one pixel
+# written per carry of an 8-bit accumulator), else enlargement ; s = 0x100 without angle or
+# flag : direct copy (same result as the rule).
 #
-# Effacement (entree 1, 0x1532) : box englobante de 0x708 (box()) remplie ; TM.DRV (images without
-# scale de la poussiere et des objects lointains) : entree 6 = draw() a s = 0x100, entree 9 =
+# Clearing (entry 1, 0x1532) : bounding box of 0x708 (box()) filled ; TM.DRV (images without
+# scale of the dust and of the distant objects) : entry 6 = draw() at s = 0x100, entry 9 =
 # erase_tm() (check_erasures : 0 gap).
 #
-# Etat : la rotation kept d'un call a l'other un indicateur (cs:[0x4aa] : step secondaire de la
-# line precedente) ; draw() le prend et le rend (state).
+# State : the rotation keeps from one call to the next a flag (cs:[0x4aa] : secondary step of the
+# previous line) ; draw() takes it and returns it (state).
 import sys
 from pathlib import Path
 import numpy as np
@@ -34,7 +34,7 @@ _TABLES = None
 
 
 def tables_trigo():
-    """|cos| et |sin| de l'original (raw, 255 = 1), read inside SUPERTM.DRV du player."""
+    """|cos| and |sin| of the original (bytes, 255 = 1), read in the player's SUPERTM.DRV."""
     global _TABLES
     if _TABLES is None:
         c = blocks((_ROOT / "orig/gog/GAMEDAT/SUPERTM.DRV").read_bytes())[0][3]
@@ -42,11 +42,11 @@ def tables_trigo():
     return _TABLES
 
 
-# --- axes (angles 0 et 90) -------------------------------------------------------------------
+# --- axes (angles 0 and 90) ---------------------------------------------------------------------------
 
 def axis(p, e_front, e_back, n, s, mirror):
-    """Intervalles d'scrn [a, b[ des indices 0..n-1 d'un axis a 0 degre (reduction et agrandissement ;
-    mirror : part de l'etendue opposee, written depuis la borne, +1 en reduction, -1 en agrandissement)."""
+    """Screen intervals [a, b[ of the indices 0..n-1 of an axis at 0 degree (reduction and enlargement ;
+    mirror : starts from the opposite extent, written from the bound, +1 in reduction, -1 in enlargement)."""
     E = e_back if mirror else e_front
     P = E * s
     d0, acc = p - (P >> 8), (-P) & 0xFF
@@ -58,8 +58,8 @@ def axis(p, e_front, e_back, n, s, mirror):
 
 
 def axis_90_enlarged(p, E, n, s, plus1, back):
-    """Axe d'un quart de turn en agrandissement (preparation 0x11b5 et variants : fraction non
-    inversee, etendue + 1 pour x ; back : trace depuis la borne to l'arriere)."""
+    """Axis of a quarter turn in enlargement (preparation 0x11b5 and variants : fraction not
+    inverted, extent + 1 for x ; back : drawn from the bound backwards)."""
     P = (E + plus1) * s
     d0, acc = p - (P >> 8), P & 0xFF
     A = [(i * s + acc) >> 8 for i in range(n + 1)]
@@ -69,10 +69,10 @@ def axis_90_enlarged(p, E, n, s, plus1, back):
     return [(S - A[i + 1], S - A[i]) for i in range(n)]
 
 
-# combinaisons trouvees par recherche systematique, verifiees contre l'original
-# reduction : (x : etendues (haut,bas) ou (bas,haut), mirror ; y : (gauche,droite) ou inverse, mirror)
+# combinations found by systematic search, checked against the original
+# reduction : (x : extents (top,bottom) or (bottom,top), mirror ; y : (left,right) or reverse, mirror)
 _Q_REDUC = {0x00: (0, 1, 0, 0), 0x10: (1, 1, 1, 1), 0x20: (1, 0, 1, 0), 0x30: (0, 0, 0, 1)}
-# agrandissement : (x : etendue haut/bas, back ; y : etendue gauche/droite, back)
+# enlargement : (x : extent top/bottom, back ; y : extent left/right, back)
 _Q_ENL = {0x00: (1, 1, 0, 0), 0x10: (0, 1, 0, 1), 0x20: (1, 0, 1, 0), 0x30: (0, 0, 1, 1)}
 
 
@@ -90,11 +90,11 @@ def _fill(scrn, im, px, py, clip, transpose):
 
 
 def _quarter_enlarged_cut(scrn, block, o, px, py, acc, s, back, clip):
-    """Quart de turn en agrandissement, image outside du rectangle (traces 0x5860, to le bas, et
-    0x5a02, to le haut) : comme _fill, sauf que le number de pixels d'un segment restant after
-    la cut est teste comme un octet sign (or ah,ah / jle) : a 128 et plus, le segment n'est step
-    trace ; seul le pixel coupe par le border d'arrivee l'est (s'il y en a un), avec la value du
-    first pixel, depuis le begin du segment. Calculs inside le direction du trace (t = y ou -y)."""
+    """Quarter turn in enlargement, image outside the rectangle (drawings 0x5860, downwards, and
+    0x5a02, upwards) : like _fill, except that the number of pixels of a segment left after
+    the clipping is tested as a signed byte (or ah,ah / jle) : at 128 and more, the segment is not
+    drawn ; only the pixel cut by the arrival edge is (if there is one), with the value of the
+    first pixel, from the start of the segment. Computations in the direction of the drawing (t = y or -y)."""
     cx0, cy0, cx1, cy1 = clip
     ga, ha = word(block, o + 2, True), word(block, o + 4, True)
     near, far = (-cy1, -cy0) if back else (cy0, cy1)
@@ -132,10 +132,10 @@ def _quarter_enlarged_cut(scrn, block, o, px, py, acc, s, back, clip):
                     scrn[yv, xa:xb] = pix[q]
 
 
-# --- rotation en reduction ----------------------------------------------------------------------
+# --- rotation in reduction ----------------------------------------------------------------------------
 
 def lines(block, o):
-    """Segments de l'image inside l'order du fname : (y, x, pixels)."""
+    """Segments of the image in the order of the file : (y, x, pixels)."""
     i = o + 8
     out = []
     while True:
@@ -163,9 +163,9 @@ def lines(block, o):
     return out
 
 
-# Gestionnaires de la rotation en reduction (table cs:0x4ac) : par (quadrant, flags) :
-# preparation, loop des lines de l'image (step en x, step en y, choice de l'indicateur), direction du
-# trace inside une line (sx, sy).
+# Handlers of the rotation in reduction (table cs:0x4ac) : per (quadrant, flags) :
+# preparation, loop of the lines of the image (step in x, step in y, choice of the flag), direction of the
+# drawing in a line (sx, sy).
 #   quadrant 1 = 1..89 (0x1d55, 0x1d7f, 0x1e46, 0x1e70), 2 = 91..179 (0x3403, 0x342d, 0x3506, 0x3530)
 _ROT = {
     (1, 0x00): ("9f8", (-1, +1, "cmp"), (+1, +1)),
@@ -180,17 +180,17 @@ _ROT = {
 
 
 def _rotation_reduced(scrn, block, o, x, y, s, angle, f, clip, state, box_single=False):
-    """Angle 1..89 ou 91..179, s < 0x100, flags f. Trace en before par accumulateurs 8 bits,
-    cos' = |cos|*s >> 8, sin' de meme :
-    - preparation (0x9f8 ... 0xd6c) : coin de departure = point chaud +- haut*sin' +- gauche*cos' (x),
-      +- haut*cos' +- gauche*sin' (y), produits tronques un a un, signes propres a chacune ; box
-      englobante et reject (state inchange) ;
-    - lines de l'image : a la retenue de dl += sin', x advance de rx ; a celle de dh += cos', y de
-      ry ; line sautee without retenue ; indicateur de step secondaire (cs:[0x4aa]) : "cmp" =
-      comparaison SIGNEE des raw cos' et sin' (cmp cl,ch / jl), "anticipe" = laquelle des deux
-      retenues suivantes vient d'abord ;
-    - inside une line : _line_turned (direction sx, sy).
-    Boite inside le rectangle de cut : trace direct ; sinon trace cut."""
+    """Angle 1..89 or 91..179, s < 0x100, flags f. Drawn forwards by 8-bit accumulators,
+    cos' = |cos|*s >> 8, sin' the same :
+    - preparation (0x9f8 ... 0xd6c) : starting corner = hot spot +- top*sin' +- left*cos' (x),
+      +- top*cos' +- left*sin' (y), products truncated one by one, signs specific to each one ; bounding
+      box and rejection (state unchanged) ;
+    - lines of the image : at the carry of dl += sin', x advances by rx ; at that of dh += cos', y by
+      ry ; line skipped without carry ; secondary step flag (cs:[0x4aa]) : "cmp" =
+      SIGNED comparison of the bytes cos' and sin' (cmp cl,ch / jl), "anticipated" = which of the next two
+      carries comes first ;
+    - inside a line : _line_turned (direction sx, sy).
+    Box inside the clipping rectangle : direct drawing ; else clipped drawing."""
     COS, SIN = tables_trigo()
     dr, ga, ha, ba = (word(block, o + 2 * j, True) for j in range(4))
     cl, ch = (COS[angle] * s) >> 8, (SIN[angle] * s) >> 8
@@ -264,7 +264,7 @@ def _rotation_reduced(scrn, block, o, x, y, s, angle, f, clip, state, box_single
         for (yy, xx, px) in segs:
             if yy == r:
                 _line_turned(scrn, px, (xx + ga) & 0xFFFF, bx, bp, cl, ch, sx, sy, e, cut, clip)
-        while True:                       # line suivante de l'image
+        while True:                       # next line of the image
             r += 1
             nlig -= 1
             if nlig == 0:
@@ -297,7 +297,7 @@ def _rotation_reduced(scrn, block, o, x, y, s, angle, f, clip, state, box_single
             if mode == "anticipe":
                 a, b = dl, dh
                 while True:
-                    if not cl_lt_ch:              # cl >= ch (sign) : dh d'abord
+                    if not cl_lt_ch:              # cl >= ch (signed) : dh first
                         b += cl
                         if b >> 8:
                             ax = 2
@@ -322,24 +322,24 @@ def _rotation_reduced(scrn, block, o, x, y, s, angle, f, clip, state, box_single
 
 
 def _line_turned(scrn, px, c0, bx, bp, cl, ch, sx, sy, e, cut, clip):
-    """Une line de l'image tournee, inside le direction (sx, sy) : traces 0x1f49 (+,+), 0x21e4 (-,-),
-    0x2479 (-,+), 0x2713 (+,-), decoupes 0x1fe3, 0x227e, 0x2515, 0x27af ; routines de pixels
-    (0x29a7/0x2a09, 0x2cab/0x2d0d, 0x2bb4/0x2c16, 0x2aa4/0x2b05 et leurs versions decoupees).
-    Premier pixel written, puis un pixel par step (x : retenue de dl += cos', y : de dh += sin').
-    Avec l'indicateur (e = 2), le pixel precedent est aussi written au coin d'un step diagonal : step en
-    x d'abord si sy = +1, en y d'abord si sy = -1.
-    Decoupe (cotes : 1 gauche, 2 haut, 4 droite, 8 bas) : entree par le cote de departure de chaque
-    axis : skip de k pixels, k = ceiling((d*256 - fraction) / max(step, 1)) ; output par le cote
-    d'arrivee : compteurs de colonnes / lines restantes qui arretent la line ; avec l'indicateur,
-    entree par le cote de l'axis qui bouge d'abord : on remonte les pixels sautes pour reboucher le
-    coin d'entree (sauf au border : Y = haut pour sy = +1 ; X = gauche (+,-) ; X >= droite (-,-))."""
+    """A line of the turned image, in the direction (sx, sy) : drawings 0x1f49 (+,+), 0x21e4 (-,-),
+    0x2479 (-,+), 0x2713 (+,-), clipped 0x1fe3, 0x227e, 0x2515, 0x27af ; pixel routines
+    (0x29a7/0x2a09, 0x2cab/0x2d0d, 0x2bb4/0x2c16, 0x2aa4/0x2b05 and their clipped versions).
+    First pixel written, then one pixel per step (x : carry of dl += cos', y : of dh += sin').
+    With the flag (e = 2), the previous pixel is also written at the corner of a diagonal step : step in
+    x first if sy = +1, in y first if sy = -1.
+    Clipping (sides : 1 left, 2 top, 4 right, 8 bottom) : entry by the starting side of each
+    axis : jump of k pixels, k = ceiling((d*256 - fraction) / max(step, 1)) ; exit by the arrival
+    side : counters of columns / lines left that stop the line ; with the flag,
+    entry by the side of the axis that moves first : we go back over the skipped pixels to fill the
+    entry corner (except at the edge : Y = top for sy = +1 ; X = left (+,-) ; X >= right (-,-))."""
     p, q = (c0 & 0xFF) * cl, (c0 & 0xFF) * ch
     X, fx, Y, fy = bx + sx * (p >> 8), p & 0xFF, bp + sy * (q >> 8), q & 0xFF
     n = len(px)
     i0 = 0
     cpt = None
     retro = False
-    xd = sy == 1                                 # remplissage : step en x d'abord
+    xd = sy == 1                                 # filling : step in x first
     if cut:
         cx0, cy0, cx1, cy1 = clip
         dra = 0
@@ -385,7 +385,7 @@ def _line_turned(scrn, px, c0, bx, bp, cl, ch, sx, sy, e, cut, clip):
             a = (k & 0xFF) * cl + fx
             X, fx = X + sx * (a >> 8), a & 0xFF
             dra |= 2 if sy > 0 else 8
-        # sorties
+        # exits
         c56f = cx1 + 1 - X if sx > 0 else X + 1 - cx0
         if c56f <= 0:
             return
@@ -424,7 +424,7 @@ def _line_turned(scrn, px, c0, bx, bp, cl, ch, sx, sy, e, cut, clip):
     n &= 0xFF
     if n == 0:
         return
-    if retro:                                    # le step d'entree etait-il diagonal ?
+    if retro:                                    # was the entry step diagonal ?
         a, b, j = fx, fy, i0
         while True:
             j -= 1
@@ -463,7 +463,7 @@ def _line_turned(scrn, px, c0, bx, bp, cl, ch, sx, sy, e, cut, clip):
                         if cpt[1] <= 0:
                             return
                     Y += sy
-            else:                                # step en y d'abord
+            else:                                # step in y first
                 if cy:
                     if cpt is not None:
                         cpt[1] -= 1
@@ -493,18 +493,18 @@ def _line_turned(scrn, px, c0, bx, bp, cl, ch, sx, sy, e, cut, clip):
                 al = px[i]
 
 
-# --- rotation en agrandissement ---------------------------------------------------------------
-# s >= 0x100 avec un angle (s = 0x100 compris) : other algorithme (preparation 0xeb4 + 0xf43 ...
-# 0x1450 ; boucles 0x3ea3, 0x4023, 0x5fbf, 0x60d3 ; traces 0x411f, 0x4298, 0x5cc1, 0x5e40) :
-# cos' = |cos|*s >> 8 et sin' sur 16 bits ; chaque line de l'image deplace le departure d'un number
-# entier de step (part entiere + retenue de la fraction, before ou after sound trace selon la
-# loop) ; inside une line, chaque pixel devient un petit parallelogramme : segments horizontaux
-# (|cos| < |sin| raw) ou colonnes verticales to le haut (sinon), dont la length et le departure
-# avancent par les raw bruts |cos| et |sin| (step mis a l'scale). Transcription au niveau des
-# registres : retenues, emprunts, sauts signes (jg, jle) et une value de registre heritee (octet
-# haut de x inside 0x4172) compris. Verifie sur ~440 case (16 gestionnaires) without cut.
-# Boite outside du rectangle : traces decoupes (enlarged_cut.py), qui ne sont step "le trace
-# entier restreint au rectangle" (entree par un border le long de la line, arrets propres).
+# --- rotation in enlargement --------------------------------------------------------------------------
+# s >= 0x100 with an angle (s = 0x100 included) : another algorithm (preparation 0xeb4 + 0xf43 ...
+# 0x1450 ; loops 0x3ea3, 0x4023, 0x5fbf, 0x60d3 ; drawings 0x411f, 0x4298, 0x5cc1, 0x5e40) :
+# cos' = |cos|*s >> 8 and sin' on 16 bits ; each line of the image moves the start by a whole number
+# of steps (integer part + carry of the fraction, before or after its drawing according to the
+# loop) ; inside a line, each pixel becomes a small parallelogram : horizontal segments
+# (|cos| < |sin| bytes) or vertical columns upwards (else), whose length and start
+# advance by the raw bytes |cos| and |sin| (step scaled). Transcription at the level of the
+# registers : carries, borrows, signed jumps (jg, jle) and an inherited register value (high byte
+# of x in 0x4172) included. Checked on ~440 cases (16 handlers) without clipping.
+# Box outside the rectangle : clipped drawings (enlarged_cut.py), which are not "the whole drawing
+# restricted to the rectangle" (entry by an edge along the line, specific stops).
 
 
 def _s8(v):
@@ -512,29 +512,29 @@ def _s8(v):
     return v - 256 if v >= 128 else v
 
 
-# (quadrant, flags) -> (preparation, loop, trace)
+# (quadrant, flags) -> (preparation, loop, drawing)
 ENL = {
     (1, 0x00): ("f43", "A", "41"), (1, 0x10): ("fdf", "A", "42"),
     (1, 0x20): ("107d", "B", "41"), (1, 0x30): ("1119", "B", "42"),
     (2, 0x00): ("127c", "C", "5c"), (2, 0x10): ("131a", "C", "5e"),
     (2, 0x20): ("13b6", "D", "5c"), (2, 0x30): ("1450", "D", "5e"),
 }
-# trace : (sign de x, sign de y du decalage de departure), routine segments (bl < bh), colonnes
+# drawing : (sign of x, sign of y of the starting offset), segments routine (bl < bh), columns
 TRACES = {"41": ((+1, +1), "4172", "41fe"), "42": ((-1, -1), "42ef", "438a"),
           "5c": ((-1, +1), "5d16", "5da4"), "5e": ((+1, -1), "5e95", "5f23")}
-# routines "segments" (horizontaux to la droite, une line d'scrn after l'other) :
-#   ah0 : 'X' (octet haut de x : rest de registre) ou 'f' (fraction y) ;
-#   ini : (sign des operations, compteur 'ch' ou 'al', stop 'jne' ou 'jg', ch de departure 'f' ou 'al')
-#   dy : line suivante ; dx : direction du decalage du departure (retenue de dl) ; cl en loop B : +1/-1
+# "segments" routines (horizontal to the right, one screen line after the other) :
+#   ah0 : 'X' (high byte of x : rest of a register) or 'f' (fraction y) ;
+#   ini : (sign of the operations, counter 'ch' or 'al', stop 'jne' or 'jg', starting ch 'f' or 'al')
+#   dy : next line ; dx : direction of the shift of the start (carry of dl) ; cl in loop B : +1/-1
 SEG = {
     "4172": dict(ah0="X", ops=+1, cpt="ch", stop="jne", ch0="f", dy=+1, dx=+1, clB=+1),
     "42ef": dict(ah0="f", ops=-1, cpt="al", stop="jg", ch0="al", dy=-1, dx=-1, clB=-1),
     "5d16": dict(ah0="f", ops=-1, cpt="ch", stop="jg", ch0="f", dy=+1, dx=-1, clB=-1),
     "5e95": dict(ah0="f", ops=+1, cpt="ch", stop="jg", ch0="f", dy=-1, dx=+1, clB=+1),
 }
-# routines "colonnes" (verticales to le haut, une column after l'other) :
-#   ops : sign des operations d'initialisation ; stop ; dx : column suivante ; dyA : sur la
-#   retenue de ch (cl += dyA, y += dyA) ; clB
+# "columns" routines (vertical upwards, one column after the other) :
+#   ops : sign of the initialisation operations ; stop ; dx : next column ; dyA : on the
+#   carry of ch (cl += dyA, y += dyA) ; clB
 COL = {
     "41fe": dict(ops=-1, stop="jne", dx=+1, dyA=+1, clB=-1),
     "438a": dict(ops=+1, stop="jg", dx=-1, dyA=-1, clB=+1),
@@ -544,7 +544,7 @@ COL = {
 
 
 def _rotation_enlarged(scrn, block, o, x, y, s, angle, f, clip, state, box_single=False):
-    """Angle 1..89 ou 91..179, s >= 0x100 : see l'en-head de la section."""
+    """Angle 1..89 or 91..179, s >= 0x100 : see the header of the section."""
     COS, SIN = tables_trigo()
     dr, ga, ha, ba = (word(block, o + 2 * j, True) for j in range(4))
     bl, bh = COS[angle], SIN[angle]
@@ -589,7 +589,7 @@ def _rotation_enlarged(scrn, block, o, x, y, s, angle, f, clip, state, box_singl
         bx, bp = x - tS - gC, y - tC + gS
         hh = bp - m16(Wn, Sp) - 1
         box = (bx, hh, bx + lb, hh + hb)
-    # reject : la box est entierement outside du rectangle (meme test que chaque preparation)
+    # rejection : the box is entirely outside the rectangle (same test as each preparation)
     reject = box[0] > cx1 or box[2] < cx0 or box[1] > cy1 or box[3] < cy0
     if box_single:
         return None if reject else box
@@ -608,8 +608,8 @@ def _rotation_enlarged(scrn, block, o, x, y, s, angle, f, clip, state, box_singl
 
     plat = scrn.reshape(-1)
 
-    def write(X, Y, v):            # address lineaire, comme l'original (x = -1 : over de la line
-        a = Y * L + X               # precedente ; outside du buffer : ignore)
+    def write(X, Y, v):            # linear address, like the original (x = -1 : end of the previous
+        a = Y * L + X               #  line ; outside the buffer : ignored)
         if 0 <= a < L * H:
             plat[a] = v
     while True:
@@ -651,7 +651,7 @@ def _rotation_enlarged(scrn, block, o, x, y, s, angle, f, clip, state, box_singl
 
 
 def _ini(cl, ch_or_al, reg_a, reg_d, bl, bh, ops, stop, order):
-    """Boucle d'initialisation : order 'dh' (segments : dh puis ah) ou 'ah' (colonnes)."""
+    """Initialisation loop : order 'dh' (segments : dh then ah) or 'ah' (columns)."""
     cpt = ch_or_al
     a, d = reg_a, reg_d
     while True:
@@ -796,15 +796,15 @@ def _columns(write, px, X, Y, dl, f4a7, bl, bh, Cp, xs, ys, R):
         c558 = chv
 
 
-# --- point d'entree -----------------------------------------------------------------------------
+# --- entry point --------------------------------------------------------------------------------------
 
 def draw(scrn, block, index, x, y, s, angle=0, flag_bits=0, clip=(0, 0, L - 1, H - 1), state=0):
-    """Comme l'entree 0x15e9 de SUPERTM.DRV. Rend l'state (indicateur de la rotation)."""
+    """Like entry 0x15e9 of SUPERTM.DRV. Returns the state (flag of the rotation)."""
     o = collection(block)[index]
     dr, ga, ha, ba = (word(block, o + 2 * k, True) for k in range(4))
     a = angle + 360 if angle < 0 else angle
-    if a >= 360:                         # (360 : tables de l'original lues au-dela, cos 255, sin 0,
-        a -= 360                         #  quadrant 0 : comme 0 ; angle d'une planete de la campagne)
+    if a >= 360:                         # (360 : tables of the original read beyond, cos 255, sin 0,
+        a -= 360                         #  quadrant 0 : like 0 ; angle of a planet of the campaign)
     f = flag_bits & 0x30
     if a >= 180:
         a -= 180
@@ -839,15 +839,15 @@ def draw(scrn, block, index, x, y, s, angle=0, flag_bits=0, clip=(0, 0, L - 1, H
 
 
 def box(block, index, x, y, s, angle=0, flag_bits=0, clip=(0, 0, L - 1, H - 1)):
-    """Boite englobante (x0, y0, x1, y1, bornes comprises) calculee par 0x708 de SUPERTM.DRV (table
-    cs:0x4ec), ou None si elle est outside du rectangle de cut (reject). Angles 0 et 90 : 0x7f8,
-    0x8be (reduction : produits 8 bits), 0xdea, 0x11b5 (agrandissement) ; rotations : les
-    preparations du trace (_rotation_reduced, _rotation_enlarged)."""
+    """Bounding box (x0, y0, x1, y1, bounds included) computed by 0x708 of SUPERTM.DRV (table
+    cs:0x4ec), or None if it is outside the clipping rectangle (rejection). Angles 0 and 90 : 0x7f8,
+    0x8be (reduction : 8-bit products), 0xdea, 0x11b5 (enlargement) ; rotations : the
+    preparations of the drawing (_rotation_reduced, _rotation_enlarged)."""
     o = collection(block)[index]
     dr, ga, ha, ba = (word(block, o + 2 * k, True) for k in range(4))
     a = angle + 360 if angle < 0 else angle
-    if a >= 360:                         # (360 : tables de l'original lues au-dela, cos 255, sin 0,
-        a -= 360                         #  quadrant 0 : comme 0 ; angle d'une planete de la campagne)
+    if a >= 360:                         # (360 : tables of the original read beyond, cos 255, sin 0,
+        a -= 360                         #  quadrant 0 : like 0 ; angle of a planet of the campaign)
     f = flag_bits & 0x30
     if a >= 180:
         a -= 180
@@ -858,7 +858,7 @@ def box(block, index, x, y, s, angle=0, flag_bits=0, clip=(0, 0, L - 1, H - 1)):
     cx0, cy0, cx1, cy1 = clip
     W, Hh = (dr + ga + 1) & 0xFFFF, (ha + ba + 1) & 0xFFFF
     s16 = lambda v: (v & 0xFFFF) - 0x10000 if v & 0x8000 else v & 0xFFFF
-    if a == 0:      # (etendue x, etendue y, length x, length y)
+    if a == 0:      # (extent x, extent y, length x, length y)
         ex, ey = (dr if f & 0x10 else ga), (ba if f & 0x20 else ha)
         lx, ly = W, Hh
     else:
@@ -887,7 +887,7 @@ def box(block, index, x, y, s, angle=0, flag_bits=0, clip=(0, 0, L - 1, H - 1)):
             y1 = s16(y0 + long_(ly, fy))
             if y1 < cy0:
                 return None
-        else:       # 0x8be : y d'abord, avec la fraction de x (4a7 vient de y : see 0x940)
+        else:       # 0x8be : y first, with the fraction of x (4a7 comes from y : see 0x940)
             y1 = s16(y0 + long_(ly, fy))
             if y1 < cy0:
                 return None
@@ -899,7 +899,7 @@ def box(block, index, x, y, s, angle=0, flag_bits=0, clip=(0, 0, L - 1, H - 1)):
         def border(p, e):
             m = (e & 0xFFFF) * s
             return s16(p - ((m >> 8) & 0xFFFF)), (-m) & 0xFF
-    else:           # 0x11b5 : etendue x + 1, fraction non inversee
+    else:           # 0x11b5 : extent x + 1, fraction not inverted
         def border(p, e):
             m = (e & 0xFFFF) * s
             return s16(p - ((m >> 8) & 0xFFFF)), m & 0xFF
@@ -929,7 +929,7 @@ def box(block, index, x, y, s, angle=0, flag_bits=0, clip=(0, 0, L - 1, H - 1)):
 
 
 def erase(scrn, block, index, x, y, s, angle=0, flag_bits=0, clip=(0, 0, L - 1, H - 1), colour=0):
-    """Comme l'entree 0x1532 de SUPERTM.DRV : la box englobante, decoupee, remplie de colour."""
+    """Like entry 0x1532 of SUPERTM.DRV : the bounding box, clipped, filled with the colour."""
     b = box(block, index, x, y, s, angle, flag_bits, clip)
     if b is None:
         return
@@ -940,9 +940,9 @@ def erase(scrn, block, index, x, y, s, angle=0, flag_bits=0, clip=(0, 0, L - 1, 
 
 
 def erase_tm(scrn, block, index, x, y, clip=(0, 0, L - 1, H - 1), colour=0):
-    """Comme l'entree 9 de TM.DRV (0x17cc) : rectangle de l'image without scale (etendues de sound
-    en-head autour du point chaud), cut, rempli de colour. (L'image without scale, entree 6,
-    0xe86 : draw() avec s = 0x100, angle 0, flags 0.)"""
+    """Like entry 9 of TM.DRV (0x17cc) : rectangle of the image without scale (extents of its
+    header around the hot spot), clipped, filled with the colour. (The image without scale, entry 6,
+    0xe86 : draw() with s = 0x100, angle 0, flags 0.)"""
     o = collection(block)[index]
     dr, ga, ha, ba = (word(block, o + 2 * k, True) for k in range(4))
     x0, y0, x1, y1 = max(x - ga, clip[0]), max(y - ha, clip[1]), min(x + dr, clip[2]), min(y + ba, clip[3])
@@ -950,18 +950,18 @@ def erase_tm(scrn, block, index, x, y, clip=(0, 0, L - 1, H - 1), colour=0):
         scrn[y0:y1 + 1, x0:x1 + 1] = colour
 
 
-# --- verification -------------------------------------------------------------------------------
+# --- check --------------------------------------------------------------------------------------------
 
-DOMAINS = {   # name : (scales, angles, flags) ; "bords" : rectangle et position near d'un border
-    "0 degre": ((1, 1024), [0], [0]),
-    "miroirs a 0 degre": ((1, 1024), [0], [0x10, 0x20, 0x30]),
-    "180 degres": ((1, 1024), [180], [0, 0x10, 0x20, 0x30]),
-    "90 et 270 degres": ((1, 1024), [90, 270], [0, 0x10, 0x20, 0x30]),
-    "rotation reduite 1-89": ((1, 256), list(range(1, 90)), [0]),
-    "rotation reduite 1-89, miroirs": ((2, 256), list(range(1, 90)) + list(range(181, 270)), [0, 0x10, 0x20, 0x30]),
-    "rotation reduite 91-179, miroirs": ((2, 256), list(range(91, 180)) + list(range(271, 360)), [0, 0x10, 0x20, 0x30]),
-    "rotation agrandie, miroirs": ((0x100, 0x1c0), [a for a in range(1, 360) if a % 90], [0, 0x10, 0x20, 0x30]),
-    "every angles near des bords": ((2, 0x400), list(range(360)), [0, 0x10, 0x20, 0x30]),
+DOMAINS = {   # name : (scales, angles, flags) ; "edges" : rectangle and position near an edge
+    "0 degree": ((1, 1024), [0], [0]),
+    "mirrors at 0 degree": ((1, 1024), [0], [0x10, 0x20, 0x30]),
+    "180 degrees": ((1, 1024), [180], [0, 0x10, 0x20, 0x30]),
+    "90 and 270 degrees": ((1, 1024), [90, 270], [0, 0x10, 0x20, 0x30]),
+    "reduced rotation 1-89": ((1, 256), list(range(1, 90)), [0]),
+    "reduced rotation 1-89, mirrors": ((2, 256), list(range(1, 90)) + list(range(181, 270)), [0, 0x10, 0x20, 0x30]),
+    "reduced rotation 91-179, mirrors": ((2, 256), list(range(91, 180)) + list(range(271, 360)), [0, 0x10, 0x20, 0x30]),
+    "enlarged rotation, mirrors": ((0x100, 0x1c0), [a for a in range(1, 360) if a % 90], [0, 0x10, 0x20, 0x30]),
+    "all angles near the edges": ((2, 0x400), list(range(360)), [0, 0x10, 0x20, 0x30]),
 }
 
 
@@ -972,7 +972,7 @@ def check(name, n=100, seed=1, cut=True):
     bls = []
     for f in ["SHIP.V04", "SHIP.V07", "SHIP.V15", "SHIP.V05", "OBJECTS.VGA"]:
         for _, _, _, b, _ in blocks((G / f).read_bytes()):
-            # moins de 256 pixels de large : le pilote compte les pixels d'une line sur 8 bits
+            # less than 256 pixels wide : the driver counts the pixels of a line on 8 bits
             if b and collection(b) and all(image(b, o)[0].shape[1] < 256 for o in collection(b)):
                 bls.append(b)
     scales, angles, flag_bits = DOMAINS[name]
@@ -989,7 +989,7 @@ def check(name, n=100, seed=1, cut=True):
         x, y = int(rng.integers(40, 280)), int(rng.integers(30, 170))
         clip = (int(rng.integers(0, 100)), int(rng.integers(0, 60)), int(rng.integers(200, 320)),
                 int(rng.integers(120, 200))) if cut and rng.random() < 0.5 else (0, 0, L - 1, H - 1)
-        if "bords" in name:
+        if "edges" in name:
             clip = (int(rng.integers(20, 150)), int(rng.integers(10, 90)), int(rng.integers(160, 300)),
                     int(rng.integers(100, 190)))
             x = int(rng.choice([clip[0], clip[2]]) + rng.integers(-40, 40))
@@ -1004,13 +1004,13 @@ def check(name, n=100, seed=1, cut=True):
         d = int((ref != me).sum())
         if d or e2 != pil.state:
             wrong.append((s, a, f, x, y, clip, d))
-    print(f"{name} : {n} case, {outside} outside domaine, {len(wrong)} avec un gap" + (f" (ex. {wrong[0]})" if wrong else ""))
+    print(f"{name} : {n} cases, {outside} outside the domain, {len(wrong)} with a gap" + (f" (ex. {wrong[0]})" if wrong else ""))
     return wrong
 
 
 def check_erasures(n=100, seed=1):
-    """erase() contre SUPERTM entree 1 (0x1532), draw() (s = 0x100) et erase_tm() contre
-    TM.DRV entrees 6 (0xe86) et 9 (0x17cc) : tirages au random, positions outside de la view comprises."""
+    """erase() against SUPERTM entry 1 (0x1532), draw() (s = 0x100) and erase_tm() against
+    TM.DRV entries 6 (0xe86) and 9 (0x17cc) : random draws, positions outside the view included."""
     from supertm import Pilot
     G = _ROOT / "orig/gog/GAMEDAT"
     sup, tm = Pilot(G / "SUPERTM.DRV"), Pilot(G / "TM.DRV", recall=0x2E)
@@ -1038,7 +1038,7 @@ def check_erasures(n=100, seed=1):
             e = np.zeros((H, L), np.uint8)
             me(e)
             wrong[j] += bool((ref != e).any())
-    print(f"effacements et images without scale : {n} case, gaps : SUPERTM 1 {wrong[0]}, "
+    print(f"erasures and images without scale : {n} cases, gaps : SUPERTM 1 {wrong[0]}, "
           f"TM 6 {wrong[1]}, TM 9 {wrong[2]}")
     return wrong
 

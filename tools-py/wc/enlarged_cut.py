@@ -2565,6 +2565,6 @@ class Col5eD(Tete5e):
                 return
 
 
-# (drawing, segments ?) -> ship_class
+# (drawing, segments ?) -> class
 TRACES = {("41", True): Seg41D, ("41", False): Col41D, ("42", True): Seg42D, ("42", False): Col42D,
           ("5c", True): Seg5cD, ("5c", False): Col5cD, ("5e", True): Seg5eD, ("5e", False): Col5eD}
