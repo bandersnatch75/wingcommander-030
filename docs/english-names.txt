@@ -1810,3 +1810,6 @@ lirev	readv
 ecr1	write1
 ecr32	write32
 ecrv	writev
+T_CLE0	T_KEY0
+T_FACTEUR0	T_FACTOR0
+vm_etat0	vm_state0
