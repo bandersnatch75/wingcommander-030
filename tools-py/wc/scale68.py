@@ -28,7 +28,7 @@ TRIG, PAL, IMG, TARGET, STACK, RETURN = 0x300000, 0x301000, 0x310000, 0x100000, 
 
 def assemble(bpp):
     FOLDER.mkdir(parents=True, exist_ok=True)
-    src = os.environ.get("ECH_SRC", ROOT / "src/scale.i")
+    src = os.environ.get("SCL_SRC", ROOT / "src/scale.i")
     bss = []
 
     def no_sections(f):           # a single section, like the .PRG : variables (bss) at the end

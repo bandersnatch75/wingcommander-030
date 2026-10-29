@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
-# Donnees de la preparation d'une mission (TrainSim, campagne) pour le 68030 (src/mission.i), tirees de la
-# copy du player (jamais diffusees) : build/data/mission.bin.
-#   +0 : 12 words longs, decalages des parties : missions, cockpits, sizes des blocks, scenery,
-#     textes radio, briefings, debriefings, eloges, pilots du bar, conversations du bar (3) ;
-#   missions : number (word), puis par mission : series, number (words), 6 blocks (destination,
-#     size : words ; raw, pairs) = ce que 0x3601a copy de MODULE.000 inside le DGROUP ;
-#   cockpits : number, puis par cockpit : ship_class, destination (E464), size (raw), words :
-#     table des views (fname ship_class + 0x11 : PCSHIP.V04, PCSHIP.V00 ; block 6) ; puis la capsule
-#     d'ejection (ship_class 0x108 : COCKPIT.VGA, block 8) ; la table des series de la campagne (key 0x200 :
-#     CAMP.000 block 1, en DFCE, deja inside l'order du 68000) ;
-#   sizes : number, puis (fname, block : words ; size : word long) des images de la lst
-#     2D22 (budget de 0x3e96f) ;
-#   scenery : objects de scenery des series (CAMP.000, block 0 : 13 x 4 x (image, yaw, pitch, roll)) ;
-#   textes radio : COMMUNIC.DAT tel quel (14 parleurs x 11 textes de 80 raw : 0x3107a) ;
-#   briefings (missions de la campagne, briefing.py) : number, puis par mission : series, number,
-#     number de replies, size des chaines (raw) ; replies (14 raw : scene, parleur, c, 0,
-#     duration en ticks de 60 Hz, decalages du wctext, de la phonetique, de l'animation et de la condition
-#     : words) ; chaines (0 a la over de chacune, size paire) ;
-#   debriefings du commandant : meme format (BRIEFING.000, part 2 ; conditions : briefing.condition) ;
-#   eloges des funeral (BRIEFING.000 block 0, funeral.lists) : meme format, "series" 0 et
-#   "number" i : la lst dont l'en-head du block donne les decalages en 8 i et 8 i + 4.
+# Data of the preparation of a mission (TrainSim, campaign) for the 68030 (src/mission.i), taken from the
+# player's copy (never distributed) : build/data/mission.bin.
+#   +0 : 12 longs, offsets of the parts : missions, cockpits, sizes of the blocks, scenery,
+#     radio texts, briefings, debriefings, eulogies, pilots of the bar, conversations of the bar (3) ;
+#   missions : count (word), then per mission : series, number (words), 6 blocks (destination,
+#     size : words ; bytes, even) = what 0x3601a copies from MODULE.000 into the DGROUP ;
+#   cockpits : count, then per cockpit : ship_class, destination (E464), size (bytes), words :
+#     table of the views (file ship_class + 0x11 : PCSHIP.V04, PCSHIP.V00 ; block 6) ; then the ejection
+#     pod (ship_class 0x108 : COCKPIT.VGA, block 8) ; the table of the series of the campaign (key 0x200 :
+#     CAMP.000 block 1, at DFCE, already in 68000 order) ;
+#   sizes : count, then (file, block : words ; size : long) of the images of the list
+#     2D22 (budget of 0x3e96f) ;
+#   scenery : scenery objects of the series (CAMP.000, block 0 : 13 x 4 x (image, yaw, pitch, roll)) ;
+#   radio texts : COMMUNIC.DAT as it is (14 speakers x 11 texts of 80 bytes : 0x3107a) ;
+#   briefings (missions of the campaign, briefing.py) : count, then per mission : series, number,
+#     number of lines, size of the strings (bytes) ; lines (14 bytes : scene, speaker, c, 0,
+#     duration in ticks of 60 Hz, offsets of the text, of the phonetics, of the animation and of the condition
+#     : words) ; strings (0 at the end of each one, even size) ;
+#   debriefings of the commander : same format (BRIEFING.000, part 2 ; conditions : briefing.condition) ;
+#   eulogies of the funeral (BRIEFING.000 block 0, funeral.lists) : same format, "series" 0 and
+#   "number" i : the list whose offsets the header of the block gives at 8 i and 8 i + 4.
 #   pilots of the bar (bar.py): CAMP.000 block 2 as it is (8 bytes a series, 2 a mission) ;
 #   conversations of the bar (bar.talk): Shotglass, pilot 1, pilot 2 (BRIEFING.000 parts 4, 8, 6) :
 #   the briefings' format.
-# Les blocks sont inside l'order du 68000 (navmap de l'state, state68.py), a leur place inside le DGROUP.
-# Usage : make_mission.py [LEAVE]
+# The blocks are in 68000 order (map of the state, state68.py), at their place in the DGROUP.
+# Usage : make_mission.py [OUTPUT]
 import struct
 import sys
 from pathlib import Path
@@ -39,16 +39,16 @@ import mission  # noqa: E402
 import briefing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-# missions (series, number) : le TrainSim (series 0 : les 4 adversaires), la campagne (series 1 : Enyo 1 et 2)
+# missions (series, number) : the TrainSim (series 0 : the 4 opponents), the campaign (series 1 : Enyo 1 and 2)
 MISSIONS = [(0, b) for b in range(4)] + [(1, 0), (1, 1)]
 COCKPITS = (4, 0)                        # classes : TrainSim (PCSHIP.V04), Hornet (PCSHIP.V00)
-CAPSULE = 0x108                          # capsule d'ejection : COCKPIT.VGA (fname 8), block 8 (0x3b960)
-EULOGIES = 7                               # lists des eloges des funeral (BRIEFING.000 block 0)
-TABLE_SERIES = 0x200                     # table des series de la campagne : CAMP.000 block 1 (en DFCE, 9A88)
+CAPSULE = 0x108                          # ejection pod : COCKPIT.VGA (file 8), block 8 (0x3b960)
+EULOGIES = 7                               # lists of the eulogies of the funeral (BRIEFING.000 block 0)
+TABLE_SERIES = 0x200                     # table of the series of the campaign : CAMP.000 block 1 (at DFCE, 9A88)
 
 
 def converted(dest, byte_data):
-    """Octets places en dest inside un DGROUP, inside l'order du 68000."""
+    """Bytes placed at dest in a DGROUP, in 68000 order."""
     d = bytearray(0x10000)
     d[dest:dest + len(byte_data)] = byte_data
     return state68.convert(bytes(d))[dest:dest + len(byte_data)]
@@ -65,7 +65,7 @@ def main():
     m = ia.Mem(start_state.state_falcon(exe, 0), None)
     name = mission.fname(m, m.w(0x1E6E + 2 * m.w(0x9D90)))
     missions = struct.pack(">H", len(MISSIONS))
-    for a, b in MISSIONS:                # (meme cut que 0x3601a)
+    for a, b in MISSIONS:                # (same cut as 0x3601a)
         missions += struct.pack(">HH", a, b)
         for k, (off, n, dest) in enumerate((
                 ((4 * a + b) * 0x18, 0x18, 0x955C), ((64 * a + 16 * b) * 0x4D, 0x4D0, 0x687C),
@@ -73,16 +73,16 @@ def main():
                 ((4 * a + b) * 0x28, 0x28, 0x959C), (a * 0x28, 0x28, 0x9574))):
             missions += block(dest, mission.block(name, k)[off:off + n])
     cockpit = struct.pack(">H", len(COCKPITS) + 2)
-    t = mission.block("CAMP.000", 1)      # table des series de la campagne (deja convertie)
+    t = mission.block("CAMP.000", 1)      # table of the series of the campaign (already converted)
     cockpit += struct.pack(">HHH", TABLE_SERIES, mission.TABLE_SERIES, len(t)) + converted(mission.TABLE_SERIES, t)
-    for cls in COCKPITS + (CAPSULE,):    # (tables des views : des words)
+    for cls in COCKPITS + (CAPSULE,):    # (tables of the views : words)
         if cls == CAPSULE:
             views = mission.block(mission.fname(m, 8), 8)
         else:
             views = mission.block(mission.fname(m, cls + 0x11), 6)
         words = struct.unpack(f"<{len(views) // 2}H", views)
         cockpit += struct.pack(">HHH", cls, 0xE464, len(views)) + struct.pack(f">{len(words)}H", *words)
-    t = mission.block("CAMP.000", 0)      # objects de scenery des series (f_3eeda : 4 x 4 words)
+    t = mission.block("CAMP.000", 0)      # scenery objects of the series (f_3eeda : 4 x 4 words)
     scenery = struct.pack(f">{len(t) // 2}h", *struct.unpack(f"<{len(t) // 2}h", t))
     sizes, n = b"", 0
     si = 0x2D22
@@ -122,7 +122,7 @@ def main():
         o += len(x) + (len(x) & 1)
     data = struct.pack(f">{len(parts)}I", *offs) + b"".join(x + b"\0" * (len(x) & 1) for x in parts)
     output.write_bytes(data)
-    print(f"{output.relative_to(ROOT)} : {len(data)} raw "
+    print(f"{output.relative_to(ROOT)} : {len(data)} bytes "
           f"({name} : {len(MISSIONS)} missions, {len(COCKPITS)} cockpits, {n} sizes)")
 
 if __name__ == "__main__":

@@ -1061,7 +1061,7 @@ def compare():
         print("  ex.", x)
     if absent:
         print(f"  navmap : {len(absent)} champs absents ou de size differente :")
-        for (a, t), op in sorted(absent.items())[:None if os.environ.get("TOUT") else 40]:
+        for (a, t), op in sorted(absent.items())[:None if os.environ.get("ALL") else 40]:
             print(f"    {name_address(a)} size {t} (navmap : {sizes.get(a)}) op {op}")
     if conflicts:
         print(f"  navmap : {len(conflicts)} raw read inside un word de la navmap :")

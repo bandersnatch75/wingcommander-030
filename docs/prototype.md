@@ -290,7 +290,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   meme banc), PIRE_R 32,4 -> 32,7 ms ; 0 ecart (familles decoupees, echelle68, echelle_test,
   sale_verif). Pieges : vasm raccourcit un `bra.w` explicite (les entrees "routine + 4"
   d'AGR_SEG / AGR_COL sont codees `dc.w $6000,etiquette-*`) ; le Makefile ne suivait pas
-  `scale_enl.i`, `scale_dec.i`, `scale_straight.i` (`ECH_SRC`) : des bancs avaient tourne sur
+  `scale_enl.i`, `scale_dec.i`, `scale_straight.i` (`SCL_SRC`) : des bancs avaient tourne sur
   d'anciens binaires.
 - **Effacement des vitres et recopie du cockpit (rectangles sales) : limites par la memoire.**
   Au pire pas, 10,3 % + 7,3 % des cycles, mais tout dans les ecritures en ST-RAM : `move.l
@@ -313,7 +313,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   **Pire pas 46,2 -> 45,7 ms, moyenne 39,9 -> 39,3 ms** ; `dec_s5e` 27,6 -> 26,1 % des cycles ;
   0 ecart (familles decoupees, echelle68, echelle_test, sale_verif 3 / 51 / 125 / 200).
 - **Preparation des traces decoupes en registres** (2026-10-22). Profil par instruction
-  (`GARDE=fname scripts/profile.sh`) : au pas 125, la preparation de chaque segment (tete
+  (`KEEP=fname scripts/profile.sh`) : au pas 125, la preparation de chaque segment (tete
   `dc_tete*`, entrees, fins en x / y, `dc_registres`) coutait ~1 130 cycles (138 segments par
   image : ~9,8 ms). Executee une fois par segment, elle n'est jamais dans le cache
   d'instructions : ~7 cycles par mot long de code, le cout suit le nombre d'octets executes. La
@@ -393,7 +393,7 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
   du Falcon en Python (`world.py`, verifie contre l'original) avec les memes entrees, et compare
   apres l'etape puis a chaque tour : DGROUP, ecran et vue en index, tas lointain, DAC. **0 ecart** :
   4 adversaires x 3 graines, 1 000 tours chacun (une partie finie au tour 532), ~15 s par partie.
-  `-i FILE.png` : ecran du 68030 a la fin ; `GARDE=begin-over` : ecritures dans le DGROUP (PC,
+  `-i FILE.png` : ecran du 68030 a la fin ; `KEEP=begin-over` : ecritures dans le DGROUP (PC,
   routine). Erreurs trouvees ainsi : d0 detruit par `tx_desc`, fraction en mot long de la boite
   agrandie a 0 degre (`and.w` au lieu de `and.l`), champs de la carte qui debordaient sur des
   chaines (`64CE`, `9EB4`), pointeur `80E2` en deux mots du PC.
@@ -454,7 +454,7 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
 
 ## Optimisation du vol, lot 1 (2026-10-24, sous Hatari)
 Profileur de Hatari (`scripts/profile_flight.sh`, `-DIMAGE_EVERY=1`), exactitude gardee : `aff68.py`
-(ecran en index, avec `SAUT=n`), `-DCHECK_TC` (image true color = ecran en index, 0 pixel faux ;
+(ecran en index, avec `SKIP=n`), `-DCHECK_TC` (image true color = ecran en index, 0 pixel faux ;
 une erreur volontaire est bien vue), `flight68_test.sh`, `ia68_test.sh 1 23`.
 - Recopie de la vue directe en true color (`su_copy`, `disp_tc`) : chaque groupe de 4 pixels
   compare a l'ecran en index, ecrit (index et RGB565) s'il a change ; ces lignes ne passent plus
@@ -557,7 +557,7 @@ une erreur volontaire est bien vue), `flight68_test.sh`, `ia68_test.sh 1 23`.
 - `flight_factor` : normalisations par `bfffo` au lieu de boucles bit a bit ; `vz_erase` : seulement
   les lignes marquees (`vz_ymin` / `vz_ymax`).
 - Estime (memprof68, 8 placements) : tour dessine 54,0 -> ~48,9 ms ; aff68 0 ecart (4 adversaires,
-  SAUT 1 et 3), CHECK_TC 0 (avec et sans images sautees), vol68_test 0.
+  SKIP 1 et 3), CHECK_TC 0 (avec et sans images sautees), vol68_test 0.
 
 ## Optimisation du vol, lot 8 : logique, recopie, jauges (2026-10-25)
 - Produits 24.8 (`FM_SUM`, `fm_r`, `flight_fmul_r`) par `muls.l` 64 bits signe : signe x (|a| x |b|
@@ -584,7 +584,7 @@ une erreur volontaire est bien vue), `flight68_test.sh`, `ia68_test.sh 1 23`.
   `pixel_addr` et `su_copy`) : les 4 a 8 `tm_image` decoupes des jauges ne sont plus refaits tant
   que leur valeur ne change pas.
 - Estime (memprof68, 8 placements) : tour dessine 48,9 -> 45,6 ms (54,0 mesures avant le lot 7),
-  tour sans image 16,0 -> 13,6 ms (17,16 mesures). 0 ecart : aff68 (4 adversaires, SAUT 1 et 3),
+  tour sans image 16,0 -> 13,6 ms (17,16 mesures). 0 ecart : aff68 (4 adversaires, SKIP 1 et 3),
   CHECK_TC (avec et sans images sautees), vol68_test, IAT toutes operations.
 
 ## Optimisation du vol, lot 9 (2026-10-25)
@@ -597,7 +597,7 @@ une erreur volontaire est bien vue), `flight68_test.sh`, `ia68_test.sh 1 23`.
 - Profileur : `aff68.symbols` ne garde que les etiquettes (les constantes equ de meme valeur
   prenaient le nom de routines : O_ADC4, O_DROITE, SEG_DS... etaient la projection `F_28d7b` et
   `flight_factor`).
-- Estime : tour dessine 45,6 -> 44,9 ms, sans image 13,6 -> 13,5. 0 ecart (aff68 4 adversaires SAUT 1
+- Estime : tour dessine 45,6 -> 44,9 ms, sans image 13,6 -> 13,5. 0 ecart (aff68 4 adversaires SKIP 1
   et 3, CHECK_TC, vol68_test, IAT).
 - Reste en tete du tour dessine : logique 13, instruments 6,6, recopie de la vue 7,4, objets, ligne du
   score du TrainSim (3,7, plus la bande remplie apres chaque recopie, 1,4, et sa comparaison a la

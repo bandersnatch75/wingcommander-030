@@ -72,11 +72,11 @@ class Bench:
             shutil.copytree(src / "GAMEDAT", self.disk / "GAMEDAT")
             for f in list(src.glob("*.EXE")) + list(src.glob("*.CFG")):
                 shutil.copy(f, self.disk)
-            for f in os.environ.get("BANC_SANS", "").split(","):   # BANC_SANS=F1,F2 : files de
+            for f in os.environ.get("BENCH_NO", "").split(","):   # BENCH_NO=F1,F2 : files de
                 if f:                                              #  GAMEDAT retires (SAVEGAME.WLD)
                     (self.disk / "GAMEDAT" / f).unlink()
-            if "BANC_CFG" in os.environ:                           # BANC_CFG="v a904" : WINGCMDR.CFG
-                (self.disk / "WINGCMDR.CFG").write_text(os.environ["BANC_CFG"])   # (without z : step de
+            if "BENCH_CFG" in os.environ:                           # BENCH_CFG="v a904" : WINGCMDR.CFG
+                (self.disk / "WINGCMDR.CFG").write_text(os.environ["BENCH_CFG"])   # (without z : step de
                                                                                     #  Secret Missions)
         else:
             self.disk = Path(disk)

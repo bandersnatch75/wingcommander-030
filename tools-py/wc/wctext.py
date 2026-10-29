@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# Textes de l'original (polices, printf du jeu) sur la memoire du PC (pc.MemPC). Contexte du wctext
-# courant : [0x80CC] (0xd820 le change) = address inside le DGROUP de : +0 descripteur du buffer, +2 x,
-# +4 y, +6 font (pointeur lointain), +0xA colour 1, +0xB colour 2, +0xC buffer d'une string
-# (0x109b2), +0xE sa over, +0x10 alignement (%P). Police : +0 hauteur, +2 / +3 couleurs 1 et 2 du
-# dessin, +4 + c width du caractere c, +0x104 + c / +0x204 + c raw bas / haut de la position de
-# sound dessin (lines de width raw, hauteur lines).
+# Texts of the original (fonts, printf of the game) on the memory of the PC (pc.MemPC). Context of the current
+# text : [0x80CC] (0xd820 changes it) = address in the DGROUP of : +0 descriptor of the buffer, +2 x,
+# +4 y, +6 font (far pointer), +0xA colour 1, +0xB colour 2, +0xC buffer of a string
+# (0x109b2), +0xE its end, +0x10 alignment (%P). Font : +0 height, +2 / +3 colours 1 and 2 of the
+# drawing, +4 + c width of character c, +0x104 + c / +0x204 + c low / high bytes of the position of
+# its drawing (lines of width bytes, height lines).
 import sys
 from pathlib import Path
 
@@ -22,7 +22,7 @@ def s32(v):
 
 
 CTX = 0x80CC
-WIDTH_GLOBAL = 0x80DE     # word ajoute a x pour le test du border droit (0xd91e)
+WIDTH_GLOBAL = 0x80DE     # word added to x for the right edge test (0xd91e)
 
 
 def ctx(m):
@@ -38,17 +38,17 @@ def F_d820(m, c):
 
 
 def F_d83e(m, y, x):
-    """Position du wctext (x, y) (arguments empiles : x puis y : y d'abord inside la stack)."""
+    """Position of the text (x, y) (arguments pushed : x then y : y first on the stack)."""
     c = ctx(m)
     m.sw(c + 2, x)
     m.sw(c + 4, y)
 
 
 def _glyph(m, c, ch, haut, width, y):
-    """TM.DRV entree 0 (0x4925) : dessin du caractere ch en (x du contexte, y). Couleurs du contexte
-    = celles de la font : copy directe ; sinon table de recoloriage du pilote (cs:0x4819, couleurs
-    1 et 2 de la font remplacees par celles du contexte le time du dessin), 0xFF transparent.
-    Puis x += width, borne a x1 du descripteur."""
+    """TM.DRV entry 0 (0x4925) : drawing of character ch at (x of the context, y). Colours of the context
+    = those of the font : direct copy ; else recolouring table of the driver (cs:0x4819, colours
+    1 and 2 of the font replaced by those of the context for the time of the drawing), 0xFF transparent.
+    Then x += width, bounded by x1 of the descriptor."""
     pol = font(m)
     desc = m.w(c) & 0xFFFF
     seg = m.w(desc) & 0xFFFF
@@ -64,7 +64,7 @@ def _glyph(m, c, ch, haut, width, y):
             m.ram[d:d + width] = m.ram[src:src + width]
             src += width
     else:
-        tm = (m.w(0x7A4C) & 0xFFFF) * 16          # segment de TM.DRV (pointeur [0x7A4A])
+        tm = (m.w(0x7A4C) & 0xFFFF) * 16          # segment of TM.DRV (pointer [0x7A4A])
         rec = bytearray(m.ram[tm + 0x4819:tm + 0x4819 + 256])
         rec[p1] = c1
         rec[p2] = c2
@@ -87,18 +87,18 @@ def retour(m):
 
 
 def new_line(m):
-    """0xd955 : x = x0 ; y += hauteur de la font, ou defilement de la zone (0xd996, outside model)."""
+    """0xd955 : x = x0 ; y += height of the font, or scrolling of the area (0xd996, outside the model)."""
     retour(m)
     c = ctx(m)
     y = m.w(c + 4) + m.fw(font(m))
     if y >= m.w((m.w(c) & 0xFFFF) + 0xA):
-        raise ia.NonModelise("defilement du wctext (0xd996)")
+        raise ia.NonModelise("scrolling of the text (0xd996)")
     m.sw(c + 4, y)
 
 
 def chr_(m, ch):
-    """0xd8f2 : un caractere (13 : retour, 10 : line suivante). Passe a la line si x + [80DE] - 1
-    exceeds x1 ; non dessine si y + hauteur exceeds y1."""
+    """0xd8f2 : one character (13 : return, 10 : next line). Goes to the next line if x + [80DE] - 1
+    exceeds x1 ; not drawn if y + height exceeds y1."""
     ch &= 0xFF
     if ch == 13:
         retour(m)
@@ -137,7 +137,7 @@ def string_far(m, p):
 
 
 def _output_buffer(m):
-    def f(ch):                          # 0xd8bc : caractere ajoute au buffer [ctx + 0xE]
+    def f(ch):                          # 0xd8bc : character appended to the buffer [ctx + 0xE]
         c = ctx(m)
         a = m.w(c + 0xE) & 0xFFFF
         m.sw(c + 0xE, a + 1)
@@ -147,9 +147,9 @@ def _output_buffer(m):
 
 
 def _write(m, fmt, args, output):
-    """0x1074e : interprete du format (codes after % : X, Y position ; F, B couleurs 1 et 2 ; J
-    alignement ; d, u entiers ; D, U longs ; x hexadecimal (majuscules) ; c caractere ; s string
-    near ; S string lointaine ; P paragraph (outside model) ; other : le code lui-meme)."""
+    """0x1074e : interpreter of the format (codes after % : X, Y position ; F, B colours 1 and 2 ; J
+    alignment ; d, u integers ; D, U longs ; x hexadecimal (upper case) ; c character ; s near
+    string ; S far string ; P paragraph (outside the model) ; other : the code itself)."""
     args = list(args)
 
     def word():
@@ -182,7 +182,7 @@ def _write(m, fmt, args, output):
         elif k == 0x78:
             wctext(b"%X" % word())
         elif k == 0x73:
-            a = word()                   # (bytes : string d'un buffer local de l'original)
+            a = word()                   # (bytes : string of a local buffer of the original)
             wctext(a if isinstance(a, bytes) else string_near(m, a))
         elif k == 0x42:
             m.sb(c + 0xB, word())
@@ -207,10 +207,10 @@ def _write(m, fmt, args, output):
 
 
 def paragraph(m, p):
-    """0xd596 / 0xd5a9 : string p (pointeur lointain) en lines coupees aux espaces before x1 du
-    descripteur ; alignement [ctx + 0x10] : 0 gauche, 1 droite, 2 centre, other : justifie (outside
-    model). Variables de travail de l'original : 80E2 (string), 80E6 (position), 80E8 / 80EA (begin,
-    over de la line), 80EC / 80EE (x0, x1), 80F0 (alignement), 80F3 (place), 80F5 (width)."""
+    """0xd596 / 0xd5a9 : string p (far pointer) in lines cut at the spaces before x1 of the
+    descriptor ; alignment [ctx + 0x10] : 0 left, 1 right, 2 centre, other : justified (outside
+    the model). Work variables of the original : 80E2 (string), 80E6 (position), 80E8 / 80EA (start,
+    end of the line), 80EC / 80EE (x0, x1), 80F0 (alignment), 80F3 (room), 80F5 (width)."""
     c = ctx(m)
     m.sw(0x80E2, p)
     m.sw(0x80E4, p >> 16)
@@ -286,8 +286,8 @@ def paragraph(m, p):
 
 
 def F_7597(m, c, x, y, string, align):
-    """Paragraphe string (near) au contexte c en (x, y), alignement align ; +0xC et +0x10 du
-    contexte rendus ensuite."""
+    """Paragraph string (near) at context c at (x, y), alignment align ; +0xC and +0x10 of the
+    context given back afterwards."""
     di, al = m.w(c + 0xC), m.b(c + 0x10)
     F_d820(m, c)
     F_d83e(m, y, x)
@@ -299,20 +299,20 @@ def F_7597(m, c, x, y, string, align):
 
 
 def F_10990(m, fmt, *args):
-    """printf du jeu to l'scrn (caracteres par 0xd8de) ; fmt : string (bytes)."""
+    """printf of the game to the screen (characters by 0xd8de) ; fmt : string (bytes)."""
     _write(m, fmt, args, lambda ch: chr_(m, ch))
 
 
 def F_109b2(m, fmt, *args):
-    """Comme 0x10990, to le buffer du contexte (+0xC, over en +0xE)."""
+    """Like 0x10990, to the buffer of the context (+0xC, end at +0xE)."""
     c = ctx(m)
     m.sw(c + 0xE, m.w(c + 0xC))
     _write(m, fmt, args, _output_buffer(m))
 
 
 def sprintf(m, dest, fmt, *args):
-    """0x2746 (printf de la bibliotheque, 0x3dcf) : formats rencontres seulement. dest None :
-    buffer sur la stack de l'original, la string est rendue."""
+    """0x2746 (printf of the library, 0x3dcf) : formats met only. dest None :
+    buffer on the stack of the original, the string is returned."""
     if fmt == b"%0ld" or fmt == b"%ld":
         s = b"%d" % s32(((args[1] & 0xFFFF) << 16) | (args[0] & 0xFFFF))
     elif fmt == b"%d":

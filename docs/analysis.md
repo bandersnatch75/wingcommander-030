@@ -1337,7 +1337,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `check_ia.py`
   **50 pas** d'arrivee (tables `260A` / `261C`), sons `0x5a6`, `0x56e`, `0x5ae` ; fin : musique arretee,
   `0x30afb(0)`, `3BCE` = 0, `2E06` = 1. **Verifie** contre l'original (`check_ia.py -g -q -l 20` :
   joueur place devant le porte-avions) : `0x392a5` (580 appels), `0x39424`, `0x30d62`, `0x2988d` (vue
-  15), `0x2acf9`, `0x2a1bd`, `0x3f459` : 0 ecart ; 68030 contre modele (`APPONT=30 aff68.py c 100`) :
+  15), `0x2acf9`, `0x2a1bd`, `0x3f459` : 0 ecart ; 68030 contre modele (`LANDING=30 aff68.py c 100`) :
   185 images, 0 differente.
 - **Debriefing** (2026-10-28 ; apres l'appontage : `AE` = 0, `662E` = -1, `0x3f63c` (fin de la
   mission : a faire), puis `0x39c55(0x6f38())`). **`0x6f38`** : etat du chasseur 0 a 3 (pannes `C17A`
@@ -1359,7 +1359,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `check_ia.py`
   une touche) ; images rendues, `0x5490`. **Verifie** : contre l'original (`check_ia.py -g -q -l 20`) :
   `0x6f38` (23 appels) et les lutins (`0x392a5`, 580 appels avec l'appontage) : 0 ecart ; `0x394d3`,
   `0x54aa`, `0x74e5` : pas releves par l'outil (appels proches de frontieres, `0x74e5` -> `0x72db` ;
-  `0x54f8`) ; 68030 contre modele (`APPONT=30 aff68.py c 100`) : appontage et debriefing, 245 images,
+  `0x54f8`) ; 68030 contre modele (`LANDING=30 aff68.py c 100`) : appontage et debriefing, 245 images,
   0 differente, ecran final (sous-titre) identique ; images semblables aux captures du banc.
 - **Fin de la mission** (2026-10-28). **`0x3f63c`** (avant le debriefing, si `2E12`) : tampon de la vue,
   decor (`0x3ef82` : `9F46`, objets `2E08` par `0x3eeb7`), asteroides (`0x487be`), objets 0 a 63
@@ -1403,8 +1403,8 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `check_ia.py`
   vivant ; positions `164F`-`1657` diminuees de max(t + k, 0), t = table `161D`) ; 11 (`0x36424(11)`) :
   gestes du commandant (phonetique) dans cette salle (image geste + 0x11 en (`[1657]`, 0x35)).
   **Verifie** contre l'original (`check_briefing.py -d`, appontage force) : ordre des repliques
-  (conditions) et 13 sous-titres sur 13 identiques ; 68030 contre modele (`APPONT=30 aff68.py c 100`) :
-  repliques choisies par le 68030 identiques, 1 841 images, 0 ecart ; fin de serie gagnee (`FIN_SERIE=3000` :
+  (conditions) et 13 sous-titres sur 13 identiques ; 68030 contre modele (`LANDING=30 aff68.py c 100`) :
+  repliques choisies par le 68030 identiques, 1 841 images, 0 ecart ; fin de serie gagnee (`SERIES_END=3000` :
   Enyo 2, autres branches), 1 237 images, 0 ecart.
 - **Funerailles** (2026-10-28 ; `0x3a385(p)` : p = 1 le joueur, apres `0x3b300` et `0x3f63c` ; p = 0 un
   ailier mort pendant la mission, `9E42`, apres `0x35cf8` si la serie suivante n'est pas -1 (`0x407e1`),

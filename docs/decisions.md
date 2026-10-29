@@ -338,7 +338,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
   `0x240b1`, pannes `0x2deda`, qui tirent au hasard) et `0x23c9e` (verrouillage du missile
   `0x234a7` : minuterie `6638`, perception qui laisse `G_COS_J` lu ensuite par la logique).
 - Verifie : `world.py` (`m.skip`) 1 000 tours, 4 adversaires, une image sur 2, 3 ou 4 : etat du
-  jeu identique aux tours tous dessines ; `aff68.py` avec `SAUT=n` : 68030 = Python. A l'ecran
+  jeu identique aux tours tous dessines ; `aff68.py` avec `SKIP=n` : 68030 = Python. A l'ecran
   (`-DIMAGE_EVERY=n` : une image tous les n tours, imposee), cockpit correct ; meme fin de partie.
 
 ## 2026-10-25 : etat de depart d'une mission de la campagne (Enyo 1)
@@ -417,7 +417,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - **68030** : `cockpit.i` (`msg_*`, `radio_*`), `instruments.i` (`nav_22bb7`, `nav_22ab4`...),
   `departure.i` (`texts_radio` : `COMMUNIC.DAT` dans `mission.bin`, 5e partie ; textes dans le tas
   lointain). Variables locales de l'original : zone `LOCALS` = `FC00` du DGROUP, dans la carte de
-  l'etat (contexte, cadre). `aff68.py` : `NAV=n`, `RADIO=n` (forcages), `CAS_NAV=n` (arrivees
+  l'etat (contexte, cadre). `aff68.py` : `NAV=n`, `RADIO=n` (forcages), `NAV_CASE=n` (arrivees
   forcees appelees directement, puis les ecrans) ; horloge 84B4 comme VOL.PRG. Campagne 1 000 tours
   (avec radio, une image sur 2), 2 000 arrivees forcees, TrainSim 4 adversaires : **0 ecart**.
 - **Etat de depart** (`start_state.record_player`) : fiches des 8 pilotes (fichier `180C` -> `9912`,
@@ -598,7 +598,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
   d'images faux, NONMOD 60). `images.bin` : PILOTANM blocs 1 (pilote) et 2 (capsule).
 - **Verifie** : contre l'original (`check_ia.py -g -q -e 20`, nouvelle option `-e N` : Ctrl E au pas
   N) : 0 ecart sur toutes les fonctions de l'ejection (pilote recupere). 68030 contre modele
-  (`EJECT=30 aff68.py c 100` ; `PERDU=1` : AE = 3 force apres `0x249ea`) : 221 images (621 avec le
+  (`EJECT=30 aff68.py c 100` ; `LOST=1` : AE = 3 force apres `0x249ea`) : 221 images (621 avec le
   pilote perdu), 0 differente, etat identique. Hatari : `VOLEJ.PRG` (AE = 2 force au tour 200 ;
   `scripts/series.sh VOLEJ.PRG 600 48 40`) : pilote, Hornet abandonne qui explose, capsule ("BEACON
   ACTIVE"), poursuite, fondu, "Fin du vol : AE = 2".
@@ -623,7 +623,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
   261C se recouvrent : une seule plage), script `264A`.
 - **Verifie** : contre l'original (`check_ia.py -g -q -l 20`, nouvelle option `-l N` : joueur devant
   le porte-avions au pas N) : 0 ecart sur les fonctions de l'appontage ; 68030 contre modele
-  (`APPONT=30 aff68.py c 100`) : 185 images, 0 differente, etat identique. Hatari : `VOLAN.PRG`
+  (`LANDING=30 aff68.py c 100`) : 185 images, 0 differente, etat identique. Hatari : `VOLAN.PRG`
   (`scripts/series.sh VOLAN.PRG 600 40 40`) : approche au-dessus du pont, hangar, "Fin du vol : AE = 1".
 - **Suite** : le debriefing (`0x39c55` : scene du hangar, "You got away pretty clean, sir!"), la fin
   de mission, les funerailles (`0x3a385`).
@@ -641,7 +641,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
   `images.bin` : SCRAMBLE.VGA blocs 1, 3, 5, 6, 9.
 - **Verifie** : contre l'original : `0x6f38` et les lutins, 0 ecart ; `0x394d3`, `0x54aa`, `0x74e5`
   non releves par `check_ia` (appels proches de frontieres) : verifies par les images (banc) et
-  aff68. 68030 contre modele (`APPONT=30 aff68.py c 100`) : 245 images (appontage et
+  aff68. 68030 contre modele (`LANDING=30 aff68.py c 100`) : 245 images (appontage et
   debriefing), 0 differente, etat et ecran final identiques. Hatari : `VOLAN.PRG` (`scripts/series.sh
   VOLAN.PRG 1500 16 40`) : hangar, mecanicien, sub-title 5 s, comme l'original (bench).
 - **Suite** : la fin de mission (`0x3f63c`, ce qui suit le debriefing), les funerailles (`0x3a385`).
@@ -658,8 +658,8 @@ dans `CLAUDE.md` (Decisions d'architecture).
   `2FFA`-`2FFE`, `3000`/`3002`, `3006`-`300A`, champs de la table des series.
 - **Verifie** : contre l'original (`check_ia.py -g -q -l 20`) : `0x40143`, `0x40120` (8 appels),
   `0x40301`, `0x4026e`, `0x402af` : 0 ecart ; `0x3f63c` non releve (ses appels a `0x70c4` ne se
-  rejouent pas ; `0x286e6`, `0x487be` verifies par ailleurs). 68030 contre modele (`APPONT=30 aff68.py
-  c 100` ; `FIN_SERIE=n` : last mission de la series, n points) : mission suivante, series perdue
+  rejouent pas ; `0x286e6`, `0x487be` verifies par ailleurs). 68030 contre modele (`LANDING=30 aff68.py
+  c 100` ; `SERIES_END=n` : last mission de la series, n points) : mission suivante, series perdue
   (serie 3), serie gagnee (serie 2, classe 2) : 0 ecart.
 - **Suite** : les scenes apres le bilan (`0x35cf8`, ceremonies `0x33511`, cinematiques de fin,
   funerailles `0x3a385`, retour au bar `0x40c66`).
@@ -676,7 +676,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
   : les debriefings (`debrief_mission`) ; `images.bin` : BRIEFING.VGA bloc 6. La scene precedente d'une
   replique est celle de la derniere jouee (`br_last_scene` : les conditions sautent des repliques).
 - **Verifie** : contre l'original : ordre des repliques et 13 sous-titres sur 13 (`check_briefing.py
-  -d`, nouvelle option) ; 68030 contre model (`APPONT=30 aff68.py c 100`) : 1 841 images, 0 gap ;
+  -d`, nouvelle option) ; 68030 contre model (`LANDING=30 aff68.py c 100`) : 1 841 images, 0 gap ;
   Hatari (`VOLAN.PRG`, `scripts/series.sh VOLAN.PRG 1900 32 120`) : salle, gros plans, sous-titres,
   comme l'original.
 - **Suite** : ceremonies (`0x33511`), cinematiques de fin de campagne, funerailles (`0x3a385`),
@@ -706,8 +706,8 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - **Verifie** : contre l'original (captures du banc, scenario de la mort) : les sous-titres sans nom
   propre ("It is always sad...", "He died...", "Fire!"...) identiques au pixel, les autres ne different
   que par le nom du pilote ; deroulement et images conformes. 68030 contre modele : `NAV=50 aff68.py c
-  1000` (mort au turn 325, puis funeral du player : 1 476 images, fade 63 step) et `APPONT=30
-  AILIER_MORT=1 aff68.py c 100` (funeral de Hunter : eulogy 5 a 8 et sound adieu) : 0 gap. Hatari :
+  1000` (mort au turn 325, puis funeral du player : 1 476 images, fade 63 step) et `LANDING=30
+  WINGMAN_DEAD=1 aff68.py c 100` (funeral de Hunter : eulogy 5 a 8 et sound adieu) : 0 gap. Hatari :
   `scripts/series.sh VOLMO.PRG 900 40 50` : mort, ceremonie, eloges, salut, salves, "THE END", fondu.
 - **Suite** : ceremonies (`0x33511`), `0x35e33`, cinematiques de fin de campagne, retour au bar (`0x40c66`).
 
@@ -726,7 +726,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
   J) : pas faits.
 - **Falcon** : curseur dessine sur une copie propre de l'ecran, montre quand il bouge ; souris
   relative d'`ikbd.i` (un pixel par unite) ; une touche compte a l'appui (tenue avant : non).
-- **Banc** : `BANC_SANS=F1,F2` (fichiers retires de GAMEDAT), `BANC_CFG="v a904"` (WINGCMDR.CFG
+- **Banc** : `BENCH_NO=F1,F2` (fichiers retires de GAMEDAT), `BENCH_CFG="v a904"` (WINGCMDR.CFG
   remplace).
 - **Verifie** : contre l'original (banc) : menu a trois boutons et curseur, menu a deux boutons, message
   des Secret Missions, menu redessine : identiques au pixel. 68030 contre modele (`MENU=1 aff68.py`) :

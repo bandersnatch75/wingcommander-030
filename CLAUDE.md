@@ -136,13 +136,13 @@ francais.
   et de la conversion, puis des tours sans image, puis de chaque affichage : `scripts/bench.sh VOLB.PRG 6000` ;
   budget 40 ms). Images sautees : quand plusieurs tours sont dus, tous sauf le dernier passent sans image
   (`disp_skip`, `cockpit.i` ; `world.py` : `m.skip`) ; `-DIMAGE_EVERY=n` : une image tous les n tours
-  (test) ; `SAUT=n tools-py/wc/aff68.py ...` : verification ; `-DCHECK_TC` (VOL) : image true color comparee
+  (test) ; `SKIP=n tools-py/wc/aff68.py ...` : verification ; `-DCHECK_TC` (VOL) : image true color comparee
   a l'ecran en index a chaque image, pixels faux dans le message de fin ; `flight_fast` (mis par le
-  programme sauf sur 68060 ; `RAPIDE=0` dans aff68) : `mulu.l` / `divu.l` 64 bits dans flight.i et ia.i (`fm_r`) ;
+  programme sauf sur 68060 ; `FAST=0` dans aff68) : `mulu.l` / `divu.l` 64 bits dans flight.i et ia.i (`fm_r`) ;
   `flight_factors_ready` (a appeler au lancement, a5 = etat) : table des facteurs de vol_facteur ;
-  **`CACHE=1 tools-py/wc/memprof68.py [ADV [TURNS [SAUT]]]`** : cout par routine et par affichage
+  **`CACHE=1 tools-py/wc/memprof68.py [ADV [TURNS [SKIP]]]`** : cout par routine et par affichage
   (Unicorn, cache de donnees du 68030 simule sur 8 placements ; 12,4 cycles par mot + 4,9 par
-  instruction, ajuste sur le vrai 030 ; `SUB=r1,r2` : sous-routines, `MANQUES=n` : conflits de cache) ;
+  instruction, ajuste sur le vrai 030 ; `SUB=r1,r2` : sous-routines, `MISSES=n` : conflits de cache) ;
   le profil de Hatari sous-estime.
   Score du TrainSim (toutes les versions de VOL, depuis le 2026-10-28) : sur le mur au-dessus de la vue,
   seules les fins changees refaites (`SCORE_SCREEN`, pose par flight_game.s) ; `-DSCORE_VIEW` : dans la vue comme
@@ -157,11 +157,11 @@ francais.
   `scripts/profile_flight.sh [DEBUT [END [N]]]` : profileur de Hatari en vol (`-DPROFILE`).
   **Affichage 68030 contre le monde du Falcon en Python** : `tools-py/wc/aff68.py [ADVERSAIRE
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 turns : DGROUP, scrn, view, tas,
-  DAC compares a `world.py` apres l'etape et chaque tour ; `GARDE=begin-over` : ecritures dans le
+  DAC compares a `world.py` apres l'etape et chaque tour ; `KEEP=begin-over` : ecritures dans le
   DGROUP avec la routine ; campagne : `AUTO=n` touche A au tour n (images des cinematiques comparees ;
-  `CINE=folder` : PNG), `EJECT=n` Ctrl E au tour n (ejection ; `PERDU=1` : pilote perdu), `APPONT=n` appontage (et debriefing, fin de mission ; `FIN_SERIE=n` : fin de la serie ; `AILIER_MORT=p` : ailier p mort, ses funerailles), `NAV=n` /
+  `CINE=folder` : PNG), `EJECT=n` Ctrl E au tour n (ejection ; `LOST=1` : pilote perdu), `LANDING=n` appontage (et debriefing, fin de mission ; `SERIES_END=n` : fin de la serie ; `WINGMAN_DEAD=p` : ailier p mort, ses funerailles), `NAV=n` /
   `RADIO=n` forcent arrivees et messages radio,
-  `CAS_NAV=n` : n arrivees forcees appelees directement ; `BRIEFING=1` : repliques du briefing pas a pas).
+  `NAV_CASE=n` : n arrivees forcees appelees directement ; `BRIEFING=1` : repliques du briefing pas a pas).
   Briefing contre l'original : `tools-py/wc/check_briefing.py [-d] [SERIE NUMERO]` (-d : debriefing du commandant) (banc, ~30 s : chaque
   sous-titre au pixel pres), `tools-py/wc/check_scenes.py [-d]` (~1 min : premiere image de chaque
   scene), `tools-py/wc/check_map.py [-i FOLDER]` (~40 s : plan de navigation, `navmap.py`),
@@ -192,7 +192,7 @@ francais.
   `ECHT16.PRG` ; cas tires par `tools-py/wc/test_scale.py`, compares a `scale.py`, 0 ecart
   attendu ; `S="SMIN SMAX [1]"` : plage d'echelles, angles droits) ; rapide, sur l'hote :
   `tools-py/wc/scale68.py [N [GRAINE [BPP [SMIN SMAX [DROITS]]]]]` (la routine dans
-  Unicorn ; `ECH_SRC=fname` : une autre version). Mesure : `scripts/bench.sh ECHB.PRG` ; par plage
+  Unicorn ; `SCL_SRC=fname` : une autre version). Mesure : `scripts/bench.sh ECHB.PRG` ; par plage
   d'echelles : `scripts/scale_measure.sh ["8 48,48 128"]` (`OPTS=-D...` : variante ; cas tires par
   `test_scale.py case N GRAINE SMIN SMAX`).
   **Noms des programmes en 8.3** : un nom de 9 lettres est tronque par le GEMDOS (autre programme

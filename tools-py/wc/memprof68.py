@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-# Profil des access memoire du flight en 68030 (Unicorn, le meme binary que aff68.py) : par routine,
-# words de 16 bits read et written par turn (bus de la ST-RAM du Falcon : un access de 4 raw = 2
-# words), et instructions executees. Sur le true Falcon, chaque word coute ~15 cycles (bus 16 bits,
-# flight de bus du Videl en true color : mesure 2026-10-24), les instructions presque rien : ce profil
-# predit le true 030 mieux que celui de Hatari.
-#   memprof68.py [ADVERSAIRE [TURNS [SAUT]]] (SAUT=n : une image sur n turns ; default 1)
-# DEFS=A,B : symbols definis pour l'assemblage (variants, ex. SCORE_SCREEN).
-# CACHE=1 : cache de payload du 68030 modelise (256 raw, 16 lines de 16 raw, correspondance
-# directe, un bit de validite par word long, ecriture immediate avec allocation : CACR $3111 du
-# TOS 4.04) ; une read trouvee inside le cache ne coute rien, toute ecriture va sur le bus.
-# Avec le cache, cost estime = 12,4 cycles par word + 4,9 par instruction : ajuste sur le true 030
-# (kit du 2026-10-25 00:43, 8 placements : 54,0 ms par turn dessine, 17,16 without image) ; les
-# routines sont alors classees par ce cost. MANQUES=n : les n words longs les plus souvent read outside du
-# cache (variable la plus near) : conflicts a eviter en placant les variables. Avec le cache, cost
-# PLACEMENTS=n (default 8) : le cache est simule pour n placements relatifs tires au random du
-# binary, du DGROUP, de la stack et des tampons (decalages modulo 256 : sur le Falcon ils dependent de
-# l'address de chargement et des allocations) ; les words comptes sont la moyenne : un changement
-# n'est plus juge sur un conflit de cache propre au placement du bench d'trial.
-# Cout aussi par display (hook disp_hook_r, sub-routines comprises) et pour la logique ;
-# SUB=r1,r2... : de meme pour ces routines (cost compte a la plus interieure).
-# Les turns de l'stage (lancement) ne sont step comptes. Ecran true color factice (disp_tc) : la
-# recopie de la view prend le path direct, comme VOL.PRG.
+# Profile of the memory accesses of the flight in 68030 (Unicorn, the same binary as aff68.py) : per routine,
+# 16-bit words read and written per turn (bus of the Falcon's ST-RAM : an access of 4 bytes = 2
+# words), and instructions executed. On the real Falcon, each word costs ~15 cycles (16-bit bus,
+# bus stealing of the Videl in true colour : measure 2026-10-24), the instructions almost nothing : this profile
+# predicts the real 030 better than Hatari's.
+#   memprof68.py [OPPONENT [TURNS [SKIP]]] (SKIP=n : one frame every n turns ; default 1)
+# DEFS=A,B : symbols defined for the assembly (variants, e.g. SCORE_SCREEN).
+# CACHE=1 : data cache of the 68030 modelled (256 bytes, 16 lines of 16 bytes, direct
+# mapping, one valid bit per long, write-through with allocation : CACR $3111 of the
+# TOS 4.04) ; a read found in the cache costs nothing, every write goes on the bus.
+# With the cache, estimated cost = 12.4 cycles per word + 4.9 per instruction : fitted on the real 030
+# (kit of 2026-10-25 00:43, 8 placements : 54.0 ms per drawn turn, 17.16 without a frame) ; the
+# routines are then sorted by this cost. MISSES=n : the n longs most often read outside the
+# cache (nearest variable) : conflicts to avoid when placing the variables. With the cache, cost
+# PLACEMENTS=n (default 8) : the cache is simulated for n relative placements drawn at random of the
+# binary, the DGROUP, the stack and the buffers (offsets modulo 256 : on the Falcon they depend on
+# the loading address and on the allocations) ; the words counted are the average : a change
+# is no longer judged on a cache conflict specific to the placement of the trial bench.
+# Cost also per display (hook disp_hook_r, subroutines included) and for the logic ;
+# SUB=r1,r2... : the same for these routines (cost counted at the innermost one).
+# The turns of the stage (launch) are not counted. Fake true colour screen (disp_tc) : the
+# copy of the view takes the direct path, like VOL.PRG.
 import bisect
 import os
 import random
@@ -43,7 +43,7 @@ import test_ia68  # noqa: E402
 import flight  # noqa: E402
 
 
-CW, CI = 12.4, 4.9                                         # cycles par word, par instruction
+CW, CI = 12.4, 4.9                                         # cycles per word, per instruction
 
 
 def main():
@@ -58,11 +58,11 @@ def main():
     names = {n: ad for ad, n in syms}
     adrs = [ad for ad, n in syms if "." not in n]
     nms = [n for ad, n in syms if "." not in n]
-    u.mu.mem_write(0x600000, bytes(128000))              # scrn true color factice
+    u.mu.mem_write(0x600000, bytes(128000))              # fake true colour screen
     u.mu.mem_write(names["disp_tc"], struct.pack(">L", 0x600000))
     u.mu.mem_write(names["disp_tc_pal"], struct.pack(">L", 0x700000))
     lect, scr, ins = Counter(), Counter(), Counter()
-    grp, gpile = Counter(), []                           # cost par display : (name, sp d'entree)
+    grp, gpile = Counter(), []                           # cost per display : (name, sp at the entry)
     sub = {names[r]: r for r in os.environ.get("SUB", "").split(",") if r}
     active = [False]
 
@@ -71,10 +71,10 @@ def main():
         return nms[k] if k >= 0 else "?"
 
     cache = os.environ.get("CACHE") == "1"
-    long_integer = os.environ.get("LONG") == "1"            # LONG=1 : un missing lit le word long entier
+    long_integer = os.environ.get("LONG") == "1"            # LONG=1 : a miss reads the whole long
     lacks = Counter()
     random = random.Random(7)
-    zones = (aff68.DGROUP, 0xF0000, 0x110000)              # (code, DGROUP, stack, le rest)
+    zones = (aff68.DGROUP, 0xF0000, 0x110000)              # (code, DGROUP, stack, the rest)
 
     class Cache:
         def __init__(self, shift):
@@ -114,7 +114,7 @@ def main():
                                       for _ in range(nplac - 1)]
 
     def in_cache(kind, ad, size):
-        # words de 16 bits qui vont sur le bus pour cet access (moyenne des placements)
+        # 16-bit words going on the bus for this access (average of the placements)
         if not cache:
             return (size + 1) // 2
         return sum(c.words(kind, ad, size, i == 0) for i, c in enumerate(caches)) / len(caches)
@@ -162,20 +162,20 @@ def main():
         tot.update(c)
     T = sum(tot.values())
     I = sum(ins.values())
-    print(f"{n} turns (une image sur {jump}) : {T / n:.0f} words par turn "
-          f"(~{T / n * 15 / 16000:.1f} ms a 15 cycles le word, 16 MHz), {I / n:.0f} instructions")
+    print(f"{n} turns (one frame in {jump}) : {T / n:.0f} words per turn "
+          f"(~{T / n * 15 / 16000:.1f} ms at 15 cycles a word, 16 MHz), {I / n:.0f} instructions")
     cost = Counter({r: CW * tot[r] + CI * ins[r] for r in set(tot) | set(ins)}) if cache else tot
     if cache:
-        print(f"cost estime : {(CW * T + CI * I) / n / 16000:.1f} ms par turn")
+        print(f"estimated cost : {(CW * T + CI * I) / n / 16000:.1f} ms per turn")
     print(f"{'routine':18s} {'words/turn':>9s} {'read':>7s} {'written':>7s} {'%':>5s} {'instr':>7s} {'ms':>6s}")
     if cache:
-        print("par display (ms par turn) : " + ", ".join(
+        print("per display (ms per turn) : " + ", ".join(
             f"{g} {v / n / 16000:.2f}" for g, v in grp.most_common(30)))
-    nm = int(os.environ.get("MANQUES", "0"))
+    nm = int(os.environ.get("MISSES", "0"))
     whole = sorted(syms)
     for ad, v in lacks.most_common(nm):
         k = bisect.bisect_right([a for a, _ in whole], ad) - 1
-        print(f"  missing ${ad:06X} ({whole[k][1]}+{ad - whole[k][0]}, line {(ad >> 4) & 15}) {v / n:6.1f} par turn")
+        print(f"  miss ${ad:06X} ({whole[k][1]}+{ad - whole[k][0]}, line {(ad >> 4) & 15}) {v / n:6.1f} per turn")
     C = sum(cost.values())
     for r, v in cost.most_common(40):
         print(f"{r:18s} {tot[r] / n:9.0f} {lect[r] / n:7.0f} {scr[r] / n:7.0f} {100 * v / C:5.1f} {ins[r] / n:7.0f}"

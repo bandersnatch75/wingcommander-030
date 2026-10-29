@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-# Dessin des objects inside la view du cockpit (docs/analysis.md, "Dessin des objects du flight") : tri
-# (0x8818), effacement a l'ancienne place (0x8897), dessin (0x8939), sur les tableaux des objects du
-# DGROUP (memoire du model : ia.Mem ; words indexes par bx = 2 i, 64 objects). Les pilots : scale.py
-# (SUPERTM.DRV entrees 0 et 1 ; TM.DRV entrees 6 et 9 : images without scale).
+# Drawing of the objects in the view of the cockpit (docs/analysis.md, "Drawing of the objects of the flight") : sort
+# (0x8818), clearing at the old place (0x8897), drawing (0x8939), on the arrays of the objects of the
+# DGROUP (memory of the model : ia.Mem ; words indexed by bx = 2 i, 64 objects). The drivers : scale.py
+# (SUPERTM.DRV entries 0 and 1 ; TM.DRV entries 6 and 9 : images without scale).
 #
-# La view : descripteur A812 (segment du buffer, table des lines, cut x0, y0, x1, y1 : 232 x 81
-# inside le TrainSim) ; scrn = tableau numpy de 320 x 200 dont le coin haut-gauche est celui du
-# buffer (les pilots ne sortent step de la cut). images(p) : block "collection" (bytes) du
-# pointeur d'images p (word long : pointeur lointain du PC, ou handle du Falcon). state : indicateur
-# de la rotation de SUPERTM kept d'un call a l'other (cs:[0x4aa]) : render par draw().
+# The view : descriptor A812 (segment of the buffer, table of the lines, clipping x0, y0, x1, y1 : 232 x 81
+# in the TrainSim) ; scrn = numpy array of 320 x 200 whose top left corner is that of the
+# buffer (the drivers do not go out of the clipping). images(p) : "collection" block (bytes) of the
+# image pointer p (long : far pointer of the PC, or handle of the Falcon). state : flag
+# of the rotation of SUPERTM kept from one call to the next (cs:[0x4aa]) : returned by draw().
 import sys
 from pathlib import Path
 
@@ -16,22 +16,22 @@ sys.path.insert(0, str(Path(__file__).parent))
 import scale  # noqa: E402
 
 N_OBJ = 0x40
-TAKEN = 0x3C0F            # marques du tri (words, address impaire)
-LIST = 0x42E8           # objects a draw (bx), du plus far au plus near ; over -1
-PROF = 0xB862            # profondeur (non signee)
-X, Y = 0xACC4, 0xAD44    # position a l'scrn relative au centre de la view ; X = 0x7D00 : absent
+TAKEN = 0x3C0F            # marks of the sort (words, odd address)
+LIST = 0x42E8           # objects to draw (bx), from the farthest to the nearest ; end -1
+PROF = 0xB862            # depth (unsigned)
+X, Y = 0xACC4, 0xAD44    # position on screen relative to the centre of the view ; X = 0x7D00 : absent
 TYPE = 0xBD1A
 SCL = 0xB8F6             # scale (0x100 = 1)
-FLAGS = 0xB7CA            # flags (0x10, 0x20 : miroirs)
-VIEW = 0xBB02             # image inside le block
+FLAGS = 0xB7CA            # flags (0x10, 0x20 : mirrors)
+VIEW = 0xBB02             # image in the block
 ANGLE = 0xBEB2
-EX, EY = 0xBC0E, 0xBC8E  # place a l'scrn du last dessin (pour l'effacement)
-IMG = 0xC754             # pointeur des images (words longs, 4 i)
-IMG_SCENERY = 0x9F46       # images des types 2 et 4 (objects lointains, poussiere)
-BG = 0x2E25            # colour de bg de la view (octet)
+EX, EY = 0xBC0E, 0xBC8E  # place on screen of the last drawing (for the clearing)
+IMG = 0xC754             # pointer of the images (longs, 4 i)
+IMG_SCENERY = 0x9F46       # images of the types 2 and 4 (distant objects, dust)
+BG = 0x2E25            # background colour of the view (byte)
 DESC = 0xA812
-CURRENT = 0x3C8F         # objet en cours de dessin
-CX, CY = 0x3BE4, 0x3BE6  # centre de la view
+CURRENT = 0x3C8F         # object being drawn
+CX, CY = 0x3BE4, 0x3BE6  # centre of the view
 
 
 def w(m, a):
@@ -43,8 +43,8 @@ def cut(m):
 
 
 def F_8818(m):
-    """Tri par selection, du plus profond au moins profond (first en case d'egalite) ; stop a la
-    profondeur 0 ; retenus : X != 0x7D00, type != 0, et type <= 4 ou scale > 4 (signee)."""
+    """Selection sort, from the deepest to the least deep (the first one when equal) ; stop at
+    depth 0 ; kept : X != 0x7D00, type != 0, and type <= 4 or scale > 4 (signed)."""
     for k in range(N_OBJ):
         m.sw(TAKEN + 2 * k, 0)
     di = LIST
@@ -75,8 +75,8 @@ def objects(m):
 
 
 def F_8897(m, scrn, images):
-    """Efface chaque objet de la lst a la place de sound last dessin (EX, EY), colour de bg :
-    box de SUPERTM (entree 1), ou rectangle de l'image without scale (types 2, 4 : TM entree 9)."""
+    """Clears each object of the list at the place of its last drawing (EX, EY), background colour :
+    box of SUPERTM (entry 1), or rectangle of the image without scale (types 2, 4 : TM entry 9)."""
     c, col = cut(m), m.b(BG) & 0xFF
     for bx in objects(m):
         t = w(m, TYPE + bx)
@@ -91,8 +91,8 @@ def F_8897(m, scrn, images):
 
 
 def F_8939(m, scrn, images, state):
-    """Dessine les objects de la lst (du plus far au plus near) au centre de la view + (X, Y),
-    place gardee en EX, EY ; types 2, 4 : image without scale (TM entree 6). Rend l'state."""
+    """Draws the objects of the list (from the farthest to the nearest) at the centre of the view + (X, Y),
+    place kept in EX, EY ; types 2, 4 : image without scale (TM entry 6). Returns the state."""
     c = cut(m)
     for bx in objects(m):
         t = w(m, TYPE + bx)
@@ -113,13 +113,13 @@ def F_8939(m, scrn, images, state):
 
 
 def erase_view(m, scrn):
-    """Toute la view (cut du descripteur) a la colour de bg : TM entree 11 ([0x7A5E], 0x192f),
-    appelee en over de turn au place de 0x8897 when [B4] est mis, et au changement de vague."""
+    """The whole view (clipping of the descriptor) in the background colour : TM entry 11 ([0x7A5E], 0x192f),
+    called at the end of a turn instead of 0x8897 when [B4] is set, and at the change of wave."""
     x0, y0, x1, y1 = cut(m)
     scrn[y0:y1 + 1, x0:x1 + 1] = m.b(BG) & 0xFF
 
 
-# --- memes fonctions sur la memoire du PC (pc.MemPC, pilots.py) : pour le world du Falcon -----------
+# --- same functions on the memory of the PC (pc.MemPC, pilots.py) : for the world of the Falcon -----------
 def F_8897_pc(m):
     import pilots as P
     col = m.b(BG) & 0xFF

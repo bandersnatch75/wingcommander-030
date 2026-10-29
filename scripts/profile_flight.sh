@@ -21,5 +21,5 @@ for _ in $(seq 150); do sleep 1; grep -q "addresses listed" "$T/log.txt" 2>/dev/
 sleep 1; kill $H 2>/dev/null
 tools/venv/bin/python tools-py/profile_symbols.py "$T/prof.txt" 30
 sed -n '/> profile cycles/,/addresses listed/p' "$T/log.txt" | cut -c1-140
-[ -n "$GARDE" ] && cp "$T/prof.txt" "$GARDE"
+[ -n "$KEEP" ] && cp "$T/prof.txt" "$KEEP"
 rm -rf "$T" emu/hd/PROFIL.PRG

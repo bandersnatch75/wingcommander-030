@@ -35,7 +35,7 @@ build/lzb: tools-c/lzb.c
 
 # Prototype du moteur du vol (docs/prototype.md) : 8 bits + c2p, ou true color 16 bits ; B = mesure.
 # Donnees tirees de la copie GOG (orig/gog) : build/data/proto.bin, inclus (jamais diffuse).
-ECH_SRC := src/scale.i src/scale_enl.i src/scale_dec.i src/scale_straight.i
+SCL_SRC := src/scale.i src/scale_enl.i src/scale_dec.i src/scale_straight.i
 PROTO_DEPS := src/proto.s src/falcon.i src/ikbd.i build/data/proto.i build/data/c2p8.i
 build/tests/PROTO8.PRG: OPTS := -DENGINE=8 $(PROTO_OPTS)
 build/tests/PROTO16.PRG: OPTS := -DENGINE=16 $(PROTO_OPTS)
@@ -47,7 +47,7 @@ build/tests/PROT16R.PRG: OPTS := -DENGINE=16 -DROT=1 $(PROTO_OPTS)
 build/tests/PROT16RB.PRG: OPTS := -DENGINE=16 -DROT=1 -DBENCH=1
 build/tests/PROT16S.PRG: OPTS := -DENGINE=16 -DROT=1 -DDIRTY=1 $(PROTO_OPTS)
 build/tests/PROT16SB.PRG: OPTS := -DENGINE=16 -DROT=1 -DDIRTY=1 -DBENCH=1
-build/tests/PROTO8.PRG build/tests/PROTO16.PRG build/tests/PROTO816.PRG build/tests/PROTO8B.PRG build/tests/PROTO16B.PRG build/tests/PROT816B.PRG build/tests/PROT16R.PRG build/tests/PROT16RB.PRG build/tests/PROT16S.PRG build/tests/PROT16SB.PRG: $(PROTO_DEPS) $(ECH_SRC)
+build/tests/PROTO8.PRG build/tests/PROTO16.PRG build/tests/PROTO816.PRG build/tests/PROTO8B.PRG build/tests/PROTO16B.PRG build/tests/PROT816B.PRG build/tests/PROT16R.PRG build/tests/PROT16RB.PRG build/tests/PROT16S.PRG build/tests/PROT16SB.PRG: $(PROTO_DEPS) $(SCL_SRC)
 	@mkdir -p $(@D) emu/hd
 	$(VASM) $(VFLAGS) $(OPTS) -o $@ $<
 	cp $@ emu/hd/
@@ -56,7 +56,7 @@ build/data/proto.i: tools-py/make_proto.py tools-py/wc/images.py tools-py/wc/con
 
 # Test de src/scale.i contre le modele Python (scripts/scale_test.sh) : cas tires de la copie
 # GOG (build/data/echt.bin, jamais diffuse) ; ECHT16 : sortie 16 bits ; ECHB : mesure.
-ECHT_DEPS := src/scale_t.s $(ECH_SRC) src/falcon.i build/data/echt.bin
+ECHT_DEPS := src/scale_t.s $(SCL_SRC) src/falcon.i build/data/echt.bin
 build/tests/ECHT.PRG: $(ECHT_DEPS)
 build/tests/ECHT16.PRG: OPTS := -DSCL_BPP=2
 build/tests/ECHT16.PRG: $(ECHT_DEPS)
@@ -97,7 +97,7 @@ build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/state68.py tools
 # Boucle du vol (25 pas/s, commandes, rendu minimal) depuis un etat capture (VOL_ETAT : numero) ;
 # VOLA : commandes simulees (captures)
 VOL_DEPS := src/flight_game.s src/flight.i src/ia.i src/combat.i src/loop.i src/mission.i src/asteroids.i src/inputs.i \
-	src/ikbd.i src/falcon.i build/data/flight_state.bin build/data/mission.bin $(ECH_SRC) src/pilots.i \
+	src/ikbd.i src/falcon.i build/data/flight_state.bin build/data/mission.bin $(SCL_SRC) src/pilots.i \
 	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/radio.i src/display.i build/data/images.bin \
 	build/data/c2p8.i
 build/tests/VOL.PRG: $(VOL_DEPS)

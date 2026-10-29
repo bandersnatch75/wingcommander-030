@@ -5,23 +5,23 @@
 # player), memes entrees ; after l'stage du TrainSim puis after chaque turn : DGROUP (order 68000,
 # state68.convert), scrn et buffer de la view (index), tas lointain, DAC.
 #   aff68.py [ADVERSAIRE [TURNS [GRAINE]]] [-i FILE.png] (scrn du 68030 a la over ; ADVERSAIRE :
-#   0 a 3, ou c : mission de la campagne, world.CAMPAIGN) ; SAUT=n : une
+#   0 a 3, ou c : mission de la campagne, world.CAMPAIGN) ; SKIP=n : une
 #   image sur n turns (turns without image : m.skip / disp_skip des deux cotes) ; NAV=n : every les n
 #   turns, player place near du point de navigation choisi (660D : arrivee 0x22bb7) ; RADIO=n : every
 #   les n turns, message radio en waiting (D236 + k) pour un ship au random (0x26230). Horloge de
-#   l'original (84B4, ticks de 60 Hz) : 2,4 par turn, comme VOL.PRG. CAS_NAV=n (campagne) : after
+#   l'original (84B4, ticks de 60 Hz) : 2,4 par turn, comme VOL.PRG. NAV_CASE=n (campagne) : after
 #   l'stage, n arrivees a un point de navigation (0x22bb7) appelees directement sur des states forced
 #   (point, choisi, visites, group, ships du point, mode 10, force), puis l'scrn de droite
 #   redessine (0x24a1f, deux images : clignotement), compares au model. BRIEFING=1 (campagne) : after
 #   l'stage, les replies du briefing (briefing.py), une par une.
 #   Campagne, over du flight avec AE = 4 : la mort (mission.F_3b300 / death.i), ses images, l'state et les step
 #   du fade (mission.fade) compares. CINE=folder : aussi les images differentes (les deux) ;
-#   PLAGES=1 : plages des gaps du DGROUP. EJECT=n : Ctrl E au turn n ; over du flight avec AE = 2 :
+#   RANGES=1 : plages des gaps du DGROUP. EJECT=n : Ctrl E au turn n ; over du flight avec AE = 2 :
 #   l'ejection (mission.F_3b960 / ejection.i), 0x249ea, le pilote perdu (AE = 3 : F_3be82), compares ;
-#   PERDU=1 : AE = 3 force after 0x249ea (le pilote est perdu). APPONT=n : au turn n, player ahead le
+#   LOST=1 : AE = 3 force after 0x249ea (le pilote est perdu). LANDING=n : au turn n, player ahead le
 #   porte-avions (check_ia -l) ; over du flight avec AE = 1 : l'landing (mission.F_3c22e / landing.i),
-#   le debriefing, la over de la mission ; FIN_SERIE=n : last mission de la series, n points cumules ;
-#   AILIER_MORT=p : ailier p mort pendant la mission (puis ses funeral). Mort du player (AE = 4) :
+#   le debriefing, la over de la mission ; SERIES_END=n : last mission de la series, n points cumules ;
+#   WINGMAN_DEAD=p : ailier p mort pendant la mission (puis ses funeral). Mort du player (AE = 4) :
 #   ensuite la over de la mission (0x3f63c) et les funeral (funeral.py / funeral.i).
 # Binaire raw (une seule section, a $1000) inside build/u68/ ; images.bin : make_images.py.
 import random
@@ -331,7 +331,7 @@ class Aff68:
                        ("disp_heap", HEAP), ("disp_map", MAP)):
             mu.mem_write(self.addr[name], struct.pack(">L", v))
         mu.mem_write(DGROUP, dgroup68)
-        fast = __import__("os").environ.get("RAPIDE", "1") == "1"   # chemins 64 bits (68030)
+        fast = __import__("os").environ.get("FAST", "1") == "1"   # chemins 64 bits (68030)
         mu.mem_write(self.addr["flight_fast"], bytes([1 if fast else 0]))
         mu.mem_write(RETURN, b"\x4e\x71")
         if "DSP_GEOM" in __import__("os").environ.get("DEFS", ""):     # projection sur le DSP (model)
@@ -383,7 +383,7 @@ class Aff68:
                 f["gaps"] += 1
             f["k"] += 1
         mu.hook_add(UC_HOOK_CODE, fade, None, self.addr["aff_fondu_vu"], self.addr["aff_fondu_vu"])
-        kept = __import__("os").environ.get("GARDE")       # GARDE=begin-over (DGROUP) : ecritures
+        kept = __import__("os").environ.get("KEEP")       # KEEP=begin-over (DGROUP) : ecritures
         if kept:
             lo, hi = (int(x, 16) for x in kept.split("-"))
             syms = symbols()
@@ -440,7 +440,7 @@ def gaps(name, a, b, output, base=0, step=None):
         else:
             ex = ", ".join(f"{base + k:04X} {a[k]:02x}/{b[k]:02x}" for k in d[:12])
         output.append(f"  {name} : {len(d)} raw ({ex})")
-        if __import__("os").environ.get("PLAGES") and not step:     # (PLAGES=1 : plages d'gaps)
+        if __import__("os").environ.get("RANGES") and not step:     # (RANGES=1 : plages d'gaps)
             pl = []
             for k in d:
                 if pl and k - pl[-1][1] <= 8:
@@ -489,7 +489,7 @@ def compare(m, u, when, views=False):
     if s:
         print(f"{when} :")
         print("\n".join(s))
-        d = __import__("os").environ.get("ECARTS")     # (ECARTS=folder : les deux ecrans en PNG)
+        d = __import__("os").environ.get("DIFF_PNG")     # (DIFF_PNG=folder : les deux ecrans en PNG)
         if d:
             from PIL import Image
             pal = bytes(min(255, x * 4 + x // 16) for x in m.dac)
@@ -541,8 +541,8 @@ def main():
     print("stage : 0 gap")
     if __import__("os").environ.get("BRIEFING"):
         return briefing_case(m, u)
-    if __import__("os").environ.get("CAS_NAV"):
-        return case_nav(m, u, int(__import__("os").environ["CAS_NAV"]), seed)
+    if __import__("os").environ.get("NAV_CASE"):
+        return case_nav(m, u, int(__import__("os").environ["NAV_CASE"]), seed)
     script = test_ia68.script_entrees(random.Random(seed), turns)
     if __import__("os").environ.get("AUTO"):     # AUTO=n : touche A (pilote automatique) au turn n
         n = int(__import__("os").environ["AUTO"])
@@ -569,28 +569,28 @@ def main():
                     evs = [e_ for e_ in evs if e_[0] != 3]
                     evs.insert(0, (3, code, 0, evs[-1][3], evs[-1][4], 0, 160, 80))
                     script[t] = ((0, 0, 0), peek, states, evs)
-    jump = int(__import__("os").environ.get("SAUT", "1"))   # SAUT=n : une image sur n turns
+    jump = int(__import__("os").environ.get("SKIP", "1"))   # SKIP=n : une image sur n turns
     env = __import__("os").environ
     nav, radio = int(env.get("NAV", "0")), int(env.get("RADIO", "0"))
-    land = int(env["APPONT"]) if env.get("APPONT") else None
+    land = int(env["LANDING"]) if env.get("LANDING") else None
     rnd = random.Random(seed + 100)
     for t in range(turns):
         h = (t + 1) * 12 // 5
         m.sl(0x84B4, h)
         u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", h))
-        if land is not None and t == land:      # APPONT=n : player ahead le porte-avions
+        if land is not None and t == land:      # LANDING=n : player ahead le porte-avions
             place_landing(m, u)
-            if env.get("AILIER_MORT"):              # AILIER_MORT=p : ailier p mort pendant la
-                p = int(env["AILIER_MORT"])         #  mission (9E42 ; C260 + 2 p : 4 series + mission)
+            if env.get("WINGMAN_DEAD"):              # WINGMAN_DEAD=p : ailier p mort pendant la
+                p = int(env["WINGMAN_DEAD"])         #  mission (9E42 ; C260 + 2 p : 4 series + mission)
                 for a, v in ((0x9E42, 1), (0xC260 + 2 * p, m.b(0xC256) * 4 + m.b(0xC255))):
                     m.sw(a, v)
                     u.mu.mem_write(DGROUP + a, struct.pack(">h", v))
-            if env.get("FIN_SERIE"):                # FIN_SERIE=n : last mission de la series,
+            if env.get("SERIES_END"):                # SERIES_END=n : last mission de la series,
                 series = (m.w(0x9A88) + (m.b(0xC256) - 1) * 0x5A) & 0xFFFF   # n points cumules
                 m.sb(0xC255, m.b(series + 2) - 1)
                 u.mu.mem_write(DGROUP + 0xC255, bytes([m.d[0xC255]]))
-                m.sw(0xC280, int(env["FIN_SERIE"]))
-                u.mu.mem_write(DGROUP + 0xC280, struct.pack(">h", int(env["FIN_SERIE"])))
+                m.sw(0xC280, int(env["SERIES_END"]))
+                u.mu.mem_write(DGROUP + 0xC280, struct.pack(">h", int(env["SERIES_END"])))
         if nav and t % nav == nav // 2:
             n = m.b(0x660D)
             if 0 <= n < m.b(0xBD18):
@@ -713,7 +713,7 @@ def main():
                     print("ejection : model :", e)
                     return 1
                 nm = u.call("ejection")
-                if not nm and __import__("os").environ.get("PERDU"):   # PERDU=1 : AE = 3 force (porte-
+                if not nm and __import__("os").environ.get("LOST"):   # LOST=1 : AE = 3 force (porte-
                     m.sw(0xAE, 3)                                     #  avions detruit) : pilote perdu
                     u.mu.mem_write(DGROUP + 0xAE, b"\x00\x03")
                 if not nm and m.w(0xAE) == 3:
@@ -1262,7 +1262,7 @@ def case_nav(m, u, n, seed):
         r = u.function("screens_24a1f")
         u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", m.l(0x84B4)))
         r = u.function("screens_24a1f")
-        if __import__("os").environ.get("CAS_NAV_DETAIL"):
+        if __import__("os").environ.get("NAV_CASE_DETAIL"):
             print(f"case {c} : point {k} (choisi {m.b(0x660D)}), force {force}, message "
                   f"{T.string_far(m, (m.w(0x8D3C) << 16) | (m.w(0x8D3A) & 0xFFFF))!r}")
         seen_set.add((k == m.b(0x660D), force))
