@@ -1,15 +1,15 @@
-; mission_end.i - fin d'une mission de la campagne (0x40514 : 0x3f63c avant le debriefing, 0x40143 et
-; 0x40301 apres ; modele : mission.F_3f63c, F_40143, F_40301)
-; Liberation (vue, decor, asteroides, objets, images), fiches du joueur et des ailiers (missions,
-; victoires, paliers), bilan de la mission (points, mission ou serie suivante, medaille). Les scenes
-; qui suivent : debriefing du commandant (briefing.i), funerailles d'un ailier (funeral.i) ;
-; ceremonies, retour au bar : a faire.
+; mission_end.i - end of a campaign mission (0x40514 : 0x3f63c before the debriefing, 0x40143 and
+; 0x40301 after ; model : mission.F_3f63c, F_40143, F_40301)
+; Release (view, scenery, asteroids, objects, images), records of the player and the wingmen (missions,
+; kills, thresholds), outcome of the mission (points, next mission or series, medal). The scenes
+; that follow : the commander's debriefing (briefing.i), a wingman's funeral (funeral.i) ;
+; ceremonies, return to the bar : to do.
 
 	section	text
 
-; Fin de la mission (0x3f63c, si 2E12) : tampon de la vue, decor (9F46, objets 2E08), asteroides
-; (0x487be), objets 0 a 63 (0x286e6), images des listes 2CDA / 2D22, escorte 3, pointeurs d'images des
-; classes remis.
+; End of the mission (0x3f63c, if 2E12) : the view's buffer, scenery (9F46, objects 2E08), asteroids
+; (0x487be), objects 0 to 63 (0x286e6), images of the lists 2CDA / 2D22, escort 3, image pointers of the
+; classes reset.
 F_3f63c:
 	tst.w	$2e12(a5)
 	beq	.f
@@ -26,7 +26,7 @@ F_3f63c:
 	cmp.w	#-1,d5
 	beq.s	.d1
 	move.w	#-1,$2e08(a5,d0.w)
-	OLS	$c754,d5,#0,d0		; (0x3eeb7 : image rendue, fin de l'objet)
+	OLS	$c754,d5,#0,d0		; (0x3eeb7 : image released, end of the object)
 	move.w	d5,d0
 	bsr	F_286e6
 .d1:	addq.w	#1,d4
@@ -61,7 +61,7 @@ F_3f63c:
 	LEAVE
 .f:	rts
 
-; d0.w = p, d1.w = n, d2.w = k : fiche du pilote p (98CA + 2 p) : missions + n, victoires + k (0x40120).
+; d0.w = p, d1.w = n, d2.w = k : record of pilot p (98CA + 2 p) : missions + n, kills + k (0x40120).
 F_40120:
 	add.w	d0,d0
 	moveq	#0,d3
@@ -70,17 +70,17 @@ F_40120:
 	add.w	d2,$22(a5,d3.l)
 	rts
 
-; Fiches (0x40143) : joueur (C240) : seuils de victoires 5 (C250) et 25 (C251), classe pilotee (C24C),
-; missions (1, 5, 10, 15 : C24B, C252 a C254), victoires (+ 9E12 ; palier de 5 -> C27C + 1) ; ailiers
-; 0-7 : celui de la mission (662C, D1A2) une mission et 9E16 victoires, les autres vivants (C260) :
-; tirage 0 a 2 missions (0 : rien), victoires 0 a 9E12.
+; Records (0x40143) : player (C240) : kill thresholds 5 (C250) and 25 (C251), class flown (C24C),
+; missions (1, 5, 10, 15 : C24B, C252 to C254), kills (+ 9E12 ; step of 5 -> C27C + 1) ; wingmen
+; 0-7 : the mission's one (662C, D1A2) one mission and 9E16 kills, the others alive (C260) :
+; draw of 0 to 2 missions (0 : nothing), kills 0 to 9E12.
 F_40143:
 	ENTER
 	moveq	#0,d6
-	move.w	$c240(a5),d6		; fiche du joueur
+	move.w	$c240(a5),d6		; the player's record
 	lea	(a5,d6.l),a2
-	move.w	$22(a2),d4		; victoires
-	move.w	$9e12(a5),d5		; de la mission
+	move.w	$22(a2),d4		; kills
+	move.w	$9e12(a5),d5		; of the mission
 	move.w	d4,d0
 	add.w	d5,d0
 	cmp.w	#5,d4
@@ -99,7 +99,7 @@ F_40143:
 	bne.s	.c
 	move.b	#1,$c24c(a5,d0.w)
 .c:	ext.l	d4
-	divs	#5,d4			; (paliers de 5)
+	divs	#5,d4			; (steps of 5)
 	addq.w	#1,$20(a2)
 	move.w	$20(a2),d0
 	cmp.w	#1,d0
@@ -125,7 +125,7 @@ F_40143:
 	cmp.w	d4,d0
 	ble.s	.a
 	addq.w	#1,$c27c(a5)
-.a:	moveq	#0,d7			; ailiers
+.a:	moveq	#0,d7			; wingmen
 .al:	move.w	$662c(a5),d0
 	cmp.w	#-1,d0
 	beq.s	.a2
@@ -161,8 +161,8 @@ F_40143:
 	blt.s	.al
 	LEAVE
 
-; 0x406e0 : serie et mission suivantes gardees, celles de la mission (fm_a, fm_b) remises ; sans
-; ejection (2FFE), promotion (0x406fa) -> d0 = 1 : le debriefing du commandant suit, 0 sinon.
+; 0x406e0 : next series and mission kept, those of the mission (fm_a, fm_b) put back ; without
+; ejection (2FFE), promotion (0x406fa) -> d0 = 1 : the commander's debriefing follows, 0 else.
 fm_before_debrief:
 	move.b	$c256(a5),fm_ns
 	move.b	$c255(a5),fm_nm
@@ -172,7 +172,7 @@ fm_before_debrief:
 	tst.w	$2ffe(a5)
 	bne.s	.f
 	ENTER
-	moveq	#5,d0			; (tirage 0 a 5 ; C27C + tirage > 7 : promotion possible)
+	moveq	#5,d0			; (draw of 0 to 5 ; C27C + draw > 7 : promotion possible)
 	moveq	#0,d1
 	bsr	F_ae23
 	add.w	$c27c(a5),d0
@@ -181,7 +181,7 @@ fm_before_debrief:
 	clr.w	$c27c(a5)
 	moveq	#0,d1
 	move.w	$c240(a5),d1
-	move.w	$1e(a5,d1.l),d1		; grade
+	move.w	$1e(a5,d1.l),d1		; rank
 	moveq	#0,d0
 	tst.w	$9d90(a5)
 	bne.s	.p1
@@ -203,8 +203,8 @@ fm_before_debrief:
 	LEAVE
 .f:	rts
 
-; d0.w = debriefing joue : promu (2FFC) -> grade + 1. (Puis les scenes qui suivent, la serie et la
-; mission de celle qui vient de finir : funerailles d'un ailier... ; enfin fm_suivante.)
+; d0.w = debriefing played : promoted (2FFC) -> rank + 1. (Then the scenes that follow, the series and
+; mission of the one just ended : a wingman's funeral... ; finally fm_next.)
 fm_after_debrief:
 	tst.w	d0
 	beq.s	.r
@@ -215,13 +215,13 @@ fm_after_debrief:
 	addq.w	#1,$1e(a5,d1.l)
 .r:	rts
 
-; 0x4082a : serie et mission suivantes remises.
+; 0x4082a : next series and mission put back.
 fm_next:
 	move.b	fm_ns,$c256(a5)
 	move.b	fm_nm,$c255(a5)
 	rts
 
-; -> a0 = fiche de la mission courante (9A88 + 0x5A (serie - 1) + 0x14 mission + 0xA)
+; -> a0 = record of the current mission (9A88 + 0x5A (series - 1) + 0x14 mission + 0xA)
 fm_record:
 	move.b	$c256(a5),d0
 	ext.w	d0
@@ -237,8 +237,8 @@ fm_record:
 	lea	(a5,d0.l),a0
 	rts
 
-; -> d0.w = points possibles de la mission (0x4026e : 16 objectifs, octets +4) ; d1.w = points des
-; objectifs remplis (0x402af : 0x227ac, D25E + 0x19 i, bit 1).
+; -> d0.w = points possible in the mission (0x4026e : 16 objectives, bytes +4) ; d1.w = points of the
+; objectives met (0x402af : 0x227ac, D25E + 0x19 i, bit 1).
 fm_points:
 	movem.l	d2-d4,-(sp)
 	bsr	fm_record
@@ -259,16 +259,16 @@ fm_points:
 	movem.l	(sp)+,d2-d4
 	rts
 
-; Bilan (0x40301) : date (12E6) ; points (tous -> C27C + 1) cumules (C280) ; mission suivante (C255) ;
-; fin de la serie : serie et classe suivantes selon les points (fiche de la serie : +2 missions, +3
-; seuil, +5 cinematique 3008, +6/+7 si atteint, +8/+9 sinon ; 300A), series faites (C258, C257),
-; changement de chasseur (3000, 2FFA) ; medaille (3006) : seuil de la mission (+2), 9D94.
+; Outcome (0x40301) : date (12E6) ; points (all -> C27C + 1) accumulated (C280) ; next mission (C255) ;
+; end of the series : next series and class by the points (record of the series : +2 missions, +3
+; threshold, +5 cinematic 3008, +6/+7 if reached, +8/+9 else ; 300A), series done (C258, C257),
+; change of fighter (3000, 2FFA) ; medal (3006) : threshold of the mission (+2), 9D94.
 F_40301:
 	ENTER
 	moveq	#0,d0
 	move.w	$9558(a5),d0
-	move.l	(a5,d0.l),$12e6(a5)	; (date : deux mots)
-	move.b	$c256(a5),d0		; fiche de la serie
+	move.l	(a5,d0.l),$12e6(a5)	; (date : two words)
+	move.b	$c256(a5),d0		; record of the series
 	ext.w	d0
 	subq.w	#1,d0
 	muls	#$5a,d0
@@ -276,7 +276,7 @@ F_40301:
 	and.l	#$ffff,d0
 	lea	(a5,d0.l),a2
 	bsr	fm_record
-	move.l	a0,a3			; fiche de la mission
+	move.l	a0,a3			; record of the mission
 	bsr	fm_points
 	cmp.w	d0,d1
 	bne.s	.p
@@ -286,7 +286,7 @@ F_40301:
 	move.b	$c255(a5),d0
 	cmp.b	2(a2),d0
 	blt	.md
-	move.w	$c242(a5),$3002(a5)	; fin de la serie
+	move.w	$c242(a5),$3002(a5)	; end of the series
 	move.b	5(a2),d0
 	ext.w	d0
 	move.w	d0,$3008(a5)
@@ -315,7 +315,7 @@ F_40301:
 	move.w	#1,$2ffa(a5)
 .e3:	clr.w	$c280(a5)
 	clr.b	$c255(a5)
-	move.b	$c256(a5),d0		; (fiche de la nouvelle serie, sans - 1)
+	move.b	$c256(a5),d0		; (record of the new series, without - 1)
 	ext.w	d0
 	muls	#$5a,d0
 	add.w	$9a88(a5),d0
@@ -327,7 +327,7 @@ F_40301:
 	cmp.w	#$40,$3008(a5)
 	bge.s	.md
 	move.w	#-1,$3008(a5)
-.md:	tst.w	$9e42(a5)		; medaille
+.md:	tst.w	$9e42(a5)		; medal
 	beq.s	.m2
 	move.w	$c27e(a5),d0
 	sub.w	#$f,d0
@@ -346,8 +346,8 @@ F_40301:
 .f:	LEAVE
 
 	section	bss
-fm_a:	ds.b	1			; serie et mission jouees (avant 0x40301)
+fm_a:	ds.b	1			; series and mission played (before 0x40301)
 fm_b:	ds.b	1
-fm_ns:	ds.b	1			; serie et mission suivantes (gardees pendant le debriefing)
+fm_ns:	ds.b	1			; next series and mission (kept during the debriefing)
 fm_nm:	ds.b	1
 	section	text

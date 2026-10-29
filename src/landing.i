@@ -1,20 +1,20 @@
-; landing.i - appontage sur le porte-avions (AE = 1 ; 0x40514 : 0x3f459, 0x3c22e(662E) ; modele :
-; mission.F_3c22e), lutins des scenes (overlay 0x38ea0 : 0x39424, 0x392a5 ; table DGROUP:2042)
-; Vaisseaux 0-9 retires (0x30d62), musique ; camera scriptee (DGROUP:264A : vue 15) ; 100 pas : le
-; pont vu de dessus (SCRAMBLE.VGA bloc 8, a la place de l'image du porte-avions) et le chasseur (image
-; de la classe C242), objets 0 et s dessines a des places imposees a l'ecran (ACC4 / AD44, echelle
-; B8F6), pas faits ici ; puis la camera sur le porte-avions, 35 pas dans le hangar (lutins 0, 1, 3, 4 :
-; SCRAMBLE.VGA bloc 4 ; chasseur a l'echelle 0x6000 / n), 50 pas d'arrivee (tables 260A, 261C).
-; Avec AFFICHAGE (death.i).
+; landing.i - landing on the carrier (AE = 1 ; 0x40514 : 0x3f459, 0x3c22e(662E) ; model :
+; mission.F_3c22e), sprites of the scenes (overlay 0x38ea0 : 0x39424, 0x392a5 ; table DGROUP:2042)
+; Ships 0-9 removed (0x30d62), music ; scripted camera (DGROUP:264A : view 15) ; 100 steps : the
+; deck seen from above (SCRAMBLE.VGA block 8, in place of the carrier's image) and the fighter (image
+; of class C242), objects 0 and s drawn at forced places on the screen (ACC4 / AD44, scale
+; B8F6), steps done here ; then the camera on the carrier, 35 steps in the hangar (sprites 0, 1, 3, 4 :
+; SCRAMBLE.VGA block 4 ; fighter at scale 0x6000 / n), 50 steps of arrival (tables 260A, 261C).
+; With DISPLAY (death.i).
 
 	section	text
 
-SPRITES	equ	$2042			; lutins : 0x16 octets chacun (voir F_392a5)
+SPRITES	equ	$2042			; sprites : 0x16 bytes each (see F_392a5)
 
-; d0.w = i : lutin i dessine (0x392a5) : animation (script [+B], un octet par mot : 0x00-0x3F image
-; suivante, 0x40 recul, 0x80 | n saut a n ; +9 : image courante, FF : fixe), image + base (+8),
-; position (+0, +2) += deplacement (+4, +6), a (9AE6, 9AE8) pres ; SUPERTM ([9AAE] ; image +D,
-; angle +11, echelle +13, drapeaux +15).
+; d0.w = i : sprite i drawn (0x392a5) : animation (script [+B], one byte per word : 0x00-0x3F next
+; image, 0x40 back, 0x80 | n jump to n ; +9 : current image, FF : fixed), image + base (+8),
+; position (+0, +2) += move (+4, +6), within (9AE6, 9AE8) ; SUPERTM ([9AAE] ; image +D,
+; angle +11, scale +13, flags +15).
 F_392a5:
 	ENTER
 	mulu	#$16,d0
@@ -43,7 +43,7 @@ F_392a5:
 	subq.b	#1,d4
 	bra.s	.l
 .g8:	cmp.b	#$80,d1
-	bne.s	.l			; (0xC0 : sans fin, comme l'original)
+	bne.s	.l			; (0xC0 : endless, like the original)
 	move.b	d5,d4
 	and.b	#$3f,d4
 	move.b	d4,9(a2)
@@ -72,8 +72,8 @@ F_392a5:
 	bsr	su_draw
 	LEAVE
 
-; a0 -> i, x, y, dx, dy, echelle, angle, drapeaux (mots), d0.l = image : lutin i (0x39424) ;
-; animation remise au debut (+9 = 0) sauf s'il est fixe.
+; a0 -> i, x, y, dx, dy, scale, angle, flags (words), d0.l = image : sprite i (0x39424) ;
+; animation back to the start (+9 = 0) unless it is fixed.
 F_39424:
 	move.w	(a0)+,d1
 	mulu	#$16,d1
@@ -92,7 +92,7 @@ F_39424:
 	move.b	d0,$15(a1)
 	rts
 
-; image d2.l / d3.w a l'echelle d4.w en (d0.w, d1.w) dans la vue (A812), sans angle ni drapeau.
+; image d2.l / d3.w at scale d4.w at (d0.w, d1.w) in the view (A812), with no angle nor flag.
 ap_su_view:
 	move.w	#$a812,p_desc
 	clr.w	p_dclip
@@ -105,10 +105,10 @@ ap_su_view:
 	clr.w	p_flags
 	bra	su_draw
 
-; Appontage (0x3c22e) : d0.w = s (le porte-avions).
+; Landing (0x3c22e) : d0.w = s (the carrier).
 F_3c22e:
 	ENTER
-	sf	disp_skip		; (images de la cinematique toutes dessinees)
+	sf	disp_skip		; (images of the cinematic all drawn)
 	move.w	d0,d5			; s
 	move.w	#$b4,ap_e
 	clr.w	$2e06(a5)
@@ -118,7 +118,7 @@ F_3c22e:
 	addq.w	#1,d4
 	cmp.w	#4,d4
 	blt.s	.e
-	moveq	#0,d4			; vaisseaux 0-9 retires (0x30d62)
+	moveq	#0,d4			; ships 0-9 removed (0x30d62)
 .r:	move.w	d4,d0
 	bsr	F_286e6
 	addq.w	#1,d4
@@ -126,15 +126,15 @@ F_3c22e:
 	blt.s	.r
 	move.l	#$83f6,d0
 	bsr	call_display
-	move.l	#$3f764,d0		; (sons de la carte, musique : sans effet ici)
+	move.l	#$3f764,d0		; (sounds of the card, music : no effect here)
 	bsr	call_display
 	move.l	#$7eeb,d0
 	bsr	call_display
-	handle	#1,#8,d0		; pont
+	handle	#1,#8,d0		; deck
 	move.l	d0,ap_deck
 	handle	#1,#4,d0		; hangar
 	move.l	d0,ap_hangar
-	move.w	$c242(a5),d0		; chasseur : image de la classe C242
+	move.w	$c242(a5),d0		; fighter : image of class C242
 	mulu	#$6f,d0
 	move.l	$4a43(a5,d0.l),ap_img
 	move.w	#$a812,$9aae(a5)
@@ -158,7 +158,7 @@ F_3c22e:
 	OWS	$b862,d5,#$7d0,d0
 	move.w	#$14,ap_n
 	move.w	#1,$b0(a5)
-	moveq	#0,d4			; pas
+	moveq	#0,d4			; step
 .a:	clr.w	O_TYPE(a5)
 	OWS	O_TYPE,d5,#0,d0
 	bsr	F_2988d
@@ -174,7 +174,7 @@ F_3c22e:
 	bsr	F_2b06b
 	bsr	F_28d7b
 	bsr	F_2a9a6
-	cmp.w	#$18,d4			; y et image du chasseur (25C2, 25F2)
+	cmp.w	#$18,d4			; y and image of the fighter (25C2, 25F2)
 	bge.s	.a1
 	move.w	d4,d0
 	add.w	d0,d0
@@ -191,7 +191,7 @@ F_3c22e:
 	move.b	$25f2(a5,d1.w),d0
 .a2:	ext.w	d0
 	move.w	d0,$bb02(a5)
-.a4:	moveq	#0,d0			; echelle = (C6D2 << 4) / n (non signes, 16 bits)
+.a4:	moveq	#0,d0			; scale = (C6D2 << 4) / n (unsigned, 16 bits)
 	move.w	$c6d2(a5),d0
 	lsl.w	#4,d0
 	divu	ap_n,d0
@@ -230,7 +230,7 @@ F_3c22e:
 	blt	.a
 	clr.w	O_TYPE(a5)
 	OWS	O_TYPE,d5,#0,d0
-	move.w	d5,d0			; camera sur le porte-avions
+	move.w	d5,d0			; camera on the carrier
 	moveq	#CAMERA_OBJECT,d1
 	bsr	F_27bc4
 	OV	O_POS,d5,a0,d0
@@ -243,7 +243,7 @@ F_3c22e:
 	move.w	#$c8,d6
 	moveq	#$20,d7
 	move.w	#$64,ap_n
-	lea	.l0(pc),a0		; lutins du hangar
+	lea	.l0(pc),a0		; sprites of the hangar
 	move.l	ap_hangar,d0
 	bsr	F_39424
 	lea	.l1(pc),a0
@@ -255,20 +255,20 @@ F_3c22e:
 	lea	.l4(pc),a0
 	move.l	ap_hangar,d0
 	bsr	F_39424
-	bsr	disp_sound			; (son 0x5a6 ; poignee : 0 ici, sans suite)
+	bsr	disp_sound			; (sound 0x5a6 ; handle : 0 here, no follow-up)
 	move.w	#$3c,ap_bx
 	move.w	#$a,ap_by
 	clr.w	ap_q
 	move.w	#1,$b0(a5)
 	moveq	#0,d4
-.b:	moveq	#CAMERA_OBJECT,d0	; la camera tourne (lacet -1)
+.b:	moveq	#CAMERA_OBJECT,d0	; the camera turns (yaw -1)
 	moveq	#-1,d1
 	moveq	#1,d2
 	bsr	p_rotate_object
 	bsr	F_6d7d
 	tst.w	d0
 	beq.s	.b2
-	move.l	#$6000,d0		; echelle du chasseur = 0x6000 / n
+	move.l	#$6000,d0		; scale of the fighter = 0x6000 / n
 	divs	ap_n,d0
 	move.w	d0,ap_q
 	bsr	ap_scene
@@ -299,13 +299,13 @@ F_3c22e:
 	bge.s	.c3
 	cmp.w	#9,d4
 	bne.s	.c4
-	bsr	disp_sound			; (son 0x56e)
+	bsr	disp_sound			; (sound 0x56e)
 .c4:	move.w	d4,d0
 	add.w	d0,d0
 	add.w	$261c(a5,d0.w),d7
 .c3:	cmp.w	#$17,d4
 	bne.s	.c5
-	bsr	disp_sound			; (son 0x5ae ; 0x8494 : sans effet ici)
+	bsr	disp_sound			; (sound 0x5ae ; 0x8494 : no effect here)
 .c5:	addq.w	#1,ap_bx
 	moveq	#0,d0
 	move.w	d4,d0
@@ -334,9 +334,9 @@ F_3c22e:
 .l3:	dc.w	3,$12c,$6e,-4,0,$c0,0,$10
 .l4:	dc.w	4,$12d,$6e,-4,0,$c0,0,$10
 
-; une image du hangar (0x3c22e : boucles 2 et 3) : pont (images 0, 1), lutin 0, chasseur a
-; l'echelle ap_q en (d6, d7), lutins 3, 4, 1, hangar (images 0x10, 8), pont (image 2 en ap_e) ; vue
-; recopiee (0x53bb).
+; an image of the hangar (0x3c22e : loops 2 and 3) : deck (images 0, 1), sprite 0, fighter at
+; scale ap_q at (d6, d7), sprites 3, 4, 1, hangar (images 0x10, 8), deck (image 2 at ap_e) ; view
+; copied (0x53bb).
 ap_scene:
 	move.w	$9ae6(a5),d0
 	add.w	#$ef,d0
@@ -388,9 +388,9 @@ ap_scene:
 	move.l	#$53bb,d0
 	bra	call_display
 
-; Fin du vol avec AE = 1 (0x40514) : cockpit rendu (0x3f459), appontage sur 662E, AE = 0, 662E = -1,
-; fin de la mission (0x3f63c : mission_end.i), debriefing (0x39c55(0x6f38()) : debriefing.i), fiches
-; et bilan (0x40143, 0x40301). (Les scenes qui suivent : a faire.)
+; End of the flight with AE = 1 (0x40514) : cockpit released (0x3f459), landing on 662E, AE = 0, 662E = -1,
+; end of the mission (0x3f63c : mission_end.i), debriefing (0x39c55(0x6f38()) : debriefing.i), records
+; and outcome (0x40143, 0x40301). (The scenes that follow : to do.)
 F_landing:
 	bsr	F_3f459
 	move.w	$662e(a5),d0
@@ -400,7 +400,7 @@ F_landing:
 	bsr	F_3f63c
 	bsr	F_6f38
 	bsr	F_39c55
-	move.b	$c256(a5),fm_a		; (serie et mission jouees : le debriefing du commandant)
+	move.b	$c256(a5),fm_a		; (series and mission played : the commander's debriefing)
 	move.b	$c255(a5),fm_b
 	bsr	F_40143
 	bsr	F_40301
@@ -408,8 +408,8 @@ F_landing:
 	rts
 
 	ifd	APPONTAGE
-; (VOLAN, autotest) joueur devant le porte-avions (classe 8 parmi 0-9) a son rayon + 400, face a
-; lui, immobile ; B8 / C9C = 1 : l'appontage suit (0x2acf9 : AE = 1). Garde les registres.
+; (VOLAN, autotest) player in front of the carrier (class 8 among 0-9) at its radius + 400, facing
+; it, motionless ; B8 / C9C = 1 : the landing follows (0x2acf9 : AE = 1). Keeps the registers.
 ap_place:
 	movem.l	d0-d4/a0-a1,-(sp)
 	moveq	#0,d4
@@ -426,7 +426,7 @@ ap_place:
 	OV	O_FRONT,d4,a0,d0
 	OV	O_POS,d4,a1,d0
 	moveq	#0,d3
-.p:	move.l	(a0,d3.w),d0		; position = la sienne + avant x (rayon + 400) ; avant = -le sien
+.p:	move.l	(a0,d3.w),d0		; position = its own + front x (radius + 400) ; front = -its own
 	muls.l	d2,d0
 	add.l	(a1,d3.w),d0
 	move.l	d0,O_POS(a5,d3.w)
@@ -436,7 +436,7 @@ ap_place:
 	addq.w	#4,d3
 	cmp.w	#12,d3
 	blt.s	.p
-	OV	O_RIGHT,d4,a0,d0	; droite = -la sienne, haut = le sien
+	OV	O_RIGHT,d4,a0,d0	; right = -its own, up = its own
 	lea	O_RIGHT(a5),a1
 	moveq	#3-1,d3
 .d:	move.l	(a0)+,d0
@@ -455,12 +455,12 @@ ap_place:
 	endc
 
 	section	bss
-ap_deck:	ds.l	1		; images : pont (SCRAMBLE.VGA bloc 8), hangar (bloc 4), chasseur
+ap_deck:	ds.l	1		; images : deck (SCRAMBLE.VGA block 8), hangar (block 4), fighter
 ap_hangar:	ds.l	1
 ap_img:		ds.l	1
-ap_e:		ds.w	1		; x de l'image 2 du pont
-ap_n:		ds.w	1		; diviseur de l'echelle du chasseur
-ap_q:		ds.w	1		; echelle du chasseur (hangar)
-ap_bx:		ds.w	1		; place de l'image 0x10 du hangar
+ap_e:		ds.w	1		; x of the deck's image 2
+ap_n:		ds.w	1		; divisor of the fighter's scale
+ap_q:		ds.w	1		; scale of the fighter (hangar)
+ap_bx:		ds.w	1		; place of the hangar's image 0x10
 ap_by:		ds.w	1
 	section	text

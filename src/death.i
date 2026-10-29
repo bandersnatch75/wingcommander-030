@@ -1,14 +1,14 @@
-; death.i - mort du joueur (0x3b300, apres la boucle du vol : AE = 4 ; modele : mission.F_3b300)
-; AC = 1, cockpit rendu (0x3f459), musique ; vue 9 (plein ecran 320 x 200, camera a la place du joueur,
-; vers l'arriere) : 7 pas avec le cockpit brise (fichier du cockpit, bloc 3) et le pilote qui se
-; protege (PILOTANM.VGA, bloc 0, images 0 a 7 en (160, 199)), la 8e sur le fond (2E17) ; vue 4
-; (poursuite) : 60 pas, le joueur explose au 3e ; fondu de l'ecran a la couleur 2E16 (0xee9b :
-; crochet_fondu, pas par fondu_debut / fondu_pas), ecran rempli. Images montrees par crochet_image
-; (autopilot.i). Avec AFFICHAGE.
+; death.i - death of the player (0x3b300, after the flight loop : AE = 4 ; model : mission.F_3b300)
+; AC = 1, cockpit released (0x3f459), music ; view 9 (full screen 320 x 200, camera at the player's
+; place, looking back) : 7 steps with the broken cockpit (the cockpit's file, block 3) and the pilot
+; protecting himself (PILOTANM.VGA, block 0, images 0 to 7 at (160, 199)), the 8th on the background
+; (2E17) ; view 4 (chase) : 60 steps, the player explodes at the 3rd ; fade of the screen to colour 2E16
+; (0xee9b : hook_fade, steps by fade_start / fade_step), screen filled. Images shown by hook_image
+; (autopilot.i). With DISPLAY.
 
 	section	text
 
-; images des types 13 rendues (0x30771).
+; images of the types 13 released (0x30771).
 F_30771:
 	moveq	#0,d0
 .s:	move.w	d0,d1
@@ -23,7 +23,7 @@ F_30771:
 	blt.s	.s
 	rts
 
-; images des escortes rendues : tampon de la vue rendu, puis rendu (0x30cea).
+; images of the escorts released : the view's buffer released, then the render (0x30cea).
 F_30cea:
 	move.l	d4,-(sp)
 	move.l	#$5363,d0
@@ -44,7 +44,7 @@ F_30cea:
 	move.l	(sp)+,d4
 	rts
 
-; images des escortes rechargees (0x30d29).
+; images of the escorts loaded again (0x30d29).
 F_30d29:
 	move.l	d4,-(sp)
 	move.l	#$5363,d0
@@ -65,7 +65,7 @@ F_30d29:
 	move.l	(sp)+,d4
 	rts
 
-; a0 = liste (6 octets par entree, pointeur en premier ; fin 0) : pointeurs non nuls rendus (0x3e946).
+; a0 = list (6 bytes per entry, pointer first ; end 0) : non-null pointers released (0x3e946).
 F_3e946:
 .l:	moveq	#0,d0
 	move.w	(a0),d0
@@ -77,8 +77,8 @@ F_3e946:
 	bra.s	.l
 .f:	rts
 
-; cockpit rendu (0x3f459) : tampon de la vue, table des vues, images des listes 2DD0 / 2DB2, du cockpit
-; (75B, 769, 75F, 926), de la radio (0x25f61, 0x31063) ; tas proche, police : sans effet ici.
+; cockpit released (0x3f459) : the view's buffer, table of the views, images of the lists 2DD0 / 2DB2,
+; of the cockpit (75B, 769, 75F, 926), of the radio (0x25f61, 0x31063) ; near heap, font : no effect here.
 F_3f459:
 	tst.w	$2e10(a5)
 	beq	.f
@@ -97,7 +97,7 @@ F_3f459:
 	clr.l	$769(a5)
 	clr.l	$75f(a5)
 	clr.l	$926(a5)
-	move.w	$b08(a5),d0		; (0x25f61 : visage de la radio et ses images)
+	move.w	$b08(a5),d0		; (0x25f61 : the radio's face and its images)
 	lsl.w	#2,d0
 	add.w	#$8e90,d0
 	and.l	#$ffff,d0
@@ -109,7 +109,7 @@ F_3f459:
 	move.w	d0,$b06(a5)
 	move.w	d0,$b04(a5)
 	move.w	d0,$b08(a5)
-	lea	$8ed6(a5),a0		; (0x31063 : textes et visages de la radio, 14 parleurs)
+	lea	$8ed6(a5),a0		; (0x31063 : texts and faces of the radio, 14 speakers)
 	move.w	#14*11-1,d0
 .r:	clr.l	(a0)+
 	dbra	d0,.r
@@ -119,7 +119,7 @@ F_3f459:
 	dbra	d0,.v
 .f:	rts
 
-; image d2.l / d3.w en (d0.w, d1.w) dans la vue (A812).
+; image d2.l / d3.w at (d0.w, d1.w) in the view (A812).
 m_image_view:
 	move.w	#$a812,p_desc
 	clr.w	p_dclip
@@ -129,7 +129,7 @@ m_image_view:
 	move.w	d3,p_idx
 	bra	tm_image
 
-; tampon d0.w rempli de la couleur (octet) d1.
+; buffer d0.w filled with colour (byte) d1.
 m_fill:
 	move.w	d0,p_desc
 	clr.w	p_dclip
@@ -137,7 +137,7 @@ m_fill:
 	move.w	d1,p_col
 	bra	tm_fill
 
-; image de la cinematique montree (crochet_image).
+; image of the cinematic shown (hook_image).
 m_image_cine:
 	move.l	hook_image,d0
 	beq.s	.f
@@ -145,21 +145,21 @@ m_image_cine:
 	jmp	(a0)
 .f:	rts
 
-; Mort du joueur (0x3b300).
+; Death of the player (0x3b300).
 F_3b300:
 	ENTER
 	move.w	#1,$ac(a5)
-	sf	disp_skip		; (images de la cinematique toutes dessinees)
+	sf	disp_skip		; (images of the cinematic all drawn)
 	bsr	F_30cea
 	bsr	F_3f459
-	move.l	#$7f11,d0		; (musique, sons : sans effet ici)
+	move.l	#$7f11,d0		; (music, sounds : no effect here)
 	bsr	call_display
 	move.l	#$7eeb,d0
 	bsr	call_display
 	handle	#2,#0,d6		; explosion
 	move.b	$9d64(a5),d1
 	ext.w	d1
-	handle	d1,#3,d7		; cockpit brise
+	handle	d1,#3,d7		; broken cockpit
 	bsr	disp_sound
 	moveq	#9,d0
 	moveq	#0,d1
@@ -213,8 +213,8 @@ F_3b300:
 	bsr	F_30cea
 	clr.w	$9ea8(a5)
 	move.w	#$c7,$9eac(a5)
-	move.l	hook_fade,d1	; (0xee9b : fondu a la couleur 2E16 ; affichage seul ; palette
-	beq.s	.fd			;  rendue a la fin : 0xcc00)
+	move.l	hook_fade,d1	; (0xee9b : fade to colour 2E16 ; display only ; palette
+	beq.s	.fd			;  restored at the end : 0xcc00)
 	move.l	d1,a0
 	moveq	#0,d0
 	move.b	$2e16(a5),d0
@@ -222,22 +222,22 @@ F_3b300:
 .fd:	move.w	#C_SCREEN,d0
 	move.b	$2e16(a5),d1
 	bsr	m_fill
-	tst.l	hook_fade		; palette rendue (0xcc00)
+	tst.l	hook_fade		; palette restored (0xcc00)
 	beq.s	.r
 	bsr	fade_restore
-.r:	moveq	#0,d0			; (logique : -1 serait une branche non modelisee)
+.r:	moveq	#0,d0			; (logic : -1 would be a branch not done)
 	LEAVE
 
-FD_DIR	equ	768*2			; (tableaux de fd_cur)
+FD_DIR	equ	768*2			; (arrays of fd_cur)
 FD_D	equ	768*4
 FD_ERR	equ	768*6
 
-; Fondu 0xee9b (modele : mission.fondu). d0.b = couleur cible : couleurs presentes a l'ecran
-; (0xefd6, par ordre croissant), composantes du DAC menees ensemble vers celles de la cible (0xf039 :
-; Bresenham, ecarts |d|, plus grand M, erreurs M / 2) ; M pas a faire. Modifie d0-d7/a0-a4.
+; Fade 0xee9b (model : mission.fade). d0.b = target colour : colours present on the screen
+; (0xefd6, in increasing order), DAC components led together towards those of the target (0xf039 :
+; Bresenham, gaps |d|, greatest M, errors M / 2) ; M steps to do. Modifies d0-d7/a0-a4.
 fade_start:
-	move.l	d0,d6			; (cible)
-	lea	disp_dac,a0		; (palette gardee : fondu_rendre)
+	move.l	d0,d6			; (target)
+	lea	disp_dac,a0		; (palette kept : fade_restore)
 	lea	fd_saved,a1
 	move.w	#768/4-1,d1
 .s:	move.l	(a0)+,(a1)+
@@ -259,12 +259,12 @@ fade_start:
 	and.w	#$ff,d6
 	move.w	d6,d0
 	mulu	#3,d0
-	lea	(a2,d0.w),a3		; (composantes de la cible)
+	lea	(a2,d0.w),a3		; (components of the target)
 	lea	fd_idx,a1
 	lea	fd_cur,a4
 	moveq	#0,d5			; M
-	moveq	#0,d0			; couleur
-	moveq	#0,d7			; composantes
+	moveq	#0,d0			; colour
+	moveq	#0,d7			; components
 .c:	tst.b	(a0,d0.w)
 	beq.s	.nc
 	move.b	d0,(a1)+
@@ -272,7 +272,7 @@ fade_start:
 	mulu	#3,d1
 	moveq	#0,d2
 .k:	moveq	#0,d3
-	move.b	(a2,d1.w),d3		; d = composante - cible
+	move.b	(a2,d1.w),d3		; d = component - target
 	moveq	#0,d4
 	move.b	(a3,d2.w),d4
 	move.w	d3,(a4)+		; (fd_cur)
@@ -297,15 +297,15 @@ fade_start:
 	move.w	d7,fd_n
 	move.w	d5,fd_max
 	move.w	d5,fd_cpt
-	lsr.w	#1,d5			; (erreurs : M / 2)
+	lsr.w	#1,d5			; (errors : M / 2)
 	lea	fd_cur+FD_ERR,a0
 	bra.s	.e2
 .e:	move.w	d5,(a0)+
 .e2:	dbra	d7,.e
 	rts
 
-; Un pas du fondu -> d0 = 0 (Z) quand il est fini ; sinon composantes avancees, aff_dac ecrit
-; (couleurs presentes), aff_dac_change. Modifie d0-d4/a0-a4.
+; A step of the fade -> d0 = 0 (Z) when it is over ; else components advanced, disp_dac written
+; (colours present), disp_dac_change. Modifies d0-d4/a0-a4.
 fade_step:
 	tst.w	fd_cpt
 	bne.s	.s
@@ -330,7 +330,7 @@ fade_step:
 	addq.l	#2,a0
 	addq.l	#2,a2
 .c2:	dbra	d1,.c
-	lea	fd_idx,a0		; composantes -> aff_dac
+	lea	fd_idx,a0		; components -> disp_dac
 	lea	fd_cur,a1
 	lea	disp_dac,a2
 	move.w	fd_n,d1
@@ -350,7 +350,7 @@ fade_step:
 	moveq	#1,d0
 	rts
 
-; Palette d'avant le fondu rendue (0xcc00 : palette rendue de son ombre 7AA2).
+; Palette from before the fade restored (0xcc00 : palette restored from its shadow 7AA2).
 fade_restore:
 	lea	fd_saved,a0
 	lea	disp_dac,a1
@@ -362,12 +362,12 @@ fade_restore:
 
 	section	bss
 fd_saved:	ds.b	768
-hook_fade:	ds.l	1		; fondu de l'ecran (VOL.PRG : flight_game.s) : d0 = couleur cible
-fd_n:		ds.w	1		; composantes (3 par couleur presente)
+hook_fade:	ds.l	1		; fade of the screen (VOL.PRG : flight_game.s) : d0 = target colour
+fd_n:		ds.w	1		; components (3 per colour present)
 fd_max:		ds.w	1		; M
-fd_cpt:		ds.w	1		; pas restants
-fd_cur:		ds.w	768*4		; composantes en cours, puis (FD_SENS) +1 / -1, (FD_D) |d|,
-					;  (FD_ERR) erreurs
-fd_idx:		ds.b	256		; couleurs presentes
+fd_cpt:		ds.w	1		; steps left
+fd_cur:		ds.w	768*4		; current components, then (FD_DIR) +1 / -1, (FD_D) |d|,
+					;  (FD_ERR) errors
+fd_idx:		ds.b	256		; colours present
 fd_marks:	ds.b	256
 	section	text

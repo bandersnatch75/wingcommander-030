@@ -1,24 +1,24 @@
-; iat.s - test de l'IA et des combats (src/ia.i, src/combat.i) sur des etats de parties reelles :
-; build/data/iat.bin (tools-py/wc/test_ia68.py cas) : nombre d'etats (mot), etats (64 Ko chacun,
-; ordre 68000), nombre de cas (mot long), puis par cas : operation, etat (mots), 6 arguments (mots
-; longs), nombre de correctifs (mot), correctifs (adresse : mot, octet, 0). Chaque cas part d'une
-; copie corrigee de son etat ; sortie dans C:\IAT.BIN, par cas : code de branche non modelisee
-; (mot, 0 : aucune), valeur rendue (mot long), affichages appeles (nombre : mot, offsets : mots
-; longs), sons (nombre : mot), mots longs changes de l'etat (nombre : mot long, puis adresse : mot,
-; valeur : mot long) ; pas en continu (op 21) : un enregistrement par pas, puis celui du cas. Sons : poignees 1, 2, 3... ; affichages : rendent 0, 1, 0, 1... (1, 0...
-; dans les cas impairs).
+; iat.s - test of the AI and the combats (src/ia.i, src/combat.i) on states of real games :
+; build/data/iat.bin (tools-py/wc/test_ia68.py case) : number of states (word), states (64 KB each,
+; 68000 order), number of cases (long), then per case : operation, state (words), 6 arguments
+; (longs), number of corrections (word), corrections (address : word, byte, 0). Each case starts from a
+; corrected copy of its state ; output to C:\IAT.BIN, per case : code of the branch not done
+; (word, 0 : none), returned value (long), displays called (number : word, offsets :
+; longs), sounds (number : word), longs of the state changed (number : long, then address : word,
+; value : long) ; continuous steps (op 21) : one record per step, then the case's. Sounds : handles 1, 2, 3... ; displays : return 0, 1, 0, 1... (1, 0...
+; in the odd cases).
 
 	include	"falcon.i"
 
-BUFFER	equ	$100000			; sortie ecrite par morceaux
+BUFFER	equ	$100000			; output written by pieces
 	ifd	CAS_PAR_CAS
-THRESHOLD	equ	0			; (mise au point : ecrite apres chaque cas)
+THRESHOLD	equ	0			; (debugging : written after each case)
 	else
 THRESHOLD	equ	BUFFER-$20000
 	endc
 
 main:
-	cmp.w	#60,cpu_type		; (multiplication et division 64 bits sauf sur 68060 : flight.i)
+	cmp.w	#60,cpu_type		; (64-bit multiplication and division except on 68060 : flight.i)
 	slo	flight_fast
 	move.l	a6,-(sp)
 	clr.w	-(sp)			; Fcreate("IAT.BIN")
@@ -51,16 +51,16 @@ main:
 	move.w	(a4)+,snap
 	movem.l	(a4)+,d0-d5
 	movem.l	d0-d5,args
-	move.w	(a4)+,d6		; correctifs
+	move.w	(a4)+,d6		; corrections
 	move.w	d6,d0
 	ext.l	d0
 	lsl.l	#2,d0
-	move.l	(a4,d0.l),d1		; (puis le script des entrees : longueur, octets)
+	move.l	(a4,d0.l),d1		; (then the inputs' script : length, bytes)
 	lea	4(a4,d0.l),a0
 	move.l	a0,script
 	add.l	d1,a0
 	move.l	a0,script_end
-	move.l	states,a0		; copie de l'etat -> origine
+	move.l	states,a0		; copy of the state -> origin
 	moveq	#0,d1
 	move.w	snap,d1
 	swap	d1
@@ -80,7 +80,7 @@ main:
 	addq.l	#1,a4
 .cs:	dbra	d6,.cor
 	move.l	script_end,pcas
-	lea	origin,a0		; origine -> travail
+	lea	origin,a0		; origin -> work
 	lea	travail,a1
 	move.w	#$10000/16-1,d1
 .cp2:	move.l	(a0)+,(a1)+
@@ -93,7 +93,7 @@ main:
 	clr.w	nm_code
 	clr.l	value
 	lea	travail,a5
-	tst.b	fac_ready		; (table des facteurs, une fois : flight.i)
+	tst.b	fac_ready		; (table of the factors, once : flight.i)
 	bne.s	.fp
 	bsr	flight_factors_ready
 .fp:
@@ -103,11 +103,11 @@ main:
 	add.w	d0,d0
 	move.w	.ops(pc,d0.w),d0
 	lea	.ops(pc,d0.w),a0
-	pea	.after(pc)		; (retour de l'operation)
+	pea	.after(pc)		; (return from the operation)
 	move.l	a0,-(sp)
 	movem.l	args,d0-d3
-	lea	args+12,a0		; (vecteur des arguments 3-5)
-	rts				; (saut a l'operation)
+	lea	args+12,a0		; (vector of the arguments 3-5)
+	rts				; (jump to the operation)
 .after:	bsr	enregistrer
 	bra	.case
 .whole:	bsr	write
@@ -116,7 +116,7 @@ main:
 	trap	#1
 	addq.l	#4,sp
 	ifd	ARRET_HATARI
-	pea	nf_name			; Hatari arrete (NatFeats NF_SHUTDOWN, --natfeats on)
+	pea	nf_name			; Hatari stopped (NatFeats NF_SHUTDOWN, --natfeats on)
 	bsr	nf_id
 	addq.l	#4,sp
 	tst.l	d0
@@ -146,8 +146,8 @@ nf_name:	dc.b	"NF_SHUTDOWN",0
 	even
 	endc
 
-; Enregistrement du cas (ou du pas) : code, valeur, affichages, sons, mots longs changes depuis
-; l'origine (qui devient l'etat courant) ; sortie ecrite si le tampon est presque plein.
+; Record of the case (or the step) : code, value, displays, sounds, longs changed since
+; the origin (which becomes the current state) ; output written when the buffer is almost full.
 enregistrer:
 	movem.l	d2-d7/a2-a4,-(sp)
 	move.l	pos_output,a2
@@ -160,7 +160,7 @@ enregistrer:
 .j:	move.l	(a0)+,(a2)+
 .js:	dbra	d0,.j
 	move.w	nsons,(a2)+
-	move.l	a2,a3			; (nombre de changements)
+	move.l	a2,a3			; (number of changes)
 	addq.l	#4,a2
 	moveq	#0,d5
 	lea	origin,a0
@@ -190,7 +190,7 @@ enregistrer:
 	movem.l	(sp)+,d2-d7/a2-a4
 	rts
 
-; sortie -> fichier
+; output -> file
 write:
 	pea	output			; Fwrite
 	move.l	pos_output,d0
@@ -203,12 +203,12 @@ write:
 	move.l	#output,pos_output
 	rts
 
-; Crochets : son (poignee 1, 2, 3...), affichage (offset journalise ; rend 0, 1, 0, 1...).
+; Hooks : sound (handle 1, 2, 3...), display (offset logged ; returns 0, 1, 0, 1...).
 c_sound:	addq.w	#1,nsons
 	moveq	#0,d0
 	move.w	nsons,d0
 	rts
-c_display:				; (rend la parite de l'appel + numero du cas)
+c_display:				; (returns the call's parity + the case's number)
 	moveq	#0,d1
 	move.w	naff,d1
 	lea	log,a0
@@ -219,12 +219,12 @@ c_display:				; (rend la parite de l'appel + numero du cas)
 	and.w	d1,d0
 	rts
 
-; Module d'entrees (op 22) : lu dans le script du cas ; d8d et curseur : journalises.
+; Input module (op 22) : read from the case's script ; d8d and cursor : logged.
 c_entry:
 	move.l	script,a1
 	cmp.w	#ENT_KEYBOARD,d0
 	bne	.p
-	move.l	(a1)+,(a0)		; Ctrl, Alt, Maj
+	move.l	(a1)+,(a0)		; Ctrl, Alt, Shift
 	moveq	#0,d0
 	bra	.f
 .p:	cmp.w	#ENT_PEEK,d0
@@ -235,13 +235,13 @@ c_entry:
 	move.l	(a1)+,(a0)+
 	move.l	(a1)+,(a0)+
 	move.l	(a1)+,(a0)+
-	move.w	-16(a1),d0		; classe
+	move.w	-16(a1),d0		; class
 	bra	.f
 .e:	cmp.w	#ENT_STATE,d0
 	bne	.j
 	move.w	(a1)+,d0
 	bra	.f
-.j:	move.l	#$ead0,d1		; (d8d, curseur)
+.j:	move.l	#$ead0,d1		; (d8d, cursor)
 	cmp.w	#ENT_D8D,d0
 	beq	.j1
 	move.l	#$ca76,d1
@@ -255,7 +255,7 @@ c_entry:
 .f:	move.l	a1,script
 	rts
 
-; Operations : d0-d3 = arguments 0 a 3, a0 -> arguments 3 a 5 (vecteur) ; valeur rendue : d0.
+; Operations : d0-d3 = arguments 0 to 3, a0 -> arguments 3 to 5 (vector) ; returned value : d0.
 op_nothing:
 	rts
 op_objects:
@@ -302,7 +302,7 @@ op_record:
 	bra	F_2cacc
 op_radio:
 	bra	F_2d2b8
-op_loop:				; d0 = nombre de tours de boucle, chacun enregistre
+op_loop:				; d0 = number of loop turns, each one recorded
 	move.l	d0,step_n
 .p:	subq.l	#1,step_n
 	bmi.s	.f
@@ -311,15 +311,15 @@ op_loop:				; d0 = nombre de tours de boucle, chacun enregistre
 	bsr	enregistrer
 	bra.s	.p
 .f:	rts
-op_stage:				; d0 = 1 + nombre de tours : etape du TrainSim, puis
-	subq.l	#1,d0			; tours de boucle, chacun enregistre
+op_stage:				; d0 = 1 + number of turns : a TrainSim stage, then
+	subq.l	#1,d0			; loop turns, each one recorded
 	move.l	d0,-(sp)
 	bsr	F_stage_trainsim
 	bsr	enregistrer
 	move.l	(sp)+,d0
 	bra	op_loop
-op_mission:				; d0 = 1 + nombre de tours, d2, d3 = serie, numero :
-	subq.l	#1,d0			; mission de la campagne, puis tours de boucle
+op_mission:				; d0 = 1 + number of turns, d2, d3 = series, number :
+	subq.l	#1,d0			; campaign mission, then loop turns
 	move.l	d0,-(sp)
 	move.w	d2,d0
 	move.w	d3,d1
@@ -327,7 +327,7 @@ op_mission:				; d0 = 1 + nombre de tours, d2, d3 = serie, numero :
 	bsr	enregistrer
 	move.l	(sp)+,d0
 	bra	op_loop
-op_continuous:				; d0 = nombre de pas complets, chacun enregistre
+op_continuous:				; d0 = number of complete steps, each one recorded
 	move.l	d0,step_n
 .p:	subq.l	#1,step_n
 	bmi.s	.f
@@ -361,7 +361,7 @@ args:		ds.l	6
 number:		ds.l	1
 num_case:	ds.l	1
 step_n:		ds.l	1
-script:		ds.l	1		; entrees scriptees du cas (op 22)
+script:		ds.l	1		; scripted inputs of the case (op 22)
 script_end:	ds.l	1
 states:		ds.l	1
 pcas:		ds.l	1

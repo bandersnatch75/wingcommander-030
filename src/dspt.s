@@ -1,20 +1,20 @@
-; dspt.s - etude du DSP en coprocesseur (docs/dsp_geometry.md) : les cas de build/data/dspt.bin
-; (tools-py/wc/test_geom.py cas) sont calcules par src/geom.a56 (un aller-retour par le port hote
-; par cas), puis par flight.i (68030), temps de chacun en tics de 200 Hz ; tout est ecrit dans
-; C:\DSPT.BIN (test_geom.py comparer ; scripts/geom_test.sh).
+; dspt.s - study of the DSP as a coprocessor (docs/dsp_geometry.md) : the cases of build/data/dspt.bin
+; (tools-py/wc/test_geom.py case) are computed by src/geom.a56 (a round trip through the host port
+; per case), then by flight.i (68030), time of each in ticks of 200 Hz ; everything is written to
+; C:\DSPT.BIN (test_geom.py compare ; scripts/geom_test.sh).
 
 	include	"falcon.i"
 
-HOST_ISR	equ	$ffffa202	; port hote du DSP : bit 0 mot recu, bit 1 emetteur libre
-HOST_DATA	equ	$ffffa204	; (mot long : octets 1-3 = le mot de 24 bits)
+HOST_ISR	equ	$ffffa202	; the DSP's host port : bit 0 word received, bit 1 transmitter free
+HOST_DATA	equ	$ffffa204	; (long : bytes 1-3 = the 24-bit word)
 
 main:
-	cmp.w	#60,cpu_type		; (flight.i : 64 bits sauf sur 68060)
+	cmp.w	#60,cpu_type		; (flight.i : 64 bits except on 68060)
 	slo	flight_fast
 	lea	state,a5
 	bsr	flight_factors_ready
-	clr.w	-(sp)			; Dsp_ExecBoot(chargeur) : DSP remis a zero, puis le binaire de
-	move.l	#DSP_LOADER_BOOT_WORDS,-(sp) ;  geom.a56 par le port hote, et le type 3 (fin)
+	clr.w	-(sp)			; Dsp_ExecBoot(loader) : DSP reset, then the binary of
+	move.l	#DSP_LOADER_BOOT_WORDS,-(sp) ;  geom.a56 through the host port, and type 3 (end)
 	pea	chargeur
 	move.w	#110,-(sp)
 	trap	#14
@@ -31,12 +31,12 @@ main:
 	dbra	d1,.c
 	moveq	#3,d0
 	bsr	dsp_write
-	moveq	#5,d0			; echo : le programme tourne ?
+	moveq	#5,d0			; echo : is the program running ?
 	bsr	dsp_write
 	move.l	#$123456,d0
 	bsr	dsp_write
 	bsr	dsp_read
-	moveq	#4,d0			; tables des facteurs
+	moveq	#4,d0			; tables of the factors
 	bsr	dsp_write
 	lea	tables,a0
 	move.w	(a0)+,d1
@@ -44,14 +44,14 @@ main:
 .t:	move.l	(a0)+,d0
 	bsr	dsp_write
 	dbra	d1,.t
-	; DSP : chaque lot
+	; DSP : each batch
 	lea	case,a4
 	lea	output,a3
 	lea	tics,a2
 	moveq	#1,d6			; operation
-.batch:	move.l	(a4)+,d7		; nombre
+.batch:	move.l	(a4)+,d7		; number
 	bne.s	.lot0
-	move.l	a4,proj_case		; (puis le lot des projections)
+	move.l	a4,proj_case		; (then the batch of the projections)
 	bra	.m68
 .lot0:
 	bsr	tic
@@ -68,7 +68,7 @@ main:
 	move.l	(a4),d0
 	bsr	ecrire32
 .s1:	addq.l	#4,a4
-	bsr	dsp_read		; bits 24-31, puis 0-23
+	bsr	dsp_read		; bits 24-31, then 0-23
 	move.l	d0,d2
 	lsl.l	#8,d2
 	lsl.l	#8,d2
@@ -84,7 +84,7 @@ main:
 	addq.l	#8,a2
 	addq.w	#1,d6
 	bra.s	.batch
-	; 68030 : les memes cas (flight.i)
+	; 68030 : the same cases (flight.i)
 .m68:	lea	case,a4
 	lea	tics+4,a2
 	moveq	#1,d6
@@ -117,8 +117,8 @@ main:
 	addq.l	#8,a2
 	addq.w	#1,d6
 	bra.s	.lot2
-	; bancs : calcul seul sur le DSP (commande 6 : 1 000 fois le premier cas du lot, 20 fois), puis
-	; echo (20 000 allers-retours d'un mot)
+	; benches : computation only on the DSP (command 6 : 1 000 times the batch's first case, 20 times), then
+	; echo (20 000 round trips of a word)
 .scr:	move.l	a3,-(sp)
 	lea	benches,a3
 	lea	case,a4
@@ -177,7 +177,7 @@ main:
 	move.l	benches+4,(a3)+
 	move.l	benches+8,(a3)+
 	move.l	benches+12,(a3)+
-	lea	output_p,a0		; projections : 12 mots par cas, puis les tics
+	lea	output_p,a0		; projections : 12 words per case, then the ticks
 	move.l	proj_n,d0
 	mulu.l	#12,d0
 	bra.s	.p2
@@ -208,7 +208,7 @@ main:
 	addq.l	#4,sp
 .over:	rts
 
-; projections (commande 7) : un objet par cas -> sortie_p (12 mots par cas), proj_tics
+; projections (command 7) : one object per case -> output_p (12 words per case), proj_tics
 projections:
 	move.l	a3,-(sp)
 	move.l	proj_case,a4
@@ -225,10 +225,10 @@ projections:
 	bsr	ecrire32
 	dbra	d5,.e
 	bsr	send_obj
-	moveq	#-1,d0			; fin du tour
+	moveq	#-1,d0			; end of the turn
 	and.l	#$ffffff,d0
 	bsr	dsp_write
-	move.l	a3,a1			; reponse : etat, puis selon ses bits
+	move.l	a3,a1			; answer : state, then by its bits
 	moveq	#12-1,d5
 .z:	clr.l	(a1)+
 	dbra	d5,.z
@@ -249,7 +249,7 @@ projections:
 	move.l	(sp)+,a3
 	rts
 
-; banc de la projection (commande 9) : les 50 premiers cas, 200 fois chacun sur le DSP
+; bench of the projection (command 9) : the first 50 cases, 200 times each on the DSP
 bench_proj:
 	movem.l	d3-d7/a3-a4,-(sp)
 	move.l	proj_case,a4
@@ -272,7 +272,7 @@ bench_proj:
 	moveq	#-1,d0
 	and.l	#$ffffff,d0
 	bsr	dsp_write
-	bsr	dsp_read		; etat, puis selon ses bits
+	bsr	dsp_read		; state, then by its bits
 	bsr	words_rep
 	bra.s	.l2
 .l:	bsr	dsp_read
@@ -284,15 +284,15 @@ bench_proj:
 	movem.l	(sp)+,d3-d7/a3-a4
 	rts
 
-; objet a4 (type, v (3), R = rayon << 8, taille) envoye au format empaquete ; a4 avance de 6 longs
+; object a4 (type, v (3), R = radius << 8, size) sent in the packed format ; a4 advanced by 6 longs
 send_obj:
 	movem.l	d1-d3,-(sp)
-	move.l	(a4)+,d0		; type << 16 | taille
+	move.l	(a4)+,d0		; type << 16 | size
 	swap	d0
 	clr.w	d0
 	move.w	18(a4),d0
 	bsr	dsp_write
-	movem.l	(a4)+,d1-d3		; 24 bits bas de v0, v1, v2, puis leurs octets hauts
+	movem.l	(a4)+,d1-d3		; 24 low bits of v0, v1, v2, then their high bytes
 	move.l	d1,d0
 	bsr	dsp_write
 	move.l	d2,d0
@@ -309,13 +309,13 @@ send_obj:
 	lsl.l	#8,d0
 	move.b	d3,d0
 	bsr	dsp_write
-	move.l	(a4)+,d0		; rayon (R >> 8)
+	move.l	(a4)+,d0		; radius (R >> 8)
 	asr.l	#8,d0
 	bsr	dsp_write
-	addq.l	#4,a4			; (taille : deja envoyee)
+	addq.l	#4,a4			; (size : already sent)
 	movem.l	(sp)+,d1-d3
 	rts
-; etat d0, type d6 -> d3 = mots de la reponse apres l'etat
+; state d0, type d6 -> d3 = words of the answer after the state
 words_rep:
 	moveq	#0,d3
 	btst	#1,d0
@@ -329,11 +329,11 @@ words_rep:
 	addq.w	#1,d3
 .f:	rts
 
-; d0 = tics de 200 Hz
+; d0 = ticks of 200 Hz
 tic:	move.l	$4ba.w,d0
 	rts
 
-; valeur de 32 bits d0 : bits 24-31 (signe etendu), puis 0-23
+; 32-bit value d0 : bits 24-31 (sign extended), then 0-23
 ecrire32:
 	move.l	d0,-(sp)
 	asr.l	#8,d0
@@ -367,8 +367,8 @@ geom:	incbin	"geom.dsp"
 	even
 tables:	incbin	"geom_tab.bin"
 	even
-state:	incbin	"volt.bin"		; (etat du vol et tables : vol_longueur)
-case:	incbin	"dspt.bin"	; (nom d'etiquette : avertissement de vasm sans effet)
+state:	incbin	"volt.bin"		; (flight state and tables : flight_length)
+case:	incbin	"dspt.bin"	; (a label name : vasm's warning without effect)
 
 	section	bss
 tics:		ds.l	6

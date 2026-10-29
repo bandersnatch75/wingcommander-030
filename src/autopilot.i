@@ -1,13 +1,13 @@
-; autopilot.i - pilote automatique (touche A ; overlay 10C4 : 0x210be ; modele : ia.F_210be)
-; Refuse (message) pres du point de navigation, d'un ennemi ou dans un champ d'asteroides (0x21c4e) ;
-; sinon les vaisseaux de l'equipe 0 suivent le joueur (pres de lui : places en formation ou en file),
-; les autres attendent ; vue exterieure 0xC pendant 120 pas montres (crochet_image), puis saut par
-; bonds de 400 vers le point choisi jusqu'a 1 000 du point, un champ, un ennemi a moins de 4 000 ou
-; une nouvelle vague (0x45299) ; vitesse de croisiere commune, vue du cockpit. Avec AFFICHAGE.
+; autopilot.i - autopilot (key A ; overlay 10C4 : 0x210be ; model : ia.F_210be)
+; Refused (message) near the nav point, an enemy or in an asteroid field (0x21c4e) ;
+; else the ships of team 0 follow the player (near him : placed in formation or in a line),
+; the others wait ; outside view 0xC during 120 steps shown (hook_image), then a jump by
+; leaps of 400 towards the chosen point until 1 000 from the point, a field, an enemy within 4 000 or
+; a new wave (0x45299) ; common cruise speed, cockpit view. With DISPLAY.
 
 	section	text
 
-; d0.w = s : vitesse = avant x consigne (0x2d20f).
+; d0.w = s : speed = front x setpoint (0x2d20f).
 F_2d20f:
 	movem.l	d4/a2,-(sp)
 	move.w	d0,d4
@@ -20,7 +20,7 @@ F_2d20f:
 	movem.l	(sp)+,d4/a2
 	rts
 
-; d0.w = s, d1.w = v : consigne v (entier), vitesse en consequence (0x20fb7).
+; d0.w = s, d1.w = v : setpoint v (integer), speed accordingly (0x20fb7).
 F_20fb7:
 	ext.l	d1
 	asl.l	#8,d1
@@ -29,7 +29,7 @@ F_20fb7:
 	move.w	(sp)+,d0
 	bra	F_2d20f
 
-; d0.w = s -> d0 = 1 si s est un ailier du joueur (chef C960 = 0) (0x20f99).
+; d0.w = s -> d0 = 1 if s is a wingman of the player (leader C960 = 0) (0x20f99).
 ap_wingman:
 	cmp.w	#-1,d0
 	beq.s	.n
@@ -41,8 +41,8 @@ ap_wingman:
 .n:	moveq	#0,d0
 	rts
 
-; d0.w = objet, d1.w = x, d2.w = y, d3.w = z, a1 = sortie : position de l'objet + x droite + y haut +
-; z avant (axes normalises, 0x26cfa).
+; d0.w = object, d1.w = x, d2.w = y, d3.w = z, a1 = output : position of the object + x right + y up +
+; z front (normalised axes, 0x26cfa).
 F_26cfa:
 	movem.l	d4-d7/a2-a3,-(sp)
 	move.w	d0,d4
@@ -66,9 +66,9 @@ F_26cfa:
 	movem.l	(sp)+,d4-d7/a2-a3
 	rts
 
-; d0.w = s, a0 = rang (mot) : place de s pendant le saut (0x20fe0) : un ailier du joueur a sa place
-; dans la formation (C1FA + 6 s) ; les autres en file derriere, alternes a +-650, decales vers le haut
-; s'ils genent l'ailier (662C).
+; d0.w = s, a0 = row (word) : place of s during the jump (0x20fe0) : a wingman of the player at his place
+; in the formation (C1FA + 6 s) ; the others in a line behind, alternated at +-650, shifted upwards
+; if they hinder the wingman (662C).
 F_20fe0:
 	movem.l	d4-d7/a2,-(sp)
 	move.w	d0,d4
@@ -125,12 +125,12 @@ F_20fe0:
 	movem.l	(sp)+,d4-d7/a2
 	rts
 
-; d0.w = vue, d1.w = objet, d2.w = n : vue imposee, puis n pas montres (0x5515, 0x6ca0, crochet_image)
+; d0.w = view, d1.w = object, d2.w = n : view forced, then n steps shown (0x5515, 0x6ca0, hook_image)
 ; (0x20f70).
 F_20f70:
 	move.l	d4,-(sp)
 	move.w	d2,d4
-	sf	disp_skip		; (images de la cinematique toutes dessinees)
+	sf	disp_skip		; (images of the cinematic all drawn)
 	bsr	F_2a1a4
 	bra.s	.t
 .l:	bsr	F_5515
@@ -143,7 +143,7 @@ F_20f70:
 	move.l	(sp)+,d4
 	rts
 
-; d0.w = i, d1.w = r -> d0 = 1 si un vaisseau de l'equipe 1 est a moins de r de i (0x21bfa).
+; d0.w = i, d1.w = r -> d0 = 1 if a ship of team 1 is within r of i (0x21bfa).
 ap_21bfa:
 	movem.l	d4-d6,-(sp)
 	move.w	d0,d5
@@ -168,7 +168,7 @@ ap_21bfa:
 .f:	movem.l	(sp)+,d4-d6
 	rts
 
-; a0, a1 = vecteurs egaux ? (0x26ec9) -> Z = 1 si oui. Modifie d0.
+; a0, a1 = equal vectors ? (0x26ec9) -> Z = 1 if so. Modifies d0.
 ap_equal:
 	move.l	(a0),d0
 	cmp.l	(a1),d0
@@ -180,16 +180,16 @@ ap_equal:
 	cmp.l	8(a1),d0
 .f:	rts
 
-AP_TARGET	equ	-12		; (variables locales de F_210be)
+AP_TARGET	equ	-12		; (local variables of F_210be)
 AP_STEP		equ	-24
-AP_FOLLOW		equ	-34		; 10 octets
+AP_FOLLOW		equ	-34		; 10 bytes
 AP_ROW		equ	-36
-AP_D0		equ	-38		; distance du joueur a la cible au depart
+AP_D0		equ	-38		; distance from the player to the target at the start
 AP_AC		equ	-40
 AP_RESTORE	equ	-42
 AP_V		equ	-44
 
-; Pilote automatique (0x210be).
+; Autopilot (0x210be).
 F_210be:
 	ENTER_L 44
 	move.w	$ac(a5),AP_AC(a6)
@@ -201,11 +201,11 @@ F_210be:
 	lea	$d263(a5,d0.l),a0
 	lea	AP_TARGET(a6),a1
 	bsr	v_copy
-	moveq	#1,d0			; (refus : message)
+	moveq	#1,d0			; (refused : message)
 	bsr	auto_21c4e_msg
 	tst.w	d0
 	beq	.over
-	move.w	#1,AP_RESTORE(a6)	; vaisseaux restes en arriere rendus, sauf pres de la vague
+	move.w	#1,AP_RESTORE(a6)	; ships left behind released, except near the wave
 	move.w	$c178(a5),d0
 	mulu	#$4d,d0
 	lea	$689b(a5,d0.l),a0
@@ -215,7 +215,7 @@ F_210be:
 	ext.w	d0
 	muls	#$19,d0
 	lea	$d263(a5,d0.l),a0
-	bsr	v_minus			; (a_tmp = point de la vague - point choisi)
+	bsr	v_minus			; (a_tmp = the wave's point - chosen point)
 	lea	a_tmp,a0
 	bsr	m_long
 	bsr	en_word
@@ -230,7 +230,7 @@ F_210be:
 	move.l	#$83f6,d0
 	bsr	call_display
 	clr.w	$704(a5)
-	moveq	#0,d4			; vaisseaux qui suivent le joueur
+	moveq	#0,d4			; ships following the player
 .s1:	clr.b	AP_FOLLOW(a6,d4.w)
 	OLS	O_SETPOINT,d4,#0,d0
 	OV	O_SPEED,d4,a0,d0
@@ -273,7 +273,7 @@ F_210be:
 .s1n:	addq.w	#1,d4
 	cmp.w	#10,d4
 	blt	.s1
-	moveq	#0,d0			; cap sur la cible, consigne 60
+	moveq	#0,d0			; heading for the target, setpoint 60
 	lea	AP_TARGET(a6),a0
 	bsr	F_27de1
 	move.w	d0,AP_D0(a6)
@@ -294,22 +294,22 @@ F_210be:
 	move.w	d0,d6
 	move.w	d4,d0
 	bsr	ap_wingman
-	move.w	d0,d5			; ailier du joueur
-	OV	$ca6a,d4,a0,d0		; point du vaisseau = cible ?
+	move.w	d0,d5			; wingman of the player
+	OV	$ca6a,d4,a0,d0		; the ship's point = target ?
 	lea	AP_TARGET(a6),a1
 	bsr	ap_equal
 	seq	d7
 	moveq	#1,d0
 	cmp.w	#$4e20,d6
 	ble.s	.s2p
-	tst.w	d5			; loin : ailier 1, sinon 2 (meme cible) ou 3
+	tst.w	d5			; far : wingman 1, else 2 (same target) or 3
 	bne.s	.s2m
 	moveq	#2,d0
 	tst.b	d7
 	bne.s	.s2m
 	moveq	#3,d0
 	bra.s	.s2m
-.s2p:	tst.w	d5			; pres : ailier ou meme cible 1, sinon 3
+.s2p:	tst.w	d5			; near : wingman or same target 1, else 3
 	bne.s	.s2m
 	tst.b	d7
 	bne.s	.s2m
@@ -323,7 +323,7 @@ F_210be:
 	moveq	#0,d0
 	move.w	d4,d1
 	bsr	F_27bc4
-	move.w	d4,d0			; consigne et vitesse du joueur
+	move.w	d4,d0			; setpoint and speed of the player
 	lsl.w	#2,d0
 	move.l	O_SETPOINT(a5),O_SETPOINT(a5,d0.w)
 	lea	O_SPEED(a5),a0
@@ -332,14 +332,14 @@ F_210be:
 .s2n:	addq.w	#1,d4
 	cmp.w	#10,d4
 	blt	.s2
-	move.w	#4,$ac(a5)		; vue exterieure, 120 pas montres
+	move.w	#4,$ac(a5)		; outside view, 120 steps shown
 	moveq	#$c,d0
 	moveq	#0,d1
 	moveq	#$78,d2
 	bsr	F_20f70
 	lea	AP_STEP(a6),a0
 	bsr	v_zero
-.b:	cmp.w	#4,$ac(a5)		; saut par bonds de 400
+.b:	cmp.w	#4,$ac(a5)		; jump by leaps of 400
 	bne	.e
 	lea	AP_TARGET(a6),a0
 	lea	AP_STEP(a6),a1
@@ -361,8 +361,8 @@ F_210be:
 	moveq	#0,d0
 	lea	AP_TARGET(a6),a0
 	bsr	F_27de1
-	move.w	d0,d5			; distance a la cible
-	move.w	#$7fff,d6		; ennemi le plus proche (vaisseau qui ne suit pas)
+	move.w	d0,d5			; distance to the target
+	move.w	#$7fff,d6		; nearest enemy (a ship that does not follow)
 	moveq	#0,d4
 .p:	move.w	d4,d0
 	add.w	d0,d0
@@ -391,10 +391,10 @@ F_210be:
 	beq	.b
 .stop:	move.w	AP_AC(a6),$ac(a5)
 	bra	.b
-.e:	lea	AP_STEP(a6),a0		; dernier bond annule
+.e:	lea	AP_STEP(a6),a0		; last leap cancelled
 	lea	O_POS(a5),a1
 	bsr	v_minus
-	move.w	$ae60(a5),AP_V(a6)	; vitesse commune : la croisiere la plus lente
+	move.w	$ae60(a5),AP_V(a6)	; common speed : the slowest cruise
 	moveq	#0,d4
 .v:	tst.b	AP_FOLLOW(a6,d4.w)
 	beq.s	.vn
@@ -418,11 +418,11 @@ F_210be:
 	beq.s	.wn
 	cmp.b	#3,d5
 	beq.s	.w3
-	move.w	d4,d0			; 1, 2 : a sa place
+	move.w	d4,d0			; 1, 2 : at its place
 	lea	AP_ROW(a6),a0
 	bsr	F_20fe0
 	bra.s	.wn
-.w3:	move.w	d4,d0			; 3 : a son point s'il en est plus pres
+.w3:	move.w	d4,d0			; 3 : at its point if it is nearer to it
 	OV	$ca6a,d4,a0,d1
 	bsr	F_27de1
 	cmp.w	AP_D0(a6),d0
@@ -440,5 +440,5 @@ F_210be:
 .over:	LEAVE_L
 
 	section	bss
-hook_image:	ds.l	1		; image d'une cinematique a montrer (VOL.PRG : flight_game.s)
+hook_image:	ds.l	1		; image of a cinematic to show (VOL.PRG : flight_game.s)
 	section	text
