@@ -1792,3 +1792,15 @@ build/data/etats_combat.npz	build/data/states_combat.npz
 build/data/etats_reels.npz	build/data/states_real.npz
 build/data/echt_cas.json	build/data/scale_t_cases.json
 ECH_PROFIL	SCL_PROFILE
+SALE	DIRTY
+SUITE	SEQUENCE
+ECRAN8	SCREEN8
+PROFIL_PAS	PROFILE_STEP
+VBL_NU	VBL_BARE
+SANS_DISQUETTE	NO_FLOPPY
+REPET	REPEATS
+NETOILES	NSTARS
+PIRE_R	WORST_R
+P_FENETRES	P_WINDOWS
+P_COCK_BANDE	P_COCK_STRIP
+P_TAILLE	P_SIZE

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Captures de reference du rendu : le programme (variante AUTOTEST, scenario deterministe) avance
-# d'un tick par image et s'arrete apres N images (-DFIGE=N), pour plusieurs N et plusieurs
+# d'un tick par image et s'arrete apres N images (-DFREEZE=N), pour plusieurs N et plusieurs
 # departs ; les PNG vont dans DOSSIER (defaut shots/fige). Deux dossiers -> comparer au pixel pres
 # (rendu identique ?) : tools-py/compare_png.py ref autre.
 # Usage : scripts/freeze.sh [DOSSIER] [filtre]

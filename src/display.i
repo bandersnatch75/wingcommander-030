@@ -1,7 +1,7 @@
 ; display.i - the game's index screen (disp_screen : 320 x 200, one byte per pixel, like the PC's
 ; VGA) shown by the Falcon, within the extents written since the previous conversion (ec_x0 / ec_x1,
 ; marked by pilots.i), only what changed (shadow copy disp_shadow).
-; - ECRAN8 (VOL's default) : 8-bit screen in interleaved planes ; changed blocks of 32 pixels
+; - SCREEN8 (VOL's default) : 8-bit screen in interleaved planes ; changed blocks of 32 pixels
 ;   converted by c2p8.i (kit : tools-py/c2p_gen.py) at the same offset ; the DAC's palette written
 ;   to the Videl's registers at each change (and written again after each VBL by the program :
 ;   disp_palette_write), with no reconversion. The Videl reads half as much as in true colour.
@@ -11,7 +11,7 @@
 
 	section	text
 
-	ifd	ECRAN8
+	ifd	SCREEN8
 ; a0 = screen (interleaved planes, 320 bytes per line : a block of 32 pixels in index and its two
 ; groups of 16 pixels have the same offset)
 disp_convert:

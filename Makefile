@@ -45,8 +45,8 @@ build/tests/PROT816B.PRG: OPTS := -DENGINE=816 -DBENCH=1
 build/tests/PROTO16B.PRG: OPTS := -DENGINE=16 -DBENCH=1
 build/tests/PROT16R.PRG: OPTS := -DENGINE=16 -DROT=1 $(PROTO_OPTS)
 build/tests/PROT16RB.PRG: OPTS := -DENGINE=16 -DROT=1 -DBENCH=1
-build/tests/PROT16S.PRG: OPTS := -DENGINE=16 -DROT=1 -DSALE=1 $(PROTO_OPTS)
-build/tests/PROT16SB.PRG: OPTS := -DENGINE=16 -DROT=1 -DSALE=1 -DBENCH=1
+build/tests/PROT16S.PRG: OPTS := -DENGINE=16 -DROT=1 -DDIRTY=1 $(PROTO_OPTS)
+build/tests/PROT16SB.PRG: OPTS := -DENGINE=16 -DROT=1 -DDIRTY=1 -DBENCH=1
 build/tests/PROTO8.PRG build/tests/PROTO16.PRG build/tests/PROTO816.PRG build/tests/PROTO8B.PRG build/tests/PROTO16B.PRG build/tests/PROT816B.PRG build/tests/PROT16R.PRG build/tests/PROT16RB.PRG build/tests/PROT16S.PRG build/tests/PROT16SB.PRG: $(PROTO_DEPS) $(ECH_SRC)
 	@mkdir -p $(@D) emu/hd
 	$(VASM) $(VFLAGS) $(OPTS) -o $@ $<
@@ -127,7 +127,7 @@ build/tests/VOLBR.PRG: $(VOL_DEPS)
 build/tests/VOLB.PRG: OPTS := -DBENCH=1
 build/tests/VOLB.PRG: $(VOL_DEPS)
 build/tests/VOLD.PRG: OPTS := -DAUTOTEST=1 -DDIAG=1
-build/tests/VOLB8.PRG: OPTS := -DBENCH=1 -DECRAN8=1
+build/tests/VOLB8.PRG: OPTS := -DBENCH=1 -DSCREEN8=1
 build/tests/VOLBD.PRG: OPTS := -DBENCH=1 -DDIAG=1
 build/tests/VOLBD.PRG: $(VOL_DEPS) src/diag.i src/diag_code.i
 build/tests/VOLB8.PRG: $(VOL_DEPS)

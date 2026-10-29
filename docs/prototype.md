@@ -177,7 +177,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   Les mesures sont reproductibles a l'identique ; l'alignement des boucles sur 16 octets ne change
   rien.
 
-## Rectangles sales (2026-10-21, `-DSALE=1`, `PROT16S` / `PROT16SB`)
+## Rectangles sales (2026-10-21, `-DDIRTY=1`, `PROT16S` / `PROT16SB`)
 - Avant : chaque image efface toute la bande (8,9 ms en 16 bits) puis repose tout le cockpit de la
   bande en convertissant chaque pixel (4,4 ms). Simulation sur le scenario : il suffit d'effacer
   43 % de la bande en moyenne (31 % au pas 51, 61 % au pas 125).
@@ -191,7 +191,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   sous le cockpit opaque sont retirees des donnees (jamais visibles, mais plus recouvertes a chaque
   image) : 75 au lieu de 100.
 - **Rendu identique** : `scripts/dirty_check.sh` rend les pas 0 a n a la suite dans les deux ecrans
-  (`-DFREEZE=n -DSUITE=1`), avec et sans `SALE` : 0 pixel d'ecart aux pas 3, 51, 125, 200, 249.
+  (`-DFREEZE=n -DSEQUENCE=1`), avec et sans `SALE` : 0 pixel d'ecart aux pas 3, 51, 125, 200, 249.
 
 | ms par image (Hatari, 16 bits, rotation) | avant | rectangles sales |
 |---|---|---|
@@ -241,7 +241,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   a chaque ligne d'ecran, pas de chemin rapide).
 
 ### Optimisation guidee par le profileur de Hatari (2026-10-22)
-- `scripts/profile.sh [STEP [N]]` : le pas PAS rendu sans fin (`-DPROFIL_PAS`), profil de Hatari
+- `scripts/profile.sh [STEP [N]]` : le pas PAS rendu sans fin (`-DPROFILE_STEP`), profil de Hatari
   (cycles et defauts du cache d'instructions par adresse). Lecon : **le cache d'instructions
   (256 octets) decide**. Au pas 125, 17 % des instructions ratent le cache, chaque defaut coutant
   une lecture en ST-RAM.
@@ -267,8 +267,8 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
 | rendu complet, rectangles sales | **41,0** | **48,9** | 32,7 |
 
   Encore au-dessus de 40 ms au pire pas.
-- **Sans le TOS a la VBL** (2026-10-22) : `-DSANS_DISQUETTE=1` (`flock` : le TOS saute la gestion
-  de la disquette) et `-DVBL_NU=1` (VBL reduite aux compteurs $462 / $466, comme le jeu TOS coupe ;
+- **Sans le TOS a la VBL** (2026-10-22) : `-DNO_FLOPPY=1` (`flock` : le TOS saute la gestion
+  de la disquette) et `-DVBL_BARE=1` (VBL reduite aux compteurs $462 / $466, comme le jeu TOS coupe ;
   mesures seulement : le TOS ne change plus l'ecran) : **~0,5 ms de gain seulement** (rectangles
   sales : moyenne 41,0 -> 40,5 ms, pire pas 48,9 -> 48,3 ms). Les ~13 % de cycles vus dans la ROM
   du TOS etaient un artefact : le profil comptait le demarrage d'EmuTOS (qui interroge la
@@ -449,7 +449,7 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
   faisait planter la sortie sur le vrai Falcon ; refait comme Beast (palette ecrite dans les
   registres du Videl, sauvee et rendue directement ; sortie d'origine de `falcon.i`) : OK.
 - **CT60 (68060), 2026-10-24** : ~16 ms de tour + ~12 ms de conversion (~28 ms), en 8 bits comme en
-  true color. Choix : **true color par defaut** (`-DECRAN8` : 8 bits). Objectif : le 68060 comme
+  true color. Choix : **true color par defaut** (`-DSCREEN8` : 8 bits). Objectif : le 68060 comme
   reference haute (25 tours/s tenus), le 68030 a rendre acceptable.
 
 ## Optimisation du vol, lot 1 (2026-10-24, sous Hatari)

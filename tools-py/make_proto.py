@@ -141,7 +141,7 @@ def main():
             stars += words(x, y, c)
             n_stars += 1
 
-    # rectangles sales (-DSALE=1) : par line de la strip, les vitres (x, n) et les segments
+    # rectangles sales (-DDIRTY=1) : par line de la strip, les vitres (x, n) et les segments
     # opaques du cockpit en RGB565 (x, n, n words) ; table des lines (offsets en words)
     def per_line(lines):
         table, body = [], b""
@@ -169,9 +169,9 @@ def main():
     assert len(cock16) < 32768
 
     pieces = [("PAL8", pal8), ("PAL16", pal16), ("COCKPIT", cockpit),
-                ("COCK_BANDE", cock_strip), ("SCENARIO", scen), ("STARS", stars),
+                ("COCK_STRIP", cock_strip), ("SCENARIO", scen), ("STARS", stars),
                 ("ANGLES", angles), ("TRIG", bytes(sum(scale.tables_trigo(), []))),
-                ("FENETRES", windows), ("COCK16", cock16)]
+                ("WINDOWS", windows), ("COCK16", cock16)]
     payload, consts, pos = b"", [], 0
     for name, m in pieces:
         consts.append(f"P_{name}\tequ\t{pos}")
@@ -192,15 +192,15 @@ def main():
         table += (pos_im + len(body)).to_bytes(4, "big")
         body += im
     payload += table + body
-    consts += [f"P_TAILLE\tequ\t{len(payload)}", f"STRIP_Y0\tequ\t{STRIP_Y0}",
+    consts += [f"P_SIZE\tequ\t{len(payload)}", f"STRIP_Y0\tequ\t{STRIP_Y0}",
                f"STRIP_Y1\tequ\t{STRIP_Y1}", f"NV\t\tequ\t{len(SHIPS)}", f"STEP\t\tequ\t{STEP}",
-               f"NETOILES\tequ\t{n_stars}", f"PIRE_R\t\tequ\t{worst_r}"]
+               f"NSTARS\tequ\t{n_stars}", f"WORST_R\t\tequ\t{worst_r}"]
     (OUTPUT / "proto.bin").write_bytes(payload)
     (OUTPUT / "proto.i").write_text("; proto.i - genere par tools-py/make_proto.py\n" +
                                     "\n".join(consts) + "\n")
     print(f"proto.bin : {len(payload)} raw ; {len(images)} images, plus grande "
           f"{max(t[1] for t in sizes)}x{max(t[0] for t in sizes)} ; cockpit : {nseg} segments "
-          f"inside la strip ; PIRE_R = {worst_r} (ship 0 reduit le plus big, s = {s_worst_r:#x})")
+          f"inside la strip ; WORST_R = {worst_r} (ship 0 reduit le plus big, s = {s_worst_r:#x})")
 
 
 if __name__ == "__main__":

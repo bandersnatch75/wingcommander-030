@@ -34,7 +34,7 @@ SCORE_SCREEN	equ	1		; changed ends redrawn (Performance way, cockpit.i) ; -DSCOR
 	endc				; in the view, as the original
 SCL_BPP		equ	1		; (scale.i : un octet par pixel, lignes de 320 octets)
 SCL_LINE	equ	320
-	ifd	ECRAN8			; (-DECRAN8 : ecran 8 bits en plans, display.i ; mesure : pas
+	ifd	SCREEN8			; (-DECRAN8 : ecran 8 bits en plans, display.i ; mesure : pas
 VSETMODE_MODE	equ	$23		;  plus rapide, vrai 68030 84,8 ms par tour contre 81,4 en true
 SCR_SIZE	equ	320*200		;  color, 68060 ~28 ms pour les deux ; 2026-10-24)
 	else
@@ -64,7 +64,7 @@ main:
 	bsr	install_ikbd
 	bsr	enable_mouse
 	move.l	a6,screen_front		; deux ecrans true color
-	ifd	ECRAN8
+	ifd	SCREEN8
 	move.l	palette_addr,a0		; palette du systeme gardee, rendue a la sortie (comme Beast,
 	lea	pal_saved,a1		; qui revient au bureau sur le vrai Falcon : registres ecrits
 	move.w	#256-1,d0		; directement, jamais VsetRGB / VgetRGB)
@@ -321,7 +321,7 @@ main:
 	move.l	screen_front,a0
 	bsr	show_screen
 	bsr	vsync
-	ifd	ECRAN8
+	ifd	SCREEN8
 	bsr	disp_palette_write
 	endc
 	rts
@@ -390,7 +390,7 @@ main:
 	sf	dsp_geom
 .sd:
 	endc
-	ifd	ECRAN8
+	ifd	SCREEN8
 	lea	pal_saved,a0		; (palette du systeme rendue)
 	move.l	palette_addr,a1
 	move.w	#256-1,d0
@@ -510,7 +510,7 @@ image_cine:
 	ifd	ECRAN16
 	bsr	black_border
 	endc
-	ifd	ECRAN8
+	ifd	SCREEN8
 	bsr	disp_palette_write
 	endc
 .w:	bsr	clock50
@@ -588,7 +588,7 @@ fade_screen:
 	bsr	black_border
 	endc
 	bsr	vsync
-	ifd	ECRAN8
+	ifd	SCREEN8
 	bsr	disp_palette_write
 	endc
 	tst.w	d5
@@ -823,7 +823,7 @@ title_menu:
 	ifd	ECRAN16
 	bsr	black_border
 	endc
-	ifd	ECRAN8
+	ifd	SCREEN8
 	bsr	disp_palette_write
 	endc
 	rts
@@ -950,7 +950,7 @@ fly:
 	ifd	ECRAN16
 	bsr	black_border
 	endc
-	ifd	ECRAN8
+	ifd	SCREEN8
 	bsr	disp_palette_write	; (palette du jeu redite apres chaque VBL : le TOS 4.04 peut
 	endc				;  y remettre la sienne)
 	ifd	DIAG
@@ -1446,7 +1446,7 @@ screen_show:
 	ifd	ECRAN16
 	bsr	black_border
 	endc
-	ifd	ECRAN8
+	ifd	SCREEN8
 	bsr	disp_palette_write
 	endc
 	movem.l	(sp)+,d0-d7/a0-a6
@@ -1677,7 +1677,7 @@ mesurer:
 	ifd	ECRAN16
 	bsr	black_border
 	endc
-	ifd	ECRAN8
+	ifd	SCREEN8
 	bsr	disp_palette_write
 	endc
 	clr.l	b_turn
@@ -1800,11 +1800,11 @@ hex:	movem.l	d1-d3,-(sp)
 	movem.l	(sp)+,d1-d3
 	rts
 .chif:	dc.b	"0123456789ABCDEF"
-msg_b1:	dc.b	"MESURE ",0
+msg_b1:	dc.b	"MEASURE ",0
 msg_b2:	dc.b	" : tour ",0		; (lignes courtes : bureau en 40 colonnes)
 msg_b3:	dc.b	" conv ",0
 msg_b4:	dc.b	0
-msg_b5:	dc.b	"MESURE ",0
+msg_b5:	dc.b	"MEASURE ",0
 msg_b6:	dc.b	" sans image ",0
 	even
 	endc
@@ -2264,7 +2264,7 @@ campagne:	ds.b	1		; premiere mission de la campagne (touche 5, -DCAMPAGNE)
 lancement:	ds.w	1		; pas de lancement restants
 msg:		ds.b	1024
 	even
-	ifd	ECRAN8
+	ifd	SCREEN8
 pal_saved:	ds.l	256		; palette du systeme (registres du Videl) du bureau
 	endc
 	ifd	ECRAN16

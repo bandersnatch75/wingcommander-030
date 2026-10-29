@@ -22,14 +22,14 @@ for step in map(int, sys.argv[1:]):
     Y0, Y1 = c["STRIP_Y0"], c["STRIP_Y1"]
     im[Y0:Y1 + 1] = 0
     o = c["P_ETOILES"]
-    for k in range(c["NETOILES"]):
+    for k in range(c["NSTARS"]):
         im[w(o + 6 * k + 2), w(o + 6 * k)] = w(o + 6 * k + 4)
     for k in reversed(range(c["NV"])):
         e = c["P_SCENARIO"] + (step * c["NV"] + k) * 8
         x, y, s, n = w(e), w(e + 2), w(e + 4), w(e + 6)
         block = views[n // M.VIEWS][n % M.VIEWS][3]
         im = pil.draw(block, 0, x, y, scale=s, clip=(0, Y0, 319, Y1), scrn=im)
-    o = c["P_COCK_BANDE"]; ns = w(o); o += 2
+    o = c["P_COCK_STRIP"]; ns = w(o); o += 2
     for _ in range(ns):
         y, x, n_ = w(o), w(o + 2), w(o + 4)
         im[y, x:x + n_] = np.frombuffer(b[o + 6:o + 6 + n_], np.uint8); o += 6 + n_ + (n_ & 1)

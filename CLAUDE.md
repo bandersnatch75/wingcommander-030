@@ -98,7 +98,7 @@ francais.
   clavier et souris par `src/inputs.i` a la maniere du module d'entrees `0xcfc`, affichage de
   l'original en 68030 : vue, cockpit, textes, instruments (`src/pilots.i`, `text.i`, `cockpit.i`,
   `instruments.i`, `departure.i`, `scale.i` en 8 bits ; ecran en index converti par `src/display.i`,
-  lignes marquees : true color (defaut) ou 8 bits en plans par `c2p8.i` avec `-DECRAN8`
+  lignes marquees : true color (defaut) ou 8 bits en plans par `c2p8.i` avec `-DSCREEN8`
   (`VOLB8.PRG`) ; images, polices et tables : `make_images.py` ->
   `build/data/images.bin`) ; `-DSANS_AFFICHAGE` : rendu minimal des objets projetes ; part de la tete d'une etape du TrainSim construite depuis WC.EXE
   (`make_vol.py`, `make VOL_ETAT="capture n" -B build/data/flight_state.bin` : un etat capture),
@@ -175,14 +175,14 @@ francais.
   puis `scripts/shot.sh PROTO16.PRG 450` et `tools-py/proto_ref.py n capture.png 16` (rendu de
   reference, 0 pixel d'ecart attendu) ; `tools-py/proto_orig.py n...` : la reference comparee a la scene
   dessinee par le code original (SUPERTM.DRV dans Unicorn). Donnees : `tools-py/make_proto.py` (copie GOG).
-  `-DROT=1` (`PROT16R`, `PROT16RB`) : vaisseaux reduits tournes par `src/scale.i` ; `-DSALE=1`
+  `-DROT=1` (`PROT16R`, `PROT16RB`) : vaisseaux reduits tournes par `src/scale.i` ; `-DDIRTY=1`
   (`PROT16S`, `PROT16SB`, 16 bits) : rectangles sales (effacement et cockpit limites aux vaisseaux) ;
-  **verification : `scripts/dirty_check.sh [STEP...]`** (pas 0 a n rendus a la suite, `-DSUITE=1`,
+  **verification : `scripts/dirty_check.sh [STEP...]`** (pas 0 a n rendus a la suite, `-DSEQUENCE=1`,
   captures avec et sans SALE identiques attendues).
 - Profil : `scripts/profile.sh [STEP [N]]` (profileur de Hatari sur le pas PAS rendu sans fin,
-  `-DPROFIL_PAS`, `OPTS` : variante ; cycles et defauts du cache d'instructions par adresse).
+  `-DPROFILE_STEP`, `OPTS` : variante ; cycles et defauts du cache d'instructions par adresse).
   **Profiler avec lui avant d'optimiser** : le cache d'instructions de 256 octets decide souvent.
-  Prototype, mesures sans le TOS a la VBL : `-DSANS_DISQUETTE=1` (`flock`), `-DVBL_NU=1` (VBL
+  Prototype, mesures sans le TOS a la VBL : `-DNO_FLOPPY=1` (`flock`), `-DVBL_BARE=1` (VBL
   reduite aux compteurs ; ecran plus change par le TOS : mesures seulement) : ~0,5 ms par image.
 - Rotation et mise a l'echelle sur le 68030 : `src/scale.i` (`scl_draw` : tous les cas de
   SUPERTM ; `rot_reduced` ; `scale_enl.i` + `scale_dec.i` : agrandissement tourne et ses traces

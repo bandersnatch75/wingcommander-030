@@ -20,7 +20,7 @@ def render(step):
     Y0, Y1 = c["STRIP_Y0"], c["STRIP_Y1"]
     im[Y0:Y1 + 1] = 0
     o = c["P_ETOILES"]
-    for k in range(c["NETOILES"]):
+    for k in range(c["NSTARS"]):
         x, y, col = w(o + 6 * k), w(o + 6 * k + 2), w(o + 6 * k + 4)
         im[y, x] = col
     for k in reversed(range(c["NV"])):
@@ -44,7 +44,7 @@ def render(step):
                     xb = min(x0 + (((cc + 1) * s + accx) >> 8), 320)
                     if xa < xb:
                         im[ya:yb, xa:xb] = px[i]
-    o = c["P_COCK_BANDE"]; ns = w(o); o += 2
+    o = c["P_COCK_STRIP"]; ns = w(o); o += 2
     for _ in range(ns):
         y, x, n_ = w(o), w(o + 2), w(o + 4)
         im[y, x:x + n_] = np.frombuffer(b[o + 6:o + 6 + n_], np.uint8); o += 6 + n_ + (n_ & 1)
