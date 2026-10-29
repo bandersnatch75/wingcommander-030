@@ -1008,3 +1008,33 @@ in `CLAUDE.md` (Architecture decisions).
 - Also : `aff68` operations in English (death, lost, fm_before...), `bench.press_button`.
 - **Next** : Ctrl S (sound), views 5, 6, 8, F12 ; the map without a point to select (0x32f39) and
   with a damaged screen (0x222fa) : not done.
+
+## 2026-10-29 : the introduction (0x492c0, the conductor)
+- **Original** (overlay 1225) : MUSIC.MID block 0x13, TITLE.VGA blocks 6 to 17 (the stage, 9 musicians,
+  the conductor, the fireworks) and 3 (the logo's top) ; the scene (0x542b) ; 5 scenes : (1) the stage and
+  the 10 musicians at rest, faded in (0xf1e8 : the colours present from that of the screen's corner to
+  their values, Bresenham 0xf039) ; (2) the musicians play their letters (tables 39C9 : a pointer per
+  musician ; places 39DD : x, y, dx, dy) forwards, then backwards down to a random start (0xae23(13, 0)
+  + 9)... ; (3) the conductor's 20 gestures (39B2 ; 'p', 'q' : notes of the music, [8a88]) ; (4) the zoom
+  (SUPERTM : (x + dx di, y + dy di), scale 0x100 + 4 di dy ; di += di / 4 + 1) ; (5) the OriginFX logo
+  (block 6 images 1-3 around the middle's box, SUPERTM entry 2) coming from afar (di 5000 -> 1000 : the
+  top at 120 000 / di, the scale 256 000 / di) ; then the fireworks around it (0x3ade0 / 0x3ae00 of
+  "Victory" : one spark per image among 5, then 29 at once) ; fade to 2E16 (0xee9b). Esc : es:[0x23]
+  (0x7944 : a key) after each image. **With a sound card (772C = 1, 2), the music's position (7730) sets
+  the durations** : scene 2 until 1, scene 3 shown at 2, the logo awaited at 3, the fireworks until 5 ;
+  without, counters (31 turns, 10 images...) : a short introduction.
+- **Choice (owner)** : the path with the music (music to come : MIDI / MT-32, perhaps the DSP). Until
+  a player gives 7730 : the clock of the images, the positions at the ticks measured on the bench (AdLib :
+  339, 608, 1051, 1277, 1402 ticks of 60 Hz after the call : 24 s).
+- Model `intro.py` ; **checked** against the original (`check_intro.py` : every image of the scene buffer
+  at 0x54f8 ; the AdLib path, 7730 given at each image as the bench recorded it : **469 images out of
+  469** ; `-n`, without a sound card : 158 out of 158).
+- **68030** `src/intro.i` (`F_492c0`) ; `aff68.py INTRO=1` (the model's Falcon : 7730 by its VBLs) :
+  **674 images out of 674**, the fade (63 steps), the state : 0 gap. VOL.PRG : `intro_play` before the
+  title menu (`-DNO_INTRO` : without) : an image per VBL, the music's clock the real VBLs (hook_clock), a
+  key or a click : Esc ; the fade in (`fade_in_start`, death.i) one step per VBL. Hatari : orchestra,
+  gestures, zoom, logo, fireworks, fade, menu. `images.bin` : TITLE.VGA blocks 3, 6-17 ; `state68` :
+  39C9, 39DD, 9E66-9E9D, 7730, 2E14. SUPERTM's box at FC12 (the original : its stack).
+- aff68 : `function(..., count)` now fails when the routine is not over (it stopped silently).
+- **Next** : the attract demo before the menu (0x3cb5a, first part : "In the distant future...", the
+  scripted combat, the logo zoomed, the credits), then the music.

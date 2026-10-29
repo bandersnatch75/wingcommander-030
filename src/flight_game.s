@@ -193,6 +193,9 @@ main:
 	clr.b	$c255(a5)
 	bra	.bar
 	endc
+	ifnd	NO_INTRO
+	bsr	intro_play		; the introduction (the conductor), then the title
+	endc
 	bsr	title_menu		; title menu : Start Vega Campaign, or keys 1 to 4 : TrainSim
 	lea	state_mem,a5
 	tst.w	d0
@@ -640,6 +643,75 @@ debriefing_cdr:
 .after:	move.w	db_played,d0
 	bsr	fm_after_debrief
 	moveq	#0,d0
+	rts
+
+; The introduction (intro.i : F_492c0) : an image per VBL at most, the music's clock the real VBLs ;
+; a key newly pressed or a click : Esc ; the fade in (0xf1e8) one step per VBL.
+intro_play:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	hook_image,-(sp)
+	move.l	#ip_image,hook_image
+	move.l	#ip_key,hook_key
+	move.l	#ip_clock,hook_clock
+	move.l	#vsync,hook_tick
+	move.l	#ip_fadein,hook_fadein
+	bsr	kb_reset
+	move.b	mouse_buttons,tmn_buttons
+	bsr	clock50
+	move.l	d0,ip_t0
+	move.w	#1,disp_dac_change
+	lea	F_492c0,a0
+	bsr	logique
+	move.l	(sp)+,hook_image
+	clr.l	hook_key
+	clr.l	hook_clock
+	clr.l	hook_tick
+	clr.l	hook_fadein
+	move.w	#1,disp_dac_change
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+ip_image:				; (the screen converted, shown, a VBL)
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	screen_front,a0
+	bsr	disp_convert
+	move.l	screen_front,a0
+	bsr	show_screen
+	ifd	SCREEN16
+	bsr	black_border
+	endc
+	bsr	vsync
+	ifd	SCREEN8
+	bsr	disp_palette_write
+	endc
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+ip_clock:				; -> d0.l = VBLs since the start
+	bsr	clock50
+	sub.l	ip_t0,d0
+	rts
+ip_key:					; -> d0.w <> 0 : a key newly pressed or a click
+	bsr	kb_next
+	tst.w	d0
+	bne.s	.f
+	move.b	mouse_buttons,d0
+	move.b	tmn_buttons,d1
+	move.b	d0,tmn_buttons
+	not.b	d1
+	and.b	d1,d0
+	and.w	#1,d0
+.f:	rts
+ip_fadein:				; (0xf1e8 : from the colour of the scene's corner, a step per VBL)
+	movem.l	d0-d7/a0-a6,-(sp)
+	lea	state_mem,a5
+	moveq	#0,d0
+	move.l	disp_screen,a0
+	move.b	24*320(a0),d0
+	bsr	fade_in_start
+.l:	bsr	ip_image
+	bsr	fade_step
+	bne.s	.l
+	bsr	ip_image
+	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
 ; Title menu (title_menu.i), interactive : mouse (relative moves of ikbd.i, left button : click),
@@ -2245,6 +2317,7 @@ msg_vt:		dc.b	", wrong pixels : ",0
 	include	"trainsim.i"
 	include	"bar.i"
 	include	"barracks.i"
+	include	"intro.i"
 	include	"departure.i"
 	include	"display.i"
 	endc
@@ -2326,6 +2399,7 @@ kb_held:	ds.b	128		; keys held (kb_next)
 kb_tables:	ds.l	1		; TOS keyboard tables (Keytbl), 0 : not read yet
 nc_call:	ds.l	1		; new campaign : routine called by .logic0
 scene_tab:	ds.l	1		; scene_play : the scene's routines
+ip_t0:		ds.l	1		; intro_play : clock50 at the start
 mp_cls:		ds.w	1		; map_play : the event
 mp_code:	ds.w	1
 bt_k:		ds.w	1		; bar_talk : the conversation

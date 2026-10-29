@@ -304,6 +304,78 @@ fade_start:
 .e2:	dbra	d7,.e
 	rts
 
+; Fade in 0xf1e8 (the introduction) : d0.b = the colour of the start (the screen's corner) : the colours
+; present on the screen set to it, then led to their values (disp_dac) by fade_step (0xf039).
+; Modifies d0-d7/a0-a4.
+fade_in_start:
+	move.l	d0,d6
+	lea	fd_marks,a0
+	moveq	#256/4-1,d1
+.z:	clr.l	(a0)+
+	dbra	d1,.z
+	lea	fd_marks,a0
+	move.l	disp_screen,a1
+	move.w	#64000/2-1,d1
+	moveq	#0,d0
+.m:	move.b	(a1)+,d0
+	st	(a0,d0.w)
+	move.b	(a1)+,d0
+	st	(a0,d0.w)
+	dbra	d1,.m
+	lea	disp_dac,a2
+	and.w	#$ff,d6
+	move.w	d6,d0
+	mulu	#3,d0
+	lea	fd_start,a3		; (the start's components, kept : the colour is among those changed)
+	move.b	(a2,d0.w),(a3)
+	move.b	1(a2,d0.w),1(a3)
+	move.b	2(a2,d0.w),2(a3)
+	lea	fd_idx,a1
+	lea	fd_cur,a4
+	moveq	#0,d5			; M
+	moveq	#0,d0			; colour
+	moveq	#0,d7			; components
+.c:	tst.b	(a0,d0.w)
+	beq.s	.nc
+	move.b	d0,(a1)+
+	move.w	d0,d1
+	mulu	#3,d1
+	moveq	#0,d2
+.k:	moveq	#0,d4
+	move.b	(a3,d2.w),d4		; start
+	moveq	#0,d3
+	move.b	(a2,d1.w),d3		; target
+	move.w	d4,(a4)+		; (fd_cur : the start)
+	move.b	d4,(a2,d1.w)		; (disp_dac : the start)
+	sub.w	d4,d3
+	move.w	#1,FD_DIR-2(a4)
+	tst.w	d3
+	bge.s	.p
+	neg.w	d3
+	move.w	#-1,FD_DIR-2(a4)
+.p:	move.w	d3,FD_D-2(a4)
+	cmp.w	d5,d3
+	ble.s	.q
+	move.w	d3,d5
+.q:	addq.w	#1,d1
+	addq.w	#1,d7
+	addq.w	#1,d2
+	cmp.w	#3,d2
+	blt.s	.k
+.nc:	addq.w	#1,d0
+	cmp.w	#256,d0
+	blt.s	.c
+	move.w	d7,fd_n
+	move.w	d5,fd_max
+	move.w	d5,fd_cpt
+	lsr.w	#1,d5
+	lea	fd_cur+FD_ERR,a0
+	bra.s	.e2
+.e:	move.w	d5,(a0)+
+.e2:	dbra	d7,.e
+	move.w	#1,disp_dac_change
+	rts
+
 ; A step of the fade -> d0 = 0 (Z) when it is over ; else components advanced, disp_dac written
 ; (colours present), disp_dac_change. Modifies d0-d4/a0-a4.
 fade_step:
@@ -362,6 +434,7 @@ fade_restore:
 
 	section	bss
 fd_saved:	ds.b	768
+fd_start:	ds.b	4
 hook_fade:	ds.l	1		; fade of the screen (VOL.PRG : flight_game.s) : d0 = target colour
 fd_n:		ds.w	1		; components (3 per colour present)
 fd_max:		ds.w	1		; M

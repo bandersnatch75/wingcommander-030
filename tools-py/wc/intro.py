@@ -24,7 +24,11 @@ GESTURES = 0x39B2       # the conductor's gestures : 20 letters ('a' : image 0)
 POSES = 0x39C9          # per musician : a pointer to its letters (images ; + 0x1F : the last one)
 PLACES = 0x39DD         # per musician : x, y, dx, dy (8 bytes ; 9 : the conductor, 3A25)
 CONDUCTOR = 9           # (TITLE.VGA block 0x10, 9E8E)
-BOX = 0xFC00            # SUPERTM's box (x0, y0, x1, y1 ; the original : its stack ; cockpit.LOCALS)
+# The Falcon (until a music player gives 7730) : the music's positions 1 to 5 at these ticks of 60 Hz
+# after the start (the bench's AdLib : 0x492c0 called at tick 0) ; one VBL (50 Hz) per image or per turn
+# of a wait.
+MUSIC_TICKS = (339, 608, 1051, 1277, 1402)
+BOX = 0xFC12
 
 
 def _has_screen(m):
@@ -54,9 +58,17 @@ def _place(m, k):
     return m.w(a), m.w(a + 2), m.w(a + 4), m.w(a + 6)
 
 
+def _clock(m):                           # (the Falcon : a VBL more, the music's position)
+    m.intro_vbl = getattr(m, "intro_vbl", 0) + 1
+    t = m.intro_vbl * 6 // 5
+    m.sw(0x7730, sum(1 for x in MUSIC_TICKS if t >= x))
+
+
 def _show(m):
     m.display(0x54F8)
     m.image()
+    if getattr(m, "falcon", False):
+        _clock(m)
 
 
 def _key(m):                             # 0x7944 : a key pressed -> Esc
@@ -67,7 +79,10 @@ def _key(m):                             # 0x7944 : a key pressed -> Esc
 
 def _wait(m, n):                         # with a sound card : the music's position n awaited (m.tick : the
     while not _key(m) and m.w(0x7730) < n:   #  music goes on : the Falcon's clock, or the bench's record)
-        m.tick()
+        if getattr(m, "falcon", False):
+            _clock(m)
+        else:
+            m.tick()
 
 
 def _due(m):                             # B0 counted down : an image due every [B2] turns
@@ -78,8 +93,8 @@ def _due(m):                             # B0 counted down : an image due every 
     return False
 
 
-def _sound_card(m):
-    return m.w(0x772C) in (1, 2)
+def _sound_card(m):                      # (the Falcon : the path with the music)
+    return getattr(m, "falcon", False) or m.w(0x772C) in (1, 2)
 
 
 def F_49475(m, y):
@@ -305,6 +320,9 @@ def F_492c0(m):
     stops), with a sound card the end of the music awaited, the fireworks ; then the music stopped, a fade
     to 2E16, the screen filled, the palette given back, the blocks freed."""
     m.esc = 0
+    if getattr(m, "falcon", False):
+        m.intro_vbl = 0
+        m.sw(0x7730, 0)
     m.sl(MUSIC, m.display_l(0x72DB, 7, 0x13, 0))
     for k in range(0xC):
         if m.w(0x2E14) == 3 and 7 <= k <= 9:

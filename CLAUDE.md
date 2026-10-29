@@ -113,7 +113,9 @@ Old (French) names -> new : `docs/english-names.txt`.
   `bar_killboard`) ; the TrainSim -> a flight ; in flight, the radio (C, 1-9 : `src/radio.i`, model
   `radio.py`), keys H, B, V, M, F8, views F1-F7 and F9 (`loop.i`, `p_view_target`,
   `p_view_tactical`), the navigation map N (`navmap.i` `map_fl_*`, VOL.PRG `map_play` ;
-  `MAP=n [MAP_ESC=1] KEYS="t:31" aff68.py c` : n turns of the map) ; `KEYS="t:code,..." aff68.py` : keys at turn t ; `check_ia.py -r "step:key"`,
+  `MAP=n [MAP_ESC=1] KEYS="t:31" aff68.py c` : n turns of the map) ; the introduction before the menu
+  (`src/intro.i`, model `intro.py`, `check_intro.py [-n]` against the original, `INTRO=1 aff68.py 0 1` ;
+  `-DNO_INTRO` : without) ; `KEYS="t:code,..." aff68.py` : keys at turn t ; `check_ia.py -r "step:key"`,
   `check_pc.py -k "step:key"` (bench.KEYS : f1-f12...) ;
   `-DSTART_MISSION` : VOL.PRG starts with mission 1, without briefing) ;
   keys 1 to 4 : TrainSim against opponent n ; Esc : exit ; `MENU=1 aff68.py` : menu compared

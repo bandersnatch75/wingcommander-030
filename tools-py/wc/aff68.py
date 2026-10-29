@@ -46,7 +46,7 @@ import flight  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "build/u68"
 MODULES = ["flight.i", "ia.i", "combat.i", "loop.i", "mission.i", "asteroids.i", "scale.i", "pilots.i",
-           "text.i", "cockpit.i", "instruments.i", "departure.i", "navmap.i", "briefing.i", "autopilot.i", "death.i", "ejection.i", "landing.i", "debriefing.i", "mission_end.i", "funeral.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i"]
+           "text.i", "cockpit.i", "instruments.i", "departure.i", "navmap.i", "briefing.i", "autopilot.i", "death.i", "ejection.i", "landing.i", "debriefing.i", "mission_end.i", "funeral.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i", "intro.i"]
 SYMS = ["disp_cine", "disp_fade_seen", "disp_images", "disp_screen", "disp_view", "disp_heap", "disp_map", "disp_dac", "si_6e29",
         "nm_code", "disp_script", "disp_near", "disp_far", "disp_skip", "flight_fast", "map_request"]
 DGROUP, SCREEN, VIEW, HEAP, MAP, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
@@ -377,7 +377,7 @@ class Aff68:
                         for name, byte_data in (("68", e), ("mod", self.images_model[n[0]])):
                             im = Image.frombytes("P", (320, 200), bytes(byte_data))
                             im.putpalette(pal)
-                            im.save(Path(cine) / f"ecart_{n[0]:03d}_{name}.png")
+                            im.save(Path(cine) / f"gap_{n[0]:03d}_{name}.png")
             n[0] += 1
             if cine and n[0] % 10 == 1:
                 from PIL import Image
@@ -405,7 +405,7 @@ class Aff68:
 
             def written(mu, access, a, n, v, _):
                 pc = mu.reg_read(UC_M68K_REG_PC)
-                print(f"  ecriture {a - DGROUP:04X} ({n}) = {v & ((1 << 8 * n) - 1):x} : {place(syms, pc)}")
+                print(f"  write {a - DGROUP:04X} ({n}) = {v & ((1 << 8 * n) - 1):x} : {place(syms, pc)}")
             mu.hook_add(UC_HOOK_MEM_WRITE, written, begin=DGROUP + lo, end=DGROUP + hi)
 
     def call(self, op, script=b"", d1=0):
@@ -424,8 +424,8 @@ class Aff68:
             raise RuntimeError(f"{op} : {e} (pc {mu.reg_read(UC_M68K_REG_PC):#x})")
         return struct.unpack(">h", mu.mem_read(self.addr["nm_code"], 2))[0]
 
-    def function(self, name, **regs):
-        """Direct call of a routine (registers d0..a6 given as longs) -> d0."""
+    def function(self, name, count=50_000_000, **regs):
+        """Direct call of a routine (registers d0..a6 given as longs ; count : instructions at most) -> d0."""
         from unicorn import m68k_const as K
         mu = self.mu
         if not hasattr(self, "syms"):
@@ -435,7 +435,9 @@ class Aff68:
         mu.reg_write(UC_M68K_REG_A5, DGROUP)
         for r, v in regs.items():
             mu.reg_write(getattr(K, "UC_M68K_REG_" + r.upper()), v & 0xFFFFFFFF)
-        mu.emu_start(self.syms[name], RETURN, count=50_000_000)
+        mu.emu_start(self.syms[name], RETURN, count=count)
+        if mu.reg_read(UC_M68K_REG_PC) != RETURN:
+            raise RuntimeError(f"{name} : not over after {count} instructions")
         return mu.reg_read(UC_M68K_REG_D0)
 
     def write_var(self, name, v, f=">h"):
@@ -604,6 +606,8 @@ def main():
         return bar_case(m, u)
     if __import__("os").environ.get("BARRACKS"):
         return barracks_case(m, u)
+    if __import__("os").environ.get("INTRO"):
+        return intro_case(m, u)
     if __import__("os").environ.get("FORCED"):      # FORCED=1 : TrainSim stage 2 of a new campaign
         for a, v in ((0x3004, 1), (0x3079, 2), (0xC178, 0x10)):   # (3004 : the wave forced ; C178 :
                                                                    #  as the title leaves it)
@@ -1029,6 +1033,36 @@ def bar_case(m, u):
     if not compare(m, u, "bar : finish"):
         return 1
     print("bar : 0 gap")
+    return 0
+
+
+def intro_case(m, u):
+    """INTRO=1 : the introduction (intro.py / intro.i : the path with the music, its clock the VBLs) after
+    the init : each image compared, then the state (DGROUP, screen) at the end ; the fade (0xee9b)."""
+    import intro
+    u.images_model.clear()
+    u.cine_n[0] = 0
+    u.cine_gaps.clear()
+    u.fade["ref"] = None
+    m.image = lambda: u.images_model.append(bytes(m.ram[0xA0000:0xA0000 + 64000]))
+    try:
+        intro.F_492c0(m)
+    except ia.NotModelled as e:
+        print("intro : model :", e)
+        return 1
+    u.function("F_492c0", count=2_000_000_000)
+    nm = struct.unpack(">h", u.read(u.syms["nm_code"], 2))[0]
+    if nm:
+        print("intro : branch not modelled", nm)
+        return 1
+    fd = u.fade
+    fd_ok = fd["ref"] is not None and fd["k"] == len(fd["ref"]) and not fd["gaps"]
+    print(f"  (intro : {len(u.images_model)} images, 68030 {u.cine_n[0]}, {len(u.cine_gaps)} different ;"
+          f" fade : {fd['k']} steps of {len(fd['ref'] or [])}, {fd['gaps']} different)")
+    if u.cine_gaps or u.cine_n[0] != len(u.images_model) or not fd_ok or not compare(m, u, "intro"):
+        print("intro : gaps", u.cine_gaps[:4])
+        return 1
+    print("intro : 0 gap")
     return 0
 
 
