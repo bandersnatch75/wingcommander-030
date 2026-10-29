@@ -1,38 +1,38 @@
-; instruments.i - instruments du cockpit en 68030 (0x24bba, a chaque tour de la boucle du vol) et
-; cockpit au debut d'une etape (0x3ea73), chargement du cockpit (0x3f068), contextes de texte du
-; demarrage (0x3fd1b), curseur de la souris (0xe3cb) ; frontieres a la maniere du Falcon (world.py :
-; poignees d'images, tas fixes, tampon de la vue). Au pixel pres comme le modele
-; (tools-py/wc/instruments.py, cockpit.py). A inclure apres cockpit.i.
+; instruments.i - instruments of the cockpit in 68030 (0x24bba, at each turn of the flight loop) and
+; cockpit at the start of a stage (0x3ea73), loading of the cockpit (0x3f068), text contexts of the
+; start (0x3fd1b), mouse cursor (0xe3cb) ; boundaries the Falcon's way (world.py :
+; image handles, fixed heaps, buffer of the view). To the pixel like the model
+; (tools-py/wc/instruments.py, cockpit.py). To include after cockpit.i.
 
 I_TYPE		equ	$BD1A
 I_PROF		equ	$B862
 I_CLASS	equ	$BFF8
 I_STATE		equ	$CA56
-I_FLAGS		equ	$8D8E		; clignotants / voyants (octets) ; 8CA8 : dernier etat dessine
-I_BUFFER	equ	$9772		; chaine de travail (nombres)
-I_PX		equ	$8CC8		; points du radar (x, y ; couleur dessous)
+I_FLAGS		equ	$8D8E		; blinkers / lights (bytes) ; 8CA8 : last state drawn
+I_BUFFER	equ	$9772		; work string (numbers)
+I_PX		equ	$8CC8		; points of the radar (x, y ; colour underneath)
 I_PY		equ	$8CDE
 I_SUB		equ	$8D78
-HEAP_NEAR	equ	$E464		; allocations dans le DGROUP (comme world.py)
-HEAP_FAR	equ	$8000		; segments des tampons lointains
-TABLE_VIEW	equ	$FE70		; table des lignes de la vue (DGROUP, hors du tas proche ; 200 lignes au plus)
-TABLE_VGA	equ	$830C		; table des lignes de l'ecran (DGROUP)
+HEAP_NEAR	equ	$E464		; allocations in the DGROUP (like world.py)
+HEAP_FAR	equ	$8000		; segments of the far buffers
+TABLE_VIEW	equ	$FE70		; table of the lines of the view (DGROUP, outside the near heap ; 200 lines at most)
+TABLE_VGA	equ	$830C		; table of the lines of the screen (DGROUP)
 
 	section	text
 
-; division C (quotient tronque vers 0) : d0.l / d1.w -> d0.w (divs) ; reste : d0 haut
-; (utilises en ligne : divs, swap)
+; C division (quotient truncated towards 0) : d0.l / d1.w -> d0.w (divs) ; remainder : d0 high
+; (used inline : divs, swap)
 
-; fiche de la classe du joueur -> a0 (0x49DC + 0x6F [BFF8])
+; record of the player's class -> a0 (0x49DC + 0x6F [BFF8])
 cls_player:
 	move.w	I_CLASS(a5),d0
 	mulu	#$6F,d0
 	lea	$49DC(a5,d0.l),a0
 	rts
 
-; d0.w = (C pas : periode) clignotant d1.w : 0x21ce6 (C0B8 pas courant)
-; d0.w = periode, d1.w = indice
-cligno:
+; d0.w = (C step : period) blinker d1.w : 0x21ce6 (C0B8 current step)
+; d0.w = period, d1.w = index
+blinker:
 	cmp.w	#$14,d0
 	blt.s	.a
 	clr.b	I_FLAGS(a5,d1.w)
@@ -48,8 +48,8 @@ cligno:
 .b:	eor.b	#1,I_FLAGS(a5,d1.w)
 .f:	rts
 
-; --- choix de la cible (0x240b1) ------------------------------------------------------------------
-; 0x23f78 -> d0 = 1 si un candidat est ennemi
+; --- choice of the target (0x240b1) --------------------------------------------------------------------
+; 0x23f78 -> d0 = 1 if a candidate is an enemy
 cand_23f78:
 	movem.l	d4-d6,-(sp)
 	moveq	#0,d6
@@ -86,12 +86,12 @@ cand_23f78:
 	movem.l	(sp)+,d4-d6
 	rts
 
-; 0x240b1 : cible du joueur (C284)
+; 0x240b1 : target of the player (C284)
 target_240b1:
 	ENTER
 	move.b	$C284(a5),d4
 	ext.w	d4			; si
-	moveq	#1,d7			; choisir
+	moveq	#1,d7			; choose
 	cmp.w	#-1,d4
 	beq.s	.a
 	move.w	d4,d0
@@ -100,7 +100,7 @@ target_240b1:
 	bne.s	.a
 	st	$C284(a5)
 	moveq	#-1,d4
-.a:	move.w	d4,d5			; avant
+.a:	move.w	d4,d5			; front
 	tst.w	$6641(a5)
 	beq.s	.b
 	move.w	$C752(a5),d0
@@ -132,7 +132,7 @@ target_240b1:
 	bne.s	.c2
 	clr.w	$6641(a5)
 .c2:	bsr	cand_23f78
-	move.w	d0,d6			; ennemi
+	move.w	d0,d6			; enemy
 	move.b	$6649(a5),d3
 	ext.w	d3			; n
 	bne.s	.d
@@ -196,7 +196,7 @@ target_240b1:
 .g:	move.w	#-1,$6638(a5)
 .r:	LEAVE
 
-; --- pannes au hasard (0x2deda) : d0.w = si (registre de 0x6e29) ---------------------------------
+; --- random damage (0x2deda) : d0.w = si (register of 0x6e29) -----------------------------------------
 failures_2deda:
 	ENTER
 	sub.w	#$2DB4,d0
@@ -219,7 +219,7 @@ failures_2deda:
 	cmp.b	#2,$D24C(a5)		; 0x2de87 (0, 2)
 	bgt.s	.nm
 	bra.s	.f
-.d:	bsr	cls_player		; carburant D22C
+.d:	bsr	cls_player		; fuel D22C
 	move.w	$10(a0),d0
 	subq.w	#3,d0
 	move.b	$D22C(a5),d1
@@ -228,13 +228,13 @@ failures_2deda:
 	bge.s	.f
 	subq.b	#1,$D22C(a5)
 .f:	LEAVE
-.nm:	NONMOD	80			; (panne et message 0x2de87)
+.nm:	NONMOD	80			; (damage and message 0x2de87)
 
-; --- jauges ---------------------------------------------------------------------------------------
-; 0x21636 : jauge d0.w a d1.w pour cent
+; --- gauges -------------------------------------------------------------------------------------------
+; 0x21636 : gauge d0.w at d1.w per cent
 jauge:
 	ENTER
-	moveq	#-1,d5			; case de jg_image (deux par jauge, 0-7 ; sinon sans cache)
+	moveq	#-1,d5			; cell of jg_image (two per gauge, 0-7 ; else without cache)
 	cmp.w	#JG_N/2,d0
 	bhs.s	.c
 	move.w	d0,d5
@@ -244,7 +244,7 @@ jauge:
 	lsl.w	#7,d2
 	lsl.w	#4,d0
 	add.w	d0,d2
-	lea	$443C(a5,d2.w),a2	; table de la jauge
+	lea	$443C(a5,d2.w),a2	; table of the gauge
 	move.w	$A(a2),d4		; maximum
 	muls	d4,d1
 	divs	#100,d1			; si
@@ -264,7 +264,7 @@ jauge:
 	move.w	2(a2),p_x
 	move.w	4(a2),p_y
 	move.l	$9EF8(a5),p_img
-	move.w	(a2),d0			; genre
+	move.w	(a2),d0			; kind
 	cmp.w	#2,d0
 	bge.s	.h
 	cmp.w	#1,d0
@@ -314,13 +314,13 @@ jauge:
 	bsr	jg_image1
 .f:	LEAVE
 
-; Images des jauges (decoupe du descripteur A854, sur l'ecran) : une image sautee si cette case
-; (jauge x 2 + partie) l'a deja dessinee avec le meme descripteur (decoupe comprise), la meme
-; position, la meme image, et que rien d'autre n'a ecrit dans sa decoupe depuis (jg_dirty, appele
-; par mark_zone, pixel_addr et su_copy) : memes operations de peinture sur la meme zone, memes
-; points. d0.w = case (< 0 : tm_image) ; jg_image1 : partie 1.
+; Images of the gauges (clipping of the descriptor A854, on the screen) : an image skipped if this cell
+; (gauge x 2 + part) has already drawn it with the same descriptor (clipping included), the same
+; position, the same image, and nothing else has written into its clipping since (jg_dirty, called
+; by mark_zone, pixel_addr and su_copy) : same paint operations on the same area, same
+; points. d0.w = cell (< 0 : tm_image) ; jg_image1 : part 1.
 JG_N		equ	16
-JG_T		equ	24		; descripteur (12 octets), p_x/p_y, p_img, p_idx, valide, sale
+JG_T		equ	24		; descriptor (12 bytes), p_x/p_y, p_img, p_idx, valid, dirty
 jg_image1:
 	tst.w	d0
 	bmi	tm_image
@@ -328,7 +328,7 @@ jg_image1:
 jg_image:
 	tst.w	d0
 	bmi	tm_image
-	cmp.w	#$A000,$A854(a5)	; (sur l'ecran seulement : marques de l'ecran)
+	cmp.w	#$A000,$A854(a5)	; (on the screen only : marks of the screen)
 	bne	tm_image
 	lea	jg_cells,a0
 	mulu.w	#JG_T,d0
@@ -356,8 +356,8 @@ jg_image:
 	move.w	p_idx,d1
 	cmp.w	20(a0),d1
 	bne.s	.d
-	rts				; (deja a l'ecran)
-.d:	move.l	a0,jg_owner		; (ses propres marques ne la salissent pas)
+	rts				; (already on the screen)
+.d:	move.l	a0,jg_owner		; (its own marks do not make it dirty)
 	move.l	(a1)+,(a0)+
 	move.l	(a1)+,(a0)+
 	move.l	(a1),(a0)+
@@ -366,7 +366,7 @@ jg_image:
 	move.w	p_idx,(a0)+
 	st	(a0)+
 	sf	(a0)
-	movem.w	$A858(a5),d0-d1		; boite des cases (x0, y0 ; puis x1, y1)
+	movem.w	$A858(a5),d0-d1		; box of the cells (x0, y0 ; then x1, y1)
 	cmp.w	jg_bx0,d0
 	bge.s	.b1
 	move.w	d0,jg_bx0
@@ -384,14 +384,14 @@ jg_image:
 	clr.l	jg_owner
 	rts
 
-; cases de jg_image toutes vides. Garde les registres.
+; cells of jg_image all empty. Keeps the registers.
 jg_clear:
 	movem.l	d0/a0,-(sp)
 	lea	jg_cells,a0
 	move.w	#JG_N*JG_T/2-1,d0
 .z:	clr.w	(a0)+
 	dbra	d0,.z
-	lea	jg_cells+10,a0		; y1 des cases vides = -$8000 (jg_dirty : jamais touchees)
+	lea	jg_cells+10,a0		; y1 of the empty cells = -$8000 (jg_dirty : never touched)
 	moveq	#JG_N-1,d0
 .y:	move.w	#-$8000,(a0)
 	lea	JG_T(a0),a0
@@ -402,8 +402,8 @@ jg_clear:
 	movem.l	(sp)+,d0/a0
 	rts
 
-; zone ecrite de l'ecran (x d2 a d3, y d0 a d1, compris) : cases de jg_image qu'elle touche salies
-; (sauf celle qui dessine). Garde les registres.
+; area of the screen written (x d2 to d3, y d0 to d1, included) : cells of jg_image it touches made dirty
+; (except the one drawing). Keeps the registers.
 jg_dirty:
 	cmp.w	jg_by1,d0
 	bgt.s	.f
@@ -416,7 +416,7 @@ jg_dirty:
 	movem.l	d4/a0,-(sp)
 	lea	jg_cells,a0
 	moveq	#JG_N-1,d4
-.c:	cmp.w	10(a0),d0		; (case vide : y1 = -$8000)
+.c:	cmp.w	10(a0),d0		; (empty cell : y1 = -$8000)
 	bgt.s	.n
 	cmp.w	6(a0),d1
 	blt.s	.n
@@ -432,7 +432,7 @@ jg_dirty:
 	movem.l	(sp)+,d4/a0
 .f:	rts
 
-; 0x21e3e : carburant (jauge 0, clignotant 6), energie des canons (jauge 1)
+; 0x21e3e : fuel (gauge 0, blinker 6), energy of the guns (gauge 1)
 gauges_21e3e:
 	move.l	d4,-(sp)
 	bsr	cls_player
@@ -442,7 +442,7 @@ gauges_21e3e:
 	divs.l	d1,d0
 	move.w	d0,d4
 	moveq	#6,d1
-	bsr	cligno
+	bsr	blinker
 	moveq	#0,d0
 	move.w	d4,d1
 	bsr	jauge
@@ -450,9 +450,9 @@ gauges_21e3e:
 	move.w	$BE3A(a5),d1
 	bsr	jauge
 	move.l	(sp)+,d4
-	; (puis l'alarme)
+	; (then the alarm)
 
-; alarme des boucliers (campagne, fin de 0x21e3e) : voyant 3, son (8D98)
+; alarm of the shields (campaign, end of 0x21e3e) : light 3, sound (8D98)
 alarm:
 	tst.w	$3077(a5)
 	bne.s	.f
@@ -465,7 +465,7 @@ alarm:
 	bge.s	.ar
 	moveq	#2,d0
 	moveq	#3,d1
-	bsr	cligno
+	bsr	blinker
 	tst.l	$8D98(a5)
 	beq.s	.s
 	move.w	$C0B8(a5),d0
@@ -480,14 +480,14 @@ alarm:
 	bsr	disp_sound
 .s0:	move.l	d0,$8D98(a5)
 	rts
-.ar:	tst.l	$8D98(a5)		; (son arrete : 0x8494)
+.ar:	tst.l	$8D98(a5)		; (sound stopped : 0x8494)
 	beq.s	.f
 	clr.l	$8D98(a5)
 	clr.b	$8D91(a5)
 .f:	rts
 
-; 0x6f38 : niveau des degats du joueur (0 a 3) -> d0 : moteur (C17A x 5), structure (D22C x 30 /
-; [+0x10] de la classe), blindages (4 x (max - reste) / max, x 2)
+; 0x6f38 : level of the player's damage (0 to 3) -> d0 : engine (C17A x 5), structure (D22C x 30 /
+; [+0x10] of the class), armours (4 x (max - left) / max, x 2)
 damage_6f38:
 	movem.l	d2-d4,-(sp)
 	bsr	cls_player
@@ -532,7 +532,7 @@ pour_cent:
 	divs	d1,d0
 	rts
 
-; 0x21f2b : boucliers et blindage
+; 0x21f2b : shields and armour
 gauges_21f2b:
 	ENTER
 	bsr	cls_player
@@ -566,7 +566,7 @@ gauges_21f2b:
 	bsr	pour_cent
 	move.w	d0,d4
 	moveq	#0,d1
-	bsr	cligno
+	bsr	blinker
 	moveq	#6,d0
 	move.w	d4,d1
 	bsr	jauge
@@ -581,7 +581,7 @@ gauges_21f2b:
 	bsr	pour_cent
 	move.w	d0,d4
 	moveq	#1,d1
-	bsr	cligno
+	bsr	blinker
 	moveq	#7,d0
 	move.w	d4,d1
 	bsr	jauge
@@ -593,7 +593,7 @@ gauges_21f2b:
 	bsr	field
 	LEAVE
 
-; 0x21d42 : voyants 0 a 6, redessines au changement
+; 0x21d42 : lights 0 to 6, redrawn on change
 lights_21d42:
 	ENTER
 	move.w	$C752(a5),d0
@@ -605,7 +605,7 @@ lights_21d42:
 	bsr	auto_21c4e
 	move.b	d0,$8D92(a5)
 .a:	move.b	$BFF4(a5),d5
-	ext.w	d5			; classe du cockpit
+	ext.w	d5			; class of the cockpit
 	moveq	#0,d4
 .i:	move.b	$8CA8(a5,d4.w),d0
 	cmp.b	I_FLAGS(a5,d4.w),d0
@@ -637,10 +637,10 @@ lights_21d42:
 	blt	.i
 	LEAVE
 
-; 0x21c4e (0) -> d0 = 1 si le pilote automatique est permis (voyant AUTO) : pas pres du point de
-; navigation (8 000), pas d'ennemi (equipe 1) a moins de 16 000 (0x21bfa, 0x2840a), pas de C362 ;
-; auto_21c4e_msg (0x21c4e (1), touche A) : refus annonce en bas de l'ecran de droite (0x21b81 :
-; textes 0x814, 0x821, 0x82C).
+; 0x21c4e (0) -> d0 = 1 if the autopilot is allowed (light AUTO) : not near the navigation
+; point (8 000), no enemy (team 1) closer than 16 000 (0x21bfa, 0x2840a), no C362 ;
+; auto_21c4e_msg (0x21c4e (1), key A) : refusal announced at the bottom of the right screen (0x21b81 :
+; texts 0x814, 0x821, 0x82C).
 auto_21c4e:
 	moveq	#0,d0
 auto_21c4e_msg:
@@ -704,7 +704,7 @@ auto_21c4e_msg:
 	movem.l	(sp)+,d4-d5/a2
 	rts
 
-; 0x24217 : voyant 2 (missile ennemi verrouille sur le joueur)
+; 0x24217 : light 2 (enemy missile locked on the player)
 light_24217:
 	moveq	#0,d0
 	bsr	F_45589
@@ -712,13 +712,13 @@ light_24217:
 	beq.s	.n
 	moveq	#1,d0
 	moveq	#2,d1
-	bra	cligno			; (musique 0x7eeb : sans effet)
+	bra	blinker			; (music 0x7eeb : without effect)
 .n:	clr.b	$8D90(a5)
 	rts
 
-; --- champs de texte ------------------------------------------------------------------------------
-; 0x215e6 : rectangle (d0, d1) - (d2, d3) de l'ecran rempli de p_col (TM 11 sur une copie du
-; descripteur), s'il n'est pas vide
+; --- text fields --------------------------------------------------------------------------------------
+; 0x215e6 : rectangle (d0, d1) - (d2, d3) of the screen filled with p_col (TM 11 on a copy of the
+; descriptor), if it is not empty
 rect_215e6:
 	cmp.w	d2,d0
 	bgt.s	.f
@@ -730,19 +730,19 @@ rect_215e6:
 	clr.w	p_dclip
 .f:	rts
 
-; 0x21889 : champ d0.w (table 8D48 + 8 champ : contexte, x, y, fin du precedent ; x = -0x63 :
-; absent), chaine du DGROUP d1.w : texte, puis fond (2E16) jusqu'a la fin du precedent
+; 0x21889 : field d0.w (table 8D48 + 8 field : context, x, y, end of the previous one ; x = -0x63 :
+; absent), string of the DGROUP d1.w : text, then background (2E16) up to the end of the previous one
 field:
 	ENTER
 	lsl.w	#3,d0
-	lea	$8D48(a5,d0.w),a4	; table du champ
+	lea	$8D48(a5,d0.w),a4	; table of the field
 	cmp.w	#-$63,2(a4)
 	beq.s	.f
 	move.w	d1,d4
 	move.w	(a4),TX_CTX(a5)
 	moveq	#0,d0
 	move.w	(a4),d0
-	lea	(a5,d0.l),a3		; contexte
+	lea	(a5,d0.l),a3		; context
 	move.w	2(a4),2(a3)
 	move.w	4(a4),4(a3)
 	move.w	d4,d0
@@ -764,7 +764,7 @@ field:
 	move.w	2(a3),6(a4)
 .f:	LEAVE
 
-; 0x21838 : champ d0.w sur le contexte d1.w (position courante, fin 0)
+; 0x21838 : field d0.w on context d1.w (current position, end 0)
 field_21838:
 	lsl.w	#3,d0
 	lea	$8D48(a5,d0.w),a0
@@ -776,7 +776,7 @@ field_21838:
 	clr.w	6(a0)
 	rts
 
-; 0x221fa : vitesses (consigne B9F6 >> 8 x 10 : champ 2 ; reelle |CAE2| x 10 : champ 3)
+; 0x221fa : speeds (set point B9F6 >> 8 x 10 : field 2 ; real |CAE2| x 10 : field 3)
 speeds_221fa:
 	move.w	#$9EC4,TX_CTX(a5)
 	move.l	$B9F6(a5),d0
@@ -798,8 +798,8 @@ speeds_221fa:
 	move.w	#I_BUFFER,d1
 	bra	field
 
-; --- radar (0x231de) ------------------------------------------------------------------------------
-; point (d1, d2) de l'ecran a la couleur d0.w
+; --- radar (0x231de) -----------------------------------------------------------------------------------
+; point (d1, d2) of the screen in colour d0.w
 point_screen:
 	move.w	#C_SCREEN,p_desc
 	clr.w	p_dclip
@@ -808,7 +808,7 @@ point_screen:
 	move.w	d0,p_col
 	bra	tm_point
 
-; 0x23013 : points du radar effaces (couleur sauvee rendue), marque du point de navigation rendue
+; 0x23013 : points of the radar cleared (saved colour given back), mark of the navigation point given back
 radar_23013:
 	move.l	d4,-(sp)
 	move.w	$77B(a5),d4
@@ -820,7 +820,7 @@ radar_23013:
 	move.w	I_SUB(a5,d4.w),d0
 	bsr	point_screen
 	clr.w	I_PX(a5,d4.w)
-.a:	tst.w	$8CDC(a5)		; marque du point de navigation rendue
+.a:	tst.w	$8CDC(a5)		; mark of the navigation point given back
 	beq.s	.b
 	move.w	#C_SCREEN,p_desc
 	clr.w	p_dclip
@@ -847,7 +847,7 @@ radar_23013:
 	move.l	(sp)+,d4
 	rts
 
-; 0x2314b : couleur du point de l'objet d0.w -> d0.w, ou -1 (pas de point)
+; 0x2314b : colour of the point of object d0.w -> d0.w, or -1 (no point)
 radar_colour:
 	move.w	d0,d1
 	add.w	d1,d1
@@ -902,7 +902,7 @@ radar_231de:
 	bsr	radar_colour
 	tst.w	d0
 	bmi	.n
-	move.w	d0,d7			; couleur
+	move.w	d0,d7			; colour
 	move.w	d4,d0
 	muls	#12,d0
 	lea	$CE9A(a5,d0.l),a0
@@ -932,7 +932,7 @@ radar_231de:
 	ble	.i
 	moveq	#1,d0
 	bsr	F_22029
-	cmp.w	#5,d0			; point de navigation choisi : image 2 de [A84C]
+	cmp.w	#5,d0			; chosen navigation point : image 2 of [A84C]
 	bne.s	.cb
 	moveq	#1,d0
 	bsr	F_230d2
@@ -967,12 +967,12 @@ radar_231de:
 	move.w	I_PY(a5,d4.w),d2
 	bsr	point_screen
 .f:	LEAVE
-.nm:	NONMOD	84			; (objet sur la camera)
-.nm2:	NONMOD	85			; (point de navigation sur la camera)
+.nm:	NONMOD	84			; (object on the camera)
+.nm2:	NONMOD	85			; (navigation point on the camera)
 
-; 0x22ed7 : point du radar de l'objet d0.w (10 : point de navigation) pour l'azimut d1.w et
-; l'elevation d2.w : x = az / 4 (|az| < 45) ou az / 6, y = -el / 3, + centre, bornes (475C + 12
-; cockpit) -> d1, d2 ; 8CBA, 8CBC, PX / PY de l'objet
+; 0x22ed7 : radar point of object d0.w (10 : navigation point) for azimuth d1.w and
+; elevation d2.w : x = az / 4 (|az| < 45) or az / 6, y = -el / 3, + centre, bounds (475C + 12
+; cockpit) -> d1, d2 ; 8CBA, 8CBC, PX / PY of the object
 point_22ed7:
 	movem.l	d0/a2,-(sp)
 	move.b	$BFF4(a5),d3
@@ -1014,8 +1014,8 @@ point_22ed7:
 	move.l	(sp)+,a2
 	rts
 
-; --- ecrans de gauche et de droite (0x24a1f) ---------------------------------------------------------
-; 0x2211a : ecran d0.w efface (2E16) ; mode retenu en CA46 + 2 i
+; --- left and right screens (0x24a1f) -------------------------------------------------------------------
+; 0x2211a : screen d0.w cleared (2E16) ; mode kept at CA46 + 2 i
 screen_2211a:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -1037,9 +1037,9 @@ screen_2211a:
 	move.w	d0,$CA46(a5,d4.w)
 	move.l	(sp)+,d4
 	rts
-.nm:	NONMOD	86			; (ecran eteint 0x23f12)
+.nm:	NONMOD	86			; (screen off 0x23f12)
 
-; 0x22178 : d0.w = ecran -> d0 = 1 si son mode a change (efface)
+; 0x22178 : d0.w = screen -> d0 = 1 if its mode has changed (cleared)
 screen_22178:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -1056,17 +1056,17 @@ screen_22178:
 .f:	move.l	(sp)+,d4
 	rts
 
-; image p_img / d0.w a l'ecran desc p_desc en (d1, d2)
+; image p_img / d0.w on the screen desc p_desc at (d1, d2)
 image_en:
 	move.w	d0,p_idx
 	move.w	d1,p_x
 	move.w	d2,p_y
 	bra	tm_image
 
-; 0x25480 : ecran de droite, mode 3 (cible)
+; 0x25480 : right screen, mode 3 (target)
 target_25480:
 	ENTER
-	move.w	#$A70,d0		; (0x7597 : paragraphe vide, centre)
+	move.w	#$A70,d0		; (0x7597 : empty paragraph, centred)
 	move.w	#$9F24,d1
 	move.w	$9F4E(a5),d2
 	move.w	$9F50(a5),d3
@@ -1182,7 +1182,7 @@ target_25480:
 	move.w	d5,d1
 	move.w	d6,d2
 	bsr	image_en
-.k2:	moveq	#0,d7			; 4 parties
+.k2:	moveq	#0,d7			; 4 parts
 .pa:	move.w	d7,d0
 	lsl.w	#3,d0
 	move.w	$A50(a5,d0.w),d1
@@ -1207,7 +1207,7 @@ target_25480:
 	add.w	d1,d1
 	move.w	$5F(a2,d1.w),d1
 	asr.w	#1,d1
-	moveq	#1,d2			; plein si la protection n'est pas au-dessus de la moitie
+	moveq	#1,d2			; full if the protection is not above half
 	cmp.w	d1,d0
 	ble.s	.pl
 	moveq	#0,d2
@@ -1249,7 +1249,7 @@ target_25480:
 	bsr	image_en
 .f:	LEAVE
 
-; strcpy dans le DGROUP : d0.w = destination, d1.w = source
+; strcpy in the DGROUP : d0.w = destination, d1.w = source
 strcpy_ds:
 	and.l	#$ffff,d0
 	and.l	#$ffff,d1
@@ -1259,7 +1259,7 @@ strcpy_ds:
 	bne.s	.c
 	rts
 
-; 0x2575d : ecran de droite, mode 3, a chaque tour
+; 0x2575d : right screen, mode 3, at each turn
 target_2575d:
 	ENTER
 	move.b	$C284(a5),d4
@@ -1338,9 +1338,9 @@ target_2575d:
 	bsr	rect_215e6
 	clr.w	$6636(a5)
 .f:	LEAVE
-.nm:	NONMOD	87			; (cible detruite 0x221a9)
+.nm:	NONMOD	87			; (target destroyed 0x221a9)
 
-; 0x225d3 : ecran de gauche, mode 1 (armes)
+; 0x225d3 : left screen, mode 1 (weapons)
 weapons_225d3:
 	ENTER
 	moveq	#0,d0
@@ -1411,7 +1411,7 @@ weapons_225d3:
 	move.w	$8DE6(a5),d1
 	move.w	$8DE8(a5),d2
 	bsr	image_en
-	lea	$C473(a5),a2		; armes du joueur
+	lea	$C473(a5),a2		; weapons of the player
 	moveq	#0,d4
 .w:	move.b	$C472(a5),d0
 	ext.w	d0
@@ -1424,7 +1424,7 @@ weapons_225d3:
 	ext.w	d1
 	add.w	d1,d0
 	addq.w	#1,d0			; image
-	move.w	2(a2),d3		; emplacement
+	move.w	2(a2),d3		; slot
 	lsl.w	#2,d3
 	move.w	$8DE6(a5),d1
 	add.w	$6452(a5,d3.w),d1
@@ -1438,7 +1438,7 @@ weapons_225d3:
 	bra.s	.w
 .f:	LEAVE
 
-; 0x24a1f : ecrans du cockpit (0 : gauche, contexte 9F02 ; 1 : droite, 9F24)
+; 0x24a1f : screens of the cockpit (0 : left, context 9F02 ; 1 : right, 9F24)
 screens_24a1f:
 	move.w	#$9F02,TX_CTX(a5)
 	moveq	#0,d0
@@ -1518,10 +1518,10 @@ screens_24a1f:
 	bne.s	.nm2
 .f:	rts
 .nm2:	NONMOD	91
-.nm0:	NONMOD	88			; (ecran 0 : mode 0, 2 ou 8)
-.nm1:	NONMOD	89			; (ecran 1 : mode 0 ou 6)
+.nm0:	NONMOD	88			; (screen 0 : mode 0, 2 or 8)
+.nm1:	NONMOD	89			; (screen 1 : mode 0 or 6)
 
-; --- curseur des messages, divers -------------------------------------------------------------------
+; --- cursor of the messages, miscellaneous ----------------------------------------------------------
 ; 0x2472c
 messages_2472c:
 	cmp.w	#$7FFF,$767(a5)
@@ -1550,14 +1550,14 @@ messages_2472c:
 	bsr	tm_image
 	st	$712(a5)
 .f:	rts
-.nm:	NONMOD	92			; (memoire du curseur rendue)
-.nm2:	NONMOD	93			; (curseur des messages 0x24660)
+.nm:	NONMOD	92			; (memory of the cursor freed)
+.nm2:	NONMOD	93			; (cursor of the messages 0x24660)
 
-; 0x224e6 : arme qui part sur l'ecran des armes (76D : image dans [A864])
+; 0x224e6 : weapon leaving on the weapons screen (76D : image in [A864])
 weapon_224e6:
 	cmp.b	#-1,$76D(a5)
 	beq	.f
-	moveq	#0,d1			; voir
+	moveq	#0,d1			; see
 	tst.w	$6624(a5)
 	bne.s	.v
 	moveq	#0,d0
@@ -1574,7 +1574,7 @@ weapon_224e6:
 	move.b	$76D(a5),d0
 	ext.w	d0
 	move.w	d0,p_idx
-	move.l	$769(a5),d0		; (769 et 76B : mots du DGROUP)
+	move.l	$769(a5),d0		; (769 and 76B : words of the DGROUP)
 	swap	d0
 	move.l	d0,p_buf
 	tst.b	$76F(a5)
@@ -1608,12 +1608,12 @@ weapon_224e6:
 	st	$76D(a5)
 .f:	rts
 
-; 0x24bba : instruments, a chaque tour de la boucle du vol (0x6ee3)
+; 0x24bba : instruments, at each turn of the flight loop (0x6ee3)
 disp_24bba:
 	bsr	target_240b1
 	move.w	si_6e29,d0
 	bsr	failures_2deda
-	move.b	NAV_N(a5),d1		; un point de navigation par tour (C0B8 modulo leur nombre)
+	move.b	NAV_N(a5),d1		; one navigation point per turn (C0B8 modulo their number)
 	ext.w	d1
 	beq.s	.n0
 	move.w	$C0B8(a5),d0
@@ -1634,7 +1634,7 @@ disp_24bba:
 	bsr	gauges_21f2b
 	bsr	lights_21d42
 	bsr	messages_2472c
-	tst.w	$AC(a5)			; (0x2449b : campagne)
+	tst.w	$AC(a5)			; (0x2449b : campaign)
 	bne.s	.a
 	tst.w	$3077(a5)
 	bne.s	.a
@@ -1643,10 +1643,10 @@ disp_24bba:
 	bra	end_249ea
 .nm2:	NONMOD	95
 
-; Tour sans image (disp_skip : rattrapage de VOL.PRG) : de 0x24bba, ce qui change l'etat du jeu
-; seulement (world.py, instruments.F_24bba_logique) : cible, pannes, points de navigation, et en vue
-; du cockpit : alarme, distance du radar (0x230d2), suivi du point choisi (ecran de droite deja en
-; mode 5), voyant AUTO, communications ; fin de mission.
+; Turn without a frame (disp_skip : catching up of VOL.PRG) : from 0x24bba, only what changes the state of
+; the game (world.py, instruments.F_24bba_logic) : target, damage, navigation points, and in the cockpit
+; view : alarm, distance of the radar (0x230d2), following of the chosen point (right screen already in
+; mode 5), light AUTO, communications ; end of mission.
 disp_24bba_logic:
 	bsr	target_240b1
 	move.w	si_6e29,d0
@@ -1703,14 +1703,14 @@ disp_24bba_logic:
 	bsr	com_2449b
 .a:	bra	end_249ea
 
-; --- points de navigation (0x22d87 : un par tour) -----------------------------------------------
-; d0.w = n : position (0x22b25), vu a moins de 16 000 si son vaisseau est a l'ecran (0x22d18 : bit
-; 4 de D25E), arrivee (0x22d4f : 6 000 pour un vaisseau de type 3 ou 4, sinon 1 500 ; non modelisee)
+; --- navigation points (0x22d87 : one per turn) --------------------------------------------------
+; d0.w = n : position (0x22b25), seen closer than 16 000 if its ship is on screen (0x22d18 : bit
+; 4 of D25E), arrival (0x22d4f : 6 000 for a ship of type 3 or 4, else 1 500 ; not modelled)
 nav_22d87:
 	ENTER_L 12
 	move.w	d0,d4			; n
 	bsr	F_22b25
-	move.w	d0,d5			; j (1, 0 ou -1 : rendu de 0x460dc, pris pour un objet)
+	move.w	d0,d5			; j (1, 0 or -1 : return value of 0x460dc, taken for an object)
 	move.w	d4,d6
 	mulu	#$19,d6
 	move.b	$D25E(a5,d6.l),d0
@@ -1744,7 +1744,7 @@ nav_22d87:
 	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d0.w)
 	beq.s	.b
 .seen:	or.b	#4,$D25E(a5,d6.l)
-.b:	move.w	$D25B(a5,d6.l),d0	; vaisseau (types 1 a 4 : 0x22fc2) ?
+.b:	move.w	$D25B(a5,d6.l),d0	; ship (types 1 to 4 : 0x22fc2) ?
 	beq.s	.w
 	cmp.w	#4,d0
 	bhi.s	.w
@@ -1770,8 +1770,8 @@ nav_22d87:
 	bsr	nav_22bb7
 .f:	LEAVE_L
 
-; 0x22b64 -> d0 : un vaisseau 0-9 en vol (type >= 12) en mode 10 (AE4C) dont le point (C8AE) n'est
-; pas au-dela du point courant de la liste (C684) ; 0x22b9c : ou le joueur en mode 1
+; 0x22b64 -> d0 : a ship 0-9 in flight (type >= 12) in mode 10 (AE4C) whose point (C8AE) is not
+; beyond the current point of the list (C684) ; 0x22b9c : or the player in mode 1
 nav_22b9c:
 	cmp.w	#1,$AE4C(a5)
 	beq.s	.o
@@ -1794,8 +1794,8 @@ nav_22b9c:
 .o:	moveq	#1,d0
 	rts
 
-; 0x22a5f -> d0 : point suivant de la liste (C684 + 1) ; apres trois tours de liste sans point
-; valable : retour au premier (C684 = 0, 660D = C462) ; 1 si un point a ete trouve
+; 0x22a5f -> d0 : next point of the list (C684 + 1) ; after three turns of the list without a valid
+; point : back to the first one (C684 = 0, 660D = C462) ; 1 if a point was found
 nav_22a5f:
 	move.l	d4,-(sp)
 	moveq	#0,d4
@@ -1820,8 +1820,8 @@ nav_22a5f:
 .f:	move.l	(sp)+,d4
 	rts
 
-; 0x22ab4 : objectif atteint : premier point de la liste (C462) ni a sauter ni deja visite ; au bout
-; de la liste : le premier, puis le suivant valable (0x22a5f) ; ecran de droite a redessiner
+; 0x22ab4 : objective reached : first point of the list (C462) neither to skip nor already visited ; at the end
+; of the list : the first one, then the next valid one (0x22a5f) ; right screen to redraw
 nav_22ab4:
 	moveq	#0,d0
 	bsr	F_229d5
@@ -1847,7 +1847,7 @@ nav_22ab4:
 	bsr	nav_22a5f
 .r:	clr.w	$CA48(a5)		; (0x221a9 (1))
 	rts
-.over:	move.b	$C684(a5),d0		; -> Z : au bout de la liste
+.over:	move.b	$C684(a5),d0		; -> Z : at the end of the list
 	cmp.b	NAV_N(a5),d0
 	bge.s	.z
 	ext.w	d0
@@ -1858,11 +1858,11 @@ nav_22ab4:
 .z:	moveq	#0,d0
 	rts
 
-; 0x22bb7 : d0.w = n, d1.w = force : arrivee au point n. Point choisi (660D) : "Objective Reached"
-; (ou "Already Visited"), objectif suivant (0x22ab4) ; sauf si un vaisseau du groupe (D3E6) attend
-; (0x22b9c) et que le point en a un autre : "Wait for <classe>" (type 1 : rien si son vaisseau
-; 0x6EA6 est en etat 1). Point d'un autre type que 1, pas choisi ou atteint : visite (bit 1 de
-; D25E) ; message radio 6 de son vaisseau s'il est du groupe et pas encore visite.
+; 0x22bb7 : d0.w = n, d1.w = force : arrival at point n. Chosen point (660D) : "Objective Reached"
+; (or "Already Visited"), next objective (0x22ab4) ; unless a ship of the group (D3E6) is waiting
+; (0x22b9c) and the point has another one : "Wait for <class>" (type 1 : nothing if its ship
+; 0x6EA6 is in state 1). Point of another type than 1, not chosen or reached : visited (bit 1 of
+; D25E) ; radio message 6 of its ship if it belongs to the group and was not yet visited.
 nav_22bb7:
 	ENTER
 	move.w	d0,d4			; n
@@ -1872,7 +1872,7 @@ nav_22bb7:
 	move.w	$D3E6(a5),d0
 	bsr	F_45353
 	move.w	d0,d5			; di
-	moveq	#0,d7			; (bit 0 : autre ; bit 1 : suite)
+	moveq	#0,d7			; (bit 0 : other ; bit 1 : continuation)
 	move.b	$660D(a5),d0
 	ext.w	d0
 	cmp.w	d4,d0
@@ -1908,7 +1908,7 @@ nav_22bb7:
 	mulu	#$2A,d0
 	cmp.b	#1,$6EA6(a5,d0.l)
 	beq.s	.v
-.w:	moveq	#0,d0			; "Wait for " + nom de la classe du vaisseau di
+.w:	moveq	#0,d0			; "Wait for " + name of the class of ship di
 	move.w	$779(a5),d0
 	lea	(a5,d0.l),a1
 	lea	.wait(pc),a0
@@ -1957,8 +1957,8 @@ nav_22bb7:
 .wait:	dc.b	"Wait for ",0
 	even
 
-; --- ecran de navigation (mode 5 de l'ecran de droite) -----------------------------------------
-; d0.w = n -> d0.w : nom du point (NONE au-dela de la table, UNKNOWN : texte en '?' pas encore vu)
+; --- navigation screen (mode 5 of the right screen) ---------------------------------------------
+; d0.w = n -> d0.w : name of the point (NONE beyond the table, UNKNOWN : text in '?' not yet seen)
 nav_22848:
 	move.b	NAV_N(a5),d1
 	ext.w	d1
@@ -1979,11 +1979,11 @@ nav_22848:
 .n:	move.w	$D25F(a5,d1.l),d0
 	rts
 
-; 0x227e5 : distance au point (champ 0) : "n km" (C686 > 0) ou CALCULATING ; 775 = C686
+; 0x227e5 : distance to the point (field 0) : "n km" (C686 > 0) or CALCULATING ; 775 = C686
 nav_227e5:
 	move.l	$C686(a5),d0
 	ble.s	.c
-	bsr	disp_ld			; (a0 = chaine)
+	bsr	disp_ld			; (a0 = string)
 	lea	I_BUFFER(a5),a1
 .cp:	move.b	(a0)+,(a1)+
 	bne.s	.cp
@@ -2002,7 +2002,7 @@ nav_227e5:
 .s:	move.l	$C686(a5),$775(a5)
 	rts
 
-; 0x2288d : ecran de droite, mode 5 : COMP NAVIGATION, destination, distance (champ 0), (N)ew
+; 0x2288d : right screen, mode 5 : COMP NAVIGATION, destination, distance (field 0), (N)ew
 ; Objective
 nav_2288d:
 	ENTER
@@ -2032,7 +2032,7 @@ nav_2288d:
 	bsr	nav_227e5
 	LEAVE
 
-; d0.w = n -> d0 = 1 si le point n est un vaisseau perdu (types 2, 3 : fiche +0x26 non nulle ; 4 :
+; d0.w = n -> d0 = 1 if point n is a lost ship (types 2, 3 : record +0x26 not zero ; 4 :
 ; +0x26 = 3) (0x22e38)
 nav_22e38:
 	mulu	#$19,d0
@@ -2057,8 +2057,8 @@ nav_22e38:
 .non:	moveq	#0,d0
 	rts
 
-; 0x22e95 : mise a jour de l'ecran de navigation : point choisi suivi (0x22d87), distance
-; redessinee quand elle change
+; 0x22e95 : update of the navigation screen : chosen point followed (0x22d87), distance
+; redrawn when it changes
 nav_22e95:
 	move.b	$660D(a5),d0
 	ext.w	d0
@@ -2077,9 +2077,9 @@ nav_22e95:
 	bsr	nav_227e5
 .f:	rts
 
-; --- communications, fin de mission (campagne) -------------------------------------------------
-; 0x2449b : messages radio en attente (D236 + k) dits ; rarement (1 sur 5 000), un ennemi au combat
-; (modes 4, 6 ; pilote nomme, ou 1 fois sur 5) en prepare un (2, 3)
+; --- communications, end of mission (campaign) -------------------------------------------------------
+; 0x2449b : waiting radio messages (D236 + k) said ; rarely (1 in 5 000), an enemy in combat
+; (modes 4, 6 ; named pilot, or 1 time in 5) prepares one (2, 3)
 com_2449b:
 	move.l	d4,-(sp)
 	moveq	#1,d4
@@ -2133,8 +2133,8 @@ com_2449b:
 .f:	move.l	(sp)+,d4
 	rts
 
-; 0x2498d : message radio du vaisseau d4 montre (0x26230) si l'ecran de droite
-; n'est pas en mode 4, hors TrainSim et lancement, vue du cockpit, pas de message en cours
+; 0x2498d : radio message of ship d4 shown (0x26230) if the right screen
+; is not in mode 4, outside TrainSim and launch, cockpit view, no message in progress
 com_2498d:
 	moveq	#1,d0
 	bsr	F_22029
@@ -2154,8 +2154,8 @@ com_2498d:
 	bra	radio_26230
 .f:	rts
 
-; 0x249ea : campagne : le vaisseau de la fiche 8CF4 (porte-avions) perdu et plus d'ennemi a moins
-; de 30 000 du joueur : fin du vol (AE = 3)
+; 0x249ea : campaign : the ship of record 8CF4 (carrier) lost and no more enemy closer
+; than 30 000 to the player : end of the flight (AE = 3)
 end_249ea:
 	tst.w	$3077(a5)
 	bne.s	.f
@@ -2173,10 +2173,10 @@ end_249ea:
 
 	section	bss
 jg_cells:	ds.b	JG_N*JG_T	; (jg_image)
-jg_owner:	ds.l	1		; case en train de dessiner (0 : aucune)
-jg_bx0:		ds.w	1		; boite des cases (jg_dirty ; vide : jg_clear)
+jg_owner:	ds.l	1		; cell drawing (0 : none)
+jg_bx0:		ds.w	1		; box of the cells (jg_dirty ; empty : jg_clear)
 jg_by0:		ds.w	1
 jg_bx1:		ds.w	1
 jg_by1:		ds.w	1
-si_6e29:	ds.w	1		; registre si de 0x6e29 : [8501] avant la boucle (lu par 0x2deda)
+si_6e29:	ds.w	1		; register si of 0x6e29 : [8501] before the loop (read by 0x2deda)
 	section	text
