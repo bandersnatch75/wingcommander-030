@@ -6,10 +6,10 @@
 # of the model (pc.MemPC) and the model of the site executes it ; at the exit, the memory of the original must
 # be the same : the DGROUP (outside the stack and the state of the sound driver, changed by the interrupts),
 # the VGA screen, and every byte the model has written. State of the rotation of SUPERTM : cs:[0x4aa].
-# Usage : check_pc.py [-p] [-t] [-w] [-n] [-r] [-s SCRIPT] [-i FOLDER] [OPPONENT] [STEP [SEED]] [SITE...]
+# Usage : check_pc.py [-p] [-t] [-w] [-n] [-r] [-k N:KEY,...] [-s SCRIPT] [-i FOLDER] [OPPONENT] [STEP [SEED]] [SITE...]
 # (-s tools-py/wc/scripts/campaign.txt : first mission of the campaign ; -n : every 100 steps,
 # player placed near the chosen navigation point (660D) : arrival 0x22bb7 ; -r : every 60 steps,
-# radio message waiting (D236 + k, 0 to 10) for a random ship k : 0x26230)
+# radio message waiting (D236 + k, 0 to 10) for a random ship k : 0x26230 ; -k : keys at step N)
 import random
 import struct
 import sys
@@ -38,9 +38,14 @@ def main():
     folder = None
     shot = prep = pause = nav = radio = False
     fname = None
-    while a[:1] in (["-t"], ["-p"], ["-w"], ["-s"], ["-n"], ["-r"]):
+    step_keys = []                       # (-k "N:key,N:key" : keys pressed at step N)
+    while a[:1] in (["-t"], ["-p"], ["-w"], ["-s"], ["-n"], ["-r"], ["-k"]):
         if a[0] == "-s":                 # other path (scripts/campaign.txt : flight of the campaign)
             fname = a[1]
+            a = a[2:]
+            continue
+        if a[0] == "-k":
+            step_keys = sorted((int(x.split(":")[0]), x.split(":")[1]) for x in a[1].split(","))
             a = a[2:]
             continue
         shot = shot or a[0] == "-t"        # the mouse aims at object 1 and fires
@@ -366,6 +371,8 @@ def main():
             if ks:
                 k = rnd.choice(ks)
                 mu.mem_write(ds * 16 + 0xD236 + k, bytes([rnd.randint(0, 10)]))
+        while step_keys and b.step >= p0 + step_keys[0][0]:
+            b.press(step_keys.pop(0)[1])
         if b.ticks % 50 == 0:
             hook()
         if shot:

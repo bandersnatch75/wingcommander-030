@@ -646,7 +646,19 @@ disp_3ea73:
 .r:	move.l	(a0)+,(a1)+
 	dbra	d0,.r
 .f:	LEAVE
-.v4:	moveq	#5,d5			; full screen : 6 (death) 320 x 200, geometry 5
+.v4:	cmp.w	#3,d4			; 1-3 (right, left, rear) : image 0 of block v of the
+	bhi.s	.v4d			;  cockpit's file (kept at 9D66 + 4 v), geometry v
+	move.w	d4,d5
+	move.w	#C_SCREEN,p_desc
+	move.w	d4,d0
+	lsl.w	#2,d0
+	move.l	$9D66(a5,d0.w),d0
+	bne	.v4c
+	move.b	$9D64(a5),d1
+	ext.w	d1
+	handle	d1,d4,d0
+	bra.s	.v4c
+.v4d:	moveq	#5,d5			; full screen : 6 (death) 320 x 200, geometry 5
 	cmp.w	#6,d4
 	beq.s	.v4g
 	cmp.w	#7,d4			; 7 (ejection pod) : COCKPIT.VGA block 7 (or 9D7A),

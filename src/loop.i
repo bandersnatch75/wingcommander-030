@@ -606,11 +606,23 @@ F_6347:
 	move.b	KEY(a5),d0
 	ext.w	d0
 	bmi	.ts
-	cmp.w	#$41,d0
-	beq	.tc
 	cmp.w	#$58,d0
 	beq	.tc
-	tst.w	d4
+	cmp.w	#$3b,d0			; F1-F7 : front, left, right, rear views, chase (again :
+	blt.s	.tf			;  C9D toggled), tactical, target (if any) ; no new press needed
+	cmp.w	#$41,d0			;  (0x6690...)
+	bgt.s	.tf
+	cmp.w	#$41,d0
+	bne.s	.tf1
+	cmp.b	#-1,$C284(a5)
+	beq	.ts
+.tf1:	clr.w	$C6(a5)
+	move.b	.fviews-$3b(pc,d0.w),d0
+	ext.w	d0
+	moveq	#0,d1
+	bsr	F_2a1bd
+	bra	.ts
+.tf:	tst.w	d4
 	beq	.ts
 	cmp.w	#$12,d0			; Ctrl E : ejection (0x64c0), if the seat (system 7, D253) is not
 	bne.s	.tk0			;  destroyed : draw, 0 -> AE = 2 ; else sound of the failure
@@ -763,7 +775,16 @@ F_6347:
 	move.b	$2E1A(a5),d1
 	bsr	radio_23ee1
 	bra	.ts
-.tv3:
+.tv3:	cmp.w	#$43,d0			; F9 : chase view on the next ship (0x6787)
+	bne.s	.tv9
+	clr.w	$C6(a5)
+	bsr	F_5f6c
+	moveq	#4,d0
+	move.b	$6600(a5),d1
+	ext.w	d1
+	bsr	F_2a1a4
+	bra	.ts
+.tv9:
 	endc
 	lea	.campagne(pc),a0
 .tk:	move.b	(a0)+,d1
@@ -885,6 +906,8 @@ F_6347:
 	LEAVE
 .cockpit:
 	dc.b	$11,$14,$20,$22,0
+.fviews:
+	dc.b	0,2,1,3,4,14,7
 	ifd	DISPLAY
 AP_KEY	equ	$7f		; (A : autopilot, autopilot.i ; code never read)
 	else

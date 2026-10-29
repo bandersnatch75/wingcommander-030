@@ -402,6 +402,12 @@ def F_2a1bd(m, v, obj):
             m.svec(ia.FRONT + 12 * k, d)
             ia.F_27c33(m, k)
             m.svec(ia.SPEED + 12 * k, [0, 0, 0])
+    elif v == 14:                        # tactical (F6) : full screen, camera placed (0x2c530)
+        ia.F_2c530(m, 1)
+    elif v == 7:                         # target (F7) : full screen, axes of the camera = the player's,
+        m.display(0x3EA73, 4)          #  speed zero (camera : 0x2988d)
+        ia.F_27bc4(m, 0, ia.CAMERA_OBJECT)
+        m.svec(ia.SPEED + 12 * ia.CAMERA_OBJECT, [0, 0, 0])
     elif v == 9:                         # (death of the player) full screen 320 x 200
         m.display(0x3EA73, 6)
     elif v == 10:                        # (ejection) inside the pod

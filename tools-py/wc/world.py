@@ -173,6 +173,12 @@ class World(boundaries.Falcon, pc.MemPC):
             return f(self, *args) or 0
         return super().display(off, *args)
 
+    def display_l(self, off, *args):
+        f = DISPLAYS.get(off)
+        if f is not None:
+            return f(self, *args) or 0
+        return super().display_l(off, *args)
+
 
 def _542b(m):
     """0x542b : screen cleared (2E16), clipping of the screen lines 24 to 151 ; scene (9ED6) : the screen from
@@ -343,6 +349,7 @@ DISPLAYS = {
     # keys V, F8 (0x23ee1 : text of the DGROUP) and M (0x61db) of the campaign : message in the view
     0x23EE1: lambda m, off, _, col, d: cockpit.F_23ee1(m, off, m.ds, col, d),
     0x61DB: lambda m, d, fmt, *a: cockpit.F_61db(m, d, fmt, *a),
+    0x106BD: lambda m, *a: 0x20000,           # (free memory : enough -> F6 full screen 320 x 200)
 }
 
 

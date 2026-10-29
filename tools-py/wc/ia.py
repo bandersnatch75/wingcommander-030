@@ -45,7 +45,7 @@ class Mem:
         into memory, recorded on the original, are replayed ; returns its value."""
         e = next(self.displays, None) if self.displays is not None else None
         if e is None or e[0] != off:
-            raise NotModelled("display 0x%x" % off + (" (releve : 0x%x)" % e[0] if e else " (releve done)"))
+            raise NotModelled("display 0x%x" % off + (" (recorded : 0x%x)" % e[0] if e else " (records exhausted)"))
         for a, v in e[1]:
             self.d[a] = v
         self.dx_display = e[3] if len(e) > 3 else 0
@@ -4511,8 +4511,19 @@ def F_2988d(m):                          # camera (object 61) according to the v
         m.svec(pv(CAMERA_OBJECT), m.vec(pv(0)))
     elif view == 4:
         _view_chase(m)
-    elif view == 9:                       # death of the player : camera at his place, towards the rear
-        k = CAMERA_OBJECT
+    elif view in (1, 2):                  # right (1) and left (2) views : the camera's front is the
+        k = CAMERA_OBJECT                 #  player's right (1) or its opposite (2), its right the
+        m.svec(RIGHT + 12 * k, m.vec(FRONT))   #  player's front (1 : opposite)
+        if view == 1:
+            v_neg(m, RIGHT + 12 * k)
+        m.svec(TOP + 12 * k, m.vec(TOP))
+        m.svec(FRONT + 12 * k, m.vec(RIGHT))
+        if view == 2:
+            v_neg(m, FRONT + 12 * k)
+        m.svec(SPEED + 12 * k, m.vec(SPEED))
+        m.svec(pv(k), m.vec(POS))
+    elif view in (3, 9):                  # rear view (3) ; death of the player (9) : camera at his
+        k = CAMERA_OBJECT                 #  place, towards the rear
         F_27bc4(m, 0, k)
         v_neg(m, RIGHT + 12 * k)
         v_neg(m, FRONT + 12 * k)
@@ -4549,8 +4560,67 @@ def F_2988d(m):                          # camera (object 61) according to the v
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), t)])
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(SPEED + 12 * k))])
         _orient(m, k, m.vec(POS))      # (0x26c90)
+    elif view == 14:                      # tactical (F6)
+        F_2c530(m, 0)
+    elif view == 7:                       # target (F7, 0x29dfb) : camera 300 to the right of the
+        t = m.b(0xC284) & 0xFF            #  player, its front towards the target, moved back by 600
+        if t == 0xFF:                     #  along it ; no target : back to the cockpit
+            import mission
+            mission.F_2a1bd(m, 0, 0)
+            return
+        k = CAMERA_OBJECT
+        p = [s32(a + fmul(c, 0x12C00)) for a, c in zip(m.vec(POS), m.vec(RIGHT))]
+        d = flight.normalise(m.t, [s32(b - a) for a, b in zip(p, m.vec(pv(t)))])
+        m.svec(FRONT + 12 * k, d)
+        m.svec(pv(k), [s32(a + fmul(c, -0x25800)) for a, c in zip(p, d)])
+        F_27c33(m, k)
     else:
         raise NotModelled("view %d (0x2988d)" % view)
+
+
+def F_2c530(m, init):
+    """Tactical view (F6, view 14 ; each step from 0x2988d) : object 0x3F at the centre of the ships
+    (types >= 12 among 0-9 ; alone : 400 right, up and ahead of the player), axes from CAC, nose on
+    the player, then moved by r / 4 to its right, 150 up and r ahead (r = (radius >> 3) x 9 + 0x2BC00 ;
+    radius : greatest distance to the centre, or the player's beyond 0x1F4000) ; the camera there, nose
+    on the centre (on the player when the ships are farther than 0x271000). init : full screen (6
+    with enough free memory, else 4), speed of the camera zero."""
+    k = CAMERA_OBJECT
+    w = m.vec(0xCAC)
+    if init:
+        m.display(0x5363)
+        mem = m.display_l(0x106BD, 0)
+        m.display(0x3EA73, 6 if s32(mem) >= 0x101D0 else 4)
+        m.svec(SPEED + 12 * k, [0, 0, 0])
+    ships = [s for s in range(10) if m.w(TYPE + 2 * s) >= 0xC]
+    n = len(ships)
+    if n <= 1:
+        mx = d0 = r = 0x4B000
+        c = F_26cfa(m, 0, 0x190, 0x190, 0x190)
+    else:
+        c = [0, 0, 0]
+        for s in ships:
+            c = [s32(a + ldiv(b, n)) for a, b in zip(c, m.vec(pv(s)))]
+        mx, d0 = 0x4B000, None
+        for s in reversed(ships):
+            ln = s32(m.t.length([s32(b - a) for a, b in zip(c, m.vec(pv(s)))]))
+            if ln > mx:
+                mx = ln
+            if s == 0:
+                d0 = ln
+        r = d0 if mx > 0x1F4000 else mx
+    r = s32(lmul(r >> 3, 9) + 0x2BC00)
+    o = 0x3F
+    m.svec(pv(o), c)
+    m.svec(RIGHT + 12 * o, w)
+    m.svec(TOP + 12 * o, w)
+    _orient(m, o, m.vec(POS))
+    for axis, f in ((RIGHT, r >> 2), (TOP, 0x9600), (FRONT, r)):
+        m.svec(pv(o), [s32(a + fmul(b, f)) for a, b in zip(m.vec(pv(o)), m.vec(axis + 12 * o))])
+    m.svec(pv(k), m.vec(pv(o)))
+    m.svec(RIGHT + 12 * k, w)
+    m.svec(TOP + 12 * k, w)
+    _orient(m, k, c if mx < 0x271000 else m.vec(POS))
 
 
 def _actuator_camera(m):               # 0x29800 (flight.servo on the rotations of the camera)
@@ -4833,6 +4903,18 @@ KEYS_CAMPAIGN = set(range(2, 0xB)) | {0x12, 0x1E, 0x1F, 0x23, 0x2E, 0x2F, 0x30, 
                                          0x58} | set(range(0x3B, 0x44))
 
 
+def F_5f6c(m):
+    """6600 = the next ship (type >= 12) among the objects 0-9 after it (circular)."""
+    dx = m.b(0x6600)
+    while True:
+        dx += 1
+        if dx > 9:
+            dx = 0
+        if m.w(TYPE + 2 * dx) >= 0xC:
+            m.sb(0x6600, dx)
+            return
+
+
 def F_6347(m):
     """Commands of the step (TrainSim) : event queue, stick, rotation speeds, then the key
     of the step : Space shot, Tab / keypad * afterburner, + / - setpoint, Backspace setpoint 0,
@@ -4891,6 +4973,17 @@ def F_6347(m):
                         m.sw(a, m.w(a) ^ 1)
                         v = m.w(a)
                     m.display(0x23EE1, on if v else off, 0, m.b(0x2E1A if v else 0x2E1C) & 0xFF, 0x14)
+        elif 0x3B <= k <= 0x41:              # F1-F7 : front, left, right, rear views, chase (again :
+            import mission                   #  C9D toggled), tactical, target (if any) ; no new press
+            if k != 0x41 or m.b(0xC284) != -1:    #  needed (0x6690...)
+                m.sw(0xC6, 0)
+                mission.F_2a1bd(m, (0, 2, 1, 3, 4, 0xE, 7)[k - 0x3B], 0)
+        elif k == 0x43:                      # F9 : chase view on the next ship (0x6787)
+            if si:
+                import mission
+                m.sw(0xC6, 0)
+                F_5f6c(m)
+                mission.F_2a1a4(m, 4, m.b(0x6600))
         elif (si and k != 0x1E) or k in (0x41, 0x58):
             raise NotModelled("key %x of the campaign (0x6347)" % k)
     k = m.b(0x6609)

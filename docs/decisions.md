@@ -940,7 +940,34 @@ in `CLAUDE.md` (Architecture decisions).
 - **Checked** : against the original (`check_ia.py -q -s campaign.txt -r "30:h,50:v,70:m,90:f8,..."`,
   and `-a 20 -r "60:b,...,100:h..."` in combat : B then H, 2 messages) : 0 gap ; 68030 against the model
   (`KEYS=... NAV=100 aff68.py c 420`) : 0 difference. `bench.KEYS` : f6-f12.
-- **Next** : views F1-F7 / F9 (0x2a1bd : 1-3 side and rear cockpits, 0x3ea73 ; 4 chase ; 0xE : camera
-  0x2c530 ; 7 : target, if `C284` ; F9 : 0x5f6c then view 4 on 6600 ; the camera of 1-3 = axes of the
-  player copied and negated, 0x29eea...), map N (`0x24c6d(1, 5)`), Ctrl S (sound, 0x8418 / 0x8427),
+- **Next** : views F1-F7 / F9 (done, below), map N (`0x24c6d(1, 5)`), Ctrl S (sound, 0x8418 / 0x8427),
   F12 (0x4843d : waits for a key sequence through the BIOS : a cheat ? not done).
+
+## 2026-10-29 : views F1-F7 and F9
+- Keys (0x6347 ; F1-F7 without a new press, like the original ; `C6` = 0) : F1 0, F2 2 (left), F3 1
+  (right), F4 3 (rear), F5 4 (chase ; again : `C9D` toggled), F6 0xE (tactical), F7 7 (target, if
+  `C284` != -1) : `0x2a1bd(v, 0)` ; F9 (new press) : `0x5f6c` (6600 = next ship, types >= 12 among 0-9,
+  circular), `0x2a1a4(4, 6600)` (chase on it).
+- **Views 1-3** : `0x3ea73(v)` : image 0 of block v of the cockpit's file (kept at 9D66 + 4 v) and the
+  geometry v only (no lights, screens or radar : the instruments only draw in view 0) ; camera
+  (`0x2988d`) : 1 right = (front, top, right) of the player with the camera's right negated, 2 left =
+  the same with its front negated, 3 rear = like the death (9).
+- **View 7** (target) : `0x3ea73(4)` (full screen with the frame), axes of the player, speed 0 ; each
+  step (`0x29dfb`) : camera 300 to the right of the player, front = normalised (target - camera), moved
+  back by 600 along it, re-orthonormalised ; no more target : `0x2a1bd(0, 0)`.
+- **View 14** (tactical, `0x2c530`) : full screen 6 (320 x 200) when the free memory (`0x106bd`,
+  farcoreleft) is at least 0x101D0, else 4 : the bench gives 6, the Falcon always 6 (world.py : 0x20000) ;
+  object 0x3F at the centre of the ships (sum of pos / n, truncated ; alone : 400 right, up and ahead
+  of the player), its right and top = `CAC` (255, 255, 255 : initial data, PC order in the 68030
+  DGROUP), nose on the player, moved by r / 4 to the right, 150 up, r ahead (r = (radius >> 3) x 9 +
+  0x2BC00 ; radius : greatest distance to the centre, at least 0x4B000, the player's beyond 0x1F4000) ;
+  the camera there, nose on the centre (on the player when the radius reaches 0x271000).
+- **Checked** : against the original (`check_ia.py -q -s campaign.txt [-a 20] -r "N:f2,..."`, views 1-3,
+  4, 7, 14 and F9 in flight and in combat) : 0 gap ; display (`check_pc.py -k "N:key,..."`, new option :
+  keys at step N) : views 1-3 (0x3ea73, 0x53bb with the window of each view, instruments) : 0 gap ;
+  68030 against the model (`KEYS=... NAV=100 aff68.py c 420`) : 0 difference ; Hatari (VOL.PRG
+  `-DSTART_MISSION`, keyseq.sh) : F2, F4, F5, F6, F1 in sequence.
+- Model : `m.b` is signed (a byte 0xFF reads -1 : tests of "no target" written accordingly) ; world.py :
+  `display_l` of the world's functions returns their whole value (0x106bd : a long).
+- **Next** : map N (`0x24c6d(1, 5)`), Ctrl S (sound), views 5, 6 (decoy, missile camera F8 : `6643`),
+  8 (chase of a big ship).

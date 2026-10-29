@@ -995,14 +995,22 @@ def F_3ea73(m, v):
         F_5386(m)
         m.d[0x9EA2:0x9EB2] = saved
         return
-    if v != 0:
+    if v not in (0, 1, 2, 3):
         raise ia.NotModelled("view %d of the cockpit (0x3ea73)" % v)
-    if m.l(0x9D66) != 0:
-        P.tm_image(m, SCREEN, 0, 0, m.l(0x9D66), 0)
+    if m.l(0x9D66 + 4 * v) != 0:             # image 0 of block v of the cockpit's file (kept at
+        P.tm_image(m, SCREEN, 0, 0, m.l(0x9D66 + 4 * v), 0)    #  9D66 + 4 v, else loaded)
     else:
-        p = m.boundary(0x72DB, s8(m.b(0x9D64)), 0, 0)
+        p = m.boundary(0x72DB, s8(m.b(0x9D64)), v, 0)
         P.tm_image(m, SCREEN, 0, 0, p, 0)
         m.boundary(0x10612, p)
+    if v != 0:                               # side and rear views : the image and the geometry only
+        boundaries.F_87c1(m, v)
+        m.sw(0xC2, 1)
+        for k, val in enumerate((0, 0, m.w(0x3BE0) - 1, m.w(0x3BE2) - 1)):
+            m.sw(0xA816 + 2 * k, val)
+        F_5386(m)
+        m.d[0x9EA2:0x9EB2] = saved
+        return
     F_3e9f7(m)
     F_245c7(m)
     for i in range(7):                       # 0x21ccb

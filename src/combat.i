@@ -4678,9 +4678,46 @@ F_2988d:
 	bra	v_copy
 .b:	cmp.w	#4,d0
 	beq	p_view_chase
+	cmp.w	#2,d0
+	bhi	.b3
+	move.w	d0,-(sp)		; right (1) and left (2) views : the camera's front is the
+	lea	O_FRONT(a5),a0		;  player's right (1) or its opposite (2), its right the
+	lea	O_RIGHT+12*CAMERA_OBJECT(a5),a1	;  player's front (1 : opposite)
+	bsr	v_copy
+	cmp.w	#1,(sp)
+	bne.s	.b1
+	lea	O_RIGHT+12*CAMERA_OBJECT(a5),a0
+	bsr	v_neg
+.b1:	lea	O_TOP(a5),a0
+	lea	O_TOP+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	lea	O_RIGHT(a5),a0
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	cmp.w	#2,(sp)+
+	bne.s	.b2
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a0
+	bsr	v_neg
+.b2:	lea	O_SPEED(a5),a0
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	lea	O_POS(a5),a0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bra	v_copy
+.b3:	cmp.w	#7,d0
+	beq	p_view_target
+	ifd	DISPLAY
+	cmp.w	#14,d0
+	bne.s	.b14
+	moveq	#0,d0
+	bra	p_view_tactical
+.b14:
+	endc
+	cmp.w	#3,d0			; rear view (3) ; death of the player (9)
+	beq.s	.b9
 	cmp.w	#9,d0
 	bne.s	.b12
-	moveq	#0,d0			; death of the player : camera at his place, towards the rear
+.b9:	moveq	#0,d0			; camera at the player's place, towards the rear
 	moveq	#CAMERA_OBJECT,d1
 	bsr	F_27bc4
 	lea	O_RIGHT+12*CAMERA_OBJECT(a5),a0
@@ -4986,6 +5023,190 @@ p_actuator_camera:			; (0x29800 : flight_servo on the rotations of the camera)
 	movem.l	(sp)+,d4-d7/a2
 	rts
 .axes:	dc.w	$bfbc,$d24a,$6601,$be14,$ca3a,$6603,$d226,$ce98,$6605
+; View 7, target (F7, 0x29dfb) : camera 300 to the right of the player, its front towards the target
+; (C284), moved back by 600 along it, axes re-orthonormalised ; no target : back to the cockpit.
+p_view_target:
+	ENTER_L	12
+	move.b	$C284(a5),d5
+	cmp.b	#-1,d5
+	bne.s	.t
+	moveq	#0,d0
+	moveq	#0,d1
+	bsr	F_2a1bd
+	LEAVE_L
+.t:	ext.w	d5
+	lea	O_RIGHT(a5),a0		; cam = pos + right x 300
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	move.l	a1,a0
+	move.l	#$12C00,d0
+	bsr	v_times
+	lea	O_POS(a5),a0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_plus
+	OV	O_POS,d5,a0,d0		; d = pos(target) - cam, normalised
+	lea	-12(a6),a1
+	bsr	v_copy
+	lea	O_POS+12*CAMERA_OBJECT(a5),a0
+	lea	-12(a6),a1
+	bsr	v_minus
+	lea	-12(a6),a0
+	bsr	m_norm
+	lea	-12(a6),a0
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	lea	-12(a6),a0		; cam += d x -600
+	move.l	#-$25800,d0
+	bsr	v_times
+	lea	-12(a6),a0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_plus
+	moveq	#CAMERA_OBJECT,d0
+	bsr	o_reorthonormalise
+	LEAVE_L
+
+; d0.w = init : tactical view (F6, view 14 ; 0x2c530, each step from 0x2988d) : object 0x3F at the
+; centre of the ships (types >= 12 among 0-9 ; alone : 400 right, up and ahead of the player), axes
+; from CAC (PC order in the DGROUP), nose on the player, then moved by r / 4 to its right, 150 up and r
+; ahead (r = (radius >> 3) x 9 + 0x2BC00 ; radius : greatest distance to the centre, or the player's
+; beyond 0x1F4000) ; the camera there, nose on the centre (on the player beyond 0x271000). init :
+; full screen 320 x 200 (6 : the original's choice with enough free memory), speed of the camera 0.
+	ifd	DISPLAY
+p_view_tactical:
+	ENTER_L	36
+	tst.w	d0
+	beq.s	.c
+	clr.w	C_VIEW(a5)		; (0x5363)
+	moveq	#6,d0
+	bsr	disp_3ea73
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
+	bsr	v_zero
+.c:	lea	$CAC(a5),a0		; w (-36)
+	lea	-36(a6),a1
+	moveq	#3-1,d1
+.w:	move.l	(a0)+,d0
+	ror.w	#8,d0
+	swap	d0
+	ror.w	#8,d0
+	move.l	d0,(a1)+
+	dbra	d1,.w
+	moveq	#0,d6			; n : ships
+	moveq	#0,d5
+.n:	move.w	d5,d0
+	add.w	d0,d0
+	cmp.w	#$C,O_TYPE(a5,d0.w)
+	blt.s	.n1
+	addq.w	#1,d6
+.n1:	addq.w	#1,d5
+	cmp.w	#10,d5
+	blt.s	.n
+	cmp.w	#1,d6
+	bgt.s	.m
+	move.l	#$4B000,d7		; alone : radius 0x4B000, centre near the player
+	move.l	d7,d4
+	moveq	#0,d0
+	move.w	#$190,d1
+	move.w	d1,d2
+	move.w	d1,d3
+	lea	-12(a6),a1
+	bsr	F_26cfa
+	bra	.r
+.m:	lea	-12(a6),a0		; c = sum of pos / n (each component, truncated)
+	bsr	v_zero
+	moveq	#0,d5
+.s:	move.w	d5,d0
+	add.w	d0,d0
+	cmp.w	#$C,O_TYPE(a5,d0.w)
+	blt.s	.s1
+	OV	O_POS,d5,a0,d0
+	lea	-12(a6),a1
+	moveq	#3-1,d1
+.s0:	move.l	(a0)+,d0
+	divs.l	d6,d0
+	add.l	d0,(a1)+
+	dbra	d1,.s0
+.s1:	addq.w	#1,d5
+	cmp.w	#10,d5
+	blt.s	.s
+	move.l	#$4B000,d7		; mx
+	moveq	#0,d4			; the player's distance
+	moveq	#9,d5
+.l:	move.w	d5,d0
+	add.w	d0,d0
+	cmp.w	#$C,O_TYPE(a5,d0.w)
+	blt.s	.l2
+	OV	O_POS,d5,a0,d0
+	lea	-24(a6),a1
+	bsr	v_copy
+	lea	-12(a6),a0
+	lea	-24(a6),a1
+	bsr	v_minus
+	lea	-24(a6),a0
+	movem.l	d4-d7,-(sp)
+	bsr	m_long
+	movem.l	(sp)+,d4-d7
+	cmp.l	d7,d0
+	ble.s	.l1
+	move.l	d0,d7
+.l1:	tst.w	d5
+	bne.s	.l2
+	move.l	d0,d4
+.l2:	dbra	d5,.l
+	cmp.l	#$1F4000,d7
+	bgt.s	.r
+	move.l	d7,d4
+.r:	asr.l	#3,d4			; r
+	muls.l	#9,d4
+	add.l	#$2BC00,d4
+	lea	-12(a6),a0		; object 0x3F at the centre, axes w, nose on the player
+	lea	O_POS+12*$3F(a5),a1
+	bsr	v_copy
+	lea	-36(a6),a0
+	lea	O_RIGHT+12*$3F(a5),a1
+	bsr	v_copy
+	lea	-36(a6),a0
+	lea	O_TOP+12*$3F(a5),a1
+	bsr	v_copy
+	moveq	#$3F,d0
+	lea	O_POS(a5),a0
+	bsr	p_orient
+	move.l	d4,d5			; moved : right x r / 4, top x 150, front x r
+	asr.l	#2,d5
+	lea	O_RIGHT+12*$3F(a5),a2
+	bsr.s	.mv
+	move.l	#$9600,d5
+	lea	O_TOP+12*$3F(a5),a2
+	bsr.s	.mv
+	move.l	d4,d5
+	lea	O_FRONT+12*$3F(a5),a2
+	bsr.s	.mv
+	lea	O_POS+12*$3F(a5),a0	; the camera there, axes w, nose on the centre (or the player)
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	lea	-36(a6),a0
+	lea	O_RIGHT+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	lea	-36(a6),a0
+	lea	O_TOP+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	lea	-12(a6),a0
+	cmp.l	#$271000,d7
+	blt.s	.o
+	lea	O_POS(a5),a0
+.o:	moveq	#CAMERA_OBJECT,d0
+	bsr	p_orient
+	LEAVE_L
+.mv:	move.l	a2,a0			; pos(0x3F) += a2 x d5
+	lea	-24(a6),a1
+	bsr	v_copy
+	lea	-24(a6),a0
+	move.l	d5,d0
+	bsr	v_times
+	lea	-24(a6),a0
+	lea	O_POS+12*$3F(a5),a1
+	bra	v_plus
+	endc
+
 ; View 4 (after the death of the player) : the camera aims at object 6600 and slides towards a point
 ; behind him, roll aligned with his.
 p_view_chase:

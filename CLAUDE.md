@@ -51,7 +51,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   [SEED]]`** (~1 min / 100 steps : DGROUP and buffer of the view compared with the original at each call,
   0 gap expected ; `-i` : images of the model and of the gaps). Cockpit, texts, instruments :
   `cockpit.py`, `instruments.py`, `wctext.py`, `pilots.py`, `pc.py` ; **`check_pc.py [-p] [-t] [-w]
-  [-n] [-r] [-s SCRIPT] [-i FOLDER] [OPPONENT] [STEP] [SITE...]`** (~2 s per step : memory of the PC,
+  [-n] [-r] [-k N:KEY,...] [-s SCRIPT] [-i FOLDER] [OPPONENT] [STEP] [SITE...]`** (~2 s per step : memory of the PC,
   screen, DAC compared after each piece of the original ; `-p` from the preparation, `-t` the mouse
   aims and fires, `-w` pauses between the waves, `-n` player placed at the chosen navigation point every
   100 steps, `-r` radio message forced every 60 ; 0 gap expected ; docs/analysis.md "Cockpit").
@@ -111,7 +111,9 @@ Old (French) names -> new : `docs/english-names.txt`.
   conversation (`bar_talk` ; `check_anim.py -b k` : against the original ; `-DSTART_BAR` : VOL.PRG
   starts in the bar, mouse on Shotglass ; with `-DSTART_BOARD` : on the killboard,
   `bar_killboard`) ; the TrainSim -> a flight ; in flight, the radio (C, 1-9 : `src/radio.i`, model
-  `radio.py` ; `KEYS="t:code,..." aff68.py` : keys at turn t ; `check_ia.py -r "step:key"` ;
+  `radio.py`), keys H, B, V, M, F8, views F1-F7 and F9 (`loop.i`, `p_view_target`,
+  `p_view_tactical`) ; `KEYS="t:code,..." aff68.py` : keys at turn t ; `check_ia.py -r "step:key"`,
+  `check_pc.py -k "step:key"` (bench.KEYS : f1-f12...) ;
   `-DSTART_MISSION` : VOL.PRG starts with mission 1, without briefing) ;
   keys 1 to 4 : TrainSim against opponent n ; Esc : exit ; `MENU=1 aff68.py` : menu compared
   with the model `title_menu.py`) ; without display : opponent chosen by 1 to 4 in the first 2

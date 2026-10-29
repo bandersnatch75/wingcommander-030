@@ -1215,9 +1215,24 @@ F_2a1bd:
 	beq	.v11
 	cmp.w	#13,d4
 	beq	.v13
+	cmp.w	#7,d4
+	beq	.v7
+	cmp.w	#14,d4
+	beq	.v14
 	endc
 	NONMOD	131			; other view (0x2a1bd)
 	ifd	DISPLAY
+.v14:	moveq	#1,d0			; tactical (F6) : full screen, camera placed (0x2c530)
+	bsr	p_view_tactical
+	bra	.c2
+.v7:	moveq	#4,d0			; target (F7) : full screen, axes of the camera = the
+	bsr	disp_3ea73		;  player's, speed zero (camera : 0x2988d)
+	moveq	#0,d0
+	moveq	#CAMERA_OBJECT,d1
+	bsr	F_27bc4
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
+	bsr	v_zero
+	bra	.c2
 .v4:	moveq	#4,d0			; chase (death of the player) : full screen ; camera 1 200
 	bsr	disp_3ea73		;  behind object 6600, its axes, still
 	tst.w	$3bce(a5)
@@ -1327,6 +1342,21 @@ F_2a1bd:
 .k:	bsr	F_2988d
 .d:	bsr	F_2a893
 .f:	movem.l	(sp)+,d4-d5
+	rts
+
+; 0x5f6c : 6600 = the next ship (type >= 12) among the objects 0-9 after it (circular)
+F_5f6c:
+	move.b	$6600(a5),d0
+	ext.w	d0
+.n:	addq.w	#1,d0
+	cmp.w	#9,d0
+	ble.s	.t
+	moveq	#0,d0
+.t:	move.w	d0,d1
+	add.w	d1,d1
+	cmp.w	#$C,O_TYPE(a5,d1.w)
+	blt.s	.n
+	move.b	d0,$6600(a5)
 	rts
 
 F_2a1a4:				; view imposed (even the current one)
