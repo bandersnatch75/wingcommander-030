@@ -1,9 +1,9 @@
 #!/bin/bash
-# Profil du rendu d'un pas du prototype (profileur de Hatari, VBL 1000 a 2000 : pas le demarrage
-# d'EmuTOS) : le pas PAS rendu sans fin (-DPROFILE_STEP) ; cycles, instructions et defauts du cache
-# d'instructions par routine (tools-py/profile_symbols.py), puis les N adresses les plus couteuses.
-# Usage : scripts/profile.sh [PAS [N]] ; OPTS : options d'assemblage (defaut : 16 bits, ROT, DIRTY).
-# KEEP=fichier : copie du profil complet (adresses).
+# Profile of the rendering of a step of the prototype (Hatari's profiler, VBL 1000 to 2000 : not the start
+# of EmuTOS) : step STEP rendered endlessly (-DPROFILE_STEP) ; cycles, instructions and instruction cache
+# misses per routine (tools-py/profile_symbols.py), then the N most expensive addresses.
+# Usage : scripts/profile.sh [STEP [N]] ; OPTS : assembly options (default : 16 bits, ROT, DIRTY).
+# KEEP=file : copy of the full profile (addresses).
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 STEP="${1:-125}"; N="${2:-20}"; T="$(mktemp -d)"

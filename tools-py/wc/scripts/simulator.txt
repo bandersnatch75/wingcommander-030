@@ -1,7 +1,7 @@
-# Du lancement de WC.EXE au combat du TrainSim (bench.py -s ; ticks de 60 Hz) : intro passee,
-# nouvelle campagne (le jeu commence au TrainSim : explosion et "Game Over" scriptes, puis nom et
-# indicatif), tableau des scores, bar, TrainSim, choix de l'adversaire (Salthi), puis ~5 s de
-# combat sans commande. Captures : ajouter des lignes '+N image fichier.png'.
+# From the launch of WC.EXE to the combat of the TrainSim (bench.py -s ; ticks of 60 Hz) : intro skipped,
+# new campaign (the game starts in the TrainSim : scripted explosion and "Game Over", then name and
+# callsign), high score table, bar, TrainSim, choice of the opponent (Salthi), then ~5 s of
+# combat without command. Captures : add lines '+N image file.png'.
 400 key esc
 +150 key esc
 +150 key esc
@@ -10,7 +10,7 @@
 +10 key enter
 +30 text falcon
 +10 key enter
-+120 key enter            # tableau des scores -> bar
-+155 click 50 120              # TrainSim (a gauche du bar)
-+155 click 72 45               # Salthi (en haut a gauche : le plus facile)
-+400                          # (combat : Time 2 400 environ au depart, -1 par pas)
++120 key enter            # high score table -> bar
++155 click 50 120              # TrainSim (on the left of the bar)
++155 click 72 45               # Salthi (at the top left : the easiest)
++400                          # (combat : Time about 2 400 at the start, -1 per step)

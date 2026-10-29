@@ -1,8 +1,8 @@
 #!/bin/bash
-# Test des fonctions d'un objet de src/flight.i (68030) contre le modele, sur des etats de parties
-# reelles : VOLO.PRG calcule les cas de build/data/volo.bin dans Hatari (C:\VOLO.BIN), compares
-# ensuite au modele. Usage : scripts/flight68_object.sh [GRAINE] ; ETATS=n : recapturer n etats par
-# adversaire (build/data/states_real.npz, sinon reutilise) ; VBL : duree maximale (defaut 20000).
+# Test of the functions of an object of src/flight.i (68030) against the model, on states of real
+# games : VOLO.PRG computes the cases of build/data/volo.bin in Hatari (C:\VOLO.BIN), then compared
+# with the model. Usage : scripts/flight68_object.sh [SEED] ; STATES=n : capture again n states per
+# opponent (build/data/states_real.npz, else reused) ; VBL : maximum duration (default 20000).
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 PY=tools/venv/bin/python

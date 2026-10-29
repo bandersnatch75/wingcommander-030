@@ -1,7 +1,7 @@
 #!/bin/bash
-# Etude du DSP en coprocesseur (docs/dsp_geometry.md) : src/geom.a56 (fmul, fdiv, longueur) contre
-# le modele (flight.py) dans Hatari, et temps du DSP (aller-retour) et du 68030 sur les memes cas.
-# Usage : scripts/geom_test.sh [N [GRAINE]] (N cas par operation, defaut 3000) ; VBL : duree maximale.
+# Study of the DSP as a coprocessor (docs/dsp_geometry.md) : src/geom.a56 (fmul, fdiv, length) against
+# the model (flight.py) in Hatari, and time of the DSP (round trip) and of the 68030 on the same cases.
+# Usage : scripts/geom_test.sh [N [SEED]] (N cases per operation, default 3000) ; VBL : maximum duration.
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 tools/venv/bin/python tools-py/wc/test_geom.py case "${1:-3000}" "${2:-1}" || exit 1

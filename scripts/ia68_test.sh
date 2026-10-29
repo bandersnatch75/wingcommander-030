@@ -1,11 +1,11 @@
 #!/bin/bash
-# Test de l'IA et des combats en 68030 (src/ia.i, src/combat.i) contre le modele (ia.py), sur des
-# etats de parties reelles et des variantes forcees : test_ia68.py ecrit les cas par lots (memoire
-# du Falcon : build/data/iat_lots) ; pour chaque lot, IAT.PRG calcule les cas dans Hatari et ecrit
-# C:\IAT.BIN (segment des donnees apres chaque appel) ; test_ia68.py compare ensuite au modele.
-# Usage : scripts/ia68_test.sh [GRAINE [OPS]] (OPS : numeros d'operations separes par des
-# virgules, voir test_ia68.py) ; ETATS=1 : recapturer les etats (capture_combat.py, ~4 min) ;
-# VBL : duree maximale d'un lot (defaut 400000 ; Hatari s'arrete a la fin du calcul : NatFeats).
+# Test of the AI and of the combats in 68030 (src/ia.i, src/combat.i) against the model (ia.py), on
+# states of real games and forced variants : test_ia68.py writes the cases in lots (memory
+# of the Falcon : build/data/iat_lots) ; for each lot, IAT.PRG computes the cases in Hatari and writes
+# C:\IAT.BIN (data segment after each call) ; test_ia68.py then compares with the model.
+# Usage : scripts/ia68_test.sh [SEED [OPS]] (OPS : numbers of operations separated by
+# commas, see test_ia68.py) ; STATES=1 : capture the states again (capture_combat.py, ~4 min) ;
+# VBL : maximum duration of a lot (default 400000 ; Hatari stops at the end of the computation : NatFeats).
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 PY=tools/venv/bin/python

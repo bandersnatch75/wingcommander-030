@@ -1,8 +1,8 @@
 #!/bin/bash
-# Verifie les rectangles sales du prototype (-DDIRTY=1) : pour chaque pas n, les pas 0 a n sont
-# rendus a la suite dans les deux ecrans (-DFREEZE=n -DSEQUENCE=1), avec et sans DIRTY ; captures
-# comparees au pixel pres (identiques attendues). Usage : scripts/dirty_check.sh [PAS...]
-# OPTS : options communes (defaut : -DENGINE=16 -DROT=1).
+# Checks the dirty rectangles of the prototype (-DDIRTY=1) : for each step n, steps 0 to n are
+# rendered in a row in both screens (-DFREEZE=n -DSEQUENCE=1), with and without DIRTY ; captures
+# compared to the pixel (identical expected). Usage : scripts/dirty_check.sh [STEP...]
+# OPTS : common options (default : -DENGINE=16 -DROT=1).
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 make -s >/dev/null || exit 1

@@ -1,7 +1,7 @@
 #!/bin/bash
-# Lance un programme sans fenetre avec le son, enregistre une video AVI (image + son) pendant
-# N VBL, puis en extrait le son en WAV pour l'ecouter ou le comparer.
-# Usage : scripts/sound.sh PROG.PRG [VBL] [sortie.wav]   (defaut : shots/<PROG>.wav)
+# Runs a program without a window with the sound, records an AVI video (image + sound) during
+# N VBLs, then extracts the sound as WAV to listen to it or compare it.
+# Usage : scripts/sound.sh PROG.PRG [VBL] [output.wav]   (default : shots/<PROG>.wav)
 source "$(dirname "$0")/hatari-common.sh"
 PRG="$1"; VBL="${2:-600}"; OUT="${3:-$ROOT/shots/${PRG%.*}.wav}"
 make -C "$ROOT" -s || exit 1

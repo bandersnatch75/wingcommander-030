@@ -1,8 +1,8 @@
 #!/bin/bash
-# Test de src/flight.i (logique du vol, 68030) contre le modele Python (tools-py/wc/flight.py, ia.py) :
-# VOLT.PRG calcule les cas de build/data/volt.bin dans Hatari et ecrit C:\VOLT.BIN, compare ensuite
-# cas par cas au modele. Usage : scripts/flight68_test.sh [N [GRAINE]] (N cas par operation) ; VBL :
-# duree maximale (defaut 3000).
+# Test of src/flight.i (flight logic, 68030) against the Python model (tools-py/wc/flight.py, ia.py) :
+# VOLT.PRG computes the cases of build/data/volt.bin in Hatari and writes C:\VOLT.BIN, then compared
+# case by case with the model. Usage : scripts/flight68_test.sh [N [SEED]] (N cases per operation) ; VBL :
+# maximum duration (default 3000).
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 tools/venv/bin/python tools-py/wc/test_flight68.py case "${1:-500}" "${2:-1}" || exit 1

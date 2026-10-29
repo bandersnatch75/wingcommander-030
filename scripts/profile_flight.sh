@@ -1,9 +1,9 @@
 #!/bin/bash
-# Profil de VOL.PRG en vol (profileur de Hatari) : commandes simulees (-DAUTOTEST=1 -DPROFILE : sans
-# Echap au tour 400), VBL DEBUT a FIN (defaut 600 a 1100 : apres le demarrage d'EmuTOS et le
-# lancement) ; cycles, instructions et defauts du cache d'instructions par routine
-# (tools-py/profile_symbols.py), puis les N adresses les plus couteuses.
-# Usage : scripts/profile_flight.sh [DEBUT [FIN [N]]] ; OPTS : options d'assemblage en plus.
+# Profile of VOL.PRG in flight (Hatari's profiler) : simulated commands (-DAUTOTEST=1 -DPROFILE : without
+# Esc at turn 400), VBL START to END (default 600 to 1100 : after the start of EmuTOS and the
+# launch) ; cycles, instructions and instruction cache misses per routine
+# (tools-py/profile_symbols.py), then the N most expensive addresses.
+# Usage : scripts/profile_flight.sh [START [END [N]]] ; OPTS : additional assembly options.
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 DEBUT="${1:-600}"; END="${2:-1100}"; N="${3:-20}"; T="$(mktemp -d)"
