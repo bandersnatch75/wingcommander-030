@@ -191,7 +191,7 @@ class World(boundaries.Falcon, pc.MemPC):
         return super().display_l(off, *args)
 
 
-SOUND_CALLS = (0x7EEB, 0x8494, 0xB4CE)          # (logged with their arguments ; and 0x8465 : sound)
+SOUND_CALLS = (0x7EEB, 0x8494, 0xB4CE, 0xC9CF)          # (logged with their arguments ; and 0x8465 : sound)
 
 
 def _key_left(m):

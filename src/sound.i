@@ -238,7 +238,7 @@ snd_hook:
 snd_table:
 	dc.l	$7eeb,snd_7eeb,$7f11,snd_7f11,$7f2e,snd_7f2e,$c942,snd_c942,$c8aa,snd_c8aa
 	dc.l	$c2ee,snd_c2ee,$8a88,snd_8a88,$b76f,mu_b76f,$b724,snd_b724,$8494,snd_8494
-	dc.l	$83f6,snd_83f6,$8465,snd_8465,$b4ce,snd_b4ce,$3f764,snd_none,$3f7b4,snd_none
+	dc.l	$83f6,snd_83f6,$8465,snd_8465,$b4ce,snd_b4ce,$c9cf,snd_c9cf,$3f764,snd_none,$3f7b4,snd_none
 	dc.l	0
 
 snd_none:
@@ -364,6 +364,10 @@ snd_b4ce:				; 0xb4ce : d1.l = slot, d2.w = controller, d3.w = value, d4.w = id
 	move.w	d3,d2
 	move.w	d4,d3
 	bra	mu_b4ce
+
+snd_c9cf:				; 0xc9cf : d1.w = the music on / off (Ctrl M)
+	move.w	d1,d0
+	bra	mu_c9cf
 
 snd_83f6:				; 0x83f6 : the sound effects stopped, the handles of the flight cleared
 	bsr	mu_b76f

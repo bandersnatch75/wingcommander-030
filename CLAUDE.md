@@ -116,7 +116,8 @@ Old (French) names -> new : `docs/english-names.txt`.
   `MAP=n [MAP_ESC=1] KEYS="t:31" aff68.py c` : n turns of the map) ; the introduction before the menu
   (`src/intro.i`, model `intro.py`, `check_intro.py [-n]` against the original, `INTRO=1 aff68.py 0 1` ;
   `-DNO_INTRO` : without), then the attract demo (`src/attract.i`, model `attract.py`, `DEMO=n aff68.py 0 1` :
-  a key at the n-th check ; `check_ia.py -q -s tools-py/wc/scripts/demo.txt N` against the original) ; `KEYS="t:code,..." aff68.py` : keys at turn t ; `check_ia.py -r "step:key"`,
+  a key at the n-th check ; `check_ia.py -q -s tools-py/wc/scripts/demo.txt N` against the original) ; `KEYS="t:code,..." aff68.py` : keys at turn t ("c1f" : with Ctrl ; Ctrl S, Ctrl M : sound effects,
+  music off / on) ; `check_ia.py -r "step:key"`,
   `check_pc.py -k "step:key"` (bench.KEYS : f1-f12...) ; the sound on a Roland MT-32 : model
   `tools-py/wc/music.py` (the sequencer and the sound effects of WC.EXE, the Roland driver of STRAX.DRV),
   `check_music.py [-s SCRIPT] [-6] TICKS` against the original (the bench's MPU-401, `BENCH_CFG="v r904 z"` ;

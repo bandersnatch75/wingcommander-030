@@ -17,7 +17,7 @@ DIST, COS_I, COS_J = 0xCE96, 0xB854, 0xACC2
 THREAT, DELAY_THREAT = 0x9E2E, 0x9E18    # per object : closest threat, delay (steps)
 
 
-ARGS_COMPARED = (0x7EEB, 0x8494)        # displays whose arguments check_ia compares with the original's
+ARGS_COMPARED = (0x7EEB, 0x8494, 0xC9CF)        # displays whose arguments check_ia compares with the original's
 
 
 class Handle(int):
@@ -5179,6 +5179,10 @@ def F_6347(m):
         elif k == 0x31:                      # N : right screen in navigation ; already : the map
             if si:                           #  (0x64fa : 0x24c6d(1, 5) -> 0x32e7f)
                 m.display(0x24C6D, 1, 5)
+        elif k == 0x1F:                      # Ctrl S : the sound effects off / on (0x8418 / 0x8427 :
+            if si and ctrl:                  #  those playing stopped, 0x83f6 ; 654)
+                m.display(0x83F6)
+                m.sw(0x654, 0 if m.w(0x654) == 1 else 1)
         elif k == 0x43:                      # F9 : chase view on the next ship (0x6787)
             if si:
                 import mission
@@ -5215,9 +5219,18 @@ def F_6347(m):
     elif k == 0x26:
         if si:
             raise NotModelled("sound (L, 0x6993)")
-    elif k in (0x2F, 0x32):
+    elif k == 0x32:
+        if si and ctrl:                      # Ctrl M : the music off (0x8436 : stopped, 652 = 0, 0xc9cf(0))
+            if m.w(0x652) == 1:              #  / on (0x844f : 652 = 1, 0xc9cf(1))
+                m.display(0x7F11)
+                m.sw(0x652, 0)
+                m.display(0xC9CF, 0)
+            else:
+                m.sw(0x652, 1)
+                m.display(0xC9CF, 1)
+    elif k == 0x2F:
         if si and ctrl:
-            raise NotModelled("Ctrl %x" % k)
+            raise NotModelled("Ctrl V (0x62cf)")
     elif k == 0x39:
         F_59ea(m)
     elif k == 0x1E and m.w(0x3077) == 0:     # A : autopilot (right screen : navigation)

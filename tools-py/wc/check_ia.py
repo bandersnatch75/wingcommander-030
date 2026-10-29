@@ -197,7 +197,8 @@ DISPLAY = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386,
              0x3E665,             # (pilot lost : text)
              0xB4CE, 0x8494,      # (landing : sound modified, stopped)
              # debriefing : buffer of the scene, copy, freed ; inputs, wait, music
-             0x542B, 0x54F8, 0x5490, 0xEA79, 0x7ADB, 0x7F4F)
+             0x542B, 0x54F8, 0x5490, 0xEA79, 0x7ADB, 0x7F4F,
+             0xC9CF)              # (Ctrl M : the music on / off)
 # the same, recorded at the call site (overlay 10F0 loaded at the call then freed) : site -> (function,
 # next instruction)
 SITES = {0x2CA96: (0x24F77, 0x2CA9B),
@@ -798,7 +799,11 @@ def main():
             auto = None
         while radio_keys and b.step >= p0 + radio_keys[0][0]:
             for j, name in enumerate(radio_keys.pop(0)[1].split("+")):   # ("n+enter" : the next
-                b.press(name, when=b.ticks + 150 * j)                    #  150 ticks later)
+                if name.startswith("ctrl-"):                             #  150 ticks later ;
+                    b.press("ctrl", 30, b.ticks + 150 * j)               #  "ctrl-s" : with Ctrl)
+                    b.press(name[5:], 4, b.ticks + 150 * j + 3)
+                else:
+                    b.press(name, when=b.ticks + 150 * j)
         if landing is not None and b.step >= p0 + landing:
             place_landing(b, ds)
             landing = None

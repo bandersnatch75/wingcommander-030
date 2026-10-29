@@ -1152,3 +1152,13 @@ in `CLAUDE.md` (Architecture decisions).
   calls of the 68030 with the model's (`world.snd_log`) ; `SOUND=1` : 772C = 1 on both sides (the sound
   paths) : TrainSim 200 turns 235 calls, campaign 300 turns 333 calls, 0 gap. Hatari : a TrainSim flight
   with the MT-32.
+
+## 2026-10-29 : Ctrl S, Ctrl M
+- **Original** (0x6347, campaign) : **Ctrl S** (0x1F) : the sound effects off / on : 0x8418 / 0x8427 by
+  654 (both : 0x83f6, those playing stopped and the flight's handles cleared ; 654 = 0 / 1) ; **Ctrl M**
+  (0x32, any flight) : the music off (0x8436 : 0x7f11 stopped, 652 = 0, 0xc9cf(0) : the music's channels
+  silent, the sequencer goes on) / on (0x844f : 652 = 1, 0xc9cf(1) : programs, volumes, pans sent again).
+  L (0x26 : 6641 toggled, sound 0x5de) and Ctrl V (0x62cf) : not done yet.
+- Model `ia.F_6347` ; **checked** : `check_ia -r "80:ctrl-s,120:ctrl-m"` (new : "ctrl-x" presses x with
+  Ctrl held) : 0 gap (a deliberate error is found : the keys do reach the paths). 68030 `loop.i` ; aff68
+  `KEYS="t:c1f"` (Ctrl) : 0 gap, with and without SOUND=1.

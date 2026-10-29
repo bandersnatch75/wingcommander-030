@@ -597,7 +597,7 @@ def compare(m, u, when, views=False):
         if r[0] == 0x8465:
             got68.append((0x8465,) + tuple(x & 0xFFFF for x in r[1:7]))
         elif r[0] in world.SOUND_CALLS:
-            got68.append((r[0],) + tuple(x & 0xFFFF for x in r[1:1 + {0x7EEB: 3, 0x8494: 3, 0xB4CE: 4}[r[0]]]))
+            got68.append((r[0],) + tuple(x & 0xFFFF for x in r[1:1 + {0x7EEB: 3, 0x8494: 3, 0xB4CE: 4, 0xC9CF: 1}[r[0]]]))
     if got68 != m.snd_log:
         s.append(f"sound : 68030 {[tuple(hex(x) for x in c) for c in got68[:6]]}, python "
                  f"{[tuple(hex(x) for x in c) for c in m.snd_log[:6]]} ({len(got68)} / {len(m.snd_log)})")
@@ -685,15 +685,17 @@ def main():
                 evs = [e for e in evs if e[0] != 3]
                 evs.insert(0, (3, code, 0, evs[-1][3], evs[-1][4], 0, 160, 80))
                 script[t] = ((1, 0, 0), peek, states, evs)
-    if __import__("os").environ.get("KEYS"):     # KEYS="t:code,..." : key code (hex) at turn t
+    if __import__("os").environ.get("KEYS"):     # KEYS="t:code,..." : key code (hex) at turn t ("c1f" : Ctrl)
         for e in __import__("os").environ["KEYS"].split(","):
-            n, c = int(e.split(":")[0]), int(e.split(":")[1], 16)
+            k = e.split(":")[1]                  # ("c1f" : with Ctrl)
+            ctrl = 1 if k.startswith("c") else 0
+            n, c = int(e.split(":")[0]), int(k.lstrip("c"), 16)
             for t, code in ((n, c), (n + 1, c | 0x80)):
                 if t < turns:
                     keyboard, peek, states, evs = script[t]
                     evs = [e_ for e_ in evs if e_[0] != 3]
                     evs.insert(0, (3, code, 0, evs[-1][3], evs[-1][4], 0, 160, 80))
-                    script[t] = ((0, 0, 0), peek, states, evs)
+                    script[t] = ((ctrl, 0, 0), peek, states, evs)
     jump = int(__import__("os").environ.get("SKIP", "1"))   # SKIP=n : one frame every n turns
     env = __import__("os").environ
     nav, radio = int(env.get("NAV", "0")), int(env.get("RADIO", "0"))

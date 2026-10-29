@@ -791,7 +791,22 @@ F_6347:
 .nmn:	NONMOD	222			; (screen damaged : 0x222fa)
 .tvn:
 	endc
-	lea	.campagne(pc),a0
+	cmp.w	#$1f,d0			; Ctrl S : the sound effects off / on (0x8418 / 0x8427 : those
+	bne.s	.tsn			;  playing stopped, 0x83f6 ; 654)
+	tst.w	d4
+	beq	.ts
+	tst.b	bc_keyboard
+	beq	.ts
+	SND	$b76f
+	move.l	#$83f6,d0
+	bsr	call_display
+	moveq	#1,d0
+	cmp.w	#1,$654(a5)
+	bne.s	.tss
+	moveq	#0,d0
+.tss:	move.w	d0,$654(a5)
+	bra	.ts
+.tsn:	lea	.campagne(pc),a0
 .tk:	move.b	(a0)+,d1
 	beq	.ts
 	cmp.b	d1,d0
@@ -865,11 +880,26 @@ F_6347:
 	tst.w	d4
 	beq	.b6
 	NONMOD	105
-.k8:	cmp.w	#$2f,d5
-	beq	.k8a
-	cmp.w	#$32,d5
+.k8:	cmp.w	#$32,d5			; Ctrl M : the music off (0x8436 : stopped, 652 = 0, 0xc9cf(0)) / on
+	bne.s	.k8v			;  (0x844f : 652 = 1, 0xc9cf(1))
+	tst.w	d4
+	beq	.b6
+	tst.b	bc_keyboard
+	beq	.b6
+	cmp.w	#1,$652(a5)
+	bne.s	.mon
+	SND	$7f11
+	move.l	#$7f11,d0
+	bsr	call_display
+	clr.w	$652(a5)
+	SND	$c9cf,#0
+	bra	.b6
+.mon:	move.w	#1,$652(a5)
+	SND	$c9cf,#1
+	bra	.b6
+.k8v:	cmp.w	#$2f,d5
 	bne	.k9
-.k8a:	tst.w	d4
+	tst.w	d4
 	beq	.b6
 	tst.b	bc_keyboard
 	beq	.b6
