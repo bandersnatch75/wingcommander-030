@@ -40,14 +40,14 @@ Prepare par `scripts/kit-test.sh` dans `kit-test/` (a copier dans un meme dossie
 | B1 | Ecran 320x200, 256 couleurs | jeu | image stable, bords noirs hors fenetre, pas de dechirure | - |
 | B2 | Couleurs | comparer aux captures de Hatari | memes teintes | - |
 | B3 | Television | si possible | image entiere visible (surbalayage) | - |
-| B4 | Frequence a 50 Hz, bureau en NTSC | TOS 4.04 d'origine (CT60 desactivee), bureau en NTSC (60 Hz) ; lancer le jeu, lire la frequence dans le menu du moniteur ; chronometrer une sequence (musique) | 50 Hz dans le menu ; meme duree qu'en PAL et que sous Hatari (`mode_pal` : VsetMode apres VsetScreen ; sinon `mesure_vbl` met `vbl_60`). Sur beast-falcon, sans le correctif : 60 Hz, jeu et musique 20 % trop rapides | - |
+| B4 | Frequence a 50 Hz, bureau en NTSC | TOS 4.04 d'origine (CT60 desactivee), bureau en NTSC (60 Hz) ; lancer le jeu, lire la frequence dans le menu du moniteur ; chronometrer une sequence (musique) | 50 Hz dans le menu ; meme duree qu'en PAL et que sous Hatari (`set_pal_mode` : VsetMode apres VsetScreen ; sinon `measure_vbl` met `vbl_60`). Sur beast-falcon, sans le correctif : 60 Hz, jeu et musique 20 % trop rapides | - |
 
 ## C. Video, VGA (60 Hz)
 
 | N° | Test | Comment | Attendu | Resultat |
 |---|---|---|---|---|
 | C1 | Ecran 320x240 (lignes doublees) | jeu | image centree, bandes noires propres | - |
-| C2 | Vitesse du jeu et de la musique | chronometrer une sequence en VGA et en RGB | memes durees (`horloge50`) | - |
+| C2 | Vitesse du jeu et de la musique | chronometrer une sequence en VGA et en RGB | memes durees (`clock50`) | - |
 | C3 | Fluidite | defilement | leger tremblement attendu (50 ticks sur 60 images) | - |
 
 ## D. Performances
@@ -76,10 +76,10 @@ Prepare par `scripts/kit-test.sh` dans `kit-test/` (a copier dans un meme dossie
 ## G. Carte acceleratrice (CT60 / CT63, 68060)
 
 Points du socle (falcon.i, ikbd.i), deja traites :
-- `vider_caches` : `cpusha bc` + cache des branchements (CABC) sur 68060, CACR sur 68030 ;
+- `flush_caches` : `cpusha bc` + cache des branchements (CABC) sur 68060, CACR sur 68030 ;
   a appeler apres toute modification de code (correctifs d'un lecteur son d'origine...).
 - `show_screen` : `cpusha dc` avant chaque changement d'ecran (ST-RAM en copie differee).
-- `lire_pad` : attente par lectures sur le bus (pas de `nop`, trop courts sur 68060).
+- `read_pad` : attente par lectures sur le bus (pas de `nop`, trop courts sur 68060).
 - Instructions absentes du 68060 a eviter : `mulu.l`/`divu.l` 64 bits, `movep`, `cas2`, `chk2`...
 - Hatari : execution correcte en 68060, vitesse NON representative.
 

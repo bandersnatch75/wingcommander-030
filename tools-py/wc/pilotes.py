@@ -3,7 +3,7 @@
 # vol, sur la memoire du PC (pc.MemPC) : chaque fonction prend le descripteur du tampon (adresse dans
 # le DGROUP) et les arguments de l'original. Pointeurs d'images : mots longs seg:off. Entree k de
 # TM.DRV = mot k + 1 de sa table ; table des pointeurs de WC.EXE : [0x7A4A] = entree 6, + 4 par
-# entree (docs/analyse.md). Verifie contre le code original : echelle.verifier_effacements, et
+# entree (docs/analysis.md). Verifie contre le code original : echelle.verifier_effacements, et
 # verif_pc.py (dans le banc).
 import sys
 from pathlib import Path

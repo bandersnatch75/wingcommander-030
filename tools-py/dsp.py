@@ -90,10 +90,10 @@ def main():
             open(os.path.splitext(dst)[0] + ".boot", "wb").write(boot)
     with open(os.path.splitext(dst)[0] + "_dsp.i", "w") as f:
         f.write(f"; genere par tools-py/dsp.py depuis {os.path.basename(src)} - ne pas modifier\n")
-        f.write(f"DSP_{nom}_MOTS\tequ\t{len(data) // 3}\n")
+        f.write(f"DSP_{nom}_WORDS\tequ\t{len(data) // 3}\n")
         f.write(f"DSP_{nom}_FIN_P\tequ\t${max([a + 1 for m, a, _ in mots if m == 'P'] or [0]):x}\n")
         if boot:
-            f.write(f"DSP_{nom}_BOOT_MOTS\tequ\t{len(boot) // 3}\n")
+            f.write(f"DSP_{nom}_BOOT_WORDS\tequ\t{len(boot) // 3}\n")
         for s in exports:
             f.write(f"DSP_{nom}_{s.upper()}\tequ\t${syms[s]:x}\n")
 

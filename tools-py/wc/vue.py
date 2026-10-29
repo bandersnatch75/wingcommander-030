@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Dessin des objets dans la vue du cockpit (docs/analyse.md, "Dessin des objets du vol") : tri
+# Dessin des objets dans la vue du cockpit (docs/analysis.md, "Dessin des objets du vol") : tri
 # (0x8818), effacement a l'ancienne place (0x8897), dessin (0x8939), sur les tableaux des objets du
 # DGROUP (memoire du modele : ia.Mem ; mots indexes par bx = 2 i, 64 objets). Les pilotes : echelle.py
 # (SUPERTM.DRV entrees 0 et 1 ; TM.DRV entrees 6 et 9 : images sans echelle).

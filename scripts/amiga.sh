@@ -8,7 +8,7 @@ A="$ROOT/emu/amiga"
 CFG="$A/original.fs-uae"
 cat > "$CFG" <<CFG
 [fs-uae]
-amiga_model = ${AMIGA_MODELE:-A1200}
+amiga_model = ${AMIGA_MODEL:-A1200}
 kickstart_file = $A/kick31.rom
 hard_drive_0 = $A/hd
 CFG

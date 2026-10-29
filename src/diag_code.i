@@ -152,8 +152,8 @@ piege:					; (sp) = retour du bsr (-> numero), puis la trame d'exception
 	NOTE	"  adresse",d4
 	NOTE	"  SR",d2
 	move.l	#msg_exception,exit_msg
-	move.w	#1,sortie_attente
-	bsr	retirer_ikbd
+	move.w	#1,exit_wait
+	bsr	remove_ikbd
 	rts				; (retour de main : falcon.i rend la video)
 
 	section	data

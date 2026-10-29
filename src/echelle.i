@@ -17,7 +17,7 @@
 ; qui contient tous les pixels ecrits ; 0 si l'image est rejetee. Modifie tous les registres
 ; (sauf sp).
 ;
-; Principe (docs/analyse.md, "Mise a l'echelle des images") : cos' = |cos| x s >> 8, sin' de
+; Principe (docs/analysis.md, "Mise a l'echelle des images") : cos' = |cos| x s >> 8, sin' de
 ; meme ; huit gestionnaires (quadrant x drapeaux) qui ne different que par des signes, decrits par
 ; la table ech_gest ; d'une ligne de l'image a la suivante, accumulateurs 8 bits (ligne sautee sans
 ; retenue) ; dans une ligne, un pixel par retenue (boucles ECH_BOUCLE) ; image qui deborde du

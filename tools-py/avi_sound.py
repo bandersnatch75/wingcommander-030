@@ -2,7 +2,7 @@
 """Extrait la piste son (PCM) d'une video AVI enregistree par Hatari et l'ecrit en WAV ; affiche
 la duree et le niveau (crete, RMS) pour verifier qu'il y a du son.
 
-Usage : avi_son.py entree.avi sortie.wav
+Usage : avi_sound.py entree.avi sortie.wav
 """
 import struct
 import sys

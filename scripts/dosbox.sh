@@ -7,7 +7,7 @@
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="/Applications/Wing Commander.app/Contents/Resources"
-CYCLES="${1:-4000}"; JEU="${2:-wc}"
+CYCLES="${1:-4000}"; GAME="${2:-wc}"
 D="$ROOT/emu/dosbox"
 mkdir -p "$D/capture"
 [ -f "$D/c/WC.EXE" ] || { mkdir -p "$D/c"; cp -R "$ROOT/orig/gog/GAMEDAT" "$ROOT/orig/gog/"*.EXE "$ROOT/orig/gog/"*.CFG "$D/c/"; }
@@ -22,7 +22,7 @@ cycles=$CYCLES
 [autoexec]
 mount C "$D/c"
 c:
-loadfix -1 $JEU
+loadfix -1 $GAME
 exit
 CONF
 cd "$APP"

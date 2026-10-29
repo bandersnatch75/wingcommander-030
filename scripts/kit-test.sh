@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prepare le kit de test pour une vraie machine (docs/tests-materiel.md) dans le kit commun a
+# Prepare le kit de test pour une vraie machine (docs/hardware-tests.md) dans le kit commun a
 # tous les projets, ~/Projets/kit-test/WING/ (ou DOSSIER ; tout le kit : ~/Projets/kit-test.sh,
 # jamais dans le depot) : prototypes, vol (WC\), readme, liste des tests (texte CR/LF) et
 # VERSION.TXT (etiquette du kit, md5, version git). Outils BANCMEM, RASTEST : dossier VIDEO du kit.
@@ -7,24 +7,24 @@
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:-$ROOT/../kit-test/WING}"
 KIT_ID="${KIT_ID:-KIT $(date '+%Y-%m-%d %H:%M')}"	# (donne par ~/Projets/kit-test.sh : le meme partout)
-JEU="${JEU:-DEMO}"; PRINCIPAL="${PRINCIPAL:-demo.s}"
+GAME="${GAME:-DEMO}"; MAIN_SRC="${MAIN_SRC:-demo.s}"
 VASM="$ROOT/tools/bin/vasmm68k_mot -m68030 -Ftos -nosym -quiet -I $ROOT/src -I $ROOT/build/data"
 make -C "$ROOT" -s || exit 1
 rm -rf "$OUT"; mkdir -p "$OUT"
-cp "$ROOT/build/$JEU.PRG" "$ROOT/build/tests/BANCMEM.PRG" "$ROOT/build/tests/RASTEST.PRG" "$OUT/"
+cp "$ROOT/build/$GAME.PRG" "$ROOT/build/tests/BANCMEM.PRG" "$ROOT/build/tests/RASTEST.PRG" "$OUT/"
 # nom : options (variantes du programme principal pour la vraie machine, ex. barre de mesure)
-VARIANTES=(
+VARIANTS=(
 )
-for v in "${VARIANTES[@]}"; do
+for v in "${VARIANTS[@]}"; do
   # shellcheck disable=SC2086
-  $VASM ${v#*:} -o "$OUT/${v%%:*}.PRG" "$ROOT/src/$PRINCIPAL" || exit 1
+  $VASM ${v#*:} -o "$OUT/${v%%:*}.PRG" "$ROOT/src/$MAIN_SRC" || exit 1
 done
 cp "$ROOT"/emu/hd/*.DAT "$OUT/" 2>/dev/null
 # prototype du moteur (docs/prototype.md) : contient des donnees de la copie GOG du proprietaire
 # (kit personnel, jamais diffuse)
 cp "$ROOT"/build/tests/PROTO16.PRG "$ROOT"/build/tests/PROTO8B.PRG "$ROOT"/build/tests/PROTO16B.PRG \
    "$ROOT"/build/tests/PROT816B.PRG "$ROOT"/build/tests/PROT16RB.PRG "$ROOT"/build/tests/PROT16SB.PRG "$OUT/" 2>/dev/null
-# vol avec le vrai cockpit (docs/tests-materiel.md section V) dans WC\ : programmes autonomes
+# vol avec le vrai cockpit (docs/hardware-tests.md section V) dans WC\ : programmes autonomes
 # (images.bin incluse : donnees de la copie GOG du proprietaire, kit personnel, jamais diffuse)
 mkdir -p "$OUT/WC"
 cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/VOLB.PRG \
@@ -60,7 +60,7 @@ V3  V7 et V2 sur moniteur VGA.
 VOLA.PRG : comme VOL.PRG, commandes simulees, Echap automatique au tour 400.
 V4  VOLD.PRG : diagnostic de l'affichage (voir TESTS.TXT). V5  BORDT.PRG : couleur du bord.
 FIN
-sed 's/$/\r/' "$ROOT/docs/tests-materiel.md" > "$OUT/TESTS.TXT"
+sed 's/$/\r/' "$ROOT/docs/hardware-tests.md" > "$OUT/TESTS.TXT"
 [ -f "$ROOT/readme.txt" ] && sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/README.TXT"
 ( cd "$OUT" && echo "$KIT_ID" > VERSION.TXT; md5 -r *.PRG WC/*.PRG >> VERSION.TXT; git -C "$ROOT" describe --tags --always --dirty >> VERSION.TXT )
 ls -la "$OUT" "$OUT/WC"; du -sh "$OUT"

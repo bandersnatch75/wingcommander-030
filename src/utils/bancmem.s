@@ -1,5 +1,5 @@
 ; bancmem.s - banc de mesure de la memoire et de l'affichage (outil de test pour une vraie
-; machine, en particulier un Falcon avec CT60 ; pas utilise par le jeu). docs/tests-materiel.md.
+; machine, en particulier un Falcon avec CT60 ; pas utilise par le jeu). docs/hardware-tests.md.
 ;
 ; Mesure, en ecran 8 bits puis en ecran 16 bits (le Videl lit alors deux fois plus d'octets en
 ; ST-RAM) : vitesse de calcul, debit d'ecriture et de lecture en ST-RAM et en memoire rapide
@@ -23,7 +23,7 @@ U_MIPS		equ	2		; millions d'instructions par seconde (operation = 4000 instructi
 	include	"falcon.i"
 
 main:
-	move.w	#1,sortie_attente
+	move.w	#1,exit_wait
 	move.l	a6,ecran
 	lea	texte,a0
 	tst.w	machine_tt
@@ -56,7 +56,7 @@ main:
 	lea	t_titre,a1		; en-tete : processeur, memoire rapide, moniteur
 	bsr	ecrire
 	moveq	#0,d0
-	move.w	type_cpu,d0
+	move.w	cpu_type,d0
 	add.l	#68000,d0
 	bsr	ecrire_nombre
 	lea	t_rapide,a1
@@ -65,7 +65,7 @@ main:
 	lea	t_pas_rapide,a1
 .r:	bsr	ecrire
 	lea	t_rgb,a1
-	tst.w	moniteur_vga
+	tst.w	vga_monitor
 	beq.s	.m
 	lea	t_vga,a1
 .m:	bsr	ecrire
@@ -84,7 +84,7 @@ main:
 	lea	tests,a3
 	bsr	serie
 	move.w	#$24,d0			; ecran 16 bits (true color)
-	bsr	mode_ecran
+	bsr	screen_mode
 	move.w	d0,-(sp)		; (mode, pour mode_pal)
 	move.w	d0,-(sp)		; VsetScreen(-1, -1, 3, mode)
 	move.w	#3,-(sp)
@@ -94,7 +94,7 @@ main:
 	trap	#14
 	lea	14(sp),sp
 	move.w	(sp)+,d0		; VsetMode : le bit PAL (falcon.i)
-	bsr	mode_pal
+	bsr	set_pal_mode
 	move.l	txt,a0
 	lea	t_16bits,a1
 	bsr	ecrire

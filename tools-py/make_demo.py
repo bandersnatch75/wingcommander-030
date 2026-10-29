@@ -61,10 +61,10 @@ def main():
     taille = (taille + 15) & ~15
     with open(os.path.join(DATA, "demo.i"), "w") as f:
         f.write("; genere par tools-py/make_demo.py : ne pas modifier\n")
-        f.write(f"DEMO_TAILLE\tequ\t{taille}\t\t; tampon (decompression sur place)\n")
+        f.write(f"DEMO_SIZE\tequ\t{taille}\t\t; tampon (decompression sur place)\n")
         f.write(f"DEMO_PAL\tequ\t0\t\t; palette (256 mots longs du Videl)\n")
-        f.write(f"DEMO_FOND\tequ\t{len(pal)}\t\t; fond 320x200, 8 plans\n")
-        f.write("DEMO_BLANC\tequ\t255\n")
+        f.write(f"DEMO_BG\tequ\t{len(pal)}\t\t; fond 320x200, 8 plans\n")
+        f.write("DEMO_WHITE\tequ\t255\n")
 
 
 if __name__ == "__main__":

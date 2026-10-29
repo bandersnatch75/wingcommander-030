@@ -13,7 +13,7 @@
 
 ; a0 = nom du fichier (termine par 0), a1 = destination -> d0.l = taille decompressee, ou -1
 ; (fichier absent, illisible ou pas au format LZB1 ; N = 1). Preserve les autres registres.
-lzb_charger:
+lzb_load:
 	movem.l	d1-d7/a0-a4,-(sp)
 	move.l	a1,a4			; a4 = destination
 	clr.w	-(sp)			; Fopen(nom, lecture)
@@ -24,7 +24,7 @@ lzb_charger:
 	tst.l	d0
 	bmi	.err
 	move.w	d0,d7			; d7 = handle
-	pea	lzb_entete		; Fread : en-tete (12 octets)
+	pea	lzb_header		; Fread : en-tete (12 octets)
 	move.l	#12,-(sp)
 	move.w	d7,-(sp)
 	move.w	#$3f,-(sp)
@@ -32,10 +32,10 @@ lzb_charger:
 	lea	12(sp),sp
 	cmp.l	#12,d0
 	bne.s	.ferme
-	cmp.l	#"LZB1",lzb_entete
+	cmp.l	#"LZB1",lzb_header
 	bne.s	.ferme
 	move.l	a4,a3			; le flux : a destination + ecart
-	add.l	lzb_entete+8,a3
+	add.l	lzb_header+8,a3
 	move.l	a3,-(sp)		; Fread(handle, tout le reste, a3)
 	move.l	#$7fffffff,-(sp)
 	move.w	d7,-(sp)
@@ -52,10 +52,10 @@ lzb_charger:
 	move.l	a3,a0			; decompression d'un coup
 	move.l	a4,a1
 	move.l	a4,a2
-	add.l	lzb_entete+4,a2
-	move.l	lzb_entete+4,d6
-	bsr.s	lzb_morceau
-	move.l	lzb_entete+4,d0
+	add.l	lzb_header+4,a2
+	move.l	lzb_header+4,d6
+	bsr.s	lzb_chunk
+	move.l	lzb_header+4,d0
 	movem.l	(sp)+,d1-d7/a0-a4
 	rts
 .ferme:	move.w	d7,-(sp)		; Fclose
@@ -71,7 +71,7 @@ lzb_charger:
 ; Copies par mots longs (le 68030 accepte les adresses impaires ; sur place : l'ecart du
 ; compresseur garde 16 octets de marge) ; copie a la distance 1 (suite d'un meme octet, ex.
 ; versions decalees a zero) : remplissage. Detruit d0-d2/a3-a4.
-lzb_morceau:
+lzb_chunk:
 	move.l	a1,a3
 	add.l	d6,a3			; a3 = limite de la tranche
 	cmp.l	a2,a3
@@ -158,5 +158,5 @@ lzb_morceau:
 .fin:	rts
 
 	section	bss
-lzb_entete:	ds.l	3		; "LZB1", taille decompressee, ecart
+lzb_header:	ds.l	3		; "LZB1", taille decompressee, ecart
 	section	text

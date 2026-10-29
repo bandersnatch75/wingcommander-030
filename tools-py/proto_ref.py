@@ -28,7 +28,7 @@ def rendu(pas):
         x, y, s, n = w(e), w(e + 2), w(e + 4), w(e + 6)
         a = l32(c["P_IMAGES"] + 4 * n)
         h, gx, gy = w(a + 2), w(a + 4), w(a + 6)
-        # regle de SUPERTM.DRV (docs/analyse.md, tools-py/wc/echelle.py), decoupee a la bande
+        # regle de SUPERTM.DRV (docs/analysis.md, tools-py/wc/echelle.py), decoupee a la bande
         x0, accx = x - ((gx * s) >> 8), (-(gx * s)) & 0xFF
         y0, accy = y - ((gy * s) >> 8), (-(gy * s)) & 0xFF
         for r in range(h):

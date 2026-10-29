@@ -172,12 +172,12 @@ def main():
         a_ = b.base * 16 + off - 0x1200
         crochets[off] = mu.hook_add(UC_HOOK_CODE, entree(off), None, a_, a_)
     p0, t0 = b.pas, b.ticks
-    touches = ["haut", "bas", "gauche", "droite", "+", "-"]
+    keys = ["haut", "bas", "gauche", "droite", "+", "-"]
     while b.pas < p0 + npas and b.ticks < t0 + 8 * npas and b.fini is None:
         if b.ticks % 20 == 0:
             b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
         if b.ticks % 41 == 0:
-            b.appuyer(rnd.choice(touches), rnd.randint(4, 30))
+            b.appuyer(rnd.choice(keys), rnd.randint(4, 30))
         b.tick()
     print(f"{ennemi} : {b.pas - p0} pas")
     for off, (n, fm, fp) in stats.items():

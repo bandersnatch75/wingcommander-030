@@ -2,7 +2,7 @@
 # Affichage du cockpit pendant le vol (TrainSim d'abord) : vue recopiee a l'ecran, viseur, marques
 # de la cible, textes, instruments ; modele de l'original, fonction par fonction, sur la memoire du
 # PC (pc.MemPC) et les pilotes graphiques (pilotes.py). Verifie par verif_pc.py (SITES : morceaux
-# de l'original compares au modele dans le banc). docs/analyse.md, "Cockpit".
+# de l'original compares au modele dans le banc). docs/analysis.md, "Cockpit".
 import sys
 from pathlib import Path
 

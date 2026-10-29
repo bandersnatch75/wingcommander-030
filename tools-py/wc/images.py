@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Images de Wing Commander (blocs "02" des conteneurs .VGA / .Vnn, voir docs/analyse.md) :
+# Images de Wing Commander (blocs "02" des conteneurs .VGA / .Vnn, voir docs/analysis.md) :
 # un bloc = collection : taille (32 bits), table d'offsets 32 bits (jusqu'au premier offset) ;
 # une image = 4 mots (droite, gauche, haut, bas : etendue autour du point chaud), puis des
 # lignes : cle (16 bits ; 0 = fin ; longueur = cle >> 1 ; bit 0 = ligne RLE), x, y (16 bits

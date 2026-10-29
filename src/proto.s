@@ -27,8 +27,8 @@
 	ifnd	MOTEUR
 MOTEUR		equ	8
 	endc
-FEN_X0		equ	0
-FEN_LARG	equ	320
+WIN_X0		equ	0
+WIN_W	equ	320
 	ifeq	MOTEUR-8
 ECRAN8		equ	1		; ecran 8 bits en plans (sinon 16 bits)
 VSETMODE_MODE	equ	$23		; BPS8 | PAL : 320x200, 256 couleurs
@@ -59,7 +59,7 @@ PIRE		equ	125		; (BENCH) pas du pire ecran : vaisseau 0 a l'echelle 2,2 (s = $23
 REPET		equ	100
 
 main:
-	bsr	installer_ikbd
+	bsr	install_ikbd
 	ifd	SANS_DISQUETTE		; (mesure : le TOS saute la gestion de la disquette a la VBL)
 	move.w	#1,$43e.w		; flock
 	endc
@@ -69,8 +69,8 @@ main:
 	endc
 	move.l	a6,ecran_avant
 	move.l	#SCR_SIZE,d0		; second ecran (ST-RAM, meme marge VGA)
-	move.l	vga_marge,d1
-	bsr	alloc_marge
+	move.l	vga_margin,d1
+	bsr	alloc_margin
 	beq	.memoire
 	move.l	d0,ecran_arriere
 	ifne	CHUNKY
@@ -84,14 +84,14 @@ main:
 	move.l	d0,chunky
 	endc
 	ifne	ECRAN8
-	move.l	adr_palette,a0		; palette : sauvee, puis celle du jeu (GAME.PAL)
+	move.l	palette_addr,a0		; palette : sauvee, puis celle du jeu (GAME.PAL)
 	lea	pal_sauve,a1
 	move.w	#255,d0
 .ps:	move.l	(a0)+,(a1)+
 	dbra	d0,.ps
 	bsr	vsync
 	lea	donnees+P_PAL8,a0
-	move.l	adr_palette,a1
+	move.l	palette_addr,a1
 	move.w	#255,d0
 .pp:	move.l	(a0)+,(a1)+
 	dbra	d0,.pp
@@ -124,7 +124,7 @@ main:
 	bra.s	.pp
 	endc
 
-	ifd	FIGE			; le pas FIGE, puis l'image reste jusqu'a Echap
+	ifd	FREEZE			; le pas FIGE, puis l'image reste jusqu'a Echap
 	ifd	SUITE
 	clr.w	pas			; (les pas 0 a FIGE, ecrans alternes)
 .su:	move.l	ecran_arriere,a0
@@ -132,28 +132,28 @@ main:
 	move.l	ecran_avant,d0
 	move.l	ecran_arriere,ecran_avant
 	move.l	d0,ecran_arriere
-	cmp.w	#FIGE,pas
+	cmp.w	#FREEZE,pas
 	beq.s	.vu
 	bsr	logique
 	bra.s	.su
 .vu:	move.l	ecran_avant,a0
 	else
-	move.w	#FIGE,pas
+	move.w	#FREEZE,pas
 	move.l	ecran_arriere,a0
 	bsr	rendu
 	move.l	ecran_arriere,a0
 	endc
 	bsr	show_screen
 .fige:	bsr	vsync
-	tst.b	touches+TOUCHE_ECHAP
+	tst.b	keys+KEY_ESC
 	beq.s	.fige
 	bra	.fin
 	endc
 
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,derniere
 .boucle:
-	bsr	horloge50		; ticks de 50 Hz ecoules (+ le reste) -> pas de 2 ticks
+	bsr	clock50		; ticks de 50 Hz ecoules (+ le reste) -> pas de 2 ticks
 	move.l	d0,d1
 	sub.l	derniere,d1
 	move.l	d0,derniere
@@ -169,7 +169,7 @@ main:
 	bmi.s	.rendu
 .pas:	bsr	logique
 	dbra	d1,.pas
-	tst.b	touches+TOUCHE_ECHAP
+	tst.b	keys+KEY_ESC
 	bne.s	.fin
 .rendu:	move.l	ecran_arriere,a0
 	bsr	rendu
@@ -189,7 +189,7 @@ main:
 .fin:
 	ifne	ECRAN8
 	lea	pal_sauve,a0
-	move.l	adr_palette,a1
+	move.l	palette_addr,a1
 	move.w	#255,d0
 .pr:	move.l	(a0)+,(a1)+
 	dbra	d0,.pr
@@ -201,7 +201,7 @@ main:
 	ifd	SANS_DISQUETTE
 	clr.w	$43e.w
 	endc
-	bsr	retirer_ikbd
+	bsr	remove_ikbd
 	rts
 
 	ifd	VBL_NU
@@ -374,7 +374,7 @@ vaisseaux:
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-; Vaisseau mis a l'echelle comme l'original (SUPERTM.DRV, sans rotation : docs/analyse.md,
+; Vaisseau mis a l'echelle comme l'original (SUPERTM.DRV, sans rotation : docs/analysis.md,
 ; tools-py/wc/echelle.py), decoupe a la bande et a l'ecran. a0 = image, d0.w = x, d1.w = y (point
 ; chaud a l'ecran), d2.w = echelle s (8.8). G, Ht : etendues gauche et haute (point chaud) ;
 ; X0 = x - (G*s >> 8), accx = -(G*s) & $ff ; Y0, accy de meme ; la colonne c couvre
@@ -870,7 +870,7 @@ conv16_bande:
 ; Chaque etape repetee sur les PAS pas du scenario (compteur a 200 Hz, $4ba), puis le rendu
 ; complet ; resultats (dixiemes de ms par image) dans le message de sortie (console).
 mesures:
-	move.w	#1,sortie_attente	; (vraie machine : le temps de lire le resultat)
+	move.w	#1,exit_wait	; (vraie machine : le temps de lire le resultat)
 	lea	texte,a0
 	move.l	a0,exit_msg
 	lea	t_titre,a1

@@ -733,7 +733,7 @@ def main():
                     f(mu, adr, taille, _)
         b.mu.hook_add(UC_HOOK_CODE, partout2)
     p0, t0 = b.pas, b.ticks
-    touches = ["haut", "bas", "gauche", "droite", "+", "-", "tab"]
+    keys = ["haut", "bas", "gauche", "droite", "+", "-", "tab"]
     def attente_vide():                  # (vrai si un appel verifie est en cours)
         return any(v for v in attente.values()) or attente_aff or avant_site or attente_ent
 
@@ -770,13 +770,13 @@ def main():
             if b.ticks % 17 == 0:
                 if rnd.random() < 0.2:
                     b.appuyer("maj", rnd.randint(4, 20))
-                b.appuyer(rnd.choice(touches + ["espace", "retour", "entree", ".", ",", "inser",
+                b.appuyer(rnd.choice(keys + ["espace", "retour", "entree", ".", ",", "inser",
                                                 "suppr", "pave5", "pave7", "pave3", "w", "t", "g"]),
                           rnd.randint(1, 20))
         elif b.ticks % 20 == 0 and not calme:
             b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
         if b.ticks % 41 == 0 and not cmd and not calme:
-            b.appuyer(rnd.choice(touches), rnd.randint(4, 30))
+            b.appuyer(rnd.choice(keys), rnd.randint(4, 30))
         if auto is not None and b.pas >= p0 + auto:
             b.appuyer("a")
             auto = None

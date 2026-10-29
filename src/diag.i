@@ -1,4 +1,4 @@
-; diag.i - diagnostic sur une vraie machine (-DDIAG : VOLD.PRG ; docs/tests-materiel.md, V4),
+; diag.i - diagnostic sur une vraie machine (-DDIAG : VOLD.PRG ; docs/hardware-tests.md, V4),
 ; repris de tempest-falcon. Macro NOTE "texte",valeur : ajoute la ligne "texte XXXXXXXX" (valeur
 ; en hexadecimal) a VOLDIAG.TXT (dossier courant), ouvert puis ferme a chaque ligne : apres un
 ; blocage, le fichier montre la derniere etape franchie. Sans DIAG, rien. Preserve les registres ;

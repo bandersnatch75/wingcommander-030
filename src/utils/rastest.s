@@ -1,5 +1,5 @@
 ; rastest.s - tests des effets "raster" du Videl sur un vrai Falcon (outil de test, pas le jeu ;
-; Hatari ne les rend pas : docs/experience-copper.md). docs/tests-materiel.md, section R.
+; Hatari ne les rend pas : docs/experience-copper.md). docs/hardware-tests.md, section R.
 ;
 ; Touches 1 a 6 (rangee des chiffres, sans majuscule, ou pave numerique) : test ; Echap :
 ; sortie. Le numero du test est affiche en haut a gauche (autant
@@ -61,7 +61,7 @@ main:
 	rts
 .ok:	move.l	d0,large
 	moveq	#1,d0			; en VGA, le Timer B compte deux fois plus de lignes
-	tst.w	moniteur_vga
+	tst.w	vga_monitor
 	beq.s	.r
 	moveq	#2,d0
 .r:	move.w	d0,facteur
@@ -246,7 +246,7 @@ ecran_normal:
 
 ; d0.l = adresse -> registres de base (haut, moyen, puis bas ; en VGA : vga_marge avant)
 base_video:
-	sub.l	vga_marge,d0
+	sub.l	vga_margin,d0
 	swap	d0
 	move.b	d0,$ffff8201.w
 	rol.l	#8,d0

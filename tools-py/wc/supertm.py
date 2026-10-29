@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Execute le code original de mise a l'echelle / rotation des images (SUPERTM.DRV de la copie du
 # joueur, bloc 0 = VGA chunky, entree 0x15e9) dans un emulateur x86 16 bits (Unicorn), sur nos
-# propres appels : reference exacte pour la reimplementation (docs/analyse.md, "Mise a l'echelle").
+# propres appels : reference exacte pour la reimplementation (docs/analysis.md, "Mise a l'echelle").
 #
 # Appel (convention C, retour lointain) : f(desc, x, y, image_off, image_seg, index, angle,
 # echelle, drapeaux). desc (proche, dans DS) : segment du tampon, table des lignes (offsets dans

@@ -342,7 +342,7 @@ def main():
         if not fichier:
             b.jouer("\n".join(reste.splitlines()[1:]))
     p0, t0 = b.pas, b.ticks
-    touches = ["haut", "bas", "gauche", "droite", "+", "-"]
+    keys = ["haut", "bas", "gauche", "droite", "+", "-"]
     derniere = [None]
     derniere_n, derniere_r = [None], [None]
     while b.pas < p0 + npas and b.ticks < t0 + 8 * npas and b.fini is None:
@@ -382,7 +382,7 @@ def main():
         elif b.ticks % 20 == 0:
             b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
         if b.ticks % 41 == 0:
-            b.appuyer(rnd.choice(touches), rnd.randint(4, 30))
+            b.appuyer(rnd.choice(keys), rnd.randint(4, 30))
         b.tick()
     print(f"{ennemi} : {b.pas - p0} pas")
     for nom, (n, f, nm, ex, mus) in stats.items():

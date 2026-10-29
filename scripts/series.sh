@@ -1,7 +1,7 @@
 #!/bin/bash
 # Capture une serie d'ecrans en un seul lancement (sans fenetre) : pour verifier une animation
 # image par image (ex. avec une variante AUTOTEST, dont le scenario est deterministe).
-# Usage : scripts/serie.sh PROG.PRG VBL_DEBUT NOMBRE [PAS] [DOSSIER]
+# Usage : scripts/series.sh PROG.PRG VBL_DEBUT NOMBRE [PAS] [DOSSIER]
 #   captures aux VBL debut, debut+pas, ... dans DOSSIER/vNNNN.png (defaut : shots/serie)
 source "$(dirname "$0")/hatari-common.sh"
 PRG="$1"; V0="$2"; N="$3"; P="${4:-1}"; OUT="${5:-$ROOT/shots/serie}"

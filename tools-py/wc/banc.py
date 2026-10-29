@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Banc de l'original : WC.EXE (copie du joueur) execute en entier dans Unicorn (x86 16 bits, mode
 # reel), avec un DOS et un BIOS minimaux ecrits ici : reference exacte pour la reimplementation de
-# la logique (docs/analyse.md, "Banc de l'original"). Deterministe : horloge a 60 Hz injectee
+# la logique (docs/analysis.md, "Banc de l'original"). Deterministe : horloge a 60 Hz injectee
 # toutes les INSTR_TICK instructions (comme le DOSBox de GOG a 4000 cycles), entrees scriptees.
 #
 # Disque C: = copie neuve de orig/gog dans emu/banc/cPID a chaque lancement (le jeu y ecrit).
@@ -19,9 +19,9 @@ from unicorn import Uc, UcError, UC_ARCH_X86, UC_MODE_16, UC_HOOK_INTR, UC_HOOK_
 from unicorn.x86_const import *
 
 RACINE = Path(__file__).resolve().parents[2]
-DGROUP = 0x1231            # segment des donnees de WC.EXE (relatif a l'image ; docs/analyse.md)
+DGROUP = 0x1231            # segment des donnees de WC.EXE (relatif a l'image ; docs/analysis.md)
 CURSEUR = 0x84A4
-MAJ_VOL = 0x5515 - 0x1200  # mise a jour d'un pas du vol (fichier 0x5515 ; docs/analyse.md)           # DGROUP : x, y du curseur de la souris du jeu (mots)
+MAJ_VOL = 0x5515 - 0x1200  # mise a jour d'un pas du vol (fichier 0x5515 ; docs/analysis.md)           # DGROUP : x, y du curseur de la souris du jeu (mots)
 SEG_BIOS = 0xF000          # vecteurs initiaux : F000:4n -> iret (services ecrits en Python)
 SEG_PSP = 0x0820           # (DOSBox + loadfix -1 : premier bloc libre vers 0x0800)
 FIN_MEM = 0xA000           # 640 Ko
@@ -101,7 +101,7 @@ class Banc:
         self.p64 = 0x1C             # etat du controleur clavier (bit 0 : octet a lire)
         self.pit = 0xFFFF           # compteur du canal 0 : descend a chaque lecture (attentes)
         self.pit_octet = 0
-        self.touches = []           # file int 16h : (scan << 8) | ascii
+        self.keys = []           # file int 16h : (scan << 8) | ascii
         self.fichiers = {}          # handle -> [chemin, contenu (bytearray), position, ecrit]
         self.dta = (0, 0x80)
         self.cwd = ""               # dossier courant (relatif au disque, sans C:)
@@ -256,7 +256,7 @@ class Banc:
         c = self.port60
         if c & 0x80:
             return
-        self.touches.append((c << 8) | ASCII.get(c, 0))
+        self.keys.append((c << 8) | ASCII.get(c, 0))
 
     def bios_tick(self):
         t = struct.unpack("<I", self.mu.mem_read(0x46C, 4))[0] + 1
@@ -348,14 +348,14 @@ class Banc:
     def int16(self):
         ah = self.r('ax') >> 8
         if ah in (0x00, 0x10):
-            if not self.touches:                 # attente : on rend la main a l'horloge
+            if not self.keys:                 # attente : on rend la main a l'horloge
                 self.attente = True
                 return
-            self.w('ax', self.touches.pop(0))
+            self.w('ax', self.keys.pop(0))
         elif ah in (0x01, 0x11):
-            self.zf(not self.touches)
-            if self.touches:
-                self.w('ax', self.touches[0])
+            self.zf(not self.keys)
+            if self.keys:
+                self.w('ax', self.keys[0])
         elif ah in (0x02, 0x12):
             self.w('ax', 0)
         else:
@@ -602,10 +602,10 @@ class Banc:
             else:
                 err(3)
         elif ah in (0x07, 0x08, 0x01):          # lecture d'une touche (DOS)
-            if not self.touches:
+            if not self.keys:
                 self.attente = True
                 return
-            k = self.touches.pop(0)
+            k = self.keys.pop(0)
             self.w('ax', (ax & 0xFF00) | (k & 0xFF))
         elif ah == 0x1A:
             self.dta = (self.r('ds'), self.r('dx'))

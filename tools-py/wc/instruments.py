@@ -3,7 +3,7 @@
 # cible, pannes au hasard, jauges (carburant, energie des canons, boucliers, blindage), voyants,
 # radar, vitesses, ecrans de gauche et de droite (modes), curseur des messages. Modele de
 # l'original fonction par fonction, sur la memoire du PC (pc.MemPC) ; verifie par verif_pc.py.
-# docs/analyse.md, "Cockpit".
+# docs/analysis.md, "Cockpit".
 import sys
 from pathlib import Path
 

@@ -1,5 +1,5 @@
 ; entrees.i - module d'entrees du vol sur le Falcon : crochet_entree de boucle.i, a la maniere du
-; module 0xcfc de l'original (desassemble : docs/analyse.md, "Module d'entrees"), avec le clavier
+; module 0xcfc de l'original (desassemble : docs/analysis.md, "Module d'entrees"), avec le clavier
 ; et la souris d'ikbd.i. A inclure apres ikbd.i et boucle.i.
 ;
 ; File d'evenements (8 mots : classe, code, ecart y, temps (mot bas, mot haut), boutons, x, y),
@@ -19,17 +19,17 @@ ent_crochet:
 	cmp.w	#ENT_CLAVIER,d0
 	bne.s	.p
 	moveq	#0,d0			; Ctrl, Alt, Maj (0 / 1)
-	tst.b	touches+$1d
+	tst.b	keys+$1d
 	sne	d0
 	and.b	#1,d0
 	move.b	d0,(a0)
-	tst.b	touches+$38
+	tst.b	keys+$38
 	sne	d0
 	and.b	#1,d0
 	move.b	d0,1(a0)
-	tst.b	touches+$2a
+	tst.b	keys+$2a
 	sne	d0
-	tst.b	touches+$36
+	tst.b	keys+$36
 	sne	d1
 	or.b	d1,d0
 	and.b	#1,d0
@@ -60,7 +60,7 @@ ent_crochet:
 ; File refaite (0xcfc:0x7d0) : touches, boutons, deplacement.
 ent_refaire:
 	movem.l	d3-d4/a0/a2,-(sp)
-	bsr	horloge50		; temps (tops a 60 Hz)
+	bsr	clock50		; temps (tops a 60 Hz)
 	mulu.l	#6,d0
 	divu.l	#5,d0
 	move.l	d0,ent_temps
@@ -77,12 +77,12 @@ ent_refaire:
 	moveq	#0,d4
 	cmp.w	#$54,d3			; touche Atari de meme code (jusqu'a $53)
 	bcc.s	.t2
-	lea	touches,a0
+	lea	keys,a0
 	move.b	(a0,d3.w),d4
 .t2:	moveq	#0,d0
 	move.b	(a2,d3.w),d0		; autre touche Atari (pave numerique...)
 	beq.s	.t3
-	lea	touches,a0
+	lea	keys,a0
 	or.b	(a0,d0.w),d4
 .t3:	tst.b	d4
 	beq.s	.ts

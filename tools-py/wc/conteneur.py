@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Conteneur des fichiers de Wing Commander (hypothese verifiee sur GAMEDAT, voir docs/analyse.md) :
+# Conteneur des fichiers de Wing Commander (hypothese verifiee sur GAMEDAT, voir docs/analysis.md) :
 #   +0 : taille du fichier (32 bits petit-boutiste)
 #   +4 : table d'entrees de 32 bits : offset sur 24 bits + octet d'indicateurs ; la table s'arrete
 #        a l'offset de la premiere entree ; indicateurs 01 = bloc LZW (lzw.py), 02 = brut, FF = entree vide (meme offset que la

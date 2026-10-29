@@ -14,7 +14,7 @@ for n in ${@:-3 51 125 200 249}; do
     o=""; [ $v = sale ] && o="-DSALE=1"
     # shellcheck disable=SC2086
     tools/bin/vasmm68k_mot -m68030 -Ftos -nosym -quiet -I src -I build/data $OPTS $o \
-      -DFIGE=$n -DSUITE=1 -o emu/hd/SALEV.PRG src/proto.s || exit 1
+      -DFREEZE=$n -DSUITE=1 -o emu/hd/SALEV.PRG src/proto.s || exit 1
     scripts/shot.sh SALEV.PRG $((500 + 2 * n)) $D/$v/pas$n.png >/dev/null || exit 1
   done
 done

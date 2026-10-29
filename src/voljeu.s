@@ -56,23 +56,23 @@ CX		equ	160		; centre de la vue a l'ecran
 CY		equ	90
 
 main:
-	cmp.w	#60,type_cpu		; (multiplication et division 64 bits du 68030 / 68040 : vol.i)
+	cmp.w	#60,cpu_type		; (multiplication et division 64 bits du 68030 / 68040 : vol.i)
 	slo	vol_rapide
 	ifd	DIAG
 	move.l	sp,diag_pile		; (pieges : retour de main)
 	endc
-	bsr	installer_ikbd
+	bsr	install_ikbd
 	bsr	activer_souris
 	move.l	a6,ecran_avant		; deux ecrans true color
 	ifd	ECRAN8
-	move.l	adr_palette,a0		; palette du systeme gardee, rendue a la sortie (comme Beast,
+	move.l	palette_addr,a0		; palette du systeme gardee, rendue a la sortie (comme Beast,
 	lea	pal_sauve,a1		; qui revient au bureau sur le vrai Falcon : registres ecrits
 	move.w	#256-1,d0		; directement, jamais VsetRGB / VgetRGB)
 .ps:	move.l	(a0)+,(a1)+
 	dbra	d0,.ps
 	endc
 	ifd	ECRAN16
-	move.l	adr_palette,a0		; bord de l'ecran au noir (bord_noir) ; registres du bureau
+	move.l	palette_addr,a0		; bord de l'ecran au noir (bord_noir) ; registres du bureau
 	move.l	(a0),bord_ancien	; gardes, rendus a la sortie
 	tst.w	machine_tt
 	bne.s	.bt
@@ -90,8 +90,8 @@ main:
 	endc
 	endc
 	move.l	#SCR_SIZE,d0
-	move.l	vga_marge,d1
-	bsr	alloc_marge_tt
+	move.l	vga_margin,d1
+	bsr	alloc_margin_tt
 	beq	.memoire
 	move.l	d0,ecran_arriere
 	lea	donnees,a0		; etat de depart
@@ -142,7 +142,7 @@ main:
 	ifnd	AFFICHAGE		; (with the display : the title menu, below)
 	moveq	#100-1,d4		; adversaire : touches 1 a 4 (2 secondes) ; 5 : campagne
 .ch:	bsr	vsync
-	lea	touches+2,a0
+	lea	keys+2,a0
 	moveq	#5-1,d0
 .ct:	tst.b	(a0,d0.w)
 	bne.s	.cc
@@ -160,7 +160,7 @@ main:
 	endc
 	ifd	AFFICHAGE
 	move.l	ecran_avant,a0		; marges du VGA au noir (le TOS a pu les ecrire au changement
-	move.l	vga_marge,d0		; de mode)
+	move.l	vga_margin,d0		; de mode)
 	beq.s	.mg2
 	move.l	a0,a1
 	sub.l	d0,a1
@@ -263,7 +263,7 @@ main:
 					;  de la conversion peut differer de l'ecran montre)
 	cmp.l	#1,d0			; campagne, appontage (AE = 1 : 0x3f459, 0x3c22e, appontage.i)
 	bne.s	.fej
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,derniere
 	lea	F_appontage,a0
 	bsr	logique
@@ -274,7 +274,7 @@ main:
 	bra	.fin2
 .fej:	cmp.l	#2,d0			; campagne, ejection (AE = 2 : 0x3b960, ejection.i), puis le
 	bne.s	.fmo			;  pilote recupere ou perdu (0x249ea : AE = 3 -> 0x3be82)
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,derniere
 	lea	F_3b960,a0
 	bsr	logique
@@ -287,7 +287,7 @@ main:
 	moveq	#2,d0
 	cmp.w	#3,$ae(a5)
 	bne	.fin2
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,derniere
 	lea	F_3be82,a0
 	bsr	logique
@@ -298,7 +298,7 @@ main:
 	bra	.fin2
 .fmo:	cmp.l	#4,d0			; campagne, joueur mort (AE = 4) : cinematique de la mort
 	bne.s	.fm			; (0x3b300, mort.i), jusqu'a l'ecran noir
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,derniere
 	lea	F_3b300,a0
 	bsr	logique
@@ -376,7 +376,7 @@ main:
 	endc
 	move.l	#msg,exit_msg
 	ifnd	SANS_ATTENTE		; (-DSANS_ATTENTE : test de relance, RELVOLG.PRG)
-	move.w	#1,sortie_attente	; (message lu avant le retour au bureau)
+	move.w	#1,exit_wait	; (message lu avant le retour au bureau)
 	endc
 	bra.s	.sortie
 .memoire:
@@ -392,13 +392,13 @@ main:
 	endc
 	ifd	ECRAN8
 	lea	pal_sauve,a0		; (palette du systeme rendue)
-	move.l	adr_palette,a1
+	move.l	palette_addr,a1
 	move.w	#256-1,d0
 .pr:	move.l	(a0)+,(a1)+
 	dbra	d0,.pr
 	endc
 	ifd	ECRAN16
-	move.l	adr_palette,a0		; (couleur 0 du bureau rendue)
+	move.l	palette_addr,a0		; (couleur 0 du bureau rendue)
 	move.l	bord_ancien,(a0)
 	tst.w	machine_tt
 	bne.s	.st
@@ -411,7 +411,7 @@ main:
 	bsr	pieges_rendre
 	endc
 	NOTE	"sortie : palette rendue",d0
-	bsr	retirer_ikbd
+	bsr	remove_ikbd
 	rts
 
 copier:	move.b	(a1)+,(a0)+		; chaine a1 -> a0 (sans le 0)
@@ -441,7 +441,7 @@ repliques_boucle:
 	move.l	a0,rb_un
 	clr.l	brief_credit
 	clr.w	brief_vu
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,derniere
 .l:	move.l	rb_un,a0
 	bsr	logique
@@ -470,7 +470,7 @@ repliques_boucle:
 	bsr	bord_noir
 	endc
 .w:	bsr	vsync
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,d1
 	sub.l	derniere,d1
 	move.l	d0,derniere
@@ -479,22 +479,22 @@ repliques_boucle:
 	moveq	#10,d1
 .w2:	mulu	#7,d1
 	add.l	d1,brief_credit
-	lea	touches,a0
-	tst.b	TOUCHE_ECHAP(a0)
+	lea	keys,a0
+	tst.b	KEY_ESC(a0)
 	bne.s	.f
-	tst.b	TOUCHE_ESPACE(a0)
+	tst.b	KEY_SPACE(a0)
 	beq	.p
 .r:	bsr	vsync			; (Espace relache)
-	lea	touches,a0
-	tst.b	TOUCHE_ESPACE(a0)
+	lea	keys,a0
+	tst.b	KEY_SPACE(a0)
 	bne.s	.r
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,derniere
 .s:	addq.w	#1,brief_k
 	bra	.l
 .f:	bsr	vsync			; (Echap relache : il terminerait le vol)
-	lea	touches,a0
-	tst.b	TOUCHE_ECHAP(a0)
+	lea	keys,a0
+	tst.b	KEY_ESC(a0)
 	bne.s	.f
 	rts
 
@@ -513,7 +513,7 @@ image_cine:
 	ifd	ECRAN8
 	bsr	aff_palette_ecrire
 	endc
-.w:	bsr	horloge50
+.w:	bsr	clock50
 	move.l	d0,d1
 	sub.l	derniere,d1
 	cmp.l	#2,d1
@@ -532,16 +532,16 @@ attente_db:
 	divu	#6,d0
 	and.l	#$ffff,d0
 	move.l	d0,d4
-	lea	touches,a0		; touches tenues au debut
+	lea	keys,a0		; touches tenues au debut
 	lea	at_tenues,a1
 	moveq	#128/4-1,d1
 .c:	move.l	(a0)+,(a1)+
 	dbra	d1,.c
 	bsr	image_cine
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,d5
 .w:	bsr	vsync
-	lea	touches,a0
+	lea	keys,a0
 	lea	at_tenues,a1
 	moveq	#128-1,d1
 .k:	move.b	(a1)+,d2
@@ -549,11 +549,11 @@ attente_db:
 	and.b	(a0)+,d2
 	bne.s	.f
 	dbra	d1,.k
-	bsr	horloge50
+	bsr	clock50
 	sub.l	d5,d0
 	cmp.l	d4,d0
 	blt.s	.w
-.f:	bsr	horloge50
+.f:	bsr	clock50
 	move.l	d0,derniere
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
@@ -564,10 +564,10 @@ attente_db:
 fondu_ecran:
 	movem.l	d0-d7/a0-a6,-(sp)
 	bsr	fondu_debut
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,fd_t
 	clr.w	fd_credit
-.l:	bsr	horloge50
+.l:	bsr	clock50
 	move.l	d0,d1
 	sub.l	fd_t,d1
 	move.l	d0,fd_t
@@ -593,7 +593,7 @@ fondu_ecran:
 	endc
 	tst.w	d5
 	beq.s	.l
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,derniere
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
@@ -690,11 +690,11 @@ title_menu:
 	moveq	#0,d1
 	bsr	.event
 	bne	.r
-.k:	lea	.keys(pc),a2		; keys newly pressed
+.k:	lea	.key_list(pc),a2		; keys newly pressed
 .k1:	moveq	#0,d1
 	move.b	(a2)+,d1
 	beq.s	.k3
-	lea	touches,a0
+	lea	keys,a0
 	lea	tmn_held,a1
 	tst.b	(a0,d1.w)
 	bne.s	.kp
@@ -722,7 +722,7 @@ title_menu:
 	bra	.l
 .r:	movem.l	(sp)+,d2-d7/a2-a4
 	rts
-.keys:	dc.b	1,2,3,4,5,$1f,$2e,$1c,$39,0
+.key_list:	dc.b	1,2,3,4,5,$1f,$2e,$1c,$39,0
 	even
 
 ; event d0 (kind), d1 (key) at the mouse -> Z = 0 and d0 = choice when one is made (screen faded)
@@ -748,7 +748,7 @@ title_menu:
 	not.b	d1
 	and.b	d1,d0
 	bne.s	.w2
-	lea	touches,a0
+	lea	keys,a0
 	lea	tmn_held,a1
 	move.w	#128-1,d1
 .wk:	move.b	(a0,d1.w),d0
@@ -781,7 +781,7 @@ title_menu:
 
 ; keys held now : marked held (a key counts when pressed again)
 .held:
-	lea	touches,a0
+	lea	keys,a0
 	lea	tmn_held,a1
 	move.w	#128-1,d0
 .h:	tst.b	(a0,d0.w)
@@ -832,7 +832,7 @@ title_menu:
 ; repliques_boucle (debrief_un) -> d0 = -1 si une branche n'est pas modelisee.
 funerailles:
 	move.w	d0,fu_arg
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,derniere
 	lea	.debut(pc),a0
 	bsr	logique
@@ -901,10 +901,10 @@ mission_debut:
 ; The flight loop (0x6e29's turns) until its end -> d0.l = AE, or -1 (a branch not done : its code in
 ; nm_code) : a turn every two ticks of 50 Hz (TOURS_MAX caught up at most), the image after them.
 fly:
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,derniere
 .boucle:
-	bsr	horloge50		; un tour tous les deux ticks de 50 Hz
+	bsr	clock50		; un tour tous les deux ticks de 50 Hz
 	move.l	d0,d1
 	sub.l	derniere,d1
 	lsr.l	#1,d1
@@ -1009,7 +1009,7 @@ new_campaign:
 	cmp.l	#4,d0
 	bne	.r			; (Esc, a branch not done)
 	move.w	#4,$ae(a5)		; lost : "Game Over"
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,derniere
 	lea	ts_game_over,a0
 	bsr	logique
@@ -1022,7 +1022,7 @@ new_campaign:
 	bge.s	.vic
 	clr.w	$307b(a5)
 	bra.s	.inc
-.vic:	bsr	horloge50
+.vic:	bsr	clock50
 	move.l	d0,derniere
 	lea	ts_victory,a0
 	bsr	logique
@@ -1068,27 +1068,27 @@ new_campaign:
 	bsr	.logic0
 	bne	.r
 	bsr	screen_show
-	bsr	horloge50
+	bsr	clock50
 	move.l	d0,d6
 .tw:	bsr	vsync
 	bsr	kb_next
 	tst.w	d0
 	bne.s	.e
-	bsr	horloge50
+	bsr	clock50
 	sub.l	d6,d0
 	cmp.l	#600,d0			; (720 ticks of 60 Hz)
 	blt.s	.tw
 	lea	ts_hs_scroll_start,a0
 	bsr	.logic0
 	bne	.r
-	bsr	horloge50
+	bsr	clock50
 	mulu.l	#6,d0
 	move.l	d0,d6			; (ticks of 60 Hz x 5)
 .sw:	bsr	vsync
 	bsr	kb_next
 	tst.w	d0
 	bne.s	.e
-	bsr	horloge50
+	bsr	clock50
 	mulu.l	#6,d0
 	move.l	d0,d1
 	sub.l	d6,d1
@@ -1236,13 +1236,13 @@ scene_play:
 	bsr	kb_reset
 	clr.l	souris_dx
 	move.b	souris_boutons,tmn_buttons
-	bsr	horloge50
+	bsr	clock50
 	mulu.l	#6,d0
 	move.l	d0,d6			; (ticks of 60 Hz x 5) of the next step
 	st	d7			; (a step due now)
 .l:	tst.b	d7
 	beq.s	.m
-	bsr	horloge50		; (the clock 84B4)
+	bsr	clock50		; (the clock 84B4)
 	mulu.l	#6,d0
 	divu.l	#5,d0
 	move.l	d0,$84b4(a5)
@@ -1276,7 +1276,7 @@ scene_play:
 	beq.s	.c
 	cmp.w	#$39,d0
 	beq.s	.c
-	bsr	horloge50
+	bsr	clock50
 	mulu.l	#6,d0
 	cmp.l	d6,d0
 	blt	.l
@@ -1305,7 +1305,7 @@ scene_play:
 	bsr	kb_reset
 	clr.l	souris_dx
 	move.b	souris_boutons,tmn_buttons
-	bsr	horloge50
+	bsr	clock50
 	mulu.l	#6,d0
 	move.l	d0,d6
 	st	d7
@@ -1457,7 +1457,7 @@ screen_show:
 ; Keytbl : shifted with a Shift key), or 0.
 kb_reset:
 	movem.l	d0/a0-a1,-(sp)
-	lea	touches,a0
+	lea	keys,a0
 	lea	kb_held,a1
 	move.w	#128-1,d0
 .h:	tst.b	(a0,d0.w)
@@ -1467,7 +1467,7 @@ kb_reset:
 	rts
 kb_next:
 	movem.l	d1/a0-a1,-(sp)
-	lea	touches,a0
+	lea	keys,a0
 	lea	kb_held,a1
 	moveq	#1,d1
 .l:	tst.b	(a0,d1.w)
@@ -1501,9 +1501,9 @@ kb_ascii:
 .t:	move.w	(sp)+,d1
 	move.l	kb_tables,a0
 	move.l	(a0),a1			; unshifted
-	tst.b	touches+$2a
+	tst.b	keys+$2a
 	bne.s	.s
-	tst.b	touches+$36
+	tst.b	keys+$36
 	beq.s	.u
 .s:	move.l	4(a0),a1		; shifted
 .u:	and.w	#$7f,d1
@@ -1605,7 +1605,7 @@ autotest:
 .ej:
 	endc
 	ifd	AUTOPILOTE		; (VOLAU : touche A au tour 30, pilote automatique ; pas d'arrivee
-	lea	touches,a0		;  forcee)
+	lea	keys,a0		;  forcee)
 	cmp.l	#30,d0
 	seq	$1e(a0)
 	bra.s	.n
@@ -1627,11 +1627,11 @@ autotest:
 	move.l	d0,$A9CA(a1)
 .n:
 	endc
-	lea	touches,a0
+	lea	keys,a0
 	move.l	tours,d0
-	sf	TOUCHE_HAUT(a0)
-	sf	TOUCHE_ESPACE(a0)
-	sf	TOUCHE_DROITE(a0)
+	sf	KEY_UP(a0)
+	sf	KEY_SPACE(a0)
+	sf	KEY_RIGHT(a0)
 	sf	$4e(a0)
 	sf	$53(a0)
 	ifnd	PROFIL
@@ -1642,7 +1642,7 @@ autotest:
 	cmp.l	#400,d0
 	endc
 	blo.s	.a
-	st	TOUCHE_ECHAP(a0)
+	st	KEY_ESC(a0)
 	rts
 	endc
 	endc
@@ -1650,15 +1650,15 @@ autotest:
 	blo.s	.f
 	cmp.l	#100,d0
 	bhs.s	.b
-	st	TOUCHE_HAUT(a0)
+	st	KEY_UP(a0)
 	rts
 .b:	cmp.l	#150,d0
 	bhs.s	.c
-	st	TOUCHE_ESPACE(a0)
+	st	KEY_SPACE(a0)
 	rts
 .c:	cmp.l	#250,d0
 	bhs.s	.d
-	st	TOUCHE_DROITE(a0)
+	st	KEY_RIGHT(a0)
 	st	$4e(a0)			; + (pave)
 	rts
 .d:	cmp.l	#300,d0
@@ -1768,7 +1768,7 @@ mesurer:
 	move.b	#10,(a0)+
 	clr.b	(a0)
 	move.l	#msg,exit_msg
-	move.w	#1,sortie_attente	; (vraie machine : chiffres lus avant le retour au bureau)
+	move.w	#1,exit_wait	; (vraie machine : chiffres lus avant le retour au bureau)
 	rts
 .cms:	mulu.l	#500,d0			; ticks de 5 ms -> centiemes de ms par tour (b_div tours)
 	divu.l	b_div,d0
@@ -1817,9 +1817,9 @@ diag_debut:
 	bsr	diag_vider
 	bsr	pieges_poser
 	NOTE	"debut : ecran (a6)",a6
-	NOTE	"  vga_marge",vga_marge
+	NOTE	"  vga_marge",vga_margin
 	NOTE	"  vbl_60",vbl_60
-	NOTE	"  mode_videl",mode_videl
+	NOTE	"  mode_videl",videl_mode
 	bsr	diag_videl
 	move.l	d0,diag_v
 	NOTE	"  Videl (adresse affichee)",diag_v
@@ -1918,7 +1918,7 @@ diag_etat:
 ; Falcon). Garde les registres.
 bord_noir:
 	move.l	a0,-(sp)
-	move.l	adr_palette,a0
+	move.l	palette_addr,a0
 	clr.l	(a0)
 	tst.w	machine_tt
 	bne.s	.f
@@ -2170,13 +2170,13 @@ msg_vt:		dc.b	", pixels faux : ",0
 dg_charger:
 	movem.l	d0-d2/a0-a2,-(sp)
 	clr.w	-(sp)
-	move.l	#DSP_CHARGEUR_BOOT_MOTS,-(sp)
+	move.l	#DSP_CHARGEUR_BOOT_WORDS,-(sp)
 	pea	dg_chargeur
 	move.w	#110,-(sp)
 	trap	#14
 	lea	12(sp),sp
 	lea	dg_code,a0		; (apres un appel au systeme : registres recharges)
-	move.w	#DSP_GEOM_MOTS-1,d1
+	move.w	#DSP_GEOM_WORDS-1,d1
 .c:	moveq	#0,d0
 	move.b	(a0)+,d0
 	lsl.l	#8,d0

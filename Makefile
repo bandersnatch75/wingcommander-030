@@ -7,10 +7,10 @@ VFLAGS := -m68030 -Ftos -nosym -quiet -I src -I build/data
 PY     := tools/venv/bin/python
 
 # Programme principal (a remplacer par le jeu) et variantes de test (build/tests/)
-JEU   := DEMO
+GAME   := DEMO
 TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG
 
-all: build/$(JEU).PRG $(TESTS:%=build/tests/%.PRG)
+all: build/$(GAME).PRG $(TESTS:%=build/tests/%.PRG)
 
 build/%.PRG:
 	@mkdir -p $(@D) emu/hd
@@ -140,7 +140,7 @@ build/tests/VOLAG.PRG: OPTS := -DAUTOTEST=1 -DDSP_GEOM=1
 build/tests/VOLAG.PRG: $(GEOM_DEPS)
 build/tests/VOLBG.PRG: OPTS := -DBENCH=1 -DDSP_GEOM=1
 build/tests/VOLBG.PRG: $(GEOM_DEPS)
-build/tests/RELVOLG.PRG: src/outils/relance.s
+build/tests/RELVOLG.PRG: src/utils/relance.s
 build/tests/VOLRG.PRG: OPTS := -DAUTOTEST=1 -DDSP_GEOM=1 -DSANS_ATTENTE=1
 build/tests/VOLRG.PRG: $(GEOM_DEPS)
 build/data/geom_tab.bin: tools-py/wc/test_geom.py
@@ -160,12 +160,12 @@ build/data/iat.bin: | build/data/etats_combat.npz
 build/data/etats_combat.npz:
 	$(PY) tools-py/wc/capture_combat.py 8 1000
 
-# Outils de test sur vraie machine (docs/tests-materiel.md, sections M et R)
+# Outils de test sur vraie machine (docs/hardware-tests.md, sections M et R)
 build/data/c2p8.i: tools-py/c2p_gen.py
 	@mkdir -p build/data
 	$(PY) tools-py/c2p_gen.py $@
-build/tests/BANCMEM.PRG: src/outils/bancmem.s src/falcon.i build/data/c2p8.i
-build/tests/RASTEST.PRG: src/outils/rastest.s src/falcon.i
+build/tests/BANCMEM.PRG: src/utils/bancmem.s src/falcon.i build/data/c2p8.i
+build/tests/RASTEST.PRG: src/utils/rastest.s src/falcon.i
 
 # Programmes DSP56001 (a56) -> binaire pour Dsp_ExecProg + constantes (build/data/<nom>_dsp.i)
 build/data/%.dsp: src/%.a56 tools-py/dsp.py

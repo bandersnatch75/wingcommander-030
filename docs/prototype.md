@@ -18,7 +18,7 @@ pas par image : `docs/decisions.md` 2026-10-21), logique, instruments et son com
 - Mise a l'echelle : d'abord provisoire (plus proche voisin, mesures ci-dessous), puis **celle de
   l'original** (section "Mise a l'echelle exacte").
 - Verification : `tools-py/proto_ref.py PAS capture.png [8|16]` refait le rendu en Python avec la
-  meme arithmetique entiere et le compare a une capture de Hatari (`-DFIGE=n`) : **0 pixel
+  meme arithmetique entiere et le compare a une capture de Hatari (`-DFREEZE=n`) : **0 pixel
   different** pour les 3 moteurs aux pas 0, 60, 125, 190 (couleurs a la precision du mode). Un
   premier ecart (1 pixel en 16 bits) a revele un debordement d'adresse dans le trace des etoiles
   (y x 640 > 65535 avec `add.w`), corrige.
@@ -59,7 +59,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   defaut visible.
 
 ## Mise a l'echelle exacte de l'original (2026-10-21)
-- `dessiner_vaisseau` reprend la regle de `SUPERTM.DRV` (sans rotation : `docs/analyse.md`,
+- `dessiner_vaisseau` reprend la regle de `SUPERTM.DRV` (sans rotation : `docs/analysis.md`,
   "Mise a l'echelle des images") : echelle 8.8 dans le scenario, accumulateur 8 bits de la
   fraction, `addx` pour le nombre de pixels a ecrire (0, 1 ou plusieurs), lignes de meme ; chemin
   rapide quand le segment tient dans l'ecran, sinon chaque pixel teste.
@@ -191,7 +191,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   sous le cockpit opaque sont retirees des donnees (jamais visibles, mais plus recouvertes a chaque
   image) : 75 au lieu de 100.
 - **Rendu identique** : `scripts/sale_verif.sh` rend les pas 0 a n a la suite dans les deux ecrans
-  (`-DFIGE=n -DSUITE=1`), avec et sans `SALE` : 0 pixel d'ecart aux pas 3, 51, 125, 200, 249.
+  (`-DFREEZE=n -DSUITE=1`), avec et sans `SALE` : 0 pixel d'ecart aux pas 3, 51, 125, 200, 249.
 
 | ms par image (Hatari, 16 bits, rotation) | avant | rectangles sales |
 |---|---|---|
@@ -335,7 +335,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   reste au pire pas : ecritures des pixels et effacement / cockpit (memoire), boucles de
   reduction des petits vaisseaux, ~800 cycles de preparation par segment decoupe.
 
-## Limites de la mesure (a confirmer sur vrai Falcon : `docs/tests-materiel.md` section P)
+## Limites de la mesure (a confirmer sur vrai Falcon : `docs/hardware-tests.md` section P)
 - **Hatari n'emule pas le vol de bus du Videl** : en true color 320x200 a 50 Hz, le Videl lit
   128 000 octets par trame (6,4 Mo/s) en ST-RAM, la ou le 68030 en ecrit/lit ~7,2 Mo/s (BANCMEM) :
   sur une vraie machine, chaque acces du processeur a la ST-RAM sera ralenti, peut-etre beaucoup.
@@ -363,7 +363,7 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
   prototype jamais diffuse) ; `src/proto.s` ; `tools-py/proto_ref.py` (rendu de reference).
 - Programmes : `PROTO8`, `PROTO16`, `PROTO816` (interactifs, Echap), `PROTO8B`, `PROTO16B`,
   `PROT816B` (mesures ; nom 8.3 : `PROTO816B` serait tronque en `PROTO816` par le GEMDOS !).
-  `make PROTO_OPTS=-DFIGE=n -B build/tests/PROTO16.PRG` : capture figee du pas n.
+  `make PROTO_OPTS=-DFREEZE=n -B build/tests/PROTO16.PRG` : capture figee du pas n.
 
 ## Agrandissement tourne en 8 bits (2026-10-24)
 - Le rendu de reference du vol se fait en index (tampons chunky comme ceux du PC : vue 232 x 81,
@@ -418,7 +418,7 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
   Profil en vol (`scripts/profil_vol.sh`, VBL 600-1100, apres le lancement) : 15 % d'attente de la
   VBL, conversion 12 %, recopie de la vue 9 %, caracteres 8 % ; logique du vol ~25 %.
 - **Limite** : Hatari n'emule pas le vol de bus du Videl ; en true color 320x200 il lit 6,4 Mo/s en
-  ST-RAM : la vraie machine sera plus lente (test V1, `docs/tests-materiel.md`). Pistes si le
+  ST-RAM : la vraie machine sera plus lente (test V1, `docs/hardware-tests.md`). Pistes si le
   budget n'y tient pas : etendue en x des lignes marquees (conversion), cache des poignees
   (`poignee_adr`), et surtout un ecran 8 bits (le Videl lit deux fois moins ; les index du jeu
   sont deja ceux d'une palette de 256 couleurs, mais il faut des plans : conversion des seules

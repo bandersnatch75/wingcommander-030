@@ -3,7 +3,7 @@
 # le meme qu'en vol (carte). Tampon 9ED6 (260 x 156) : cadre et etoiles (COCKPIT.VGA bloc 2), zones
 # d'asteroides et de mines des vagues, points de navigation (symbole selon le type, table 1118), le
 # joueur, noms places sans chevauchement (0x31fae), panneau de textes a droite. Modele verifie au
-# pixel pres contre l'original : verif_carte.py. docs/analyse.md, "Plan de navigation".
+# pixel pres contre l'original : verif_carte.py. docs/analysis.md, "Plan de navigation".
 import sys
 from pathlib import Path
 

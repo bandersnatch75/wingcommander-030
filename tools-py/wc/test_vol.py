@@ -361,7 +361,7 @@ def pas_reels(b, npas, graine=7):
     # vitesse et de la postcombustion
     p0 = b.pas
     rnd = random.Random(graine)
-    touches = ["haut", "bas", "gauche", "droite", ".", ",", "inser", "suppr", "pave5", "pave7",
+    keys = ["haut", "bas", "gauche", "droite", ".", ",", "inser", "suppr", "pave5", "pave7",
                "pave3", "+", "-", "retour", "tab"]
     t0 = b.ticks
     while b.pas < p0 + npas and b.ticks < t0 + 8 * npas and b.fini is None:   # (combat fini)
@@ -371,7 +371,7 @@ def pas_reels(b, npas, graine=7):
         if b.ticks % 37 == 0:
             if rnd.random() < 0.25:
                 b.appuyer("maj", 30)
-            b.appuyer(rnd.choice(touches), rnd.randint(4, 40))
+            b.appuyer(rnd.choice(keys), rnd.randint(4, 40))
         b.tick()
     b.ecran()[0].save(banc.RACINE / "shots/test_vol_fin.png")
     stats["(pas du combat verifies)"] = [b.pas - p0, 0, None]

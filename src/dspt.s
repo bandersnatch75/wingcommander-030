@@ -9,18 +9,18 @@ HOTE_ISR	equ	$ffffa202	; port hote du DSP : bit 0 mot recu, bit 1 emetteur libre
 HOTE_DATA	equ	$ffffa204	; (mot long : octets 1-3 = le mot de 24 bits)
 
 main:
-	cmp.w	#60,type_cpu		; (vol.i : 64 bits sauf sur 68060)
+	cmp.w	#60,cpu_type		; (vol.i : 64 bits sauf sur 68060)
 	slo	vol_rapide
 	lea	etat,a5
 	bsr	vol_facteurs_prets
 	clr.w	-(sp)			; Dsp_ExecBoot(chargeur) : DSP remis a zero, puis le binaire de
-	move.l	#DSP_CHARGEUR_BOOT_MOTS,-(sp) ;  geom.a56 par le port hote, et le type 3 (fin)
+	move.l	#DSP_CHARGEUR_BOOT_WORDS,-(sp) ;  geom.a56 par le port hote, et le type 3 (fin)
 	pea	chargeur
 	move.w	#110,-(sp)
 	trap	#14
 	lea	12(sp),sp
 	lea	geom,a0
-	move.w	#DSP_GEOM_MOTS-1,d1
+	move.w	#DSP_GEOM_WORDS-1,d1
 .c:	moveq	#0,d0
 	move.b	(a0)+,d0
 	lsl.l	#8,d0

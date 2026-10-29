@@ -108,7 +108,7 @@ aff_palette_tos:
 aff_palette_ecrire:
 	movem.l	d0/a0-a1,-(sp)
 	lea	aff_pal_v,a0
-	move.l	adr_palette,a1
+	move.l	palette_addr,a1
 	move.w	#256-1,d0
 .e:	move.l	(a0)+,(a1)+
 	dbra	d0,.e

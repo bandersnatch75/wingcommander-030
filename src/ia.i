@@ -1,5 +1,5 @@
 ; ia.i - IA des vaisseaux de Wing Commander en 68030, au bit pres comme l'original (modele :
-; tools-py/wc/ia.py, memes noms F_xxxxx = offset de la fonction dans WC.EXE ; docs/analyse.md,
+; tools-py/wc/ia.py, memes noms F_xxxxx = offset de la fonction dans WC.EXE ; docs/analysis.md,
 ; "IA des vaisseaux") : perception, menaces, choix de la cible, situation, choix et execution des
 ; manoeuvres, ordres et formations. A inclure apres vol.i ; combats : combat.i.
 ; Verifie contre le modele par build/tests/IAT.PRG (scripts/ia68_test.sh).

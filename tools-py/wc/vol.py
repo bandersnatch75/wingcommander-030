@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Modele du mouvement du vol de l'original (docs/analyse.md, "Logique du vol") : virgule fixe 24.8
+# Modele du mouvement du vol de l'original (docs/analysis.md, "Logique du vol") : virgule fixe 24.8
 # au bit pres (fmul, fdiv, longueur), rotations, reorthonormalisation des axes, vitesse et position
 # d'un objet. Reference pour le 68030 ; verifie contre le code original (tools-py/wc/test_vol.py).
 # Tables (cosinus, longueur, classes) lues dans le segment des donnees : celui du banc (DGROUP
@@ -332,7 +332,7 @@ _AXES = {0x48: ("manche_tangage", 1), 0x50: ("manche_tangage", -1),
 def manche_clavier(o):
     """0x5725 : manche au clavier. o : dict(touche (DGROUP:6609, octet signe), precedente
     (DGROUP:660A), maj (une touche Maj enfoncee), manche_*) -> dict (manche_*, c6 = 0 si un axe
-    a bouge, rendu : 1 - nombre de touches inconnues). Un axe : sens oppose -> 0 ; Maj -> +-9 ;
+    a bouge, rendu : 1 - nombre de keys inconnues). Un axe : sens oppose -> 0 ; Maj -> +-9 ;
     sous 9 : +1 ; a 9 : +1 si la touche precedente est relachee (bit 7), sinon -1 (de meme en
     negatif). Pave 5 : manche au centre (et curseur recentre)."""
     o = dict(o)

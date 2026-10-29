@@ -177,7 +177,7 @@ TOUCHES_VOL = [0x48, 0x50, 0x4B, 0x4D, 0x34, 0x33, 0x52, 0x53, 0x4C, 0x47, 0x49,
 
 def script_entrees(rnd, tours):
     """Entrees de tours de boucle, comme les rendrait le module d'entrees de l'original : par
-    tour, Ctrl / Alt / Maj, etat courant (peek), 5 etats, evenements (souris, boutons, touches,
+    tour, Ctrl / Alt / Maj, etat courant (peek), 5 etats, evenements (souris, boutons, keys,
     manette) termines par la classe 0. Rend [(clavier, peek, etats, [evenements])]."""
     x, y, boutons, t = 160, 80, 0, 1000
     tenue = None                         # touche tenue

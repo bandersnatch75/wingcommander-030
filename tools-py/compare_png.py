@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare au pixel pres (en RVB) les PNG de meme nom de deux dossiers (scripts/fige.sh).
+"""Compare au pixel pres (en RVB) les PNG de meme nom de deux dossiers (scripts/freeze.sh).
 Usage : compare_png.py reference autre"""
 import glob
 import os

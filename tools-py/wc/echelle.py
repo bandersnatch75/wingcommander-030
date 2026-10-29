@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Reimplementation de la mise a l'echelle, des miroirs et de la rotation des images de Wing
 # Commander (SUPERTM.DRV, bloc 0, entree 0x15e9), comparee pixel par pixel au code original execute
-# par supertm.py (Unicorn). Description : docs/analyse.md, "Mise a l'echelle des images".
+# par supertm.py (Unicorn). Description : docs/analysis.md, "Mise a l'echelle des images".
 #
 # Domaines verifies (0 ecart) : angle 0 et 180 (tous drapeaux, toutes echelles), angle 90 et 270
 # (tous drapeaux, toutes echelles), rotation de tout angle en reduction (tous drapeaux, trace

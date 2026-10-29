@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Etat du vol de l'original, lu dans le segment des donnees (DGROUP, 64 Ko) sauve par le banc
-# (banc.py -p etats.npz : une copie a l'entree de chaque pas). Champs connus : docs/analyse.md
+# (banc.py -p etats.npz : une copie a l'entree de chaque pas). Champs connus : docs/analysis.md
 # ("Dessin des objets du vol", "Banc de l'original") ; a enrichir au fil de l'analyse.
 # Usage : etat.py etats.npz [PAS...]   (defaut : le dernier pas) ; --suivi CHAMP OBJET : valeur
 # d'un champ a chaque pas.

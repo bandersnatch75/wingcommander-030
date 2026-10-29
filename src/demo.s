@@ -26,20 +26,20 @@ CARRE		equ	32		; cote du carre (px)
 MAX_TICKS	equ	4		; ticks rattrapes au plus par image
 
 main:
-	bsr	installer_ikbd
-	move.l	adr_palette,a0		; sauver la palette du systeme (rendue en sortie)
+	bsr	install_ikbd
+	move.l	palette_addr,a0		; sauver la palette du systeme (rendue en sortie)
 	lea	pal_sauve,a1
 	move.w	#255,d0
 .ps:	move.l	(a0)+,(a1)+
 	dbra	d0,.ps
 	move.l	a6,ecran_avant		; deux ecrans : a6 (falcon.i) et un second, avec la meme
 	move.l	#SCR_SIZE,d0		;  marge VGA (image centree) ; TT : en memoire rapide
-	move.l	vga_marge,d1
-	bsr	alloc_marge_tt
+	move.l	vga_margin,d1
+	bsr	alloc_margin_tt
 	beq	.memoire
 	move.l	d0,ecran_arriere
 	move.w	#3,-(sp)		; tampon des donnees : Mxalloc(taille, 3) = n'importe
-	move.l	#DEMO_TAILLE,-(sp)	;  quelle memoire (memoire rapide si possible)
+	move.l	#DEMO_SIZE,-(sp)	;  quelle memoire (memoire rapide si possible)
 	move.w	#$44,-(sp)
 	trap	#1
 	addq.l	#8,sp
@@ -48,34 +48,34 @@ main:
 	move.l	d0,tampon
 	lea	nom_demo,a0
 	move.l	tampon,a1
-	bsr	lzb_charger
+	bsr	lzb_load
 	bmi	.fichier
 	bsr	vsync			; palette du programme
 	move.l	tampon,a0
 	add.l	#DEMO_PAL,a0
-	move.l	adr_palette,a1
+	move.l	palette_addr,a1
 	move.w	#255,d0
 .pp:	move.l	(a0)+,(a1)+
 	dbra	d0,.pp
 
-	move.w	#FEN_X0+(FEN_LARG-CARRE)/2,carre_x	; etat initial
+	move.w	#WIN_X0+(WIN_W-CARRE)/2,carre_x	; etat initial
 	move.w	#(200-CARRE)/2,carre_y
-	move.w	#DEMO_BLANC,carre_coul
-	bsr	horloge50
+	move.w	#DEMO_WHITE,carre_coul
+	bsr	clock50
 	move.l	d0,derniere
 
 .boucle:
-	ifd	FIGE			; -DFIGE=n : un tick par image, puis l'image n reste
+	ifd	FREEZE			; -DFIGE=n : un tick par image, puis l'image n reste
 	addq.l	#1,images
-	cmp.l	#FIGE,images
+	cmp.l	#FREEZE,images
 	bls.s	.fg
 .fige:	bsr	vsync
-	tst.b	touches+TOUCHE_ECHAP
+	tst.b	keys+KEY_ESC
 	beq.s	.fige
 	bra	.fin
 .fg:	moveq	#1,d1
 	else
-	bsr	horloge50		; ticks de 50 Hz ecoules depuis l'image precedente
+	bsr	clock50		; ticks de 50 Hz ecoules depuis l'image precedente
 	move.l	d0,d1
 	sub.l	derniere,d1
 	move.l	d0,derniere
@@ -107,12 +107,12 @@ main:
 	move.l	#msg_fichier,exit_msg
 	bra.s	.sortie
 .fin:	lea	pal_sauve,a0		; rendre la palette du systeme
-	move.l	adr_palette,a1
+	move.l	palette_addr,a1
 	move.w	#255,d0
 .pr:	move.l	(a0)+,(a1)+
 	dbra	d0,.pr
 .sortie:
-	bsr	retirer_ikbd
+	bsr	remove_ikbd
 	rts
 
 ; Un tick de 50 Hz : commandes -> etat. Jamais de dessin ici.
@@ -123,43 +123,43 @@ logique:
 	move.l	tick,d1
 	cmp.l	#100,d1
 	bhs.s	.a1
-	bset	#JOY_DROITE,d0
+	bset	#JOY_RIGHT,d0
 	bra.s	.cmd
 .a1:	cmp.l	#150,d1
 	blo.s	.cmd
 	cmp.l	#250,d1
 	bhs.s	.a2
-	bset	#JOY_GAUCHE,d0
-	bset	#JOY_FEU,d0
+	bset	#JOY_LEFT,d0
+	bset	#JOY_FIRE,d0
 	bra.s	.cmd
 .a2:	cmp.l	#300,d1
 	bhs.s	.cmd
-	bset	#JOY_BAS,d0
+	bset	#JOY_DOWN,d0
 	else
-	bsr	commandes_lire		; joystick, joypad, clavier, et les appuis brefs releves a chaque VBL
+	bsr	controls_read		; joystick, joypad, clavier, et les appuis brefs releves a chaque VBL
 	endc
-.cmd:	tst.b	touches+TOUCHE_ECHAP
+.cmd:	tst.b	keys+KEY_ESC
 	beq.s	.e
 	move.w	#1,quitter
 .e:	move.w	carre_x,d1		; 2 px par tick, dans la fenetre
-	btst	#JOY_DROITE,d0
+	btst	#JOY_RIGHT,d0
 	beq.s	.g
 	addq.w	#2,d1
-.g:	btst	#JOY_GAUCHE,d0
+.g:	btst	#JOY_LEFT,d0
 	beq.s	.xl
 	subq.w	#2,d1
-.xl:	cmp.w	#FEN_X0,d1
+.xl:	cmp.w	#WIN_X0,d1
 	bge.s	.x1
-	move.w	#FEN_X0,d1
-.x1:	cmp.w	#FEN_X0+FEN_LARG-CARRE,d1
+	move.w	#WIN_X0,d1
+.x1:	cmp.w	#WIN_X0+WIN_W-CARRE,d1
 	ble.s	.x2
-	move.w	#FEN_X0+FEN_LARG-CARRE,d1
+	move.w	#WIN_X0+WIN_W-CARRE,d1
 .x2:	move.w	d1,carre_x
 	move.w	carre_y,d1
-	btst	#JOY_BAS,d0
+	btst	#JOY_DOWN,d0
 	beq.s	.h
 	addq.w	#2,d1
-.h:	btst	#JOY_HAUT,d0
+.h:	btst	#JOY_UP,d0
 	beq.s	.yl
 	subq.w	#2,d1
 .yl:	tst.w	d1
@@ -169,7 +169,7 @@ logique:
 	ble.s	.y2
 	move.w	#200-CARRE,d1
 .y2:	move.w	d1,carre_y
-	btst	#JOY_FEU,d0		; feu : couleur suivante tous les 5 ticks (1-199)
+	btst	#JOY_FIRE,d0		; feu : couleur suivante tous les 5 ticks (1-199)
 	beq.s	.f
 	move.l	tick,d1
 	divu	#5,d1
@@ -192,7 +192,7 @@ dessiner:
 	movem.l	d0-d7/a0-a4,-(sp)
 	move.l	a0,a1
 	move.l	tampon,a0
-	add.l	#DEMO_FOND,a0
+	add.l	#DEMO_BG,a0
 	move.w	#SCR_SIZE/40-1,d0
 .c:	movem.l	(a0)+,d1-d7/a2-a4
 	movem.l	d1-d7/a2-a4,(a1)

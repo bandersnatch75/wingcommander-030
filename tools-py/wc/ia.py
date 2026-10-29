@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Modele de l'IA des vaisseaux de l'original (docs/analyse.md, "IA des vaisseaux") : fonctions de
+# Modele de l'IA des vaisseaux de l'original (docs/analysis.md, "IA des vaisseaux") : fonctions de
 # decision ecrites d'apres le code, sur une copie du segment des donnees (DGROUP) ; verifiees une
 # a une contre l'original sur des pas reels (tools-py/wc/verif_ia.py : DGROUP entier et valeur
 # rendue identiques). Les noms F_xxxxx renvoient a l'offset de la fonction dans WC.EXE.
@@ -4782,7 +4782,7 @@ def _boutons(m, ev):                     # 0x5aed, classe 2 : boutons (1 tir, 3 
 def F_5aed(m):
     """File d'evenements -> manche (C3AA tangage, C3AC lacet, C3AE roulis), touche du pas (6609 ;
     660A : celle du pas precedent) : souris (curseur relatif au centre de la vue ; bouton droit
-    au debut du pas : roulis et consigne), boutons, touches (0x5725), manette."""
+    au debut du pas : roulis et consigne), boutons, keys (0x5725), manette."""
     m.sb(0x660A, m.b(0x6609))
     m.sw(0xD19C, m.w(MANCHE_L))
     m.sw(0xD19A, m.w(MANCHE_T))
@@ -4909,7 +4909,7 @@ def F_6347(m):
                 m.affichage(0x24C6D, 1, 5)
             F_210be(m)
     if m.w(0xB6) and k in (0x32, 0x24, 0x2C, 0x53):
-        raise NonModelise("touches de mise au point (B6)")
+        raise NonModelise("keys de mise au point (B6)")
     return 0
 
 

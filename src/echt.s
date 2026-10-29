@@ -105,7 +105,7 @@ poser_cas:
 	ifd	BENCH
 ; Tous les cas REPET fois dans l'ecran (sans effacer) ; compteur a 200 Hz ($4ba).
 mesure:
-	move.w	#1,sortie_attente
+	move.w	#1,exit_wait
 	move.l	$4ba.w,d6
 	move.w	#REPET-1,d5
 .r:	moveq	#0,d7

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Preparation d'une mission du TrainSim (docs/analyse.md, "Preparation d'une mission") : modele des
+# Preparation d'une mission du TrainSim (docs/analysis.md, "Preparation d'une mission") : modele des
 # fonctions de l'original, memes noms (F_xxxxx) et memes conventions que ia.py (Mem : DGROUP en
 # petit-boutiste). Verifie par verif_ia.py -p (crochets poses avant le clic sur l'adversaire).
 # Hors modele (frontieres, ecritures relevees puis rejouees comme les affichages) : chargement et
