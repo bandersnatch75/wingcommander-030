@@ -7,17 +7,17 @@
 ;                 la palette (table de 256 mots) ;
 ;   -DMOTEUR=816 : dessin 8 bits dans le tampon chunky (comme MOTEUR=8), puis la bande convertie
 ;                 en 16 bits par la palette (coeur de rendu commun : plans sur TT, 16 bits sur Falcon).
-; Seule la bande des vitres du cockpit (lignes BANDE_Y0 a BANDE_Y1) change d'une image a l'autre :
+; Seule la bande des vitres du cockpit (lignes STRIP_Y0 a STRIP_Y1) change d'une image a l'autre :
 ; effacee, etoiles, vaisseaux, puis les parties opaques du cockpit par-dessus ; le reste de l'ecran
 ; (cockpit) est pose une fois au depart.
 ; Logique : un pas tous les 2 ticks de 50 Hz (25 pas/s, docs/decisions.md 2026-10-21) ; le pas
-; avance dans un scenario de PAS pas precalcule (tools-py/make_proto.py).
-; Variantes : -DBENCH=1 (chaque etape mesuree sur les PAS pas, resultat sur la console),
+; avance dans un scenario de STEP pas precalcule (tools-py/make_proto.py).
+; Variantes : -DBENCH=1 (chaque etape mesuree sur les STEP pas, resultat sur la console),
 ; -DSALE=1 (16 bits : rectangles sales : on n'efface que les vitres des rectangles ou l'on a
 ; dessine la derniere fois dans cet ecran, et le cockpit n'est repose que dans les rectangles de
 ; l'image ; rendu identique), -DSUITE=1 avec FIGE (les pas 0 a FIGE rendus a la suite dans les
 ; deux ecrans, comme en jeu : verifie les rectangles sales),
-; -DROT=1 (vaisseaux tournes d'un angle de roulis par src/echelle.i, comme l'original : en 16
+; -DROT=1 (vaisseaux tournes d'un angle de roulis par src/scale.i, comme l'original : en 16
 ; bits, reduits et agrandis ; en chunky, reduits seulement ; BENCH : aussi le pas PIRE_R,
 ; vaisseau 0 reduit le plus grand),
 ; -DFIGE=n (le pas n, puis l'image reste : captures comparees a tools-py/proto_ref.py).
@@ -50,10 +50,10 @@ LINE		equ	320
 	ifd	ROT
 SCL_BPP		equ	2-CHUNKY
 SCL_LINE	equ	LINE
-	include	"echelle.i"
+	include	"scale.i"
 	endc
 
-NLIGNES		equ	BANDE_Y1-BANDE_Y0+1
+NLIGNES		equ	STRIP_Y1-STRIP_Y0+1
 MAX_STEP		equ	4		; pas rattrapes au plus par image
 WORST		equ	125		; (BENCH) pas du pire ecran : vaisseau 0 a l'echelle 2,2 (s = $233)
 REPET		equ	100
@@ -90,20 +90,20 @@ main:
 .ps:	move.l	(a0)+,(a1)+
 	dbra	d0,.ps
 	bsr	vsync
-	lea	donnees+P_PAL8,a0
+	lea	payload+P_PAL8,a0
 	move.l	palette_addr,a1
 	move.w	#255,d0
 .pp:	move.l	(a0)+,(a1)+
 	dbra	d0,.pp
 	endc
 	ifd	ROT
-	move.l	#donnees+P_TRIG,scl_trig
-	move.l	#donnees+P_PAL16,scl_palette
+	move.l	#payload+P_TRIG,scl_trig
+	move.l	#payload+P_PAL16,scl_palette
 	lea	scl_clip,a0		; decoupe : la bande des vitres
 	clr.w	(a0)+
-	move.w	#BANDE_Y0,(a0)+
+	move.w	#STRIP_Y0,(a0)+
 	move.w	#319,(a0)+
-	move.w	#BANDE_Y1,(a0)+
+	move.w	#STRIP_Y1,(a0)+
 	clr.w	scl_state
 	clr.w	scl_flags
 	endc
@@ -114,79 +114,79 @@ main:
 
 	ifd	BENCH
 	bsr	mesures
-	bra	.fin
+	bra	.over
 	endc
 
 	ifd	PROFIL_PAS		; (profil : le pas PROFIL_PAS rendu sans fin)
-.pp:	move.w	#PROFIL_PAS,pas
+.pp:	move.w	#PROFIL_PAS,step
 	move.l	screen_back,a0
-	bsr	rendu
+	bsr	render
 	bra.s	.pp
 	endc
 
 	ifd	FREEZE			; le pas FIGE, puis l'image reste jusqu'a Echap
 	ifd	SUITE
-	clr.w	pas			; (les pas 0 a FIGE, ecrans alternes)
+	clr.w	step			; (les pas 0 a FIGE, ecrans alternes)
 .su:	move.l	screen_back,a0
-	bsr	rendu
+	bsr	render
 	move.l	screen_front,d0
 	move.l	screen_back,screen_front
 	move.l	d0,screen_back
-	cmp.w	#FREEZE,pas
-	beq.s	.vu
+	cmp.w	#FREEZE,step
+	beq.s	.seen
 	bsr	logique
 	bra.s	.su
-.vu:	move.l	screen_front,a0
+.seen:	move.l	screen_front,a0
 	else
-	move.w	#FREEZE,pas
+	move.w	#FREEZE,step
 	move.l	screen_back,a0
-	bsr	rendu
+	bsr	render
 	move.l	screen_back,a0
 	endc
 	bsr	show_screen
 .freeze:	bsr	vsync
 	tst.b	keys+KEY_ESC
 	beq.s	.freeze
-	bra	.fin
+	bra	.over
 	endc
 
 	bsr	clock50
-	move.l	d0,derniere
-.boucle:
+	move.l	d0,last
+.loop:
 	bsr	clock50		; ticks de 50 Hz ecoules (+ le reste) -> pas de 2 ticks
 	move.l	d0,d1
-	sub.l	derniere,d1
-	move.l	d0,derniere
-	add.l	reste,d1
+	sub.l	last,d1
+	move.l	d0,last
+	add.l	rest,d1
 	moveq	#1,d0
 	and.l	d1,d0
-	move.l	d0,reste
+	move.l	d0,rest
 	lsr.l	#1,d1
 	cmp.l	#MAX_STEP,d1
 	bls.s	.np
 	moveq	#MAX_STEP,d1
 .np:	subq.w	#1,d1
-	bmi.s	.rendu
-.pas:	bsr	logique
-	dbra	d1,.pas
+	bmi.s	.render
+.step:	bsr	logique
+	dbra	d1,.step
 	tst.b	keys+KEY_ESC
-	bne.s	.fin
-.rendu:	move.l	screen_back,a0
-	bsr	rendu
+	bne.s	.over
+.render:	move.l	screen_back,a0
+	bsr	render
 	move.l	screen_back,a0
 	bsr	show_screen
 	bsr	vsync
 	move.l	screen_front,d0
 	move.l	screen_back,screen_front
 	move.l	d0,screen_back
-	bra.s	.boucle
+	bra.s	.loop
 
 .memoire:
 	move.l	#msg_memory,exit_msg
 	ifne	ECRAN8			; (16 bits : .sortie suit directement)
-	bra.s	.sortie
+	bra.s	.output
 	endc
-.fin:
+.over:
 	ifne	ECRAN8
 	lea	pal_saved,a0
 	move.l	palette_addr,a1
@@ -194,7 +194,7 @@ main:
 .pr:	move.l	(a0)+,(a1)+
 	dbra	d0,.pr
 	endc
-.sortie:
+.output:
 	ifd	VBL_NU
 	move.l	vbl_tos,$70.w
 	endc
@@ -213,21 +213,21 @@ vbl_bare:
 
 ; Un pas de logique : le pas suivant du scenario (en boucle).
 logique:
-	move.w	pas,d0
+	move.w	step,d0
 	addq.w	#1,d0
-	cmp.w	#PAS,d0
+	cmp.w	#STEP,d0
 	blo.s	.p
 	moveq	#0,d0
-.p:	move.w	d0,pas
+.p:	move.w	d0,step
 	rts
 
 ; Rendu de l'etat (pas) dans l'ecran a0.
-rendu:
+render:
 	move.l	a0,screen_drawing
 	ifne	CHUNKY
-	move.l	chunky,cible
+	move.l	chunky,target
 	else
-	move.l	a0,cible
+	move.l	a0,target
 	endc
 	ifd	SALE
 	bsr	dirty_slot
@@ -237,8 +237,8 @@ rendu:
 	else
 	bsr	erase_strip
 	endc
-	bsr	etoiles
-	bsr	vaisseaux
+	bsr	stars
+	bsr	ships
 	ifd	SALE
 	bsr	cockpit_dirty
 	else
@@ -255,8 +255,8 @@ rendu:
 ; Bande des vitres au noir (index 0 ; RGB565 0).
 erase_strip:
 	movem.l	d0-d7/a0-a4,-(sp)
-	move.l	cible,a0
-	add.l	#(BANDE_Y1+1)*LINE,a0
+	move.l	target,a0
+	add.l	#(STRIP_Y1+1)*LINE,a0
 	moveq	#0,d0
 	moveq	#0,d1
 	moveq	#0,d2
@@ -278,11 +278,11 @@ erase_strip:
 	rts
 
 ; Etoiles (fixes dans ce prototype) : NETOILES points x, y, couleur.
-etoiles:
+stars:
 	movem.l	d0-d2/d7/a0-a1/a5,-(sp)
-	lea	donnees+P_ETOILES,a0
-	lea	donnees+P_PAL16,a5
-	move.l	cible,a1
+	lea	payload+P_STARS,a0
+	lea	payload+P_PAL16,a5
+	move.l	target,a1
 	moveq	#NETOILES-1,d7
 .e:	movem.w	(a0)+,d0-d2
 	mulu	#LINE,d1
@@ -301,11 +301,11 @@ etoiles:
 
 ; Les NV vaisseaux du pas courant (du dernier au premier : le vaisseau 0, le plus proche quand il
 ; remplit la vue, est dessine en dernier).
-vaisseaux:
+ships:
 	movem.l	d0-d7/a0-a6,-(sp)
-	move.w	pas,d0
+	move.w	step,d0
 	mulu	#NV*8,d0
-	lea	donnees+P_SCENARIO,a2
+	lea	payload+P_SCENARIO,a2
 	add.l	d0,a2
 	lea	NV*8(a2),a2
 	moveq	#NV-1,d7
@@ -316,22 +316,22 @@ vaisseaux:
 	cmp.w	#$100,d2
 	bhs	.droit
 	endc
-	movem.l	d0-d7/a0-a5,-(sp)	; tourne (src/echelle.i)
+	movem.l	d0-d7/a0-a5,-(sp)	; tourne (src/scale.i)
 	move.w	d0,scl_x
 	move.w	d1,scl_y
 	move.w	d2,scl_s
 	move.l	a2,d0			; angle : entree de P_ANGLES parallele au scenario
-	sub.l	#donnees+P_SCENARIO,d0
+	sub.l	#payload+P_SCENARIO,d0
 	lsr.l	#2,d0
-	lea	donnees+P_ANGLES,a0
+	lea	payload+P_ANGLES,a0
 	move.w	(a0,d0.l),scl_angle
 	ifd	ANGLE0
 	clr.w	scl_angle		; (mesure : sans rotation, par rot_droit)
 	endc
-	move.l	cible,scl_target
-	lea	donnees+P_IMAGES_R,a0
+	move.l	target,scl_target
+	lea	payload+P_IMAGES_R,a0
 	move.l	(a0,d3.w*4),d3
-	lea	donnees,a0
+	lea	payload,a0
 	add.l	d3,a0
 	bsr	scl_draw
 	ifd	SALE
@@ -348,13 +348,13 @@ vaisseaux:
 	moveq	#0,d0
 	move.w	#319,d2
 .r1:	subq.w	#1,d1
-	cmp.w	#BANDE_Y0,d1
+	cmp.w	#STRIP_Y0,d1
 	bge.s	.r2
-	move.w	#BANDE_Y0,d1
+	move.w	#STRIP_Y0,d1
 .r2:	addq.w	#1,d3
-	cmp.w	#BANDE_Y1,d3
+	cmp.w	#STRIP_Y1,d3
 	ble.s	.r3
-	move.w	#BANDE_Y1,d3
+	move.w	#STRIP_Y1,d3
 .r3:	bsr	note_rect
 .rv:
 	endc
@@ -362,9 +362,9 @@ vaisseaux:
 	bra.s	.next
 .droit:
 	endc
-	lea	donnees+P_IMAGES,a0
+	lea	payload+P_IMAGES,a0
 	move.l	(a0,d3.w*4),d3
-	lea	donnees,a0
+	lea	payload,a0
 	add.l	d3,a0
 	bsr	draw_ship
 	ifd	SALE
@@ -375,7 +375,7 @@ vaisseaux:
 	rts
 
 ; Vaisseau mis a l'echelle comme l'original (SUPERTM.DRV, sans rotation : docs/analysis.md,
-; tools-py/wc/echelle.py), decoupe a la bande et a l'ecran. a0 = image, d0.w = x, d1.w = y (point
+; tools-py/wc/scale.py), decoupe a la bande et a l'ecran. a0 = image, d0.w = x, d1.w = y (point
 ; chaud a l'ecran), d2.w = echelle s (8.8). G, Ht : etendues gauche et haute (point chaud) ;
 ; X0 = x - (G*s >> 8), accx = -(G*s) & $ff ; Y0, accy de meme ; la colonne c couvre
 ; X0 + [(c*s + accx) >> 8, ((c+1)*s + accx) >> 8[, la ligne r de meme. Preserve les registres.
@@ -400,21 +400,21 @@ draw_ship:
 	moveq	#0,d6			; d6 = r
 	moveq	#0,d2
 	move.w	v_s,d2			; d2.l = s
-.ligne:	move.l	d5,d3			; ya = Y0 + acc >> 8
+.line:	move.l	d5,d3			; ya = Y0 + acc >> 8
 	lsr.l	#8,d3
 	add.w	d1,d3
 	add.l	d2,d5
 	move.l	d5,d4			; yb = Y0 + (acc + s) >> 8
 	lsr.l	#8,d4
 	add.w	d1,d4
-	cmp.w	#BANDE_Y1,d3		; (les lignes descendent : au-dela de la bande, fini)
-	bgt.s	.fin
-	cmp.w	#BANDE_Y0,d3
+	cmp.w	#STRIP_Y1,d3		; (les lignes descendent : au-dela de la bande, fini)
+	bgt.s	.over
+	cmp.w	#STRIP_Y0,d3
 	bge.s	.y0
-	move.w	#BANDE_Y0,d3
-.y0:	cmp.w	#BANDE_Y1+1,d4
+	move.w	#STRIP_Y0,d3
+.y0:	cmp.w	#STRIP_Y1+1,d4
 	ble.s	.y1
-	move.w	#BANDE_Y1+1,d4
+	move.w	#STRIP_Y1+1,d4
 .y1:	sub.w	d3,d4			; lignes d'ecran de la ligne r
 	ble.s	.lsuiv
 	subq.w	#1,d4
@@ -423,18 +423,18 @@ draw_ship:
 	dbra	d4,.rep
 .lsuiv:	addq.w	#1,d6
 	cmp.w	2(a0),d6
-	blo.s	.ligne
-.fin:	movem.l	(sp)+,d0-d7/a0-a6
+	blo.s	.line
+.over:	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
 ; Ligne r (d6) de l'image a0 a la ligne d'ecran y (d3), avec v_x0, v_accx, v_s. Preserve les
 ; registres.
 line_ship:
 	movem.l	d0-d7/a0-a5,-(sp)
-	move.l	cible,a1
+	move.l	target,a1
 	mulu	#LINE,d3
 	add.l	d3,a1			; a1 = ligne d'ecran
-	lea	donnees+P_PAL16,a5
+	lea	payload+P_PAL16,a5
 	add.w	d6,d6
 	move.w	8(a0,d6.w),d6
 	lea	(a0,d6.w),a2		; segments de la ligne
@@ -470,9 +470,9 @@ line_ship:
 	lsr.l	#8,d4
 	add.w	d0,d4			; d4 = fin (exclue)
 	tst.w	d0
-	bmi.s	.lent
+	bmi.s	.slow
 	cmp.w	#320,d4
-	bgt.s	.lent
+	bgt.s	.slow
 	ifne	CHUNKY
 	lea	(a1,d0.w),a4
 .px:	move.b	(a3)+,d6
@@ -502,7 +502,7 @@ line_ship:
 .f:	movem.l	(sp)+,d0-d7/a0-a5
 	rts
 	; segment qui deborde de l'ecran : chaque pixel teste (d0 = colonne courante)
-.lent:	moveq	#0,d6
+.slow:	moveq	#0,d6
 .lp:	move.b	(a3)+,d6
 	moveq	#0,d4
 	add.b	d2,d1
@@ -524,12 +524,12 @@ line_ship:
 ; Parties opaques du cockpit dans la bande, par-dessus l'espace : segments y, x, n, pixels.
 cockpit_strip:
 	movem.l	d0-d7/a0-a1/a5,-(sp)
-	lea	donnees+P_COCK_BANDE,a0
-	lea	donnees+P_PAL16,a5
+	lea	payload+P_COCK_BANDE,a0
+	lea	payload+P_PAL16,a5
 	move.w	(a0)+,d7
 	subq.w	#1,d7
 .s:	movem.w	(a0)+,d0-d2		; y, x, n
-	move.l	cible,a1
+	move.l	target,a1
 	mulu	#LINE,d0
 	add.l	d0,a1
 	ifne	CHUNKY
@@ -570,7 +570,7 @@ SLOT_T		equ	6+DIRTY_MAX*8
 ; -> sale_cour : emplacement de l'ecran cible (adresse.l, nombre.w, rectangles x0, y0, x1, y1)
 dirty_slot:
 	lea	dirty_slots,a0
-	move.l	cible,d0
+	move.l	target,d0
 	cmp.l	(a0),d0
 	beq.s	.ok
 	cmp.l	SLOT_T(a0),d0
@@ -623,17 +623,17 @@ note_rect:
 .c_:	dbra	d4,.c
 	move.w	4(a0),d4
 	cmp.w	#DIRTY_MAX,d4
-	bhs.s	.plein
+	bhs.s	.full
 	addq.w	#1,4(a0)
 	lsl.w	#3,d4
 	lea	6(a0,d4.w),a0
 	movem.w	d0-d3,(a0)
 	rts
-.plein:	lea	6+(DIRTY_MAX-1)*8(a0),a0	; (trop de rectangles : le dernier devient la bande)
+.full:	lea	6+(DIRTY_MAX-1)*8(a0),a0	; (trop de rectangles : le dernier devient la bande)
 	clr.w	(a0)+
-	move.w	#BANDE_Y0,(a0)+
+	move.w	#STRIP_Y0,(a0)+
 	move.w	#319,(a0)+
-	move.w	#BANDE_Y1,(a0)
+	move.w	#STRIP_Y1,(a0)
 	rts
 
 ; Boite d'un vaisseau droit (dessiner_vaisseau) : (a2) = x, y, echelle, image ; X0 = x - (G x s
@@ -641,9 +641,9 @@ note_rect:
 box_right:
 	movem.l	d0-d7/a0,-(sp)
 	movem.w	(a2),d0-d3
-	lea	donnees+P_IMAGES,a0
+	lea	payload+P_IMAGES,a0
 	move.l	(a0,d3.w*4),d3
-	lea	donnees,a0
+	lea	payload,a0
 	add.l	d3,a0
 	move.w	4(a0),d4		; x0
 	mulu	d2,d4
@@ -668,15 +668,15 @@ box_right:
 	tst.w	d0
 	bge.s	.c0
 	moveq	#0,d0
-.c0:	cmp.w	#BANDE_Y0,d1
+.c0:	cmp.w	#STRIP_Y0,d1
 	bge.s	.c1
-	move.w	#BANDE_Y0,d1
+	move.w	#STRIP_Y0,d1
 .c1:	cmp.w	#319,d2
 	ble.s	.c2
 	move.w	#319,d2
-.c2:	cmp.w	#BANDE_Y1,d3
+.c2:	cmp.w	#STRIP_Y1,d3
 	ble.s	.c3
-	move.w	#BANDE_Y1,d3
+	move.w	#STRIP_Y1,d3
 .c3:	cmp.w	d0,d2
 	blt.s	.f
 	cmp.w	d1,d3
@@ -692,15 +692,15 @@ erase_dirty:
 	move.w	4(a6),d7
 	addq.l	#6,a6
 	moveq	#0,d6
-	lea	donnees+P_FENETRES,a0
-	move.l	cible,a5
+	lea	payload+P_FENETRES,a0
+	move.l	target,a5
 	bra	.r_
 .r:	movem.w	(a6)+,d0-d3		; x0, y0, x1, y1
 	move.w	d1,d4
 	mulu	#LINE,d4
 	lea	(a5,d4.l),a2		; ligne y0
 .y:	move.w	d1,d4
-	sub.w	#BANDE_Y0,d4
+	sub.w	#STRIP_Y0,d4
 	add.w	d4,d4
 	move.w	(a0,d4.w),d4
 	lea	(a0,d4.w),a1		; vitres de la ligne
@@ -742,15 +742,15 @@ cockpit_dirty:
 	move.l	dirty_cur,a6
 	move.w	4(a6),d7
 	addq.l	#6,a6
-	lea	donnees+P_COCK16,a0
-	move.l	cible,a5
+	lea	payload+P_COCK16,a0
+	move.l	target,a5
 	bra	.r_
 .r:	movem.w	(a6)+,d0-d3
 	move.w	d1,d4
 	mulu	#LINE,d4
 	lea	(a5,d4.l),a2
 .y:	move.w	d1,d4
-	sub.w	#BANDE_Y0,d4
+	sub.w	#STRIP_Y0,d4
 	add.w	d4,d4
 	move.w	(a0,d4.w),d4
 	lea	(a0,d4.w),a1		; segments de la ligne
@@ -797,12 +797,12 @@ cockpit_dirty:
 ; Cockpit entier (320x200, transparent = noir) dans l'ecran a1.
 set_cockpit:
 	movem.l	d0-d7/a0-a6,-(sp)
-	lea	donnees+P_COCKPIT,a0
+	lea	payload+P_COCKPIT,a0
 	ifne	ECRAN8
 	move.w	#320*200/32,c2p_n
 	bsr	c2p_block
 	else
-	lea	donnees+P_PAL16,a5
+	lea	payload+P_PAL16,a5
 	move.l	#320*200-1,d7
 	moveq	#0,d6
 .c:	move.b	(a0)+,d6
@@ -817,10 +817,10 @@ set_cockpit:
 ; Bande des vitres : tampon chunky -> plans de l'ecran en cours de dessin.
 c2p_strip:
 	movem.l	d0-d7/a0-a6,-(sp)
-	move.l	cible,a0
-	add.l	#BANDE_Y0*320,a0
+	move.l	target,a0
+	add.l	#STRIP_Y0*320,a0
 	move.l	screen_drawing,a1
-	add.l	#BANDE_Y0*320,a1
+	add.l	#STRIP_Y0*320,a1
 	move.w	#NLIGNES*320/32,c2p_n
 	bsr.s	c2p_block
 	movem.l	(sp)+,d0-d7/a0-a6
@@ -841,11 +841,11 @@ c2p_block:
 ; Bande des vitres : tampon chunky -> ecran 16 bits en cours de dessin (index -> RGB565).
 conv16_strip:
 	movem.l	d0-d7/a0-a1/a5,-(sp)
-	move.l	cible,a0
-	add.l	#BANDE_Y0*320,a0
+	move.l	target,a0
+	add.l	#STRIP_Y0*320,a0
 	move.l	screen_drawing,a1
-	add.l	#BANDE_Y0*640,a1
-	lea	donnees+P_PAL16,a5
+	add.l	#STRIP_Y0*640,a1
+	lea	payload+P_PAL16,a5
 	move.w	#NLIGNES*320/4-1,d7
 	moveq	#0,d0
 .c:	move.l	(a0)+,d1		; 4 pixels par lecture
@@ -867,44 +867,44 @@ conv16_strip:
 	endc
 
 	ifd	BENCH
-; Chaque etape repetee sur les PAS pas du scenario (compteur a 200 Hz, $4ba), puis le rendu
+; Chaque etape repetee sur les STEP pas du scenario (compteur a 200 Hz, $4ba), puis le rendu
 ; complet ; resultats (dixiemes de ms par image) dans le message de sortie (console).
 mesures:
 	move.w	#1,exit_wait	; (vraie machine : le temps de lire le resultat)
-	lea	texte,a0
+	lea	wctext,a0
 	move.l	a0,exit_msg
 	lea	t_title,a1
 	bsr	copier
 	move.l	screen_back,screen_drawing
 	ifne	CHUNKY
-	move.l	chunky,cible
+	move.l	chunky,target
 	else
-	move.l	screen_back,cible
+	move.l	screen_back,target
 	endc
 	ifd	SALE
 	move.l	a0,-(sp)		; (a0 : texte)
 	bsr	dirty_slot		; (etapes isolees : rectangles de l'etape precedente)
 	move.l	(sp)+,a0
 	endc
-	lea	etapes,a2
+	lea	stages,a2
 .e:	move.l	(a2)+,d0
 	beq.s	.pire
 	move.l	d0,a3			; routine
 	move.l	(a2)+,a1		; nom
 	bsr	copier
 	move.l	a0,-(sp)		; (a0 : texte)
-	clr.w	pas
+	clr.w	step
 	move.l	$4ba.w,d6
 .p:	move.l	screen_back,a0
 	jsr	(a3)
 	bsr	logique
-	tst.w	pas
+	tst.w	step
 	bne.s	.p
 	move.l	$4ba.w,d0
 	move.l	(sp)+,a0
 	sub.l	d6,d0
 	mulu	#50,d0			; ticks de 5 ms -> dixiemes de ms par image
-	divu	#PAS,d0
+	divu	#STEP,d0
 	and.l	#$ffff,d0
 	divu	#10,d0
 	move.l	d0,d5
@@ -926,7 +926,7 @@ mesures:
 	move.l	a0,-(sp)
 	move.w	#REPET-1,d7
 	move.l	$4ba.w,d6
-.p2:	move.w	a4,pas
+.p2:	move.w	a4,step
 	move.l	screen_back,a0
 	jsr	(a3)
 	dbra	d7,.p2
@@ -956,12 +956,12 @@ copier:	move.b	(a1)+,(a0)+
 
 	section	data
 	ifd	SALE
-etapes:	dc.l	erase_dirty,t_eff
+stages:	dc.l	erase_dirty,t_eff
 	else
-etapes:	dc.l	erase_strip,t_eff
+stages:	dc.l	erase_strip,t_eff
 	endc
-	dc.l	etoiles,t_eto
-	dc.l	vaisseaux,t_vai
+	dc.l	stars,t_eto
+	dc.l	ships,t_vai
 	ifd	SALE
 	dc.l	cockpit_dirty,t_coc
 	else
@@ -973,14 +973,14 @@ etapes:	dc.l	erase_strip,t_eff
 	ifeq	ENGINE-816
 	dc.l	conv16_strip,t_c16
 	endc
-	dc.l	rendu,t_tot
+	dc.l	render,t_tot
 	dc.l	0
 stages_worst:
-	dc.l	vaisseaux,t_vai_p,WORST
-	dc.l	rendu,t_tot_p,WORST
+	dc.l	ships,t_vai_p,WORST
+	dc.l	render,t_tot_p,WORST
 	ifd	ROT
-	dc.l	vaisseaux,t_vai_r,PIRE_R
-	dc.l	rendu,t_tot_r,PIRE_R
+	dc.l	ships,t_vai_r,PIRE_R
+	dc.l	render,t_tot_r,PIRE_R
 	endc
 	dc.l	0
 	ifeq	ENGINE-8
@@ -1005,20 +1005,20 @@ t_vai_r:	dc.b	"MESURE  vaisseaux, pas PIRE_R  : ",0
 t_tot_r:	dc.b	"MESURE  rendu complet, PIRE_R  : ",0
 t_ms:	dc.b	" ms",13,10,0
 	section	bss
-texte:	ds.b	1024
+wctext:	ds.b	1024
 	endc
 
 	section	data
 msg_memory:	dc.b	"Memoire insuffisante",13,10,0
 	even
-donnees:	incbin	"proto.bin"
+payload:	incbin	"proto.bin"
 	even
 
 	section	bss
 screen_front:	ds.l	1
 screen_back:	ds.l	1
 screen_drawing:	ds.l	1		; ecran en cours de dessin
-cible:		ds.l	1
+target:		ds.l	1
 	ifd	VBL_NU
 vbl_tos:	ds.l	1
 	endc
@@ -1027,9 +1027,9 @@ dirty_cur:	ds.l	1
 dirty_slots:	ds.b	2*SLOT_T
 	endc		; ou l'on dessine : tampon chunky (8 bits) ou l'ecran (16 bits)
 chunky:		ds.l	1
-derniere:	ds.l	1
-reste:		ds.l	1		; tick de 50 Hz pas encore consomme (pas de 2 ticks)
-pas:		ds.w	1		; etat : pas du scenario
+last:	ds.l	1
+rest:		ds.l	1		; tick de 50 Hz pas encore consomme (pas de 2 ticks)
+step:		ds.w	1		; etat : pas du scenario
 c2p_n:		ds.w	1
 v_s:		ds.w	1		; (dessiner_vaisseau) echelle 8.8
 v_x0:		ds.w	1

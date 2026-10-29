@@ -3,7 +3,7 @@
 # reached from the menu, are not modelled): buttons of TITLE.VGA block 4 on a cleared screen,
 # mouse cursor (ARROW.VGA block 0: image 1 over a button, 0 elsewhere), choice by mouse click,
 # S, C, Enter or Space; Secret Missions without their files: a message until a key. Same
-# conventions as mission.py (Mem: DGROUP little-endian; boundaries: m.affichage). Without a
+# conventions as mission.py (Mem: DGROUP little-endian; boundaries: m.display). Without a
 # screen (bench), drawing is skipped.
 import sys
 from pathlib import Path
@@ -11,8 +11,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import cockpit  # noqa: E402
 import images  # noqa: E402
-import pilotes as P  # noqa: E402
-import texte as T  # noqa: E402
+import pilots as P  # noqa: E402
+import wctext as T  # noqa: E402
 
 TITLE_FILE = 9          # TITLE.VGA: block 4 = the buttons
 BUTTON_BLOCK = 4
@@ -45,7 +45,7 @@ def _zone(m, k, image):
     x, y = m.w(e), m.w(e + 2)
     b = m.collection(_block(m))
     o = images.collection(b)[image]
-    right, left, top, bottom = (images.mot(b, o + 2 * j, True) for j in range(4))
+    right, left, top, bottom = (images.word(b, o + 2 * j, True) for j in range(4))
     m.sw(e, x - left)
     m.sw(e + 2, y - top)
     m.sw(e + 4, x + right)
@@ -67,7 +67,7 @@ def start(m, saved):
     zones (third entry cut when two buttons: 27AB), screen (8501), cursor at (160, 100). -> buttons
     shown."""
     m.sw(0x27D1, 1)
-    m.title_buttons = m.affichage_l(0x72DB, TITLE_FILE, BUTTON_BLOCK, 0)
+    m.title_buttons = m.display_l(0x72DB, TITLE_FILE, BUTTON_BLOCK, 0)
     shown = slots(saved)
     for k, image in enumerate(shown):
         _zone(m, k, image)
@@ -134,7 +134,7 @@ def secret_message(m):
     T.F_d83e(m, 0x1E, 0)                 # (0xd872 before: the top left of its area, replaced)
     m.sb(0xA8A0, 2)
     T.F_109b2(m, b"%s%P", SECRET_TEXT)
-    m.affichage(0x7550, 0)
+    m.display(0x7550, 0)
 
 
 def redraw(m, shown):
@@ -149,11 +149,11 @@ def redraw(m, shown):
 def finish(m):
     """End of the menu: buttons released, fade to 2E16 (0xee9b), screen filled, palette restored
     (0xcc00)."""
-    m.affichage(0x10612, _block(m))
-    m.affichage(0xEE9B, 1, m.b(0x2E16) & 0xFF, SCREEN)
+    m.display(0x10612, _block(m))
+    m.display(0xEE9B, 1, m.b(0x2E16) & 0xFF, SCREEN)
     if _has_screen(m):
         P.tm_fill(m, SCREEN, m.b(0x2E16) & 0xFF)
-    m.affichage(0xCC00)
+    m.display(0xCC00)
 
 
 def draw_cursor(m, shown=None):

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # TrainSim stages (0x419ee): the wave forced at the start of a new campaign ([3004]), "Victory"
 # (0x3b5c1, fireworks 0x3ade0 / 0x3ae00) after the last wave, "Game Over" (0x3b755). Same
-# conventions as mission.py (Mem: DGROUP little-endian; boundaries: m.affichage). Without a screen
+# conventions as mission.py (Mem: DGROUP little-endian; boundaries: m.display). Without a screen
 # (bench), drawing is skipped.
 import sys
 from pathlib import Path
@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import cockpit  # noqa: E402
 import ia  # noqa: E402
 import mission  # noqa: E402
-import pilotes as P  # noqa: E402
+import pilots as P  # noqa: E402
 from ia import ldiv, m16, s32  # noqa: E402
 
 VIEW = 0xA812
@@ -42,7 +42,7 @@ def _scaled_text(m, text, scale):
     if _has_screen(m):
         cockpit.F_3e516(m, text, m.w(0x3BE4), m.w(0x3BE6), scale)
     else:
-        m.affichage(0x3E516, text, m.w(0x3BE4), m.w(0x3BE6), scale)
+        m.display(0x3E516, text, m.w(0x3BE4), m.w(0x3BE6), scale)
 
 
 def F_3ade0(m):
@@ -67,10 +67,10 @@ def F_3ae00(m, desc, n):
         m.sw(a, f + 1)
         if f == 7:
             m.sw(a, -1)
-            m.affichage(0x8494, m.w(a + 8), m.w(a + 0xA), si)
+            m.display(0x8494, m.w(a + 8), m.w(a + 0xA), si)
         elif m.w(a) == 1:
             pan = (0x7F - ldiv(m.w(a + 2) * 0x7F, 0x13F)) & 0xFF
-            h = cockpit.son(m, 0x63E, getattr(m, "ds", 0), 0, 0x7F, pan, si, 1)
+            h = cockpit.sound(m, 0x63E, getattr(m, "ds", 0), 0, 0x7F, pan, si, 1)
             if getattr(m, "falcon", False):
                 h = 0                        # (Falcon: no handle from its sound player)
             m.sw(a + 8, h & 0xFFFF)
@@ -85,12 +85,12 @@ def victory(m):
     di, di from 500 to 100 by 10), view copied (0x53bb). (A key cuts it short: not modelled.)"""
     shown = 0
     F_3ade0(m)
-    m.sl(0x9B1A, m.affichage_l(0x72DB, 9, 0x11, 0))
-    m.sl(0x9D60, m.affichage_l(0x72DB, 9, 1, 0))
+    m.sl(0x9B1A, m.display_l(0x72DB, 9, 0x11, 0))
+    m.sl(0x9D60, m.display_l(0x72DB, 9, 1, 0))
     di = 0x1F4
     m.sw(0xB0, 1)
     for _ in range(0x50):
-        if ia.hasard(m, 7) == 0 and shown:
+        if ia.random(m, 7) == 0 and shown:
             for si in range(0x1E):
                 a = SPARKS + 12 * si
                 if m.w(a) == -1:
@@ -102,12 +102,12 @@ def victory(m):
         if mission.F_6d7d(m):
             shown = F_3ae00(m, VIEW, 0x1E)
             _scaled_text(m, VICTORY, ldiv(0xC800, di) & 0xFFFF)
-            m.affichage(0x53BB)
+            m.display(0x53BB)
             m.image()
         if di > 0x64:
             di -= 10
-    m.affichage(0x10612, m.l(0x9D60))
-    m.affichage(0x10612, m.l(0x9B1A))
+    m.display(0x10612, m.l(0x9D60))
+    m.display(0x10612, m.l(0x9B1A))
 
 
 def game_over(m):
@@ -115,34 +115,34 @@ def game_over(m):
     (6624), C42A = 100; camera at the debris + its forward axis x -0x2C00, axes copied (B1B6 ->
     B492), B792, 0x27c33(0x3D), 0x26f4a(CDBE), 0x2988d, 0x2a893; music 0x16; 80 steps, from the 21st
     "Game Over" growing (di from 700 to 100 by 10). (A key cuts it short: not modelled.)"""
-    m.sl(0x9D60, m.affichage_l(0x72DB, 9, 1, 0))
+    m.sl(0x9D60, m.display_l(0x72DB, 9, 1, 0))
     s = ia.F_2e449(m, 0) & 0xFF
     m.sb(0x6600, s)
     s = s - 256 if s > 127 else s
     m.sw(0x6624, 4)
     m.sw(0xC42A, 0x64)
     cam = ia.CAMERA_OBJECT
-    d = [ia.fmul(c, -0x12C00) for c in m.vec(ia.AVANT + 12 * s)]   # (a local of 0x3b755)
+    d = [ia.fmul(c, -0x12C00) for c in m.vec(ia.FRONT + 12 * s)]   # (a local of 0x3b755)
     m.svec(ia.pv(cam), [s32(a + b) for a, b in zip(m.vec(ia.pv(s)), d)])
-    m.svec(ia.HAUT + 12 * cam, m.vec(ia.HAUT + 12 * s))
-    m.svec(ia.AVANT + 12 * cam, d)
+    m.svec(ia.TOP + 12 * cam, m.vec(ia.TOP + 12 * s))
+    m.svec(ia.FRONT + 12 * cam, d)
     ia.F_27c33(m, cam)
-    m.svec(ia.VIT + 12 * cam, [0, 0, 0])
+    m.svec(ia.SPEED + 12 * cam, [0, 0, 0])
     ia.F_2988d(m)
     mission.F_2a893(m)
-    m.affichage(0x7EEB, 0x16, 2, 1)
+    m.display(0x7EEB, 0x16, 2, 1)
     di = 0x2BC
     m.sw(0xB0, 1)
     for si in range(0x50):
         if mission.F_6d7d(m):
             if si > 0x14:
                 _scaled_text(m, GAME_OVER, ldiv(0xC800, di) & 0xFFFF)
-            m.affichage(0x53BB)
+            m.display(0x53BB)
             m.image()
         if di > 0x64:
             di -= 10
-    m.affichage(0x7F11)
-    m.affichage(0x10612, m.l(0x9D60))
+    m.display(0x7F11)
+    m.display(0x10612, m.l(0x9D60))
 
 
 # --- high scores (squadron TrainSim table) and new campaign reset ------------------------------------
@@ -193,7 +193,7 @@ def F_40b68(m, pilot, score):
 def F_40ba8(m):
     """Initial table: 5 pilots drawn (0xae23(14), not the player, not twice), scores from 10 000 +
     0x86b6(2000), each 100 + 0x86b6(1500) lower; the player last with 0."""
-    score = 0x2710 + ia.hasard(m, 0x7D0)
+    score = 0x2710 + ia.random(m, 0x7D0)
     for si in range(5):
         while True:
             di = ia.F_ae23(m, 0xE, 0)
@@ -202,7 +202,7 @@ def F_40ba8(m):
             if any(_s8(m.b(TABLE + 5 * k)) == di for k in range(si)):
                 continue
             break
-        score -= 0x64 + ia.hasard(m, 0x5DC)
+        score -= 0x64 + ia.random(m, 0x5DC)
         F_40a69(m, si, di, score)
     F_40a69(m, 5, PLAYER, 0)
 
@@ -237,7 +237,7 @@ def score_place(m, score):
 
 
 # --- name entry of a new campaign (0x411be) ------------------------------------------------------
-import texte as T  # noqa: E402
+import wctext as T  # noqa: E402
 
 AREA = 0x300E           # descriptor of the text area of the cockpit screen (0x41116)
 TEXT_CTX = 0x9DA0       # its text context
@@ -247,11 +247,11 @@ KEY_ENTER, KEY_ESC, KEY_BACKSPACE = 0x0D, 0x1B, 0x08
 
 
 def _font_height(m):
-    return m.fw(T.police(m))
+    return m.fw(T.font(m))
 
 
 def _char_width(m, ch):                  # 0xd856
-    return m.fb(T.police(m), 4 + (ch & 0xFF))
+    return m.fb(T.font(m), 4 + (ch & 0xFF))
 
 
 def _text_width(m, s):
@@ -297,18 +297,18 @@ def F_4118e(m, text):
     T.F_d83e(m, m.w(AREA + 6) + 2, m.w(AREA + 4))
     m.sb(TEXT_CTX + 0x10, 2)
     if _has_screen(m):
-        T.F_109b2(m, cockpit.chaine_ds(m, text))
+        T.F_109b2(m, cockpit.string_ds(m, text))
         T.F_109b2(m, b"%P")
     else:
-        m.affichage(0x109B2, text)
-        m.affichage(0x109B2, 0x30AB)
+        m.display(0x109B2, text)
+        m.display(0x109B2, 0x30AB)
 
 
 def _print(m, s):
     if _has_screen(m):
         T.F_10990(m, s.replace(b"%", b"%%"))
     else:
-        m.affichage(0x10990, s)
+        m.display(0x10990, s)
 
 
 def _cursor(m):                          # 0x40da3(' ') : a space in the colours swapped (a block),
@@ -445,7 +445,7 @@ def hs_start(m):
     (number, name, score "%0ld" + "0")."""
     if _has_screen(m):
         P.tm_fill(m, SCREEN_DESC, 0)
-    m.hs_cockpit = m.affichage_l(0x72DB, m.b(0x9D64), 0, 0)
+    m.hs_cockpit = m.display_l(0x72DB, m.b(0x9D64), 0, 0)
     if _has_screen(m):
         P.tm_image(m, SCREEN_DESC, 0, 0, m.hs_cockpit, 0)
     cockpit.F_74e5(m, TEXT_CTX, 1, m.b(0x2E22) & 0xFF, m.b(0x2E16) & 0xFF)
@@ -489,9 +489,9 @@ def hs_table(m):
     T.F_d83e(m, y0 + 1, x0)
     m.sb(TABLE_CTX + 0x10, 0)
     if _has_screen(m):
-        T.F_109b2(m, cockpit.chaine_ds(m, HIGH_SCORES), 2)
+        T.F_109b2(m, cockpit.string_ds(m, HIGH_SCORES), 2)
     else:
-        m.affichage(0x109B2, HIGH_SCORES, 2)
+        m.display(0x109B2, HIGH_SCORES, 2)
     m.sb(TABLE_CTX + 0x10, 0)
     for k in range(6):
         if m.b(TABLE + 5 * k) == 0xFF:
@@ -502,9 +502,9 @@ def hs_table(m):
         T.sprintf(m, SCORE_TEXT, b"%0ld", sc & 0xFFFF, sc >> 16)
         args = (x0 + 0xA, (k + 1) * m.hs_line + y0 + 1, k + 1, _name(m, k), x0 + 0x96, SCORE_TEXT)
         if _has_screen(m):
-            T.F_10990(m, cockpit.chaine_ds(m, LINE_FMT), *args)
+            T.F_10990(m, cockpit.string_ds(m, LINE_FMT), *args)
         else:
-            m.affichage(0x10990, LINE_FMT, *args)
+            m.display(0x10990, LINE_FMT, *args)
 
 
 def hs_scroll_start(m):
@@ -533,12 +533,12 @@ def hs_scroll_step(m):
         T.F_d820(m, TEXT_CTX)
         m.sw(TEXT_CTX, d)
         T.F_d83e(m, sy0 + 1, sx0)
-        T.F_10990(m, cockpit.chaine_ds(m, SQUADRON))
+        T.F_10990(m, cockpit.string_ds(m, SQUADRON))
         m.sw(TEXT_CTX, AREA)
     return True
 
 
 def hs_end(m):
     """End: font 1 released (0x7550), buffers released (0xe101), cockpit image released."""
-    m.affichage(0x7550, 1)
-    m.affichage(0x10612, m.hs_cockpit)
+    m.display(0x7550, 1)
+    m.display(0x10612, m.hs_cockpit)

@@ -24,13 +24,13 @@ U_MIPS		equ	2		; millions d'instructions par seconde (operation = 4000 instructi
 
 main:
 	move.w	#1,exit_wait
-	move.l	a6,ecran
-	lea	texte,a0
+	move.l	a6,scrn
+	lea	wctext,a0
 	tst.w	machine_tt
 	beq.s	.falcon
 	lea	t_tt,a1
-	bsr	ecrire
-	bra	.fin
+	bsr	write
+	bra	.over
 .falcon:
 	move.l	#ZONE,d0		; zone en ST-RAM
 	bsr	alloc_stram
@@ -51,10 +51,10 @@ main:
 	add.l	#ZONE/2,d0
 	move.l	d0,z_rap2
 .without:
-	lea	texte,a0		; (a0 detruit par Mxalloc : le TOS 4.04 d'un vrai Falcon y laisse une
+	lea	wctext,a0		; (a0 detruit par Mxalloc : le TOS 4.04 d'un vrai Falcon y laisse une
 					;  adresse de la ROM -> erreur de bus en ecrivant le texte, 2026-10-24)
 	lea	t_title,a1		; en-tete : processeur, memoire rapide, moniteur
-	bsr	ecrire
+	bsr	write
 	moveq	#0,d0
 	move.w	cpu_type,d0
 	add.l	#68000,d0
@@ -63,12 +63,12 @@ main:
 	tst.l	z_rap
 	bne.s	.r
 	lea	t_step_fast,a1
-.r:	bsr	ecrire
+.r:	bsr	write
 	lea	t_rgb,a1
 	tst.w	vga_monitor
 	beq.s	.m
 	lea	t_vga,a1
-.m:	bsr	ecrire
+.m:	bsr	write
 	move.l	a0,txt
 	bsr	fill_chunky
 	bsr	check_c2p
@@ -77,12 +77,12 @@ main:
 	tst.w	d0
 	beq.s	.v
 	lea	t_c2p_err,a1
-.v:	bsr	ecrire
+.v:	bsr	write
 	lea	t_8bits,a1		; ecran 8 bits (le mode du jeu)
-	bsr	ecrire
+	bsr	write
 	move.l	a0,txt
 	lea	tests,a3
-	bsr	serie
+	bsr	series
 	move.w	#$24,d0			; ecran 16 bits (true color)
 	bsr	screen_mode
 	move.w	d0,-(sp)		; (mode, pour mode_pal)
@@ -97,23 +97,23 @@ main:
 	bsr	set_pal_mode
 	move.l	txt,a0
 	lea	t_16bits,a1
-	bsr	ecrire
+	bsr	write
 	move.l	a0,txt
 	lea	tests_16,a3
-	bsr	serie
+	bsr	series
 	move.l	txt,a0
-	bra.s	.fin
-.mem:	lea	texte,a0		; (a0 detruit par Mxalloc)
+	bra.s	.over
+.mem:	lea	wctext,a0		; (a0 detruit par Mxalloc)
 	lea	t_memory,a1
-	bsr	ecrire
-.fin:	clr.b	(a0)
-	move.l	#texte,exit_msg
-	bsr	fichier
+	bsr	write
+.over:	clr.b	(a0)
+	move.l	#wctext,exit_msg
+	bsr	fname
 	rts
 
 ; a3 = table de mesures (libelle, routine, source, destination, unite, memoire rapide exigee ;
 ; libelle 0 = fin) : les mesurer et ecrire les resultats a txt
-serie:
+series:
 .t:	move.l	(a3)+,d0
 	beq	.f
 	move.l	d0,a1
@@ -125,13 +125,13 @@ serie:
 	move.w	(a3)+,d5		; unite
 	move.w	(a3)+,d4		; memoire rapide exigee
 	move.l	txt,a0
-	bsr	ecrire
+	bsr	write
 	tst.w	d4
 	beq.s	.mes
 	tst.l	z_rap
 	bne.s	.mes
 	lea	t_absent,a1
-	bsr	ecrire
+	bsr	write
 	bra.s	.s
 .mes:	move.l	a0,txt
 	movem.l	d5/a3,-(sp)
@@ -160,7 +160,7 @@ serie:
 	divu.l	d1,d0
 	bsr	write_tenths
 	lea	t_mips,a1
-.u:	bsr	ecrire
+.u:	bsr	write
 .s:	move.l	a0,txt
 	bra	.t
 .f:	rts
@@ -340,7 +340,7 @@ check_c2p:
 ; ---- texte ----
 
 ; a1 = chaine (0 a la fin) -> a0 (avance a0)
-ecrire:
+write:
 .c:	move.b	(a1)+,(a0)+
 	bne.s	.c
 	subq.l	#1,a0
@@ -376,7 +376,7 @@ write_tenths:
 	rts
 
 ; texte -> MESURES.TXT (dossier courant)
-fichier:
+fname:
 	clr.w	-(sp)			; Fcreate(nom, 0)
 	pea	t_name
 	move.w	#$3c,-(sp)
@@ -385,13 +385,13 @@ fichier:
 	tst.w	d0
 	bmi.s	.f
 	move.w	d0,d3
-	lea	texte,a0		; longueur
+	lea	wctext,a0		; longueur
 	move.l	a0,a1
 .l:	tst.b	(a1)+
 	bne.s	.l
 	sub.l	a0,a1
 	subq.l	#1,a1
-	pea	texte			; Fwrite(h, longueur, texte)
+	pea	wctext			; Fwrite(h, longueur, texte)
 	move.l	a1,-(sp)
 	move.w	d3,-(sp)
 	move.w	#$40,-(sp)
@@ -464,7 +464,7 @@ t_name:		dc.b	"MESURES.TXT",0
 	even
 
 	section	bss
-ecran:		ds.l	1
+scrn:		ds.l	1
 txt:		ds.l	1		; position dans le texte
 z_st:		ds.l	1		; zones de test (z_rap = 0 : pas de memoire rapide)
 z_st2:		ds.l	1
@@ -480,5 +480,5 @@ m_ticks:	ds.l	1
 m_ofs:		ds.l	1
 c2p_x:		ds.w	1
 c2p_y:		ds.w	1
-texte:		ds.b	4096
+wctext:		ds.b	4096
 	even

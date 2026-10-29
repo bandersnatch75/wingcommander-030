@@ -2,9 +2,9 @@
 ; TITLE.VGA block 4 on a cleared screen, mouse cursor (ARROW.VGA block 0: image 1 over a button, 0
 ; elsewhere), choice by click, S, C, Enter or Space; Secret Missions without their files (9A8A = 0):
 ; a message until a key. Each routine is one step of the model (aff68 compares them); the
-; interactive loop (mouse, keys, cursor on the shown screen) is in voljeu.s (title_menu). The
+; interactive loop (mouse, keys, cursor on the shown screen) is in flight_game.s (title_menu). The
 ; attract demo before the menu and the joystick calibration reached from it are not done. To
-; include after pilotes.i, texte.i and debriefing.i (F_74e5).
+; include after pilots.i, text.i and debriefing.i (F_74e5).
 
 TM_BUTTONS	equ	$2797		; entries of 10 bytes: value, x0, y0, x1, y1 (zone); end -1
 TM_SCREEN	equ	$9EA2
@@ -25,7 +25,7 @@ TM_KEY		equ	3
 tm_start:
 	ENTER
 	move.w	#1,$27d1(a5)
-	poignee	#9,#4,d1
+	handle	#9,#4,d1
 	move.l	d1,tm_block
 	lea	tm_shown,a0
 	move.l	#$00000002,(a0)		; images shown : (0, 2, -1)

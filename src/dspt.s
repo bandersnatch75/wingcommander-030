@@ -1,6 +1,6 @@
 ; dspt.s - etude du DSP en coprocesseur (docs/dsp_geometrie.md) : les cas de build/data/dspt.bin
 ; (tools-py/wc/test_geom.py cas) sont calcules par src/geom.a56 (un aller-retour par le port hote
-; par cas), puis par vol.i (68030), temps de chacun en tics de 200 Hz ; tout est ecrit dans
+; par cas), puis par flight.i (68030), temps de chacun en tics de 200 Hz ; tout est ecrit dans
 ; C:\DSPT.BIN (test_geom.py comparer ; scripts/geom_test.sh).
 
 	include	"falcon.i"
@@ -9,12 +9,12 @@ HOST_ISR	equ	$ffffa202	; port hote du DSP : bit 0 mot recu, bit 1 emetteur libre
 HOST_DATA	equ	$ffffa204	; (mot long : octets 1-3 = le mot de 24 bits)
 
 main:
-	cmp.w	#60,cpu_type		; (vol.i : 64 bits sauf sur 68060)
+	cmp.w	#60,cpu_type		; (flight.i : 64 bits sauf sur 68060)
 	slo	flight_fast
-	lea	etat,a5
+	lea	state,a5
 	bsr	flight_factors_ready
 	clr.w	-(sp)			; Dsp_ExecBoot(chargeur) : DSP remis a zero, puis le binaire de
-	move.l	#DSP_CHARGEUR_BOOT_WORDS,-(sp) ;  geom.a56 par le port hote, et le type 3 (fin)
+	move.l	#DSP_LOADER_BOOT_WORDS,-(sp) ;  geom.a56 par le port hote, et le type 3 (fin)
 	pea	chargeur
 	move.w	#110,-(sp)
 	trap	#14
@@ -45,11 +45,11 @@ main:
 	bsr	dsp_write
 	dbra	d1,.t
 	; DSP : chaque lot
-	lea	cas,a4
-	lea	sortie,a3
+	lea	case,a4
+	lea	output,a3
 	lea	tics,a2
 	moveq	#1,d6			; operation
-.lot:	move.l	(a4)+,d7		; nombre
+.batch:	move.l	(a4)+,d7		; nombre
 	bne.s	.lot0
 	move.l	a4,proj_case		; (puis le lot des projections)
 	bra	.m68
@@ -83,13 +83,13 @@ main:
 	move.l	d0,(a2)
 	addq.l	#8,a2
 	addq.w	#1,d6
-	bra.s	.lot
-	; 68030 : les memes cas (vol.i)
-.m68:	lea	cas,a4
+	bra.s	.batch
+	; 68030 : les memes cas (flight.i)
+.m68:	lea	case,a4
 	lea	tics+4,a2
 	moveq	#1,d6
 .lot2:	move.l	(a4)+,d7
-	beq	.ecr
+	beq	.scr
 	bsr	tic
 	move.l	d0,(a2)
 	bra.s	.u2
@@ -119,9 +119,9 @@ main:
 	bra.s	.lot2
 	; bancs : calcul seul sur le DSP (commande 6 : 1 000 fois le premier cas du lot, 20 fois), puis
 	; echo (20 000 allers-retours d'un mot)
-.ecr:	move.l	a3,-(sp)
-	lea	bancs,a3
-	lea	cas,a4
+.scr:	move.l	a3,-(sp)
+	lea	benches,a3
+	lea	case,a4
 	moveq	#1,d6
 .b0:	move.l	(a4)+,d7
 	beq	.b9
@@ -173,10 +173,10 @@ main:
 	move.l	tics+12,(a3)+
 	move.l	tics+16,(a3)+
 	move.l	tics+20,(a3)+
-	move.l	bancs,(a3)+
-	move.l	bancs+4,(a3)+
-	move.l	bancs+8,(a3)+
-	move.l	bancs+12,(a3)+
+	move.l	benches,(a3)+
+	move.l	benches+4,(a3)+
+	move.l	benches+8,(a3)+
+	move.l	benches+12,(a3)+
 	lea	output_p,a0		; projections : 12 mots par cas, puis les tics
 	move.l	proj_n,d0
 	mulu.l	#12,d0
@@ -187,16 +187,16 @@ main:
 	move.l	proj_tics,(a3)+
 	move.l	bproj_tics,(a3)+
 	clr.w	-(sp)			; Fcreate("DSPT.BIN")
-	pea	nom
+	pea	name
 	move.w	#$3c,-(sp)
 	trap	#1
 	addq.l	#8,sp
 	tst.w	d0
-	bmi.s	.fin
+	bmi.s	.over
 	move.w	d0,d7
-	pea	sortie			; Fwrite
+	pea	output			; Fwrite
 	move.l	a3,d0
-	sub.l	#sortie,d0
+	sub.l	#output,d0
 	move.l	d0,-(sp)
 	move.w	d7,-(sp)
 	move.w	#$40,-(sp)
@@ -206,7 +206,7 @@ main:
 	move.w	#$3e,-(sp)
 	trap	#1
 	addq.l	#4,sp
-.fin:	rts
+.over:	rts
 
 ; projections (commande 7) : un objet par cas -> sortie_p (12 mots par cas), proj_tics
 projections:
@@ -354,21 +354,21 @@ dsp_read:
 	and.l	#$ffffff,d0
 	rts
 
-	include	"vol.i"
-	include	"chargeur_dsp.i"
+	include	"flight.i"
+	include	"loader_dsp.i"
 	include	"geom_dsp.i"
 
 	section	data
-nom:	dc.b	"DSPT.BIN",0
+name:	dc.b	"DSPT.BIN",0
 	even
-chargeur:	incbin	"chargeur.boot"
+chargeur:	incbin	"loader.boot"
 	even
 geom:	incbin	"geom.dsp"
 	even
 tables:	incbin	"geom_tab.bin"
 	even
-etat:	incbin	"volt.bin"		; (etat du vol et tables : vol_longueur)
-cas:	incbin	"dspt.bin"	; (nom d'etiquette : avertissement de vasm sans effet)
+state:	incbin	"volt.bin"		; (etat du vol et tables : vol_longueur)
+case:	incbin	"dspt.bin"	; (nom d'etiquette : avertissement de vasm sans effet)
 
 	section	bss
 tics:		ds.l	6
@@ -377,5 +377,5 @@ proj_n:		ds.l	1
 proj_tics:	ds.l	1
 bproj_tics:	ds.l	1
 output_p:	ds.l	12*20000
-bancs:		ds.l	4
-sortie:		ds.l	3*40000+8
+benches:		ds.l	4
+output:		ds.l	3*40000+8

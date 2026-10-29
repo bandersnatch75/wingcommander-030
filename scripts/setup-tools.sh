@@ -7,7 +7,7 @@ mkdir -p "$ROOT/tools/src" "$ROOT/tools/bin" "$ROOT/emu/rom"
 cd "$ROOT/tools/src"
 [ -x "$ROOT/tools/bin/vasmm68k_mot" ] || {
   curl -fsSL http://sun.hasenbraten.de/vasm/release/vasm.tar.gz | tar xz
-  make -C vasm CPU=m68k SYNTAX=mot -j8 >/dev/null && cp vasm/vasmm68k_mot "$ROOT/tools/bin/"; }
+  make -C vasm CPU=m68k SYNTAX=word -j8 >/dev/null && cp vasm/vasmm68k_mot "$ROOT/tools/bin/"; }
 [ -x "$ROOT/tools/bin/vlink" ] || {
   curl -fsSL http://sun.hasenbraten.de/vlink/release/vlink.tar.gz | tar xz
   make -C vlink -j8 >/dev/null && cp vlink/vlink "$ROOT/tools/bin/"; }

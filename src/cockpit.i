@@ -2,8 +2,8 @@
 ; effacement 0x8897), viseur et marques de la cible (0x23c9e, 0x23753, 0x23de7) avec le
 ; verrouillage des missiles (0x234a7), textes du TrainSim (0x6bfa), vue recopiee a l'ecran
 ; (0x53bb), "Get Ready" (0x3e516), aiguillage des affichages appeles par la logique
-; (aff_crochet : offset dans d0, comme appel_affichage). Au pixel pres comme le modele (vue.py,
-; cockpit.py, monde.py). A inclure apres pilotes.i, texte.i ; instruments : instruments.i.
+; (aff_crochet : offset dans d0, comme appel_affichage). Au pixel pres comme le modele (view.py,
+; cockpit.py, world.py). A inclure apres pilots.i, text.i ; instruments : instruments.i.
 ; Conventions de ia.i (d0-d3/a0-a1 detruits, d4-d7/a2-a4 gardes, a5 = DGROUP).
 
 C_VIEW		equ	$A812		; descripteurs : vue, ecran
@@ -73,7 +73,7 @@ disp_8818:
 	lea	V_LIST(a5),a2		; objets a dessiner, du plus profond au moins profond
 	move.l	a3,a0
 .o:	subq.w	#1,d7
-	bmi.s	.fin
+	bmi.s	.over
 	move.l	(a0)+,d0
 	move.w	#255,d5
 	sub.w	d0,d5			; bx
@@ -87,7 +87,7 @@ disp_8818:
 	ble.s	.o
 .ret:	move.w	d5,(a2)+
 	bra.s	.o
-.fin:	move.w	#-1,(a2)
+.over:	move.w	#-1,(a2)
 	lea	64*4(sp),sp
 	LEAVE
 
@@ -885,15 +885,15 @@ disp_233f9:
 disp_234a7:
 	ENTER
 	cmp.b	#-1,d0
-	beq	.fin
+	beq	.over
 	ext.w	d0
 	move.w	d0,d4			; o
 	add.w	d4,d4			; 2 o
 	move.w	C_TEAM(a5,d4.w),d0
 	cmp.w	C_TEAM(a5),d0
-	beq	.fin
+	beq	.over
 	cmp.b	#4,$D251(a5)
-	bhs	.fin
+	bhs	.over
 	move.w	V_X(a5,d4.w),d5		; si
 	cmp.w	#-$7fff,d5
 	beq	.r
@@ -908,7 +908,7 @@ disp_234a7:
 	muls	d6,d1
 	add.w	d1,d0
 	cmp.w	#$E10,d0
-	bgt.s	.fin
+	bgt.s	.over
 	move.w	$6632(a5),d0
 	muls	#5,d0
 	move.w	$C473(a5,d0.l),d0
@@ -919,11 +919,11 @@ disp_234a7:
 	asr.w	#1,d1
 	bsr	F_27ead
 	cmp.w	#-$41,G_COS_J(a5)
-	bgt.s	.fin
+	bgt.s	.over
 	moveq	#$12,d0
 	bra.s	.c
 .b:	cmp.w	#$1F,d0
-	bne.s	.fin
+	bne.s	.over
 	moveq	#$20,d0
 .c:	bsr	disp_2336a
 	tst.w	d0
@@ -931,7 +931,7 @@ disp_234a7:
 	move.w	d5,d0
 	bsr	disp_233f9
 	bra.s	.r
-.fin:	bsr	disp_23385
+.over:	bsr	disp_23385
 .r:	LEAVE
 
 ; cos / sin de l'original (0x8b45 / 0x8ae9) : d0.w = angle -> d0.w ; hors de 0..359 (apres + 360
@@ -1061,7 +1061,7 @@ disp_23753:
 	movem.w	d0-d1,p_x
 	movem.w	d2-d3,p_x2
 	bsr	tm_frame
-	bra	.verrou
+	bra	.lock
 .coins:	movem.w	am_loc,d4-d7		; x0, y0, x1, y1
 	move.w	d6,d0			; d = (x1 - x0) / 6 + 1
 	sub.w	d4,d0
@@ -1123,7 +1123,7 @@ disp_23753:
 	move.w	d7,a3
 	sub.w	d3,a3
 	bsr	am_line
-.verrou:
+.lock:
 	tst.w	am_lock
 	beq	.r
 	moveq	#0,d0
@@ -1487,7 +1487,7 @@ radio_26108:
 	lea	(a5,d0.l),a2		; texte
 .l:	move.l	a2,a3			; prochain '$'
 .s:	move.b	(a3),d0
-	beq	.fin
+	beq	.over
 	cmp.b	#'$',d0
 	beq.s	.t
 	addq.l	#1,a3
@@ -1531,7 +1531,7 @@ radio_26108:
 	lea	(a5,d0.l),a0
 	bsr	radio_strcat
 	bra	.l
-.fin:	move.l	a2,a0
+.over:	move.l	a2,a0
 	bsr	radio_strcat
 	LEAVE
 
@@ -1644,7 +1644,7 @@ disp_221a9:
 ; d0 = offset de la fonction de l'original -> d0 (0)
 disp_hook:
 	tst.b	disp_skip
-	bne	.saut
+	bne	.skip
 .t:	move.l	d0,d1			; entree de la table de hachage (aff_hache_init) : une lecture
 	lsr.l	#5,d1			; au lieu de parcourir aff_table (memoire : le vrai 030 paie
 	eor.l	d0,d1			; chaque acces)
@@ -1672,12 +1672,12 @@ disp_hook:
 .z:	moveq	#0,d0
 	rts
 
-; tour sans image (aff_sauter, voljeu.s : rattrapage) : les affichages qui ne font que dessiner
+; tour sans image (aff_sauter, flight_game.s : rattrapage) : les affichages qui ne font que dessiner
 ; sont sautes ; les instruments sont reduits a ce qui change l'etat du jeu (aff_24bba_logique :
 ; cible, pannes ; campagne : navigation, alarme, AUTO, communications, fin de mission),
-; 0x23c9e au verrouillage (0x234a7, minuterie 6638) : ce qu'ils changent de l'etat du jeu (monde.py,
+; 0x23c9e au verrouillage (0x234a7, minuterie 6638) : ce qu'ils changent de l'etat du jeu (world.py,
 ; 1 000 tours, 4 adversaires, une image sur 2, 3 ou 4 : logique identique). Le reste passe.
-.saut:	cmp.l	#$24BBA,d0
+.skip:	cmp.l	#$24BBA,d0
 	beq.s	.si
 	cmp.l	#$23C9E,d0
 	beq.s	.sv
@@ -1817,7 +1817,7 @@ am_px:		ds.w	1
 am_py:		ds.w	1
 am_loc:		ds.w	4
 disp_nb:		ds.b	16
-disp_skip:	ds.b	1		; 1 : tour sans image (voljeu.s)
+disp_skip:	ds.b	1		; 1 : tour sans image (flight_game.s)
 	even
 disp_hash:	ds.l	64*4		; (aff_hache_init)
 	ifd	BENCH

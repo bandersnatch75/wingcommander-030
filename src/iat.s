@@ -18,33 +18,33 @@ THRESHOLD	equ	BUFFER-$20000
 	endc
 
 main:
-	cmp.w	#60,cpu_type		; (multiplication et division 64 bits sauf sur 68060 : vol.i)
+	cmp.w	#60,cpu_type		; (multiplication et division 64 bits sauf sur 68060 : flight.i)
 	slo	flight_fast
 	move.l	a6,-(sp)
 	clr.w	-(sp)			; Fcreate("IAT.BIN")
-	pea	nom
+	pea	name
 	move.w	#$3c,-(sp)
 	trap	#1
 	addq.l	#8,sp
-	move.w	d0,fichier
-	bmi	.fin
-	lea	donnees,a0
+	move.w	d0,fname
+	bmi	.over
+	lea	payload,a0
 	move.w	(a0)+,d0
-	move.l	a0,etats
+	move.l	a0,states
 	moveq	#0,d1
 	move.w	d0,d1
 	swap	d1			; x 64 Ko
 	add.l	d1,a0
-	move.l	(a0)+,nombre
+	move.l	(a0)+,number
 	move.l	a0,pcas
 	move.l	#-1,num_case
-	move.l	#sortie,pos_output
+	move.l	#output,pos_output
 	move.l	#c_sound,hook_sound
 	move.l	#c_display,hook_display
 	move.l	#c_entry,hook_entry
-.cas:	tst.l	nombre
-	beq	.tout
-	subq.l	#1,nombre
+.case:	tst.l	number
+	beq	.whole
+	subq.l	#1,number
 	addq.l	#1,num_case
 	move.l	pcas,a4
 	move.w	(a4)+,op
@@ -60,19 +60,19 @@ main:
 	move.l	a0,script
 	add.l	d1,a0
 	move.l	a0,script_end
-	move.l	etats,a0		; copie de l'etat -> origine
+	move.l	states,a0		; copie de l'etat -> origine
 	moveq	#0,d1
 	move.w	snap,d1
 	swap	d1
 	add.l	d1,a0
-	lea	origine,a1
+	lea	origin,a1
 	move.w	#$10000/16-1,d1
 .cp:	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	dbra	d1,.cp
-	lea	origine,a1
+	lea	origin,a1
 	bra.s	.cs
 .cor:	moveq	#0,d1
 	move.w	(a4)+,d1
@@ -80,7 +80,7 @@ main:
 	addq.l	#1,a4
 .cs:	dbra	d6,.cor
 	move.l	script_end,pcas
-	lea	origine,a0		; origine -> travail
+	lea	origin,a0		; origine -> travail
 	lea	travail,a1
 	move.w	#$10000/16-1,d1
 .cp2:	move.l	(a0)+,(a1)+
@@ -91,27 +91,27 @@ main:
 	clr.w	nsons
 	clr.w	naff
 	clr.w	nm_code
-	clr.l	valeur
+	clr.l	value
 	lea	travail,a5
-	tst.b	fac_ready		; (table des facteurs, une fois : vol.i)
+	tst.b	fac_ready		; (table des facteurs, une fois : flight.i)
 	bne.s	.fp
 	bsr	flight_factors_ready
 .fp:
 	move.l	sp,nm_sp
-	move.l	#.apres,nm_return
+	move.l	#.after,nm_return
 	move.w	op,d0
 	add.w	d0,d0
 	move.w	.ops(pc,d0.w),d0
 	lea	.ops(pc,d0.w),a0
-	pea	.apres(pc)		; (retour de l'operation)
+	pea	.after(pc)		; (retour de l'operation)
 	move.l	a0,-(sp)
 	movem.l	args,d0-d3
 	lea	args+12,a0		; (vecteur des arguments 3-5)
 	rts				; (saut a l'operation)
-.apres:	bsr	enregistrer
-	bra	.cas
-.tout:	bsr	ecrire
-	move.w	fichier,-(sp)		; Fclose
+.after:	bsr	enregistrer
+	bra	.case
+.whole:	bsr	write
+	move.w	fname,-(sp)		; Fclose
 	move.w	#$3e,-(sp)
 	trap	#1
 	addq.l	#4,sp
@@ -120,13 +120,13 @@ main:
 	bsr	nf_id
 	addq.l	#4,sp
 	tst.l	d0
-	beq.s	.fin
+	beq.s	.over
 	clr.l	-(sp)
 	move.l	d0,-(sp)
 	bsr	nf_call
 	addq.l	#8,sp
 	endc
-.fin:	move.l	(sp)+,a6
+.over:	move.l	(sp)+,a6
 	rts
 
 .ops:	dc.w	op_nothing-.ops, op_objects-.ops, op_duration-.ops, op_decision-.ops
@@ -152,10 +152,10 @@ enregistrer:
 	movem.l	d2-d7/a2-a4,-(sp)
 	move.l	pos_output,a2
 	move.w	nm_code,(a2)+
-	move.l	valeur,(a2)+
+	move.l	value,(a2)+
 	move.w	naff,d0
 	move.w	d0,(a2)+
-	lea	journal,a0
+	lea	log,a0
 	bra.s	.js
 .j:	move.l	(a0)+,(a2)+
 .js:	dbra	d0,.j
@@ -163,7 +163,7 @@ enregistrer:
 	move.l	a2,a3			; (nombre de changements)
 	addq.l	#4,a2
 	moveq	#0,d5
-	lea	origine,a0
+	lea	origin,a0
 	lea	travail,a1
 	move.w	#$10000/4-1,d7
 .cmp:	cmpm.l	(a0)+,(a1)+
@@ -180,27 +180,27 @@ enregistrer:
 	bra.s	.cmps
 .cmpf:	move.l	d5,(a3)
 	move.l	a2,pos_output
-	sub.l	#sortie,a2
+	sub.l	#output,a2
 	cmp.l	#THRESHOLD,a2
 	blt.s	.f
-	bsr	ecrire
+	bsr	write
 .f:	clr.w	naff
 	clr.w	nsons
-	clr.l	valeur
+	clr.l	value
 	movem.l	(sp)+,d2-d7/a2-a4
 	rts
 
 ; sortie -> fichier
-ecrire:
-	pea	sortie			; Fwrite
+write:
+	pea	output			; Fwrite
 	move.l	pos_output,d0
-	sub.l	#sortie,d0
+	sub.l	#output,d0
 	move.l	d0,-(sp)
-	move.w	fichier,-(sp)
+	move.w	fname,-(sp)
 	move.w	#$40,-(sp)
 	trap	#1
 	lea	12(sp),sp
-	move.l	#sortie,pos_output
+	move.l	#output,pos_output
 	rts
 
 ; Crochets : son (poignee 1, 2, 3...), affichage (offset journalise ; rend 0, 1, 0, 1...).
@@ -211,7 +211,7 @@ c_sound:	addq.w	#1,nsons
 c_display:				; (rend la parite de l'appel + numero du cas)
 	moveq	#0,d1
 	move.w	naff,d1
-	lea	journal,a0
+	lea	log,a0
 	move.l	d0,(a0,d1.l*4)
 	addq.w	#1,naff
 	add.w	num_case+2,d1
@@ -247,7 +247,7 @@ c_entry:
 	move.l	#$ca76,d1
 .j1:	moveq	#0,d0
 	move.w	naff,d0
-	lea	journal,a0
+	lea	log,a0
 	move.l	d1,(a0,d0.l*4)
 	addq.w	#1,naff
 	moveq	#0,d0
@@ -273,13 +273,13 @@ op_manoeuvre:
 op_shots:
 	bra	F_2ea1d
 op_shot:	bsr	F_2f228
-	bra	rendu
+	bra	render
 op_damage:
 	bsr	p_damage
-	bra	rendu
+	bra	render
 op_destruction:
 	bsr	F_2e7c5
-	bra	rendu
+	bra	render
 op_wave:
 	bra	F_312dd
 op_pilot:
@@ -288,13 +288,13 @@ op_situation:
 	bra	F_449d4
 op_threat:
 	bsr	F_43e01
-	bra	rendu
+	bra	render
 op_missile:
 	bsr	F_2f782
-	bra	rendu
+	bra	render
 op_explosion:
 	bsr	F_2e449
-	bra	rendu
+	bra	render
 op_debris:
 	bra	F_2e03b
 op_step:	bra	F_5515
@@ -307,7 +307,7 @@ op_loop:				; d0 = nombre de tours de boucle, chacun enregistre
 .p:	subq.l	#1,step_n
 	bmi.s	.f
 	bsr	loop_turn
-	move.l	d0,valeur
+	move.l	d0,value
 	bsr	enregistrer
 	bra.s	.p
 .f:	rts
@@ -335,20 +335,20 @@ op_continuous:				; d0 = nombre de pas complets, chacun enregistre
 	bsr	enregistrer
 	bra.s	.p
 .f:	rts
-rendu:	move.l	d0,valeur
+render:	move.l	d0,value
 	rts
 
-	include	"vol.i"
+	include	"flight.i"
 	include	"ia.i"
 	include	"combat.i"
-	include	"boucle.i"
+	include	"loop.i"
 	include	"mission.i"
-	include	"asteroides.i"
+	include	"asteroids.i"
 
 	section	data
-nom:	dc.b	"IAT.BIN",0
+name:	dc.b	"IAT.BIN",0
 	even
-donnees:
+payload:
 	incbin	"iat.bin"
 	even
 data_mission:
@@ -358,19 +358,19 @@ data_mission:
 op:		ds.w	1
 snap:		ds.w	1
 args:		ds.l	6
-nombre:		ds.l	1
+number:		ds.l	1
 num_case:	ds.l	1
 step_n:		ds.l	1
 script:		ds.l	1		; entrees scriptees du cas (op 22)
 script_end:	ds.l	1
-etats:		ds.l	1
+states:		ds.l	1
 pcas:		ds.l	1
 pos_output:	ds.l	1
-fichier:	ds.w	1
-valeur:		ds.l	1
+fname:	ds.w	1
+value:		ds.l	1
 nsons:		ds.w	1
 naff:		ds.w	1
-journal:	ds.l	256
-origine:	ds.b	$10000
+log:	ds.l	256
+origin:	ds.b	$10000
 travail:	ds.b	$10000
-sortie:		ds.b	BUFFER
+output:		ds.b	BUFFER

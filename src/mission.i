@@ -1,17 +1,17 @@
 ; mission.i - debut d'une etape du TrainSim ou d'une mission de la campagne en 68030, au bit pres
-; comme le modele (mission.py, frontieres.py ; memes noms F_xxxxx) : preparation de la mission
+; comme le modele (mission.py, boundaries.py ; memes noms F_xxxxx) : preparation de la mission
 ; (0x305c7 : fichier des missions, objets remis a zero, decor de la serie, vaisseaux, points de
 ; navigation et choix du premier), lancement (0x3b4ee, 40 pas ; campagne : 0x3c0bb, 25 pas), debut
 ; de la boucle (0x30e9f, vue 0x2a1bd, decor), et les frontieres a la maniere du Falcon : pointeurs
 ; d'images = poignees non nulles ((fichier | 0x100) << 16 | bloc + 1), budget d'images de la machine de
-; reference, geometrie de la vue dans le fichier du cockpit. A inclure apres vol.i, ia.i,
-; combat.i, boucle.i.
+; reference, geometrie de la vue dans le fichier du cockpit. A inclure apres flight.i, ia.i,
+; combat.i, loop.i.
 ; Donnees (tools-py/wc/make_mission.py, depuis la copie du joueur), a l'etiquette donnees_mission :
 ;   +0 : 4 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor ;
 ;   missions : mot (nombre), par mission : serie, numero, 6 blocs : destination, taille (mots),
 ;   octets (pairs) ; cockpits : nombre, par cockpit : classe, destination, taille, octets ;
 ;   tailles : nombre, (fichier, bloc : mots, taille : mot long) ; decor : 13 series x 4 x (image,
-;   lacet, tangage, roulis). Les blocs sont dans l'ordre du 68000 (carte de l'etat, etat68.py).
+;   lacet, tangage, roulis). Les blocs sont dans l'ordre du 68000 (carte de l'etat, state68.py).
 
 NAV_N	equ	$bd19			; nombre de points de navigation : octet BD18 de l'original,
 					; dans le mot BD18 (type de l'objet -1) : octet bas, en BD19
@@ -34,7 +34,7 @@ f_3e8f0:
 	cmp.w	#-1,d1
 	bne	.f
 	move.w	d4,d1
-.f:	poignee	d1,4(a2),d2
+.f:	handle	d1,4(a2),d2
 	move.l	d2,(a5,d0.l)
 .n:	addq.l	#6,a2
 .s:	tst.w	(a2)
@@ -72,7 +72,7 @@ f_3e96f:
 	NONMOD	120			; taille d'un bloc inconnue
 .tt:	cmp.l	d4,d3
 	bge	.n
-	poignee	2(a2),4(a2),d1
+	handle	2(a2),4(a2),d1
 	move.l	d1,(a5,d0.l)
 	sub.l	d3,d4
 .n:	addq.l	#6,a2
@@ -89,7 +89,7 @@ f_3eeda:
 	movem.l	d4-d6,-(sp)
 	tst.l	$9f46(a5)
 	bne	.f
-	poignee	#$c,#0,d1
+	handle	#$c,#0,d1
 	move.l	d1,$9f46(a5)
 	tst.w	$3077(a5)
 	bne	.f
@@ -146,7 +146,7 @@ f_3ede9:
 	bsr	p_rotate_object
 	move.w	(a2),d0			; image
 	addq.w	#1,d0
-	poignee	#$c,d0,d1
+	handle	#$c,d0,d1
 	OLS	O_C754,d4,d1,d0
 	lea	O_FRONT+12*$3f(a5),a2
 	OV	O_POS,d4,a3,d0
@@ -198,11 +198,11 @@ f_307f9:
 	cmp.w	#-1,d4
 	beq	.f
 	cmp.w	#$39,d4
-	bgt.s	.hors
+	bgt.s	.outside
 	cmp.w	#-1,d4
-	bge.s	.dans
-.hors:	NONMOD	143			; classe hors de la table
-.dans:	mulu.w	#$d,d1
+	bge.s	.inside
+.outside:	NONMOD	143			; classe hors de la table
+.inside:	mulu.w	#$d,d1
 	lea	$c13a(a5,d1.l),a2
 	tst.l	1(a2)
 	bne	.f
@@ -212,16 +212,16 @@ f_307f9:
 	move.b	d5,$955a(a5)
 	cmp.w	#$16,d4
 	bne	.a
-	poignee	#3,#$d,d0		; asteroides : fichier 3 (classes 0x22 a 0x28)
+	handle	#3,#$d,d0		; asteroides : fichier 3 (classes 0x22 a 0x28)
 	move.l	d0,$5b9b(a5)
-	poignee	#3,#$10,d0
+	handle	#3,#$10,d0
 	move.l	d0,$5abd(a5)
 	move.l	d0,$59df(a5)
 	move.l	d0,$5901(a5)
 	move.l	d0,1(a2)
 	cmp.w	#2,$9d86(a5)
 	bne.s	.a16
-	poignee	#3,#$11,d0
+	handle	#3,#$11,d0
 	move.l	d0,$5b2c(a5)
 	move.l	d0,$5a4e(a5)
 	move.l	d0,$5970(a5)
@@ -249,7 +249,7 @@ f_307f9:
 	tst.w	$7680(a5)
 	beq	.b
 	NONMOD	123			; images en memoire paginee
-.b:	poignee	d5,#$25,d0
+.b:	handle	d5,#$25,d0
 	move.l	d0,9(a2)
 	move.l	d0,$6b(a3)
 	moveq	#1,d6
@@ -262,14 +262,14 @@ f_307f9:
 	cmp.w	#10,d6
 	blt	.o
 	bra	.f
-.cap:	poignee	d5,#0,d0		; capitaux : +0x67, +0x18, +0x6B
+.cap:	handle	d5,#0,d0		; capitaux : +0x67, +0x18, +0x6B
 	move.l	d0,1(a2)
 	move.l	d0,$67(a3)
-	poignee	d5,#2,d0
+	handle	d5,#2,d0
 	move.l	d0,5(a2)
 	swap	d0			; (+0x18, +0x1A : deux mots)
 	move.l	d0,$18(a3)
-	poignee	d5,#1,d0
+	handle	d5,#1,d0
 	move.l	d0,9(a2)
 	move.l	d0,$6b(a3)
 	moveq	#0,d6
@@ -302,7 +302,7 @@ f_30afb:
 	move.b	(a2),d4
 	ext.w	d4			; classe
 	cmp.w	#$39,d4
-	bhi	.hors			; (non signe : negatif aussi)
+	bhi	.outside			; (non signe : negatif aussi)
 	move.w	d4,d0
 	bsr	record_class
 	move.l	a0,a3
@@ -367,7 +367,7 @@ f_30afb:
 	blt.s	.o
 .f:	movem.l	(sp)+,d4-d6/a2-a3
 	rts
-.hors:	NONMOD	143			; classe hors de la table
+.outside:	NONMOD	143			; classe hors de la table
 .ast:	dc.w	$5b9b,$5970,$5b2c,$5abd,$5a4e,$59df,$5901
 
 ; d0.w = ecran, d1.w = mode : mode d'un ecran du cockpit (pile remise a 0) (0x22048).
@@ -441,7 +441,7 @@ f_3f068:
 	dbra	d1,.p2
 	move.b	$9d64(a5),d0
 	ext.w	d0
-	poignee	d0,#5,d1
+	handle	d0,#5,d1
 	swap	d1			; (769 et 76B : lus en mots par 0x2244c)
 	move.l	d1,$769(a5)
 .f:	movem.l	(sp)+,d4/a2
@@ -689,7 +689,7 @@ F_31c3e:
 	clr.l	-4(a6)
 	moveq	#0,d7			; (bp-6)
 .l:	cmp.w	#-1,(a5,d4.l)
-	beq	.fin
+	beq	.over
 	move.w	(a5,d4.l),d5		; t
 	move.b	NAV_N(a5),d0
 	ext.w	d0
@@ -740,7 +740,7 @@ F_31c3e:
 	addq.b	#1,NAV_N(a5)
 	add.l	#$40,d4
 	bra	.l
-.fin:	st	$c462(a5,d6.w)
+.over:	st	$c462(a5,d6.w)
 	move.b	NAV_N(a5),d0
 	ext.w	d0
 	mulu.w	#$19,d0
@@ -768,10 +768,10 @@ F_228ee:
 	moveq	#0,d1
 	move.w	$d25f(a0),d1
 	cmp.b	#$2e,(a5,d1.l)
-	beq	.oui
+	beq	.aye
 	move.w	$d261(a0),d1
 	cmp.b	#$2e,(a5,d1.l)
-	beq	.oui
+	beq	.aye
 	move.b	$d25d(a0),d5
 	ext.w	d5			; p
 	move.w	$d25b(a0),d1		; vaisseau (types 1 a 4 : 0x22fc2) ?
@@ -781,7 +781,7 @@ F_228ee:
 	move.w	d5,d0
 	mulu.w	#$2a,d0
 	tst.b	$6ea6(a5,d0.l)
-	bne	.oui
+	bne	.aye
 	move.b	NAV_N(a5),d0
 	ext.w	d0
 	mulu.w	#$19,d0
@@ -796,7 +796,7 @@ F_228ee:
 	bne	.non
 	cmp.w	#-1,d4
 	beq	.non
-.oui:	moveq	#1,d0
+.aye:	moveq	#1,d0
 	bra	.f
 .non:	moveq	#0,d0
 .f:	movem.l	(sp)+,d4-d5
@@ -979,7 +979,7 @@ F_305c7:
 	beq	.c
 	move.w	$c242(a5),d0
 .c:	ifd	DISPLAY
-	bsr	disp_3f068		; (cockpit dessine : depart.i)
+	bsr	disp_3f068		; (cockpit dessine : departure.i)
 	else
 	bsr	f_3f068
 	endc
@@ -1314,7 +1314,7 @@ F_2a1bd:
 	endc
 .v:	move.w	d4,d0
 	ifd	DISPLAY
-	bsr	disp_3ea73		; (cockpit a l'ecran : depart.i)
+	bsr	disp_3ea73		; (cockpit a l'ecran : departure.i)
 	else
 	bsr	f_3ea73
 	endc
@@ -1354,7 +1354,7 @@ F_3b4ee:
 	move.l	(sp)+,d4
 	bra	F_3b4ee_end
 F_3b4ee_start:
-	poignee	#9,#1,d0
+	handle	#9,#1,d0
 	move.l	d0,$9d60(a5)
 	move.w	#1,$ac(a5)
 	moveq	#0,d0
@@ -1426,7 +1426,7 @@ F_3c0bb:
 F_3c0bb_start:
 	move.l	#$7eeb,d0
 	bsr	call_display
-	poignee	#1,#7,d0
+	handle	#1,#7,d0
 	move.l	d0,$9d58(a5)
 	move.w	#1,$ac(a5)
 	moveq	#0,d0

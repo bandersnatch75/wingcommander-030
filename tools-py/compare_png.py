@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Compare au pixel pres (en RVB) les PNG de meme nom de deux dossiers (scripts/freeze.sh).
-Usage : compare_png.py reference autre"""
+"""Compare au pixel near (en RVB) les PNG de meme name de deux dossiers (scripts/freeze.sh).
+Usage : compare_png.py reference other"""
 import glob
 import os
 import sys

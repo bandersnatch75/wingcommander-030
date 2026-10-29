@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-# Test de l'IA et des combats en 68030 (src/ia.i, src/combat.i) contre le modele (ia.py), sur des
-# etats de parties reelles (capture_combat.py, test_objet68.py) :
-#   test_ia68.py cas [GRAINE [OPS]] : cas -> build/data/iat.bin (etats en ordre 68000 : jamais
-#     diffuse) ; OPS : numeros d'operations separes par des virgules (defaut : toutes)
-#   test_ia68.py comparer : emu/hd/IAT.BIN (IAT.PRG dans Hatari) contre le modele : segment des
-#     donnees entier apres l'appel, valeur rendue, sons (poignees 1, 2, 3...), appels d'affichage
-#     (rendent 0, 1, 0, 1... ; 1, 0, 1... dans les cas impairs), branche non modelisee.
-# Chaque cas part d'un etat, eventuellement force (manoeuvre, cible, etat, degats... : ecrits
-# avec le modele puis convertis : correctifs en ordre 68000). Verifie aussi que la carte de l'etat
-# (etat68.py) couvre chaque mot et mot long lu ou ecrit par le modele.
+# Test de l'IA et des combats en 68030 (src/ia.i, src/combat.i) contre le model (ia.py), sur des
+# states de parties reelles (capture_combat.py, test_objet68.py) :
+#   test_ia68.py case [GRAINE [OPS]] : case -> build/data/iat.bin (states en order 68000 : jamais
+#     diffuse) ; OPS : numeros d'operations separes par des virgules (default : toutes)
+#   test_ia68.py compare : emu/hd/IAT.BIN (IAT.PRG inside Hatari) contre le model : segment des
+#     payload entier after l'call, value rendue, sounds (poignees 1, 2, 3...), calls d'display
+#     (rendent 0, 1, 0, 1... ; 1, 0, 1... inside les case impairs), branche non modelisee.
+# Chaque case part d'un state, eventuellement force (manoeuvre, target, state, degats... : written
+# avec le model puis convertis : correctifs en order 68000). Verifie aussi que la navmap de l'state
+# (state68.py) couvre chaque word et word long lu ou written par le model.
 import os
 import random
 import struct
@@ -17,71 +17,71 @@ from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).parent))
 import ia
-import etat68
-import etat_depart
-import frontieres
+import state68
+import start_state
+import boundaries
 import mission
-import test_vol
+import test_flight
 
-RACINE = Path(__file__).resolve().parents[2]
-ETATS = [RACINE / "build/data/etats_combat.npz", RACINE / "build/data/etats_reels.npz"]
-CAS = RACINE / "build/data/iat.bin"
-LEAVE = RACINE / "emu/hd/IAT.BIN"
-TABLES = test_vol.TABLES
+ROOT = Path(__file__).resolve().parents[2]
+STATES = [ROOT / "build/data/etats_combat.npz", ROOT / "build/data/etats_reels.npz"]
+CASE = ROOT / "build/data/iat.bin"
+OUTPUT = ROOT / "emu/hd/IAT.BIN"
+TABLES = test_flight.TABLES
 
 
 class MemT(ia.Mem):
     falcon = True                        # (8CF4 : recherche bornee, comme mission.i)
-    """Memoire du modele : acces releves (carte), sons et affichages simules comme dans IAT.PRG.
-    Pas releves : les lectures de _lire_objet et les ecritures qui ne changent rien (le modele,
-    comme l'original, relit puis reecrit etat, minuteur, energie... de tous les objets jusqu'a
-    60 : au-dela de 10, ces tableaux recouvrent leurs voisins ; without effet, quel que soit l'ordre
-    des octets, tant que la valeur ne change pas)."""
+    """Memoire du model : access releves (navmap), sounds et displays simules comme inside IAT.PRG.
+    Pas releves : les reads de _read_object et les ecritures qui ne changent rien (le model,
+    comme l'original, relit puis reecrit state, timer, energie... de every les objects jusqu'a
+    60 : au-dela de 10, ces tableaux recouvrent leurs voisins ; without effet, quel que soit l'order
+    des raw, tant que la value ne change step)."""
 
     def __init__(self, d, num=0):
         super().__init__(d, TABLES)
-        self.acces = {}
-        self.journal = []
+        self.access = {}
+        self.log = []
         self.nsons = 0
-        self.muet = 0
-        self.num = num                   # numero du cas : parite des valeurs des affichages
+        self.mute = 0
+        self.num = num                   # number du case : parite des valeurs des displays
 
-    def affichage(self, off, *args):
-        f = frontieres.FRONTIERES.get(off)
-        if f:                            # (frontieres faites par le Falcon : mission.i)
+    def display(self, off, *args):
+        f = boundaries.BOUNDARIES.get(off)
+        if f:                            # (boundaries faites par le Falcon : mission.i)
             return f(self, *args) or 0
-        self.journal.append(off)
-        return (len(self.journal) - 1 + self.num) & 1
+        self.log.append(off)
+        return (len(self.log) - 1 + self.num) & 1
 
-    def affichage_l(self, off, *args):
-        f = frontieres.FRONTIERES.get(off)
-        return (f(self, *args) or 0) if f else self.affichage(off)
+    def display_l(self, off, *args):
+        f = boundaries.BOUNDARIES.get(off)
+        return (f(self, *args) or 0) if f else self.display(off)
 
-    def tour(self, entrees):
-        """Entrees scriptees d'un tour de boucle (clavier, peek, etats, evenements)."""
-        clavier, peek, etats, evs = entrees
-        self.file = [("clavier", clavier, None), ("peek", peek[0], peek)] + [
-            ("etat", e, None) for e in etats] + [("poll", e[0], e) for e in evs]
+    def turn(self, entrees):
+        """Entrees scriptees d'un turn de loop (keyboard, peek, states, evenements)."""
+        keyboard, peek, states, evs = entrees
+        self.file = [("keyboard", keyboard, None), ("peek", peek[0], peek)] + [
+            ("state", e, None) for e in states] + [("poll", e[0], e) for e in evs]
 
-    def entree(self, genre):
-        if genre in ("d8d", "curseur"):      # (journalises, comme dans IAT.PRG)
-            self.journal.append(0xEAD0 if genre == "d8d" else 0xCA76)
+    def entree(self, kind):
+        if kind in ("d8d", "cursor"):      # (journalises, comme inside IAT.PRG)
+            self.log.append(0xEAD0 if kind == "d8d" else 0xCA76)
             return 0, None
-        if not self.file or self.file[0][0] != genre:
-            raise ia.NonModelise("entree %s (script)" % genre)
+        if not self.file or self.file[0][0] != kind:
+            raise ia.NonModelise("entree %s (script)" % kind)
         _, v, ev = self.file.pop(0)
         return v, ev
 
-    def son(self):
+    def sound(self):
         self.nsons += 1
         return self.nsons
 
     def _a(self, a, t):
-        if not self.muet:
-            self.acces.setdefault(a & 0xFFFF, set()).add(t)
+        if not self.mute:
+            self.access.setdefault(a & 0xFFFF, set()).add(t)
 
-    def _ecrit(self, a, t, avant):
-        if bytes(self.d[a & 0xFFFF:(a & 0xFFFF) + abs(t)]) != avant:
+    def _written(self, a, t, before):
+        if bytes(self.d[a & 0xFFFF:(a & 0xFFFF) + abs(t)]) != before:
             self._a(a, t)
 
     def w(self, a):
@@ -89,18 +89,18 @@ class MemT(ia.Mem):
         return super().w(a)
 
     def sw(self, a, v):
-        avant = bytes(self.d[a & 0xFFFF:(a & 0xFFFF) + 2])
+        before = bytes(self.d[a & 0xFFFF:(a & 0xFFFF) + 2])
         super().sw(a, v)
-        self._ecrit(a, 2, avant)
+        self._written(a, 2, before)
 
     def l(self, a):
         self._a(a, 4)
         return super().l(a)
 
     def sl(self, a, v):
-        avant = bytes(self.d[a & 0xFFFF:(a & 0xFFFF) + 4])
+        before = bytes(self.d[a & 0xFFFF:(a & 0xFFFF) + 4])
         super().sl(a, v)
-        self._ecrit(a, 4, avant)
+        self._written(a, 4, before)
 
     def b(self, a):
         self._a(a, 1)
@@ -120,36 +120,36 @@ class MemT(ia.Mem):
             self.sl(a + 4 * k, v[k])
 
 
-def vecteur(args):
+def vector(args):
     return [ia.s32(x) for x in args[3:6]]
 
 
-_lire_objet = ia._lire_objet
+_read_object = ia._read_object
 
 
-def lire_objet_muet(m, i):
+def read_object_mute(m, i):
     if isinstance(m, MemT):
-        m.muet += 1
+        m.mute += 1
         try:
-            return _lire_objet(m, i)
+            return _read_object(m, i)
         finally:
-            m.muet -= 1
-    return _lire_objet(m, i)
+            m.mute -= 1
+    return _read_object(m, i)
 
 
-ia._lire_objet = lire_objet_muet
+ia._read_object = read_object_mute
 
-# numero -> (nom, appel du modele (m, args) -> valeur rendue)
+# number -> (name, call du model (m, args) -> value rendue)
 OPS = {
-    1: ("objets 0x2b06b", lambda m, a: ia.F_2b06b(m)),
-    2: ("duree de vie 0x2acf9", lambda m, a: ia.F_2acf9(m)),
+    1: ("objects 0x2b06b", lambda m, a: ia.F_2b06b(m)),
+    2: ("duration de vie 0x2acf9", lambda m, a: ia.F_2acf9(m)),
     3: ("decision 0x2c0d0", lambda m, a: ia.F_2c0d0(m, a[0])),
     4: ("collisions 0x2b89d", lambda m, a: ia.F_2b89d(m, a[0])),
     5: ("animation 0x2b67b", lambda m, a: ia.F_2b67b(m, a[0])),
     6: ("manoeuvre 0x477e8", lambda m, a: ia.F_477e8(m, a[0])),
     7: ("tirs 0x2ea1d", lambda m, a: ia.F_2ea1d(m, a[0], a[1])),
-    8: ("tir 0x2f228", lambda m, a: ia.F_2f228(m, a[0], a[1])),
-    9: ("degats 0x2d349", lambda m, a: ia._degats(m, a[0], a[1], a[2], vecteur(a))),
+    8: ("shot 0x2f228", lambda m, a: ia.F_2f228(m, a[0], a[1])),
+    9: ("degats 0x2d349", lambda m, a: ia._damage(m, a[0], a[1], a[2], vector(a))),
     10: ("destruction 0x2e7c5", lambda m, a: ia.F_2e7c5(m, a[0], a[1])),
     11: ("vague 0x312dd", lambda m, a: ia.F_312dd(m)),
     12: ("pilote 0x4310f", lambda m, a: ia.F_4310f(m, a[0])),
@@ -158,165 +158,165 @@ OPS = {
     15: ("missile 0x2f782", lambda m, a: ia.F_2f782(m, a[0], a[1], a[2], a[3])),
     16: ("explosion 0x2e449", lambda m, a: ia.F_2e449(m, a[0])),
     17: ("debris 0x2e03b", lambda m, a: ia.F_2e03b(m, a[0])),
-    18: ("pas complet 0x5515", lambda m, a: ia.F_5515(m)),
+    18: ("step complet 0x5515", lambda m, a: ia.F_5515(m)),
     19: ("fiche 0x2cacc", lambda m, a: ia.F_2cacc(m, a[0], a[1], a[2])),
     20: ("radio 0x2d2b8", lambda m, a: ia.F_2d2b8(m, a[0], a[1])),
-    21: ("pas en continu 0x5515", None),     # (a[0] pas d'affilee, compares a chaque pas)
-    22: ("boucle en continu 0x6ec3", None),  # (a[0] tours de boucle, entrees scriptees)
-    23: ("etape du TrainSim 0x41adb", None),  # (etat construit depuis WC.EXE : etape, puis
-                                             #  a[0] - 1 tours)
-    24: ("mission de la campagne 0x40514", None),   # (idem : mission (a[2], a[3]), puis tours)
+    21: ("step en continuous 0x5515", None),     # (a[0] step d'affilee, compares a chaque step)
+    22: ("loop en continuous 0x6ec3", None),  # (a[0] turns de loop, entrees scriptees)
+    23: ("stage du TrainSim 0x41adb", None),  # (state construit depuis WC.EXE : stage, puis
+                                             #  a[0] - 1 turns)
+    24: ("mission de la campagne 0x40514", None),   # (idem : mission (a[2], a[3]), puis turns)
 }
-CONTINU, BOUCLE, STAGE, MISSION = 21, 22, 23, 24
-PARTIES = (CONTINU, BOUCLE, STAGE, MISSION)     # (parties entieres, comparees pas a pas)
-SCRIPTEES = (BOUCLE, STAGE, MISSION)            # (entrees scriptees)
-TOURS = int(__import__("os").environ.get("TOURS", "300"))
-TOUCHES_VOL = [0x48, 0x50, 0x4B, 0x4D, 0x34, 0x33, 0x52, 0x53, 0x4C, 0x47, 0x49, 0x4F, 0x51, 0x39,
+CONTINUOUS, LOOP, STAGE, MISSION = 21, 22, 23, 24
+PARTS = (CONTINUOUS, LOOP, STAGE, MISSION)     # (parties entieres, comparees step a step)
+SCRIPTED = (LOOP, STAGE, MISSION)            # (entrees scriptees)
+TURNS = int(__import__("os").environ.get("TURNS", "300"))
+KEYS_FLIGHT = [0x48, 0x50, 0x4B, 0x4D, 0x34, 0x33, 0x52, 0x53, 0x4C, 0x47, 0x49, 0x4F, 0x51, 0x39,
                0x0F, 0x37, 0x0C, 0x0D, 0x4A, 0x4E, 0x0E, 0x11, 0x14, 0x22, 0x1C]
 
 
-def script_entrees(rnd, tours):
-    """Entrees de tours de boucle, comme les rendrait le module d'entrees de l'original : par
-    tour, Ctrl / Alt / Maj, etat courant (peek), 5 etats, evenements (souris, boutons, keys,
-    manette) termines par la classe 0. Rend [(clavier, peek, etats, [evenements])]."""
-    x, y, boutons, t = 160, 80, 0, 1000
-    tenue = None                         # touche tenue
+def script_entrees(rnd, turns):
+    """Entrees de turns de loop, comme les rendrait le module d'entrees de l'original : par
+    turn, Ctrl / Alt / Maj, state courant (peek), 5 states, evenements (souris, buttons, keys,
+    manette) termines par la ship_class 0. Rend [(keyboard, peek, states, [evenements])]."""
+    x, y, buttons, t = 160, 80, 0, 1000
+    hold = None                         # touche hold
     res = []
-    for _ in range(tours):
+    for _ in range(turns):
         t += rnd.randint(2, 4)
         evs = []
         if rnd.random() < 0.5:                         # souris
             dx, dy = rnd.randint(-40, 40), rnd.randint(-30, 30)
             x, y = max(0, min(319, x + dx)), max(0, min(199, y + dy))
-            evs.append((13, dx, dy, t & 0xFFFF, t >> 16, boutons, x, y))
-        if rnd.random() < 0.15:                        # boutons (1 gauche, 2 droit)
+            evs.append((13, dx, dy, t & 0xFFFF, t >> 16, buttons, x, y))
+        if rnd.random() < 0.15:                        # buttons (1 gauche, 2 droit)
             b = rnd.choice([1, 2, 2, 3])
-            boutons = rnd.choice([0, 1, 4, 5])
-            evs.append((2, b, 0, t & 0xFFFF, t >> 16, boutons, x, y))
+            buttons = rnd.choice([0, 1, 4, 5])
+            evs.append((2, b, 0, t & 0xFFFF, t >> 16, buttons, x, y))
         elif rnd.random() < 0.1:
-            boutons = 0
+            buttons = 0
         if rnd.random() < 0.3:                         # touches : appui, repetition, relachement
-            if tenue is not None and rnd.random() < 0.4:
-                evs.append((3, tenue | 0x80, 0, t & 0xFFFF, t >> 16, boutons, x, y))
-                tenue = None
+            if hold is not None and rnd.random() < 0.4:
+                evs.append((3, hold | 0x80, 0, t & 0xFFFF, t >> 16, buttons, x, y))
+                hold = None
             else:
-                tenue = rnd.choice(TOUCHES_VOL)
-                evs.append((3, tenue, 0, t & 0xFFFF, t >> 16, boutons, x, y))
+                hold = rnd.choice(KEYS_FLIGHT)
+                evs.append((3, hold, 0, t & 0xFFFF, t >> 16, buttons, x, y))
         if rnd.random() < 0.03:                        # manette
             evs.append((6, 0, 0, t & 0xFFFF, t >> 16, 0, x, y))
         rnd.shuffle(evs)
-        evs.append((0, 0, 0, t & 0xFFFF, t >> 16, boutons, x, y))
-        clavier = (0, 0, 1 if rnd.random() < 0.15 else 0)
-        peek = (0, 0, 0, t & 0xFFFF, t >> 16, boutons, x, y)
-        etats = (6 if rnd.random() < 0.05 else 0, 13 if evs[0][0] == 13 or rnd.random() < 0.2 else 0,
-                 3 if tenue is not None else 0, 0, 2 if boutons else 0)
-        res.append((clavier, peek, etats, evs))
+        evs.append((0, 0, 0, t & 0xFFFF, t >> 16, buttons, x, y))
+        keyboard = (0, 0, 1 if rnd.random() < 0.15 else 0)
+        peek = (0, 0, 0, t & 0xFFFF, t >> 16, buttons, x, y)
+        states = (6 if rnd.random() < 0.05 else 0, 13 if evs[0][0] == 13 or rnd.random() < 0.2 else 0,
+                 3 if hold is not None else 0, 0, 2 if buttons else 0)
+        res.append((keyboard, peek, states, evs))
     return res
 
 
-def coder_script(sc):
+def encode_script(sc):
     out = bytearray()
-    for clavier, peek, etats, evs in sc:
-        out += bytes(clavier) + b"\0"
+    for keyboard, peek, states, evs in sc:
+        out += bytes(keyboard) + b"\0"
         out += struct.pack(">8h", *[ia.m16(v) for v in peek])
-        out += struct.pack(">5h", *etats)
+        out += struct.pack(">5h", *states)
         for e in evs:
             out += struct.pack(">8h", *[ia.m16(v) for v in e])
     return bytes(out)
-PAS_CONTINU = int(__import__("os").environ.get("PAS", "300"))
+STEP_CONTINUOUS = int(__import__("os").environ.get("STEP", "300"))
 
 
-def mot(d, a):
+def word(d, a):
     return struct.unpack_from("<h", d, a)[0]
 
 
-def charger_etats():
-    """Etats des parties de combat, plus un sur quatre des parties de test_objet68.py (memoire
-    du Falcon : 64 Ko par etat), puis ceux de la tete d'une etape du TrainSim construits depuis
-    WC.EXE (ETAPES : adversaire, graines)."""
-    etats = []
-    for k, f in enumerate(ETATS):
+def load_states():
+    """Etats des parties de combat, plus un sur four des parties de test_objet68.py (memoire
+    du Falcon : 64 Ko par state), puis ceux de la head d'une stage du TrainSim construits depuis
+    WC.EXE (STAGES : opponent, seeds)."""
+    states = []
+    for k, f in enumerate(STATES):
         if f.exists():
-            etats += [bytes(d) for d in np.load(f)["dgroup"]][::4 if k else 1]
-    exe = (RACINE / "orig/gog/WC.EXE").read_bytes()
-    etats += etats_campagne(exe)
-    for adv, g in ETAPES + CAMPAGNE:
+            states += [bytes(d) for d in np.load(f)["dgroup"]][::4 if k else 1]
+    exe = (ROOT / "orig/gog/WC.EXE").read_bytes()
+    states += states_campaign(exe)
+    for opp, g in STAGES + CAMPAIGN:
         r = random.Random(g)
-        graines = [bytes(r.getrandbits(8) for _ in range(n)) for _, n in etat_depart.GRAINES]
-        etats.append(etat_depart.etat_falcon(exe, adv if adv in range(4) else None, graines))
-    return etats
+        seeds = [bytes(r.getrandbits(8) for _ in range(n)) for _, n in start_state.SEEDS]
+        states.append(start_state.state_falcon(exe, opp if opp in range(4) else None, seeds))
+    return states
 
 
-def etats_campagne(exe):
-    """Etats du vol des missions de la campagne : le modele joue la mission depuis l'etat du Falcon
-    (frontieres du Falcon, entrees scriptees), instantanes a quelques tours (memoire du Falcon)."""
-    import controle_falcon
+def states_campaign(exe):
+    """Etats du flight des missions de la campagne : le model played la mission depuis l'state du Falcon
+    (boundaries du Falcon, entrees scriptees), instantanes a quelques turns (memoire du Falcon)."""
+    import falcon_control
     out = []
-    for (a, b), g in CAMPAGNE:
+    for (a, b), g in CAMPAIGN:
         r = random.Random(g + 100)
-        graines = [bytes(r.getrandbits(8) for _ in range(n)) for _, n in etat_depart.GRAINES]
-        m = controle_falcon.MemF(etat_depart.etat_falcon(exe, None, graines), TABLES)
+        seeds = [bytes(r.getrandbits(8) for _ in range(n)) for _, n in start_state.SEEDS]
+        m = falcon_control.MemF(start_state.state_falcon(exe, None, seeds), TABLES)
         mission.F_mission(m, a, b)
-        for t, (clavier, peek, ets, evs) in enumerate(script_entrees(random.Random(g), TOURS_CAMPAGNE[-1] + 1)):
-            if t in TOURS_CAMPAGNE:
+        for t, (keyboard, peek, ets, evs) in enumerate(script_entrees(random.Random(g), TURNS_CAMPAIGN[-1] + 1)):
+            if t in TURNS_CAMPAIGN:
                 out.append(bytes(m.d))
-            m.boucle = [("clavier", clavier, None), ("peek", peek[0], peek)] + [
-                ("etat", e, None) for e in ets] + [("poll", e[0], e) for e in evs]
+            m.loop = [("keyboard", keyboard, None), ("peek", peek[0], peek)] + [
+                ("state", e, None) for e in ets] + [("poll", e[0], e) for e in evs]
             if ia.loop_turn(m):
                 break
     return out
 
 
-TOURS_CAMPAGNE = (60, 250, 400, 700, 1000)
-ETAPES = [(adv, g) for g in (1, 2) for adv in range(4)]
-CAMPAGNE = [((1, 0), g) for g in (1, 2)]        # (missions de la campagne : serie, numero)
+TURNS_CAMPAIGN = (60, 250, 400, 700, 1000)
+STAGES = [(opp, g) for g in (1, 2) for opp in range(4)]
+CAMPAIGN = [((1, 0), g) for g in (1, 2)]        # (missions de la campagne : series, number)
 
 
-# --- forcages (sur l'etat petit-boutiste, avec les fonctions du modele) -------------------------
-OCTETS_VAIS = (0xC284, 0xBE4E, 0xBEA8, 0xC854, 0xC9B0, 0xC236, 0xCA4C, 0xC942, 0xC30E, 0xAE75,
+# --- forcings (sur l'state petit-boutiste, avec les fonctions du model) -------------------------
+BYTES_VAIS = (0xC284, 0xBE4E, 0xBEA8, 0xC854, 0xC9B0, 0xC236, 0xCA4C, 0xC942, 0xC30E, 0xAE75,
                0xC078, 0xD236, 0xD22C, 0xC3A0, 0xC8B8, 0xBD0E, 0xBFD6, 0xCA3C, 0xB84A, 0xC8AE,
                0xC16E, 0xD1A2, 0xC458)
-CHAMPS_VAIS = ([(a, 12) for a in etat68.VECTEURS + (0xADC4, 0xCA6A)]
-               + [(a, 2) for a in etat68.MOTS_OBJ + etat68.MOTS_VAIS]
-               + [(a, 4) for a in etat68.LONGS_OBJ + (0xBE6C,)]
+FIELDS_VAIS = ([(a, 12) for a in state68.VECTORS + (0xADC4, 0xCA6A)]
+               + [(a, 2) for a in state68.WORDS_OBJ + state68.WORDS_VAIS]
+               + [(a, 4) for a in state68.LONGS_OBJ + (0xBE6C,)]
                + [(0xC430, 4), (0xC988, 4), (0xC85E, 8), (0xC1FA, 6), (0xC472, 0x33)]
-               + [(a, 1) for a in OCTETS_VAIS])
+               + [(a, 1) for a in BYTES_VAIS])
 
 
 class MemF(ia.Mem):
-    """Memoire des forcages : sons et affichages without effet."""
+    """Memoire des forcings : sounds et displays without effet."""
 
-    def son(self):
+    def sound(self):
         return 0
 
-    def affichage(self, off):
+    def display(self, off):
         return 0
 
 
-def f_cloner(m, src, dst, dx):
-    """Vaisseau dst = copie du vaisseau src, decale de dx (entier) en x."""
-    for base, t in CHAMPS_VAIS:
+def f_clone(m, src, dst, dx):
+    """Vaisseau dst = copy du ship src, decale de dx (entier) en x."""
+    for base, t in FIELDS_VAIS:
         m.d[base + t * dst:base + t * dst + t] = m.d[base + t * src:base + t * src + t]
     p = m.vec(ia.pv(dst))
     m.svec(ia.pv(dst), [ia.s32(p[0] + (dx << 8)), p[1], p[2]])
 
 
-def f_creer(m, k, classe, tireur, pres, dx, cible=-1):
-    """Objet k de la classe, a dx (entier) de l'objet pres, a sa vitesse."""
-    ia.F_2cacc(m, k, classe, tireur)
-    p = m.vec(ia.pv(pres))
+def f_create(m, k, ship_class, shooter, close, dx, target=-1):
+    """Objet k de la ship_class, a dx (entier) de l'objet near, a sa speed."""
+    ia.F_2cacc(m, k, ship_class, shooter)
+    p = m.vec(ia.pv(close))
     m.svec(ia.pv(k), [ia.s32(p[0] + (dx << 8)), p[1], p[2]])
-    m.svec(ia.VIT + 12 * k, m.vec(ia.VIT + 12 * pres))
-    m.sb(ia.CIBLE + k, cible)
+    m.svec(ia.SPEED + 12 * k, m.vec(ia.SPEED + 12 * close))
+    m.sb(ia.TARGET + k, target)
 
 
-def f_pilote(m, i, p):
-    """Pilote p (niveau, ou pilote nomme au-dela de 4 : octet D1A2 = p - 5, comme 0x31763)."""
-    m.so(ia.PILOTE, i, p)
+def f_pilot(m, i, p):
+    """Pilot p (niveau, ou pilote named au-dela de 4 : octet D1A2 = p - 5, comme 0x31763)."""
+    m.so(ia.PILOT, i, p)
     m.sb(0xD1A2 + i, p - 5 if p > 4 else -1)
 
 
-def f_hasard(m, a, b, c, d):
+def f_random(m, a, b, c, d):
     """Etats des trois generateurs."""
     m.sw(0x3BD0, a)
     m.sw(0x3BD2, b)
@@ -326,227 +326,227 @@ def f_hasard(m, a, b, c, d):
     m.sw(0x772A, b ^ c)
 
 
-def f_plein(m):
-    """Plus de place libre parmi les objets 10-60 (objets de type 2, inertes)."""
+def f_full(m):
+    """Plus de place free parmi les objects 10-60 (objects de type 2, inertes)."""
     for k in range(10, 61):
         if m.o(ia.TYPE, k) == 0:
             m.so(ia.TYPE, k, 2)
 
 
-def libre(types, de=10, a=61):
+def free(types, de=10, a=61):
     return next((k for k in range(de, a) if types[k] == 0), None)
 
 
-def campagne_cas(d, s, types, vaisseaux, rnd, ajouter):
-    """Etats de la campagne : l'ailier (equipe 0, ordre 4) force dans ses modes 8 (compte 6647,
-    rupture 6645, pilote) et 9 (etapes), l'ordre 3 (vaisseau designe, modes, compteur C236), la
-    situation (agressivite au seuil : messages radio)."""
+def campaign_case(d, s, types, ships, rnd, add):
+    """Etats de la campagne : l'ailier (equipe 0, order 4) force inside ses modes 8 (compte 6647,
+    rupture 6645, pilote) et 9 (stages), l'order 3 (ship designe, modes, compteur C236), la
+    situation (agressivite au threshold : messages radio)."""
     so, sb, sw = ia.Mem.so, ia.Mem.sb, ia.Mem.sw
-    ennemis = [j for j in vaisseaux if mot(d, ia.EQUIPE + 2 * j) != 0]
-    for i in vaisseaux:
-        if i == 0 or mot(d, ia.EQUIPE + 2 * i) != 0:
+    enemies = [j for j in ships if word(d, ia.TEAM + 2 * j) != 0]
+    for i in ships:
+        if i == 0 or word(d, ia.TEAM + 2 * i) != 0:
             continue
         for e in (0, 1, 2):
-            ajouter(12, s, [i], [(so, (0xAE4C, i, 4)), (so, (0xCDE2, i, 9)), (sb, (0xBEA8 + i, e))])
+            add(12, s, [i], [(so, (0xAE4C, i, 4)), (so, (0xCDE2, i, 9)), (sb, (0xBEA8 + i, e))])
         for v in (-3, -1, 0, 1, 2):
             for f in (0, 1):
-                ajouter(12, s, [i], [(so, (0xAE4C, i, 4)), (so, (0xCDE2, i, 8)), (sw, (0x6647, v)),
-                                     (sw, (0x6645, f)), (so, (ia.PILOTE, i, rnd.choice((3, 5, 6, 7, 8, 11))))])
+                add(12, s, [i], [(so, (0xAE4C, i, 4)), (so, (0xCDE2, i, 8)), (sw, (0x6647, v)),
+                                     (sw, (0x6645, f)), (so, (ia.PILOT, i, rnd.choice((3, 5, 6, 7, 8, 11))))])
         for mode in (-1, 1, 5, 6, 2):
             for c in (0, 4, 13):
                 f = [(so, (0xAE4C, i, 3)), (so, (0xCDE2, i, mode)), (sb, (0xC236 + i, c))]
-                if ennemis:
-                    f.append((so, (0xD3E6, i, mot(d, 0xC974 + 2 * rnd.choice(ennemis)))))
-                ajouter(12, s, [i], f)
-        for agr in (14, 15):
-            ajouter(13, s, [i], [(sb, (ia.AGRESSIVITE + i, agr)), (sw, (0x662C, i)),
+                if enemies:
+                    f.append((so, (0xD3E6, i, word(d, 0xC974 + 2 * rnd.choice(enemies)))))
+                add(12, s, [i], f)
+        for enl in (14, 15):
+            add(13, s, [i], [(sb, (ia.AGGRESSION + i, enl)), (sw, (0x662C, i)),
                                  (sb, (0xD236 + i, -1))])
 
 
-def lister_cas(etats, rnd, ops):
-    """(op, etat, forcages, arguments) ; forcages : liste de (fonction, arguments) du modele."""
-    liste = []
+def list_case(states, rnd, ops):
+    """(op, state, forcings, arguments) ; forcings : lst de (function, arguments) du model."""
+    lst = []
 
-    def ajouter(op, s, args, forcages=()):
+    def add(op, s, args, forcings=()):
         if op in ops:
-            liste.append((op, s, list(forcages), list(args) + [0] * (6 - len(args))))
+            lst.append((op, s, list(forcings), list(args) + [0] * (6 - len(args))))
 
-    def hasard():
-        return (f_hasard, tuple(rnd.getrandbits(16) for _ in range(4)))
-    n0 = len(etats) - len(ETAPES) - len(CAMPAGNE)
-    for s, d in enumerate(etats):
-        if s >= n0 + len(ETAPES):                # (tete d'une mission : la mission seulement)
-            a, b = CAMPAGNE[s - n0 - len(ETAPES)][0]
+    def random():
+        return (f_random, tuple(rnd.getrandbits(16) for _ in range(4)))
+    n0 = len(states) - len(STAGES) - len(CAMPAIGN)
+    for s, d in enumerate(states):
+        if s >= n0 + len(STAGES):                # (head d'une mission : la mission seulement)
+            a, b = CAMPAIGN[s - n0 - len(STAGES)][0]
             if MISSION in ops:
-                liste.append((MISSION, s, [], [TOURS + 1, rnd.getrandbits(16), a, b, 0, 0]))
+                lst.append((MISSION, s, [], [TURNS + 1, rnd.getrandbits(16), a, b, 0, 0]))
             continue
-        if s >= n0:                              # (tete d'une etape : l'etape seulement)
+        if s >= n0:                              # (head d'une stage : l'stage seulement)
             if STAGE in ops:
-                liste.append((STAGE, s, [], [TOURS + 1, rnd.getrandbits(16), 0, 0, 0, 0]))
+                lst.append((STAGE, s, [], [TURNS + 1, rnd.getrandbits(16), 0, 0, 0, 0]))
             continue
-        types = [mot(d, ia.TYPE + 2 * i) for i in range(61)]
-        vaisseaux = [i for i in range(10) if types[i] >= 12]
-        ajouter(1, s, [])
-        ajouter(2, s, [])
-        ajouter(11, s, [])
-        ajouter(11, s, [], [(ia.Mem.sw, (0x660B, rnd.choice([0, 1, 2]))),
+        types = [word(d, ia.TYPE + 2 * i) for i in range(61)]
+        ships = [i for i in range(10) if types[i] >= 12]
+        add(1, s, [])
+        add(2, s, [])
+        add(11, s, [])
+        add(11, s, [], [(ia.Mem.sw, (0x660B, rnd.choice([0, 1, 2]))),
                             (ia.Mem.sw, (0xAC, 0))])
-        ajouter(18, s, [])
-        ajouter(CONTINU, s, [PAS_CONTINU])
-        ajouter(CONTINU, s, [PAS_CONTINU], [hasard()])
-        if BOUCLE in ops:
-            liste.append((BOUCLE, s, [hasard()], [TOURS, rnd.getrandbits(16), 0, 0, 0, 0]))
+        add(18, s, [])
+        add(CONTINUOUS, s, [STEP_CONTINUOUS])
+        add(CONTINUOUS, s, [STEP_CONTINUOUS], [random()])
+        if LOOP in ops:
+            lst.append((LOOP, s, [random()], [TURNS, rnd.getrandbits(16), 0, 0, 0, 0]))
         for i in range(61):
             t = types[i]
             if t >= 8:
-                ajouter(4, s, [i])
+                add(4, s, [i])
             if t > 3:
-                ajouter(5, s, [i])
+                add(5, s, [i])
             if 1 <= i and t in (10, 11, 12, 13):
-                ajouter(3, s, [i])
-            if 1 <= i < 10 and t == 13:          # grand vaisseau : ordres
+                add(3, s, [i])
+            if 1 <= i < 10 and t == 13:          # big ship : ordres
                 for o in (-1, 5, 2):
-                    ajouter(3, s, [i], [(ia.Mem.so, (0xAE4C, i, o))])
-        if mot(d, 0x3077) == 0:
-            campagne_cas(d, s, types, vaisseaux, rnd, ajouter)
-        for i in vaisseaux:
+                    add(3, s, [i], [(ia.Mem.so, (0xAE4C, i, o))])
+        if word(d, 0x3077) == 0:
+            campaign_case(d, s, types, ships, rnd, add)
+        for i in ships:
             if i == 0:
                 continue
-            ajouter(12, s, [i])
-            ajouter(12, s, [i], [(ia.Mem.sb, (0xC9B0 + i, 1))])
-            ajouter(13, s, [i])
-            ajouter(14, s, [i])
+            add(12, s, [i])
+            add(12, s, [i], [(ia.Mem.sb, (0xC9B0 + i, 1))])
+            add(13, s, [i])
+            add(14, s, [i])
             for man in rnd.sample(range(47), 8) + [-1]:
                 f = [(ia.Mem.so, (ia.MANOEUVRE, i, man)), (ia.Mem.sb, (0xBEA8 + i, rnd.choice([0, 0, 1, 2, 3, 5, 8])))]
                 if rnd.random() < 0.3:
                     f.append((ia.Mem.so, (0xC34E, i, rnd.randint(0, 12))))
-                ajouter(6, s, [i], f)
-            for c in (0, rnd.choice(vaisseaux)):
-                ajouter(7, s, [i, c], [(ia.Mem.so, (0xBB8E, i, rnd.choice([0, -1, 3])))])
+                add(6, s, [i], f)
+            for c in (0, rnd.choice(ships)):
+                add(7, s, [i, c], [(ia.Mem.so, (0xBB8E, i, rnd.choice([0, -1, 3])))])
             n = d[0xC472 + 0x33 * i]
             for k in range(min(n, 8)):
-                ajouter(8, s, [i, k])
-            ajouter(15, s, [i, 0, 0x22, -1])
-        for tgt in vaisseaux:
-            for src in [rnd.choice(vaisseaux), -1] + [k for k in range(10, 61) if types[k] == 8][:1]:
+                add(8, s, [i, k])
+            add(15, s, [i, 0, 0x22, -1])
+        for tgt in ships:
+            for src in [rnd.choice(ships), -1] + [k for k in range(10, 61) if types[k] == 8][:1]:
                 v = [rnd.randint(-256, 256) for _ in range(3)]
-                ajouter(9, s, [src, tgt, rnd.choice([1, 5, 20, 60, 150, 400])] + v)
-            ajouter(10, s, [rnd.choice(vaisseaux), tgt])
+                add(9, s, [src, tgt, rnd.choice([1, 5, 20, 60, 150, 400])] + v)
+            add(10, s, [rnd.choice(ships), tgt])
             if tgt:
-                ajouter(16, s, [tgt])
-                ajouter(17, s, [tgt])
+                add(16, s, [tgt])
+                add(17, s, [tgt])
         for k in range(10, 61):
             if types[k] in (8, 10, 11):
-                ajouter(16, s, [k])
+                add(16, s, [k])
                 break
-        if 1 in vaisseaux and 0 in vaisseaux:
-            variantes(s, types, rnd, ajouter, hasard)
-    return liste
+        if 1 in ships and 0 in ships:
+            variants(s, types, rnd, add, random)
+    return lst
 
 
-def variantes(s, types, rnd, ajouter, hasard):
-    """Cas forces pour les branches que les parties du TrainSim ne parcourent pas."""
+def variants(s, types, rnd, add, random):
+    """Cas forced pour les branches que les parties du TrainSim ne parcourent step."""
     so, sb, sw, sl = ia.Mem.so, ia.Mem.sb, ia.Mem.sw, ia.Mem.sl
     i = 1
-    k = libre(types)                     # place libre (10-60)
-    v = libre(types, 2, 10)              # place libre parmi les vaisseaux
-    # pilote : visee en mode 0, pilote nomme, equipe, tenue, agressivite, cible absente
+    k = free(types)                     # place free (10-60)
+    v = free(types, 2, 10)              # place free parmi les ships
+    # pilote : aim en mode 0, pilote named, equipe, hold, agressivite, target absente
     for man in rnd.sample(range(47), 6):
-        f = [hasard(), (so, (ia.MANOEUVRE, i, man)), (sb, (0xBEA8 + i, rnd.randint(0, 12))),
+        f = [random(), (so, (ia.MANOEUVRE, i, man)), (sb, (0xBEA8 + i, rnd.randint(0, 12))),
              (so, (0xC34E, i, rnd.randint(0, 12))), (sb, (0xB84A + i, rnd.choice([0, 1]))),
-             (f_pilote, (i, rnd.randint(0, 17)))]
+             (f_pilot, (i, rnd.randint(0, 17)))]
         if rnd.random() < 0.3:
-            f.append((sb, (ia.CIBLE + i, -1)))
+            f.append((sb, (ia.TARGET + i, -1)))
         if rnd.random() < 0.3:
-            f.append((sb, (ia.AGRESSIVITE + i, rnd.randint(-5, 40))))
-        ajouter(6, s, [i], f)
+            f.append((sb, (ia.AGGRESSION + i, rnd.randint(-5, 40))))
+        add(6, s, [i], f)
     for _ in range(3):
-        f = [hasard(), (so, (ia.EQUIPE, i, rnd.randint(0, 2))),
-             (f_pilote, (i, rnd.randint(0, 17))), (sb, (ia.AGRESSIVITE + i, rnd.randint(-5, 40))),
+        f = [random(), (so, (ia.TEAM, i, rnd.randint(0, 2))),
+             (f_pilot, (i, rnd.randint(0, 17))), (sb, (ia.AGGRESSION + i, rnd.randint(-5, 40))),
              (sb, (0xC942 + i, rnd.choice([0, 0, 3]))), (so, (ia.SITUATION, i, rnd.randint(-1, 8))),
              (so, (ia.MANOEUVRE, i, rnd.choice([-1, 2, 14, 29]))), (sb, (0xC9B0 + i, 1)),
              (sb, (0xB84A + i, rnd.choice([0, 1])))]
         if rnd.random() < 0.3:
-            f += [(sw, (ia.CONSIGNE + 4 * 0, 0)), (sw, (ia.CONSIGNE + 2, 0))]
+            f += [(sw, (ia.SETPOINT + 4 * 0, 0)), (sw, (ia.SETPOINT + 2, 0))]
         if rnd.random() < 0.3:
             f += [(sw, (0x662C, i)), (sb, (0xD236 + i, -1))]
         if rnd.random() < 0.3:
-            f.append((so, (ia.ETAT, 0, 9)))
-        ajouter(13, s, [i], f)
-        ajouter(12, s, [i], f)
-    # escorte et formation : deuxieme et troisieme vaisseaux, chef, ordres, modes
+            f.append((so, (ia.STATE, 0, 9)))
+        add(13, s, [i], f)
+        add(12, s, [i], f)
+    # escorte et formation : deuxieme et troisieme ships, leader, ordres, modes
     if v is not None:
         for _ in range(3):
             mode = rnd.choice([-1, 8, 8, 4, 6, 1])
-            f = [hasard(), (f_cloner, (i, v, rnd.choice([-3000, -600, 150, 2500, 9000]))),
+            f = [random(), (f_clone, (i, v, rnd.choice([-3000, -600, 150, 2500, 9000]))),
                  (so, (0xC960, v, rnd.choice([i, i, -1]))), (so, (0xAE4C, v, rnd.choice([4, 4, 2, 5]))),
                  (so, (0xCDE2, v, mode)), (so, (0xCDE2, i, rnd.choice([4, 6, 1, -1]))),
                  (sb, (0xC9B0 + v, 1)), (sb, (0xB84A + v, rnd.choice([0, 1]))),
                  (so, (0xC1FA, 3 * v, rnd.randint(-300, 300))), (so, (0xC1FA, 3 * v + 1, rnd.randint(-300, 300))),
-                 (so, (0xC1FA, 3 * v + 2, rnd.randint(-300, 300))), (so, (ia.EQUIPE, v, rnd.choice([0, 1, 2]))),
-                 (so, (0xD3E6, v, rnd.randint(-1, 3))), (f_pilote, (v, rnd.choice([2, 4, 15, 16])))]
-            ajouter(12, s, [v], f)
-            ajouter(1, s, [], f)
-        # leurre (type 11) qui vise i : situation 6, manoeuvre 32
-        f = [hasard(), (f_creer, (v, rnd.choice([0x1C, 0x1D, 0x1F]), 0, 0, 800, i)),
+                 (so, (0xC1FA, 3 * v + 2, rnd.randint(-300, 300))), (so, (ia.TEAM, v, rnd.choice([0, 1, 2]))),
+                 (so, (0xD3E6, v, rnd.randint(-1, 3))), (f_pilot, (v, rnd.choice([2, 4, 15, 16])))]
+            add(12, s, [v], f)
+            add(1, s, [], f)
+        # leurre (type 11) qui aimed i : situation 6, manoeuvre 32
+        f = [random(), (f_create, (v, rnd.choice([0x1C, 0x1D, 0x1F]), 0, 0, 800, i)),
              (sb, (0xC9B0 + i, 1)), (so, (ia.MANOEUVRE, i, rnd.choice([32, 32, -1]))),
-             (sb, (ia.AGRESSIVITE + i, rnd.randint(0, 40))), (so, (ia.EQUIPE, i, rnd.choice([0, 2, 2]))),
-             (f_pilote, (i, rnd.choice([1, 3, 7])))]
-        ajouter(12, s, [i], f)
-        ajouter(6, s, [i], f)
-        ajouter(13, s, [i], f)
+             (sb, (ia.AGGRESSION + i, rnd.randint(0, 40))), (so, (ia.TEAM, i, rnd.choice([0, 2, 2]))),
+             (f_pilot, (i, rnd.choice([1, 3, 7])))]
+        add(12, s, [i], f)
+        add(6, s, [i], f)
+        add(13, s, [i], f)
         # leurres : decision (0x1C a 0x1F), collision
         for cl in (0x1C, 0x1D, 0x1E, 0x1F):
-            f = [hasard(), (f_creer, (v, cl, 0, 0, rnd.choice([200, 1500]), rnd.choice([-1, i]))),
+            f = [random(), (f_create, (v, cl, 0, 0, rnd.choice([200, 1500]), rnd.choice([-1, i]))),
                  (so, (0xC364, v, rnd.choice([4, 4, 1]))), (sw, (0xC0B8, 4 * rnd.randint(0, 9)))]
-            ajouter(3, s, [v], f)
-            ajouter(2, s, [], f + [(so, (0xBB8E, v, rnd.choice([0, 1])))])
-            g = [hasard(), (f_creer, (v, cl, 0, i, 10, -1)), (sb, (0xAE75 + v, 0))]
-            ajouter(4, s, [v], g)
-        # chocs de vaisseaux (y compris un vaisseau amiral, type 13)
+            add(3, s, [v], f)
+            add(2, s, [], f + [(so, (0xBB8E, v, rnd.choice([0, 1])))])
+            g = [random(), (f_create, (v, cl, 0, i, 10, -1)), (sb, (0xAE75 + v, 0))]
+            add(4, s, [v], g)
+        # chocs de ships (y compris un ship amiral, type 13)
         for cl in (None, 4):
-            f = [hasard(), (f_cloner, (i, v, 0))]
+            f = [random(), (f_clone, (i, v, 0))]
             if cl is not None:
                 f.append((ia.F_2cacc, (v, cl, -1)))
-            f.append((f_creer_pres, (v, 0, rnd.choice([30, 120]))))
-            ajouter(4, s, [0], f)
-            ajouter(4, s, [v], f)
-    # tirs, missiles, objets qui touchent
+            f.append((f_create_near, (v, 0, rnd.choice([30, 120]))))
+            add(4, s, [0], f)
+            add(4, s, [v], f)
+    # tirs, missiles, objects qui touchent
     if k is not None:
-        for cl, tireur, cible in ((0x18, 1, 0), (0x19, 0, 1), (0x1B, 1, 0), (0x21, 0, 1), (0x21, -1, 1),
+        for cl, shooter, target in ((0x18, 1, 0), (0x19, 0, 1), (0x1B, 1, 0), (0x21, 0, 1), (0x21, -1, 1),
                                   (0x22, -1, 0), (0x22, -1, 1)):
-            f = [hasard(), (f_creer, (k, cl, tireur, cible, 5)), (sb, (0xAE75 + k, 0)),
+            f = [random(), (f_create, (k, cl, shooter, target, 5)), (sb, (0xAE75 + k, 0)),
                  (sw, (0xBC, 1)), (sw, (0xBA, 1)), (sw, (0x6624, rnd.choice([0, 0, 4])))]
-            ajouter(4, s, [k], f)
-            ajouter(1, s, [], f)
-        # duree de vie des objets de chaque type
+            add(4, s, [k], f)
+            add(1, s, [], f)
+        # duration de vie des objects de chaque type
         for cl, mn in ((0x3C, 0), (0x3C, -1), (0x29, 0), (0x37, 5), (0x1B, 1), (0x18, 1), (0x21, 1),
                        (0x1C, 0), (0x1E, 1), (0x30, 3)):
             o = v if 0x1C <= cl <= 0x20 else k
             if o is None:
                 continue
-            f = [hasard(), (f_creer, (o, cl, 1, 0, 3000)), (so, (0xBB8E, o, mn)),
-                 (sb, (0xAE75 + o, rnd.choice([0, 2]))), (so, (ia.ECRAN_X, o, rnd.choice([-0x7FFF, 10])))]
+            f = [random(), (f_create, (o, cl, 1, 0, 3000)), (so, (0xBB8E, o, mn)),
+                 (sb, (0xAE75 + o, rnd.choice([0, 2]))), (so, (ia.SCREEN_X, o, rnd.choice([-0x7FFF, 10])))]
             if cl == 0x3C:
                 f.append((so, (ia.TYPE, o, 4)))
-            ajouter(2, s, [], f)
-            ajouter(5, s, [o], f)
-        # missile pres d'un vaisseau (0x43536)
-        f = [hasard(), (f_creer, (k, 0x21, 0, 1, rnd.choice([20, 60, 300]))), (so, (0xBB8E, k, -1))]
-        ajouter(3, s, [k], f)
-    # agonie d'un vaisseau, manoeuvres 0 et 1, vaisseau de classe 8 pres du joueur
+            add(2, s, [], f)
+            add(5, s, [o], f)
+        # missile near d'un ship (0x43536)
+        f = [random(), (f_create, (k, 0x21, 0, 1, rnd.choice([20, 60, 300]))), (so, (0xBB8E, k, -1))]
+        add(3, s, [k], f)
+    # agonie d'un ship, manoeuvres 0 et 1, ship de ship_class 8 near du player
     for e, man, bb in ((9, 0, 1), (5, 0, 1), (5, 1, 1), (5, 1, 2), (9, 2, 0)):
-        f = [hasard(), (so, (ia.ETAT, i, e)), (so, (ia.MANOEUVRE, i, man)), (so, (0xBB8E, i, bb)),
+        f = [random(), (so, (ia.STATE, i, e)), (so, (ia.MANOEUVRE, i, man)), (so, (0xBB8E, i, bb)),
              (so, (0xC364, i, rnd.choice([0, 7]))), (sb, (0xC30E + i, rnd.choice([i, -1]))),
-             (so, (ia.EQUIPE, i, rnd.choice([0, 1, 2]))), (sw, (0x662C, rnd.choice([-1, 0]))),
+             (so, (ia.TEAM, i, rnd.choice([0, 1, 2]))), (sw, (0x662C, rnd.choice([-1, 0]))),
              (sb, (0xCA3C + i, 0))]
-        ajouter(2, s, [], f)
-    f = [hasard(), (so, (ia.CLASSE, i, 8)), (sw, (0xB8, 1)), (sb, (0xC9C, 1)), (so, (0xBB8E, i, 5))]
-    ajouter(2, s, [], f)
-    # degats : boucliers et blindage vides, pilote nomme, energie, joueur (systemes du cockpit)
+        add(2, s, [], f)
+    f = [random(), (so, (ia.CLASS, i, 8)), (sw, (0xB8, 1)), (sb, (0xC9C, 1)), (so, (0xBB8E, i, 5))]
+    add(2, s, [], f)
+    # degats : boucliers et blindage vides, pilote named, energie, player (systemes du cockpit)
     for tgt in (i, 0, i, 0, 0, 0):
-        f = [hasard(), (sw, (0xBA, 1)), (sw, (0xC430 + 4 * tgt, 0)), (sw, (0xC432 + 4 * tgt, 0)),
-             (f_pilote, (tgt, rnd.choice([0, 2, 4, 8, 15, 17]))),
+        f = [random(), (sw, (0xBA, 1)), (sw, (0xC430 + 4 * tgt, 0)), (sw, (0xC432 + 4 * tgt, 0)),
+             (f_pilot, (tgt, rnd.choice([0, 2, 4, 8, 15, 17]))),
              (sw, (0x662C, rnd.choice([-1, i]))), (sb, (0xC270 + 1, rnd.choice([0, 0x21]))),
              (sb, (0xD22C + tgt, rnd.randint(0, 6))), (sb, (0xC8B8 + tgt, rnd.randint(1, 4)))]
         for c in range(4):
@@ -554,138 +554,138 @@ def variantes(s, types, rnd, ajouter, hasard):
         if rnd.random() < 0.3:
             f.append((sl, (0xBE6C + 4 * tgt, rnd.choice([0, 300]))))
         if rnd.random() < 0.2:
-            f.append((f_plein, ()))
+            f.append((f_full, ()))
         for src in (1 - (tgt != 0), -1, k if k is not None else -1):
             g = list(f)
             if src == k and k is not None:
-                g.append((f_creer, (k, rnd.choice([0x18, 0x22, 0x21]), 1, tgt, 50)))
+                g.append((f_create, (k, rnd.choice([0x18, 0x22, 0x21]), 1, tgt, 50)))
             vv = [rnd.randint(-256, 256) for _ in range(3)]
-            ajouter(9, s, [src, tgt, rnd.choice([30, 90, 200, 600, 2000])] + vv, g)
-    # destruction, victoire, explosion without place libre
-    f = [hasard(), (sw, (0x65A, 1)), (sw, (0x3077, 0)), (so, (ia.EQUIPE, i, 1)),
-         (f_loin, (i, 20000))]
-    ajouter(10, s, [0, i], f)
+            add(9, s, [src, tgt, rnd.choice([30, 90, 200, 600, 2000])] + vv, g)
+    # destruction, victoire, explosion without place free
+    f = [random(), (sw, (0x65A, 1)), (sw, (0x3077, 0)), (so, (ia.TEAM, i, 1)),
+         (f_far, (i, 20000))]
+    add(10, s, [0, i], f)
     for _ in range(2):
-        f = [hasard(), (sw, (0xBA, rnd.choice([0, 1]))), (sw, (0x65A, 1)), (sw, (0x3077, 0)),
-             (f_pilote, (i, rnd.choice([2, 13, 8, 14, 15]))), (sb, (0xC270 + rnd.randint(0, 2), 0x21)),
-             (so, (ia.EQUIPE, i, rnd.choice([0, 1, 2]))), (sw, (0x662C, rnd.choice([-1, i]))),
-             (sw, (0x6626, rnd.choice([-1, i]))), (so, (ia.CLASSE, i, rnd.randint(9, 21)))]
-        ajouter(10, s, [0, i], f)
-        ajouter(10, s, [i, 0], f)
-        ajouter(16, s, [i], f + [(f_plein, ())])
-        ajouter(17, s, [i], f + [(f_plein, ())])
-    # le joueur : pannes (D24D), boucliers ; fumee d'un vaisseau endommage
-    f = [hasard(), (sb, (0xD24D, rnd.randint(1, 3))), (sw, (0xC0B8, rnd.randint(0, 50))),
+        f = [random(), (sw, (0xBA, rnd.choice([0, 1]))), (sw, (0x65A, 1)), (sw, (0x3077, 0)),
+             (f_pilot, (i, rnd.choice([2, 13, 8, 14, 15]))), (sb, (0xC270 + rnd.randint(0, 2), 0x21)),
+             (so, (ia.TEAM, i, rnd.choice([0, 1, 2]))), (sw, (0x662C, rnd.choice([-1, i]))),
+             (sw, (0x6626, rnd.choice([-1, i]))), (so, (ia.CLASS, i, rnd.randint(9, 21)))]
+        add(10, s, [0, i], f)
+        add(10, s, [i, 0], f)
+        add(16, s, [i], f + [(f_full, ())])
+        add(17, s, [i], f + [(f_full, ())])
+    # le player : pannes (D24D), boucliers ; fumee d'un ship endommage
+    f = [random(), (sb, (0xD24D, rnd.randint(1, 3))), (sw, (0xC0B8, rnd.randint(0, 50))),
          (sw, (0xC430, rnd.randint(0, 200))), (so, (0xBE3A, 0, 50)), (so, (0xBE3A, i, 50)),
-         (so, (0xC17A, i, 20)), (sw, (0xC752, 0)), (so, (ia.ECRAN_X, i, 5))]
-    ajouter(1, s, [], f)
-    ajouter(5, s, [i], f)
-    ajouter(5, s, [i], f + [(sw, (0xC752, 1))])
-    # menace connue (y compris celle du joueur), reaction en cours
-    f = [hasard(), (so, (ia.MENACE, i, 0)), (so, (ia.DELAI_MENACE, i, rnd.choice([3, 40]))),
-         (sb, (0xC854 + i, 0)), (so, (ia.DRAPEAUX, i, 1)), (so, (0xBE26, i, rnd.choice([1, 3])))]
-    ajouter(14, s, [i], f)
-    ajouter(14, s, [i], [hasard(), (so, (ia.MENACE, i, -1)), (so, (ia.MENACE, 0, i)),
-                         (so, (ia.DELAI_MENACE, 0, rnd.choice([3, 40])))])
-    # toutes les manoeuvres, a des etapes au hasard
+         (so, (0xC17A, i, 20)), (sw, (0xC752, 0)), (so, (ia.SCREEN_X, i, 5))]
+    add(1, s, [], f)
+    add(5, s, [i], f)
+    add(5, s, [i], f + [(sw, (0xC752, 1))])
+    # menace connue (y compris celle du player), reaction en cours
+    f = [random(), (so, (ia.THREAT, i, 0)), (so, (ia.DELAY_THREAT, i, rnd.choice([3, 40]))),
+         (sb, (0xC854 + i, 0)), (so, (ia.FLAG_BITS, i, 1)), (so, (0xBE26, i, rnd.choice([1, 3])))]
+    add(14, s, [i], f)
+    add(14, s, [i], [random(), (so, (ia.THREAT, i, -1)), (so, (ia.THREAT, 0, i)),
+                         (so, (ia.DELAY_THREAT, 0, rnd.choice([3, 40])))])
+    # toutes les manoeuvres, a des stages au random
     for man in range(47):
-        f = [hasard(), (so, (ia.MANOEUVRE, i, man)), (sb, (0xBEA8 + i, rnd.randint(0, 13))),
+        f = [random(), (so, (ia.MANOEUVRE, i, man)), (sb, (0xBEA8 + i, rnd.randint(0, 13))),
              (so, (0xC34E, i, rnd.randint(0, 25))), (sb, (0xB84A + i, rnd.choice([0, 1]))),
-             (so, (ia.ETAT, i, rnd.choice([-1, -1, 1, 5])))]
+             (so, (ia.STATE, i, rnd.choice([-1, -1, 1, 5])))]
         if man in (39, 40, 2, 25, 42) and rnd.random() < 0.5:
-            f.append((sb, (ia.CIBLE + i, -1)))
-        ajouter(6, s, [i], f)
-    # situations d'un pilote without table (equipe 0 ou 2, pas de pilote nomme)
+            f.append((sb, (ia.TARGET + i, -1)))
+        add(6, s, [i], f)
+    # situations d'un pilote without table (equipe 0 ou 2, step de pilote named)
     for _ in range(4):
-        f = [hasard(), (f_pilote, (i, rnd.randint(0, 4))), (so, (ia.EQUIPE, i, rnd.choice([0, 2]))),
-             (sb, (ia.AGRESSIVITE + i, rnd.randint(-5, 40))),
+        f = [random(), (f_pilot, (i, rnd.randint(0, 4))), (so, (ia.TEAM, i, rnd.choice([0, 2]))),
+             (sb, (ia.AGGRESSION + i, rnd.randint(-5, 40))),
              (so, (ia.SITUATION, i, rnd.randint(-1, 8))), (sb, (0xC942 + i, rnd.choice([0, 2]))),
              (so, (ia.MANOEUVRE, i, rnd.choice([-1, 5])))]
         for c in range(4):
             f.append((sw, (0xC85E + 8 * i + 2 * c, rnd.choice([0, 3, 50]))))
-        ajouter(13, s, [i], f)
-    # un ennemi derriere i, qui le vise (poursuite : 0x45500)
+        add(13, s, [i], f)
+    # un enemy derriere i, qui le aimed (poursuite : 0x45500)
     if v is not None:
-        f = [hasard(), (f_cloner, (i, v, 0)), (f_derriere, (v, i, rnd.choice([800, 3000]))),
-             (sb, (ia.CIBLE + v, i)), (so, (ia.EQUIPE, v, 1)), (so, (ia.EQUIPE, i, 2)),
+        f = [random(), (f_clone, (i, v, 0)), (f_behind, (v, i, rnd.choice([800, 3000]))),
+             (sb, (ia.TARGET + v, i)), (so, (ia.TEAM, v, 1)), (so, (ia.TEAM, i, 2)),
              (sb, (0xC9B0 + i, 1)), (so, (0xAE4C, i, 4)), (so, (0xC960, i, v)),
              (so, (0xCDE2, v, 1)), (so, (0xCDE2, i, rnd.choice([4, 6])))]
-        ajouter(12, s, [i], f)
-        # chef perdu : deux escortes du meme chef
-        w = libre(types, v + 1, 10)
+        add(12, s, [i], f)
+        # leader perdu : deux escortes du meme leader
+        w = free(types, v + 1, 10)
         if w is not None:
-            f = [hasard(), (f_cloner, (i, v, 1500)), (f_cloner, (i, w, -1500)),
+            f = [random(), (f_clone, (i, v, 1500)), (f_clone, (i, w, -1500)),
                  (so, (ia.MANOEUVRE, i, 9)), (so, (0xC960, v, i)), (so, (0xC960, w, i)),
                  (so, (0xAE4C, v, 4)), (so, (0xC960, i, rnd.choice([-1, w]))), (sb, (0xC9B0 + v, 1))]
-            ajouter(12, s, [v], f)
-        # vaisseau amiral (type 13) : agonie, explosion
-        f = [hasard(), (f_cloner, (i, v, 4000)), (ia.F_2cacc, (v, 4, -1)), (so, (ia.ETAT, v, 9)),
+            add(12, s, [v], f)
+        # ship amiral (type 13) : agonie, explosion
+        f = [random(), (f_clone, (i, v, 4000)), (ia.F_2cacc, (v, 4, -1)), (so, (ia.STATE, v, 9)),
              (so, (0xBB8E, v, 5))]
-        ajouter(2, s, [], f)
-        ajouter(16, s, [v], f)
-        # cible amirale (type 13) sur le cote : situation 0
-        f = [hasard(), (f_cloner, (i, v, 0)), (ia.F_2cacc, (v, 4, -1)), (f_cote, (v, i, 3000)),
-             (sb, (ia.CIBLE + i, v)), (so, (ia.EQUIPE, i, 2)), (so, (ia.EQUIPE, v, 0)),
-             (f_pilote, (i, rnd.randint(0, 4))), (sl, (ia.CONSIGNE + 4 * v, 0x5000)),
+        add(2, s, [], f)
+        add(16, s, [v], f)
+        # target amirale (type 13) sur le cote : situation 0
+        f = [random(), (f_clone, (i, v, 0)), (ia.F_2cacc, (v, 4, -1)), (f_side, (v, i, 3000)),
+             (sb, (ia.TARGET + i, v)), (so, (ia.TEAM, i, 2)), (so, (ia.TEAM, v, 0)),
+             (f_pilot, (i, rnd.randint(0, 4))), (sl, (ia.SETPOINT + 4 * v, 0x5000)),
              (sb, (0xC942 + i, 0))]
-        ajouter(13, s, [i], f)
-        # ami du joueur (equipe 1) without cible, un ennemi en vol (0x43e60, 0x45cb9)
+        add(13, s, [i], f)
+        # ami du player (equipe 1) without target, un enemy en flight (0x43e60, 0x45cb9)
         for _ in range(2):
-            f = [hasard(), (f_cloner, (i, v, rnd.choice([3000, 12000]))), (so, (ia.EQUIPE, v, 2)),
-                 (so, (ia.EQUIPE, i, 1)), (so, (ia.EQUIPE, 0, 1)), (sb, (ia.CIBLE + i, -1)),
-                 (sb, (ia.CIBLE + v, rnd.choice([0, -1]))), (f_loin, (i, rnd.choice([2000, 9000])))]
-            ajouter(13, s, [i], f)
+            f = [random(), (f_clone, (i, v, rnd.choice([3000, 12000]))), (so, (ia.TEAM, v, 2)),
+                 (so, (ia.TEAM, i, 1)), (so, (ia.TEAM, 0, 1)), (sb, (ia.TARGET + i, -1)),
+                 (sb, (ia.TARGET + v, rnd.choice([0, -1]))), (f_far, (i, rnd.choice([2000, 9000])))]
+            add(13, s, [i], f)
         # messages radio d'une victoire de l'ailier (0x2d2b8)
         for a in (i, v):
-            f = [hasard(), (f_cloner, (i, v, 2000)), (sw, (0x662C, a)), (sb, (0xC30E + i, v)),
-                 (sb, (0xC30E + v, rnd.choice([i, v, -1]))), (so, (ia.EQUIPE, 0, 1)),
-                 (so, (ia.EQUIPE, v, rnd.choice([1, 2]))), (so, (ia.ETAT, i, rnd.choice([-1, 9]))),
-                 (sw, (0x3077, 0)), (sw, (0xAC, 0)), (f_pilote, (a, rnd.choice([2, 15])))]
-            ajouter(20, s, [i, 0], f)
-            ajouter(20, s, [v, a], f)
-        # ami (equipe 1) en vol : musique de la victoire (0x7fff)
-        f = [hasard(), (f_cloner, (i, v, 3000)), (so, (ia.EQUIPE, v, 1)), (sw, (0x65A, 1)),
-             (sw, (0x3077, 0)), (so, (ia.EQUIPE, i, 1)), (f_pilote, (i, rnd.choice([3, 7])))]
-        ajouter(10, s, [rnd.choice([0, v]), i], f)
-        # tir de l'ailier (662C) sur un vaisseau de l'equipe 1
+            f = [random(), (f_clone, (i, v, 2000)), (sw, (0x662C, a)), (sb, (0xC30E + i, v)),
+                 (sb, (0xC30E + v, rnd.choice([i, v, -1]))), (so, (ia.TEAM, 0, 1)),
+                 (so, (ia.TEAM, v, rnd.choice([1, 2]))), (so, (ia.STATE, i, rnd.choice([-1, 9]))),
+                 (sw, (0x3077, 0)), (sw, (0xAC, 0)), (f_pilot, (a, rnd.choice([2, 15])))]
+            add(20, s, [i, 0], f)
+            add(20, s, [v, a], f)
+        # ami (equipe 1) en flight : music de la victoire (0x7fff)
+        f = [random(), (f_clone, (i, v, 3000)), (so, (ia.TEAM, v, 1)), (sw, (0x65A, 1)),
+             (sw, (0x3077, 0)), (so, (ia.TEAM, i, 1)), (f_pilot, (i, rnd.choice([3, 7])))]
+        add(10, s, [rnd.choice([0, v]), i], f)
+        # shot de l'ailier (662C) sur un ship de l'equipe 1
         if k is not None:
-            f = [hasard(), (sw, (0x662C, i)), (f_creer, (k, 0x18, i, 0, 20)), (so, (ia.EQUIPE, 0, 1)),
+            f = [random(), (sw, (0x662C, i)), (f_create, (k, 0x18, i, 0, 20)), (so, (ia.TEAM, 0, 1)),
                  (sw, (0xBA, 1)), (sw, (0xC430, 0)), (sw, (0xC432, 0))]
             for c in range(4):
                 f.append((sw, (0xC85E + 2 * c, 0)))
-            ajouter(9, s, [k, 0, 2000, 0, 0, 256], f)
-    # leurre tire par i (0x471a4), missile qui touche (deja arme ou non)
+            add(9, s, [k, 0, 2000, 0, 0, 256], f)
+    # leurre tire par i (0x471a4), missile qui touche (deja weapon ou non)
     if v is not None:
-        f = [hasard(), (f_creer, (v, 0x1C, i, i, 3000)), (so, (ia.MANOEUVRE, i, 28)),
+        f = [random(), (f_create, (v, 0x1C, i, i, 3000)), (so, (ia.MANOEUVRE, i, 28)),
              (sb, (0xBEA8 + i, 0))]
-        ajouter(6, s, [i], f)
+        add(6, s, [i], f)
     if k is not None:
-        f = [hasard(), (f_creer, (k, 0x21, 0, 1, 5)), (sb, (0xAE75 + k, rnd.choice([0, 2]))),
+        f = [random(), (f_create, (k, 0x21, 0, 1, 5)), (sb, (0xAE75 + k, rnd.choice([0, 2]))),
              (sw, (0x6624, rnd.choice([0, 4]))), (sb, (0xC30E + k, rnd.choice([0, 1])))]
-        ajouter(4, s, [k], f)
-        f = [hasard(), (f_creer, (k, 0x21, 0, 1, 20)), (so, (0xBB8E, k, 5))]
-        ajouter(3, s, [k], f)
-    # arme 0x1B (tir pousse, 0x2e9a6), tir du joueur without place libre
-    f = [hasard(), (sw, (0xC473 + 0x33 * i, 0x1B)), (so, (0xBB8E, i, 0)), (sb, (0xC477 + 0x33 * i, 0))]
-    ajouter(7, s, [i, 0], f)
-    ajouter(8, s, [i, 0], f)
-    ajouter(8, s, [0, 0], [hasard(), (f_plein, ()), (f_eclats, ())])
+        add(4, s, [k], f)
+        f = [random(), (f_create, (k, 0x21, 0, 1, 20)), (so, (0xBB8E, k, 5))]
+        add(3, s, [k], f)
+    # weapon 0x1B (shot pousse, 0x2e9a6), shot du player without place free
+    f = [random(), (sw, (0xC473 + 0x33 * i, 0x1B)), (so, (0xBB8E, i, 0)), (sb, (0xC477 + 0x33 * i, 0))]
+    add(7, s, [i, 0], f)
+    add(8, s, [i, 0], f)
+    add(8, s, [0, 0], [random(), (f_full, ()), (f_shards, ())])
     # sante faible (agressivite), situation 6 et agressivite >= 30
-    f = [hasard(), (sb, (ia.AGRESSIVITE + i, rnd.randint(25, 40))), (sb, (0xD22C + i, 5))]
+    f = [random(), (sb, (ia.AGGRESSION + i, rnd.randint(25, 40))), (sb, (0xD22C + i, 5))]
     for c in range(4):
         f.append((sw, (0xC85E + 8 * i + 2 * c, 0)))
-    ajouter(13, s, [i], f)
-    # fiches d'objets, agressivite des objets 12 et plus
+    add(13, s, [i], f)
+    # fiches d'objects, agressivite des objects 12 et plus
     for _ in range(2):
         if k is not None:
-            ajouter(19, s, [k, rnd.choice([0x18, 0x19, 0x1A, 0x1B, 0x21]) if rnd.random() < 0.3
-                            else rnd.randint(0x22, 0x39), rnd.randint(-1, 9)], [hasard()])
-            ajouter(19, s, [k, 0x3B, -1], [hasard()])
+            add(19, s, [k, rnd.choice([0x18, 0x19, 0x1A, 0x1B, 0x21]) if rnd.random() < 0.3
+                            else rnd.randint(0x22, 0x39), rnd.randint(-1, 9)], [random()])
+            add(19, s, [k, 0x3B, -1], [random()])
         if v is not None:
-            ajouter(19, s, [v, rnd.choice(list(range(0x16)) + list(range(0x1C, 0x21))),
-                            rnd.randint(-1, 9)], [hasard()])
+            add(19, s, [v, rnd.choice(list(range(0x16)) + list(range(0x1C, 0x21))),
+                            rnd.randint(-1, 9)], [random()])
     # vague : fiches de pilote
-    f = [hasard(), (sw, (0x660B, rnd.choice([0, 1]))), (sw, (0xAC, 0)), (sw, (0x3077, rnd.choice([0, 1])))]
+    f = [random(), (sw, (0x660B, rnd.choice([0, 1]))), (sw, (0xAC, 0)), (sw, (0x3077, rnd.choice([0, 1])))]
     if rnd.random() < 0.5:
         f.append((sw, (0x9560, rnd.randint(0, 7))))
     for x in range(5, 13):
@@ -698,48 +698,48 @@ def variantes(s, types, rnd, ajouter, hasard):
         f += [(sw, (fp + 6, rnd.choice([2, 4, 8, 5, 7]))), (sw, (fp + 0x20, rnd.randint(0, 17))),
               (sb, (fp + 0x26, 0)), (sb, (fp + 0x28, formation)),
               (sb, (fp + 0x27, rnd.choice([-1, -1, 0]))), (sb, (fp + 0x1B, rnd.randint(0, 5)))]
-    ajouter(11, s, [], f)
+    add(11, s, [], f)
 
 
-def f_derriere(m, v, i, d):
-    """v derriere i, a d, son nez sur lui (memes axes)."""
-    for a in (ia.DROITE, ia.HAUT, ia.AVANT):
+def f_behind(m, v, i, d):
+    """v derriere i, a d, sound nez sur lui (memes axes)."""
+    for a in (ia.RIGHT, ia.TOP, ia.FRONT):
         m.svec(a + 12 * v, m.vec(a + 12 * i))
-    p, av = m.vec(ia.pv(i)), m.vec(ia.AVANT + 12 * i)
+    p, av = m.vec(ia.pv(i)), m.vec(ia.FRONT + 12 * i)
     m.svec(ia.pv(v), [ia.s32(x - ia.fmul(c, d << 8)) for x, c in zip(p, av)])
 
 
-def f_cote(m, v, i, d):
+def f_side(m, v, i, d):
     """v a d de i, sur sa droite."""
-    p, dr = m.vec(ia.pv(i)), m.vec(ia.DROITE + 12 * i)
+    p, dr = m.vec(ia.pv(i)), m.vec(ia.RIGHT + 12 * i)
     m.svec(ia.pv(v), [ia.s32(x + ia.fmul(c, d << 8)) for x, c in zip(p, dr)])
 
 
-def f_loin(m, i, d):
-    """i a d du joueur, en x."""
+def f_far(m, i, d):
+    """i a d du player, en x."""
     p = m.vec(ia.pv(0))
     m.svec(ia.pv(i), [ia.s32(p[0] + (d << 8)), p[1], p[2]])
 
 
-def f_eclats(m):
-    """Eclats (type 4) parmi les objets 0x22-0x29 : remplaces par les tirs du joueur."""
+def f_shards(m):
+    """Eclats (type 4) parmi les objects 0x22-0x29 : remplaces par les tirs du player."""
     for k in range(0x22, 0x2A):
         if m.o(ia.TYPE, k) == 2:
             m.so(ia.TYPE, k, 4)
 
 
-def f_creer_pres(m, v, j, d):
-    """Le vaisseau v contre j (a d du contact)."""
+def f_create_near(m, v, j, d):
+    """Le ship v contre j (a d du contact)."""
     p = m.vec(ia.pv(j))
-    r = m.o(ia.RAYON, j) + m.o(ia.RAYON, v) - d
+    r = m.o(ia.RADIUS, j) + m.o(ia.RADIUS, v) - d
     m.svec(ia.pv(v), [ia.s32(p[0] + (r << 8)), p[1], p[2]])
     m.sb(0xC078 + v, -1)
     m.sb(0xC078 + j, -1)
 
 
-def appliquer(d, forcages):
+def apply(d, forcings):
     m = MemF(d, TABLES)
-    for f, a in forcages:
+    for f, a in forcings:
         f(m, *a)
     return bytes(m.d)
 
@@ -748,21 +748,21 @@ class TropLong(Exception):
     pass
 
 
-def jouable(etats, c):
-    """Le modele joue-t-il le cas jusqu'au bout (2 s au plus, pas d'erreur autre qu'une branche
-    non modelisee) ? Sinon le cas est ecarte (etat force impossible : boucle without fin du
-    placement d'une vague, vecteur de la camera nul...)."""
+def playable(states, c):
+    """Le model played-t-il le case jusqu'au bout (2 s au plus, step d'erreur other qu'une branche
+    non modelisee) ? Sinon le case est ecarte (state force impossible : loop without over du
+    placement d'une vague, vector de la camera nul...)."""
     import signal
 
-    def alarme(*_):
+    def alarm(*_):
         raise TropLong()
-    op, s, forcages, args = c
-    if op in PARTIES:                    # (partie entiere : comparee pas a pas)
+    op, s, forcings, args = c
+    if op in PARTS:                    # (part entiere : comparee step a step)
         return True
-    signal.signal(signal.SIGALRM, alarme)
+    signal.signal(signal.SIGALRM, alarm)
     signal.setitimer(signal.ITIMER_REAL, 2)
     try:
-        d = appliquer(etats[s], forcages) if forcages else etats[s]
+        d = apply(states[s], forcings) if forcings else states[s]
         OPS[op][1](MemT(d), args)
     except ia.NonModelise:
         pass
@@ -773,39 +773,39 @@ def jouable(etats, c):
     return True
 
 
-LOTS = RACINE / "build/data/iat_lots"     # lots : etats et cas (memoire du Falcon)
-TAILLE_LOT = 6 << 20
+LOTS = ROOT / "build/data/iat_lots"     # lots : states et case (memoire du Falcon)
+SIZE_BATCH = 6 << 20
 
 
-def cas(graine, ops):
-    """Cas -> lots build/data/iat_lots/LOTn.BIN (au plus 6 Mo : etats en ordre 68000, puis cas ;
-    format de src/iat.s) ; le nombre de lots est ecrit dans LOTS.TXT."""
-    etats = charger_etats()
-    rnd = random.Random(graine)
-    liste = lister_cas(etats, rnd, ops)
-    n0 = len(liste)
-    liste = [c for c in liste if jouable(etats, c)]
-    if len(liste) != n0:
-        print(f"{n0 - len(liste)} cas ecartes (le modele ne les joue pas)")
+def case(seed, ops):
+    """Cas -> lots build/data/iat_lots/LOTn.BIN (au plus 6 Mo : states en order 68000, puis case ;
+    format de src/iat.s) ; le number de lots est written inside LOTS.TXT."""
+    states = load_states()
+    rnd = random.Random(seed)
+    lst = list_case(states, rnd, ops)
+    n0 = len(lst)
+    lst = [c for c in lst if playable(states, c)]
+    if len(lst) != n0:
+        print(f"{n0 - len(lst)} case ecartes (le model ne les played step)")
     images = {}
-    lots, lot, size = [], None, 0
-    for op, s, forcages, args in liste:
+    lots, batch, size = [], None, 0
+    for op, s, forcings, args in lst:
         if s not in images:
-            images[s] = etat68.convertir(etats[s])
+            images[s] = state68.convert(states[s])
         corr = b""
-        if forcages:
-            im = etat68.convertir(appliquer(etats[s], forcages))
+        if forcings:
+            im = state68.convert(apply(states[s], forcings))
             diff = [a for a in range(0x10000) if im[a] != images[s][a]]
             corr = b"".join(struct.pack(">HBB", a, im[a], 0) for a in diff)
-        if lot is None or (s not in lot[0] and size + 0x10000 + len(corr) > TAILLE_LOT):
-            lot, size = ([], []), 6
-            lots.append(lot)
-        if s not in lot[0]:
-            lot[0].append(s)
+        if batch is None or (s not in batch[0] and size + 0x10000 + len(corr) > SIZE_BATCH):
+            batch, size = ([], []), 6
+            lots.append(batch)
+        if s not in batch[0]:
+            batch[0].append(s)
             size += 0x10000
-        script = coder_script(script_entrees(random.Random(args[1]), args[0])) if op in SCRIPTEES \
+        script = encode_script(script_entrees(random.Random(args[1]), args[0])) if op in SCRIPTED \
             else b""
-        lot[1].append(struct.pack(">HH6iH", op, lot[0].index(s), *[ia.s32(x) for x in args],
+        batch[1].append(struct.pack(">HH6iH", op, batch[0].index(s), *[ia.s32(x) for x in args],
                                   len(corr) // 4) + corr + struct.pack(">I", len(script)) + script)
         size += 34 + len(corr) + len(script)
     LOTS.mkdir(parents=True, exist_ok=True)
@@ -817,187 +817,187 @@ def cas(graine, ops):
             data += images[s]
         data += struct.pack(">I", len(cs)) + b"".join(cs)
         (LOTS / f"LOT{n}.BIN").write_bytes(data)
-        (LOTS / f"ETATS{n}.TXT").write_text(" ".join(map(str, ets)))
+        (LOTS / f"STATES{n}.TXT").write_text(" ".join(map(str, ets)))
     (LOTS / "LOTS.TXT").write_text(str(len(lots)))
-    print(f"{len(etats)} etats, {len(liste)} cas, {len(lots)} lots -> {LOTS.relative_to(RACINE)}")
-    return liste
+    print(f"{len(states)} states, {len(lst)} case, {len(lots)} lots -> {LOTS.relative_to(ROOT)}")
+    return lst
 
 
-def lire_sortie(fichier):
-    """Enregistrements de IAT.BIN : (code, valeur, affichages, sons, mots longs changes) ; un
-    par cas, plus un par pas pour le pas en continu (op 21)."""
-    s = fichier.read_bytes() if fichier.exists() else b""
+def read_output(fname):
+    """Enregistrements de IAT.BIN : (code, value, displays, sounds, words longs changes) ; un
+    par case, plus un par step pour le step en continuous (op 21)."""
+    s = fname.read_bytes() if fname.exists() else b""
     p, res = 0, []
     while True:
         if p + 8 > len(s):
             break
         code, val, naff = struct.unpack_from(">hiH", s, p)
         p += 8
-        affs = list(struct.unpack_from(">%dI" % naff, s, p))
+        disps = list(struct.unpack_from(">%dI" % naff, s, p))
         p += 4 * naff
         nson, ndiff = struct.unpack_from(">HI", s, p)
         p += 6
         diffs = [struct.unpack_from(">HI", s, p + 6 * k) for k in range(ndiff)]
         p += 6 * ndiff
-        res.append((code, val, affs, nson, diffs))
+        res.append((code, val, disps, nson, diffs))
     return res
 
 
-def carte_tailles():
+def map_sizes():
     t = {}
-    for a, n, size in etat68.carte():
+    for a, n, size in state68.navmap():
         for k in range(n):
             t[(a + size * k) & 0xFFFF] = size
     return t
 
 
-# Mots lus a l'interieur d'un mot long de la carte, traites a part par le 68030 : mot bas du mot
-# long +0xC des classes (minuteur des projectiles : lu en +0xE) ; equipe de l'objet -1 (BE92 : mot
-# haut de l'energie du vaisseau 9, lu en BE90).
-ALIAS = {(etat68.CLASSES + etat68.TCLASSE * k + 0xC, 2) for k in range(etat68.NCLASSES)} | {
+# Mots read a l'interieur d'un word long de la navmap, traites a part par le 68030 : word bas du word
+# long +0xC des classes (timer des projectiles : lu en +0xE) ; equipe de l'objet -1 (BE92 : word
+# haut de l'energie du ship 9, lu en BE90).
+ALIAS = {(state68.CLASSES + state68.TCLASSE * k + 0xC, 2) for k in range(state68.NCLASSES)} | {
     (0xBE92, 2)} | {
-    # (0x2c9c0, liste de 10 armes pleine : octet b + 0x37, dans le mot de depart de la premiere
-    # arme du vaisseau suivant, ecrit en b + 0x36 par le 68030)
+    # (0x2c9c0, lst de 10 armes pleine : octet b + 0x37, inside le word de departure de la premiere
+    # weapon du ship following, written en b + 0x36 par le 68030)
     (0xC472 + 0x33 * i + 0x37, 1) for i in range(9)} | {
-    # equipe des objets 10-14 (octets des etapes BEA8-BEB1, lus a part : combat.i, equipe)
+    # equipe des objects 10-14 (raw des stages BEA8-BEB1, read a part : combat.i, equipe)
     (0xBE94 + 2 * i, 2) for i in range(10, 15)} | {
-    # etat des objets 10-60 (dans les places en formation, CA6A) : lu avant le type, without effet
-    # sur le resultat (0x2d349 : objets de type < 11 ; 0x2e7c5 : type < 12)
+    # state des objects 10-60 (inside les places en formation, CA6A) : lu before le type, without effet
+    # sur le resultat (0x2d349 : objects de type < 11 ; 0x2e7c5 : type < 12)
     (0xCA56 + 2 * i, 2) for i in range(10, 61)} | {
-    # pointeur d'images 769 (mot long ecrit par 0x3f068, lu en deux mots par 0x2244c)
+    # pointeur d'images 769 (word long written par 0x3f068, lu en deux words par 0x2244c)
     (0x769, 4)} | {
-    # pointeur +0x18 des classes (script : un mot ; images des capitaux : mot long, deux mots)
-    (etat68.CLASSES + etat68.TCLASSE * k + 0x18, 4) for k in range(etat68.NCLASSES)}
+    # pointeur +0x18 des classes (script : un word ; images des capitaux : word long, deux words)
+    (state68.CLASSES + state68.TCLASSE * k + 0x18, 4) for k in range(state68.NCLASSES)}
 
 
-NOMS_CHAMPS = None
+NAMES_FIELDS = None
 
 
-def nom_adresse(a):
-    """Nom lisible d'une adresse (tableau de l'objet le plus proche en dessous)."""
-    global NOMS_CHAMPS
-    if NOMS_CHAMPS is None:
-        NOMS_CHAMPS = sorted((v, k) for k, v in vars(ia).items()
+def name_address(a):
+    """Nom lisible d'une address (tableau de l'objet le plus near en dessous)."""
+    global NAMES_FIELDS
+    if NAMES_FIELDS is None:
+        NAMES_FIELDS = sorted((v, k) for k, v in vars(ia).items()
                              if k.isupper() and isinstance(v, int) and 0x100 <= v < 0x10000)
     best = None
-    for v, k in NOMS_CHAMPS:
+    for v, k in NAMES_FIELDS:
         if v <= a:
             best = (v, k)
     return f"{a:04x}" + (f" ({best[1]}+{a - best[0]:x})" if best and a - best[0] < 0x300 else "")
 
 
-def releve_carte(m, tailles, manquants, conflits, op):
-    """Mots et mots longs lus ou ecrits par le modele absents de la carte ; octets dans un mot."""
-    for a, ts in m.acces.items():
+def record_map(m, sizes, absent, conflicts, op):
+    """Mots et words longs read ou written par le model absents de la navmap ; raw inside un word."""
+    for a, ts in m.access.items():
         for t in ts:
-            if t in (2, 4) and tailles.get(a) != t and (a, t) not in ALIAS:
-                manquants.setdefault((a, t), op)
+            if t in (2, 4) and sizes.get(a) != t and (a, t) not in ALIAS:
+                absent.setdefault((a, t), op)
             if t == 1 and (a, 1) not in ALIAS:
                 for b in (a - 1, a - 2, a - 3):
-                    if tailles.get(b, 0) > a - b:
-                        conflits.setdefault(a, op)
+                    if sizes.get(b, 0) > a - b:
+                        conflicts.setdefault(a, op)
 
 
-ARRETS = {}                              # pas en continu : branches non modelisees rencontrees
+STOPS = {}                              # step en continuous : branches non modelisees rencontrees
 
 
-def sauter(sortie, r, n):
-    """Saute les enregistrements restants d'une partie (au plus n : jusqu'a celui d'une branche
+def skip(output, r, n):
+    """Saute les enregistrements restants d'une part (au plus n : jusqu'a celui d'une branche
     non modelisee, qui la termine)."""
-    while n > 0 and r < len(sortie):
+    while n > 0 and r < len(output):
         r += 1
         n -= 1
-        if sortie[r - 1][0]:
+        if output[r - 1][0]:
             break
     return r
 
 
-def continu(m, image, sortie, r, npas, stats, exemples, ident, op=CONTINU):
-    """Pas en continu : le modele joue npas pas complets a la suite ; chaque pas est compare a
-    l'enregistrement du 68030 (etat : celui du pas precedent + ses changements). Une branche non
-    modelisee arrete la partie (des deux cotes). Rend l'indice de l'enregistrement suivant."""
+def continuous(m, image, output, r, npas, stats, examples, ident, op=CONTINUOUS):
+    """Pas en continuous : le model played npas step complets a la rest ; chaque step est compare a
+    l'enregistrement du 68030 (state : celui du step precedent + ses changements). Une branche non
+    modelisee arrete la part (des deux cotes). Rend l'indice de l'enregistrement following."""
     st = stats.setdefault(op, [0, 0, 0, 0])
-    script = script_entrees(random.Random(ident[1][1]), npas) if op in SCRIPTEES else None
+    script = script_entrees(random.Random(ident[1][1]), npas) if op in SCRIPTED else None
     st[0] += 1
     final = bytearray(image)
-    faux = []
+    wrong = []
     for k in range(npas + 1):
-        if r >= len(sortie):
-            faux.append(("sortie incomplete", k))
+        if r >= len(output):
+            wrong.append(("output incomplete", k))
             break
-        code, val, affs, nson, diffs = sortie[r]
+        code, val, disps, nson, diffs = output[r]
         r += 1
         for a, v in diffs:
             struct.pack_into(">I", final, a, v)
-        if k == npas:                     # (enregistrement de fin du cas)
+        if k == npas:                     # (enregistrement de over du case)
             if code or diffs:
-                faux.append(("fin", code, len(diffs)))
+                wrong.append(("over", code, len(diffs)))
             break
-        m.journal, m.nsons = [], 0
+        m.log, m.nsons = [], 0
         nm = None
         try:
             if op == STAGE and k == 0:
                 mission.F_stage_trainsim(m)
             elif op == MISSION and k == 0:
                 mission.F_mission(m, ident[1][2], ident[1][3])
-            elif op in SCRIPTEES:
-                m.tour(script[k - (op in (STAGE, MISSION))])
-                if ia.loop_turn(m) != val and not faux:
-                    faux.append(("valeur", k, val))
+            elif op in SCRIPTED:
+                m.turn(script[k - (op in (STAGE, MISSION))])
+                if ia.loop_turn(m) != val and not wrong:
+                    wrong.append(("value", k, val))
             else:
                 ia.F_5515(m)
         except ia.NonModelise as e:
             nm = str(e)
         except Exception as e:
-            faux.append(("modele", k, repr(e)))
-            r = sauter(sortie, r, npas - k)
+            wrong.append(("model", k, repr(e)))
+            r = skip(output, r, npas - k)
             break
         if nm is not None or code:
             if (nm is None) != (code == 0):
-                faux.append(("non modelise", k, code, nm))
+                wrong.append(("non modelise", k, code, nm))
             st[3] += 1
-            ARRETS[f"{nm} (pas {k})"] = ARRETS.get(f"{nm} (pas {k})", 0) + 1
+            STOPS[f"{nm} (step {k})"] = STOPS.get(f"{nm} (step {k})", 0) + 1
             if not code:
-                r = sauter(sortie, r, npas - k)
+                r = skip(output, r, npas - k)
             break
         st[2] += 1
-        att = etat68.convertir(bytes(m.d))
+        att = state68.convert(bytes(m.d))
         if bytes(final) != att:
-            ecarts = [a for a in range(0x10000) if final[a] != att[a]]
-            faux.append(("etat", k, len(ecarts), [(nom_adresse(a), final[a], att[a])
-                                                  for a in ecarts[:6]]))
-        if affs != m.journal:
-            faux.append(("affichages", k, [hex(x) for x in affs], [hex(x) for x in m.journal]))
+            gaps = [a for a in range(0x10000) if final[a] != att[a]]
+            wrong.append(("state", k, len(gaps), [(name_address(a), final[a], att[a])
+                                                  for a in gaps[:6]]))
+        if disps != m.log:
+            wrong.append(("displays", k, [hex(x) for x in disps], [hex(x) for x in m.log]))
         if nson != m.nsons:
-            faux.append(("sons", k, nson, m.nsons))
-        if faux:
-            r = sauter(sortie, r, npas - k)
+            wrong.append(("sounds", k, nson, m.nsons))
+        if wrong:
+            r = skip(output, r, npas - k)
             break
-    if faux:
+    if wrong:
         st[1] += 1
-        if len(exemples) < 12:
-            exemples.append((OPS[op][0],) + ident + (faux[:3],))
+        if len(examples) < 12:
+            examples.append((OPS[op][0],) + ident + (wrong[:3],))
     return r
 
 
-def comparer():
-    etats = charger_etats()
-    tailles = carte_tailles()
-    manquants, conflits = {}, {}
-    stats, exemples = {}, []
-    incomplet = False
-    for lot in range(int((LOTS / "LOTS.TXT").read_text())):
-        data = (LOTS / f"LOT{lot}.BIN").read_bytes()
-        ets = [int(x) for x in (LOTS / f"ETATS{lot}.TXT").read_text().split()]
+def compare():
+    states = load_states()
+    sizes = map_sizes()
+    absent, conflicts = {}, {}
+    stats, examples = {}, []
+    incomplete = False
+    for batch in range(int((LOTS / "LOTS.TXT").read_text())):
+        data = (LOTS / f"LOT{batch}.BIN").read_bytes()
+        ets = [int(x) for x in (LOTS / f"STATES{batch}.TXT").read_text().split()]
         k = 2 + 0x10000 * len(ets)
         n = struct.unpack_from(">I", data, k)[0]
         k += 4
-        sortie = lire_sortie(LOTS / f"LEAVE{lot}.BIN")
-        r = 0                            # enregistrement suivant
+        output = read_output(LOTS / f"OUTPUT{batch}.BIN")
+        r = 0                            # enregistrement following
         for c in range(n):
-            if r >= len(sortie):
-                print(f"lot {lot} : sortie incomplete (cas {c} sur {n})")
-                incomplet = True
+            if r >= len(output):
+                print(f"batch {batch} : output incomplete (case {c} sur {n})")
+                incomplete = True
                 break
             op, sl, *args, npat = struct.unpack_from(">HH6iH", data, k)
             k += 30
@@ -1005,17 +1005,17 @@ def comparer():
             k += 4 * npat
             k += 4 + struct.unpack_from(">I", data, k)[0]       # (script des entrees)
             s = ets[sl]
-            origine = bytearray(data[2 + 0x10000 * sl:2 + 0x10000 * (sl + 1)])
+            origin = bytearray(data[2 + 0x10000 * sl:2 + 0x10000 * (sl + 1)])
             for a, v in corr:
-                origine[a] = v
-            # modele : etat force (les forcages sont rejoues depuis l'image, reconvertie en
+                origin[a] = v
+            # model : state force (les forcings sont rejoues depuis l'image, reconvertie en
             # petit-boutiste)
-            m = MemT(etat68.inverser(bytes(origine)) if corr else etats[s], c)
-            if op in PARTIES:
-                r = continu(m, origine, sortie, r, args[0], stats, exemples, (s, args, corr[:4]), op)
-                releve_carte(m, tailles, manquants, conflits, op)
+            m = MemT(state68.invert(bytes(origin)) if corr else states[s], c)
+            if op in PARTS:
+                r = continuous(m, origin, output, r, args[0], stats, examples, (s, args, corr[:4]), op)
+                record_map(m, sizes, absent, conflicts, op)
                 continue
-            code, val, affs, nson, diffs = sortie[r]
+            code, val, disps, nson, diffs = output[r]
             r += 1
             nm = None
             try:
@@ -1023,58 +1023,58 @@ def comparer():
             except ia.NonModelise as e:
                 nm = str(e)
                 rv = None
-            releve_carte(m, tailles, manquants, conflits, op)
+            record_map(m, sizes, absent, conflicts, op)
             st = stats.setdefault(op, [0, 0, 0])
             st[0] += 1
-            faux = []
+            wrong = []
             if nm is not None or code:
                 st[2] += 1
                 if (nm is None) != (code == 0):
-                    faux.append(("non modelise", code, nm))
+                    wrong.append(("non modelise", code, nm))
             else:
-                final = bytearray(origine)
+                final = bytearray(origin)
                 for a, v in diffs:
                     struct.pack_into(">I", final, a, v)
-                att = etat68.convertir(bytes(m.d))
+                att = state68.convert(bytes(m.d))
                 if bytes(final) != att:
-                    ecarts = [a for a in range(0x10000) if final[a] != att[a]]
-                    faux.append(("etat", len(ecarts), [(nom_adresse(a), final[a], att[a]) for a in ecarts[:6]]))
+                    gaps = [a for a in range(0x10000) if final[a] != att[a]]
+                    wrong.append(("state", len(gaps), [(name_address(a), final[a], att[a]) for a in gaps[:6]]))
                 if rv is not None and ia.m16(rv) != ia.m16(val):
-                    faux.append(("valeur", val, rv))
-                if affs != m.journal:
-                    faux.append(("affichages", [hex(x) for x in affs], [hex(x) for x in m.journal]))
+                    wrong.append(("value", val, rv))
+                if disps != m.log:
+                    wrong.append(("displays", [hex(x) for x in disps], [hex(x) for x in m.log]))
                 if nson != m.nsons:
-                    faux.append(("sons", nson, m.nsons))
-            if faux:
+                    wrong.append(("sounds", nson, m.nsons))
+            if wrong:
                 st[1] += 1
-                if len(exemples) < 12:
-                    exemples.append((OPS[op][0], s, args, corr[:4], faux))
-    for op, (nb, f, nm, *fin) in sorted(stats.items()):
-        if op in PARTIES:
-            print(f"  {op:2d} {OPS[op][0]:24s} {nb:6d} parties, {nm} pas compares, {f} ecart(s)"
-                  + f" ({fin[0]} arretees par une branche non modelisee"
-                  + "".join(f" ; {n} : {x}" for x, n in sorted(ARRETS.items())) + ")")
+                if len(examples) < 12:
+                    examples.append((OPS[op][0], s, args, corr[:4], wrong))
+    for op, (nb, f, nm, *over) in sorted(stats.items()):
+        if op in PARTS:
+            print(f"  {op:2d} {OPS[op][0]:24s} {nb:6d} parties, {nm} step compares, {f} gap(s)"
+                  + f" ({over[0]} arretees par une branche non modelisee"
+                  + "".join(f" ; {n} : {x}" for x, n in sorted(STOPS.items())) + ")")
             continue
-        print(f"  {op:2d} {OPS[op][0]:24s} {nb:6d} cas, {f} ecart(s)"
+        print(f"  {op:2d} {OPS[op][0]:24s} {nb:6d} case, {f} gap(s)"
               + (f" ({nm} non modelises)" if nm else ""))
-    for x in exemples:
+    for x in examples:
         print("  ex.", x)
-    if manquants:
-        print(f"  carte : {len(manquants)} champs absents ou de size differente :")
-        for (a, t), op in sorted(manquants.items())[:None if os.environ.get("TOUT") else 40]:
-            print(f"    {nom_adresse(a)} size {t} (carte : {tailles.get(a)}) op {op}")
-    if conflits:
-        print(f"  carte : {len(conflits)} octets lus dans un mot de la carte :")
-        for a, op in sorted(conflits.items())[:20]:
-            print(f"    {nom_adresse(a)} op {op}")
-    return 1 if exemples or incomplet else 0
+    if absent:
+        print(f"  navmap : {len(absent)} champs absents ou de size differente :")
+        for (a, t), op in sorted(absent.items())[:None if os.environ.get("TOUT") else 40]:
+            print(f"    {name_address(a)} size {t} (navmap : {sizes.get(a)}) op {op}")
+    if conflicts:
+        print(f"  navmap : {len(conflicts)} raw read inside un word de la navmap :")
+        for a, op in sorted(conflicts.items())[:20]:
+            print(f"    {name_address(a)} op {op}")
+    return 1 if examples or incomplete else 0
 
 
 if __name__ == "__main__":
     c = sys.argv[1]
-    if c == "cas":
-        graine = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+    if c == "case":
+        seed = int(sys.argv[2]) if len(sys.argv) > 2 else 1
         ops = set(int(x) for x in sys.argv[3].split(",")) if len(sys.argv) > 3 else set(OPS)
-        cas(graine, ops)
+        case(seed, ops)
     else:
-        sys.exit(comparer())
+        sys.exit(compare())

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Vue brute 1 bit/pixel d'un fichier, pour reperer visuellement sa structure.
+"""Vue brute 1 bit/pixel d'un fname, pour reperer visuellement sa structure.
 
-Usage : bitview.py fichier sortie.png [largeur_pixels=320] [hauteur_colonne=640]
-Les lignes sont reparties en colonnes de `hauteur_colonne` pour garder une image compacte.
+Usage : bitview.py fname output.png [largeur_pixels=320] [hauteur_colonne=640]
+Les lines sont reparties en colonnes de `hauteur_colonne` pour garder une image compacte.
 """
 import sys
 

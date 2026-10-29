@@ -9,8 +9,8 @@ mkdir -p "$(dirname "$OUT")"
 OUT="$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")"
 TMP="$(mktemp -d)"
 SDL_VIDEODRIVER=dummy "$HATARI" "${HATARI_OPTS[@]}" \
-  --sound 49170 --sound-sync on --fast-forward off --avirecord on --avi-file "$TMP/son.avi" \
+  --sound 49170 --sound-sync on --fast-forward off --avirecord on --avi-file "$TMP/sound.avi" \
   --run-vbls "$VBL" --auto "C:\\$PRG" > "$TMP/log.txt" 2>&1
-"$ROOT/tools/venv/bin/python" "$ROOT/tools-py/avi_sound.py" "$TMP/son.avi" "$OUT" || {
+"$ROOT/tools/venv/bin/python" "$ROOT/tools-py/avi_sound.py" "$TMP/sound.avi" "$OUT" || {
   tail -20 "$TMP/log.txt" >&2; rm -rf "$TMP"; exit 1; }
 rm -rf "$TMP"

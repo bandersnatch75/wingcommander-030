@@ -4,7 +4,7 @@
 ; l'original : tampon hors ecran recopie par 0x54f8), sous-titres dans A98E (lignes 152 a 199,
 ; contexte A82A) ; degats tires au hasard (9A90) ; lutins 3, 4, 0, 2 ; 30 images (le chasseur
 ; avance), 30 avec le mecanicien qui parle ; sous-titre selon l'etat du chasseur ; attente (0x7adb :
-; crochet_attente, VOL.PRG). Avec AFFICHAGE (appontage.i : lutins).
+; crochet_attente, VOL.PRG). Avec AFFICHAGE (landing.i : lutins).
 
 	section	text
 
@@ -61,7 +61,7 @@ F_74e5:
 	tst.l	(a1)
 	bne.s	.c
 	move.l	d1,-(sp)
-	poignee	#0,d0,d1
+	handle	#0,d0,d1
 	move.l	d1,(a1)
 	move.l	(sp)+,d1
 .c:	move.l	(a1),6(a0)
@@ -278,19 +278,19 @@ F_39c55:
 	add.b	#$11,d0
 	move.b	d0,$9d64(a5)
 	ext.w	d0
-	poignee	d0,#8,d1		; chasseur (fichier du cockpit, bloc 8)
+	handle	d0,#8,d1		; chasseur (fichier du cockpit, bloc 8)
 	move.l	d1,$9ad8(a5)
-	poignee	#1,#1,d1		; SCRAMBLE.VGA : hangar (1), support (3), lutins (4), degats (9),
+	handle	#1,#1,d1		; SCRAMBLE.VGA : hangar (1), support (3), lutins (4), degats (9),
 	move.l	d1,$9abc(a5)		;  mecanicien (5), bouche (6)
-	poignee	#1,#3,d1
+	handle	#1,#3,d1
 	move.l	d1,$9ac4(a5)
-	poignee	#1,#4,d5
-	poignee	#1,#9,d1
+	handle	#1,#4,d5
+	handle	#1,#9,d1
 	move.l	d1,$9b12(a5)
-	poignee	#1,#5,d1
+	handle	#1,#5,d1
 	move.l	d1,$9ac0(a5)
 	move.b	#1,$9adc(a5)
-	poignee	#1,#6,d1
+	handle	#1,#6,d1
 	move.l	d1,$9ad4(a5)
 	bsr	F_54aa
 	move.w	#$9ed6,$9aae(a5)
@@ -422,5 +422,5 @@ F_39c55:
 	dc.w	$7e,-$d,-$1c,0
 
 	section	bss
-hook_wait: ds.l	1		; attente du debriefing (0x7adb ; VOL.PRG : voljeu.s) : d0.w = ticks
+hook_wait: ds.l	1		; attente du debriefing (0x7adb ; VOL.PRG : flight_game.s) : d0.w = ticks
 	section	text

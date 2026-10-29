@@ -93,7 +93,7 @@ remove_ikbd:
 	clr.l	(a0)
 	clr.l	cmd_slot
 .r:	move.l	ikbd_old,d0
-	beq.s	.fin
+	beq.s	.over
 	move.w	sr,-(sp)
 	move.w	#$2700,sr
 	move.l	d0,VEC_ACIA.w
@@ -103,7 +103,7 @@ remove_ikbd:
 	move.w	#25,-(sp)
 	trap	#14
 	addq.l	#8,sp
-.fin:	rts
+.over:	rts
 
 ; Souris relative en plus des evenements du joystick 1 (a appeler apres installer_ikbd)
 enable_mouse:
@@ -172,9 +172,9 @@ ikbd_irq:
 	bsr.s	ikbd_byte
 	bra.s	.encore
 .midi:	btst	#0,ACIA_MIDI.w		; vider l'ACIA MIDI (meme interruption)
-	beq.s	.fin
+	beq.s	.over
 	move.b	ACIA_MIDI+2.w,d0
-.fin:	movem.l	(sp)+,d0-d1/a0
+.over:	movem.l	(sp)+,d0-d1/a0
 	bclr	#6,MFP_ISRB.w		; fin d'interruption (MFP en mode EOI logiciel)
 	rte
 
@@ -196,11 +196,11 @@ ikbd_byte:
 	cmp.b	#$ff,ikbd_type
 	bne.s	.s
 	move.b	d0,joy1
-.fin:	rts
+.over:	rts
 .s:	move.b	ikbd_type,d1		; souris relative : $f8-$fb (bit 0 droit, bit 1 gauche)
 	and.b	#$fc,d1
 	cmp.b	#$f8,d1
-	bne.s	.fin
+	bne.s	.over
 	ext.w	d0
 	tst.b	ikbd_left
 	beq.s	.dy

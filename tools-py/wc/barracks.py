@@ -15,8 +15,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 import bar  # noqa: E402
 import cockpit  # noqa: E402
 import ia  # noqa: E402
-import pilotes as P  # noqa: E402
-import texte as T  # noqa: E402
+import pilots as P  # noqa: E402
+import wctext as T  # noqa: E402
 
 BARRACKS_FILE, BARRACKS_BLOCK = 5, 0xC
 SCENE = bar.SCENE
@@ -56,15 +56,15 @@ def start(m):
     0xae23(13) and period 13 + 0xae23(12); drop off (-99), its countdown 20, splash ended (0x31),
     lamp on; 0x38385: used or not, texts) ; the scene (0x38429) ; mouse at (160, 100). -> state."""
     s = Barracks()
-    m.affichage(0x3F764, 0x23)
-    m.affichage(0x7EEB, 0x23, 2, 1)
+    m.display(0x3F764, 0x23)
+    m.display(0x7EEB, 0x23, 2, 1)
     for k, v in enumerate((0xA000, m.w(SCREEN + 2), 0, 0, 0x13F, 0xC7, 0, 0xA000)):
         m.sw(SCENE + 2 * k, v)
     m.d[SCENE:SCENE + 0x10] = m.d[SCREEN:SCREEN + 0x10]
     bar._desc_full(m, SCENE)
     m.d[STATUS_DESC:STATUS_DESC + 0x10] = m.d[SCREEN:SCREEN + 0x10]
-    m.affichage(0x3EEDA, 0)
-    s.background = m.affichage_l(0x72DB, BARRACKS_FILE, BARRACKS_BLOCK, 0)
+    m.display(0x3EEDA, 0)
+    s.background = m.display_l(0x72DB, BARRACKS_FILE, BARRACKS_BLOCK, 0)
     m.sw(0x98F8, ZONES)
     m.sw(0x98FA, TEXTS)
     m.sw(0x98FC, m.w(DEFAULT_TEXT))
@@ -124,7 +124,7 @@ def step(m, s):
             s.drop_v += 1
             if s.drop_y > 0x73:
                 s.drop_y, s.splash, s.drop_wait = -99, 0x25, 0x14
-                cockpit.son(m, 0x62E, 0, 0x7F, 0x78, 1, 0xA)
+                cockpit.sound(m, 0x62E, 0, 0x7F, 0x78, 1, 0xA)
     if s.drop_y != -99:
         _image(m, 0x12A, s.drop_y, s, _div(s.drop_y, 0x28) + 0x1B)
         _image(m, 0x131, 0x2E, s, 0x23)
@@ -156,9 +156,9 @@ def status(m, s):
     m.d[0x9772:0x9772 + 0x40] = (bytes(m.d[t:m.d.index(0, t) + 1]) + bytes(0x40))[:0x40]
     T.F_d820(m, STATUS_CTX)
     if bar._has_screen(m):
-        T.F_109b2(m, cockpit.chaine_ds(m, 0x1C18), 0, 0xBC, 0x9772)
+        T.F_109b2(m, cockpit.string_ds(m, 0x1C18), 0, 0xBC, 0x9772)
     else:
-        m.affichage(0x109B2, 0x1C18, 0, 0xBC, 0x9772)
+        m.display(0x109B2, 0x1C18, 0, 0xBC, 0x9772)
 
 
 def zone_at(m, x, y):
@@ -193,8 +193,8 @@ def click(m, s, x, y):
 
 def finish(m, s):
     """End (0x38cf4): slot texts released (0x37eae), background, font, music."""
-    m.affichage(0x10612, s.background)
-    m.affichage(0x7550, 0)
-    m.affichage(0x7F11)
-    m.affichage(0x3F7B4, 0x23)
+    m.display(0x10612, s.background)
+    m.display(0x7550, 0)
+    m.display(0x7F11)
+    m.display(0x3F7B4, 0x23)
 

@@ -1,16 +1,16 @@
-# Du lancement de WC.EXE au combat du TrainSim (banc.py -s ; ticks de 60 Hz) : intro passee,
+# Du lancement de WC.EXE au combat du TrainSim (bench.py -s ; ticks de 60 Hz) : intro passee,
 # nouvelle campagne (le jeu commence au TrainSim : explosion et "Game Over" scriptes, puis nom et
 # indicatif), tableau des scores, bar, TrainSim, choix de l'adversaire (Salthi), puis ~5 s de
 # combat sans commande. Captures : ajouter des lignes '+N image fichier.png'.
-400 touche esc
-+150 touche esc
-+150 touche esc
-+150 clic 170 55              # Start Vega Campaign
-+500 texte colombani
-+10 touche entree
-+30 texte falcon
-+10 touche entree
-+120 touche entree            # tableau des scores -> bar
-+155 clic 50 120              # TrainSim (a gauche du bar)
-+155 clic 72 45               # Salthi (en haut a gauche : le plus facile)
+400 key esc
++150 key esc
++150 key esc
++150 click 170 55              # Start Vega Campaign
++500 text colombani
++10 key enter
++30 text falcon
++10 key enter
++120 key enter            # tableau des scores -> bar
++155 click 50 120              # TrainSim (a gauche du bar)
++155 click 72 45               # Salthi (en haut a gauche : le plus facile)
 +400                          # (combat : Time 2 400 environ au depart, -1 par pas)

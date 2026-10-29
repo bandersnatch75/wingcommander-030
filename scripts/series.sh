@@ -4,7 +4,7 @@
 # Usage : scripts/series.sh PROG.PRG VBL_DEBUT NOMBRE [PAS] [DOSSIER]
 #   captures aux VBL debut, debut+pas, ... dans DOSSIER/vNNNN.png (defaut : shots/serie)
 source "$(dirname "$0")/hatari-common.sh"
-PRG="$1"; V0="$2"; N="$3"; P="${4:-1}"; OUT="${5:-$ROOT/shots/serie}"
+PRG="$1"; V0="$2"; N="$3"; P="${4:-1}"; OUT="${5:-$ROOT/shots/series}"
 make -C "$ROOT" -s || exit 1
 mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"; rm -f "$OUT"/v*.png
 T="$(mktemp -d)"; : > "$T/i.ini"
@@ -18,4 +18,4 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$HATARI" "${HATARI_OPTS[@]}" \
   --run-vbls $((V0 + N * P + 5)) --auto "C:\\$PRG" > "$T/log" 2>&1
 n=$(ls "$OUT"/v*.png 2>/dev/null | wc -l | tr -d ' ')
 [ "$n" -eq "$N" ] || { tail -20 "$T/log" >&2; echo "$n captures sur $N" >&2; rm -rf "$T"; exit 1; }
-rm -rf "$T"; echo "$N captures dans $OUT"
+rm -rf "$T"; echo "$N captures inside $OUT"

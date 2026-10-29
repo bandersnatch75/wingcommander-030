@@ -53,7 +53,7 @@ main:
 	move.l	#t_tt,exit_msg
 	rts
 .falcon:
-	move.l	a6,ecran
+	move.l	a6,scrn
 	move.l	#WIDE*200,d0		; image large des tests 4-6 (ST-RAM : lue par le Videl)
 	bsr	alloc_stram
 	bne.s	.ok
@@ -64,7 +64,7 @@ main:
 	tst.w	vga_monitor
 	beq.s	.r
 	moveq	#2,d0
-.r:	move.w	d0,facteur
+.r:	move.w	d0,factor
 	lea	PALETTE,a0		; etat a rendre
 	lea	pal_saved,a1
 	move.w	#255,d0
@@ -87,7 +87,7 @@ main:
 	bset	#0,IMRA.w
 	move.w	#$2300,sr
 	clr.w	test			; reference du temps libre : sans Timer B, 25 images
-	bsr	preparer
+	bsr	prepare
 	moveq	#25,d7
 .ref:	bsr	count_image
 	cmp.l	reference,d0
@@ -99,36 +99,36 @@ main:
 	if	COMPENSATE
 	st	compense
 	endif
-	bsr	preparer
-.boucle:
+	bsr	prepare
+.loop:
 	bsr	count_image
 	bsr	barre
 	bsr	key_pressed
-	beq.s	.boucle
+	beq.s	.loop
 	bsr	wait_key		; code de touche (bits 16-23 : independant du clavier
 	swap	d0			;  AZERTY/QWERTY)
 	and.w	#$ff,d0
 	cmp.w	#1,d0			; Echap
-	beq.s	.fin
+	beq.s	.over
 	cmp.w	#$2e,d0			; C : compensation du defilement fin (tests 5-6)
 	bne.s	.c
 	not.w	compense
-	bsr	preparer
-	bra.s	.boucle
+	bsr	prepare
+	bra.s	.loop
 .c:
 	lea	touches_test,a0		; rangee des chiffres 1-6, puis pave numerique 1-6
 	moveq	#12-1,d1
 .t:	cmp.b	(a0,d1.w),d0
 	dbeq	d1,.t
-	bne.s	.boucle
+	bne.s	.loop
 	cmp.w	#6,d1
 	blo.s	.n
 	subq.w	#6,d1
 .n:	addq.w	#1,d1
 	move.w	d1,test
-	bsr	preparer
-	bra.s	.boucle
-.fin:	move.w	#$2700,sr
+	bsr	prepare
+	bra.s	.loop
+.over:	move.w	#$2700,sr
 	clr.b	TBCR.w
 	move.b	old_iera,IERA.w
 	move.b	old_imra,IMRA.w
@@ -155,11 +155,11 @@ count_image:
 .c:	addq.l	#1,d0
 	cmp.w	trame,d1
 	beq.s	.c
-	move.l	d0,libre
+	move.l	d0,free
 	rts
 
 ; ---- mise en place d'un test (test) ----
-preparer:
+prepare:
 	move.w	#$2700,sr
 	clr.b	TBCR.w
 	move.w	test,d0
@@ -168,17 +168,17 @@ preparer:
 	move.w	#$2300,sr
 	bsr	vsync			; (la VBL du test a eu lieu)
 	move.w	test,d0
-	move.l	.ecr(pc,d0.w*4),a0
+	move.l	.scr(pc,d0.w*4),a0
 	jsr	(a0)
 	rts
 .vbl:	dc.l	v_nothing,v_strip,v_line,v_sixteen,v_addr,v_end,v_witness
 .tb:	dc.l	tb_nothing,tb_strip,tb_line,tb_sixteen,tb_addr,tb_end,tb_nothing
-.ecr:	dc.l	e_halves,e_halves,e_halves,e_sixteen,e_wide,e_wide,e_wide
+.scr:	dc.l	e_halves,e_halves,e_halves,e_sixteen,e_wide,e_wide,e_wide
 
 ; ecran 320 : moitie gauche couleur 1 (plan 0), moitie droite couleur 2 (plan 1)
 e_halves:
 	bsr	screen_normal
-	move.l	ecran,a0
+	move.l	scrn,a0
 	move.w	#200-1,d1
 .l:	moveq	#0,d0			; groupe
 .g:	moveq	#-1,d3
@@ -196,13 +196,13 @@ e_halves:
 	cmp.w	#20,d0
 	bne.s	.g
 	dbra	d1,.l
-	move.l	ecran,a0
-	bra	numero
+	move.l	scrn,a0
+	bra	number
 
 ; ecran 320 : 16 bandes verticales de 16 px, couleurs 1 a 16 (groupes 2 a 17)
 e_sixteen:
 	bsr	screen_normal
-	move.l	ecran,a0
+	move.l	scrn,a0
 	move.w	#200-1,d1
 .l:	moveq	#0,d0
 .g:	moveq	#0,d2			; couleur du groupe
@@ -225,21 +225,21 @@ e_sixteen:
 	cmp.w	#20,d0
 	bne.s	.g
 	dbra	d1,.l
-	move.l	ecran,a0
-	bra	numero
+	move.l	scrn,a0
+	bra	number
 
 ; image large (tests 4-6)
 e_wide:
 	move.w	#WIDE/2,VWRAP		; ligne en memoire : 640 octets
 	move.l	large,a0
-	bra	numero
+	bra	number
 
 ; ecran 320 normal : adresse de base, VWRAP, defilement fin
 screen_normal:
 	move.w	#$2700,sr
 	move.w	#320/2,VWRAP
 	clr.w	HSCROLL
-	move.l	ecran,d0
+	move.l	scrn,d0
 	bsr	base_video
 	move.w	#$2300,sr
 	rts
@@ -257,7 +257,7 @@ base_video:
 
 ; a0 = image (sa largeur : VWRAP) : numero du test (petits carres blancs, couleur 255) en haut a
 ; gauche, palette de base (pal_normale)
-numero:
+number:
 	move.w	VWRAP,d2
 	add.w	d2,d2			; octets par ligne
 	move.l	a0,a1			; lignes 2 a 5, a partir du groupe 1
@@ -296,7 +296,7 @@ barre:
 	beq.s	.f
 	cmp.w	#3,d0
 	bhi.s	.f
-	move.l	libre,d0
+	move.l	free,d0
 	mulu.l	#288,d0
 	move.l	reference,d1
 	beq.s	.f
@@ -304,7 +304,7 @@ barre:
 	cmp.l	#288,d0
 	bls.s	.b
 	move.l	#288,d0
-.b:	move.l	ecran,a0
+.b:	move.l	scrn,a0
 	add.l	#BAR_Y*320+16,a0
 	moveq	#200-BAR_Y-1,d3
 .y:	move.l	a0,a1
@@ -343,7 +343,7 @@ vbl:
 ; d0.w = lignes -> Timer B relance (mode comptage d'evenements)
 relancer:
 	clr.b	TBCR.w
-	mulu	facteur,d0
+	mulu	factor,d0
 	move.b	d0,TBDR.w
 	move.b	#8,TBCR.w
 	rts
@@ -607,11 +607,11 @@ t_memory:	dc.b	"RASTEST : pas assez de memoire",13,10,0
 	even
 
 	section	bss
-ecran:		ds.l	1
+scrn:		ds.l	1
 large:		ds.l	1
 vbl_test:	ds.l	1
 tb_ptr:		ds.l	1
-libre:		ds.l	1		; tours de boucle de la derniere image
+free:		ds.l	1		; tours de boucle de la derniere image
 reference:	ds.l	1		; idem sans Timer B (le plus grand)
 addresses:	ds.b	8*(NB_STRIPS+1)	; par bande : adresse, defilement fin, VWRAP
 col_lines:	ds.l	201
@@ -622,7 +622,7 @@ old_vbl:	ds.l	1
 trame:		ds.w	1
 test:		ds.w	1
 compense:	ds.w	1		; 1 : VWRAP compense quand le defilement fin n'est pas nul
-facteur:	ds.w	1
+factor:	ds.w	1
 old_vwrap:	ds.w	1
 old_hscroll:	ds.w	1
 old_tbcr:	ds.b	1

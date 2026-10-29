@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-# Execute le code original de mise a l'echelle / rotation des images (SUPERTM.DRV de la copie du
-# joueur, bloc 0 = VGA chunky, entree 0x15e9) dans un emulateur x86 16 bits (Unicorn), sur nos
-# propres appels : reference exacte pour la reimplementation (docs/analysis.md, "Mise a l'echelle").
+# Execute le code original de mise a l'scale / rotation des images (SUPERTM.DRV de la copy du
+# player, block 0 = VGA chunky, entree 0x15e9) inside un emulateur x86 16 bits (Unicorn), sur nos
+# propres calls : reference exacte pour la reimplementation (docs/analysis.md, "Mise a l'scale").
 #
 # Appel (convention C, retour lointain) : f(desc, x, y, image_off, image_seg, index, angle,
-# echelle, drapeaux). desc (proche, dans DS) : segment du tampon, table des lignes (offsets dans
-# le tampon, lue par SS:BP), clip x0, y0, x1, y1. image : bloc "collection" (voir images.py),
-# index : numero de l'image dans le bloc. echelle : 0x100 = 1. angle : degres.
-# Le rappel cs:[0xc] (verrouillage d'une ressource : pointeur -> pointeur) est remplace par un
-# talon qui rend le pointeur recu.
+# scale, flags). desc (near, inside DS) : segment du buffer, table des lines (offsets inside
+# le buffer, lue par SS:BP), clip x0, y0, x1, y1. image : block "collection" (see images.py),
+# index : number de l'image inside le block. scale : 0x100 = 1. angle : degres.
+# Le recall cs:[0xc] (verrouillage d'une ressource : pointeur -> pointeur) est remplace par un
+# stub qui rend le pointeur recu.
 import struct
 import sys
 from pathlib import Path
@@ -18,80 +18,80 @@ from unicorn.x86_const import (UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X
                                UC_X86_REG_SP, UC_X86_REG_IP, UC_X86_REG_BP)
 
 sys.path.insert(0, str(Path(__file__).parent))
-from conteneur import blocs
+from container import blocks
 
-SEG_PILOTE = 0x1000      # code du pilote
-SEG_TALON = 0x3000       # talon du rappel, adresse de retour
-SEG_DONNEES = 0x4000     # DS = SS : descripteur, table des lignes, pile
-SEG_IMAGE = 0x5000       # bloc d'images (64 Ko au plus)
-SEG_ECRAN = 0xA000       # tampon 320x200
+SEG_PILOT = 0x1000      # code du pilote
+SEG_STUB = 0x3000       # stub du recall, address de retour
+SEG_DATA = 0x4000     # DS = SS : descripteur, table des lines, stack
+SEG_IMAGE = 0x5000       # block d'images (64 Ko au plus)
+SEG_SCREEN = 0xA000       # buffer 320x200
 L, H = 320, 200
 
 
-class Pilote:
-    def __init__(self, chemin_drv, bloc=0, rappel=0xC):
-        """rappel : place du pointeur du rappel de verrouillage (SUPERTM : cs:[0xC], TM : cs:[0x2E])."""
-        self.code = blocs(Path(chemin_drv).read_bytes())[bloc][3]
+class Pilot:
+    def __init__(self, path_drv, block=0, recall=0xC):
+        """recall : place du pointeur du recall de verrouillage (SUPERTM : cs:[0xC], TM : cs:[0x2E])."""
+        self.code = blocks(Path(path_drv).read_bytes())[block][3]
         self.mu = Uc(UC_ARCH_X86, UC_MODE_16)
         self.mu.mem_map(0, 0x100000)
-        self.mu.mem_write(SEG_PILOTE * 16, self.code)
-        # talon : push bp / mov bp,sp / mov ax,[bp+6] / mov dx,[bp+8] / pop bp / retf ; puis hlt
-        talon = bytes.fromhex("55 8b ec 8b 46 06 8b 56 08 5d cb".replace(" ", "")) + b"\xf4"
-        self.mu.mem_write(SEG_TALON * 16, talon)
-        self.mu.mem_write(SEG_PILOTE * 16 + rappel, struct.pack("<HH", 0, SEG_TALON))
-        self.fin = SEG_TALON * 16 + len(talon) - 1      # hlt = adresse de retour
-        # descripteur et table des lignes
+        self.mu.mem_write(SEG_PILOT * 16, self.code)
+        # stub : push bp / mov bp,sp / mov ax,[bp+6] / mov dx,[bp+8] / pop bp / retf ; puis hlt
+        stub = bytes.fromhex("55 8b ec 8b 46 06 8b 56 08 5d cb".replace(" ", "")) + b"\xf4"
+        self.mu.mem_write(SEG_STUB * 16, stub)
+        self.mu.mem_write(SEG_PILOT * 16 + recall, struct.pack("<HH", 0, SEG_STUB))
+        self.over = SEG_STUB * 16 + len(stub) - 1      # hlt = address de retour
+        # descripteur et table des lines
         self.desc = 0x100
         self.table = 0x200
-        self.mu.mem_write(SEG_DONNEES * 16 + self.table, struct.pack(f"<{H}H", *[L * y for y in range(H)]))
+        self.mu.mem_write(SEG_DATA * 16 + self.table, struct.pack(f"<{H}H", *[L * y for y in range(H)]))
 
-    def dessiner(self, bloc_images, index, x, y, echelle=0x100, angle=0, drapeaux=0,
-                 clip=(0, 0, L - 1, H - 1), fond=0xFF, ecran=None, etat=None, couleur=None, tm=None):
-        """etat : valeur a mettre dans cs:[0x4aa] avant l'appel (indicateur de pas secondaire de la
-        rotation, garde d'un appel a l'autre par l'original) ; self.etat : sa valeur apres.
-        couleur : entree d'effacement ; tm : adresse d'une entree de TM.DRV (pilote construit avec
-        rappel=0x2E) : image without echelle (0xe86) ou effacement de son rectangle (0x17cc)."""
+    def draw(self, block_images, index, x, y, scale=0x100, angle=0, flag_bits=0,
+                 clip=(0, 0, L - 1, H - 1), bg=0xFF, scrn=None, state=None, colour=None, tm=None):
+        """state : value a mettre inside cs:[0x4aa] before l'call (indicateur de step secondaire de la
+        rotation, kept d'un call a l'other par l'original) ; self.state : sa value after.
+        colour : entree d'effacement ; tm : address d'une entree de TM.DRV (pilote construit avec
+        recall=0x2E) : image without scale (0xe86) ou effacement de sound rectangle (0x17cc)."""
         mu = self.mu
-        assert len(bloc_images) < 0x10000
-        mu.mem_write(SEG_IMAGE * 16, bytes(bloc_images))
-        mu.mem_write(SEG_ECRAN * 16, bytes([fond]) * (L * H) if ecran is None else
-                     bytes(np.asarray(ecran, np.uint8)))
-        mu.mem_write(SEG_DONNEES * 16 + self.desc,
-                     struct.pack("<6H", SEG_ECRAN, self.table, *[c & 0xFFFF for c in clip]))
-        mu.mem_write(SEG_PILOTE * 16, b"\0\0")                  # cs:[0] : pilote libre
-        if etat is not None:
-            mu.mem_write(SEG_PILOTE * 16 + 0x4AA, struct.pack("<H", etat))
-        args = [self.desc, x, y, 0, SEG_IMAGE, index, angle, echelle, drapeaux]
-        if couleur is not None:             # entree 1 (0x1532) : effacement de la boite
-            args.append(couleur)
-        entree = 0x15E9 if couleur is None else 0x1532
-        if tm is not None:                  # pilote TM.DRV : (desc, x, y, image, index[, couleur])
+        assert len(block_images) < 0x10000
+        mu.mem_write(SEG_IMAGE * 16, bytes(block_images))
+        mu.mem_write(SEG_SCREEN * 16, bytes([bg]) * (L * H) if scrn is None else
+                     bytes(np.asarray(scrn, np.uint8)))
+        mu.mem_write(SEG_DATA * 16 + self.desc,
+                     struct.pack("<6H", SEG_SCREEN, self.table, *[c & 0xFFFF for c in clip]))
+        mu.mem_write(SEG_PILOT * 16, b"\0\0")                  # cs:[0] : pilote free
+        if state is not None:
+            mu.mem_write(SEG_PILOT * 16 + 0x4AA, struct.pack("<H", state))
+        args = [self.desc, x, y, 0, SEG_IMAGE, index, angle, scale, flag_bits]
+        if colour is not None:             # entree 1 (0x1532) : effacement de la box
+            args.append(colour)
+        entree = 0x15E9 if colour is None else 0x1532
+        if tm is not None:                  # pilote TM.DRV : (desc, x, y, image, index[, colour])
             entree = tm
-            args = args[:6] + ([] if couleur is None else [couleur])
+            args = args[:6] + ([] if colour is None else [colour])
         sp = 0xFF00
         self._args = args
-        pile = struct.pack("<HH", (self.fin - SEG_TALON * 16), SEG_TALON) + \
+        stack = struct.pack("<HH", (self.over - SEG_STUB * 16), SEG_STUB) + \
             struct.pack(f"<{len(args)}H", *[a & 0xFFFF for a in args])
-        sp -= len(pile)
-        mu.mem_write(SEG_DONNEES * 16 + sp, pile)
-        for r, v in ((UC_X86_REG_CS, SEG_PILOTE), (UC_X86_REG_DS, SEG_DONNEES),
-                     (UC_X86_REG_ES, SEG_DONNEES), (UC_X86_REG_SS, SEG_DONNEES),
+        sp -= len(stack)
+        mu.mem_write(SEG_DATA * 16 + sp, stack)
+        for r, v in ((UC_X86_REG_CS, SEG_PILOT), (UC_X86_REG_DS, SEG_DATA),
+                     (UC_X86_REG_ES, SEG_DATA), (UC_X86_REG_SS, SEG_DATA),
                      (UC_X86_REG_SP, sp), (UC_X86_REG_BP, 0)):
             mu.reg_write(r, v)
-        mu.emu_start(SEG_PILOTE * 16 + entree, self.fin, count=20_000_000)
-        self.etat = struct.unpack("<H", mu.mem_read(SEG_PILOTE * 16 + 0x4AA, 2))[0]
-        return np.frombuffer(mu.mem_read(SEG_ECRAN * 16, L * H), np.uint8).reshape(H, L).copy()
+        mu.emu_start(SEG_PILOT * 16 + entree, self.over, count=20_000_000)
+        self.state = struct.unpack("<H", mu.mem_read(SEG_PILOT * 16 + 0x4AA, 2))[0]
+        return np.frombuffer(mu.mem_read(SEG_SCREEN * 16, L * H), np.uint8).reshape(H, L).copy()
 
 
 if __name__ == "__main__":
-    # essai : la vue 0 de SHIP.V04 a quelques echelles -> planche PNG
+    # trial : la view 0 de SHIP.V04 a quelques scales -> sheet PNG
     from PIL import Image
-    racine = Path(__file__).resolve().parents[2]
-    p = Pilote(racine / "orig/gog/GAMEDAT/SUPERTM.DRV")
-    b = blocs((racine / "orig/gog/GAMEDAT/SHIP.V04").read_bytes())[0][3]
-    sortie = []
+    root = Path(__file__).resolve().parents[2]
+    p = Pilot(root / "orig/gog/GAMEDAT/SUPERTM.DRV")
+    b = blocks((root / "orig/gog/GAMEDAT/SHIP.V04").read_bytes())[0][3]
+    output = []
     for e in (0x100, 0xC0, 0x80, 0x40, 0x180):
-        sortie.append(p.dessiner(b, 0, 160, 100, echelle=e))
-    im = np.vstack(sortie)
+        output.append(p.draw(b, 0, 160, 100, scale=e))
+    im = np.vstack(output)
     Image.fromarray(np.where(im == 0xFF, 40, im).astype(np.uint8)).save(sys.argv[1] if len(sys.argv) > 1 else "supertm.png")
     print("ok")

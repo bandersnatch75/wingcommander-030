@@ -9,10 +9,10 @@
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 PY=tools/venv/bin/python
-if [ -n "$ETATS" ] || [ ! -f build/data/etats_combat.npz ]; then
+if [ -n "$STATES" ] || [ ! -f build/data/etats_combat.npz ]; then
   $PY tools-py/wc/capture_combat.py 8 1000 || exit 1
 fi
-$PY tools-py/wc/test_ia68.py cas "${1:-1}" ${2:+"$2"} || exit 1
+$PY tools-py/wc/test_ia68.py case "${1:-1}" ${2:+"$2"} || exit 1
 LOTS=build/data/iat_lots
 for ((n = 0; n < $(cat $LOTS/LOTS.TXT); n++)); do
   cp $LOTS/LOT$n.BIN build/data/iat.bin
@@ -24,4 +24,4 @@ for ((n = 0; n < $(cat $LOTS/LOTS.TXT); n++)); do
     --auto "C:\\IAT.PRG" >/dev/null 2>&1
   mv emu/hd/IAT.BIN $LOTS/LEAVE$n.BIN 2>/dev/null
 done
-$PY tools-py/wc/test_ia68.py comparer
+$PY tools-py/wc/test_ia68.py compare

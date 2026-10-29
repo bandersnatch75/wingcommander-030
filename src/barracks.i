@@ -3,7 +3,7 @@
 ; Falcon : all empty), animated : the slots' blinking lights, a drop falling from the tap (a sound when
 ; it lands, then a splash), a flickering lamp ; status line (the text of the zone under the mouse). Each
 ; routine is one step of the model (aff68 BARRACKS=1 compares them) ; the interactive loop is in
-; voljeu.s (barracks_play). The scene is the screen itself (the original : a buffer off the screen,
+; flight_game.s (barracks_play). The scene is the screen itself (the original : a buffer off the screen,
 ; copied : same pixels). To include after bar.i.
 
 BR_ZONES	equ	$1D12		; 21 entries of 10 bytes : value, x0, y0, x1, y1 ; end -1 (0-15 : slots)

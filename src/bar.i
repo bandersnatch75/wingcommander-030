@@ -1,10 +1,10 @@
 ; bar.i - the bar (0x36a71 ; model : tools-py/wc/bar.py ; the conversations and the pilot scores come
 ; later) : background (RECROOM.VGA block 0), Shotglass (block 0xB) and the two pilots of the mission
 ; (blocks pilot + 3 ; who : mission.bin, 9th part, CAMP.000 block 2) animated by scripts of bytes,
-; stars behind the window (funerailles.i), status line (the text of the zone under the mouse). Each
-; routine is one step of the model (aff68 BAR=1 compares them) ; the interactive loop is in voljeu.s
+; stars behind the window (funeral.i), status line (the text of the zone under the mouse). Each
+; routine is one step of the model (aff68 BAR=1 compares them) ; the interactive loop is in flight_game.s
 ; (bar_play). The scene is the screen itself (the original : a buffer off the screen, copied by
-; pieces : same pixels). To include after funerailles.i, trainsim.i (ts_copy_desc, ts_rect).
+; pieces : same pixels). To include after funeral.i, trainsim.i (ts_copy_desc, ts_rect).
 
 BAR_SCENE	equ	$9ED6
 BAR_WINDOW	equ	$9D46		; the stars behind the window : the scene cut to (54, 35)-(146, 72)
@@ -111,7 +111,7 @@ bar_start:
 	clr.l	bar_img_b
 	clr.l	bar_img_b+4
 	clr.l	bar_img_b+8
-	poignee	#5,#$b,d2
+	handle	#5,#$b,d2
 	move.l	d2,bar_img_b
 	moveq	#0,d0
 	moveq	#0,d1

@@ -12,7 +12,7 @@ def amiga_rgb(word):
 
 
 def planar_to_indices(data, width, height, planes, plane_stride=None, row_stride=None):
-    """Bitplanes separes (plan 0 en premier) -> tableau d'indices de couleur (height, width)."""
+    """Bitplanes separes (plan 0 en first) -> tableau d'indices de colour (height, width)."""
     row_bytes = width // 8
     row_stride = row_stride or row_bytes
     plane_stride = plane_stride or row_stride * height

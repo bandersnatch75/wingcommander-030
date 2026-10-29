@@ -45,13 +45,13 @@ main:
 	addq.l	#8,sp
 	tst.l	d0
 	beq	.memoire
-	move.l	d0,tampon
+	move.l	d0,buffer
 	lea	name_demo,a0
-	move.l	tampon,a1
+	move.l	buffer,a1
 	bsr	lzb_load
-	bmi	.fichier
+	bmi	.fname
 	bsr	vsync			; palette du programme
-	move.l	tampon,a0
+	move.l	buffer,a0
 	add.l	#DEMO_PAL,a0
 	move.l	palette_addr,a1
 	move.w	#255,d0
@@ -62,9 +62,9 @@ main:
 	move.w	#(200-SQUARE)/2,square_y
 	move.w	#DEMO_WHITE,square_col
 	bsr	clock50
-	move.l	d0,derniere
+	move.l	d0,last
 
-.boucle:
+.loop:
 	ifd	FREEZE			; -DFIGE=n : un tick par image, puis l'image n reste
 	addq.l	#1,images
 	cmp.l	#FREEZE,images
@@ -72,46 +72,46 @@ main:
 .freeze:	bsr	vsync
 	tst.b	keys+KEY_ESC
 	beq.s	.freeze
-	bra	.fin
+	bra	.over
 .fg:	moveq	#1,d1
 	else
 	bsr	clock50		; ticks de 50 Hz ecoules depuis l'image precedente
 	move.l	d0,d1
-	sub.l	derniere,d1
-	move.l	d0,derniere
+	sub.l	last,d1
+	move.l	d0,last
 	cmp.l	#MAX_TICKS,d1
 	bls.s	.nt
 	moveq	#MAX_TICKS,d1
 .nt:
 	endc
 	subq.w	#1,d1
-	bmi.s	.rendu
+	bmi.s	.render
 .tick:	bsr	logique
 	dbra	d1,.tick
 	tst.w	quitter
-	bne.s	.fin
-.rendu:	move.l	screen_back,a0	; rendu : l'etat, dans l'ecran cache
-	bsr	dessiner
+	bne.s	.over
+.render:	move.l	screen_back,a0	; rendu : l'etat, dans l'ecran cache
+	bsr	draw
 	move.l	screen_back,a0
 	bsr	show_screen		; affiche a la prochaine VBL
 	bsr	vsync
 	move.l	screen_front,d0		; les deux ecrans echangent leur role
 	move.l	screen_back,screen_front
 	move.l	d0,screen_back
-	bra	.boucle
+	bra	.loop
 
 .memoire:
 	move.l	#msg_memory,exit_msg
-	bra.s	.sortie
-.fichier:
+	bra.s	.output
+.fname:
 	move.l	#msg_file,exit_msg
-	bra.s	.sortie
-.fin:	lea	pal_saved,a0		; rendre la palette du systeme
+	bra.s	.output
+.over:	lea	pal_saved,a0		; rendre la palette du systeme
 	move.l	palette_addr,a1
 	move.w	#255,d0
 .pr:	move.l	(a0)+,(a1)+
 	dbra	d0,.pr
-.sortie:
+.output:
 	bsr	remove_ikbd
 	rts
 
@@ -188,10 +188,10 @@ logique:
 
 ; Rendu : a0 = ecran. Le fond est recopie en entier (simple ; un vrai moteur ne redessine que
 ; ce qui change : la memoire est le facteur limitant, voir FRAMEWORK.md), puis le carre.
-dessiner:
+draw:
 	movem.l	d0-d7/a0-a4,-(sp)
 	move.l	a0,a1
-	move.l	tampon,a0
+	move.l	buffer,a0
 	add.l	#DEMO_BG,a0
 	move.w	#SCR_SIZE/40-1,d0
 .c:	movem.l	(a0)+,d1-d7/a2-a4
@@ -275,8 +275,8 @@ msg_file:	dc.b	"DEMO.DAT illisible (make, puis emu/hd/)",13,10,0
 	section	bss
 screen_front:	ds.l	1		; affiche
 screen_back:	ds.l	1		; en cours de dessin
-tampon:		ds.l	1		; donnees (DEMO.DAT decompresse)
-derniere:	ds.l	1		; horloge50 a l'image precedente
+buffer:		ds.l	1		; donnees (DEMO.DAT decompresse)
+last:	ds.l	1		; horloge50 a l'image precedente
 images:		ds.l	1		; (FIGE)
 tick:		ds.l	1		; ticks de logique depuis le depart
 quitter:	ds.w	1

@@ -1,31 +1,31 @@
 #!/usr/bin/env python3
-# Preparation d'une mission du TrainSim (docs/analysis.md, "Preparation d'une mission") : modele des
-# fonctions de l'original, memes noms (F_xxxxx) et memes conventions que ia.py (Mem : DGROUP en
-# petit-boutiste). Verifie par verif_ia.py -p (crochets poses avant le clic sur l'adversaire).
-# Hors modele (frontieres, ecritures relevees puis rejouees comme les affichages) : chargement et
-# liberation des blocs des fichiers (0x72db, 0x10612), images des classes et du cockpit (0x307f9,
+# Preparation d'une mission du TrainSim (docs/analysis.md, "Preparation d'une mission") : model des
+# fonctions de l'original, memes names (F_xxxxx) et memes conventions que ia.py (Mem : DGROUP en
+# petit-boutiste). Verifie par check_ia.py -p (hooks placed before le clic sur l'opponent).
+# Hors model (boundaries, ecritures relevees puis rejouees comme les displays) : chargement et
+# liberation des blocks des files (0x72db, 0x10612), images des classes et du cockpit (0x307f9,
 # 0x3eeda, 0x3f587, 0x3e96f, 0x3f068).
 import struct
 from pathlib import Path
 
 import ia
-import vol
+import flight
 from ia import m16, s32, ldiv
-from conteneur import blocs
+from container import blocks
 
 GAMEDAT = Path(__file__).resolve().parents[2] / "orig/gog/GAMEDAT"
-_BLOCS = {}
+_BLOCKS = {}
 
 
-def bloc(nom, n):
-    """Bloc n (decompresse) du fichier nom de GAMEDAT (copie du joueur)."""
-    nom = nom.upper()
-    if nom not in _BLOCS:
-        _BLOCS[nom] = [b[3] for b in blocs((GAMEDAT / nom).read_bytes())]
-    return _BLOCS[nom][n]
+def block(name, n):
+    """Bloc n (decompresse) du fname name de GAMEDAT (copy du player)."""
+    name = name.upper()
+    if name not in _BLOCKS:
+        _BLOCKS[name] = [b[3] for b in blocks((GAMEDAT / name).read_bytes())]
+    return _BLOCKS[name][n]
 
 
-def chaine(m, a):
+def string(m, a):
     s = bytearray()
     while m.d[a & 0xFFFF]:
         s.append(m.d[a & 0xFFFF])
@@ -33,16 +33,16 @@ def chaine(m, a):
     return s.decode("latin-1")
 
 
-def fichier(m, n):
-    """Nom du fichier n : table des fichiers (DGROUP, [8A54] + 16 n : nom, puis disque...)."""
-    return chaine(m, m.w(0x8A54) + 16 * n)
+def fname(m, n):
+    """Nom du fname n : table des files (DGROUP, [8A54] + 16 n : name, puis disk...)."""
+    return string(m, m.w(0x8A54) + 16 * n)
 
 
 def F_3601a(m, a, b):
-    """Donnees de la mission b de la serie a, lues dans le fichier des missions (nom en DGROUP,
-    numero en 1E6E + 2 x [9D90] : MODULE.000...) : fiche (955C, 0x18), 16 vagues (687C, 0x4D
-    chacune), 9156 (0x400), 32 pilotes (6E80, 0x2A chacun), 959C (0x28), 9574 (0x28, par serie)."""
-    nom = fichier(m, m.w(0x1E6E + 2 * m.w(0x9D90)))
+    """Donnees de la mission b de la series a, lues inside le fname des missions (name en DGROUP,
+    number en 1E6E + 2 x [9D90] : MODULE.000...) : fiche (955C, 0x18), 16 vagues (687C, 0x4D
+    chacune), 9156 (0x400), 32 pilots (6E80, 0x2A chacun), 959C (0x28), 9574 (0x28, par series)."""
+    name = fname(m, m.w(0x1E6E + 2 * m.w(0x9D90)))
     for k, (off, n, dest) in enumerate((
             ((4 * a + b) * 0x18, 0x18, 0x955C),
             ((64 * a + 16 * b) * 0x4D, 0x4D0, 0x687C),
@@ -50,14 +50,14 @@ def F_3601a(m, a, b):
             ((128 * a + 32 * b) * 0x2A, 0x540, 0x6E80),
             ((4 * a + b) * 0x28, 0x28, 0x959C),
             (a * 0x28, 0x28, 0x9574))):
-        m.affichage(0x72DB)              # (chargement du bloc k)
-        d = bloc(nom, k)[off:off + n]
+        m.display(0x72DB)              # (chargement du block k)
+        d = block(name, k)[off:off + n]
         m.d[dest:dest + n] = d
-        m.affichage(0x10612)             # (liberation)
+        m.display(0x10612)             # (liberation)
 
 
 def F_3f51e(m, a):
-    """Objets remis a zero (0x286e6, 0 a 63) et variables du vol ; images (hors modele)."""
+    """Objets remis a zero (0x286e6, 0 a 63) et variables du flight ; images (outside model)."""
     if m.w(0x2E12) == 1:
         return
     m.sw(0x2E12, 1)
@@ -73,8 +73,8 @@ def F_3f51e(m, a):
     m.sw(0x662E, -1)
     for k in range(4):
         m.sb(0xC13A + 0xD * k, -1)
-    m.affichage(0x3EEDA, a)
-    m.affichage(0x3F587)
+    m.display(0x3EEDA, a)
+    m.display(0x3F587)
 
 
 def F_46068(m, p):
@@ -97,17 +97,17 @@ def F_46068(m, p):
     return v
 
 
-def F_319f2(m, ax, ay, x, z):           # point de la carte (x / 100 / 256, z / 100 / 256)
+def F_319f2(m, ax, ay, x, z):           # point de la navmap (x / 100 / 256, z / 100 / 256)
     m.sw(ax, m16(ldiv(x, 100) >> 8))
     m.sw(ay, m16(ldiv(z, 100) >> 8))
     if m.w(0x1114):
-        raise ia.NonModelise("carte agrandie (0x319c3)")
+        raise ia.NonModelise("navmap agrandie (0x319c3)")
 
 
 def F_31c3e(m):
-    """Points de navigation de la mission (fiches de 0x40 octets en 9156, fin : -1) -> table de
-    0x19 octets en D256 (x, y de la carte, type, indice, pointeurs, position) ; points
-    selectionnables en C462 ; choix du premier (0x229d5)."""
+    """Points de navigation de la mission (fiches de 0x40 raw en 9156, over : -1) -> table de
+    0x19 raw en D256 (x, y de la navmap, type, indice, pointeurs, position) ; points
+    selectionnables en C462 ; choice du first (0x229d5)."""
     m.sw(0x1114, 0)                      # 0x3198e(0)
     m.sb(0xBD18, 0)
     si, di = 0, 0x9156
@@ -142,12 +142,12 @@ def F_31c3e(m):
     m.sb(0xC684, 0)
     m.sb(0x660D, 0)
     if m.b(0xBD18):
-        while not F_229d5(m, m.b(0xC684)):         # (premier point selectionnable)
+        while not F_229d5(m, m.b(0xC684)):         # (first point selectionnable)
             m.sb(0xC684, m.b(0xC684) + 1)
 
 
 def F_30627(m):
-    """Vaisseaux de la mission : le joueur (fiche 9560), puis les fiches 9562.. (8) dont le
+    """Vaisseaux de la mission : le player (fiche 9560), puis les fiches 9562.. (8) dont le
     pilote est disponible et la vague active ; points de navigation ; 8CF4 = premiere fiche de
     type 8."""
     for a in (0xC27E, 0x9D94, 0x9E16, 0x9E12, 0x9E42, 0x9E2C):
@@ -155,7 +155,7 @@ def F_30627(m):
     di = m.w(0x9560)
     f = 0x6E80 + 0x2A * di
     m.sw(0xC242, m.w(f))
-    m.affichage(0x307F9, m.w(0xC242), 0)  # (images de la classe du joueur)
+    m.display(0x307F9, m.w(0xC242), 0)  # (images de la ship_class du player)
     ia.F_2cacc(m, 0, m.w(0xC242), -1)
     m.sb(f + 8, m.b(0x955C))
     if m.w(0x3077) == 0 and m.w(0xC0) != -1:
@@ -181,8 +181,8 @@ def F_30627(m):
     F_31c3e(m)
     n = 0
     if getattr(m, "falcon", False):      # Falcon : parmi les 32 fiches de la mission (l'original
-        while n < 32 and m.w(0x6E80 + 0x2A * n) != 8:   # va au-dela, jusqu'a faire le tour du
-            n += 1                                      # segment ; 8CF4 ne sert pas au TrainSim)
+        while n < 32 and m.w(0x6E80 + 0x2A * n) != 8:   # va au-dela, jusqu'a faire le turn du
+            n += 1                                      # segment ; 8CF4 ne sert step au TrainSim)
         if n == 32:
             n = -1
     else:
@@ -194,28 +194,28 @@ def F_30627(m):
 
 
 def F_305c7(m, a, b):
-    """Preparation de la mission b de la serie a (TrainSim : depuis l'ecran du choix)."""
+    """Preparation de la mission b de la series a (TrainSim : depuis l'scrn du choice)."""
     F_3601a(m, a, b)
     F_3f51e(m, a)
-    r = m.affichage_l(0x3E96F, 0x2D22, 0, m.l(0x9D7E))   # (images, dans la memoire libre : rend
-                                                          #  ce qu'il en reste)
+    r = m.display_l(0x3E96F, 0x2D22, 0, m.l(0x9D7E))   # (images, inside la memoire free : rend
+                                                          #  ce qu'il en rest)
     m.sl(0x9D88, r)
     m.sl(0x5D57, m.l(0x5CE8))
     F_30627(m)
-    m.affichage(0x3F068, 4 if a == 0 else m.w(0xC242))   # (cockpit de la classe : hors modele)
+    m.display(0x3F068, 4 if a == 0 else m.w(0xC242))   # (cockpit de la ship_class : outside model)
 
 
-# --- debut de la boucle du vol (0x6e29, avant le premier tour) ------------------------------------
+# --- begin de la loop du flight (0x6e29, before le first turn) ------------------------------------
 def F_3f6f7(m):
     m.sw(0x65A, 1)
     m.sw(0x656, 1)
     m.sw(0x658, 0)
 
 
-from asteroides import F_4879a, F_487be  # noqa: E402  (objets du champ rendus)
+from asteroids import F_4879a, F_487be  # noqa: E402  (objects du field rendus)
 
 
-def F_22fc2(m, n):                       # point de navigation n : un vaisseau (types 1 a 4) ?
+def F_22fc2(m, n):                       # point de navigation n : un ship (types 1 a 4) ?
     return 1 if m.w(0xD25B + 0x19 * n) in (1, 2, 3, 4) else 0
 
 
@@ -224,8 +224,8 @@ def F_45f74(m, p):                       # fiche de pilote p absente ou detruite
 
 
 def F_460dc(m, p, out):
-    """Position du vaisseau de la fiche p : le vaisseau en vol, sinon le point de navigation de
-    sa vague + son decalage (1), sinon (absent, ou dans aucune vague) 0 et un vecteur nul."""
+    """Position du ship de la fiche p : le ship en flight, sinon le point de navigation de
+    sa vague + sound decalage (1), sinon (absent, ou inside aucune vague) 0 et un vector nul."""
     s = ia.F_45353(m, p)
     if s != -1:
         m.svec(out, m.vec(ia.pv(s)))
@@ -241,9 +241,9 @@ def F_460dc(m, p, out):
 
 
 def F_228ee(m, n):
-    """Point de navigation n a sauter : nom (D25F, D261 : chaines) commencant par '.', vaisseau de
-    pilote nomme ([6EA6] de sa fiche), ou le dernier point de la table est un point du joueur
-    (type 0) et le point n est un vaisseau de type 7 present."""
+    """Point de navigation n a skip : name (D25F, D261 : chaines) commencant par '.', ship de
+    pilote named ([6EA6] de sa fiche), ou le last point de la table est un point du player
+    (type 0) et le point n est un ship de type 7 present."""
     r = 0x19 * n
     if m.b(m.w(0xD25F + r)) == 0x2E or m.b(m.w(0xD261 + r)) == 0x2E:
         return 1
@@ -258,20 +258,20 @@ def F_228ee(m, n):
 
 
 def F_230d2(m, f):
-    """Distance au point de navigation choisi (660D) : C686 = longueur du vecteur dans le repere
-    du joueur, entier (le rendu de 0x27262 >> 8) ; rend (longueur, azimut, elevation) : f (radar,
+    """Distance au point de navigation choisi (660D) : C686 = length du vector inside le repere
+    du player, entier (le render de 0x27262 >> 8) ; rend (length, azimut, elevation) : f (radar,
     0x231de) : point du radar (0x22ed7, fait par l'appelant : instruments.py)."""
     n = m.b(0x660D)
     F_22b25(m, n)
     v = [s32(b - a) for a, b in zip(m.vec(ia.pv(0)), m.vec(0xD263 + 0x19 * n))]
-    L, az, el = ia._spherique(m, ia._dans_repere(m, v, 0))
+    L, az, el = ia._spherical(m, ia._in_frame(m, v, 0))
     m.sl(0xC686, s32(s32(L) >> 8))
     return s32(L), az, el
 
 
 def F_229d5(m, n):
-    """Choix du point de navigation n (C684, ramene dans la liste C462 ; -1 : dernier) ; rend 0 si
-    le point est a sauter (0x228ee), sinon 660D, type du point dans CDE2, distance (0x230d2)."""
+    """Choix du point de navigation n (C684, ramene inside la lst C462 ; -1 : last) ; rend 0 si
+    le point est a skip (0x228ee), sinon 660D, type du point inside CDE2, distance (0x230d2)."""
     if n < 0:
         n = 0
         while m.b(0xC462 + n) != -1 and m.b(0xBD18) > n:
@@ -290,7 +290,7 @@ def F_229d5(m, n):
     return 1
 
 
-def F_22b25(m, n):                       # position du point de navigation n (vaisseaux)
+def F_22b25(m, n):                       # position du point de navigation n (ships)
     if F_22fc2(m, n):
         return F_460dc(m, m.b(0xD25D + 0x19 * n), 0xD263 + 0x19 * n)
     return -1
@@ -303,7 +303,7 @@ def F_21aea(m):
     m.sb(0x8D39, 0)
 
 
-def F_304a9(m):                          # ailier : ordre 8 (vole avec le joueur)
+def F_304a9(m):                          # ailier : order 8 (vole avec le player)
     m.sw(0x6641, 0)
     m.sb(0xC284, -1)
     c = m.w(0x662C)
@@ -315,8 +315,8 @@ def F_304a9(m):                          # ailier : ordre 8 (vole avec le joueur
 
 
 def F_30e9f(m, v):
-    """Debut de la vague v (point de navigation C178) : vaisseaux 1-9 liberes (detruits s'ils
-    sont a l'ecran), objets de 6610 liberes, vague (0x30dfc), ses vaisseaux (0x3166d), etat des
+    """Debut de la vague v (point de navigation C178) : ships 1-9 liberes (detruits s'ils
+    sont a l'scrn), objects de 6610 liberes, vague (0x30dfc), ses ships (0x3166d), state des
     vagues suivantes, positions des points de navigation, ailier."""
     m.sw(0xC178, v)
     f = 0x687C + 0x4D * v
@@ -329,8 +329,8 @@ def F_30e9f(m, v):
         if t >= 12 and m.o(0xAE4C, i) == 5:
             m.sb(0x6EA6 + 0x2A * m.o(0xC974, i), 3)
         if t == 13:
-            m.affichage(0x70C4, 0xC754 + 4 * i)   # (memoire des images rendue)
-        if m.o(ia.ECRAN_X, i) != -0x7FFF:
+            m.display(0x70C4, 0xC754 + 4 * i)   # (memoire des images rendue)
+        if m.o(ia.SCREEN_X, i) != -0x7FFF:
             ia.F_2e7c5(m, -1, i)
         else:
             ia.F_286e6(m, i)
@@ -351,8 +351,8 @@ def F_30e9f(m, v):
 
 
 def F_2a893(m):
-    """Decor : objets 0x22-0x29 autour de la camera (0x2a78b), 0x2A-0x30 (type 2) au loin, dans
-    une direction au hasard (axes de l'objet 63 tournes), image au hasard."""
+    """Decor : objects 0x22-0x29 autour de la camera (0x2a78b), 0x2A-0x30 (type 2) au far, inside
+    une direction au random (axes de l'objet 63 tournes), image au random."""
     p = m.vec(0xC9F)
     for s in range(0x22, 0x31):
         if s < 0x2A:
@@ -365,10 +365,10 @@ def F_2a893(m):
             m.sw(0x914E, ia.F_44de3(m, 0x2D))
             m.sw(0x914C, ia.F_44de3(m, 0x2D))
             ia.F_27bc4(m, 0x3D, 0x3F)
-            d, a = vol.tourner(m.t, m.w(0x914C), m.vec(0xB1AA), m.vec(0xB7AA), lacet=True)
+            d, a = flight.rotate(m.t, m.w(0x914C), m.vec(0xB1AA), m.vec(0xB7AA), yaw=True)
             m.svec(0xB1AA, d)
             m.svec(0xB7AA, a)
-            h, a = vol.tourner(m.t, m.w(0x914E), m.vec(0xB4AA), m.vec(0xB7AA))
+            h, a = flight.rotate(m.t, m.w(0x914E), m.vec(0xB4AA), m.vec(0xB7AA))
             m.svec(0xB4AA, h)
             m.svec(0xB7AA, a)
             m.svec(ia.pv(s), [ia.fmul(c, 0x3A9800) for c in m.vec(0xB7AA)])
@@ -377,7 +377,7 @@ def F_2a893(m):
 
 def F_2a1bd(m, v, obj):
     """Vue v (6624) sur l'objet obj (6600) ; distance de coupure C42A = max(10, rayon) ; images
-    de la vue (0x3ea73, hors modele) ; camera (0x2988d) ; decor (0x2a893)."""
+    de la view (0x3ea73, outside model) ; camera (0x2988d) ; scenery (0x2a893)."""
     if v == m.w(0x6624):
         if v == 4:
             m.sw(0xC9D, 1 - m.w(0xC9D))
@@ -388,49 +388,49 @@ def F_2a1bd(m, v, obj):
     if v == 4 and m.o(ia.TYPE, ia._octet(obj)) == 13:
         v = 8
     m.sw(0x6624, v)
-    m.sw(0xC42A, ia.maxi(m.o(ia.RAYON, obj), 10) if obj != -1 else 10)
+    m.sw(0xC42A, ia.maxi(m.o(ia.RADIUS, obj), 10) if obj != -1 else 10)
     if 0 <= v <= 3:
-        m.affichage(0x3EA73, v)
-    elif v == 4:                         # poursuite (mort du joueur) : plein ecran ; camera a 1 200
-        m.affichage(0x3EA73, 4)          #  derriere l'objet 6600, ses axes, immobile
+        m.display(0x3EA73, v)
+    elif v == 4:                         # poursuite (mort du player) : full scrn ; camera a 1 200
+        m.display(0x3EA73, 4)          #  derriere l'objet 6600, ses axes, immobile
         if m.w(0x3BCE) == 0:
             t = m.b(0x6600)
             k = 0x3D
-            d = [ia.fmul(c, -0x4B000) for c in m.vec(ia.AVANT + 12 * t)]
+            d = [ia.fmul(c, -0x4B000) for c in m.vec(ia.FRONT + 12 * t)]
             m.svec(ia.POS + 12 * k, [s32(a + b) for a, b in zip(m.vec(ia.pv(t)), d)])
-            m.svec(ia.HAUT + 12 * k, m.vec(ia.HAUT + 12 * t))
-            m.svec(ia.AVANT + 12 * k, d)
+            m.svec(ia.TOP + 12 * k, m.vec(ia.TOP + 12 * t))
+            m.svec(ia.FRONT + 12 * k, d)
             ia.F_27c33(m, k)
-            m.svec(ia.VIT + 12 * k, [0, 0, 0])
-    elif v == 9:                         # (mort du joueur) plein ecran 320 x 200
-        m.affichage(0x3EA73, 6)
-    elif v == 10:                        # (ejection) dans la capsule
-        m.affichage(0x3EA73, 7)
-    elif v in (11, 15):                  # (ejection) vers la capsule, (appontage) camera libre ;
+            m.svec(ia.SPEED + 12 * k, [0, 0, 0])
+    elif v == 9:                         # (mort du player) full scrn 320 x 200
+        m.display(0x3EA73, 6)
+    elif v == 10:                        # (ejection) inside la capsule
+        m.display(0x3EA73, 7)
+    elif v in (11, 15):                  # (ejection) to la capsule, (landing) camera free ;
                                          #  rotations de la camera nulles
-        m.affichage(0x3EA73, 4)
+        m.display(0x3EA73, 4)
         for a in (0xCE98, 0xCA3A, 0xD24A):
             m.sw(a, 0)
         for a in (0x6605, 0x6603, 0x6601):
             m.sw(a, 1)
-    elif v == 13:                        # (pilote perdu) joueur et 662C immobiles ; camera aux axes
-        m.affichage(0x3EA73, 4)          #  de 6600, vers le chef de la vague du joueur (0x45353),
-        m.svec(ia.VIT, [0, 0, 0])        #  10 dessous et 400 derriere elle, reculant de 35 par pas
+    elif v == 13:                        # (pilote perdu) player et 662C immobiles ; camera aux axes
+        m.display(0x3EA73, 4)          #  de 6600, to le leader de la vague du player (0x45353),
+        m.svec(ia.SPEED, [0, 0, 0])        #  10 dessous et 400 derriere elle, reculant de 35 par step
         if m.w(0x662C) != -1:
-            m.svec(ia.VIT + 12 * m.w(0x662C), [0, 0, 0])
+            m.svec(ia.SPEED + 12 * m.w(0x662C), [0, 0, 0])
         k = ia.CAMERA_OBJECT
         ia.F_27bc4(m, m.b(0x6600), k)
-        ia._orienter(m, k, m.vec(ia.pv(ia.F_45353(m, m.w(0x8CF4)))))   # (0x26c90)
+        ia._orient(m, k, m.vec(ia.pv(ia.F_45353(m, m.w(0x8CF4)))))   # (0x26c90)
         m.svec(ia.pv(k), ia.F_26cfa(m, k, 0, -10, -400))
-        m.svec(ia.VIT + 12 * k, [ia.fmul(c, -0x2300) for c in m.vec(ia.AVANT + 12 * k)])
-    elif v == 12:                        # (pilote automatique) vue plein ecran, camera devant le
-        m.affichage(0x3EA73, 4)          #  joueur (500 a droite, 2000 devant), immobile, sur lui
+        m.svec(ia.SPEED + 12 * k, [ia.fmul(c, -0x2300) for c in m.vec(ia.FRONT + 12 * k)])
+    elif v == 12:                        # (pilote automatique) view full scrn, camera ahead le
+        m.display(0x3EA73, 4)          #  player (500 a droite, 2000 ahead), immobile, sur lui
         ia.F_27bc4(m, 0, 0x3D)
         m.svec(ia.POS + 12 * 0x3D, ia.F_26cfa(m, 0, 0x1F4, 0, 0x7D0))
-        m.svec(ia.VIT + 12 * 0x3D, [0, 0, 0])
-        ia._orienter(m, 0x3D, m.vec(ia.POS))          # (0x26c90)
+        m.svec(ia.SPEED + 12 * 0x3D, [0, 0, 0])
+        ia._orient(m, 0x3D, m.vec(ia.POS))          # (0x26c90)
     else:
-        raise ia.NonModelise("vue %d (0x2a1bd)" % v)
+        raise ia.NonModelise("view %d (0x2a1bd)" % v)
     if m.w(0x3BCE) == 1:
         m.sw(0x3BCE, 0)
         ia.F_2988d(m)
@@ -440,43 +440,43 @@ def F_2a1bd(m, v, obj):
     F_2a893(m)
 
 
-# --- lancement (0x3b4ee) et etape du TrainSim (0x419ee) -------------------------------------------
-def F_6d7d(m):                           # pas, ecran recopie (B0 <= 1), rendu
+# --- lancement (0x3b4ee) et stage du TrainSim (0x419ee) -------------------------------------------
+def F_6d7d(m):                           # step, scrn recopie (B0 <= 1), render
     ia.F_5515(m)
     if m.w(0xB0) <= 1:
-        m.affichage(0x5415)
+        m.display(0x5415)
     return ia.F_6b06(m)
 
 
-def F_2a1a4(m, v, obj):                  # vue v imposee (meme si c'est deja la vue courante)
+def F_2a1a4(m, v, obj):                  # view v imposee (meme si c'est deja la view current)
     m.sw(0x6624, -1)
     F_2a1bd(m, v, obj)
 
 
 def F_3b4ee(m):
-    """Lancement : 40 pas (0x6d7d) depuis la vue du cockpit, le texte de la mission grossissant
-    (0xc800 / size, de 400 a 100 par pas de 10 ; 0x3e516, 0x53bb : hors modele) ; AC = 1
+    """Lancement : 40 step (0x6d7d) depuis la view du cockpit, le wctext de la mission grossissant
+    (0xc800 / size, de 400 a 100 par step de 10 ; 0x3e516, 0x53bb : outside model) ; AC = 1
     pendant le lancement."""
-    m.sl(0x9D60, m.affichage_l(0x72DB, 9, 1))
+    m.sl(0x9D60, m.display_l(0x72DB, 9, 1))
     m.sw(0xAC, 1)
     F_2a1a4(m, 0, 0)
     si = 0x190
     m.sw(0xB0, 1)
-    for _ in range(0x28):                # (une touche arrete le lancement : hors modele)
+    for _ in range(0x28):                # (une touche arrete le lancement : outside model)
         if F_6d7d(m):
-            m.affichage(0x3E516, ldiv(0xC800, si) & 0xFFFF)   # ("Get Ready" a l'echelle 0xc800 / si)
-            m.affichage(0x53BB)
+            m.display(0x3E516, ldiv(0xC800, si) & 0xFFFF)   # ("Get Ready" a l'scale 0xc800 / si)
+            m.display(0x53BB)
         if si > 0x64:
             si -= 10
-    m.affichage(0x10612)
-    m.affichage(0x5415)
+    m.display(0x10612)
+    m.display(0x5415)
     m.sw(0xAC, 0)
-    m.affichage(0x83F6)
+    m.display(0x83F6)
 
 
 def F_loop_start(m, di):
-    """Debut de la boucle du vol (0x6e29, avant le premier tour) : vague di (-1 : celle de la
-    fiche du joueur), vue du cockpit, camera, curseur au centre de la vue."""
+    """Debut de la loop du flight (0x6e29, before le first turn) : vague di (-1 : celle de la
+    fiche du player), view du cockpit, camera, cursor au centre de la view."""
     m.sw(0xB0, 1)
     m.sw(0x8501, 0xA812)
     F_3f6f7(m)
@@ -485,46 +485,46 @@ def F_loop_start(m, di):
     F_30e9f(m, di)
     F_2a1bd(m, 0, 0)
     ia.F_27bc4(m, 0, 0x3E)
-    m.entree("curseur")
+    m.entree("cursor")
     m.sw(0xC6, 0)
     m.sw(0xAE, 0)
 
 
 def F_3c0bb(m):
-    """Lancement d'une mission de la campagne : musique, vue du cockpit imposee, son, 25 pas
-    (0x6d7d) avec le tube de lancement (0x3c000, 4 traits ; 0x53bb, 0x24bba : hors modele) ; AC = 1
-    pendant le lancement. (Une touche l'arrete : hors modele.)"""
-    m.affichage(0x7EEB)
-    m.sl(0x9D58, m.affichage_l(0x72DB, 1, 7, 0))
+    """Lancement d'une mission de la campagne : music, view du cockpit imposee, sound, 25 step
+    (0x6d7d) avec le tube de lancement (0x3c000, 4 traits ; 0x53bb, 0x24bba : outside model) ; AC = 1
+    pendant le lancement. (Une touche l'arrete : outside model.)"""
+    m.display(0x7EEB)
+    m.sl(0x9D58, m.display_l(0x72DB, 1, 7, 0))
     m.sw(0xAC, 1)
     F_2a1a4(m, 0, 0)
     if m.w(0x654):
-        m.son()
+        m.sound()
     m.sw(0xB0, 1)
-    tube = [m.w(0x25BA + 2 * k) for k in range(4)]   # (copie locale de 25BA ; pas qui croit)
-    pas = 1
+    tube = [m.w(0x25BA + 2 * k) for k in range(4)]   # (copy locale de 25BA ; step qui croit)
+    step = 1
     for n in range(0x19):
         if F_6d7d(m):
             for k in range(4):
-                m.affichage(0x3C000, tube[k])
-                tube[k] = m16(tube[k] - pas)
-            m.affichage(0x53BB)
-            m.affichage(0x24BBA)
+                m.display(0x3C000, tube[k])
+                tube[k] = m16(tube[k] - step)
+            m.display(0x53BB)
+            m.display(0x24BBA)
         if n % 5 == 0:
-            pas += 1
-    m.affichage(0x10612)
-    m.affichage(0x5415)
+            step += 1
+    m.display(0x10612)
+    m.display(0x5415)
     m.sw(0xAC, 0)
-    m.affichage(0x83F6)
+    m.display(0x83F6)
 
 
-TABLE_SERIES = 0xDFCE                    # table des series de la campagne (CAMP.000 bloc 1, tas proche)
+TABLE_SERIES = 0xDFCE                    # table des series de la campagne (CAMP.000 block 1, tas near)
 
 
 def campaign_state(m, a, b):
-    """Etat de la campagne avant la mission (l'original : chargement de la partie, hors du vol) :
-    table des series (CAMP.000 bloc 1) en DFCE (9A88), serie a (C256), mission b (C255)."""
-    t = bloc("CAMP.000", 1)
+    """Etat de la campagne before la mission (l'original : chargement de la part, outside du flight) :
+    table des series (CAMP.000 block 1) en DFCE (9A88), series a (C256), mission b (C255)."""
+    t = block("CAMP.000", 1)
     m.d[TABLE_SERIES:TABLE_SERIES + len(t)] = t
     m.sw(0x9A88, TABLE_SERIES)
     m.sb(0xC256, a)
@@ -532,8 +532,8 @@ def campaign_state(m, a, b):
 
 
 def F_mission(m, a, b):
-    """Mission b de la serie a de la campagne (0x40514 : a = C256, b = C255) : etat de la campagne,
-    preparation, lancement (0x3c0bb), puis le debut de la boucle (0x6e29(-1))."""
+    """Mission b de la series a de la campagne (0x40514 : a = C256, b = C255) : state de la campagne,
+    preparation, lancement (0x3c0bb), puis le begin de la loop (0x6e29(-1))."""
     campaign_state(m, a, b)
     F_305c7(m, a, b)
     F_3c0bb(m)
@@ -541,7 +541,7 @@ def F_mission(m, a, b):
 
 
 def F_stage_trainsim(m):
-    """Une etape du TrainSim (0x41adb, [3079] = 0 a 3), jusqu'au premier tour de la boucle."""
+    """Une stage du TrainSim (0x41adb, [3079] = 0 a 3), jusqu'au first turn de la loop."""
     m.sw(0x3077, 1)
     ia.F_6b9b(m)
     F_305c7(m, 0, m.w(0x3079))
@@ -549,50 +549,50 @@ def F_stage_trainsim(m):
     if m.w(0x3004):                      # (nouvelle campagne : vague imposee, trainsim.py)
         import trainsim
         trainsim.forced_wave(m)
-    m.affichage(0x221A9)
-    m.affichage(0x221A9)
+    m.display(0x221A9)
+    m.display(0x221A9)
     F_loop_start(m, m.w(0x307B))
 
 
-# --- mort du joueur (0x3b300, apres la boucle du vol : AE = 4) -----------------------------------------
+# --- mort du player (0x3b300, after la loop du flight : AE = 4) -----------------------------------------
 def F_30771(m):                          # images des types 13 rendues
     for s in range(10):
         if m.o(ia.TYPE, s) == 13:
-            m.affichage(0x70C4, 0xC754 + 4 * s)
+            m.display(0x70C4, 0xC754 + 4 * s)
             m.so(0xBFE0, s, -1)
 
 
-def F_30cea(m):                          # images des escortes rendues (tampon de la vue rendu, puis rendu)
-    m.affichage(0x5363)
+def F_30cea(m):                          # images des escortes rendues (buffer de la view render, puis render)
+    m.display(0x5363)
     F_30771(m)
     for si in range(3):
         if m.b(0xC13A + 0xD * si) != -1:
-            m.affichage(0x30AFB, si)
-    m.affichage(0x5386)
+            m.display(0x30AFB, si)
+    m.display(0x5386)
 
 
 def F_30d29(m):                          # images des escortes rechargees
-    m.affichage(0x5363)
+    m.display(0x5363)
     F_30771(m)
     for si in range(3):
         c = m.b(0xC13A + 0xD * si)
         if c != -1:
-            m.affichage(0x307F9, c, si)
+            m.display(0x307F9, c, si)
 
 
-def F_3e946(m, liste, arg):              # pointeurs d'une liste (6 octets par entree, fin 0) rendus
-    si = liste
+def F_3e946(m, lst, arg):              # pointeurs d'une lst (6 raw par entree, over 0) rendus
+    si = lst
     while m.w(si) != 0:
         p = m.w(si) & 0xFFFF
         if m.l(p) != 0:
-            m.affichage(0x70C4, p)          # (arg : non utilise par le modele)
+            m.display(0x70C4, p)          # (arg : non utilise par le model)
         si += 6
 
 
 def F_25f61(m):                          # visage de la radio et ses images rendus
-    m.affichage(0x70C4, (0x8E90 + 4 * m.w(0xB08)) & 0xFFFF)
+    m.display(0x70C4, (0x8E90 + 4 * m.w(0xB08)) & 0xFFFF)
     for a in (0x808, 0x810, 0x80C):
-        m.affichage(0x70C4, a)
+        m.display(0x70C4, a)
     for a in (0xB06, 0xB04, 0xB08):
         m.sw(a, -1)
 
@@ -602,46 +602,46 @@ def F_31063(m):                          # textes et visages de la radio (14 par
         for k in range(11):
             a = 0x8ED6 + 0x2C * p + 4 * k
             if m.l(a) != 0:
-                m.affichage(0x70C4, a)
+                m.display(0x70C4, a)
             if m.l(0x8E90 + 4 * p) != 0:
-                m.affichage(0x70C4, 0x8E90 + 4 * p)
+                m.display(0x70C4, 0x8E90 + 4 * p)
 
 
 def F_3f459(m):
-    """Cockpit rendu (2E10) : tampon de la vue, table des vues, police 2, images des listes 2DD0 /
+    """Cockpit render (2E10) : buffer de la view, table des views, font 2, images des lists 2DD0 /
     2DB2, du cockpit (75B, 769, 75F, 926), de la radio."""
     if m.w(0x2E10) == 0:
         return
     m.sw(0x2E10, 0)
-    m.affichage(0x5363)
+    m.display(0x5363)
     if m.w(0x9EB2):
-        m.affichage(0x4A10, m.w(0x9EB2))
+        m.display(0x4A10, m.w(0x9EB2))
         m.sw(0x9EB2, 0)
-    m.affichage(0x7550, 2)
+    m.display(0x7550, 2)
     if m.l(0xA88C) != 0:
-        m.affichage(0xE101, 0xA96E)
-        m.affichage(0xE101, 0x9F14)
+        m.display(0xE101, 0xA96E)
+        m.display(0xE101, 0x9F14)
     m.sb(0x9D64, m.b(0xBFF4) + 0x11)
     F_3e946(m, 0x2DD0, 4)
     F_3e946(m, 0x2DB2, 0)
     for a in (0x75B, 0x769, 0x75F, 0x926):
-        m.affichage(0x70C4, a)
+        m.display(0x70C4, a)
     F_25f61(m)
     F_31063(m)
-    m.affichage(0x4A10, m.w(0x8CBE))
+    m.display(0x4A10, m.w(0x8CBE))
 
 
-def fondu(dac, ecran, couleur):
-    """Fondu 0xee9b (affichage seul, reference du 68030 : mort.i) : couleurs presentes a l'ecran
-    (0xefd6, par ordre croissant), leurs composantes (6 bits) menees ensemble vers celles de la
-    couleur cible par 0xf039 (Bresenham : ecarts |d|, plus grand ecart M, erreurs M / 2 ; a chaque
-    pas, erreur + |d|, au-dela de M : -M et un cran vers la cible) ; M pas, une VBL (70 Hz) avant
-    chacun -> DAC apres chaque pas."""
-    presents = sorted(set(ecran))
-    cur = [dac[3 * k + j] for k in presents for j in range(3)]
-    cible = [dac[3 * couleur + j] for _ in presents for j in range(3)]
-    d = [abs(a - b) for a, b in zip(cur, cible)]
-    sens = [1 if a < b else -1 for a, b in zip(cur, cible)]
+def fade(dac, scrn, colour):
+    """Fondu 0xee9b (display seul, reference du 68030 : death.i) : couleurs presentes a l'scrn
+    (0xefd6, par order croissant), leurs composantes (6 bits) menees ensemble to celles de la
+    colour target par 0xf039 (Bresenham : gaps |d|, plus big gap M, errors M / 2 ; a chaque
+    step, erreur + |d|, au-dela de M : -M et un cran to la target) ; M step, une VBL (70 Hz) before
+    chacun -> DAC after chaque step."""
+    present = sorted(set(scrn))
+    cur = [dac[3 * k + j] for k in present for j in range(3)]
+    target = [dac[3 * colour + j] for _ in present for j in range(3)]
+    d = [abs(a - b) for a, b in zip(cur, target)]
+    direction = [1 if a < b else -1 for a, b in zip(cur, target)]
     mx = max(d, default=0)
     err = [mx // 2] * len(d)
     out, dac = [], bytearray(dac)
@@ -650,31 +650,31 @@ def fondu(dac, ecran, couleur):
             err[i] += d[i]
             if err[i] > mx:
                 err[i] -= mx
-                cur[i] += sens[i]
-        for i, k in enumerate(presents):
+                cur[i] += direction[i]
+        for i, k in enumerate(present):
             dac[3 * k:3 * k + 3] = bytes(cur[3 * i:3 * i + 3])
         out.append(bytes(dac))
     return out
 
 
 def F_3b300(m):
-    """Mort du joueur (AE = 4) : AC = 1, cockpit rendu, musique ; vue 9 (plein ecran, camera a sa
-    place vers l'arriere) : 7 pas avec le cockpit brise (fichier du cockpit, bloc 3) et le pilote
-    qui se protege du souffle (PILOTANM.VGA, bloc 0, images 0 a 7 en (160, 199)), la 8e sur le fond
-    (2E17) ; puis vue 4 (poursuite) : 60 pas, le joueur explose au 3e ; ecran passe en fondu a la
-    couleur 2E16 (0xee9b : fondu, affichage seul), rempli, palette rendue (0xcc00). (Une touche abrege : hors modele.)"""
+    """Mort du player (AE = 4) : AC = 1, cockpit render, music ; view 9 (full scrn, camera a sa
+    place to l'arriere) : 7 step avec le cockpit broken (fname du cockpit, block 3) et le pilote
+    qui se protege du souffle (PILOTANM.VGA, block 0, images 0 a 7 en (160, 199)), la 8e sur le bg
+    (2E17) ; puis view 4 (poursuite) : 60 step, le player explose au 3e ; scrn passe en fade a la
+    colour 2E16 (0xee9b : fade, display seul), rempli, palette rendue (0xcc00). (Une touche abrege : outside model.)"""
     import cockpit
-    import pilotes as P
+    import pilots as P
     m.sw(0xAC, 1)
     F_30cea(m)
     F_3f459(m)
-    m.affichage(0x7F11)
+    m.display(0x7F11)
     if m.w(0x9D86) == 1:
-        m.affichage(0x7CC4, 0x20)
-    m.affichage(0x7EEB, 0x20, 2, 1)
-    expl = m.affichage_l(0x72DB, 2, 0, 0)
-    brise = m.affichage_l(0x72DB, m.b(0x9D64), 3, 0)
-    cockpit.son(m, 0x536, getattr(m, "ds", 0), 0, 0x7F, 0x40, 0x1E, 0xA)
+        m.display(0x7CC4, 0x20)
+    m.display(0x7EEB, 0x20, 2, 1)
+    expl = m.display_l(0x72DB, 2, 0, 0)
+    broken = m.display_l(0x72DB, m.b(0x9D64), 3, 0)
+    cockpit.sound(m, 0x536, getattr(m, "ds", 0), 0, 0x7F, 0x40, 0x1E, 0xA)
     F_2a1bd(m, 9, 0)
     m.sw(0xB0, 1)
     for f in range(8):
@@ -682,51 +682,51 @@ def F_3b300(m):
             P.tm_fill(m, 0xA812, m.b(0x2E17) & 0xFF)
         else:
             F_6d7d(m)
-            P.tm_image(m, 0xA812, 0, 0, brise, 0)
+            P.tm_image(m, 0xA812, 0, 0, broken, 0)
         P.tm_image(m, 0xA812, 0xA0, 0xC7, expl, f)
-        m.affichage(0x53BB)
+        m.display(0x53BB)
         m.image()
-    m.affichage(0x5363)
-    m.affichage(0x70C4, None)            # (images rendues : pointeurs de la pile)
-    m.affichage(0x70C4, None)
+    m.display(0x5363)
+    m.display(0x70C4, None)            # (images rendues : pointeurs de la stack)
+    m.display(0x70C4, None)
     F_30d29(m)
     F_2a1bd(m, 4, 0)
     m.sw(0xB0, 1)
     for f in range(0x3C):
         if F_6d7d(m):
-            m.affichage(0x53BB)
+            m.display(0x53BB)
         if f == 2:
             ia.F_2e449(m, 0)
         m.image()
     F_30cea(m)
     m.sw(0x9EA8, 0)
     m.sw(0x9EAC, 0xC7)
-    m.affichage(0xEE9B, 1, m.b(0x2E16) & 0xFF, 0x9EA2)
+    m.display(0xEE9B, 1, m.b(0x2E16) & 0xFF, 0x9EA2)
     P.tm_fill(m, 0x9EA2, m.b(0x2E16) & 0xFF)
-    m.affichage(0xCC00)
+    m.display(0xCC00)
 
 
 # --- ejection (Ctrl E : AE = 2 ; 0x40514 : 0x3b960, 0x249ea, puis 0x3be82 si AE = 3) -------------
 def F_3b960(m):
-    """Ejection : cockpit rendu, musique ; vue 9 : 10 pas, le cockpit without verriere (fichier du
-    cockpit, bloc 3) et le pilote qui monte (PILOTANM.VGA bloc 1 : images 2530 / 253A, 5) ; table
-    des vues de la capsule (fichier 8 -> 9EB2), capsule (classe 0x38, objet 6628, au joueur,
-    vitesse = haut x -5 + celle du joueur) ; vue 10 (dans la capsule) : 10 pas, son cockpit
-    (blocs 0 et 5) qui descend ; camera scriptee (DGROUP:2544, 0x4a6e5 : vues 11, 10, 4) : la
-    capsule tourne (tangage 4), le chasseur abandonne explose au 10e pas ; 200 pas au plus (ou
-    fin de la musique, 0x7f2e) ; fondu a la couleur 2E16 (0xee9b), ecran rempli, palette rendue.
-    (Une touche abrege : hors modele.)"""
+    """Ejection : cockpit render, music ; view 9 : 10 step, le cockpit without verriere (fname du
+    cockpit, block 3) et le pilote qui monte (PILOTANM.VGA block 1 : images 2530 / 253A, 5) ; table
+    des views de la capsule (fname 8 -> 9EB2), capsule (ship_class 0x38, objet 6628, au player,
+    speed = haut x -5 + celle du player) ; view 10 (inside la capsule) : 10 step, sound cockpit
+    (blocks 0 et 5) qui descend ; camera scriptee (DGROUP:2544, 0x4a6e5 : views 11, 10, 4) : la
+    capsule tourne (pitch 4), le chasseur abandonne explose au 10e step ; 200 step au plus (ou
+    over de la music, 0x7f2e) ; fade a la colour 2E16 (0xee9b), scrn rempli, palette rendue.
+    (Une touche abrege : outside model.)"""
     import cockpit
-    import pilotes as P
+    import pilots as P
     ds = getattr(m, "ds", 0)
     F_30cea(m)
     F_3f459(m)
-    m.affichage(0x3F764, 0x1F)
-    m.affichage(0x7EEB, 0x1F, 2, 1)
+    m.display(0x3F764, 0x1F)
+    m.display(0x7EEB, 0x1F, 2, 1)
     F_2a1bd(m, 9, 0)
-    cpt = m.affichage_l(0x72DB, m.b(0x9D64), 3, 0)
-    pil = m.affichage_l(0x72DB, 2, 1, 0)
-    cockpit.son(m, 0x61E, ds, 0, 0x7F, 0x40, 1, 0xA)
+    cpt = m.display_l(0x72DB, m.b(0x9D64), 3, 0)
+    pil = m.display_l(0x72DB, 2, 1, 0)
+    cockpit.sound(m, 0x61E, ds, 0, 0x7F, 0x40, 1, 0xA)
     y, di = 0xC7, 4
     m.sw(0xB0, 1)
     for si in range(10):
@@ -737,142 +737,142 @@ def F_3b960(m):
             if m.w(0x253A + 2 * k) != -1:
                 P.tm_image(m, 0xA812, 0xA0, y, pil, m.w(0x253A + 2 * k))
             P.tm_image(m, 0xA812, 0xA0, y + 1, pil, 5)
-            m.affichage(0x53BB)
+            m.display(0x53BB)
         if si > 1:
             y -= di
             di = min(di + 4, 0x14)
         m.image()
-    m.affichage(0x10612, pil)
-    m.affichage(0x10612, cpt)
-    m.affichage(0x5363)
-    m.affichage(0x76E1, 8)               # table des vues de la capsule (fichier 8)
-    n = m.affichage(0x113E1, 8, 8)           # (size du bloc 8 du fichier 8)
-    p = m.affichage(0x4ADF, n)
+    m.display(0x10612, pil)
+    m.display(0x10612, cpt)
+    m.display(0x5363)
+    m.display(0x76E1, 8)               # table des views de la capsule (fname 8)
+    n = m.display(0x113E1, 8, 8)           # (size du block 8 du fname 8)
+    p = m.display(0x4ADF, n)
     m.sw(0x9EB2, p)
     if p == 0:
         raise ia.NonModelise("memoire epuisee (0x61bd)")
-    m.affichage(0x71F0, 8, 8, p)
-    m.sl(0x628B, m.affichage_l(0x72DB, 2, 2, 0))
+    m.display(0x71F0, 8, 8, p)
+    m.sl(0x628B, m.display_l(0x72DB, 2, 2, 0))
     s = ia.F_286b8(m)                    # capsule
     m.sw(0x6628, s)
     ia.F_2cacc(m, s, 0x38, -1)
     m.so(0xBB8E, s, 0x7D00)
     ia.F_27bc4(m, 0, s)
     m.svec(ia.pv(s), m.vec(ia.POS))
-    ia.v_times(m, ia.HAUT + 12 * s, -0x500, ia.VIT + 12 * s)
-    ia.v_plus(m, ia.VIT + 12 * s, ia.VIT, ia.VIT + 12 * s)
+    ia.v_times(m, ia.TOP + 12 * s, -0x500, ia.SPEED + 12 * s)
+    ia.v_plus(m, ia.SPEED + 12 * s, ia.SPEED, ia.SPEED + 12 * s)
     F_2a1bd(m, 10, s)
-    cpt = m.affichage_l(0x72DB, m.b(0x9D64), 0, 0)
-    cpt5 = m.affichage_l(0x72DB, m.b(0x9D64), 5, 0)
-    cockpit.son(m, 0x626, ds, 0, 0x7F, 0x40, 1, 0xA)
+    cpt = m.display_l(0x72DB, m.b(0x9D64), 0, 0)
+    cpt5 = m.display_l(0x72DB, m.b(0x9D64), 5, 0)
+    cockpit.sound(m, 0x626, ds, 0, 0x7F, 0x40, 1, 0xA)
     y = 0x28
     m.sw(0xB0, 1)
     for _ in range(10):
         if F_6d7d(m):
             P.tm_image(m, 0xA812, 0, y, cpt, 0)
             P.tm_image(m, 0xA812, 0, y - 1, cpt5, 0)
-            m.affichage(0x53BB)
+            m.display(0x53BB)
         y += di
         m.image()
-    m.affichage(0x10612, cpt5)
-    m.affichage(0x10612, cpt)
+    m.display(0x10612, cpt5)
+    m.display(0x10612, cpt)
     F_30d29(m)
-    k = ia.CAMERA_OBJECT                  # camera : axes du joueur (avant = son haut, haut = -son
-    m.svec(ia.AVANT + 12 * k, m.vec(ia.HAUT))   # avant), 600 sous la capsule
-    m.svec(ia.DROITE + 12 * k, m.vec(ia.DROITE))
-    m.svec(ia.HAUT + 12 * k, m.vec(ia.AVANT))
-    ia.v_neg(m, ia.HAUT + 12 * k)
-    d = [ia.fmul(c, -0x25800) for c in m.vec(ia.HAUT + 12 * s)]
+    k = ia.CAMERA_OBJECT                  # camera : axes du player (before = sound haut, haut = -sound
+    m.svec(ia.FRONT + 12 * k, m.vec(ia.TOP))   # before), 600 sub la capsule
+    m.svec(ia.RIGHT + 12 * k, m.vec(ia.RIGHT))
+    m.svec(ia.TOP + 12 * k, m.vec(ia.FRONT))
+    ia.v_neg(m, ia.TOP + 12 * k)
+    d = [ia.fmul(c, -0x25800) for c in m.vec(ia.TOP + 12 * s)]
     m.svec(ia.pv(k), [ia.s32(a + b) for a, b in zip(m.vec(ia.pv(s)), d)])
     m.sw(0x3BCC, s)
     ia.F_4a6e5(m, 0x2544)
     m.sw(0xB0, 1)
-    m.affichage(0xC942, 0, 0, 0)
+    m.display(0xC942, 0, 0, 0)
     si = 0
     while True:
-        ia._tourner_objet(m, s, 4, "tangage")
+        ia._rotate_object(m, s, 4, "pitch")
         if F_6d7d(m):
-            m.affichage(0x53BB)
+            m.display(0x53BB)
         if si == 10:                     # le chasseur abandonne explose
             ia.F_2e449(m, 0)
-            cockpit.son(m, 0x536, ds, 0, 0x7F, 0x40, 0x1F, 0xC)
+            cockpit.sound(m, 0x536, ds, 0, 0x7F, 0x40, 0x1F, 0xC)
         si += 1
         m.image()
-        if si > 0xC8 or m.affichage(0x7F2E):
+        if si > 0xC8 or m.display(0x7F2E):
             break
     m.sw(0x3BCE, 0)
     if m.w(0x9EB2):
-        m.affichage(0x4A10, m.w(0x9EB2))
+        m.display(0x4A10, m.w(0x9EB2))
         m.sw(0x9EB2, 0)
-    m.affichage(0xEE9B, 1, m.b(0x2E16) & 0xFF, 0x9EA2)
+    m.display(0xEE9B, 1, m.b(0x2E16) & 0xFF, 0x9EA2)
     P.tm_fill(m, 0x9EA2, m.b(0x2E16) & 0xFF)
-    m.affichage(0xCC00)
+    m.display(0xCC00)
     F_30cea(m)
-    m.affichage(0x7F11)
-    m.affichage(0x3F7B4, 0x1F)
+    m.display(0x7F11)
+    m.display(0x3F7B4, 0x1F)
 
 
 def F_249ea(m):
-    """Apres l'ejection (campagne) : vague du joueur dans l'etat 3 et pas d'ennemi a moins de
+    """Apres l'ejection (campagne) : vague du player inside l'state 3 et step d'enemy a moins de
     30 000 -> AE = 3 (pilote perdu)."""
     if m.w(0x3077) == 0 and m.b(0x6EA6 + 0x2A * m.w(0x8CF4)) == 3 and ia.F_45afa(m, 0, 0x7530) == 0:
         m.sw(0xAE, 3)
 
 
 def F_3be82(m):
-    """Pilote perdu (AE = 3 apres l'ejection) : AC = 1, cockpit rendu, vue 13 imposee (la camera
-    s'eloigne du joueur immobile) ; 400 pas, avec a partir du 160e le texte [255A] (y 0x32), du
-    300e le texte 0x25B1 (y 0x38) (0x3e665 : hors modele) ; fondu a la couleur 2E16, ecran
-    rempli, palette rendue. (Une touche abrege : hors modele.)"""
-    import pilotes as P
+    """Pilot perdu (AE = 3 after l'ejection) : AC = 1, cockpit render, view 13 imposee (la camera
+    s'eloigne du player immobile) ; 400 step, avec a partir du 160e le wctext [255A] (y 0x32), du
+    300e le wctext 0x25B1 (y 0x38) (0x3e665 : outside model) ; fade a la colour 2E16, scrn
+    rempli, palette rendue. (Une touche abrege : outside model.)"""
+    import pilots as P
     m.sw(0xAC, 1)
     F_3f459(m)
     F_2a1a4(m, 0xD, 0)
-    m.sl(0x9D60, m.affichage_l(0x72DB, 9, 1, 0))
+    m.sl(0x9D60, m.display_l(0x72DB, 9, 1, 0))
     for si in range(0x190):
         if F_6d7d(m):
             if si >= 0x12C:
-                m.affichage(0x3E665, 0xA812, 0x38, 0x25B1)
+                m.display(0x3E665, 0xA812, 0x38, 0x25B1)
             elif si >= 0xA0:
-                m.affichage(0x3E665, 0xA812, 0x32, m.w(0x255A))
-            m.affichage(0x53BB)
+                m.display(0x3E665, 0xA812, 0x32, m.w(0x255A))
+            m.display(0x53BB)
         m.image()
     F_30cea(m)
-    m.affichage(0x70C4, 0x9D60)
+    m.display(0x70C4, 0x9D60)
     m.sw(0x9EA8, 0)
     m.sw(0x9EAC, 0xC7)
-    m.affichage(0xEE9B, 1, m.b(0x2E16) & 0xFF, 0x9EA2)
+    m.display(0xEE9B, 1, m.b(0x2E16) & 0xFF, 0x9EA2)
     P.tm_fill(m, 0x9EA2, m.b(0x2E16) & 0xFF)
-    m.affichage(0xCC00)
+    m.display(0xCC00)
 
 
-# --- appontage (AE = 1 ; 0x40514 : 0x3f459, 0x3c22e(662E), puis 0x3f63c, debriefing 0x39c55) -----
-SPRITES = 0x2042                         # lutins des scenes (overlay 0x38ea0) : 0x16 octets chacun
+# --- landing (AE = 1 ; 0x40514 : 0x3f459, 0x3c22e(662E), puis 0x3f63c, debriefing 0x39c55) -----
+SPRITES = 0x2042                         # lutins des scenes (overlay 0x38ea0) : 0x16 raw chacun
 
 
 def _s8(v):
     return ((v & 0xFF) ^ 0x80) - 0x80
 
 
-def F_39424(m, i, x, y, dx, dy, img, ech, angle, drap):
-    """Lutin i : position, deplacement par image, image, echelle, angle, drapeaux ; animation
-    remise au debut (+9 = 0) sauf s'il est fixe (+9 = FF)."""
+def F_39424(m, i, x, y, dx, dy, img, scl, angle, flags):
+    """Lutin i : position, deplacement par image, image, scale, angle, flags ; animation
+    remise au begin (+9 = 0) sauf s'il est fixe (+9 = FF)."""
     a = SPRITES + 0x16 * i
     for k, v in enumerate((x, y, dx, dy)):
         m.sw(a + 2 * k, v)
     m.sl(a + 0xD, img)
     if m.d[a + 9] != 0xFF:
         m.sb(a + 9, 0)
-    m.sw(a + 0x13, ech)
+    m.sw(a + 0x13, scl)
     m.sw(a + 0x11, angle)
-    m.sb(a + 0x15, drap)
+    m.sb(a + 0x15, flags)
 
 
 def F_392a5(m, i):
-    """Lutin i dessine (SUPERTM, [9AAE]) : animation (script [+B], un octet par mot : 0x00-0x3F
-    image suivante, 0x40 recul, 0x80 | n saut a n), image + base (+8), position += deplacement,
-    a (9AE6, 9AE8) pres."""
-    import pilotes as P
+    """Lutin i dessine (SUPERTM, [9AAE]) : animation (script [+B], un octet par word : 0x00-0x3F
+    image suivante, 0x40 back, 0x80 | n skip a n), image + base (+8), position += deplacement,
+    a (9AE6, 9AE8) near."""
+    import pilots as P
     a = SPRITES + 0x16 * i
     f = 0
     if m.d[a + 9] != 0xFF:
@@ -895,37 +895,37 @@ def F_392a5(m, i):
     x = m16(m.w(0x9AE6) + m.w(a))
     m.sw(a + 2, m.w(a + 2) + m.w(a + 6))
     y = m16(m.w(0x9AE8) + m.w(a + 2))
-    if hasattr(m, "ram"):                # (banc : pas d'ecran ; verifie par aff68)
+    if hasattr(m, "ram"):                # (bench : step d'scrn ; verifie par aff68)
         P.su_draw(m, m.w(0x9AAE) & 0xFFFF, x, y, m.l(a + 0xD), _s8(f), m.w(a + 0x11),
                       m.w(a + 0x13), _s8(m.b(a + 0x15)))
 
 
-def F_30d62(m):                          # vaisseaux 0-9 retires (0x286e6)
+def F_30d62(m):                          # ships 0-9 retires (0x286e6)
     for s in range(10):
         ia.F_286e6(m, s)
 
 
 def F_3c22e(m, s):
-    """Appontage sur le porte-avions s : vaisseaux retires, musique ; camera scriptee (264A) ;
-    100 pas : le pont vu de dessus (SCRAMBLE.VGA bloc 8 a la place de l'image du porte-avions) et
-    le chasseur (image de la classe C242), objets 0 et s dessines a des places imposees a l'ecran
-    (ACC4 / AD44, echelle B8F6), pas faits ici (0x556c, 0x2acf9, 0x2b06b, 0x28d7b, 0x2a9a6, 0x8818,
-    0x8939) ; puis la camera sur le porte-avions, 35 pas dans le hangar (lutins 0, 1, 3, 4 :
-    SCRAMBLE.VGA bloc 4 ; chasseur a l'echelle 0x6000 / n), 50 pas d'arrivee (tables 260A, 261C).
-    (Une touche abrege : hors modele.)"""
+    """Appontage sur le porte-avions s : ships retires, music ; camera scriptee (264A) ;
+    100 step : le deck seen de dessus (SCRAMBLE.VGA block 8 a la place de l'image du porte-avions) et
+    le chasseur (image de la ship_class C242), objects 0 et s dessines a des places imposees a l'scrn
+    (ACC4 / AD44, scale B8F6), step faits ici (0x556c, 0x2acf9, 0x2b06b, 0x28d7b, 0x2a9a6, 0x8818,
+    0x8939) ; puis la camera sur le porte-avions, 35 step inside le hangar (lutins 0, 1, 3, 4 :
+    SCRAMBLE.VGA block 4 ; chasseur a l'scale 0x6000 / n), 50 step d'arrivee (tables 260A, 261C).
+    (Une touche abrege : outside model.)"""
     import cockpit
-    import pilotes as P
+    import pilots as P
     ds = getattr(m, "ds", 0)
     e, f15 = 0xB4, 0x10
     m.sw(0x2E06, 0)
     for k in (1, 2, 3):
-        m.affichage(0x30AFB, k)
+        m.display(0x30AFB, k)
     F_30d62(m)
-    m.affichage(0x83F6)
-    m.affichage(0x3F764, 0x1C)
-    m.affichage(0x7EEB, 0x1C, 2, 1)
-    pont = m.affichage_l(0x72DB, 1, 8, 0)
-    hangar = m.affichage_l(0x72DB, 1, 4, 0)
+    m.display(0x83F6)
+    m.display(0x3F764, 0x1C)
+    m.display(0x7EEB, 0x1C, 2, 1)
+    deck = m.display_l(0x72DB, 1, 8, 0)
+    hangar = m.display_l(0x72DB, 1, 4, 0)
     img = m.l(0x4A43 + 0x6F * m.w(0xC242))
     m.sw(0x9AAE, 0xA812)
     m.sw(0x3BCC, s)
@@ -938,7 +938,7 @@ def F_3c22e(m, s):
     m.sw(0xBB02, 0x24)
     m.sw(0xBEB2, 0xB4)
     m.sw(0xB862, 0x12C)
-    m.sl(0xC754 + 4 * s, pont)
+    m.sl(0xC754 + 4 * s, deck)
     m.so(0xB7CA, s, 0)
     m.so(0xBB02, s, 3)
     m.so(0xBEB2, s, 0)
@@ -955,7 +955,7 @@ def F_3c22e(m, s):
             m.sw(0xB0, m.w(0xB2))
             m.sw(0xC752, m.w(0xC752) + 1)
             ia.F_556c(m)
-            m.affichage(0x5415)
+            m.display(0x5415)
             ia.F_2acf9(m)
             ia.F_2b06b(m)
             ia.F_28d7b(m)
@@ -967,28 +967,28 @@ def F_3c22e(m, s):
                 di = m16(di - m.w(0x25C2 + 2 * (0x2F - si)))
                 m.sw(0xBB02, m.b(0x25F2 + 0x2F - si))
             q = ((((m.w(0xC6D2) & 0xFFFF) << 4) & 0xFFFF) // (n & 0xFFFF)) & 0xFFFF
-            m.sw(ia.ECRAN_X, x - m.w(0x3BE4))
+            m.sw(ia.SCREEN_X, x - m.w(0x3BE4))
             m.sw(0xAD44, di - m.w(0x3BE6))
             m.sw(0xB8F6, q)
-            m.so(ia.ECRAN_X, s, m.w(0x9AE6) - m.w(0x3BE4))
+            m.so(ia.SCREEN_X, s, m.w(0x9AE6) - m.w(0x3BE4))
             m.so(0xAD44, s, m.w(0x9AE8) - m.w(0x3BE6))
             m.so(ia.TYPE, 0, 0xC)
             m.so(ia.TYPE, s, 0xC)
-            m.affichage(0x8818)
-            m.affichage(0x8939)
-            m.affichage(0x53BB)
+            m.display(0x8818)
+            m.display(0x8939)
+            m.display(0x53BB)
         m.sw(0xC0B8, m.w(0xC0B8) + 1)
         m.sw(0x9AE6, m.w(0x9AE6) - 2)
         x, n = m16(x + 2), m16(n + 2)
         m.sw(0xB862, m.w(0xB862) + 0xA)
         k = ia.CAMERA_OBJECT
-        m.svec(ia.pv(k), [ia.s32(a + b) for a, b in zip(m.vec(ia.pv(k)), m.vec(ia.VIT + 12 * k))])
+        m.svec(ia.pv(k), [ia.s32(a + b) for a, b in zip(m.vec(ia.pv(k)), m.vec(ia.SPEED + 12 * k))])
         m.image()
     m.so(ia.TYPE, 0, 0)
     m.so(ia.TYPE, s, 0)
     ia.F_27bc4(m, s, ia.CAMERA_OBJECT)
     m.svec(ia.pv(ia.CAMERA_OBJECT), m.vec(ia.pv(s)))
-    m.sw(0xC42A, m.o(ia.RAYON, s))
+    m.sw(0xC42A, m.o(ia.RADIUS, s))
     m.sw(0x9AE6, 0)
     m.sw(0x9AE8, 0)
     x, di, n = 0xC8, 0x20, 0x64
@@ -996,32 +996,32 @@ def F_3c22e(m, s):
     F_39424(m, 1, 0x74, 0x82, 0, 0, hangar, 0x100, 0, 0)
     F_39424(m, 3, 0x12C, 0x6E, -4, 0, hangar, 0xC0, 0, 0x10)
     F_39424(m, 4, 0x12D, 0x6E, -4, 0, hangar, 0xC0, 0, 0x10)
-    son = cockpit.son(m, 0x5A6, ds, 1, 0x7F, 0, 0, 0xA)
+    sound = cockpit.sound(m, 0x5A6, ds, 1, 0x7F, 0, 0, 0xA)
     bx, by = 0x3C, 0xA
 
     def scene(q):
-        P.tm_image(m, 0xA812, m.w(0x9AE6) + 0xEF, m.w(0x9AE8), pont, 0)
-        P.tm_image(m, 0xA812, m.w(0x9AE6) + 0xF0, m.w(0x9AE8), pont, 1)
+        P.tm_image(m, 0xA812, m.w(0x9AE6) + 0xEF, m.w(0x9AE8), deck, 0)
+        P.tm_image(m, 0xA812, m.w(0x9AE6) + 0xF0, m.w(0x9AE8), deck, 1)
         F_392a5(m, 0)
         P.su_draw(m, 0xA812, x, di, img, f15, 0, q, 0)
         for i in (3, 4, 1):
             F_392a5(m, i)
         P.tm_image(m, 0xA812, m.w(0x9AE6) + bx, m.w(0x9AE8) + by, hangar, 0x10)
         P.tm_image(m, 0xA812, m.w(0x9AE6) + 0x50, m.w(0x9AE8) + 0x86, hangar, 8)
-        P.tm_image(m, 0xA812, e, m.w(0x9AE8), pont, 2)
-        m.affichage(0x53BB)
+        P.tm_image(m, 0xA812, e, m.w(0x9AE8), deck, 2)
+        m.display(0x53BB)
 
     q = 0
     m.sw(0xB0, 1)
     for si in range(0x23):
-        ia._tourner_objet(m, ia.CAMERA_OBJECT, -1, "lacet")
+        ia._rotate_object(m, ia.CAMERA_OBJECT, -1, "yaw")
         if F_6d7d(m):
             q = m16(int(0x6000 / n))
             scene(q)
         m.sw(0x9AE6, m.w(0x9AE6) + 2)
         e, n, x, di = m16(e + 4), m16(n - 1), m16(x - 2), m16(di + 1)
-        if son:
-            m.affichage(0xB4CE, son, 0xA, 4 * si, 0)
+        if sound:
+            m.display(0xB4CE, sound, 0xA, 4 * si, 0)
         m.image()
     m.sw(0xB0, 1)
     for si in range(0x32):
@@ -1033,30 +1033,30 @@ def F_3c22e(m, s):
             di = m16(di + m.w(0x260C + 4 * k))
         elif k < 0x17:
             if k == 9:
-                son = cockpit.son(m, 0x56E, ds, 0, 0x7F, int(2 * x / 5), 0, 0xA)
+                sound = cockpit.sound(m, 0x56E, ds, 0, 0x7F, int(2 * x / 5), 0, 0xA)
             di = m16(di + m.w(0x261C + 2 * k))
         if k == 0x17:
-            m.affichage(0x8494, son, 0)
-            cockpit.son(m, 0x5AE, ds, 0, 0x7F, int(2 * x / 5), 1, 0xA)
+            m.display(0x8494, sound, 0)
+            cockpit.sound(m, 0x5AE, ds, 0, 0x7F, int(2 * x / 5), 1, 0xA)
         bx += 1
         if k % 7 == 0:
             by -= 1
         m.image()
-    m.affichage(0x83F6)
-    m.affichage(0x7F11)
-    m.affichage(0x3F7B4, 0x1C)
-    m.affichage(0x30AFB, 0)
-    m.affichage(0x10612, pont)
-    m.affichage(0x10612, hangar)
+    m.display(0x83F6)
+    m.display(0x7F11)
+    m.display(0x3F7B4, 0x1C)
+    m.display(0x30AFB, 0)
+    m.display(0x10612, deck)
+    m.display(0x10612, hangar)
     m.sw(0x3BCE, 0)
     m.sw(0x2E06, 1)
 
 
-# --- debriefing (apres l'appontage : 0x39c55(0x6f38())) -------------------------------------------
+# --- debriefing (after l'landing : 0x39c55(0x6f38())) -------------------------------------------
 def F_6f38(m):
-    """Etat du chasseur (0 a 3) : pannes (C17A x 5), carburant perdu (D22C x 30 / classe +0x10),
-    blindages perdus (2 x somme de 4 (max - reste) / max, classe +5F a +65) ; seuils 5, 40, 70."""
-    cl = 0x49DC + 0x6F * m.w(ia.CLASSE)
+    """Etat du chasseur (0 a 3) : pannes (C17A x 5), carburant perdu (D22C x 30 / ship_class +0x10),
+    blindages perdus (2 x total de 4 (max - rest) / max, ship_class +5F a +65) ; seuils 5, 40, 70."""
+    cl = 0x49DC + 0x6F * m.w(ia.CLASS)
     di = m16(m.w(0xC17A) * 5)
     di = m16(di + int((m.b(0xD22C) * 0x1E) / m.w(cl + 0x10)))
     dx = 0
@@ -1067,42 +1067,42 @@ def F_6f38(m):
     return 0 if di < 5 else 1 if di < 0x28 else 2 if di < 0x46 else 3
 
 
-def F_74e5(m, c, f, coul, fond):
-    """Contexte de texte c : police f (FONTS.FNT bloc f, chargee une fois en 9EB4 + 4 f), couleurs ;
+def F_74e5(m, c, f, col, bg):
+    """Contexte de wctext c : font f (FONTS.FNT block f, chargee une fois en 9EB4 + 4 f), couleurs ;
     contexte courant (0xd820)."""
-    import texte as T
+    import wctext as T
     if m.l(0x9EB4 + 4 * f) == 0:
-        m.sl(0x9EB4 + 4 * f, m.affichage_l(0x72DB, 0, f, 0x10 if f == 1 else 0))
+        m.sl(0x9EB4 + 4 * f, m.display_l(0x72DB, 0, f, 0x10 if f == 1 else 0))
     m.sl(c + 6, m.l(0x9EB4 + 4 * f))
-    m.sb(c + 0xA, coul)
-    m.sb(c + 0xB, fond)
+    m.sb(c + 0xA, col)
+    m.sb(c + 0xB, bg)
     T.F_d820(m, c)
 
 
 def F_54aa(m):
-    """Contexte des sous-titres des scenes (A82A) : A98E = l'ecran entier (A83C) a partir de la
-    ligne 152, tampon A8A6, police 0, couleurs 2E17 / 2E16."""
+    """Contexte des sub-titres des scenes (A82A) : A98E = l'scrn entier (A83C) a partir de la
+    line 152, buffer A8A6, font 0, couleurs 2E17 / 2E16."""
     m.d[0xA98E:0xA99E] = bytes(m.d[0xA83C:0xA84C])
     m.sw(0xA994, 0x98)
     m.sw(0xA82A, 0xA98E)
     m.sw(0xA836, 0xA8A6)
     m.sb(0xA83A, 2)
     F_74e5(m, 0xA82A, 0, m.b(0x2E17), m.b(0x2E16))
-    import texte as T
+    import wctext as T
     T.F_d820(m, 0xA82A)
 
 
-def _image_scene(m, x, y, img, i):       # (banc : pas d'ecran)
+def _image_scene(m, x, y, img, i):       # (bench : step d'scrn)
     if hasattr(m, "ram"):
-        import pilotes as P
+        import pilots as P
         P.tm_image(m, 0x9ED6, x, y, img, i)
 
 
 def F_394d3(m):
-    """Une image de la scene du debriefing (si le compteur B0 arrive a 0 : B2 pas sur B2) dans
-    9ED6 : hangar (SCRAMBLE.VGA bloc 1), lutins 0, 3, 4, 2, chasseur (fichier du cockpit, bloc 8 :
-    selon la classe C242), ses degats (bloc 9 : table 20B0 + 0xA0 c, 5 octets par degat ; ordre
-    9A90), le mecanicien (bloc 5) et sa bouche (bloc 6, image 9AE4) ; montree (0x54f8)."""
+    """Une image de la scene du debriefing (si le compteur B0 arrive a 0 : B2 step sur B2) inside
+    9ED6 : hangar (SCRAMBLE.VGA block 1), lutins 0, 3, 4, 2, chasseur (fname du cockpit, block 8 :
+    selon la ship_class C242), ses degats (block 9 : table 20B0 + 0xA0 c, 5 raw par degat ; order
+    9A90), le mecanicien (block 5) et sa mouth (block 6, image 9AE4) ; montree (0x54f8)."""
     m.sw(0xB0, m.w(0xB0) - 1)
     if m.w(0xB0) >= 1:
         return
@@ -1121,7 +1121,7 @@ def F_394d3(m):
         _image_scene(m, x0, y0, ch, 0)
         if c == 0:                       # (verriere tournee, 0x7a8a)
             if hasattr(m, "ram"):
-                import pilotes as P
+                import pilots as P
                 P.su_draw(m, 0x9ED6, m.w(0x9ACC), m.w(0x9ACE), ch, 1, m.w(0x9AEA), 0xFF, 0)
         else:
             dx, dy = ((0x99, 5), (0x94, 0), (0x9E, 6))[c - 1]
@@ -1134,24 +1134,24 @@ def F_394d3(m):
         if m.w(0x9AEC) != -1000:
             _image_scene(m, m.w(0x9AEC), m.w(0x9AEE), m.l(0x9AC0), 0)
         _image_scene(m, 0x64, 0x7F, m.l(0x9AD4), m.w(0x9AE4))
-    m.affichage(0x54F8)
+    m.display(0x54F8)
     m.image()
 
 
 def F_39c55(m, g):
-    """Debriefing (etat g du chasseur, 0x6f38) : scene du hangar (tampon 9ED6, 0x542b ; sous-titres
-    0x54aa) ; degats tires au hasard ([2330 + 2 g] parmi 32, without doublon : 9A90) ; images
-    (cockpit bloc 8 ; SCRAMBLE.VGA blocs 1, 3, 4, 9, 5, 6) ; lutins 3, 4, 0, 2 ; 30 images (le
-    chasseur avance), 30 avec le mecanicien qui parle (bouche : octets [237B + 2 g] apres la 7e) ;
-    sous-titre [2338 + 2 g] (0x109b2, "%X%Y%F%s%P" : x 0, y 160, couleur 2E18) ; attente de 300
-    ticks ou d'une touche (0x7adb). (Une touche abrege : hors modele.)"""
+    """Debriefing (state g du chasseur, 0x6f38) : scene du hangar (buffer 9ED6, 0x542b ; sub-titres
+    0x54aa) ; degats tires au random ([2330 + 2 g] parmi 32, without doublon : 9A90) ; images
+    (cockpit block 8 ; SCRAMBLE.VGA blocks 1, 3, 4, 9, 5, 6) ; lutins 3, 4, 0, 2 ; 30 images (le
+    chasseur advance), 30 avec le mecanicien qui parle (mouth : raw [237B + 2 g] after la 7e) ;
+    sub-title [2338 + 2 g] (0x109b2, "%X%Y%F%s%P" : x 0, y 160, colour 2E18) ; waiting de 300
+    ticks ou d'une touche (0x7adb). (Une touche abrege : outside model.)"""
     import cockpit
-    import texte as T
+    import wctext as T
     ds = getattr(m, "ds", 0)
-    m.affichage(0x3F764, 0x1D)
-    m.affichage(0x7EEB, 0x1D, 2, 1)
-    m.affichage(0xEA79, 0x184, 0x168)
-    m.affichage(0x542B)
+    m.display(0x3F764, 0x1D)
+    m.display(0x7EEB, 0x1D, 2, 1)
+    m.display(0xEA79, 0x184, 0x168)
+    m.display(0x542B)
     m.sw(0x9ADE, m.w(0x2330 + 2 * g))
     for di in range(m.w(0x9ADE)):
         while True:
@@ -1160,14 +1160,14 @@ def F_39c55(m, g):
                 break
         m.sb(0x9A90 + di, r)
     m.sb(0x9D64, m.b(0xC242) + 0x11)
-    m.sl(0x9AD8, m.affichage_l(0x72DB, m.b(0x9D64), 8, 0))
-    m.sl(0x9ABC, m.affichage_l(0x72DB, 1, 1, 0))
-    m.sl(0x9AC4, m.affichage_l(0x72DB, 1, 3, 0))
-    loc = m.affichage_l(0x72DB, 1, 4, 0)
-    m.sl(0x9B12, m.affichage_l(0x72DB, 1, 9, 0))
-    m.sl(0x9AC0, m.affichage_l(0x72DB, 1, 5, 0))
+    m.sl(0x9AD8, m.display_l(0x72DB, m.b(0x9D64), 8, 0))
+    m.sl(0x9ABC, m.display_l(0x72DB, 1, 1, 0))
+    m.sl(0x9AC4, m.display_l(0x72DB, 1, 3, 0))
+    loc = m.display_l(0x72DB, 1, 4, 0)
+    m.sl(0x9B12, m.display_l(0x72DB, 1, 9, 0))
+    m.sl(0x9AC0, m.display_l(0x72DB, 1, 5, 0))
     m.sb(0x9ADC, 1)
-    m.sl(0x9AD4, m.affichage_l(0x72DB, 1, 6, 0))
+    m.sl(0x9AD4, m.display_l(0x72DB, 1, 6, 0))
     F_54aa(m)
     m.sw(0x9AAE, 0x9ED6)
     m.sw(0x9AE6, 0x20)
@@ -1188,17 +1188,17 @@ def F_39c55(m, g):
         m.sw(0x9ACE, y + dy)
         if c == 0:
             m.sw(0x9AEA, 0x168)
-    son = cockpit.son(m, 0x59E, ds, 0, 0x60, 0x40, 0, 9)
+    sound = cockpit.sound(m, 0x59E, ds, 0, 0x60, 0x40, 0, 9)
     m.sw(0xB0, 1)
     for _ in range(0x1E):
         F_394d3(m)
         m.sw(0x9ABA, m.w(0x9ABA) - 2)
         m.sw(0x9ACE, m.w(0x9ACE) - 2)
-    m.affichage(0x8494, son, 0)
+    m.display(0x8494, sound, 0)
     m.sw(0x9AEC, m.w(0x9AB8) + 0xB4)
     m.sw(0x9AEE, m.w(0x9ABA) + 0x32)
     p = m.w(0x237B + 2 * g) & 0xFFFF
-    son = cockpit.son(m, 0x58E, ds, 0, 0x60, 0x40, 0, 9)
+    sound = cockpit.sound(m, 0x58E, ds, 0, 0x60, 0x40, 0, 9)
     m.sw(0xB0, 1)
     for si in range(0x1E):
         if m.w(0xC752) == 0x1D:
@@ -1215,39 +1215,39 @@ def F_39c55(m, g):
         if si > 6 and m.d[p] != 0x40:
             m.sw(0x9AE4, _s8(m.d[p]))
             p += 1
-    m.affichage(0x8494, son, 0)
+    m.display(0x8494, sound, 0)
     if hasattr(m, "ram"):
-        import pilotes as P
+        import pilots as P
         P.tm_fill(m, 0xA98E, m.b(0x2E16) & 0xFF)
     args = (0, 0xA0, m.b(0x2E18) & 0xFF, m.w(0x2338 + 2 * g) & 0xFFFF)
     if hasattr(m, "ram"):
-        T.F_109b2(m, cockpit.chaine_ds(m, 0x2457), *args)
-    else:                                # (banc : frontiere, ecritures relevees)
-        m.affichage(0x109B2, 0x2457, *args)
-    m.affichage(0x7550, 0)
-    m.affichage(0x7ADB, 0x12C)
-    m.affichage(0x7F4F)
+        T.F_109b2(m, cockpit.string_ds(m, 0x2457), *args)
+    else:                                # (bench : boundary, ecritures relevees)
+        m.display(0x109B2, 0x2457, *args)
+    m.display(0x7550, 0)
+    m.display(0x7ADB, 0x12C)
+    m.display(0x7F4F)
     for a in (0x9AD8, 0x9ABC, 0x9AC4):
-        m.affichage(0x10612, m.l(a))
-    m.affichage(0x10612, loc)
+        m.display(0x10612, m.l(a))
+    m.display(0x10612, loc)
     for a in (0x9B12, 0x9AC0, 0x9AD4):
-        m.affichage(0x10612, m.l(a))
-    m.affichage(0x5490)
+        m.display(0x10612, m.l(a))
+    m.display(0x5490)
     if hasattr(m, "ram"):
-        import pilotes as P
+        import pilots as P
         P.tm_fill(m, 0xA98E, m.b(0x2E16) & 0xFF)
-    m.affichage(0x7F11)
-    m.affichage(0x3F7B4, 0x1D)
+    m.display(0x7F11)
+    m.display(0x3F7B4, 0x1D)
 
 
-# --- fin de la mission (0x40514 : 0x3f63c avant le debriefing ; 0x40143, 0x40301 apres) ------------
-def F_3eeb7(m, s):                       # objet de decor s rendu (image, fin)
-    m.affichage(0x70C4, (0xC754 + 4 * s) & 0xFFFF)
+# --- over de la mission (0x40514 : 0x3f63c before le debriefing ; 0x40143, 0x40301 after) ------------
+def F_3eeb7(m, s):                       # objet de scenery s render (image, over)
+    m.display(0x70C4, (0xC754 + 4 * s) & 0xFFFF)
     ia.F_286e6(m, s)
 
 
-def F_3ef82(m):                          # decor de la serie rendu (9F46, objets 2E08)
-    m.affichage(0x70C4, 0x9F46)
+def F_3ef82(m):                          # scenery de la series render (9F46, objects 2E08)
+    m.display(0x70C4, 0x9F46)
     for si in range(4):
         di = m.w(0x2E08 + 2 * si)
         if di != -1:
@@ -1256,11 +1256,11 @@ def F_3ef82(m):                          # decor de la serie rendu (9F46, objets
 
 
 def F_3f66b(m):
-    """Images des listes 2CDA / 2D22 rendues, escorte 3 ; pointeurs d'images des classes remis
-    (comme avant la preparation)."""
+    """Images des lists 2CDA / 2D22 rendues, escorte 3 ; pointeurs d'images des classes remis
+    (comme before la preparation)."""
     F_3e946(m, 0x2CDA, 0)
     F_3e946(m, 0x2D22, 0)
-    m.affichage(0x30AFB, 3)
+    m.display(0x30AFB, 3)
     for a in (0x5667, 0x57B4, 0x5745, 0x5618, 0x5765, 0x56F6):
         m.sl(a, 0)
     for a in (0x5E35, 0x5DC6, 0x5C79, 0x5C0A):
@@ -1269,13 +1269,13 @@ def F_3f66b(m):
 
 
 def F_3f63c(m):
-    """Fin de la mission (si 2E12) : tampon de la vue, decor, asteroides (0x487be), objets 0 a 63
+    """Fin de la mission (si 2E12) : buffer de la view, scenery, asteroids (0x487be), objects 0 a 63
     (0x286e6), images rendus."""
-    import asteroides as AST
+    import asteroids as AST
     if m.w(0x2E12) == 0:
         return
     m.sw(0x2E12, 0)
-    m.affichage(0x5363)
+    m.display(0x5363)
     m.sw(0xC2, 0)
     F_3ef82(m)
     AST.F_487be(m)
@@ -1291,10 +1291,10 @@ def F_40120(m, p, n, k):                 # fiche du pilote p (98CA + 2 p) : miss
 
 
 def F_40143(m):
-    """Fiche du joueur (C240) : seuils de victoires 5 (C250) et 25 (C251), classe pilotee (C24C),
+    """Fiche du player (C240) : seuils de victoires 5 (C250) et 25 (C251), ship_class pilotee (C24C),
     missions (+0x20 : 1, 5, 10, 15 -> C24B / C252 a C254), victoires (+0x22 : + 9E12 ; un palier de
     5 franchi -> C27C + 1) ; ailiers 0-7 : celui de la mission (662C, D1A2) une mission et 9E16
-    victoires, les autres vivants (C260) une chance sur 3 de rien, sinon une mission et 0 a 9E12."""
+    victoires, les others vivants (C260) une chance sur 3 de rien, sinon une mission et 0 a 9E12."""
     c = m.w(0xC240) & 0xFFFF
     si, k = m.w(c + 0x22), m.w(0x9E12)
     if si < 5 and si + k >= 5:
@@ -1326,30 +1326,30 @@ def F_40143(m):
             F_40120(m, di, r, 0 if r == 0 else ia.F_ae23(m, m.w(0x9E12), 0))
 
 
-def _fiche_mission(m):                   # 9A88 + 0x5A (serie - 1) + 0x14 mission + 0xA
+def _record_mission(m):                   # 9A88 + 0x5A (series - 1) + 0x14 mission + 0xA
     return (m.w(0x9A88) + (m.b(0xC256) - 1) * 0x5A + m.b(0xC255) * 0x14 + 0xA) & 0xFFFF
 
 
 def F_4026e(m):                          # points possibles de la mission (16 objectifs)
-    f = _fiche_mission(m)
+    f = _record_mission(m)
     return m16(sum(m.b(f + 4 + si) for si in range(0x10)))
 
 
-def F_402af(m):                          # points des objectifs remplis (0x227ac : D25E + 0x19 i, bit 1)
-    f = _fiche_mission(m)
+def F_402af(m):                          # points des objectifs filled (0x227ac : D25E + 0x19 i, bit 1)
+    f = _record_mission(m)
     return m16(sum(m.b(f + 4 + si) for si in range(0x10) if m.b(0xD25E + 0x19 * si) & 2))
 
 
 def F_40301(m):
-    """Bilan : date (12E6) ; points (0x402af / 0x4026e : tous -> C27C + 1) cumules (C280) ; mission
-    suivante (C255) ; fin de la serie : serie et classe suivantes selon les points (fiche de la
-    serie : +2 missions, +3 seuil, +5 cinematique 3008, +6/+7 si atteint, +8/+9 sinon ; 300A),
-    series faites (C258, C257), changement de chasseur (3000, 2FFA) ; medaille (3006) : seuil de la
+    """Bilan : date (12E6) ; points (0x402af / 0x4026e : every -> C27C + 1) cumules (C280) ; mission
+    suivante (C255) ; over de la series : series et ship_class suivantes selon les points (fiche de la
+    series : +2 missions, +3 threshold, +5 cinematique 3008, +6/+7 si atteint, +8/+9 sinon ; 300A),
+    series faites (C258, C257), changement de chasseur (3000, 2FFA) ; medaille (3006) : threshold de la
     mission (+2) et 9D94 (C27E - 15 au moins 0, si 9E42)."""
     p = m.w(0x9558) & 0xFFFF
     m.sl(0x12E6, m.l(p))
     si = (m.w(0x9A88) + (m.b(0xC256) - 1) * 0x5A) & 0xFFFF
-    di = _fiche_mission(m)
+    di = _record_mission(m)
     a, b = F_402af(m), F_4026e(m)
     if a == b:
         m.sw(0xC27C, m.w(0xC27C) + 1)
@@ -1383,10 +1383,10 @@ def F_40301(m):
         m.sw(0x3006, m.w(di))
 
 
-def fin_avant_debrief(m, a, b):
-    """0x406e0 : serie et mission suivantes gardees, celles de la mission (a, b) remises ; without
-    ejection (2FFE), promotion (briefing.promotion) et debriefing du commandant -> (serie et mission
-    suivantes, debriefing joue)."""
+def end_before_debrief(m, a, b):
+    """0x406e0 : series et mission suivantes gardees, celles de la mission (a, b) remises ; without
+    ejection (2FFE), promotion (briefing.promotion) et debriefing du commandant -> (series et mission
+    suivantes, debriefing played)."""
     import briefing
     ns, nm = m.b(0xC256), m.b(0xC255)
     m.sb(0xC256, a)
@@ -1397,15 +1397,15 @@ def fin_avant_debrief(m, a, b):
     return ns, nm, True
 
 
-def fin_apres_debrief(m, ns, nm, joue):
-    """Apres le debriefing : promu (2FFC) -> grade + 1. (Puis les scenes qui suivent, la serie et la
-    mission de celle qui vient de finir : funerailles d'un ailier... ; enfin fin_suivante.)"""
-    if joue and m.w(0x2FFC):
+def end_after_debrief(m, ns, nm, played):
+    """Apres le debriefing : promu (2FFC) -> grade + 1. (Puis les scenes qui suivent, la series et la
+    mission de celle qui vient de finir : funeral d'un ailier... ; enfin end_next.)"""
+    if played and m.w(0x2FFC):
         f = (m.w(0xC240) & 0xFFFF) + 0x1E
         m.sw(f, m.w(f) + 1)
 
 
-def fin_suivante(m, ns, nm):
-    """0x4082a : serie et mission suivantes remises."""
+def end_next(m, ns, nm):
+    """0x4082a : series et mission suivantes remises."""
     m.sb(0xC256, ns)
     m.sb(0xC255, nm)

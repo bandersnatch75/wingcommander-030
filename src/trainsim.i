@@ -3,7 +3,7 @@
 ; (0x3b755), the squadron high score table (9DB2) and the reset of a new campaign (0x37869), the
 ; name entry (0x411be) and the high score screen (0x412d2 ; drawn straight into the screen cut to the
 ; text area of the cockpit, as the model). To include after mission.i, cockpit.i (aff_scaled_text),
-; mort.i (m_image_cine, m_remplir), debriefing.i (F_74e5) and texte.i.
+; death.i (m_image_cine, m_remplir), debriefing.i (F_74e5) and text.i.
 
 TS_SPARKS	equ	$9B1E		; 30 sparks of 12 bytes : frame (-1 : free), x, y, colour, sound (long)
 TS_TABLE	equ	$9DB2		; 6 entries of 5 bytes : pilot (8 : the player), score (long)
@@ -72,9 +72,9 @@ ts_victory:
 	ENTER
 	moveq	#0,d6			; free sparks of the last image (0 : none drawn yet)
 	bsr	ts_3ade0
-	poignee	#9,#$11,d0
+	handle	#9,#$11,d0
 	move.l	d0,$9b1a(a5)
-	poignee	#9,#1,d0
+	handle	#9,#1,d0
 	move.l	d0,$9d60(a5)
 	move.w	#$1f4,d7		; size
 	move.w	#1,$b0(a5)
@@ -131,7 +131,7 @@ ts_victory:
 ; growing (size 700 to 100 by 10).
 ts_game_over:
 	ENTER
-	poignee	#9,#1,d0
+	handle	#9,#1,d0
 	move.l	d0,$9d60(a5)
 	moveq	#0,d0
 	bsr	F_2e449
@@ -744,7 +744,7 @@ ts_hs_start:
 	bsr	m_fill
 	move.b	$9d64(a5),d1
 	ext.w	d1
-	poignee	d1,#0,d2
+	handle	d1,#0,d2
 	move.l	d2,tsh_cockpit
 	moveq	#0,d0
 	moveq	#0,d1

@@ -17,7 +17,7 @@ pas par image : `docs/decisions.md` 2026-10-21), logique, instruments et son com
   5 autres entre 0,25 et 0,75. 100 etoiles. Scenario de 250 pas (10 s) precalcule.
 - Mise a l'echelle : d'abord provisoire (plus proche voisin, mesures ci-dessous), puis **celle de
   l'original** (section "Mise a l'echelle exacte").
-- Verification : `tools-py/proto_ref.py PAS capture.png [8|16]` refait le rendu en Python avec la
+- Verification : `tools-py/proto_ref.py STEP capture.png [8|16]` refait le rendu en Python avec la
   meme arithmetique entiere et le compare a une capture de Hatari (`-DFREEZE=n`) : **0 pixel
   different** pour les 3 moteurs aux pas 0, 60, 125, 190 (couleurs a la precision du mode). Un
   premier ecart (1 pixel en 16 bits) a revele un debordement d'adresse dans le trace des etoiles
@@ -94,13 +94,13 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   recouvrent de toute facon (effacement : 8,9 ms en 16 bits).
 
 ## Rotation des vaisseaux reduits sur le 68030 (2026-10-21)
-- `src/echelle.i` : `rot_reduced`, la reduction tournee de `SUPERTM.DRV` (echelle < 1, tout angle
+- `src/scale.i` : `rot_reduced`, la reduction tournee de `SUPERTM.DRV` (echelle < 1, tout angle
   hors 0/90/180/270, quatre miroirs, trace decoupe, indicateur garde d'un appel a l'autre), une
   routine generique pour les huit gestionnaires de l'original (table `scl_gest` : ils ne different
   que par des signes) ; sortie 8 bits (index) ou 16 bits (couleur par la palette).
-- **Verification, 0 ecart** contre le modele `tools-py/wc/echelle.py` (lui-meme verifie contre le
+- **Verification, 0 ecart** contre le modele `tools-py/wc/scale.py` (lui-meme verifie contre le
   code original) : dans Hatari, `scripts/echelle_test.sh` (ECHT.PRG / ECHT16.PRG : 1 300 cas
-  tires, 8 et 16 bits, decoupes pres des bords) ; sur l'hote, `tools-py/wc/echelle68.py` (la
+  tires, 8 et 16 bits, decoupes pres des bords) ; sur l'hote, `tools-py/wc/scale68.py` (la
   routine dans Unicorn : 10 000 cas en quelques secondes). Le test detecte des erreurs
   volontaires (rebouchage du coin oublie, comparaison non signee, compteur de sortie ignore : 7 a
   33 % des cas faux).
@@ -206,21 +206,21 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   les instruments ou tirs qui dessinent dans la bande devront noter leurs rectangles.
 
 ## SUPERTM complet sur le 68030 (2026-10-21)
-- `src/echelle.i` (`scl_draw`, comme l'entree 0x15e9 de l'original) couvre maintenant tous les
+- `src/scale.i` (`scl_draw`, comme l'entree 0x15e9 de l'original) couvre maintenant tous les
   cas, au pixel pres : reduction tournee (`rot_reduced`) ; **agrandissement tourne**
-  (`src/echelle_agr.i`, 16 bits : 8 gestionnaires par une table, 8 routines de trace par deux
-  macros ; `src/echelle_dec.i` : les 8 traces decoupes, familles 41, 42, 5c, 5e, tete + trois
+  (`src/scale_enl.i`, 16 bits : 8 gestionnaires par une table, 8 routines de trace par deux
+  macros ; `src/scale_dec.i` : les 8 traces decoupes, familles 41, 42, 5c, 5e, tete + trois
   phases + retour dans la routine simple, par "routine + 4") ; **angles 0, 90, 180, 270**
-  (`src/echelle_droit.i`, 8 et 16 bits : tables d'intervalles par axe, miroirs, quart de tour,
+  (`src/scale_straight.i`, 8 et 16 bits : tables d'intervalles par axe, miroirs, quart de tour,
   et le defaut de l'original a 90 degres agrandi qui ne trace pas les segments de 128 pixels et
   plus). En 8 bits, l'agrandissement tourne n'etait pas encore ecrit (`scl_missing`) : fait le 2026-10-24
   (voir plus bas).
-- Verification, **0 ecart** : Unicorn (`tools-py/wc/echelle68.py`, plus de 40 000 cas : chaque
+- Verification, **0 ecart** : Unicorn (`tools-py/wc/scale68.py`, plus de 40 000 cas : chaque
   famille decoupee seule, segments et colonnes ; angles droits en 8 et 16 bits ; 54 cas du defaut
   des 128 pixels) ; Hatari (`scripts/echelle_test.sh`, `S="2 1024 1"` : 1 600 cas). Erreurs
   volontaires detectees. Le 68030 a revele une inexactitude du **modele Python** : a x = -1,
   l'original ecrit a la fin de la ligne precedente (adresse lineaire), le modele ecrivait en
-  (319, y) ; corrige (`echelle.py`), le modele reste a 0 ecart contre l'original.
+  (319, y) ; corrige (`scale.py`), le modele reste a 0 ecart contre l'original.
 - Rectangles sales : boite de l'original + 1 pixel (et toute la largeur au bord de l'ecran : ce
   pixel en x = -1) ; `scripts/sale_verif.sh` : 0 ecart.
 - **Mesure** (Hatari, 16 bits, `-DROT=1` : tous les vaisseaux tournes, le vaisseau 0 agrandi
@@ -241,7 +241,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   a chaque ligne d'ecran, pas de chemin rapide).
 
 ### Optimisation guidee par le profileur de Hatari (2026-10-22)
-- `scripts/profil.sh [PAS [N]]` : le pas PAS rendu sans fin (`-DPROFIL_PAS`), profil de Hatari
+- `scripts/profil.sh [STEP [N]]` : le pas PAS rendu sans fin (`-DPROFIL_PAS`), profil de Hatari
   (cycles et defauts du cache d'instructions par adresse). Lecon : **le cache d'instructions
   (256 octets) decide**. Au pas 125, 17 % des instructions ratent le cache, chaque defaut coutant
   une lecture en ST-RAM.
@@ -278,7 +278,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
 - Profil corrige du pire pas (125, rectangles sales) : effacement des vitres dans les rectangles
   9 %, cockpit recopie 6,5 % (le grand vaisseau couvre presque toute la bande), puis les ecritures
   de pixels des vaisseaux et les tetes de segment.
-- `tools-py/profil_symboles.py` (appele par `scripts/profil.sh`) : profil regroupe par routine
+- `tools-py/profile_symbols.py` (appele par `scripts/profil.sh`) : profil regroupe par routine
   (cycles, instructions, cycles par instruction, defauts du cache). Au pas 125 : phases de
   `dec_s5e` 28 % (1,5 cycle par instruction), mais les chemins par segment et par ligne
   (boucle des lignes de `rot_enlarged`, `dc_tete*`, `dc_registres`, `enl_advance`,
@@ -290,13 +290,13 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   meme banc), PIRE_R 32,4 -> 32,7 ms ; 0 ecart (familles decoupees, echelle68, echelle_test,
   sale_verif). Pieges : vasm raccourcit un `bra.w` explicite (les entrees "routine + 4"
   d'AGR_SEG / AGR_COL sont codees `dc.w $6000,etiquette-*`) ; le Makefile ne suivait pas
-  `echelle_agr.i`, `echelle_dec.i`, `echelle_droit.i` (`ECH_SRC`) : des bancs avaient tourne sur
+  `scale_enl.i`, `scale_dec.i`, `scale_straight.i` (`ECH_SRC`) : des bancs avaient tourne sur
   d'anciens binaires.
 - **Effacement des vitres et recopie du cockpit (rectangles sales) : limites par la memoire.**
   Au pire pas, 10,3 % + 7,3 % des cycles, mais tout dans les ecritures en ST-RAM : `move.l
-  d6,(a3)+` coute 8 cycles (4 par pixel). Boucles deroulees par 16 (saut calcule) : 46,2 ->
+  d6,(a3)+` coute 8 cycles (4 par pixel). Boucles deroulees par 16 (skip calcule) : 46,2 ->
   46,0 ms, dans le bruit de l'alignement du code : retire. Seul levier : toucher moins de pixels.
-  Modele Python (`echelle.py`, scenario du prototype), pas 125 : rectangles 19 766 pixels de
+  Modele Python (`scale.py`, scenario du prototype), pas 125 : rectangles 19 766 pixels de
   vitres effaces et 5 584 de cockpit recopies (13 563 pixels ecrits par les vaisseaux) ; etendues
   exactes par ligne : 12 785 et 2 950 (~3 ms) ; enveloppe convexe des pixels ecrits : 14 814 et
   3 379. Mais l'enveloppe calculee depuis l'image source (tournee, mise a l'echelle) ne contient
@@ -313,7 +313,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   **Pire pas 46,2 -> 45,7 ms, moyenne 39,9 -> 39,3 ms** ; `dec_s5e` 27,6 -> 26,1 % des cycles ;
   0 ecart (familles decoupees, echelle68, echelle_test, sale_verif 3 / 51 / 125 / 200).
 - **Preparation des traces decoupes en registres** (2026-10-22). Profil par instruction
-  (`GARDE=fichier scripts/profil.sh`) : au pas 125, la preparation de chaque segment (tete
+  (`GARDE=fname scripts/profil.sh`) : au pas 125, la preparation de chaque segment (tete
   `dc_tete*`, entrees, fins en x / y, `dc_registres`) coutait ~1 130 cycles (138 segments par
   image : ~9,8 ms). Executee une fois par segment, elle n'est jamais dans le cache
   d'instructions : ~7 cycles par mot long de code, le cout suit le nombre d'octets executes. La
@@ -368,32 +368,32 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
 ## Agrandissement tourne en 8 bits (2026-10-24)
 - Le rendu de reference du vol se fait en index (tampons chunky comme ceux du PC : vue 232 x 81,
   ecran 320 x 200), converti en true color pour l'affichage : l'agrandissement tourne
-  (`echelle_agr.i`) et ses traces decoupes (`echelle_dec.i`) ecrivent maintenant aussi en 8 bits.
+  (`scale_enl.i`) et ses traces decoupes (`scale_dec.i`) ecrivent maintenant aussi en 8 bits.
   En 8 bits, `a3` (palette) ne sert plus : il pointe l'octet `ea_col`, index du pixel courant ;
   les ecritures deviennent `move.b (a3),(a4)+` (macros `SCL_COUL6`, `SCL_ECRP`, `SCL_SCR`, pas en x
   par `SCL_BPP`, second ajout de x `SCL_X2`) : aucun registre a liberer dans les boucles.
-- **0 ecart** : `echelle68.py` (Unicorn) 10 000 cas en 8 bits (echelles 2 a 2048, angles droits
+- **0 ecart** : `scale68.py` (Unicorn) 10 000 cas en 8 bits (echelles 2 a 2048, angles droits
   compris, 70 % pres d'un bord : traces decoupes), `echelle_test.sh` (Hatari) 800 agrandissements
   en 8 bits et 600 cas en 16 bits (pas de regression).
 
 ## Affichage du vol en 68030 : le vrai cockpit dans VOL.PRG (R3, 2026-10-24)
-- **Code** : `src/pilotes.i` (pointeurs lointains et poignees, SUPERTM.DRV autour d'`echelle.i`,
-  TM.DRV : images, rectangles, points, lignes, sauvegardes), `src/texte.i` (contextes, caracteres,
+- **Code** : `src/pilots.i` (pointeurs lointains et poignees, SUPERTM.DRV autour d'`scale.i`,
+  TM.DRV : images, rectangles, points, lignes, sauvegardes), `src/text.i` (contextes, caracteres,
   printf, paragraphes), `src/cockpit.i` (vue, textes du TrainSim, verrouillage et marques de la
   cible, aiguillage `disp_hook` des affichages appeles par la logique), `src/instruments.i`
-  (jauges, voyants, vitesses, radar, ecrans de gauche et de droite), `src/depart.i` (tas,
+  (jauges, voyants, vitesses, radar, ecrans de gauche et de droite), `src/departure.i` (tas,
   contextes du demarrage, chargement du cockpit `0x3f068`, cockpit a l'ecran `0x3ea73`, carte des
-  octets du PC pour `pc_word`), `src/afficher.i` (index -> true color). Sous `DISPLAY`,
+  octets du PC pour `pc_word`), `src/display.i` (index -> true color). Sous `DISPLAY`,
   `mission.i` appelle les versions qui dessinent (`disp_3f068`, `disp_3ea73`).
 - **Donnees** : `tools-py/wc/make_images.py` -> `build/data/images.bin` (66 blocs, ~800 Ko, tires
-  des fichiers du joueur : images au format prepare d'`echelle.i`, polices, table de recoloriage
+  des fichiers du joueur : images au format prepare d'`scale.i`, polices, table de recoloriage
   des caracteres de TM.DRV, palette GAME.PAL, carte du DGROUP, trigonometrie de SUPERTM).
-- **Verification** : `tools-py/wc/aff68.py [ADVERSAIRE [TOURS [GRAINE]]]` assemble tout le code du
+- **Verification** : `tools-py/wc/aff68.py [ADVERSAIRE [TURNS [GRAINE]]]` assemble tout le code du
   vol et de l'affichage en binaire brut, l'execute dans Unicorn depuis le meme etat que le monde
-  du Falcon en Python (`monde.py`, verifie contre l'original) avec les memes entrees, et compare
+  du Falcon en Python (`world.py`, verifie contre l'original) avec les memes entrees, et compare
   apres l'etape puis a chaque tour : DGROUP, ecran et vue en index, tas lointain, DAC. **0 ecart** :
   4 adversaires x 3 graines, 1 000 tours chacun (une partie finie au tour 532), ~15 s par partie.
-  `-i FICHIER.png` : ecran du 68030 a la fin ; `GARDE=debut-fin` : ecritures dans le DGROUP (PC,
+  `-i FILE.png` : ecran du 68030 a la fin ; `GARDE=begin-over` : ecritures dans le DGROUP (PC,
   routine). Erreurs trouvees ainsi : d0 detruit par `tx_desc`, fraction en mot long de la boite
   agrandie a 0 degre (`and.w` au lieu de `and.l`), champs de la carte qui debordaient sur des
   chaines (`64CE`, `9EB4`), pointeur `80E2` en deux mots du PC.
@@ -429,7 +429,7 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
   Hatari : le Videl lit 128 000 octets par trame en true color et ralentit chaque acces du 68030
   a la ST-RAM. VOL passe en **8 bits en plans** (`ECRAN8`, defaut ; `-DECRAN16` : true color) :
   le Videl lit deux fois moins.
-- `afficher.i` : dans les lignes marquees, chaque bloc de 32 pixels change (8 mots longs compares
+- `display.i` : dans les lignes marquees, chaque bloc de 32 pixels change (8 mots longs compares
   a l'ombre) est converti par `c2p8.i` (kit) au meme decalage (32 octets d'index = 2 groupes de
   16 pixels). Palette : celle du DAC donnee au TOS (`VsetRGB`, appliquee a la VBL, et aussi quand
   le TOS recopie sa palette apres `Setscreen`) ; plus de reconversion de tout l'ecran ; bord =
@@ -543,7 +543,7 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
   propre au placement du banc d'essai faisait varier le total de +-1 ms d'une version a l'autre).
   Cout = 12,4 cycles par mot + 4,9 par instruction, ajuste sur le vrai 030 (kit du 2026-10-25 00:43 :
   54,0 ms par tour dessine, 17,16 sans image) : les instructions pesent presque autant que les
-  acces. Cout par affichage (crochet) et `SOUS=r1,r2` : cout des sous-routines, appels compris.
+  acces. Cout par affichage (crochet) et `SUB=r1,r2` : cout des sous-routines, appels compris.
 - Texte : ~2 700 cycles par caractere pour ~14 points ecrits. Marques des caracteres reunies
   (`txm_clear` : caracteres consecutifs de memes lignes en une zone, marquee avant tout changement de
   surface et avant `su_copy` / `disp_convert`) ; `s_kind` (ecran, vue ou autre, mis par
@@ -594,7 +594,7 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
   (55 % a 8 entrees), plus cher que le chemin direct, abandonne.
 - `surface` : descripteur compare a sa copie par `cmpm.l` ; `jg_dirty` : cases vides a y1 = -$8000,
   test de y d'abord.
-- Profileur : `aff68.symboles` ne garde que les etiquettes (les constantes equ de meme valeur
+- Profileur : `aff68.symbols` ne garde que les etiquettes (les constantes equ de meme valeur
   prenaient le nom de routines : O_ADC4, O_DROITE, SEG_DS... etaient la projection `F_28d7b` et
   `flight_factor`).
 - Estime : tour dessine 45,6 -> 44,9 ms, sans image 13,6 -> 13,5. 0 ecart (aff68 4 adversaires SAUT 1

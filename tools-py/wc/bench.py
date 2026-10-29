@@ -1,0 +1,804 @@
+#!/usr/bin/env python3
+# Bench de l'original : WC.EXE (copy du player) execute en entier inside Unicorn (x86 16 bits, mode
+# reel), avec un DOS et un BIOS minimaux written ici : reference exacte pour la reimplementation de
+# la logique (docs/analysis.md, "Bench de l'original"). Deterministe : horloge a 60 Hz injectee
+# toutes les INSTR_TICK instructions (comme le DOSBox de GOG a 4000 cycles), entrees scriptees.
+#
+# Disque C: = copy neuve de orig/gog inside emu/bench/cPID a chaque lancement (le jeu y written).
+# Usage : bench.py [TICKS] [-s script] [-i dossier_images] [-p states.npz]
+#   TICKS : ticks de 60 Hz after le script ; -s : entrees (Bench.play ; tools-py/wc/scripts/) ;
+#   -i : une capture PNG toutes les 60 ticks ; -p : DGROUP a l'entree de chaque step du flight
+#   (read : state.py). Exemple : bench.py -s tools-py/wc/scripts/simulateur.txt -p states.npz
+import atexit
+import os
+import struct
+import sys
+import shutil
+from pathlib import Path
+from unicorn import Uc, UcError, UC_ARCH_X86, UC_MODE_16, UC_HOOK_INTR, UC_HOOK_INSN, UC_HOOK_CODE
+from unicorn.x86_const import *
+
+ROOT = Path(__file__).resolve().parents[2]
+DGROUP = 0x1231            # segment des payload de WC.EXE (relatif a l'image ; docs/analysis.md)
+CURSOR = 0x84A4
+MAJ_VOL = 0x5515 - 0x1200  # mise a jour d'un step du flight (fname 0x5515 ; docs/analysis.md)           # DGROUP : x, y du cursor de la souris du jeu (words)
+SEG_BIOS = 0xF000          # vecteurs initiaux : F000:4n -> iret (services written en Python)
+SEG_PSP = 0x0820           # (DOSBox + loadfix -1 : first block free to 0x0800)
+END_MEM = 0xA000           # 640 Ko
+INSTR_TICK = 66_666        # instructions par tick de 60 Hz (4 000 000 instructions / s)
+
+R16 = {'ax': UC_X86_REG_AX, 'bx': UC_X86_REG_BX, 'cx': UC_X86_REG_CX, 'dx': UC_X86_REG_DX,
+       'si': UC_X86_REG_SI, 'di': UC_X86_REG_DI, 'bp': UC_X86_REG_BP, 'sp': UC_X86_REG_SP,
+       'cs': UC_X86_REG_CS, 'ds': UC_X86_REG_DS, 'es': UC_X86_REG_ES, 'ss': UC_X86_REG_SS,
+       'ip': UC_X86_REG_IP, 'fl': UC_X86_REG_EFLAGS}
+
+
+# codes de touche du PC (jeu 1)
+KEYS = {'esc': 0x01, 'enter': 0x1C, 'space': 0x39, 'up': 0x48, 'down': 0x50,
+           'left': 0x4B, 'right': 0x4D, 'tab': 0x0F, 'backspace': 0x0E, 'ctrl': 0x1D, 'alt': 0x38,
+           'shift': 0x2A, 'f1': 0x3B, 'f2': 0x3C, 'f3': 0x3D, 'f4': 0x3E, 'f5': 0x3F, '+': 0x0D,
+           '-': 0x0C, '.': 0x34, ',': 0x33, 'insert': 0x52, 'delete': 0x53, 'pad5': 0x4C,
+           'pad7': 0x47, 'pad9': 0x49, 'pad1': 0x4F, 'pad3': 0x51}
+for _i, _c in enumerate("1234567890"):
+    KEYS[_c] = 0x02 + _i
+for _line, _start in (("qwertyuiop", 0x10), ("asdfghjkl", 0x1E), ("zxcvbnm", 0x2C)):
+    for _i, _c in enumerate(_line):
+        KEYS[_c] = _start + _i
+
+
+ASCII = {0x01: 0x1B, 0x1C: 0x0D, 0x39: 0x20, 0x0F: 0x09, 0x0E: 0x08, 0x0D: ord('='),
+         0x0C: ord('-')}
+for _n, _c in KEYS.items():
+    if len(_n) == 1 and _n.isalnum():
+        ASCII[_c] = ord(_n)
+
+
+class Stop(Exception):
+    pass
+
+
+class Bench:
+    def __init__(self, exe="WC.EXE", disk=None, trace=False):
+        self.trace = trace
+        # disk C: : copy neuve de orig/gog a chaque bench (le jeu y written scores et sauvegardes :
+        # un passage ne depend jamais du precedent), sauf disk donne
+        if disk is None:
+            # (un folder par processus : plusieurs benches peuvent rotate ensemble)
+            self.disk = ROOT / f"emu/bench/c{os.getpid()}"
+            shutil.rmtree(self.disk, ignore_errors=True)
+            self.disk.mkdir(parents=True)
+            atexit.register(shutil.rmtree, self.disk, True)
+            src = ROOT / "orig/gog"
+            shutil.copytree(src / "GAMEDAT", self.disk / "GAMEDAT")
+            for f in list(src.glob("*.EXE")) + list(src.glob("*.CFG")):
+                shutil.copy(f, self.disk)
+            for f in os.environ.get("BANC_SANS", "").split(","):   # BANC_SANS=F1,F2 : files de
+                if f:                                              #  GAMEDAT retires (SAVEGAME.WLD)
+                    (self.disk / "GAMEDAT" / f).unlink()
+            if "BANC_CFG" in os.environ:                           # BANC_CFG="v a904" : WINGCMDR.CFG
+                (self.disk / "WINGCMDR.CFG").write_text(os.environ["BANC_CFG"])   # (without z : step de
+                                                                                    #  Secret Missions)
+        else:
+            self.disk = Path(disk)
+        mu = self.mu = Uc(UC_ARCH_X86, UC_MODE_16)
+        mu.mem_map(0, 0x110000)
+        # vecteurs -> F000:4n (iret) ; BIOS data area
+        for n in range(256):
+            mu.mem_write(4 * n, struct.pack("<HH", 4 * n, SEG_BIOS))
+            mu.mem_write(SEG_BIOS * 16 + 4 * n, b"\xcf")
+        mu.mem_write(0x410, struct.pack("<H", 0x0021))         # equipement (VGA colour)
+        mu.mem_write(0x413, struct.pack("<H", 640))
+        mu.mem_write(0x449, b"\x03")                           # mode wctext 3
+        mu.mem_write(0x463, struct.pack("<H", 0x3D4))         # base du CRTC (colour)
+        mu.mem_write(0x44A, struct.pack("<H", 80))
+        self.ticks = 0              # ticks de 60 Hz injectes
+        self.instr = 0
+        self.dac = bytearray(768)
+        self.dac_i = 0              # index d'ecriture (3C8), de read (3C7) : x 3 + composante
+        self.dac_l = 0
+        self.dac_r = 0
+        self.port60 = 0
+        self.p64 = 0x1C             # state du controleur keyboard (bit 0 : octet a read)
+        self.pit = 0xFFFF           # compteur du canal 0 : descend a chaque read (attentes)
+        self.pit_octet = 0
+        self.keys = []           # file int 16h : (scan << 8) | ascii
+        self.files = {}          # handle -> [path, content (bytearray), position, written]
+        self.dta = (0, 0x80)
+        self.cwd = ""               # folder courant (relatif au disk, without C:)
+        self.blocks = {}             # segment -> paragraphes (allocations DOS)
+        self.done = None
+        self.planned = []           # (tick, code de touche) : appuis et relachements a injecter
+        self.souris = [160, 100, 0]  # x, y, buttons
+        self.mouse_n = [[0, 0], [0, 0]]
+        self.mouse_calls = {}
+        self.pending = {}        # interruptions materielles en waiting : n -> code (keyboard)
+        self.unknowns = set()
+        self.log = []
+        self.load(exe)
+        mu.hook_add(UC_HOOK_INTR, self._int)
+        mu.hook_add(UC_HOOK_CODE, self._bios, None, SEG_BIOS * 16, SEG_BIOS * 16 + 0x3FF)
+        self.step = 0                # step du flight (calls de la mise a jour)
+        self.at_step = []            # fonctions appelees a chaque step (bench) before la mise a jour
+        self.au_tick = []           # fonctions appelees a la over de chaque tick (bench)
+        self.after_read = []     # f(bench, path, position, address lineaire, size) after
+                                    # chaque read DOS (overlays charges : check_ia.py)
+        a = self.base * 16 + MAJ_VOL
+        mu.hook_add(UC_HOOK_CODE, self._step, None, a, a)
+        mu.hook_add(UC_HOOK_INSN, self._in, None, 1, 0, UC_X86_INS_IN)
+        mu.hook_add(UC_HOOK_INSN, self._out, None, 1, 0, UC_X86_INS_OUT)
+
+    # --- registres -----------------------------------------------------------------------------
+    def r(self, n):
+        return self.mu.reg_read(R16[n]) & 0xFFFF
+
+    def w(self, n, v):
+        self.mu.reg_write(R16[n], v & 0xFFFF)
+
+    def lin(self, seg, off):
+        return ((seg << 4) + off) & 0xFFFFF
+
+    def lit(self, seg, off, n):
+        return bytes(self.mu.mem_read(self.lin(seg, off), n))
+
+    def string(self, seg, off, over=0):
+        a, s = self.lin(seg, off), b""
+        while True:
+            c = self.mu.mem_read(a, 1)[0]
+            if c == over:
+                return s.decode("latin-1")
+            s += bytes([c])
+            a += 1
+
+    def carry(self, v):
+        fl = self.mu.reg_read(UC_X86_REG_EFLAGS)
+        self.mu.reg_write(UC_X86_REG_EFLAGS, (fl | 1) if v else (fl & ~1))
+
+    def zf(self, v):
+        fl = self.mu.reg_read(UC_X86_REG_EFLAGS)
+        self.mu.reg_write(UC_X86_REG_EFLAGS, (fl | 0x40) if v else (fl & ~0x40))
+
+    # --- chargement MZ -------------------------------------------------------------------------
+    def load(self, exe):
+        d = (self.disk / exe).read_bytes()
+        (sig, last, pages, nrel, header, minalloc, maxalloc, ss, sp, _, ip, cs, trel) = \
+            struct.unpack("<13H", d[:26])
+        assert sig == 0x5A4D
+        size = pages * 512 - (512 - last if last else 0) - header * 16
+        image = d[header * 16: header * 16 + size]
+        base = SEG_PSP + 0x10
+        self.mu.mem_write(base * 16, image)
+        for k in range(nrel):
+            o, s = struct.unpack("<HH", d[trel + 4 * k: trel + 4 * k + 4])
+            a = (base + s) * 16 + o
+            v = struct.unpack("<H", self.mu.mem_read(a, 2))[0]
+            self.mu.mem_write(a, struct.pack("<H", (v + base) & 0xFFFF))
+        # PSP : int 20h, over de la memoire, environnement (COMSPEC + path du programme)
+        env = SEG_PSP - 0x10
+        e = b"COMSPEC=C:\\COMMAND.COM\0PATH=C:\\\0\0\x01\0C:\\" + exe.encode() + b"\0"
+        self.mu.mem_write(env * 16, e)
+        psp = bytearray(256)
+        psp[0:2] = b"\xcd\x20"
+        struct.pack_into("<H", psp, 2, END_MEM)
+        struct.pack_into("<H", psp, 0x2C, env)
+        psp[0x80] = 0
+        psp[0x81] = 0x0D
+        self.mu.mem_write(SEG_PSP * 16, bytes(psp))
+        self.blocks[SEG_PSP] = END_MEM - SEG_PSP      # le programme a toute la memoire (DOS)
+        self.dta = (SEG_PSP, 0x80)
+        for n, v in (('ds', SEG_PSP), ('es', SEG_PSP), ('ss', base + ss), ('sp', sp),
+                     ('cs', base + cs), ('ip', ip)):
+            self.w(n, v)
+        self.mu.reg_write(UC_X86_REG_EFLAGS, 0x0202)
+        self.base = base
+
+    # --- interruptions -------------------------------------------------------------------------
+    def vector(self, n):
+        return struct.unpack("<HH", self.mu.mem_read(4 * n, 4))
+
+    def to(self, n, ip_return):
+        """Interruption n to le gestionnaire du programme (stack : flags, cs, ip)."""
+        off, seg = self.vector(n)
+        sp = (self.r('sp') - 6) & 0xFFFF
+        fl = self.mu.reg_read(UC_X86_REG_EFLAGS) & 0xFFFF
+        self.mu.mem_write(self.lin(self.r('ss'), sp), struct.pack("<HHH", ip_return, self.r('cs'), fl))
+        self.w('sp', sp)
+        self.mu.reg_write(UC_X86_REG_EFLAGS, fl & ~0x0300)
+        self.w('cs', seg)
+        self.w('ip', off)
+
+    def _int(self, mu, n, _):
+        """Instruction int n : toujours par la table des vecteurs (comme le processeur)."""
+        self.to(n, self.r('ip'))
+
+    def _bios(self, mu, address, size, _):
+        """Execution arrivee en F000:4n (vector initial, appele par int ou par un gestionnaire
+        du programme qui string l'old vector) : service n en Python, puis retour comme DOS /
+        BIOS (ip, cs depiles, flags courants gardes sauf IF repris de l'appelant)."""
+        n = (address - SEG_BIOS * 16) >> 2
+        self.waiting = False
+        f = getattr(self, f"int{n:02x}", None)
+        if f is None:
+            self.unknown(f"int {n:02x}h ax={self.r('ax'):04x}")
+        else:
+            f()
+        if self.waiting:                     # service bloquant : on rest ici, interruptions permises
+            self.mu.reg_write(UC_X86_REG_EFLAGS, self.mu.reg_read(UC_X86_REG_EFLAGS) | 0x200)
+            self.w('ip', address - SEG_BIOS * 16)
+            self.mu.emu_stop()
+            return
+        sp = self.r('sp')
+        ip, cs, fl = struct.unpack("<HHH", self.mu.mem_read(self.lin(self.r('ss'), sp), 6))
+        self.w('sp', sp + 6)
+        cur = self.mu.reg_read(UC_X86_REG_EFLAGS)
+        self.mu.reg_write(UC_X86_REG_EFLAGS, (cur & ~0x200) | (fl & 0x200))
+        self.w('cs', cs)
+        self.w('ip', ip)
+
+    def unknown(self, what):
+        if what not in self.unknowns:
+            self.unknowns.add(what)
+            print(f"[bench] non gere : {what} a {self.r('cs'):04x}:{self.r('ip'):04x}", file=sys.stderr)
+
+    def hw(self, n):
+        """Interruption materielle (si IF)."""
+        if not (self.mu.reg_read(UC_X86_REG_EFLAGS) & 0x200):
+            return False
+        self.to(n, self.r('ip'))
+        return True
+
+    def int08(self):
+        self.bios_tick()
+
+    def int09(self):
+        """Clavier du BIOS (appele par le gestionnaire du jeu qui string l'old vector) :
+        appui -> buffer de l'int 16h (code << 8 | ascii)."""
+        self.int09_seen = getattr(self, 'int09_seen', 0) + 1
+        c = self.port60
+        if c & 0x80:
+            return
+        self.keys.append((c << 8) | ASCII.get(c, 0))
+
+    def bios_tick(self):
+        t = struct.unpack("<I", self.mu.mem_read(0x46C, 4))[0] + 1
+        self.mu.mem_write(0x46C, struct.pack("<I", t))
+
+    # --- ports ---------------------------------------------------------------------------------
+    def _in(self, mu, port, size, _):
+        if port == 0x3DA:                       # retour de balayage : alterne
+            self.dac_r ^= 0x09
+            return self.dac_r
+        if port == 0x60:
+            self.p64 = 0x1C
+            return self.port60
+        if port == 0x64:
+            return self.p64
+        if port == 0x40:                        # canal 0 du PIT : octet bas puis haut
+            if self.pit_octet == 0:
+                self.pit = (self.pit - 12) & 0xFFFF
+                v = self.pit & 0xFF
+            else:
+                v = self.pit >> 8
+            self.pit_octet ^= 1
+            return v
+        if port == 0x201:                       # joystick absent
+            return 0xFF
+        if port == 0x3C9:
+            v = self.dac[self.dac_l % 768]
+            self.dac_l += 1
+            return v
+        if port in (0x42, 0x61, 0x21, 0xA1, 0x3C7, 0x3C8, 0x3C4, 0x3C5, 0x3CE, 0x3CF):
+            return 0
+        self.unknown(f"in {port:x}")
+        return 0xFF
+
+    def _out(self, mu, port, size, value, _):
+        if port == 0x3C8:
+            self.dac_i = (value & 0xFF) * 3
+        elif port == 0x3C7:
+            self.dac_l = (value & 0xFF) * 3
+        elif port == 0x3C9:
+            self.dac[self.dac_i % 768] = value & 0x3F
+            self.dac_i += 1
+        elif port == 0x43:
+            self.pit_octet = 0
+        elif port in (0x388, 0x389, 0x20, 0x21, 0xA0, 0xA1, 0x40, 0x41, 0x42, 0x61, 0x3C4, 0x3C5,
+                      0x3CE, 0x3CF, 0x3D4, 0x3D5, 0x3C2, 0x3C0, 0x201):
+            pass
+        else:
+            self.unknown(f"out {port:x}")
+
+    # --- BIOS ----------------------------------------------------------------------------------
+    def int10(self):
+        ah = self.r('ax') >> 8
+        if ah == 0x00:
+            self.mu.mem_write(0x449, bytes([self.r('ax') & 0x7F]))
+        elif ah == 0x0F:
+            self.w('ax', 0x2800 | self.mu.mem_read(0x449, 1)[0])
+            self.w('bx', self.r('bx') & 0xFF)
+        elif ah == 0x1A:                        # VGA colour
+            self.w('ax', 0x001A)
+            self.w('bx', 0x0008)
+        elif ah == 0x12:
+            self.w('bx', 0x0003)
+            self.w('cx', 0x0009)
+        elif ah == 0x10:
+            al = self.r('ax') & 0xFF
+            if al == 0x12:                       # block de couleurs du DAC
+                a = self.lin(self.r('es'), self.r('dx'))
+                i, n = self.r('bx'), self.r('cx')
+                self.dac[3 * i: 3 * (i + n)] = self.mu.mem_read(a, 3 * n)
+            elif al == 0x10:
+                i = self.r('bx')
+                self.dac[3 * i: 3 * i + 3] = bytes([self.r('dx') >> 8, self.r('cx') >> 8, self.r('cx') & 0xFF])
+        elif ah in (0x01, 0x02, 0x03, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0B, 0x0E, 0x11):
+            pass
+        else:
+            self.unknown(f"int 10h ah={ah:02x}")
+
+    def int11(self):
+        self.w('ax', 0x0021)
+
+    def int12(self):
+        self.w('ax', 640)
+
+    def int15(self):
+        self.carry(True)
+        self.w('ax', (self.r('ax') & 0xFF) | 0x8600)
+
+    def int16(self):
+        ah = self.r('ax') >> 8
+        if ah in (0x00, 0x10):
+            if not self.keys:                 # waiting : on rend la main a l'horloge
+                self.waiting = True
+                return
+            self.w('ax', self.keys.pop(0))
+        elif ah in (0x01, 0x11):
+            self.zf(not self.keys)
+            if self.keys:
+                self.w('ax', self.keys[0])
+        elif ah in (0x02, 0x12):
+            self.w('ax', 0)
+        else:
+            self.unknown(f"int 16h ah={ah:02x}")
+
+    def int1a(self):
+        ah = self.r('ax') >> 8
+        if ah == 0:
+            t = struct.unpack("<I", self.mu.mem_read(0x46C, 4))[0]
+            self.w('cx', t >> 16)
+            self.w('dx', t)
+            self.w('ax', 0)
+        else:
+            self.unknown(f"int 1ah ah={ah:02x}")
+
+    def int2f(self):
+        self.w('ax', self.r('ax') & 0xFF00)       # rien d'installe (XMS, ...)
+
+    def int33(self):
+        """Souris : position en pixels (x de 0 a 639 comme le pilote en mode 13h), buttons
+        (bit 0 gauche, bit 1 droit) placed par le script."""
+        ax = self.r('ax')
+        self.mouse_calls[ax] = self.mouse_calls.get(ax, 0) + 1
+        if ax == 0:
+            self.w('ax', 0xFFFF)
+            self.w('bx', 2)
+        elif ax == 3:
+            self.w('bx', self.souris[2])
+            self.w('cx', self.souris[0] * 2)
+            self.w('dx', self.souris[1])
+        elif ax == 4:
+            self.souris[0] = self.r('cx') // 2
+            self.souris[1] = self.r('dx')
+        elif ax == 5 or ax == 6:                  # compteurs d'appuis / relachements
+            button = self.r('bx')
+            n = self.mouse_n[ax - 5][button] if button < 2 else 0
+            self.mouse_n[ax - 5][button & 1] = 0
+            self.w('ax', self.souris[2])
+            self.w('bx', n)
+            self.w('cx', self.souris[0] * 2)
+            self.w('dx', self.souris[1])
+        elif ax == 0x0B:                          # deplacement depuis le last call
+            self.w('cx', 0)
+            self.w('dx', 0)
+        elif ax in (1, 2, 7, 8, 0x0A, 0x0F, 0x10, 0x13, 0x1A, 0x1D):
+            pass
+        else:
+            self.unknown(f"int 33h ax={ax:04x}")
+
+    def cliquer(self, x, y, button=1):
+        self.souris[0], self.souris[1] = x, y
+        self.souris[2] = button
+        self.mouse_n[0][button - 1] += 1
+
+    def _step(self, mu, address, size, _):
+        self.step += 1
+        for f in self.at_step:
+            f(self)
+
+    def dgroup(self):
+        """Segment des payload du jeu (64 Ko)."""
+        return bytes(self.mu.mem_read((self.base + DGROUP) * 16, 0x10000))
+
+    def cursor(self):
+        return struct.unpack("<hh", self.mu.mem_read((self.base + DGROUP) * 16 + CURSOR, 4))
+
+    def aim_at(self, x, y, max_ticks=120):
+        """Amene le cursor du jeu en (x, y) : le jeu replace la souris a chaque image ; on
+        redonne la position jusqu'a ce que sound cursor y soit."""
+        for _ in range(max_ticks):
+            if self.cursor() == (x, y):
+                return True
+            self.souris[0], self.souris[1] = x, y
+            self.tick()
+        return False
+
+    def click(self, x, y, duration=6):
+        self.aim_at(x, y)
+        self.cliquer(x, y)
+        for _ in range(duration):
+            self.souris[0], self.souris[1] = x, y
+            self.tick()
+        self.release()
+
+    def release(self):
+        if self.souris[2]:
+            self.mouse_n[1][self.souris[2] - 1] += 1
+        self.souris[2] = 0
+
+    def int67(self):
+        self.w('ax', 0x8400)                      # step d'EMS
+
+    # --- DOS -----------------------------------------------------------------------------------
+    def path(self, name):
+        name = name.replace("\\", "/")
+        if len(name) > 1 and name[1] == ":":
+            name = name[2:]
+        if not name.startswith("/"):
+            name = self.cwd + "/" + name
+        p = self.disk
+        for part in [x for x in name.split("/") if x and x != "."]:
+            found = None
+            if p.is_dir():
+                for e in p.iterdir():
+                    if e.name.upper() == part.upper():
+                        found = e
+                        break
+            p = found if found is not None else p / part.upper()
+        return p
+
+    def handle_free(self):
+        h = 5
+        while h in self.files:
+            h += 1
+        return h
+
+    def int21(self):
+        ax = self.r('ax')
+        ah, al = ax >> 8, ax & 0xFF
+        ok = lambda: self.carry(False)
+        err = lambda e: (self.carry(True), self.w('ax', e))
+        if self.trace:
+            print(f"[dos] {ah:02x} al={al:02x} bx={self.r('bx'):04x} cx={self.r('cx'):04x} "
+                  f"dx={self.r('dx'):04x}", file=sys.stderr)
+        if ah == 0x30:
+            self.w('ax', 0x0005)                  # DOS 5.0
+            self.w('bx', 0)
+            self.w('cx', 0)
+        elif ah == 0x25:
+            self.mu.mem_write(4 * al, struct.pack("<HH", self.r('dx'), self.r('ds')))
+        elif ah == 0x35:
+            off, seg = self.vector(al)
+            self.w('bx', off)
+            self.w('es', seg)
+        elif ah == 0x4A:
+            seg, n = self.r('es'), self.r('bx')
+            free = self.max_free(seg)
+            if n <= free:
+                self.blocks[seg] = n
+                ok()
+            else:
+                err(8)
+                self.w('bx', free)
+        elif ah == 0x48:
+            n = self.r('bx')
+            seg = self.alloc(n)
+            if seg is None:
+                err(8)
+                self.w('bx', self.largest())
+            else:
+                ok()
+                self.w('ax', seg)
+        elif ah == 0x49:
+            self.blocks.pop(self.r('es'), None)
+            ok()
+        elif ah == 0x3D:
+            name = self.string(self.r('ds'), self.r('dx'))
+            p = self.path(name)
+            if self.trace:
+                print(f"[dos] ouvrir {name} (tick {self.ticks})", file=sys.stderr)
+            if not p.is_file():
+                self.log.append(("ouvrir?", name))
+                err(2)
+                return
+            h = self.handle_free()
+            self.files[h] = [p, bytearray(p.read_bytes()), 0, False]
+            self.log.append(("ouvrir", name))
+            ok()
+            self.w('ax', h)
+        elif ah == 0x3C:
+            name = self.string(self.r('ds'), self.r('dx'))
+            p = self.path(name)
+            h = self.handle_free()
+            self.files[h] = [p, bytearray(), 0, True]
+            self.log.append(("creer", name))
+            ok()
+            self.w('ax', h)
+        elif ah == 0x3E:
+            f = self.files.pop(self.r('bx'), None)
+            if f and f[3]:
+                f[0].write_bytes(bytes(f[1]))
+            ok()
+        elif ah == 0x3F:
+            h, n = self.r('bx'), self.r('cx')
+            if h == 0:
+                ok()
+                self.w('ax', 0)
+                return
+            f = self.files[h]
+            data = f[1][f[2]: f[2] + n]
+            lin = self.lin(self.r('ds'), self.r('dx'))
+            self.mu.mem_write(lin, bytes(data))
+            if data:                         # (overlays read sur du code deja traduit par Unicorn)
+                self.mu.ctl_remove_cache(lin, lin + len(data))
+            for g in self.after_read:
+                g(self, f[0], f[2], lin, len(data))
+            f[2] += len(data)
+            ok()
+            self.w('ax', len(data))
+        elif ah == 0x40:
+            h, n = self.r('bx'), self.r('cx')
+            data = self.lit(self.r('ds'), self.r('dx'), n)
+            if h in (1, 2):
+                sys.stderr.write(data.decode("latin-1"))
+            else:
+                f = self.files[h]
+                f[1][f[2]: f[2] + n] = data
+                f[2] += n
+                f[3] = True
+            ok()
+            self.w('ax', n)
+        elif ah == 0x42:
+            f = self.files[self.r('bx')]
+            d = (self.r('cx') << 16) | self.r('dx')
+            if d & 0x80000000:
+                d -= 1 << 32
+            f[2] = (0, f[2], len(f[1]))[al] + d
+            ok()
+            self.w('ax', f[2] & 0xFFFF)
+            self.w('dx', f[2] >> 16)
+        elif ah == 0x44:
+            if al == 0:
+                h = self.r('bx')
+                self.w('dx', 0x80D3 if h < 5 else 0x0002)
+                ok()
+            else:
+                self.w('ax', 0)
+                ok()
+        elif ah == 0x19:
+            self.w('ax', (ax & 0xFF00) | 2)        # C:
+        elif ah == 0x0E:
+            self.w('ax', (ax & 0xFF00) | 3)
+        elif ah == 0x47:
+            self.mu.mem_write(self.lin(self.r('ds'), self.r('si')),
+                              self.cwd.strip("/").replace("/", "\\").upper().encode() + b"\0")
+            ok()
+        elif ah == 0x3B:
+            name = self.string(self.r('ds'), self.r('dx'))
+            p = self.path(name)
+            if p.is_dir():
+                self.cwd = "/" + str(p.relative_to(self.disk)).replace(".", "")
+                self.log.append(("cd", name))
+                ok()
+            else:
+                err(3)
+        elif ah in (0x07, 0x08, 0x01):          # read d'une touche (DOS)
+            if not self.keys:
+                self.waiting = True
+                return
+            k = self.keys.pop(0)
+            self.w('ax', (ax & 0xFF00) | (k & 0xFF))
+        elif ah == 0x1A:
+            self.dta = (self.r('ds'), self.r('dx'))
+        elif ah == 0x2F:
+            self.w('es', self.dta[0])
+            self.w('bx', self.dta[1])
+        elif ah == 0x2A:
+            self.w('cx', 1990)
+            self.w('dx', 0x0901)
+            self.w('ax', (ax & 0xFF00) | 6)
+        elif ah == 0x2C:
+            c = self.ticks // 60
+            self.w('cx', ((c // 3600 % 24) << 8) | (c // 60 % 60))
+            self.w('dx', ((c % 60) << 8) | (self.ticks % 60 * 100 // 60))
+        elif ah == 0x33:
+            self.w('dx', self.r('dx') & 0xFF00)
+        elif ah == 0x4E:
+            name = self.string(self.r('ds'), self.r('dx'))
+            p = self.path(name)
+            if "*" in name or "?" in name or not p.exists():
+                self.log.append(("chercher?", name))
+                err(18)
+                return
+            dta = bytearray(43)
+            dta[21] = 0x20
+            struct.pack_into("<I", dta, 26, p.stat().st_size)
+            dta[30:30 + len(p.name)] = p.name.upper().encode()
+            self.mu.mem_write(self.lin(*self.dta), bytes(dta))
+            ok()
+        elif ah == 0x4F:
+            err(18)
+        elif ah == 0x09:
+            sys.stderr.write(self.string(self.r('ds'), self.r('dx'), ord('$')))
+        elif ah in (0x02, 0x06):
+            sys.stderr.write(chr(self.r('dx') & 0xFF))
+        elif ah == 0x4C or ah == 0x00:
+            self.done = al
+            self.waiting = True
+        elif ah == 0x0B:
+            self.w('ax', ax & 0xFF00)
+        elif ah == 0x29:
+            self.w('ax', ax & 0xFF00)
+        elif ah == 0x58:
+            ok()
+            self.w('ax', 0)
+        else:
+            self.unknown(f"int 21h ah={ah:02x}")
+            err(1)
+
+    def max_free(self, seg):
+        over = END_MEM
+        for s in self.blocks:
+            if s > seg:
+                over = min(over, s)
+        return over - seg
+
+    def largest(self):
+        occ = sorted(self.blocks.items())
+        best, cur = 0, None
+        for i, (s, n) in enumerate(occ):
+            begin = s + n + 1
+            over = occ[i + 1][0] if i + 1 < len(occ) else END_MEM
+            best = max(best, over - begin - 1)
+        return max(best, 0)
+
+    def alloc(self, n):
+        occ = sorted(self.blocks.items())
+        for i, (s, m) in enumerate(occ):
+            begin = s + m + 1                     # (un paragraph de MCB)
+            over = occ[i + 1][0] - 1 if i + 1 < len(occ) else END_MEM
+            if over - begin >= n:
+                self.blocks[begin] = n
+                return begin
+        return None
+
+    # --- marche --------------------------------------------------------------------------------
+    def band(self, n=INSTR_TICK):
+        a = self.lin(self.r('cs'), self.r('ip'))
+        try:
+            self.mu.emu_start(a, 0xFFFFFFFF, count=n)
+        except UcError as e:
+            raise Stop(f"{e} a {self.r('cs'):04x}:{self.r('ip'):04x}")
+
+    def tick(self):
+        """Une periode de 60 Hz, par tranches de 2 000 instructions ; les interruptions en
+        waiting (comme le PIC : une par line) sont livrees des que IF = 1 (horloge d'abord)."""
+        if self.planned and self.planned[0][0] <= self.ticks and 9 not in self.pending:
+            t, code = self.planned.pop(0)
+            self.pending[9] = code
+        for _ in range(INSTR_TICK // 2000):
+            self.deliver()
+            self.band(2000)
+            if self.done is not None:
+                return
+        self.ticks += 1
+        self.pending[8] = None
+        self.deliver()
+        for f in self.au_tick:
+            f(self)
+
+    def deliver(self):
+        if not self.pending or not (self.mu.reg_read(UC_X86_REG_EFLAGS) & 0x200):
+            return
+        n = min(self.pending)
+        code = self.pending.pop(n)
+        if code is not None:
+            self.port60 = code
+            self.p64 = 0x1D
+        self.hw(n)
+
+    def press(self, name, duration=4, when=None):
+        """Touche name (KEYS) appuyee au tick when (default : maintenant), relachee duration
+        ticks plus tard."""
+        code = KEYS[name.lower()]
+        t = self.ticks if when is None else when
+        self.planned += [(t, code), (t + duration, code | 0x80)]
+        self.planned.sort()
+
+    def play(self, script):
+        """Script : lines 'TICK key NAME [DURATION]', 'TICK text WORD', 'TICK click X Y',
+        'TICK mouse X Y', 'TICK image FILE' (tick absolu ; '+N' : relatif a la line
+        precedente ; une commande longue decale les suivantes), '#' : commentaire."""
+        t = 0
+        for line in script.splitlines():
+            line = line.split("#")[0].split()
+            if not line:
+                continue
+            t = self.ticks + int(line[0][1:]) if line[0].startswith("+") else int(line[0])
+            while self.ticks < t and self.done is None:
+                self.tick()
+            if len(line) < 2:
+                continue
+            if line[1] == "key":
+                self.press(line[2], int(line[3]) if len(line) > 3 else 4)
+            elif line[1] == "text":               # lettres et chiffres, 8 ticks chacune
+                for c in line[2]:
+                    self.press(c)
+                    for _ in range(8):
+                        self.tick()
+            elif line[1] == "click":
+                self.click(int(line[2]), int(line[3]))
+            elif line[1] == "mouse":
+                self.aim_at(int(line[2]), int(line[3]))
+            elif line[1] == "image":
+                self.scrn()[0].save(line[2])
+
+    def scrn(self):
+        from PIL import Image
+        mode = self.mu.mem_read(0x449, 1)[0]
+        pix = bytes(self.mu.mem_read(0xA0000, 64000))
+        im = Image.frombytes("P", (320, 200), pix)
+        im.putpalette(bytes(min(255, v * 4 + v // 16) for v in self.dac))
+        return im, mode
+
+
+def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("ticks", type=int, nargs="?", default=600)
+    ap.add_argument("-i", "--images", help="folder : une image toutes les 60 ticks")
+    ap.add_argument("-t", "--trace", action="store_true")
+    ap.add_argument("-s", "--script", help="fname d'entrees (see Bench.play)")
+    ap.add_argument("-p", "--step", help="fname .npz : DGROUP a l'entree de chaque step du flight")
+    a = ap.parse_args()
+    import time
+    t0 = time.time()
+    b = Bench(trace=a.trace)
+    states = []
+    if a.step:
+        b.at_step.append(lambda b: states.append((b.step, b.ticks, b.dgroup())))
+    if a.images:
+        Path(a.images).mkdir(parents=True, exist_ok=True)
+        b.au_tick.append(lambda b: b.ticks % 60 or b.scrn()[0].save(f"{a.images}/t{b.ticks:05d}.png"))
+    if a.script:
+        b.play(Path(a.script).read_text())
+    for t in range(a.ticks):
+        if b.done is not None:
+            print(f"over du programme ({b.done}) au tick {b.ticks}")
+            break
+        b.tick()
+    print(f"{b.ticks} ticks en {time.time() - t0:.1f} s ; {b.step} step du flight ; "
+          f"cs:ip {b.r('cs'):04x}:{b.r('ip'):04x}")
+    if a.step:
+        import numpy as np
+        np.savez_compressed(a.step, step=np.array([e[0] for e in states]),
+                            ticks=np.array([e[1] for e in states]),
+                            dgroup=np.frombuffer(b"".join(e[2] for e in states), np.uint8)
+                            .reshape(len(states), 0x10000))
+        print(f"{len(states)} states -> {a.step}")
+    if a.trace:
+        for j in b.log:
+            print(j)
+
+
+if __name__ == "__main__":
+    main()

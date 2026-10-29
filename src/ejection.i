@@ -6,7 +6,7 @@
 ; 6628, au joueur, vitesse = haut x -5 + celle du joueur) ; vue 10 (dans la capsule) : 10 pas, son
 ; cockpit (blocs 0 et 5) qui descend ; camera scriptee (DGROUP:2544, F_4a6e5 : vues 11, 10, 4) : la
 ; capsule tourne (tangage 4), le chasseur abandonne explose au 10e pas ; 201 pas (0x7f2e, fin de la
-; musique : sans effet ici) ; fondu a la couleur 2E16, ecran rempli. Avec AFFICHAGE (mort.i).
+; musique : sans effet ici) ; fondu a la couleur 2E16, ecran rempli. Avec AFFICHAGE (death.i).
 
 	section	text
 
@@ -25,8 +25,8 @@ F_3b960:
 	bsr	F_2a1bd
 	move.b	$9d64(a5),d1
 	ext.w	d1
-	poignee	d1,#3,d6		; cockpit sans verriere
-	poignee	#2,#1,d7		; pilote
+	handle	d1,#3,d6		; cockpit sans verriere
+	handle	#2,#1,d7		; pilote
 	bsr	disp_sound
 	move.w	#$c7,d5			; y
 	move.w	#4,ej_step
@@ -99,7 +99,7 @@ F_3b960:
 	bra.s	.cs
 .cp:	move.b	(a2)+,(a1)+
 .cs:	dbra	d5,.cp
-	poignee	#2,#2,d0		; capsule vue de dehors
+	handle	#2,#2,d0		; capsule vue de dehors
 	move.l	d0,$628b(a5)
 	bsr	F_286b8			; capsule
 	move.w	d0,d4
@@ -129,8 +129,8 @@ F_3b960:
 	bsr	F_2a1bd
 	move.b	$9d64(a5),d1
 	ext.w	d1
-	poignee	d1,#0,d6		; cockpit de la capsule
-	poignee	d1,#5,d7
+	handle	d1,#0,d6		; cockpit de la capsule
+	handle	d1,#5,d7
 	bsr	disp_sound
 	moveq	#$28,d5			; y
 	move.w	#1,$b0(a5)
@@ -204,12 +204,12 @@ F_3b960:
 .d3:	addq.w	#1,d4
 	bsr	m_image_cine
 	cmp.w	#$c8,d4
-	bgt.s	.fin
+	bgt.s	.over
 	move.l	#$7f2e,d0		; (fin de la musique : jamais ici)
 	bsr	call_display
 	tst.w	d0
 	beq.s	.d
-.fin:	clr.w	$3bce(a5)
+.over:	clr.w	$3bce(a5)
 	clr.w	$9eb2(a5)		; (table des vues de la capsule rendue, 0x4a10)
 	bsr	ej_fade
 	bsr	F_30cea
@@ -264,7 +264,7 @@ F_3be82:
 	moveq	#$d,d0
 	moveq	#0,d1
 	bsr	F_2a1a4
-	poignee	#9,#1,d0
+	handle	#9,#1,d0
 	move.l	d0,$9d60(a5)
 	moveq	#0,d4
 .l:	bsr	F_6d7d

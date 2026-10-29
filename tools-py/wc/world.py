@@ -1,0 +1,400 @@
+#!/usr/bin/env python3
+# Le flight du TrainSim tel que le Falcon le fera (VOL.PRG), en Python : state de departure construit
+# depuis le WC.EXE du player (start_state.state_falcon), logique (ia.py, mission.py) et display
+# (view.py, cockpit.py, instruments.py, wctext.py, pilots.py) sur une memoire du PC (pc.MemPC) ou
+# les boundaries sont faites a la maniere du Falcon :
+# - images et polices : poignees (fname | 0x100, block + 1) ; le block est lu inside la copy du
+#   player (mission.block) et range outside du first Mo ;
+# - buffer de la view : segment fixe VIEW_SEG, table des lines inside le DGROUP (comme 0xdc35) ;
+#   scrn VGA en A000 (descripteurs 9EA2, A83C : 320 x 200, table des lines TABLE_VGA) ;
+# - tas : allocations fixes (table des views du cockpit, tampons de sauvegarde) ;
+# - sounds, music, textes des communications : without effet.
+# Reference du port 68030 (meme state, memes entrees -> meme DGROUP, meme scrn en index).
+# Usage : world.py [ADVERSAIRE] [TURNS] [-i FOLDER] : images PNG de l'scrn (ADVERSAIRE : 0 a 3,
+# ou c : premiere mission de la campagne).
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+import cockpit  # noqa: E402
+import start_state  # noqa: E402
+import boundaries  # noqa: E402
+import ia  # noqa: E402
+import instruments  # noqa: E402
+import mission  # noqa: E402
+import pc  # noqa: E402
+import pilots as P  # noqa: E402
+import radio  # noqa: E402
+import wctext as T  # noqa: E402
+import flight  # noqa: E402
+import view  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+DS = 0x1231                  # segment du DGROUP : celui de WC.EXE without relogement (pointeurs lointains du DGROUP)
+VIEW_SEG = 0x9000             # buffer de la view (232 x 81, lines de STEP_VIEW raw)
+STEP_VIEW = 320                # (comme l'scrn : memes pilots 68030 pour les deux tampons)
+TABLE_VIEW = 0xFE70           # table des lines de la view (DGROUP, outside du tas near : la table
+                             # des views du Hornet occupe E464-F2DC ; jusqu'a 200 lines : view 9
+                             # de la mort, full scrn)
+TM_SEG = 0x3DD4              # pilote TM.DRV (table de recoloriage des caracteres)
+TABLE_VGA = 0x830C           # table des lines de l'scrn (DGROUP, 200 words)
+HEAP_NEAR = 0xE464          # allocations inside le DGROUP (table des views, sauvegardes)
+HEAP_FAR = 0x8000            # segments des tampons lointains (sauvegardes du cockpit)
+OUT = 0x100000              # blocks des poignees, au-dela du first Mo
+SIZE_BLOCKS = 0x800000
+
+
+class World(boundaries.Falcon, pc.MemPC):
+    def __init__(self, dgroup, tables):
+        pc.MemPC.__init__(self, bytearray(OUT + SIZE_BLOCKS), DS, tables)
+        self.end_blocks = OUT
+        self.ram[DS * 16:DS * 16 + 0x10000] = dgroup
+        self.blocks = {}                       # handle -> address inside self.ram
+        self.state_rot = 0
+        self.dac = palette()
+        self.near = HEAP_NEAR
+        self.far = HEAP_FAR
+        self.musics = []
+
+    # --- poignees ------------------------------------------------------------------------------
+    def block(self, p):
+        p &= 0xFFFF0000 | 0xFFFF
+        if p not in self.blocks:
+            f, b = ((p >> 16) & 0xFF), (p & 0xFFFF) - 1
+            d = mission.block(mission.fname(self, f), b)
+            a = self.end_blocks
+            assert a + len(d) + 16 <= len(self.ram), "zone des blocks pleine"
+            self.ram[a:a + len(d)] = d
+            self.blocks[p] = a
+            self.end_blocks = (a + len(d) + 16 + 15) & ~15
+        return self.blocks[p]
+
+    def lin(self, p):
+        if 0x100 <= (p >> 16) & 0xFFFF < 0x200:
+            return self.block(p)
+        return super().lin(p)
+
+    def fb(self, p, k=0):
+        return self.ram[self.lin(p) + k]
+
+    def fw(self, p, k=0):
+        a = self.lin(p) + k
+        return self.ram[a] | (self.ram[a + 1] << 8)
+
+    def raw(self, p, n):
+        a = self.lin(p)
+        return bytes(self.ram[a:a + n])
+
+    def collection(self, p):
+        a = self.lin(p)
+        n = struct.unpack_from("<I", self.ram, a)[0]
+        return bytes(self.ram[a:a + n])
+
+    # --- boundaries ------------------------------------------------------------------------------
+    def boundary(self, off, *args):
+        if off == 0x72DB:                     # chargement du block (fname, block)
+            return boundaries.handle(args[0], args[1])
+        if off == 0x10612:                    # memoire rendue
+            return 0
+        if off == 0x3118D:
+            texts_radio(self)
+            return 0
+        if off == 0x70C4:                     # pointeur render et mis a zero
+            self.sl(args[0], 0)
+            return 0
+        if off == 0x724C:                     # table des views du cockpit inside le DGROUP
+            d = mission.block(mission.fname(self, args[0]), args[1])
+            return self.alloc_near(len(d), d)
+        if off == 0x4ADF:
+            return self.alloc_near(args[0])
+        if off == 0x1058D:
+            n = args[0] & 0xFFFF
+            seg = self.far
+            self.far += (n + 15) >> 4
+            return seg << 16
+        if off == 0xDC35:                     # buffer de la view
+            desc, col = args[0], args[1]
+            x0, y0, x1, y1 = (self.w(desc + 4 + 2 * k) for k in range(4))
+            width = x1 - x0 + 1
+            self.sw(desc, VIEW_SEG)
+            self.sw(desc + 2, TABLE_VIEW)
+            self.sw(desc + 0xC, 0)
+            self.sw(desc + 0xE, VIEW_SEG)
+            for y in range(y1 + 1):
+                self.sw(TABLE_VIEW + 2 * y, STEP_VIEW * y)
+                a = VIEW_SEG * 16 + STEP_VIEW * y
+                self.ram[a:a + width] = bytes([col & 0xFF]) * width
+            return 1
+        if off == 0xE101:                     # buffer de la view render
+            self.sw(args[0], 0)
+            return 0
+        raise ia.NonModelise("boundary 0x%x (world)" % off)
+
+    def alloc_near(self, n, d=None):
+        a = self.near
+        if d is not None:
+            self.d[a:a + len(d)] = d
+        self.near = (a + n + 3) & ~1
+        assert self.near < TABLE_VIEW, "tas near full"
+        return a
+
+    def sound(self):
+        return 0
+
+    def turn(self, entrees):
+        """Entrees d'un turn de loop (test_ia68.script_entrees : keyboard, peek, states, evenements)."""
+        keyboard, peek, states, evs = entrees
+        self.file = [("keyboard", keyboard, None), ("peek", peek[0], peek)] + [
+            ("state", e, None) for e in states] + [("poll", e[0], e) for e in evs]
+
+    def entree(self, kind):
+        if kind in ("d8d", "cursor"):
+            return 0, None
+        if not getattr(self, "file", None) or self.file[0][0] != kind:
+            raise ia.NonModelise("entree %s (script)" % kind)
+        _, v, ev = self.file.pop(0)
+        return v, ev
+
+    def display(self, off, *args):
+        if getattr(self, "skip", False):        # turn without image (VOL.PRG : rattrapage)
+            if off == 0x24BBA:                   # instruments : ce qui change l'state du jeu
+                instruments.F_24bba_logic(self, self.si_6e29)
+                return 0
+            if off == 0x23C9E:                   # verrouillage (minuterie 6638) seulement
+                cockpit.F_234a7(self, self.b(0xC284) & 0xFF)
+                return 0
+            if off in SKIPPED:
+                return 0
+        f = DISPLAYS.get(off)
+        if f is not None:
+            return f(self, *args) or 0
+        return super().display(off, *args)
+
+
+def _542b(m):
+    """0x542b : scrn efface (2E16), cut de l'scrn lines 24 a 151 ; scene (9ED6) : l'scrn a
+    partir de la line 24, 320 x 128."""
+    import briefing
+    P.tm_fill(m, 0xA83C, m.b(0x2E16) & 0xFF)
+    m.sw(0x9EA8, 0x18)
+    m.sw(0x9EAC, 0x97)
+    for k, v in enumerate((0xA000, briefing.TABLE_SCENE, 0, 0, 319, 127, 0, 0xA000)):
+        m.sw(0x9ED6 + 2 * k, v)
+
+
+def _5490(m):                                # 0x5490 : scene rendue, cut de l'scrn entier
+    m.boundary(0xE101, 0x9ED6)
+    m.sw(0x9EA8, 0)
+    m.sw(0x9EAC, 0xC7)
+
+
+def _71f0(m, f, b, p):
+    """Bloc b du fname f lu en DGROUP:p (la table des views de la capsule : des words, inside l'order
+    du 68030 sur le Falcon : m.views_capsule, pour la comparaison)."""
+    d = mission.block(mission.fname(m, f), b)
+    m.d[p:p + len(d)] = d
+    m.views_capsule = (p, len(d))
+    return 0
+
+
+def load_texts(m, p):
+    """0x3107a : les 11 textes radio du parleur p (COMMUNIC.DAT : 80 raw par wctext, 11 par
+    parleur), chacun inside le tas lointain (sa length + 1), pointeurs en 8ED6 + 0x2C p + 4 k ;
+    un parleur deja loaded : textes recopies a la meme place (l'original les rend et les realloue)."""
+    d = (mission.GAMEDAT / "COMMUNIC.DAT").read_bytes()
+    for k in range(11):
+        t = d[p * 0x370 + k * 0x50:][:0x50].split(b"\0")[0] + b"\0"
+        a = 0x8ED6 + 0x2C * p + 4 * k
+        if m.l(a) == 0:
+            seg = m.far
+            m.far += (len(t) + 15) >> 4
+            m.sl(a, seg << 16)
+        x = m.lin(m.l(a))
+        m.ram[x:x + len(t)] = t
+
+
+def texts_radio(m):
+    """0x3118d (preparation de la mission) : textes radio des pilots nommes des 32 fiches (ship_class
+    6EA0 - 5 : 0-7, et au-dela de 8 : parleur - 1 et flags du pilote 0x44dc4), puis des parleurs
+    13 et 12 (Kilrathi, Confederation). Visages (0x258f4) : non charges (comme l'original without
+    memoire paginee : AE0 = 0)."""
+    for di in range(32):
+        si = s16(m.w(0x6EA0 + 0x2A * di) - 5)
+        if 0 <= si < 8:
+            load_texts(m, cockpit.F_258c0(si, 0))
+        if si > 8:
+            load_texts(m, cockpit.F_258c0(si, 1))
+            ia.F_44d2b(m, si - 9, 0x1A)                 # 0x44dc4
+            ia.F_44d44(m, si - 9, 0x20)
+    load_texts(m, cockpit.F_258c0(-1, 1))
+    load_texts(m, cockpit.F_258c0(-1, 0))
+
+
+def s16(v):
+    v &= 0xFFFF
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def palette():
+    """DAC de departure : GAME.PAL (IFF ILBM : CMAP, 8 bits -> 6 bits du VGA)."""
+    d = (mission.GAMEDAT / "GAME.PAL").read_bytes()
+    k = d.index(b"CMAP") + 8
+    return [v >> 2 for v in d[k:k + 768]]
+
+
+def init_screen(m):
+    """Ecran VGA (pose par le jeu au demarrage) : descripteur 9EA2 (A000, table des lines, 0, 0,
+    319, 199) ; pilote TM.DRV en TM_SEG (sa table de recoloriage des caracteres, [7A4C]) ; contextes
+    de wctext (0x3fd1b)."""
+    import container
+    for y in range(200):
+        m.sw(TABLE_VGA + 2 * y, 320 * y)
+    for k, v in enumerate((0xA000, TABLE_VGA, 0, 0, 319, 199, 0, 0)):
+        m.sw(0x9EA2 + 2 * k, v)
+    tm = container.blocks((mission.GAMEDAT / "TM.DRV").read_bytes())[0][3]
+    m.ram[TM_SEG * 16:TM_SEG * 16 + len(tm)] = tm
+    m.sw(0x7A4C, TM_SEG)
+    cockpit.F_3fd1b(m)
+    cockpit.F_e3cb(m, boundaries.handle(14, 0))         # (fname 14 : ARROW.VGA)
+
+
+def _d820(m, *a):
+    T.F_d820(m, 0x9EE6)
+
+
+def _6bae(m, *a):
+    cockpit.F_6bae(m, 10, 10)
+
+
+def _pause(m, *a):                           # 0x109b2 de la pause (0x6c3e) : position et wctext
+    buf = T.sprintf(m, None, cockpit.string_ds(m, 0x2E8), m.w(0x9D9C), m.w(0x9D9E))
+    T.F_d83e(m, int((m.w(0xA81C) + m.w(0xA818)) / 2) - 5, m.w(0xA816))
+    if m.w(0x660B) != -1:
+        T.F_109b2(m, cockpit.string_ds(m, 0x2ED), m.w(0x307B) + 1, buf)
+    else:
+        T.F_109b2(m, cockpit.string_ds(m, 0x314), m.w(0x3079) + 1, buf)
+
+
+def _83f6(m, *a):
+    for x in (0x9152, 0x9154, 0x8D98, 0x8D9A):
+        m.sw(x, 0)
+
+
+def _get_ready(m, e):                        # (0x3b4ee : scale 0xc800 / size)
+    cockpit.F_3e516(m, 0x2514, m.w(0x3BE4), m.w(0x3BE6), e)
+
+
+# Tour without image (rattrapage de VOL.PRG when le dessin ne tient step inside le time d'un turn) :
+# displays qui ne font que draw, sautes ; 0x24bba et 0x23c9e reduits a ce qu'ils changent
+# de l'state du jeu (World.display). Verifie : 1 000 turns, 4 adversaires, une image sur 2, 3 ou
+# 4 : state du jeu identique a celui des turns every dessines.
+SKIPPED = {0x8818, 0x8939, 0x6BAE, 0x23DCC, 0x53BB, 0x23DE7, 0x7A76, 0x8897}
+
+DISPLAYS = {
+    0x3F068: lambda m, c: cockpit.F_3f068(m, c),
+    0x3EA73: lambda m, v: instruments.F_3ea73(m, v),
+    0x5415: lambda m: P.tm_fill(m, 0xA812, m.b(0x2E25) & 0xFF),
+    0x7A5E: lambda m: P.tm_fill(m, 0xA812, m.b(0x2E25) & 0xFF),
+    0x8818: lambda m: view.F_8818(m),
+    0x8939: lambda m: view.F_8939_pc(m),
+    0x8897: lambda m: view.F_8897_pc(m),
+    0x23C9E: cockpit.F_23c9e,
+    0x221E2: cockpit.F_221e2,
+    0xD820: _d820,
+    0x6BAE: _6bae,
+    0x2746: lambda m: 0,
+    0xD83E: lambda m: 0,
+    0x109B2: _pause,
+    0x23DCC: cockpit.F_23dcc,
+    0x53BB: cockpit.F_53bb,
+    0x23DE7: cockpit.F_23de7,
+    0x7A76: cockpit.strip_trainsim,
+    0x24BBA: lambda m: instruments.F_24bba(m, m.si_6e29),
+    0x3E516: _get_ready,
+    0x83F6: _83f6,
+    0x10612: lambda m, *a: 0,
+    0x2F8EA: lambda m: 0,                     # flammes des reacteurs : R4
+    0x2FAB7: lambda m: 0,
+    0x221A9: lambda m, *a: (m.sw(0xCA46, 0), m.sw(0xCA48, 0)),   # (0x221a9 (0) puis (1))
+    0x3C000: lambda m, n: cockpit.F_3c000(m, n),                 # (campagne : tube de lancement)
+    0x5363: lambda m: m.boundary(0xE101, 0xA812),               # (buffer de la view render)
+    0x5386: lambda m: instruments.F_5386(m),
+    # ejection : table des views de la capsule (COCKPIT.VGA, block 8) inside le tas near
+    0x76E1: lambda m, *a: 0,
+    0x113E1: lambda m, b, f: len(mission.block(mission.fname(m, f), b)),
+    0x4ADF: lambda m, n: m.boundary(0x4ADF, n),
+    0x71F0: lambda m, f, b, p: _71f0(m, f, b, p),
+    0x3E665: cockpit.F_3e665,                 # (pilote perdu : wctext centre)
+    # scenes du hangar (debriefing) : buffer de la scene = l'scrn a partir de la line 24 (comme le
+    # briefing ; l'original : 9ED6 outside scrn, recopie par 0x54f8)
+    0x542B: lambda m: _542b(m),
+    0x54F8: lambda m: 0,
+    0x5490: lambda m: _5490(m),
+    0x7ADB: lambda m, *a: 0,                  # (waiting : VOL.PRG)
+    0x7F4F: lambda m: 0,
+    0xEA79: lambda m, *a: 0,
+    # radio (radio.py): screen 1 in mode 4 (the other modes : no effect here, as before)
+    0x24C6D: lambda m, *a: radio.F_24c6d(m, *a) if a == (1, 4) else 0,
+    0x21AA4: lambda m, si: cockpit.F_21aa4(m, si),
+    0x21BAC: lambda m, *a: cockpit.F_21bac(m, *a),
+}
+
+
+def scrn(m):
+    """Ecran VGA (index) et image PNG (palette du DAC)."""
+    from PIL import Image
+    im = Image.frombytes("P", (320, 200), bytes(m.ram[0xA0000:0xA0000 + 64000]))
+    im.putpalette(bytes(min(255, v * 4 + v // 16) for v in m.dac))
+    return im
+
+
+CAMPAIGN = (1, 0)                        # mission de la campagne jouee (series, number : Enyo 1)
+
+
+def opponent(x):
+    """Argument : 0 a 3 (opponent du TrainSim), ou c (mission de la campagne) -> None."""
+    return None if x in ("c", "campagne") else int(x)
+
+
+def departure(m, opp):
+    """Etape du TrainSim (opponent 0 a 3) ou mission de la campagne (None), jusqu'au first turn."""
+    if opp is None:
+        mission.F_mission(m, *CAMPAIGN)
+    else:
+        mission.F_stage_trainsim(m)
+
+
+def main():
+    a = sys.argv[1:]
+    folder = None
+    if "-i" in a:
+        k = a.index("-i")
+        folder = Path(a[k + 1])
+        folder.mkdir(parents=True, exist_ok=True)
+        del a[k:k + 2]
+    opp = opponent(a[0]) if a else 0
+    turns = int(a[1]) if len(a) > 1 else 100
+    exe = (ROOT / "orig/gog/WC.EXE").read_bytes()
+    m = World(start_state.state_falcon(exe, opp), flight.Tables.from_exe(exe))
+    init_screen(m)
+    m.si_6e29 = m.w(0x8501) & 0xFFFF
+    departure(m, opp)
+    import random
+    import test_ia68
+    script = test_ia68.script_entrees(random.Random(1), turns)
+    for t in range(turns):
+        m.turn(script[t])
+        r = ia.loop_turn(m)
+        if folder and t % 10 == 0:
+            scrn(m).resize((640, 400)).save(folder / f"tour_{t:04d}.png")
+        if r:
+            print("over du flight, AE =", r)
+            break
+    print(f"{t + 1} turns")
+
+
+if __name__ == "__main__":
+    main()

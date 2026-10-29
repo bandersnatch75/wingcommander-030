@@ -71,9 +71,9 @@ lancement) et conversations, campagne a embranchements selon les resultats.
 - Image du programme : 134 080 octets (fichier `0x1200` - `0x20BC0`) ; puis **170 896 octets
   d'overlays VROOMM** (signature `FBOV` en `0x20BC0`, "Runtime overlay error") : le gros du jeu
   (combat compris, a confirmer) est en overlays charges a la demande.
-- Adresses de l'image : `offset fichier - 0x1200` ; appels lointains `9A off seg` avec des segments
+- Adresses de l'image : `offset fname - 0x1200` ; appels lointains `9A off seg` avec des segments
   non relogees (base 0) : `seg:off` = fichier `seg*16 + off + 0x1200`. DGROUP = `0x1231` (vu dans un
-  gestionnaire d'interruption). Desassemblage : `tools-py/wc/x86.py FICHIER DEBUT LONGUEUR`.
+  gestionnaire d'interruption). Desassemblage : `tools-py/wc/x86.py FILE DEBUT LONGUEUR`.
 - "OriginFX Graphic System" / "OriginFX Sound System" : graphisme et son passent par des pilotes
   [quote of the game's text removed]
   disques, 37 entrees de 16 octets : nom 12 octets + 4 octets) ; `WINGCMDR.CFG` = "v a904 z"
@@ -164,7 +164,7 @@ lancement) et conversations, campagne a embranchements selon les resultats.
   regulier que l'original dans les melees). **Decide (2026-10-21) : 25 pas/s fixes** (`docs/decisions.md`).
 
 ## Overlays VROOMM (2026-10-21)
-`tools-py/wc/overlays.py` (liste), `tools-py/wc/appels.py ADRESSE` (appelants : appels lointains,
+`tools-py/wc/overlays.py` (liste), `tools-py/wc/calls.py ADRESSE` (appelants : appels lointains,
 y compris par les talons d'overlays).
 - En-tete en `0x20BC0` : `FBOV`, taille 170 880, `0x11840`, 178 (segments).
 - 40 overlays (162 Ko de code). Talon dans l'image (paragraphe commencant par `CD 3F`) : `+4`
@@ -180,11 +180,11 @@ y compris par les talons d'overlays).
   **selecteurs** : selecteur / 8 = indice dans la table des segments (en-tete FBOV : `+8` offset
   fichier de la table, `0x11840` ; `+C` 178 entrees de 8 octets, `+0` paragraphe dans l'image).
   Paragraphe d'un talon : appel de l'overlay par son point d'entree ; sinon racine
-  (`0x1200 + 16 p + off`). Ex. `0x8:0x1f9d` -> `0x3be` -> `0x6d7d`. `overlays.py WC.EXE appels ADR` :
+  (`0x1200 + 16 p + off`). Ex. `0x8:0x1f9d` -> `0x3be` -> `0x6d7d`. `overlays.py WC.EXE calls ADR` :
   les appels lointains resolus de l'overlay qui contient ADR.
 
 ## Conteneur des fichiers de donnees (observe, tous les fichiers de GAMEDAT, 2026-10-20)
-`tools-py/wc/conteneur.py` (resume, `-x` : extraction des blocs).
+`tools-py/wc/container.py` (resume, `-x` : extraction des blocs).
 - `+0` : taille du fichier (32 bits petit-boutiste, = taille reelle : c'est le test de
   reconnaissance) ; `+4` : entrees de 32 bits = offset sur 24 bits + octet d'indicateurs ; la table
   s'arrete a l'offset de la premiere entree. Indicateurs : `01` = bloc compresse LZW, `02` = bloc
@@ -201,7 +201,7 @@ y compris par les talons d'overlays).
   compresses ; les graphismes (`02`) sont bruts (deja codes en RLE).
 
 ## Images (observe, 2026-10-20)
-`tools-py/wc/images.py FICHIER [planche.png]` : ~1 700 images decodees, 0 erreur, planches
+`tools-py/wc/images.py FILE [sheet.png]` : ~1 700 images decodees, 0 erreur, planches
 verifiees a l'oeil (vaisseaux, cockpit, explosions, titres).
 - Un bloc `02` graphique = **collection** : taille (32 bits), table d'offsets 32 bits (jusqu'au
   premier offset), une image par offset.
@@ -225,8 +225,8 @@ verifiees a l'oeil (vaisseaux, cockpit, explosions, titres).
 
 ## Pilotes graphiques et mise a l'echelle des images (2026-10-21)
 Outils : `tools-py/wc/supertm.py` (le code original de `SUPERTM.DRV` execute dans Unicorn, x86 16
-bits, sur nos appels), `tools-py/wc/echelle.py` (reimplementation, comparee a l'original sur des
-cas tires au hasard : `echelle.py GRAINE N`).
+bits, sur nos appels), `tools-py/wc/scale.py` (reimplementation, comparee a l'original sur des
+cas tires au hasard : `scale.py GRAINE N`).
 
 - **`TM.DRV`** : pilote graphique "OriginFX", 3 variantes (blocs 0, 1, 3 ; bloc 0 = VGA : il
   programme le DAC, 3C8h ; bloc 1 : sequenceur EGA). Table de 22 points d'entree en tete (mots) ;
@@ -238,8 +238,8 @@ cas tires au hasard : `echelle.py GRAINE N`).
 - **`SUPERTM.DRV`** : moteur des images mises a l'echelle et tournees, 3 variantes (blocs 0, 1, 3 ;
   bloc 0 suppose VGA : ecritures chunky lineaires, **a confirmer** par le chargeur de `WC.EXE`) ;
   tables de sinus en `cs:0x10`... Entree principale du bloc 0 : **`0x15e9`**, convention C, retour
-  lointain : `(desc, x, y, image (lointain : bloc collection), index, angle (degres), echelle
-  (0x100 = 1), drapeaux)`. `desc` (dans DS) : segment du tampon, table des lignes (lue par SS:BP),
+  lointain : `(desc, x, y, image (lointain : block collection), index, angle (degres), scale
+  (0x100 = 1), drapeaux)`. `desc` (inside DS) : segment du buffer, table des lines (lue par SS:BP),
   decoupe x0, y0, x1, y1. Le rappel `cs:[0xC]` verrouille la ressource (pointeur -> pointeur).
 - Aiguillage (`0x16c0`) : `di` = octant de l'angle (tables `cs:0x1d2` + `cs:0x33a` : 0, 2, 4, 6,
   48... par pas de 45 degres) XOR drapeaux ; echelle < 0x100 -> table `cs:0x4ac[di/2]`, sinon
@@ -263,9 +263,9 @@ cas tires au hasard : `echelle.py GRAINE N`).
     mis a l'echelle) ; les vaisseaux et objets font au plus 189 px.
 - Drapeaux utilises par le jeu : 0x10 (miroir horizontal), 0x20 (vertical), 0x30 (les deux) :
   aiguillage `di` = octant XOR drapeaux -> gestionnaires 8 a 15 de la table `cs:0x4ac`.
-- **Miroirs, quarts de tour, rotation (2026-10-21)** : `tools-py/wc/echelle.py` (`dessiner(...)`,
-  `python echelle.py N` : verification par domaine contre le code original, cas aleatoires dont la
-  moitie decoupes). **Complet (2026-10-21) : 0 ecart sur 45 000 cas** (`echelle.py 5000` : 9
+- **Miroirs, quarts de tour, rotation (2026-10-21)** : `tools-py/wc/scale.py` (`draw(...)`,
+  `python scale.py N` : verification par domaine contre le code original, cas aleatoires dont la
+  moitie decoupes). **Complet (2026-10-21) : 0 ecart sur 45 000 cas** (`scale.py 5000` : 9
   domaines, dont tous angles, miroirs et echelles 2/256 a 4 pres des bords, etat compris) :
   - aiguillage : angle >= 180 -> angle - 180 et drapeaux ^ 0x30 (demi-tour = deux miroirs) ;
     `di` = cas d'angle (0 : 0 degre, 2 : 1-89, 4 : 90, 6 : 91-179) + 8 si s >= 0x100 + drapeaux
@@ -301,12 +301,12 @@ cas tires au hasard : `echelle.py GRAINE N`).
     traces `0x411f`, `0x4298`, `0x5cc1`, `0x5e40`) : chaque pixel devient un parallelogramme de
     segments horizontaux (|cos| < |sin|) ou de colonnes ; transcription au niveau des registres
     (retenues, emprunts, sauts signes, reste de registre) ; image hors du rectangle : 8 traces
-    decoupes (`tools-py/wc/agrandi_decoupe.py` : tetes `0x4424`, `0x4c0e`, `0x61f0`, `0x696c`,
+    decoupes (`tools-py/wc/enlarged_cut.py` : tetes `0x4424`, `0x4c0e`, `0x61f0`, `0x696c`,
     segments / colonnes) : entree par un bord le long de la ligne (saut d'un nombre entier de
     pas, puis des pixels de l'image couverts), phases bord d'entree / milieu / bord de sortie,
     retour a la routine non decoupee quand plus aucun bord n'est a craindre.
 - **Pour le 68030** : ces modeles Python sont la specification ; le code du Falcon pourra suivre
-  une autre organisation (tables, deroulage) tant que `echelle.py` reste la reference au pixel
+  une autre organisation (tables, deroulage) tant que `scale.py` reste la reference au pixel
   pres (comparer ses sorties a celles du Falcon sur les memes tirages).
 
 ## Dessin des objets du vol (2026-10-21)
@@ -325,7 +325,7 @@ Code statique, verifie en partie (tables lues dans WC.EXE). Tableaux par objet (
   appels), `[0x7A8E]` 1 (`0x1532`, remplissage d'un rectangle), `[0x7A92]` 2, `[0x7A96]`, `[0x7A9E]`
   (`0xf54c`).
 - **Fonctions mathematiques** (residentes ; dans les overlays, un segment < 178*8 multiple de 8
-  est un indice de la table des segments de VROOMM, fichier `0x11840` : `tools-py/wc/cible.py`) :
+  est un indice de la table des segments de VROOMM, fichier `0x11840` : `tools-py/wc/target.py`) :
   `0x70a0` min, `0x70b2` max (mots signes) ; `0x89ec` **fdiv(a, b) = (a * 256) / b** (32 bits,
   signes, tronque) ; `0x8a7a` **fmul(a, b) = (a * b) >> 8** (produit 64 bits, signes, tronque) ;
   `0x8e41` longueur d'un vecteur 3D (approximation par paires, a reproduire telle quelle) ;
@@ -343,7 +343,7 @@ Code statique, verifie en partie (tables lues dans WC.EXE). Tableaux par objet (
   de la camera (`0x27262`, degres) : elevation e et azimut a ; bande = e / 30 + 3 (arrondi a
   +-15 degres, 0..6), direction = (12 - a / 30) mod 12 (arrondie) ; **vue logique** (62) : bande 0
   -> 0, bandes 1-5 -> (bande - 1) * 12 + direction + 1, bande 6 -> 61 ; image = octet
-  `[0x4174 + vue]`, drapeaux = octet `[0x422E + vue]` << 4 (3 jeux de 62 octets : +0x3E pour le
+  `[0x4174 + view]`, drapeaux = octet `[0x422E + view]` << 4 (3 jeux de 62 octets : +0x3E pour le
   type 11 ou la classe `[bx-0x4008]` = 0x1B, +0x7C pour la classe 0x15). Jeu 0 : images 0-36,
   directions 7-11 = images de 1-5 avec le drapeau 1 (**0x10 : miroir horizontal**) ; jeu 1
   (vaisseaux symetriques haut/bas) : drapeaux 2 et 3 (0x20, 0x30 : miroir vertical, les deux) ;
@@ -353,7 +353,7 @@ Code statique, verifie en partie (tables lues dans WC.EXE). Tableaux par objet (
 - Ces tables sont des donnees du jeu : lues dans le `WC.EXE` du joueur, jamais recopiees.
 
 ### Modele du dessin de la vue (2026-10-24, R1 : 0 ecart)
-`tools-py/wc/vue.py`, verifie par `verif_vue.py` : a chaque appel de l'original dans le banc, le
+`tools-py/wc/view.py`, verifie par `check_view.py` : a chaque appel de l'original dans le banc, le
 modele part du DGROUP et du tampon de la vue a l'entree et rend le meme DGROUP (champs ecrits) et le
 meme tampon au retour. **0 ecart sur 4 x 1000 pas** (4 adversaires, ~12 000 appels), pixels et
 memoire.
@@ -374,8 +374,8 @@ memoire.
   **boite englobante** du dessin (`0x708`, table `cs:0x4ec` : 0 et 90 degres en reduction
   `0x7f8` / `0x8be`, produits 8 bits ; en agrandissement `0xdea` / `0x11b5` ; rotations : les
   preparations du trace) decoupee et remplie du fond ; types 2 et 4 : TM entree 9 (`0x17cc`) =
-  rectangle des etendues de l'image. `echelle.boite`, `effacer`, `effacer_tm` :
-  `echelle.verifier_effacements` (0 ecart, positions hors de la vue comprises).
+  rectangle des etendues de l'image. `scale.box`, `erase`, `erase_tm` :
+  `scale.check_erasures` (0 ecart, positions hors de la vue comprises).
 - **Etat de la rotation** (`cs:[0x4aa]` de SUPERTM) : passe d'un dessin a l'autre, compare aussi.
 - **Autres ecritures dans la vue** (cockpit, pour R2) : viseur (`0x2efa6` : TM entree 6, et entree
   8 = restitution d'un bloc), marques de la cible (`0x2ea1d` : lignes, TM entree 14), textes du
@@ -385,16 +385,16 @@ memoire.
 
 ### Cockpit, textes et instruments (2026-10-24, R2 : 0 ecart)
 Modeles : `tools-py/wc/cockpit.py` (vue, viseur, marques, textes du TrainSim, depart de l'etape),
-`instruments.py` (0x24bba), `texte.py` (polices, printf du jeu, paragraphes), `pilotes.py` (entrees
+`instruments.py` (0x24bba), `wctext.py` (polices, printf du jeu, paragraphes), `pilots.py` (entrees
 de TM.DRV et SUPERTM.DRV sur la memoire du PC), `pc.py` (le premier Mo, descripteurs de tampons).
-Verification : **`verif_pc.py [-p] [-t] [-w] ADVERSAIRE PAS [SITE...]`** : a chaque morceau de
+Verification : **`check_pc.py [-p] [-t] [-w] ADVERSAIRE STEP [SITE...]`** : a chaque morceau de
 l'original (appel d'une fonction : de l'instruction d'appel a la suivante, ou fonction entiere), le
 premier Mo est copie dans le modele ; au retour, DGROUP (hors pile et etat du pilote du son), ecran
 VGA, palette (DAC), etat de la rotation de SUPERTM et tout octet ecrit par le modele doivent etre
 ceux de l'original. `-p` : depuis la preparation de la mission (lancement, depart de l'etape), `-t`
 : la souris vise l'adversaire et tire, `-w` : pause entre les vagues forcee. Sons (0xb343) et
 fonctions hors modele (chargement d'un bloc 0x72db, memoire 0x10612 / 0x70c4, tampon de la vue
-0xdc35 / 0xe101) : releves sur l'original et rejoues (`MemPC.frontiere`) ; musique (0x7eeb) :
+0xdc35 / 0xe101) : releves sur l'original et rejoues (`MemPC.boundary`) ; musique (0x7eeb) :
 frontiere sans effet (seules les ecritures du modele sont alors comparees).
 **0 ecart** : 4 adversaires x 600 pas (souris qui vise et tire), depart de l'etape, pauses.
 
@@ -438,7 +438,7 @@ frontiere sans effet (seules les ecritures du modele sont alors comparees).
   navigation et radio").
 
 ## Banc de l'original (2026-10-22)
-`tools-py/wc/banc.py` : **WC.EXE entier execute dans Unicorn** (x86 16 bits, mode reel), avec un
+`tools-py/wc/bench.py` : **WC.EXE entier execute dans Unicorn** (x86 16 bits, mode reel), avec un
 DOS et un BIOS minimaux ecrits en Python ; reference pour la reimplementation de la logique (et
 image VGA de reference). Observe : intro, menus, bar, TrainSim et combat identiques a DOSBox
 (compteurs, cible "Salthi", distance), deux passages du meme script -> etats identiques.
@@ -459,9 +459,9 @@ image VGA de reference). Observe : intro, menus, bar, TrainSim et combat identiq
   des touches, ne chaine pas le BIOS) ; le banc injecte appui puis relachement (code | 0x80).
 - **Souris** (`int 33h`, fonctions 0, 3, 4) : le jeu lit la position (x de 0 a 639) et la replace
   a chaque image (`AX=4`) ; curseur du jeu en **DGROUP:84A4 / 84A6** (x, y en pixels) ; le banc
-  vise par retroaction (`viser`) puis clique. Le TrainSim pilote a la souris (une lecture par pas).
+  vise par retroaction (`aim`) puis clique. Le TrainSim pilote a la souris (une lecture par pas).
 - **Pas du vol** : point d'arret sur la mise a jour (fichier `0x5515`) : DGROUP sauve a chaque
-  pas (`-p etats.npz`, `tools-py/wc/etat.py`). **Compteur Time du TrainSim : DGROUP:9D96**, -1 a
+  pas (`-p states.npz`, `tools-py/wc/state.py`). **Compteur Time du TrainSim : DGROUP:9D96**, -1 a
   chaque pas (confirme sur tous les pas : le point d'arret compte bien les pas) ; ~20 pas/s de
   jeu, comme DOSBox.
 - **Parcours vers le combat** (`tools-py/wc/scripts/simulateur.txt`, 2 370 ticks, ~8 s de calcul) :
@@ -471,17 +471,17 @@ image VGA de reference). Observe : intro, menus, bar, TrainSim et combat identiq
   en haut a gauche (72, 45), Dralthi en bas a gauche, Krant en haut a droite, Gratha en bas a
   droite. Combat : Time ~2 400 au depart.
 - `WINGCMDR.CFG` de GOG ("v a904 z") : AdLib (musique "Full music will play").
-- Champs decodes par `etat.py` (a confirmer : champs du dessin, voir plus haut) : au pas 331,
+- Champs decodes par `state.py` (a confirmer : champs du dessin, voir plus haut) : au pas 331,
   objet 1 classe 9 a une profondeur de 1 078 = "Range: 1078 m" du Salthi a l'ecran ; classe 59 :
   poussiere d'etoiles ? classe 55 : tirs ? Positions et vitesses dans le monde : a trouver
   (prochaine etape : la mise a jour `0x5515` et ses appels).
 
 ## Logique du vol : positions, orientations, vitesses (2026-10-22)
-Trouve par le code (overlays 110B, 112A, 1135 ; `tools-py/wc/cible.py` resout les appels
-lointains) et confirme sur le banc (`banc.py -p`, `etat.py`, TrainSim contre un Salthi). Outils :
-`tools-py/wc/ecrivains.py SCRIPT [N]` (quelles fonctions ecrivent position, vitesse, axes pendant
+Trouve par le code (overlays 110B, 112A, 1135 ; `tools-py/wc/target.py` resout les appels
+lointains) et confirme sur le banc (`bench.py -p`, `state.py`, TrainSim contre un Salthi). Outils :
+`tools-py/wc/writers.py SCRIPT [N]` (quelles fonctions ecrivent position, vitesse, axes pendant
 N pas ; overlays retrouves par comparaison approchee, leurs appels lointains etant reloges au
-chargement), `tools-py/wc/appels_pas.py SCRIPT [PROFONDEUR]` (arbre des appels d'un pas).
+chargement), `tools-py/wc/step_calls.py SCRIPT [PROFONDEUR]` (arbre des appels d'un pas).
 
 **Etat d'un objet** (DGROUP, objet i de 0 a 60 ; le joueur est l'objet 0) :
 | champ | adresse | format |
@@ -495,7 +495,7 @@ chargement), `tools-py/wc/appels_pas.py SCRIPT [PROFONDEUR]` (arbre des appels d
 | classe | `BFF8 + 2 i` | indice de la table des classes (joueur du TrainSim 0, Salthi 9) |
 | etat du vol | `CA56 + 2 i` | -1 normal ; 1, 3, 5, 6, 9 : a etudier (ejection, explosion ?) |
 | repere de la camera | `CE9A + 12 i` | 3 mots longs (projection, voir plus haut) |
-- **Table des classes** : `DGROUP:49DC + 0x6F x classe` (111 octets par classe ; chargee depuis les
+- **Table des classes** : `DGROUP:49DC + 0x6F x ship_class` (111 octets par classe ; chargee depuis les
   fichiers du jeu, a confirmer lesquels) : `+0x1C` mot long = **acceleration** par pas (24.8) ;
   `+0x14` mot : utilise pour la vitesse d'ejection (a confirmer).
 - **Calcul vectoriel** (110B) : `0x27038` c = b - a ; `0x26faa` c = a + b ; `0x2707f` vecteur x
@@ -546,10 +546,10 @@ chargement), `tools-py/wc/appels_pas.py SCRIPT [PROFONDEUR]` (arbre des appels d
   joueur : tirs du Salthi ?), 14-15 type 7 classe 55 (suivent le joueur), au-dela : type 2 / 4
   (etoiles, poussieres).
 
-### Modele du mouvement (2026-10-22) : `tools-py/wc/vol.py`, 0 ecart
+### Modele du mouvement (2026-10-22) : `tools-py/wc/flight.py`, 0 ecart
 Reference pour le 68030 : virgule fixe au bit pres, tables lues dans le `WC.EXE` du joueur
 (donnees initiales du segment des donnees, fichier `0x13510` + adresse : identiques en cours de
-partie). **Verification : `tools-py/wc/test_vol.py [N [PAS [GRAINE]]]`** (~15 s) : 1) les
+partie). **Verification : `tools-py/wc/test_flight.py [N [STEP [GRAINE]]]`** (~15 s) : 1) les
 fonctions originales appelees dans le banc (combat atteint, overlay 110B retrouve en memoire) sur
 N tirages : fmul, fdiv, sinus, cosinus, longueur, produit vectoriel, normalisation, rotations,
 reorthonormalisation, enveloppes tangage / lacet / roulis d'un objet ; 2) les pas reels du combat
@@ -578,9 +578,9 @@ fonction ; 2 664 rotations dont 798 non nulles ; 7 456 mouvements dont 904 avec 
   etudier). Le roulis n'apparait pas dans ce combat (ni l'IA du Salthi ni la souris) : verifie
   seulement par les appels directs.
 
-### Commandes du joueur (2026-10-22) : `vol.py`, 0 ecart
+### Commandes du joueur (2026-10-22) : `flight.py`, 0 ecart
 Trouvees avec le banc (ecritures des vitesses de rotation et de la consigne du joueur, chaine des
-appels par BP) ; verifiees par `test_vol.py` sur des pas reels ou le joueur manoeuvre (souris au
+appels par BP) ; verifiees par `test_flight.py` sur des pas reels ou le joueur manoeuvre (souris au
 hasard, bouton droit, touches du manche, Maj, vitesse, postcombustion) : 0 ecart (graines 2, 3, 4 :
 jusqu'a 1 000 pas de combat ; manche au clavier ~300 appels dont ~150 avec Maj, souris avec et sans
 bouton, consigne, postcombustion, rotations du joueur dont roulis).
@@ -651,7 +651,7 @@ en DGROUP `84A4..8510`) :
   premiere qui n'est pas un canon ; avec un choix, la suivante ni canon ni du meme type ; octet +5
   de l'arme : 0 choisie, 1 l'ancienne ; puis `0x221a9` si l'ecran est en mode 1). `6626` = le
   leurre ; `[6643]` = 1 : camera sur le leurre (`0x2a1bd`, non modelise). Modeles : `ia.F_2244c`,
-  `ia.F_24fad` (0 ecart, `verif_ia.py -k`).
+  `ia.F_24fad` (0 ecart, `check_ia.py -k`).
 
 ### Preparation d'une mission du TrainSim (2026-10-24, banc : en cours)
 Pour que le Falcon construise lui-meme l'etat du premier pas (au lieu d'un etat capture), il faut
@@ -668,12 +668,12 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
 - **Enchainement** (fonction des missions, segment `03BE`, `0x503b..0x5344` : analyse d'une liste
   de commandes en `DGROUP:89C6`, `0x17ad` = atoi) : TrainSim -> **`0x305c7(a, b)`** (preparation :
   `0x4a0:0x43`, `0x4f8:0x25`, `0x4f8:0x39` -> `9D88`, `5D57` = `5CE8`, **`0x30627`** (vagues :
-  `0x2cacc` fiches, `0x314aa` placement, `0x307f9`...), `0x4f8:0x4d(classe C242, 4 without a)`), puis
+  `0x2cacc` fiches, `0x314aa` placement, `0x307f9`...), `0x4f8:0x4d(ship_class C242, 4 without a)`), puis
   la boucle **`0x6e29([C0])`** : `B0` = 1, curseur, `0x3f6f7`, `0x30e9f(pilote)` (`[C0]` = -1 :
   pilote de la fiche `9560`), `0x2a1bd(0, 0)` (vues de la camera), `0x27bc4(0, 0x3E)`, `0xb87:6`
   (souris au centre), `C6` = `AE` = 0, puis les tours `0x6ec3`. Avant le premier tour compte,
   `0x6d7d` joue un pas (`0x5515`) et un rendu (`0x6b06`).
-- Arbre des appels (`appels` de la trace) : ~110 fonctions sous la preparation, dont une part de
+- Arbre des appels (`calls` de la trace) : ~110 fonctions sous la preparation, dont une part de
   bibliotheque (copies `0xabcc`, lecture de fichiers `0x72db` / `0x10612` / `0xa03d`) et
   d'affichage ; une vingtaine deja modelisees.
 - **Le TrainSim ne passe pas par la fonction des missions** : sa fonction (overlay `11C4`,
@@ -754,27 +754,27 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   (`0x7597`, contexte 9F24, en (`9F4E`, `9F50`)), options "\n%d %s" (`0x10990`), image 0x19 de
   `[A822]` en (`9F4E` + 0x24, `9F50` + 0xA), `ADA` = 1. Chaque tour en mode 4 : `0x25f58` = `0x25dc4`
   (menu refait selon `ADD` : 1 `0x25aea`, 2 `0x25bdc` ; `ADA` = 0 -> `0x221a9(1)` : redessine). Ajout
-  d'une option `0x25993(texte, valeur)` (differente de la precedente a cette place -> `ADA` = 0) ;
+  d'une option `0x25993(wctext, value)` (differente de la precedente a cette place -> `ADA` = 0) ;
   `0x259de(k)` : message k (textes `[AE9 + 2 k]` : 0 "Never mind...", 1 "Attack my target!", 2 "Help me
   out here", 3 "Return to base.", 4 "Die furball!", 5 "Slag off!", 6 "Bite it cat face.", 7 "Break and
   attack.", 8 "Keep formation!", 9 "Form on my wing.", 10 "Keep radio silence", 11 "Broadcast freely",
   12 "Request Landing"). `0x25aea` (destinataire ; titre "VID-COM SYSTEM\n\nSend message to?\n\n",
   "SELECT") : pas d'ailier -> la cible ; cible invalide ou = l'ailier -> l'ailier (`0x25ad6` : `B03`,
   `ADD` = 2) ; sinon l'ailier (son nom, 1), la cible ennemie de type 0xC ("ENEMY TARGET", 2) ou amie
-  (porte-avions, ou `0x45afa`) (nom de sa classe `[49DC + 0x6F classe]`, 3), "Never mind" (0).
+  (porte-avions, ou `0x45afa`) (nom de sa classe `[49DC + 0x6F ship_class]`, 3), "Never mind" (0).
   `0x25bdc` (message ; titre "VID-COM SYSTEM\n\nTo: " + nom (pilote `[98CA + 2 p]` + 0xE, as `[ACF + 2
-  p]`, ou classe), "CHOOSE") : a l'ailier : 7 (porte-avions et `0x45afa`), 8 (`6647` != -1) ou 9 (pas
+  p]`, ou ship_class), "CHOOSE") : a l'ailier : 7 (porte-avions et `0x45afa`), 8 (`6647` != -1) ou 9 (step
   le porte-avions), 10 / 11 (`ADE`) ; meme equipe que le joueur (`BE94`) : 12 (porte-avions, `C9C` =
   0), 1 (cible ennemie), 2 (`0x4646e(0)` < 50 et `0x45afa`) ; a l'ailier : 3 ; ennemi : 4, 5, 6 ;
   aucune -> menu ferme, sinon 0. `0x25ed8(n)` : son `0x5de` ; `ADD` 0 -> ferme ; 1 -> valeur 0 ferme, 1
-  l'ailier, autre la cible, puis `0x25dc4` ; 2 -> ferme, **`0x267f7(0, B03, valeur)`**. Quirk : la
+  l'ailier, autre la cible, puis `0x25dc4` ; 2 -> ferme, **`0x267f7(0, B03, value)`**. Quirk : la
   touche n est acceptee jusqu'a n - 2 = `AD8` (une case vide : valeur -1 -> la cible).
 - **Effet d'un message `0x267f7(emetteur, j, msg)`** (fait : `radio.py`, verifie contre l'original
-  dans le banc) ; reponse `0x26678(j, oui)` = `0x24410(j, 0 oui / 1 non)` (texte 0 / 1 du parleur
+  dans le banc) ; reponse `0x26678(j, aye)` = `0x24410(j, 0 aye / 1 non)` (texte 0 / 1 du parleur
   dans COMMUNIC.DAT) : 1 attaque ma cible : `0x42250` (rompt la formation) ; refus si la cible est j,
-  de son equipe, ou j en ordre 5 (`AE4C`) ; sinon `0x46337(j, cible, 6)` ; 2 aide-moi : `0x42250`,
+  de son equipe, ou j en ordre 5 (`AE4C`) ; sinon `0x46337(j, target, 6)` ; 2 aide-moi : `0x42250`,
   premier chasseur ennemi (etat `CA56` != 9, autre equipe) qui vise l'emetteur -> `0x46337(j, lui,
-  6)`, aucun -> message 9 ; 3 retour a la base : selon le role `C94C` (`0x26787` : <= 5 oui, 6 pas
+  6)`, aucun -> message 9 ; 3 retour a la base : selon le role `C94C` (`0x26787` : <= 5 aye, 6 step
   d'ennemi a 5 000 de j, 7 et 11 non, 8 ordre 8, 9 `0x463c0`, 10 pas d'ennemi a 10 000 du joueur)
   et `0x453a9(j)` -> `6645` = 0, oui ; sinon non (l'ailier rentre : `0x41ea8`, non modelise) ; 4-6
   insultes : reponse si `rand() x 100 / 0x8000` < 70 ou un as (pilote 9-12) (`0x24410(j, msg - 2)`),
@@ -797,8 +797,8 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   4 quand l'ailier devient agressif, 8 / 4 parfois quand le joueur faiblit.
 - **Grands vaisseaux** (type 13, Tiger's Claw : classe 8) : decision `0x4334e` (sequenceur, puis
   l'ordre ; -1 : rien, sauf la classe 0x15) ; images (`0x294c0`) : quand l'image change (`BFE0`),
-  pointeur pris dans le cache de la classe (`D94 + 0x94 k`) ou lu dans le fichier `0x16 + classe`.
-- **Verification** (`verif_ia.py -s tools-py/wc/scripts/campagne.txt 400`) : **400 pas sur 400
+  pointeur pris dans le cache de la classe (`D94 + 0x94 k`) ou lu dans le fichier `0x16 + ship_class`.
+- **Verification** (`check_ia.py -s tools-py/wc/scripts/campagne.txt 400`) : **400 pas sur 400
   identiques** (`0x5515` et toutes les fonctions modelisees, 0 ecart, aucune branche non
   modelisee) ; `-p -s` : la preparation, le lancement et le debut de la boucle
   (`mission.F_mission(1, 0)`) contre l'original, pile reellement utilisee exclue.
@@ -828,7 +828,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   l'equipe 1 ; aucun : 12 Confederation, 13 Kilrathi) ; texte : pointeur lointain
   `8ED6 + 0x2C B08 + 4 msg`, lu au debut de la mission dans **`COMMUNIC.DAT`** (`0x3118d` /
   `0x3107a` : 80 octets par texte, 11 par parleur ; parleurs des 32 fiches de pilote, `6EA0` - 5,
-  puis 13 et 12 ; au-dela de 8 : drapeaux du pilote `0x44dc4`). Message `"nom: texte"` (nom :
+  puis 13 et 12 ; au-dela de 8 : drapeaux du pilote `0x44dc4`). Message `"name: wctext"` (nom :
   indicatif `[98CA + 2 p] + 0xE`, table `ACF` pour 9-12, sinon nom de la classe), codes remplaces
   (`0x26108` : `$C` indicatif du joueur `[C240] + 0xE`, `$N` / `$P` son nom, `$R` son grade, table
   `17BE` ; autre : rien), copie en `8DF8`, puis `0x23ee1` : message en `70A`, couleur `2E19`, duree
@@ -842,7 +842,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   `SPIRIT`...) sont recopiees du DGROUP du fichier (`180C`) en `9912`, adresses en `98CA` ; le
   joueur en `9A42` (`[C240]`) : nom, indicatif (+0xE), grade (+0x1E), donnes par le joueur a la fin
   du premier simulateur de vol (valeurs par defaut de l'original : Blair / Maverick).
-- **Verification** : `verif_pc.py -n -r -s campagne.txt 600` (joueur place au point choisi tous les
+- **Verification** : `check_pc.py -n -r -s campagne.txt 600` (joueur place au point choisi tous les
   100 pas, message radio force tous les 60) : tous les sites 0 ecart, aucune branche non
   modelisee ; l'horloge `84B4` changee pendant un site est rejouee avec chacune de ses valeurs ;
   table des touches (`79B9 + code`) ecrite par l'interruption du clavier : hors comparaison.
@@ -858,7 +858,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   ailier, 29 joueur ; 254 : fin), parleur (couleur), un octet (?), duree, puis les decalages du nom
   (vide), du texte, de la phonetique (levres : "wevgotalotofwerk...") et de l'animation du visage
   ("RA45,81,01,...").
-- **Sous-titre** (mesure dans le banc, 24 repliques sur 24 au pixel pres : `verif_briefing.py`) :
+- **Sous-titre** (mesure dans le banc, 24 repliques sur 24 au pixel pres : `check_briefing.py`) :
   police 0 de FONTS.FNT, paragraphe centre (alignement 2) en y = 160 sur toute la largeur (0-319),
   couleur du parleur dans la table **`2E34`** (mots : 0 -> 37, 1 -> 182, 9 -> 71, 11 -> 11), meme
   palette que le vol. Le texte n'est pas dessine par `0x7597` mais hors ecran puis recopie (non
@@ -883,7 +883,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   tete, nombre d'images, table des images par trame), angles par trame `14E8 + 0x18 p + 2 f`,
   decalages `1428` / `1488 + 0xC p + f` : tetes et corps mis a l'echelle par SUPERTM (`[7A8A]`).
   Fond des gros plans selon le 3e octet de la replique (`[1659]`, table de `0x357c2`).
-- **Verification** (`verif_scenes.py`) : premiere image de chaque scene (au moment de sa premiere
+- **Verification** (`check_scenes.py`) : premiere image de chaque scene (au moment de sa premiere
   recopie a l'ecran), modele sur la memoire de l'original : 16 scenes sur 16 identiques (pixels
   dessines ; 129 pixels transparents de la salle gardent dans l'original le contenu d'avant).
 - **Plan de navigation** (scene 4 : `0x3633b` -> `0x32c84` -> `0x32a62` ; overlay `0x31940`, le meme
@@ -891,7 +891,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   realloue (260 x 156, `0xdc35`), recopie a l'ecran en y = 4 (`[7A5A]`, entree 10). Panneau a droite
   (decoupe 0x9B-0x103 ; police 1, contexte `96A4`, `0x31940` = printf dans le tampon du contexte +
   paragraphe) : titre, "Sector: %s" (`1184`), "System: %s" (`9574`), aile (`959C`), ordre (`1192 + 2
-  [6E86 + 0x2A [9560]]`), "Notes", note du point choisi (`D261`, without le `?` de tete). Plan (`0x3259c`)
+  [6E86 + 0x2A [9560]]`), "Notes", note du point choisi (`D261`, without le `?` de head). Plan (`0x3259c`)
   : cadre et etoiles (image 0 de COCKPIT.VGA bloc 2, `[117C]`, en (1, 1)), contexte des noms `9692`
   (police 2) ; etendue des points et du joueur, centre `95C6` / `95C8`, echelle `1116` (150 x 135
   avec une marge de 50 %, `0x31ac5` ; positions des points de vaisseau prises sur le vaisseau en vol) ;
@@ -905,7 +905,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   (entree 19, `0x401d` : point milieu, deux regions, 32 bits ; rayons r et 7 r / 8). Les entrees de
   TM.DRV sont au mot n + 1 de sa table (entree 6, l'image : `0xe86` ; 18 cadre, 19 ellipse, 20 ellipse
   pleine).
-- **Verification** (`verif_carte.py`) : plan du briefing modele sur la memoire de l'original (tampon
+- **Verification** (`check_map.py`) : plan du briefing modele sur la memoire de l'original (tampon
   rempli d'abord d'une couleur temoin) : **40 560 pixels sur 40 560 identiques**.
 - **Animations** (2026-10-26 ; un pas = une image affichee par `8:0x718` = `0x54f8` : attente du
   retour de balayage du VGA, port 3DA bit 3, puis recopie 9ED6 -> 9EA2 ; `[B2]` = 1 : une image a
@@ -923,7 +923,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
     0x22), pas (v8, va, vc) = tables `15B2`, `15CA`, `15E2` [si] si si < 12, v8 = `15B2[0x23 - si]`
     si si > 24 (freinage) ; x0 -0x60, xc 0xF0, xf 0xFC au depart. Puis attente, commandant rendu.
   - **5** (`0x33e5e`) : le **public se leve**, 40 trames : pour chaque pilote, s'il est assis et
-    `hasard(5)` = 0 (`0x86b6`), il se leve ; trame `137D + 16 p` (0 au debut) dessinee, puis + 1
+    `random(5)` = 0 (`0x86b6`), il se leve ; trame `137D + 16 p` (0 au debut) dessinee, puis + 1
     jusqu'a 11 s'il est debout. Puis attente.
   - **20-30** (`0x3595f`) : **bouche et yeux** du gros plan ; listes (elements valeur, nombre ; fin
     -1) : phonetique (`0x3553e` : lettre a-z -> bouche = mot `167A + 2 c`, `$` -> 9, chiffres qui
@@ -937,7 +937,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
     sont finies.
   - Premiere image : gros plans, 1 et 2 montrent leur preparation (`0x357c2`, `0x33da0`, `0x35061`)
     quand la scene change ; 0, 3 et 5 commencent par leur premiere trame.
-- **Verification** (`verif_anim.py`) : chaque replique jouee par le modele sur la memoire de
+- **Verification** (`check_anim.py`) : chaque replique jouee par le modele sur la memoire de
   l'original prise a la derniere recopie avant elle (hors plan : 9ED6 y decrit le tampon du plan) ;
   **21 repliques sur 21, 2 557 images identiques** a celles de l'original dans l'ordre (public qui se
   leve compris : meme hasard). Le banc fait un retour de balayage a chaque lecture de 3DA : ses pas
@@ -955,17 +955,17 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
   16 bits), la vitesse se rapproche de l'angle d'au plus ce pas (rien si deja egale et
   |vitesse| <= pas), puis l'angle restant diminue de la vitesse sans changer de signe. Les
   vitesses sont ensuite appliquees au pas suivant par `0x2b155` (et ramenees de 1 vers 0). Etat 8 :
-  traitement a part (non modelise). `vol.actionneur`, verifie par `test_vol.py` : 2 561 appels
+  traitement a part (non modelise). `flight.actuator`, verifie par `test_flight.py` : 2 561 appels
   (graines 2, 3, 4), dont 968 avec un angle non nul, 0 ecart.
 - **Hasard** (`0x86b6`, 82 appelants dans le jeu) : registre a decalage de 32 bits
   (`DGROUP:3BD0` mot haut, `3BD2` mot bas), autant de decalages que n a de bits, 0xB400 sur le
   mot bas a chaque bit sorti, valeur = mot haut & masque, refait tant qu'elle depasse n.
-  `vol.hasard`, 3 000 tirages, 0 ecart. Un modele exact de la decision devra reproduire ses
+  `flight.random`, 3 000 tirages, 0 ecart. Un modele exact de la decision devra reproduire ses
   appels dans l'ordre (l'IA, les tirs, les degats... partagent l'etat).
 - **Decision** (`0x2c0d0`, objets 1 a 60, premiere passe ; selon le type : 12 -> `0x4310f`,
   13 -> `0x4334e`, 1 -> `0x434cf`, 10 -> `0x43536`, 11 -> une fois tous les 4 pas, perception de la
   cible puis cas des classes 0x1C a 0x1F). **Modele : `tools-py/wc/ia.py`**, verifie par
-  **`tools-py/wc/verif_ia.py [salthi|dralthi|krant|gratha] [PAS [GRAINE]]`** (~30 s pour 500 pas ;
+  **`tools-py/wc/check_ia.py [salthi|dralthi|krant|gratha] [STEP [GRAINE]]`** (~30 s pour 500 pas ;
   chaque fonction modelisee : DGROUP entier hors pile et valeur rendue compares a l'original a
   chaque appel reel ; zones ecrites par les interruptions exclues : pilote de musique
   `7700-7A03`, compteurs a 60 Hz `84B0-84CF`, sons `D400-D57F` ; branches non modelisees
@@ -1016,7 +1016,7 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
     axes recopies une fois en place), 21 fuite (ordre 5, `0x453a9`), 6 / 28 leurre (`0x2f67e`),
     22 missile (`0x46513`). Bizarreries reproduites : la 42 ne finit jamais (elle compare
     (etat == 0) a 9), la 43 engage comme manoeuvre le numero de son etape.
-    Celles que le TrainSim ne choisit pas sont verifiees en les forcant : **`verif_ia.py -m N`**
+    Celles que le TrainSim ne choisit pas sont verifiees en les forcant : **`check_ia.py -m N`**
     (a chaque entree dans `0x477e8`, manoeuvre N a l'etape 0 si le vaisseau en a une autre ; les
     appels qui englobent un forcage ne sont pas compares). 22 manoeuvres x 2 adversaires, 400
     pas : **0 ecart**, chacune executee 70 a 133 fois. Branches non atteintes : 21 trouve
@@ -1041,7 +1041,7 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
     de depart de l'arme, vitesse = vitesse du tireur projetee sur l'axe + vitesse propre, nez vers
     le point a portee devant le tireur ; bruitage `0x84b2` (volume selon la distance a la camera,
     rien sous 10). Le pilote du son `0xb343` reste hors modele (il n'ecrit que dans son etat,
-    `7700-79FF`) : `verif_ia.py` releve les poignees qu'il rend et les donne au modele (`m.sons`).
+    `7700-79FF`) : `check_ia.py` releve les poignees qu'il rend et les donne au modele (`m.sounds`).
   - Verification : 0 ecart sur les quatre adversaires, graines 1 a 26 selon les cas (500 pas
     chacune), environ 190 fonctions dont toute la chaine `0x4310f` -> tirs. Non modelises
     (comptes a part, jamais rencontres dans le TrainSim) : la memoire d'un type 13 rendue a sa
@@ -1052,7 +1052,7 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
     pas, arme retiree de la liste. L'objet est anime (`0x2b534`, un pas a la creation puis a
     chaque mise a jour) : script de mots par classe (+0x18, un pas tous les +0x22) ; 0x9xxx
     saut (bruitage 0xD pour les classes 0x2B / 0x2C), 0xAxxx fin de l'objet (`0x286e6`) ; bits 10-11 taille `C6D2` +- taille / 64 x n, sinon image `BB02` = n ; bits 6-7
-    -> drapeaux `B7CA`. Verifie avec `verif_ia.py -m 22` (Gratha, graines 3, 5, 7 ; Dralthi) :
+    -> drapeaux `B7CA`. Verifie avec `check_ia.py -m 22` (Gratha, graines 3, 5, 7 ; Dralthi) :
     3 lancements par partie, **0 ecart**. Classes de remplacement de `0x2cacc` (mot long +0x67
     nul) : 0x23 -> 0x22, 0x25 -> 0x24, 0x27 -> 0x26, 0x2B -> 0x29, 0x2C -> 0x2F, 0x31 et 0x32 ->
     0x30.
@@ -1069,7 +1069,7 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
 ### Pas complet (2026-10-23) : `ia.F_5515`, 0 ecart
 **Le modele rejoue toute la mise a jour du vol** (`0x5515`) et le segment des donnees entier
 (hors pile et zones ecrites par les interruptions) est identique a l'original a chaque pas.
-`verif_ia.py [-t] [-c] [-m N] ADVERSAIRE PAS GRAINE 5515` (fonction racine seule : rapide).
+`check_ia.py [-t] [-c] [-m N] ADVERSAIRE STEP GRAINE 5515` (fonction racine seule : rapide).
 - **Ordre du pas** : `0x55be` entretien (vue cockpit : les six voyants `A868 + 6 k` s'eteignent
   de 4 par pas, `0x5549`) ; `0x2acf9` duree de vie ; `0x2b06b` objets : menaces `9E2E` remises
   a -1 (`0x450da`), puis pour i = 0 a 60 (type > 3) : animation / fumee d'un vaisseau
@@ -1107,7 +1107,7 @@ TrainSim de la racine `0x4310f` jusqu'aux tirs.
   (`C3AE`) de l'objet -1 (cible absente).
 
 ### Collisions et degats (2026-10-22, en cours)
-Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`, 0 ecart).
+Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `check_ia.py`, 0 ecart).
 - **Detection** (modelisee, 0 ecart) : `0x2b89d(i)` (boucle des objets, types >= 8) appelle
   `0x28434(i)` : premier objet s (0-60, type >= 8, s != i) tel que `0x8ee0(C6B2, r)` : vecteur
   i -> s (rangé en `C6B2`) plus court que r = somme des rayons (moitie entre deux types 12) ;
@@ -1133,7 +1133,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   type 12 : `0x2cfd7` (somme des |rotations| / classe +0x20 +0x22 +0x24 ; si la tenue du pilote,
   `0x45fcd` selon son niveau, ne depasse pas hasard(min(8, choc)) : etat 8, ebranle 5 a 11 pas).
   `0x28ae9` (collision de vaisseaux) : meme calcul, non modelise.
-- **Degats** (`0x2d349(source, cible, degats, direction)`) : rien sur le joueur si `BA` = 0
+- **Degats** (`0x2d349(source, target, degats, direction)`) : rien sur le joueur si `BA` = 0
   (invulnerable) ; type 11 : compteur `C17A` jusqu'a la classe +0x10, puis destruction ;
   vaisseaux : joueur -> secousse (`0x5537`, `9EFC` = 0x30) ; bouclier avant (direction sur
   l'axe avant > 0) ou arriere (`C430 + 4 i`) : absorbe, bruitage 0xA ; perce, bruitage 9 puis
@@ -1160,8 +1160,8 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   structure, arme perdue (selection d'une autre au cockpit), `BD0E`, energie, `BFD6`.
   **Affichage hors modele** (comme le pilote du son) : texte (`0x2232d`), voyants (`0x222fa`),
   voix (`0x247fe`), selection d'arme (`0x24f77`, `0x24fad`, `0x221a9` ; overlay 10F0, releve au
-  site d'appel) : `verif_ia.py` releve leurs ecritures en memoire (un appel fait par un autre est
-  dans le releve de celui-ci) et le modele les rejoue (`m.affichage`). Option **`-t`** : le
+  site d'appel) : `check_ia.py` releve leurs ecritures en memoire (un appel fait par un autre est
+  dans le releve de celui-ci) et le modele les rejoue (`m.display`). Option **`-t`** : le
   joueur vise l'adversaire et tire (couvre les degats aux ennemis).
 - **Nouvelle vague** (modelisee, 0 ecart) : quand plus aucun vaisseau de l'equipe 1 n'est en
   vol (`0x2e008`), `0x312dd` : TrainSim (`3077`) : musique (`0x7eeb`), `C4`, bonus de temps
@@ -1173,7 +1173,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   blindage, energie, armes de la classe, vitesse maximale), fiche (`0x314aa` : point de
   navigation + decalage, lacet, tangage, roulis, equipe, vitesse, niveau, ordre `0x4573c`,
   groupe, chef `C960`, formation predefinie `0x313b8` : table `DGROUP:FE4`, place dans `C1FA +
-  6 i`), ordre de depart (`0x31763`), duree des decisions (`0x3160b` : `CA4C`, decalage
+  6 i`), order de departure (`0x31763`), duration des decisions (`0x3160b` : `CA4C`, decalage
   `C9B0`) ; placement au hasard entre 5 000 et 10 000 du joueur, sans chevauchement
   (`0x312a4`, `0x3121b`).
   **Ordre 4, escorte** (`0x424f2`) : sans chef, ordre 0 ; chef perdu, le remplacer (`0x45f18`,
@@ -1201,7 +1201,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   autres modes : mode -1. **Escortes rendues** (`0x30afb`, debut de vague `0x30dfc`) : classe de type
   0xD : images de ses vaisseaux (`0x307ab`) ; si chargees, pointeurs de la place `C13A + 0xD p` et
   de la fiche de la classe (+0x67, +0x18, +0x6B) remis a 0, vaisseaux de type >= 0xB de la classe ;
-  classe 0x16 (asteroides) : non modelisee. Verifie (`verif_ia.py -s`, campagne puis pilote
+  classe 0x16 (asteroides) : non modelisee. Verifie (`check_ia.py -s`, campagne puis pilote
   automatique, touche A : arrivee a Nav 1 et sa vague) : 0 ecart (`0x427bb`, `0x4264a`, `0x4260f`,
   `0x425f3`, `0x45821`, `0x424f2`) ; `0x4567e` et `0x421cd` pas atteints dans l'original (le
   joueur repart, ou la vague attaque d'emblee en mode 6) : verifies seulement 68030 contre modele
@@ -1226,12 +1226,12 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   jusqu'a moins de 1 000 de la cible, une zone, un vaisseau qui ne suit pas a moins de 4 000 ou
   `0x45299(1)` ; dernier bond annule ; vitesse commune = la croisiere la plus lente (+0x16 de la
   classe) ; suiveurs replaces (1, 2), ou a leur point s'ils en sont plus pres qu'au depart (3) ; un
-  pas, vue du cockpit. **Verifie** contre l'original (`verif_ia.py -a 20 -s`, A au pas 20 apres le
+  pas, vue du cockpit. **Verifie** contre l'original (`check_ia.py -a 20 -s`, A au pas 20 apres le
   decollage) : 179 appels de `0x6347` dont celui du pilote automatique (DGROUP entier compare apres
   les 120 pas et le saut), 0 ecart. En route : `0x286e6` rend les images de tout objet de type 13
   (`0x70c4`, meme pointeur nul).
 - **Champs d'asteroides et de mines** (2026-10-27 ; overlay `0x48610`, talon `0x121b`, 23 fonctions ;
-  `asteroides.py`, `src/asteroides.i`) : une fiche de vague de type 0x16 (asteroides) ou 0x17 (mines)
+  `asteroids.py`, `src/asteroids.i`) : une fiche de vague de type 0x16 (asteroides) ou 0x17 (mines)
   ne cree pas de vaisseau mais une **zone** (`0x3166d` -> `0x49150` : table `CDF6`, 7 de 0x14 octets :
   type, centre = point de la vague + decalage de la fiche, rayon `+0x1C` + 3000 (deux fois), nombre
   `+0x20` ; compteur `BFF6`) ; `0x3166d` rend alors `di`, le registre de l'appelant (`0x312dd` : le
@@ -1253,7 +1253,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   `9D86` = 2) ; rendues par `0x30afb`. **Collisions** : asteroide contre asteroide (type 9, `0x2bbb6`) :
   hors ecran rendu, sinon `0x2b816(i, 0)` ; tir sur un asteroide : `0x2b816(j, 3)` : une chance sur n,
   2 ou 3 eclats (`0x4868f` : classe 0x28, au demi-rayon, cap tourne au hasard, vitesse de j + 0 a 5)
-  puis explosion (`0x2e7c5`), sinon un eclat une fois sur 8. **Verifie** (`verif_ia.py -s`, campagne,
+  puis explosion (`0x2e7c5`), sinon un eclat une fois sur 8. **Verifie** (`check_ia.py -s`, campagne,
   pilote automatique jusqu'au champ de Nav 2) : 1 500 pas dans le champ, 0 ecart (225 objets crees,
   31 062 collisions) ; entree dans la zone ; tirs (`-k`) : 20 asteroides touches, 4 eclats, 0 ecart.
   Mines (`0x48f3e`, `0x49033` : `660E`) : pas dans cette mission, non verifiees.
@@ -1274,11 +1274,11 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   par `0xf039` (Bresenham : ecarts |d|, M le plus grand, erreurs M / 2, un cran quand l'erreur
   depasse M ; M pas) ; avant chaque pas une attente du retour de balayage `0xe19c` (port 3DA : 70 Hz)
   puis `[7A46]`), ecran rempli de `2E16`, palette rendue de son ombre (`0xcc00`). Une touche abrege la
-  cinematique (hors modele). **Verifie** : contre l'original (`verif_ia.py -g -q`, scenario de
+  cinematique (hors modele). **Verifie** : contre l'original (`check_ia.py -g -q`, scenario de
   campagne ou le joueur meurt) : `0x30cea`, `0x3f459`, 0 ecart (le releve de `0x23aa2` reste ouvert :
   la suite n'est pas rejouable par l'outil) ; le fondu : les 3 appels du banc (deux dans
   l'introduction, la mort ; 63 pas chacun, fondu au noir) identiques pas a pas au modele
-  (`mission.fondu`).
+  (`mission.fade`).
 - **Ejection** (2026-10-27 ; **Ctrl E**, `0x64c0` dans `0x6347` : nouvel appui, Ctrl tenu, siege
   (systeme 7, `D253`) pas detruit (4) ; tirage `0xae23(D253, 0)` : 0 -> `AE = 2`, sinon le son de
   l'echec `0x2229e`). Aiguillage `0x40514` : `0x3b960`, puis `0x249ea` (campagne : vague du joueur
@@ -1309,8 +1309,8 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   le texte `[255A]` ("With your carrier destroyed, you drift endlessly through the void..."), du 300e
   `0x25B1` ("THE END") : **`0x3e665`** (lignes de 16 centrees dans 320 x 128, l'argument y n'est pas
   lu ; lettres sans echelle, image = lettre - 'A', '.' `0x3A`, ',' `0x3B` ; pas = etendue droite
-  (`0xd565` -> `0xd306`) + 2 ; espace 6) ; fondu. **Verifie** contre l'original (`verif_ia.py -g -q -e
-  20`, campagne, Ctrl E au pas 20 : pilote recupere) : `0x6347`, `0x2a1bd` / `0x2a1a4`, `0x2988d`
+  (`0xd565` -> `0xd306`) + 2 ; espace 6) ; fondu. **Verifie** contre l'original (`check_ia.py -g -q -e
+  20`, campagne, Ctrl E au step 20 : pilote recupere) : `0x6347`, `0x2a1bd` / `0x2a1a4`, `0x2988d`
   (vues 10 et 11), `0x4a6e5`, `0x4a68d` (152 appels), `0x5515`, `0x286b8`, `0x2cacc`, `0x249ea`,
   `0x30cea`, `0x3f459`, `0x30d29`, `0x45353` : 0 ecart. Le pilote perdu (porte-avions detruit) ne se
   produit pas dans la mission 1 : `0x3be82`, la vue 13 et `0x3e665` ne sont pas verifies contre
@@ -1335,7 +1335,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   echelle, drapeaux ; SUPERTM `[7A8A]` sur `[9AAE]`, a (`9AE6`, `9AE8`) pres) : 0, 1, 3, 4 (hangar) ;
   **35 pas** (`0x6d7d` ; camera en lacet -1 ; chasseur a l'echelle 0x6000 / n, n de 100 a 66), puis
   **50 pas** d'arrivee (tables `260A` / `261C`), sons `0x5a6`, `0x56e`, `0x5ae` ; fin : musique arretee,
-  `0x30afb(0)`, `3BCE` = 0, `2E06` = 1. **Verifie** contre l'original (`verif_ia.py -g -q -l 20` :
+  `0x30afb(0)`, `3BCE` = 0, `2E06` = 1. **Verifie** contre l'original (`check_ia.py -g -q -l 20` :
   joueur place devant le porte-avions) : `0x392a5` (580 appels), `0x39424`, `0x30d62`, `0x2988d` (vue
   15), `0x2acf9`, `0x2a1bd`, `0x3f459` : 0 ecart ; 68030 contre modele (`APPONT=30 aff68.py c 100`) :
   185 images, 0 differente.
@@ -1356,7 +1356,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   8e ; sous-titre `[2338 + 2 g]` ("You got away pretty clean, sir!", "Looks like it got a little hot
   [quote of the game's text removed]
   par `0x109b2` ("%X%Y%F%s%P" : x 0, y 160, couleur `2E18`) ; attente `0x7adb(300)` (ticks de 60 Hz, ou
-  une touche) ; images rendues, `0x5490`. **Verifie** : contre l'original (`verif_ia.py -g -q -l 20`) :
+  une touche) ; images rendues, `0x5490`. **Verifie** : contre l'original (`check_ia.py -g -q -l 20`) :
   `0x6f38` (23 appels) et les lutins (`0x392a5`, 580 appels avec l'appontage) : 0 ecart ; `0x394d3`,
   `0x54aa`, `0x74e5` : pas releves par l'outil (appels proches de frontieres, `0x74e5` -> `0x72db` ;
   `0x54f8`) ; 68030 contre modele (`APPONT=30 aff68.py c 100`) : appontage et debriefing, 245 images,
@@ -1387,7 +1387,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   de la mission (`0x3601a`), scene (`0x542b`, `0x54aa`, `A98E` efface) ; `0x35f33` : BRIEFING.000 bloc
   4 a + b, ses 10 parties (briefing `976A` / `9766`, **debriefing `9762` / `9756`**, conversations du
   bar...) ; salle du debriefing BRIEFING.VGA bloc 6 (`[988C]`) ; repliques jouees par **`0x34b2e(1,
-  ...)`** ; images rendues. **Conditions des repliques** (mot +5 de la replique : decalage d'une chaine ;
+  ...)`** ; images rendues. **Conditions des replies** (word +5 de la reply : decalage d'une string ;
   `0x3455c`) : operations (octet) suivies de nombres decimaux termines par ',' ou ')' (`0x34518`, atoi
   `0x29ad`), le dernier etant la replique visee ; la premiere operation vraie fait sauter a cette
   replique (sans jouer celle-ci), sinon la replique est jouee. 1 aller ; 2 / 3 `C27E` < / >= a ; 4 / 5
@@ -1402,7 +1402,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   (fond images 2 et 3, plans 4/5, 8, 7, l'ailier de la serie `D90` (image `D90` + 9, et 6) s'il est
   vivant ; positions `164F`-`1657` diminuees de max(t + k, 0), t = table `161D`) ; 11 (`0x36424(11)`) :
   gestes du commandant (phonetique) dans cette salle (image geste + 0x11 en (`[1657]`, 0x35)).
-  **Verifie** contre l'original (`verif_briefing.py -d`, appontage force) : ordre des repliques
+  **Verifie** contre l'original (`check_briefing.py -d`, appontage force) : ordre des repliques
   (conditions) et 13 sous-titres sur 13 identiques ; 68030 contre modele (`APPONT=30 aff68.py c 100`) :
   repliques choisies par le 68030 identiques, 1 841 images, 0 ecart ; fin de serie gagnee (`FIN_SERIE=3000` :
   Enyo 2, autres branches), 1 237 images, 0 ecart.
@@ -1410,7 +1410,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   ailier mort pendant la mission, `9E42`, apres `0x35cf8` si la serie suivante n'est pas -1 (`0x407e1`),
   avant `0x4082a`) : musique 0x20 (`0x3f764`, `0x7eeb`), `7732` = 1 ; eloges : BRIEFING.000 (fichier
   `[1E6A + 2 [9D90]]`) bloc 0 : joueur : decalages `4 (k + 2)` / `4 (k + 3)` de l'en-tete, k = 2 `[239D
-  + 2 [C256]]`, puis 0 / 4 (adieu en gros plan, c = 6 : avant-plans 10 et 11 de `[9AE0]`, le salut) ;
+  + 2 [C256]]`, puis 0 / 4 (adieu en gros plan, c = 6 : before-plans 10 et 11 de `[9AE0]`, le salut) ;
   ailier : 0x30 / 0x34 (le commandant ; operation 30 : l'eloge de l'ailier mort), puis 0x28 / 0x2C
   (l'adieu du joueur, scene 29) ; joueur : `9D60` = fichier 9 bloc 1 (lettres). Scene `0x542b`,
   etat (`9AA8` `9AAA` cercueil, `9AB2` son echelle 0x7000 / v, `9A8C` `9A8E` baie, `9B16` `9B18`
@@ -1453,7 +1453,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   compteurs `9E12` (joueur) / `9E16` (ailier). Explosion (`0x2e449`, types 12) : radio 7
   (pilote nomme, chef du groupe, ou 3 %), mort d'un pilote (`0x30447` : equipier, ou pilote
   nomme `0x44d53`), perte de l'ailier (`9E42`), etat 9, minuteur 8, groupe (`6EA6 + 0x2A x
-  C974`) = 3, boule de feu (`0x2e36e` : classe 0x31 a la place, size x size / 256), souffle
+  C974`) = 3, boule de fire (`0x2e36e` : ship_class 0x31 a la place, size x size / 256), souffle
   (`0x2e67f` : au-dela de 1 point, poussee force / masse `0x287b1` et degats, au plus 100, du
   tireur d'origine), bruitage 4. **Radio** (`0x24410`, modelisee) : numero du message range dans
   l'octet `D236 + i` (dit ensuite par le cockpit) pour les vaisseaux 0-9 a pilote nomme, de
@@ -1484,7 +1484,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
 - Frequence (TrainSim, 500 pas) : Gratha 9 coups (8 sur le joueur), Salthi 4.
 
 ## Debut du jeu : main, titre, menu, nouvelle campagne (2026-10-28)
-Releve du code et du banc (`banc.py -s` : Echap x 3, "Start Vega Campaign", nom, indicatif, Entree ;
+Releve du code et du banc (`bench.py -s` : Echap x 3, "Start Vega Campaign", nom, indicatif, Entree ;
 captures toutes les 60 ticks).
 - **main** (image, `0x4fe0`-`0x5344`) : options de la ligne de commande (`argv` en `DGROUP:89C6` :
   `-?`, `-m`, `Z`n (`9A8A` = 1, `9D92` = n), `E` / `V` / `T` (`2E14`), `R` / `A` / `P` (`772C` :
@@ -1543,7 +1543,7 @@ captures toutes les 60 ticks).
     (-1 : libre), x, y, couleur 0-2, poignee du son) ; TITLE.VGA bloc 0x11 en `9B1A`, lettres (bloc 1)
     en `9D60` ; 80 pas (`0x6d7d`) : une chance sur 8 (`0x86b6(7)`) une etincelle nait (apres la
     premiere image), au hasard dans la vue (`A81A`, `A81C`), couleur 0-2 ; image : `0x3ae00(A812,
-    0x1E)` (image trame + 8 couleur ; trame 1 : son, place selon x (`0x478d`) ; 7 : finie, son
+    0x1E)` (image trame + 8 colour ; trame 1 : sound, place selon x (`0x478d`) ; 7 : done, sound
     rendu `0x8494`) ; "Victory" (`0x251E`) grossissant (`0x3e516`, echelle 0xC800 / di, di de 500
     a 100 par 10), `0x53bb`. Une touche abrege.
   - **"Game Over" `0x3b755`** : lettres en `9D60`, le joueur explose (`0x2e449(0)` -> `6600`), vue 4
@@ -1553,8 +1553,8 @@ captures toutes les 60 ticks).
   - **Meilleur score `0x4120e(score)`** : place dans la table (`0x40b42(8)`, `0x40b68`), avec `3004`
     : `0x411be` (saisie du nom et de l'indicatif dans le cockpit : le pilote du joueur) ; sinon
     `0x41116`, message (`0x3113` : la place, ou `0x3157` : le score) `0x4118e`, attente `0x79fe`.
-  - **Saisie `0x410cf(y, x, invite, champ, n)`** : invite (`0x10990`), champ vide (`0x30AA`), puis
-    `0x40e8a(champ, n, mode)` jusqu'a ce qu'elle rende 1 : editeur de ligne dans le contexte courant
+  - **Saisie `0x410cf(y, x, invite, field, n)`** : invite (`0x10990`), champ vide (`0x30AA`), puis
+    `0x40e8a(field, n, mode)` jusqu'a ce qu'elle rende 1 : editeur de ligne dans le contexte courant
     (copie locale de son descripteur, effacee a la couleur 2) ; curseur : un espace aux couleurs
     inversees (`0x40da3`), efface par `0x40df6` ; touches (`0x9ff2`) : Entree (texte non vide) -> 1,
     Echap (texte non vide) -> 0 (champ remis a vide par l'appelant), Retour arriere (`0xcc53` :
@@ -1578,7 +1578,7 @@ captures toutes les 60 ticks).
   est son octet masque sur 6 bits (`[bp-0xa]`), le bit 0x40 met `1661` (accessoire : `[9890]`,
   TALKING.VGA bloc 0xB, image max(`165B`, 1), dessinee apres la bouche) ; 0xFF : `1661` inchange. Fonds
   `1659` = 2 (`165D` = 0 ; `0x3eeda(0)`, `9D46` = `9ED6` coupe en y 0x4C, etoiles `0x3af36(9D46, -1,
-  0x10)`) et 8 (`165D` = 1, etoiles dans toute la scene) : `165F` = 1, les etoiles avancent (`0x3b07b`)
+  0x10)`) et 8 (`165D` = 1, stars inside toute la scene) : `165F` = 1, les stars avancent (`0x3b07b`)
   avant chaque image du gros plan ; a la fin de `0x34b2e`, `165F` : `0x3ef82`, `165F` = 0. `0x3595f` :
   une image tous les `[B2]` pas (`B0` = 1 au debut ; `B2` = 1 dans le banc) ; une touche (`0x7944`)
   abrege la replique (le clic du banc, encore tenu, abrege la premiere conversation).
@@ -1605,7 +1605,7 @@ captures toutes les 60 ticks).
   personnages animes (scripts d'octets : `[1B28 + 2 k]`, image par octet, FF : fin -> geste d'attente
   tire au hasard : 9 + `0xae23(3)`), les etoiles (`0x3b07b`), recopie ; evenements (`0xe990`) : clic,
   Entree, Espace -> zone sous la souris (`0x3693e`) : 0-2 conversation, si le personnage est la
-  (`[98EA + 4 k]`) (faite : `bar.talk`, identique image par image a l'original : `verif_anim.py -b k`) :
+  (`[98EA + 4 k]`) (faite : `bar.talk`, identique image par image a l'original : `check_anim.py -b k`) :
   etoiles (`0x3ef82`) et decor rendus, scene `9ED6` coupee en y 0x7F et recopiee en y 0x18 (`9EA8`,
   `9EAC`), sous-titres `0x54aa`, ecran rempli de 2E16, RECROOM.VGA bloc 1 (fonds des gros plans) en
   `988C`, **`0x34b2e(2, [9A6A + 4 k], [9A76 + 4 k])`** (repliques : BRIEFING.000 parties 4 Shotglass,
@@ -1617,7 +1617,7 @@ captures toutes les 60 ticks).
   de la fiche `9912 + 0x26 p` ; chaque pilote echange avec un suivant de cle plus grande) ; `1BB8` = le
   long en `[9558]` (la date) ; RECROOM.VGA bloc 2 a l'ecran (A83C) ; contexte local (police 3, couleurs
   2E17 / FF, paragraphe 2) : "CARRIER - TIGER'S CLAW" centre en y 0xA, "PILOT" (0x3C, 0x18), "SORTIES
-  KILLS" (0xB9, 0x18) ; par pilote, de y 0x2E par 0x10 : grade (`[17BE + 2 rang]`) et nom en
+  KILLS" (0xB9, 0x18) ; par pilote, de y 0x2E par 0x10 : grade (`[17BE + 2 rank]`) et nom en
   majuscules (`0x3d35`) en x 0xA, sorties en 0xE6 et victoires en 0x118, ou "KIA" (ailier mort,
   `C260`) ; police rendue, attente d'une touche (`0x79fe`) ; puis 9ED6 rempli de 2E16, le pas suivant
   redessine tout ; 4, 5 : sortie. Fin : images rendues, decor (`0x3ef82`), police, fondu, musique.

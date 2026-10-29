@@ -1,16 +1,16 @@
-# Du lancement de WC.EXE au premier vol de la campagne (banc.py -s ; ticks de 60 Hz) : comme
+# Du lancement de WC.EXE au premier vol de la campagne (bench.py -s ; ticks de 60 Hz) : comme
 # simulateur.txt jusqu'au bar, puis la chambree (porte du fond a droite du bar), "Mission Hangar"
 # (300, 50) : briefing de la mission 1 du systeme Enyo (Halcyon, Spirit en ailier, patrouille de 3
 # points de navigation), decollage (SCRAMBLE), puis le vol (premier pas au tick 8 620).
-400 touche esc
-+150 touche esc
-+150 touche esc
-+150 clic 170 55              # Start Vega Campaign
-+500 texte colombani
-+10 touche entree
-+30 texte falcon
-+10 touche entree
-+120 touche entree            # tableau des scores -> bar
-+155 clic 295 70              # chambree
-+200 clic 300 50              # Mission Hangar : briefing
+400 key esc
++150 key esc
++150 key esc
++150 click 170 55              # Start Vega Campaign
++500 text colombani
++10 key enter
++30 text falcon
++10 key enter
++120 key enter            # tableau des scores -> bar
++155 click 295 70              # chambree
++200 click 300 50              # Mission Hangar : briefing
 +6800                         # (briefing, decollage ; premier pas du vol au tick 8 620)

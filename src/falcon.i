@@ -87,7 +87,7 @@ start:
 	move.w	d0,old_rez
 	move.w	#1,vbl_60
 	move.l	#pal_shadow,palette_addr
-	bra.s	.ecran
+	bra.s	.scrn
 .falcon:
 	move.w	#-1,-(sp)		; VsetMode(-1) = lire le mode courant
 	move.w	#88,-(sp)
@@ -104,7 +104,7 @@ start:
 .rgb:	move.w	#VSETMODE_MODE,d0
 	bsr	screen_mode
 	move.w	d0,videl_mode
-.ecran:
+.scrn:
 	bsr	alloc_screen
 	beq	sys_exit
 	move.l	d0,screen
@@ -245,10 +245,10 @@ alloc_stram:
 	trap	#1
 	addq.l	#8,sp
 	tst.l	d0
-	beq.s	.fin
+	beq.s	.over
 	add.l	#255,d0
 	and.l	#$ffffff00,d0
-.fin:	rts
+.over:	rts
 
 ; Afficher l'ecran a0 a la prochaine VBL : Setscreen(-1, a0 - vga_marge, -1, -1). En VGA, les
 ; 1024 octets avant l'ecran (debordements du dessin avant la ligne 0, caches en RGB) sont effaces.
@@ -354,10 +354,10 @@ cookie:
 .c:	move.l	(a0)+,d0
 	beq.s	.non
 	cmp.l	d1,d0
-	beq.s	.oui
+	beq.s	.aye
 	addq.l	#4,a0
 	bra.s	.c
-.oui:	move.l	(a0),d0
+.aye:	move.l	(a0),d0
 	and.b	#$f7,ccr		; (N = 0)
 	rts
 .non:	moveq	#-1,d0

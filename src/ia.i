@@ -1,12 +1,12 @@
 ; ia.i - IA des vaisseaux de Wing Commander en 68030, au bit pres comme l'original (modele :
 ; tools-py/wc/ia.py, memes noms F_xxxxx = offset de la fonction dans WC.EXE ; docs/analysis.md,
 ; "IA des vaisseaux") : perception, menaces, choix de la cible, situation, choix et execution des
-; manoeuvres, ordres et formations. A inclure apres vol.i ; combats : combat.i.
+; manoeuvres, ordres et formations. A inclure apres flight.i ; combats : combat.i.
 ; Verifie contre le modele par build/tests/IAT.PRG (scripts/ia68_test.sh).
 ;
 ; Conventions (ia.i, combat.i) : arguments dans d0-d3 (objets : mots signes), a0-a1 (vecteurs :
 ; adresses) ; resultat dans d0 (mot, etendu en mot long) ; d0-d3 et a0-a1 detruits ; d4-d7,
-; a2-a4 et a6 gardes ; a5 = etat du vol (vol.i). Variables locales dans la pile (link a6) : les
+; a2-a4 et a6 gardes ; a5 = etat du vol (flight.i). Variables locales dans la pile (link a6) : les
 ; degats, explosions et collisions s'appellent en cascade.
 ; Hors modele (crochets fournis par le programme) : pilote du son (crochet_son : d0 = son, d1 =
 ; objet, d2 = priorite, d3 = volume -> d0 = poignee), affichages du cockpit (crochet_affichage :
@@ -141,7 +141,7 @@ LEAVE_L macro
 	unlk	a6
 	rts
 	endm
-poignee	macro				; pointeur d'images : \1 = fichier, \2 = bloc -> \3 (registre de donnees,
+handle	macro				; pointeur d'images : \1 = fichier, \2 = bloc -> \3 (registre de donnees,
 					; autre que \1)
 	moveq	#0,\3
 	move.w	\1,\3
@@ -176,7 +176,7 @@ call_display:			; d0 = offset ; registres d1-d7/a2-a6 gardes
 	movem.l	(sp)+,d1-d3/a0-a1
 	rts
 
-; --- primitives de vol.i aux conventions ci-dessus ----------------------------------------------
+; --- primitives de flight.i aux conventions ci-dessus ----------------------------------------------
 m_fmul:	tst.b	flight_fast
 	bne	fm_r
 	movem.l	d4-d6,-(sp)
@@ -294,7 +294,7 @@ m_asin:	bsr	flight_asin		; 0x8ba1
 	ext.l	d0
 	rts
 
-; Fonctions d'un objet de vol.i : d0.w = objet.
+; Fonctions d'un objet de flight.i : d0.w = objet.
 o_setpoint:				; 0x2d09b : d1 = delta
 	ENTER
 	move.l	d1,-(sp)
@@ -540,7 +540,7 @@ c_rand:	move.w	G_RAND+2(a5),d0
 	move.w	d0,G_RAND+2(a5)
 	and.l	#$7fff,d0
 	rts
-pourcent:				; (rand() x 100) / 0x8000
+percent:				; (rand() x 100) / 0x8000
 	bsr	c_rand
 	mulu.w	#100,d0
 	moveq	#15,d1
@@ -780,10 +780,10 @@ F_44f12:
 	asl.l	#8,d0
 	add.l	#$5dc00,d0
 	cmp.l	d7,d0
-	bge	.pres
+	bge	.close
 	move.l	#$7fff,d0
 	bra	.f
-.pres:	OV	O_SPEED,d5,a0,d0		; v = vit(s) - vit(i)
+.close:	OV	O_SPEED,d5,a0,d0		; v = vit(s) - vit(i)
 	lea	-24(a6),a1
 	bsr	v_copy
 	OV	O_SPEED,d4,a0,d0
@@ -803,17 +803,17 @@ F_44f12:
 	cmp.w	#30,d7
 	bge	.f
 	move.w	d7,d0
-	bsr	.proche
+	bsr	.closest
 	cmp.w	d6,d0			; dist > R ?
 	ble	.dicho
 	move.w	d6,d1
 	add.w	d1,d1
 	asr.w	#4,d1
 	cmp.w	d0,d1
-	ble	.loin
+	ble	.far
 	moveq	#25,d0
 	bra	.f
-.loin:	move.l	#$7d00,d0
+.far:	move.l	#$7d00,d0
 	bra	.f
 .dicho:	moveq	#0,d4			; k (i n'est plus utile)
 .k:	cmp.w	d7,d4
@@ -826,13 +826,13 @@ F_44f12:
 	moveq	#1,d0
 .k1:	add.w	d0,d4
 	move.w	d4,d0
-	bsr	.proche
+	bsr	.closest
 	cmp.w	d6,d0
 	bgt	.k
 .kf:	move.w	d4,d0
 	ext.l	d0
 .f:	LEAVE_L
-.proche:				; d0.w = k -> en_mot(longueur(d + v x (k << 8)))
+.closest:				; d0.w = k -> en_mot(longueur(d + v x (k << 8)))
 	ext.l	d0
 	asl.l	#8,d0
 	move.l	d0,-(sp)
@@ -868,11 +868,11 @@ F_450f5:
 	bne	.c
 	OW	O_SCREEN_X,d5,d0
 	cmp.w	#NO_SCREEN,d0
-	beq	.loin
+	beq	.far
 	OW	O_SCREEN_X,d4,d0
 	cmp.w	#NO_SCREEN,d0
 	bne	.c
-.loin:	move.w	#$7fff,d0
+.far:	move.w	#$7fff,d0
 	bra	.r
 .c:	move.w	d4,d0
 	move.w	d5,d1
@@ -1203,7 +1203,7 @@ F_4646e:
 	move.w	d4,d1
 	lsl.w	#3,d1
 	lea	O_C85E(a5,d1.w),a1
-	lea	.poids(pc),a2
+	lea	.weight(pc),a2
 	moveq	#0,d5			; s
 	moveq	#4-1,d6
 .k:	move.w	(a1)+,d0
@@ -1222,7 +1222,7 @@ F_4646e:
 	move.w	d5,d0
 .f:	ext.l	d0
 	LEAVE
-.poids:	dc.w	23,$5f,27,$61,12,$63,12,$65
+.weight:	dc.w	23,$5f,27,$61,12,$63,12,$65
 ; d0.w = objet -> a0 = fiche de sa classe.
 fiche:	add.w	d0,d0
 	move.w	O_CLASS(a5,d0.w),d0
@@ -1516,7 +1516,7 @@ F_43e60:
 	OW	O_TEAM,d4,d0
 	cmp.w	#1,d0
 	bne	.p
-	bsr	pourcent
+	bsr	percent
 	cmp.w	#50,d0
 	bge	.p
 	moveq	#0,d0
@@ -1866,7 +1866,7 @@ F_420b3:
 	bsr	F_46388
 	tst.w	d0
 	beq	.e
-	bsr	pourcent
+	bsr	percent
 	cmp.w	#3,d0
 	ble	.e
 	move.w	d4,d0
@@ -1929,7 +1929,7 @@ F_44740:
 	ext.w	d0
 	cmp.w	d6,d0
 	beq	.b
-	bsr	pourcent
+	bsr	percent
 	cmp.w	#10,d0
 	bge	.b
 	cmp.b	#45,1(a5,d5.l)
@@ -2030,12 +2030,12 @@ F_44596:
 	bne	.s0
 	moveq	#$1d,d0
 	bra	.f
-.s0:	bsr	pourcent
+.s0:	bsr	percent
 	move.w	d7,d1
 	mulu.w	#5,d1
 	add.w	#60,d1
 	cmp.w	d1,d0
-	bge	.liste
+	bge	.lst
 	moveq	#$28,d0
 	bra	.f
 .s1:	cmp.w	#1,d5
@@ -2051,10 +2051,10 @@ F_44596:
 	move.w	d4,d0
 	bsr	F_46513
 	cmp.w	#-1,d0
-	beq	.liste
-	bsr	pourcent
+	beq	.lst
+	bsr	percent
 	cmp.w	#10,d0
-	bge	.liste
+	bge	.lst
 	moveq	#$16,d0
 	bra	.f
 .s4:	cmp.w	#4,d5
@@ -2065,7 +2065,7 @@ F_44596:
 	mulu.w	#20,d1
 	add.w	#30,d1
 	cmp.w	d1,d0
-	bge	.liste
+	bge	.lst
 	moveq	#$1d,d0
 	bra	.f
 .s5:	cmp.w	#5,d5
@@ -2080,14 +2080,14 @@ F_44596:
 	moveq	#$f,d0
 	bra	.f
 .s7:	cmp.w	#7,d5
-	beq	.liste
+	beq	.lst
 	cmp.w	#8,d5
 	bne	.s9
 	moveq	#$2a,d0
 	bra	.f
 .s9:	moveq	#$e,d0
 	bra	.f
-.liste:	move.w	d4,d0
+.lst:	move.w	d4,d0
 	bsr	F_44565
 .f:	ext.l	d0
 	LEAVE
@@ -2314,12 +2314,12 @@ F_449d4:
 .d2:	move.w	d4,d0
 	bsr	F_444c9
 .radio:	cmp.w	G_WINGMAN(a5),d4		; l'ailier designe : messages radio
-	bne	.fin
+	bne	.over
 	cmp.w	#12,O_TYPE(a5)
-	bne	.fin
+	bne	.over
 	move.w	G_WINGMAN(a5),d0
 	cmp.b	#-1,O_D236(a5,d0.w)
-	bne	.fin
+	bne	.over
 	cmp.w	#15,(sp)
 	bge	.r1
 	cmp.b	#15,O_ENL(a5,d4.w)
@@ -2327,7 +2327,7 @@ F_449d4:
 	move.w	d4,d0			; devenu agressif : message 4
 	moveq	#4,d1
 	bsr	F_24410
-	bra	.fin
+	bra	.over
 .r1:	moveq	#0,d0
 	bsr	F_4646e
 	move.w	d0,d5			; h0
@@ -2336,9 +2336,9 @@ F_449d4:
 	moveq	#15,d1
 	lsr.l	d1,d0
 	cmp.w	#4,d0
-	bge	.fin
+	bge	.over
 	cmp.w	#35,d5
-	bge	.fin
+	bge	.over
 	move.w	d4,d0			; le joueur faiblit : 8 si l'ailier va mieux, sinon 4
 	bsr	F_4646e
 	moveq	#4,d1
@@ -2347,7 +2347,7 @@ F_449d4:
 	moveq	#8,d1
 .r2:	move.w	d4,d0
 	bsr	F_24410
-.fin:	addq.l	#2,sp
+.over:	addq.l	#2,sp
 	OWS	O_SITUATION,d4,d6,d0
 	LEAVE
 
@@ -2402,9 +2402,9 @@ p_aim_vec:
 	tst.w	d6
 	ble	.m1
 	sub.w	d5,d6
-	bra	.ecr
+	bra	.scr
 .m1:	add.w	d5,d6
-	bra	.ecr
+	bra	.scr
 .m0:	lea	-12(a6),a0
 	bsr	m_long
 	move.l	d0,a2			; L
@@ -2435,9 +2435,9 @@ p_aim_vec:
 .k:	tst.w	d7
 	ble	.k1
 	sub.w	d5,d7
-	bra	.ecr
+	bra	.scr
 .k1:	add.w	d5,d7
-.ecr:	move.w	d6,d0
+.scr:	move.w	d6,d0
 	neg.w	d0
 	bsr	angle180
 	OWS	O_AIMED_L,d4,d0,d1
@@ -2854,13 +2854,13 @@ F_4754c:
 	bne	.r3
 	OWS	O_AIMED_L,d4,#-35,d1
 	OWS	O_AIMED_T,d4,d6,d1
-	bra	.fin
+	bra	.over
 .r3:	cmp.w	#3,d0
 	bne	.r1
 	OWS	O_AIMED_L,d4,#35,d1
 	neg.w	d6
 	OWS	O_AIMED_T,d4,d6,d1
-	bra	.fin
+	bra	.over
 .r1:	cmp.w	#1,d0
 	beq	.r14
 	cmp.w	#4,d0
@@ -2869,19 +2869,19 @@ F_4754c:
 	bsr	F_45440
 	move.w	d0,d7
 	OWS	O_C34E,d4,#0,d1
-	bra	.fin
+	bra	.over
 .r2:	cmp.w	#2,d0
 	beq	.r25
 	cmp.w	#5,d0
-	bne	.fin
+	bne	.over
 .r25:	move.w	d4,d1
 	add.w	d1,d1
 	addq.w	#1,O_C34E(a5,d1.w)
 	moveq	#0,d7
 	cmp.w	#4,O_C34E(a5,d1.w)
-	blt	.fin
+	blt	.over
 	moveq	#1,d7
-.fin:	STAGE	d0
+.over:	STAGE	d0
 	cmp.w	#12,d0
 	blt	.d
 	move.w	d4,d0
@@ -3066,12 +3066,12 @@ F_46902:				; manoeuvre 8 : deux demi-tours en tangage
 	bsr	F_4593e
 	bra	.f
 .n3:	cmp.w	#3,d0
-	bne	.fin
+	bne	.over
 	move.w	d4,d0
 	bsr	F_45440
 	tst.w	d0
 	beq	.f
-.fin:	move.w	d4,d0
+.over:	move.w	d4,d0
 	bsr	F_465fb
 .f:	LEAVE
 F_46d0a:				; manoeuvre 19 : postcombustion jusqu'a son terme
@@ -3247,7 +3247,7 @@ F_2f67e:
 	bsr	record_class
 	cmp.w	#11,2(a0)
 	bne	.n
-.tir:	move.w	d4,d0
+.shot:	move.w	d4,d0
 	move.w	d5,d1
 	bsr	F_2f228
 	bra	.f
@@ -3690,14 +3690,14 @@ F_47021:				; manoeuvre 25 : etat 5, tangage 15 puis -30
 .a:	cmp.w	#1,d0
 	bne	.b
 	OWS	O_AIMED_T,d4,#15,d0
-	bsr	pourcent
+	bsr	percent
 	cmp.w	#50,d0
 	bge	.f
 	move.w	d4,d0
 	bsr	F_46709
 	bra	.f
 .b:	OWS	O_AIMED_T,d4,#-30,d0
-	bsr	pourcent
+	bsr	percent
 	cmp.w	#50,d0
 	bge	.f
 	move.w	d4,d1
@@ -3980,16 +3980,16 @@ F_477e8:
 	move.w	d5,d0
 	bsr	F_451dd
 	tst.w	d0
-	beq	.cible
+	beq	.target
 	cmp.w	#2,d2
 	beq	.go
 	cmp.w	#$19,d2
 	beq	.go
 	cmp.w	#$2a,d2
 	beq	.go
-	bra	.fin
-.cible:	cmp.w	#$2f,d2
-	bcc	.fin			; (hors de 0..0x2e)
+	bra	.over
+.target:	cmp.w	#$2f,d2
+	bcc	.over			; (hors de 0..0x2e)
 .go:	add.w	d2,d2
 	add.w	d2,d2
 	lea	MANOEUVRES(pc),a0
@@ -3998,7 +3998,7 @@ F_477e8:
 	move.w	d5,d1
 	jsr	(a0)
 	bra	.ap
-.fin:	move.w	d4,d0
+.over:	move.w	d4,d0
 	bsr	F_465fb
 .ap:	cmp.w	G_SAFETY(a5),d7
 	bge	.h
@@ -4075,7 +4075,7 @@ F_41f68:
 	bsr	F_44ee4
 	tst.w	d0
 	beq	.max
-	bsr	pourcent
+	bsr	percent
 	cmp.w	#50,d0
 	blt	.pc
 	move.w	d4,d0
@@ -4190,7 +4190,7 @@ F_45299:
 	cmp.w	#1,O_TEAM(a5,d6.w)
 	bne	.n
 	tst.w	d4
-	beq	.oui
+	beq	.aye
 	cmp.w	#1,d4
 	bne	.c2
 	cmp.w	#5,O_ORDER(a5,d6.w)
@@ -4199,15 +4199,15 @@ F_45299:
 	move.w	d5,d1
 	bsr	F_27e1d
 	cmp.w	#16000,d0
-	blt	.oui
+	blt	.aye
 	bra	.n
 .c2:	cmp.w	#2,d4
 	bne	.n
 	move.w	O_MODE(a5,d6.w),d0
 	cmp.w	#4,d0
-	beq	.oui
+	beq	.aye
 	cmp.w	#6,d0
-	beq	.oui
+	beq	.aye
 .n:	addq.w	#1,d5
 	cmp.w	#10,d5
 	blt	.s
@@ -4216,7 +4216,7 @@ F_45299:
 	bsr	F_2e008
 .non:	moveq	#0,d0
 	bra	.f
-.oui:	moveq	#1,d0
+.aye:	moveq	#1,d0
 .f:	LEAVE
 F_4573c:				; d0.w = i, d1.w = o : nouvel ordre
 	movem.l	d4-d5,-(sp)
@@ -4240,7 +4240,7 @@ F_453a9:
 	ENTER
 	move.w	d0,d4
 	tst.w	G_TRAINSIM(a5)
-	bne	.reste
+	bne	.rest
 	OW	O_TEAM,d4,d6
 	moveq	#0,d5
 .s:	move.w	d5,d0
@@ -4250,7 +4250,7 @@ F_453a9:
 	cmp.w	#9,O_STATE(a5,d0.w)
 	beq	.n
 	cmp.w	O_TEAM(a5,d0.w),d6
-	beq	.reste
+	beq	.rest
 .n:	addq.w	#1,d5
 	cmp.w	#10,d5
 	blt	.s
@@ -4264,7 +4264,7 @@ F_453a9:
 	bsr	F_24410
 .o:	moveq	#1,d0
 	bra	.f
-.reste:	clr.b	O_ENL(a5,d4.w)
+.rest:	clr.b	O_ENL(a5,d4.w)
 	move.w	d4,d0
 	bsr	F_465fb
 	moveq	#0,d0
@@ -4691,35 +4691,35 @@ F_422ac:
 	move.w	G_CA4A(a5),d1
 	moveq	#6,d2
 	bsr	F_46337
-	bra	.loin
+	bra	.far
 .r1:	cmp.w	G_WINGMAN(a5),d4
-	bne	.loin
+	bne	.far
 	cmp.w	#-1,$6647(a5)
-	bne	.loin
+	bne	.far
 	move.w	d4,d0
 	moveq	#3,d1
 	bsr	F_24410
 	move.w	#$28,$6647(a5)
-	bra	.loin
+	bra	.far
 .without:	cmp.w	G_WINGMAN(a5),d4
-	bne	.loin
+	bne	.far
 	move.w	$31c2(a5),d0
 	cmp.w	$660b(a5),d0
-	beq	.loin
+	beq	.far
 	move.w	d4,d0
 	move.w	#$3e80,d1
 	bsr	F_45afa
 	tst.w	d0
-	beq	.loin
+	beq	.far
 	tst.w	$8d96(a5)		; (message de la radio en cours : 0x221c4)
-	bgt	.loin
+	bgt	.far
 	tst.w	$6624(a5)
-	bne	.loin
+	bne	.far
 	move.w	d4,d0
 	moveq	#2,d1
 	bsr	F_24410
 	move.w	$660b(a5),$31c2(a5)
-.loin:	OW	O_STATE,d4,d0
+.far:	OW	O_STATE,d4,d0
 	cmp.w	#-1,d0
 	bne	.f
 	move.w	d4,d0
@@ -4990,7 +4990,7 @@ F_42caa:
 	bsr	F_45440
 	tst.w	d0
 	beq	.a
-	bsr	pourcent
+	bsr	percent
 	cmp.w	#95,d0
 	bge	.v
 	move.w	d4,d0

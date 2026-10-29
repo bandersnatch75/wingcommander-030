@@ -3,7 +3,7 @@
 ; then the message, which acts on the recipient (0x267f7). Mode stacks of the screens : BF32 + 8 i +
 ; 2 [D1A0 + i]. Menu : ADD state (0 none, 1 recipient, 2 message), B03 recipient, AD8 options, ADA (0 :
 ; to be redrawn), option texts [8EC8 + 2 k], values 8E89 + k, title [8E4A] (built in 8E4C), ADE radio
-; silence. To include after ia.i, cockpit.i, instruments.i, texte.i.
+; silence. To include after ia.i, cockpit.i, instruments.i, text.i.
 
 RD_STATE	equ	$ADD
 RD_RECIPIENT	equ	$B03
@@ -659,7 +659,7 @@ rd_267f7:
 	bra	.yes
 .m4:	cmp.w	#7,d5
 	bge.s	.m7
-	bsr	pourcent		; 4-6 : taunts : a reply (70 %, an ace always)
+	bsr	percent		; 4-6 : taunts : a reply (70 %, an ace always)
 	cmp.w	#$46,d0
 	blt.s	.tr
 	move.b	$D1A2(a5,d4.w),d0

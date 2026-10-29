@@ -1,6 +1,6 @@
 ; instruments.i - instruments du cockpit en 68030 (0x24bba, a chaque tour de la boucle du vol) et
 ; cockpit au debut d'une etape (0x3ea73), chargement du cockpit (0x3f068), contextes de texte du
-; demarrage (0x3fd1b), curseur de la souris (0xe3cb) ; frontieres a la maniere du Falcon (monde.py :
+; demarrage (0x3fd1b), curseur de la souris (0xe3cb) ; frontieres a la maniere du Falcon (world.py :
 ; poignees d'images, tas fixes, tampon de la vue). Au pixel pres comme le modele
 ; (tools-py/wc/instruments.py, cockpit.py). A inclure apres cockpit.i.
 
@@ -13,7 +13,7 @@ I_BUFFER	equ	$9772		; chaine de travail (nombres)
 I_PX		equ	$8CC8		; points du radar (x, y ; couleur dessous)
 I_PY		equ	$8CDE
 I_SUB		equ	$8D78
-HEAP_NEAR	equ	$E464		; allocations dans le DGROUP (comme monde.py)
+HEAP_NEAR	equ	$E464		; allocations dans le DGROUP (comme world.py)
 HEAP_FAR	equ	$8000		; segments des tampons lointains
 TABLE_VIEW	equ	$FE70		; table des lignes de la vue (DGROUP, hors du tas proche ; 200 lignes au plus)
 TABLE_VGA	equ	$830C		; table des lignes de l'ecran (DGROUP)
@@ -139,9 +139,9 @@ target_240b1:
 	tst.w	$6641(a5)
 	beq.s	.c3
 	move.b	d5,$C284(a5)
-	bra	.fin
+	bra	.over
 .c3:	st	$C284(a5)
-	bra	.fin
+	bra	.over
 .d:	tst.w	d6
 	bne.s	.e
 	cmp.w	#-1,d5
@@ -160,7 +160,7 @@ target_240b1:
 .d2:	move.b	d5,$C284(a5)
 	moveq	#0,d7
 .e:	tst.w	d7
-	beq.s	.fin
+	beq.s	.over
 	moveq	#0,d2			; di
 .e1:	cmp.w	d3,d2
 	bge.s	.e2
@@ -177,7 +177,7 @@ target_240b1:
 	divs	d3,d0
 	swap	d0
 	move.b	$D240(a5,d0.w),$C284(a5)
-.fin:	move.b	$C284(a5),d0
+.over:	move.b	$C284(a5),d0
 	ext.w	d0
 	cmp.w	d5,d0
 	beq.s	.r
@@ -453,7 +453,7 @@ gauges_21e3e:
 	; (puis l'alarme)
 
 ; alarme des boucliers (campagne, fin de 0x21e3e) : voyant 3, son (8D98)
-alarme:
+alarm:
 	tst.w	$3077(a5)
 	bne.s	.f
 	bsr	damage_6f38
@@ -575,7 +575,7 @@ gauges_21f2b:
 	bsr	txt_itoa
 	moveq	#4,d0
 	move.w	#I_BUFFER,d1
-	bsr	champ
+	bsr	field
 	move.w	$C432(a5),d0
 	move.w	$5D(a2),d1
 	bsr	pour_cent
@@ -590,7 +590,7 @@ gauges_21f2b:
 	bsr	txt_itoa
 	moveq	#5,d0
 	move.w	#I_BUFFER,d1
-	bsr	champ
+	bsr	field
 	LEAVE
 
 ; 0x21d42 : voyants 0 a 6, redessines au changement
@@ -732,7 +732,7 @@ rect_215e6:
 
 ; 0x21889 : champ d0.w (table 8D48 + 8 champ : contexte, x, y, fin du precedent ; x = -0x63 :
 ; absent), chaine du DGROUP d1.w : texte, puis fond (2E16) jusqu'a la fin du precedent
-champ:
+field:
 	ENTER
 	lsl.w	#3,d0
 	lea	$8D48(a5,d0.w),a4	; table du champ
@@ -786,7 +786,7 @@ speeds_221fa:
 	bsr	txt_itoa
 	moveq	#2,d0
 	move.w	#I_BUFFER,d1
-	bsr	champ
+	bsr	field
 	lea	$CAE2(a5),a0
 	bsr	m_long
 	move.l	#$A00,d1
@@ -796,7 +796,7 @@ speeds_221fa:
 	bsr	txt_itoa
 	moveq	#3,d0
 	move.w	#I_BUFFER,d1
-	bra	champ
+	bra	field
 
 ; --- radar (0x231de) ------------------------------------------------------------------------------
 ; point (d1, d2) de l'ecran a la couleur d0.w
@@ -1292,7 +1292,7 @@ target_2575d:
 	move.w	d4,d0
 	add.w	d0,d0
 	cmp.w	#-$7fff,V_X(a5,d0.w)
-	beq.s	.loin
+	beq.s	.far
 	move.w	I_PROF(a5,d0.w),d0
 	cmp.w	#$7530,d0
 	bls.s	.nb
@@ -1312,12 +1312,12 @@ target_2575d:
 	move.w	#$ACD,d1
 	bsr	strcpy_ds
 	bra.s	.ch
-.loin:	move.w	#I_BUFFER,d0
+.far:	move.w	#I_BUFFER,d0
 	move.w	#$AD0,d1
 	bsr	strcpy_ds
 .ch:	moveq	#1,d0
 	move.w	#I_BUFFER,d1
-	bsr	champ
+	bsr	field
 	tst.w	$6638(a5)
 	bne.s	.v
 	cmp.w	#1,$663F(a5)
@@ -1585,10 +1585,10 @@ weapon_224e6:
 .a:	move.w	$9F3C(a5),d0
 	sub.w	#10,d0
 	cmp.w	$8CC4(a5),d0
-	bge.s	.fin
+	bge.s	.over
 	move.w	$8CC4(a5),d0
 	cmp.w	$9F40(a5),d0
-	bge.s	.fin
+	bge.s	.over
 	move.b	$76E(a5),d0
 	ext.w	d0
 	cmp.w	#$21,$8D9E(a5)
@@ -1604,7 +1604,7 @@ weapon_224e6:
 .c:	move.w	(sp)+,d0
 	move.b	d0,$76F(a5)
 	rts
-.fin:	addq.l	#2,sp
+.over:	addq.l	#2,sp
 	st	$76D(a5)
 .f:	rts
 
@@ -1644,7 +1644,7 @@ disp_24bba:
 .nm2:	NONMOD	95
 
 ; Tour sans image (aff_sauter : rattrapage de VOL.PRG) : de 0x24bba, ce qui change l'etat du jeu
-; seulement (monde.py, instruments.F_24bba_logique) : cible, pannes, points de navigation, et en vue
+; seulement (world.py, instruments.F_24bba_logique) : cible, pannes, points de navigation, et en vue
 ; du cockpit : alarme, distance du radar (0x230d2), suivi du point choisi (ecran de droite deja en
 ; mode 5), voyant AUTO, communications ; fin de mission.
 disp_24bba_logic:
@@ -1661,7 +1661,7 @@ disp_24bba_logic:
 	bsr	nav_22d87
 .n0:	tst.w	$6624(a5)
 	bne	.a
-	bsr	alarme
+	bsr	alarm
 	moveq	#1,d0
 	bsr	F_22029
 	cmp.w	#5,d0
@@ -1738,12 +1738,12 @@ nav_22d87:
 	cmp.w	#$3E80,d7
 	bge.s	.b
 	cmp.w	#-1,d5
-	beq.s	.vu
+	beq.s	.seen
 	move.w	d5,d0
 	add.w	d0,d0
 	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d0.w)
 	beq.s	.b
-.vu:	or.b	#4,$D25E(a5,d6.l)
+.seen:	or.b	#4,$D25E(a5,d6.l)
 .b:	move.w	$D25B(a5,d6.l),d0	; vaisseau (types 1 a 4 : 0x22fc2) ?
 	beq.s	.w
 	cmp.w	#4,d0
@@ -1838,16 +1838,16 @@ nav_22ab4:
 	btst	#0,$D25E(a5,d0.l)
 	beq.s	.b
 .s:	addq.b	#1,$C684(a5)
-	bsr.s	.fin
+	bsr.s	.over
 	bne.s	.l
-.b:	bsr.s	.fin
+.b:	bsr.s	.over
 	bne.s	.r
 	moveq	#0,d0
 	bsr	F_229d5
 	bsr	nav_22a5f
 .r:	clr.w	$CA48(a5)		; (0x221a9 (1))
 	rts
-.fin:	move.b	$C684(a5),d0		; -> Z : au bout de la liste
+.over:	move.b	$C684(a5),d0		; -> Z : au bout de la liste
 	cmp.b	NAV_N(a5),d0
 	bge.s	.z
 	ext.w	d0
@@ -1994,11 +1994,11 @@ nav_227e5:
 	clr.b	(a1)
 	moveq	#0,d0
 	move.w	#I_BUFFER,d1
-	bsr	champ
+	bsr	field
 	bra.s	.s
 .c:	moveq	#0,d0
 	move.w	#$86D,d1
-	bsr	champ
+	bsr	field
 .s:	move.l	$C686(a5),$775(a5)
 	rts
 
@@ -2049,10 +2049,10 @@ nav_22e38:
 	bne.s	.non
 	cmp.b	#3,d1
 	bne.s	.non
-	bra.s	.oui
+	bra.s	.aye
 .v:	tst.b	d1
 	beq.s	.non
-.oui:	moveq	#1,d0
+.aye:	moveq	#1,d0
 	rts
 .non:	moveq	#0,d0
 	rts

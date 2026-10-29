@@ -1,8 +1,8 @@
 ; briefing.i - briefing d'une mission de la campagne (modele : tools-py/wc/briefing.py) : les
 ; repliques de BRIEFING.000, scenes (salle, commandant, gros plans, plan de navigation) et leurs
-; animations, sous-titres. Sous-titre comme l'original (verif_briefing.py : 24 repliques sur 24 au
+; animations, sous-titres. Sous-titre comme l'original (check_briefing.py : 24 repliques sur 24 au
 ; pixel pres) : police 0 de FONTS.FNT (gardee en 9EB4), paragraphe centre en y = 160, couleur du
-; parleur (table 2E34), codes remplaces (0x355e4). Animations (verif_anim.py) : brief_pas, un pas par
+; parleur (table 2E34), codes remplaces (0x355e4). Animations (check_anim.py) : brief_pas, un pas par
 ; retour de balayage du VGA de l'original (70 Hz), durees en ticks de 60 Hz (pas = duree x 7 / 6).
 ; Donnees : mission.bin, 6e partie (make_mission.py) : par mission, serie, numero, nombre de
 ; repliques, taille des chaines (octets) ; repliques de 12 octets (scene, parleur, c, 0, duree en
@@ -12,7 +12,7 @@
 BR_Y		equ	160		; haut du sous-titre
 BR_END		equ	254		; scene de fin
 BR_SCENE	equ	$9ED6		; tampon de la scene (Falcon : l'ecran a partir de la ligne 24)
-BR_PLAN		equ	4		; scene du plan de navigation (carte.i)
+BR_PLAN		equ	4		; scene du plan de navigation (navmap.i)
 HANDLE_FRAME	equ	$01080003	; COCKPIT.VGA (fichier 8) bloc 2 : cadre du plan
 HANDLE_BRIEF	equ	$01040001	; poignee du bloc 0 de BRIEFING.VGA (fichier 4) ; + bloc
 HANDLE_FACE	equ	$01060001	; TALKING.VGA (fichier 6)
@@ -168,7 +168,7 @@ brief_prepare:
 	bra	F_31c3e
 
 ; scene 4 (0x3633b, 0x32c84) : zone de la scene effacee (2E16), point choisi 660D = [1659], plan de
-; navigation (carte.i) : l'original le dessine hors ecran et le recopie en y = 4 ; ici a l'ecran a
+; navigation (navmap.i) : l'original le dessine hors ecran et le recopie en y = 4 ; ici a l'ecran a
 ; partir de la ligne 4 (descripteur de la scene garde et rendu ; police 2 rendue : 0x7550)
 brief_plan:
 	movem.l	d4,-(sp)
@@ -238,7 +238,7 @@ brief_reply_play:
 .t:	movem.l	(sp)+,a1-a2
 	bra	brief_subtitle
 
-; --- scenes (premiere image ; modele : briefing.py, verif_scenes.py) -----------------------------
+; --- scenes (premiere image ; modele : briefing.py, check_scenes.py) -----------------------------
 
 ; image d2.l / d3.w en (d0.w, d1.w) au tampon de la scene. Modifie d0-d1/a0-a1.
 brief_image:
@@ -573,7 +573,7 @@ debrief_reply:
 	move.w	d4,d0
 	bsr	brief_reply
 	cmp.b	#BR_END,(a1)
-	beq.s	.fin
+	beq.s	.over
 	moveq	#0,d0
 	move.w	12(a1),d0		; condition
 	tst.b	(a0,d0.l)
@@ -591,7 +591,7 @@ debrief_reply:
 	bsr	brief_play
 	move.w	d4,d0
 	LEAVE
-.fin:	moveq	#-1,d0
+.over:	moveq	#-1,d0
 	LEAVE
 
 ; apres les repliques : salle rendue, scene rendue, decoupe de l'ecran entier (0x5490).
@@ -613,7 +613,7 @@ brief_condition:
 	cmp.w	#1,d4			; aller
 	bne.s	.o2
 	bsr	.nb
-	bra	.oui
+	bra	.aye
 .o2:	lea	.deux(pc),a1		; operations a deux nombres
 .o2l:	move.b	(a1)+,d0
 	beq.s	.un
@@ -625,7 +625,7 @@ brief_condition:
 	move.w	d0,d6			; n
 	bsr	.two_v
 	tst.w	d0
-	bne	.vrai
+	bne	.true
 	bra.s	.op
 .un:	cmp.w	#6,d4
 	blt.s	.op
@@ -636,13 +636,13 @@ brief_condition:
 	bsr	.un_v
 	tst.w	d0
 	bmi.s	.op			; (sans effet)
-	bne	.vrai
+	bne	.true
 	bra.s	.op
-.vrai:	move.w	d6,d0
-.oui:	movem.l	(sp)+,d1-d7/a0-a2
+.true:	move.w	d6,d0
+.aye:	movem.l	(sp)+,d1-d7/a0-a2
 	rts
 .non:	moveq	#-1,d0
-	bra.s	.oui
+	bra.s	.aye
 .deux:	dc.b	2,3,4,5,11,12,27,28,29,30,31,32,33,34,0
 	even
 
@@ -871,17 +871,17 @@ brief_condition:
 	cmp.w	d0,d1
 	blt	.w1
 	bra	.w0
-.u37:	bsr	.tous
+.u37:	bsr	.every
 	bne	.w1
 	bra	.w0
-.u38:	bsr	.tous
+.u38:	bsr	.every
 	beq	.w1
 .w0:	moveq	#0,d0
 	rts
 .w1:	moveq	#1,d0
 	rts
 ; -> Z = 0 si les objectifs 0 a BD18 - 1 sont tous remplis (0x34494)
-.tous:	moveq	#0,d1
+.every:	moveq	#0,d1
 	lea	$d25e(a5),a1
 .tl:	move.b	$bd18(a5),d2
 	ext.w	d2
@@ -1053,13 +1053,13 @@ brief_codes:
 	moveq	#0,d7
 	move.w	$C240(a5),d7		; fiche du joueur
 .l:	move.b	(a0)+,d0
-	beq	.fin
+	beq	.over
 	cmp.b	#'$',d0
 	beq.s	.code
 	move.b	d0,(a1)+
 	bra.s	.l
 .code:	move.b	(a0)+,d0
-	beq	.fin
+	beq	.over
 	cmp.b	#'C',d0
 	bne.s	.n
 	lea	$E(a5,d7.l),a2
@@ -1146,7 +1146,7 @@ brief_codes:
 	cmp.b	#'W',d0
 	beq.s	.nm
 	bra	.l
-.fin:	clr.b	(a1)
+.over:	clr.b	(a1)
 	LEAVE
 .cat:	move.b	(a2)+,(a1)+		; a2 ajoute en a1 (a1 : sur le 0 final)
 	bne.s	.cat
@@ -1193,7 +1193,7 @@ brief_dec:
 	movem.l	(sp)+,d2-d3/a2
 	rts
 
-; --- animations (modele : briefing.jouer ; verif_anim.py) ----------------------------------------
+; --- animations (modele : briefing.jouer ; check_anim.py) ----------------------------------------
 
 BR_IMAGE	equ	2		; brief_pas : image a montrer
 BR_STEP		equ	1		; pas sans image
@@ -1206,14 +1206,14 @@ BR_LMAX		equ	128		; elements d'une liste (phonetique, animation : 67 au plus)
 brief_step:
 	ENTER
 	move.w	br_phase,d0
-	beq.s	.debut
+	beq.s	.begin
 	cmp.w	#1,d0
 	beq	.anim
 	cmp.w	#2,d0
 	beq	.att
 	moveq	#0,d0
 	LEAVE
-.debut:	move.l	br_rep,a1
+.begin:	move.l	br_rep,a1
 	move.b	2(a1),d1
 	cmp.b	#$FE,d1
 	beq.s	.c
@@ -1233,7 +1233,7 @@ brief_step:
 	bne.s	.c2
 	bsr	brief_plan		; (a chaque replique : le point choisi suit 1659)
 	bsr	.st
-	bsr	.attente
+	bsr	.waiting
 	bra	.image
 .c2:	cmp.w	br_prev,d1		; (changement : gros plans, commandant, salle : image montree)
 	beq.s	.c4
@@ -1322,7 +1322,7 @@ brief_step:
 	bra	br_lanim
 .if:	rts
 
-.attente:			; attente de la duree (pas de 70 Hz)
+.waiting:			; attente de la duree (pas de 70 Hz)
 	move.w	br_duration,br_n
 	move.w	#2,br_phase
 	rts
@@ -1350,13 +1350,13 @@ brief_step:
 	bra	.sv
 .nm:	NONMOD	139			; (animation d'une scene du briefing)
 
-.s1:	bsr	.attente		; 0x36424 (1) : rien, attente
+.s1:	bsr	.waiting		; 0x36424 (1) : rien, attente
 	bra	.att
 
 .s0:	move.w	br_n,d0			; 0x33c57 : 22 trames (ecran mural si, tetes du public)
 	cmp.w	#$16,d0
 	bne.s	.s0i
-	bsr	.attente
+	bsr	.waiting
 	bra	.att
 .s0i:	move.w	d0,d1
 	bsr	brief_room
@@ -1369,8 +1369,8 @@ brief_step:
 	tst.w	br_iterated		; (fin lue : minuterie echue, sortie sans attente)
 	beq.s	.s2a
 	tst.w	br_duration
-	beq	.fin
-.s2a:	bsr	.attente
+	beq	.over
+.s2a:	bsr	.waiting
 	bra	.att
 .s2i:	st	br_iterated
 	lea	br_ph,a0
@@ -1386,7 +1386,7 @@ brief_step:
 .s10:	move.w	br_n,d4			; 0x3436e : travelling de la salle du debriefing (48 trames)
 	cmp.w	#$30,d4
 	bne.s	.s10i
-	bsr	.attente
+	bsr	.waiting
 	bra	.att
 .s10i:	move.b	$161D(a5,d4.w),d4
 	ext.w	d4
@@ -1410,8 +1410,8 @@ brief_step:
 	tst.w	br_iterated
 	beq.s	.s11a
 	tst.w	br_duration
-	beq	.fin
-.s11a:	bsr	.attente
+	beq	.over
+.s11a:	bsr	.waiting
 	bra	.att
 .s11i:	st	br_iterated
 	lea	br_ph,a0
@@ -1450,7 +1450,7 @@ brief_step:
 	move.w	br_duration,br_n
 	move.w	#1,br_phase
 .s17:	tst.w	br_n			; une image de la ceremonie (F_3a15e) par pas, jusqu'a la fin de
-	beq	.fin			; la duree
+	beq	.over			; la duree
 	subq.w	#1,br_n
 	bsr	F_3a15e
 	tst.w	d0
@@ -1486,7 +1486,7 @@ brief_step:
 	cmp.w	#$20,br_n
 	bne.s	.s3d
 	move.w	#1,br_post		; (apres l'attente : commandant rendu)
-	bsr	.attente
+	bsr	.waiting
 	bra	.att
 .s3d:	move.w	br_x0,d0
 	moveq	#0,d1
@@ -1516,7 +1516,7 @@ brief_step:
 
 .s5:	cmp.w	#$28,br_n		; 0x33e5e : le public se leve (40 trames)
 	bne.s	.s5i
-	bsr	.attente
+	bsr	.waiting
 	bra	.att
 .s5i:	lea	$987E(a5),a0		; (public rendu par une scene du commandant : recharge)
 	tst.l	(a0)
@@ -1574,7 +1574,7 @@ brief_step:
 	beq.s	.sv1
 	move.w	br_mint,d0		; (apres l'image : minuterie 0x260:6)
 	bmi.s	.sv1
-	beq	.fin
+	beq	.over
 	subq.w	#1,br_mint
 .sv1:	lea	br_ph,a0
 	bsr	br_done
@@ -1583,11 +1583,11 @@ brief_step:
 	bsr	br_done
 	bne.s	.svi
 	tst.w	br_mint			; (listes finies : minuterie partie, fin)
-	bpl	.fin
+	bpl	.over
 	moveq	#-1,d0
 	moveq	#-1,d1
 	bsr	brief_face_image
-	bsr	.attente
+	bsr	.waiting
 	bra	.image
 .svi:	st	br_iterated
 	lea	br_ph,a0
@@ -1613,11 +1613,11 @@ brief_step:
 	LEAVE
 
 .att:	tst.w	br_n			; attente
-	beq.s	.fin
+	beq.s	.over
 	subq.w	#1,br_n
 	moveq	#BR_STEP,d0
 	LEAVE
-.fin:	tst.w	br_post
+.over:	tst.w	br_post
 	beq.s	.fin2
 	clr.w	br_post
 	clr.l	$9888(a5)		; (commandant rendu)

@@ -1,7 +1,7 @@
 ; combat.i - combats de Wing Commander en 68030, au bit pres comme l'original (modele :
 ; tools-py/wc/ia.py, memes noms F_xxxxx) : tirs, missiles et leurres, collisions, degats (boucliers,
 ; blindage, systemes), destruction, duree de vie des objets, nouvelle vague, pas complet du vol
-; (0x5515). A inclure apres vol.i et ia.i (memes conventions, voir ia.i).
+; (0x5515). A inclure apres flight.i et ia.i (memes conventions, voir ia.i).
 
 ; Adresse 16 bits (mot \1, repliee comme dans le segment) -> \2 (registre, mot long).
 ADR16	macro
@@ -298,7 +298,7 @@ F_2b534:
 	tst.w	O_C28E(a5,d7.w)
 	bgt	.f
 	move.w	$22(a2),O_C28E(a5,d7.w)
-	bsr	.mot
+	bsr	.word
 	move.w	d0,d6
 	and.w	#$f000,d0
 	cmp.w	#$9000,d0
@@ -306,16 +306,16 @@ F_2b534:
 	move.w	d6,d0			; saut
 	and.w	#$fff,d0
 	move.w	d0,O_B976(a5,d7.w)
-	bsr	.mot
+	bsr	.word
 	move.w	d0,d6
 	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d7.w)
 	beq	.t
 	move.w	O_CLASS(a5,d7.w),d0
 	cmp.w	#$2c,d0
-	beq	.son
+	beq	.sound
 	cmp.w	#$2b,d0
 	bne	.t
-.son:	moveq	#$d,d0
+.sound:	moveq	#$d,d0
 	move.w	d4,d1
 	moveq	#-1,d2
 	bsr	F_84b2
@@ -345,7 +345,7 @@ F_2b534:
 	move.w	d0,O_B7CA(a5,d7.w)
 	addq.w	#1,O_B976(a5,d7.w)
 .f:	LEAVE
-.mot:	move.w	O_B976(a5,d7.w),d0	; d0 = mot du script a l'indice B976
+.word:	move.w	O_B976(a5,d7.w),d0	; d0 = mot du script a l'indice B976
 	add.w	d0,d0
 	add.w	d5,d0
 	ADR16	d0,d1
@@ -546,10 +546,10 @@ F_24fad:
 .n1:	addq.w	#1,d6
 	bra	.l1
 .p2:	cmp.w	#-1,$6632(a5)
-	bne	.fin
+	bne	.over
 	moveq	#0,d6
 .l2:	cmp.w	d7,d6
-	bge	.fin
+	bge	.over
 	move.w	d6,d5
 	mulu.w	#5,d5
 	move.w	1(a2,d5.l),d0
@@ -558,12 +558,12 @@ F_24fad:
 	beq	.n2
 	clr.b	5(a2,d5.l)
 	move.w	d6,$6632(a5)
-	bra	.fin
+	bra	.over
 .n2:	addq.w	#1,d6
 	bra	.l2
 .next:	move.w	d6,d4			; debut
 .l3:	cmp.w	$6632(a5),d6
-	beq	.fin
+	beq	.over
 	move.w	d6,d5
 	mulu.w	#5,d5
 	move.w	1(a2,d5.l),d0
@@ -578,14 +578,14 @@ F_24fad:
 	move.b	#1,5(a2,d0.l)
 	clr.b	5(a2,d5.l)
 	move.w	d6,$6632(a5)
-	bra	.fin
+	bra	.over
 .n3:	addq.w	#1,d6
 	cmp.w	d7,d6
 	blt	.w
 	moveq	#0,d6
 .w:	cmp.w	d4,d6
 	bne	.l3
-.fin:	moveq	#0,d0
+.over:	moveq	#0,d0
 	bsr	F_22029
 	cmp.w	#1,d0
 	bne	.f
@@ -809,7 +809,7 @@ F_2f228:
 	OV	O_FRONT,-16(a6),a1,d1
 	bsr	v_add_times
 	cmp.w	#11,d7
-	bne	.tir
+	bne	.shot
 	OV	O_SPEED,-16(a6),a0,d1	; type 11 : + haut du tireur x 0xA00
 	OV	O_TOP,d4,a1,d1
 	move.l	#$a00,d0
@@ -842,7 +842,7 @@ F_2f228:
 	OLS	O_SETPOINT,d5,d0,d1
 	OB	O_TARGET,d5,d3		; c
 	cmp.w	#-1,d3
-	beq	.tir
+	beq	.shot
 	move.w	d3,-14(a6)
 	OV	O_POS,d3,a0,d0
 	lea	-12(a6),a1
@@ -869,27 +869,27 @@ F_2f228:
 	move.w	d5,d0
 	lea	-12(a6),a0
 	bsr	p_orient
-	bra	.tir
+	bra	.shot
 .g:	cmp.w	#$1d,d6
 	beq	.g1
 	cmp.w	#$1f,d6
 	bne	.g2
 .g1:	move.b	O_TARGET(a5,d4.w),O_TARGET(a5,d5.w)
-	bra	.tir
+	bra	.shot
 .g2:	cmp.w	#$1e,d6
-	bne	.tir
+	bne	.shot
 	OWS	O_BB8E,d5,#$f,d0
 	move.b	#-1,O_TARGET(a5,d5.w)
-.tir:	tst.w	d4			; delai avant le tir suivant
+.shot:	tst.w	d4			; delai avant le tir suivant
 	beq	.j
 	OWS	O_BB8E,d4,#$c,d0
-	bra	.son
+	bra	.sound
 .j:	cmp.w	#8,d7
-	bne	.son
+	bne	.sound
 	move.b	$d42(a5,d6.w),d0
 	ext.w	d0
 	move.w	d0,O_BB8E(a5)
-.son:	cmp.w	#$18,d6
+.sound:	cmp.w	#$18,d6
 	blt	.rend
 	cmp.w	#$1f,d6
 	bgt	.rend
@@ -1056,21 +1056,21 @@ F_2ea1d:
 	bne	.d
 	cmp.w	#97,d0
 	ble	.n
-	bra	.feu
+	bra	.fire
 .d:	cmp.w	#$1d,d7
 	bne	.e
 	cmp.w	#40,d0
 	ble	.n
 	cmp.w	#-60,d1
 	bge	.n
-	bra	.feu
+	bra	.fire
 .e:	cmp.w	#$1e,d7
-	beq	.feu
+	beq	.fire
 	cmp.w	#$1f,d7
 	bne	.n
 	cmp.w	#40,d0
 	ble	.n
-.feu:	move.w	d4,d0
+.fire:	move.w	d4,d0
 	move.w	d6,d1
 	bsr	F_2f228
 	clr.w	-8(a6)
@@ -1119,7 +1119,7 @@ F_28434:
 	sub.l	a1,a1			; (aucune paire calculee)
 .s:	cmp.w	#8,(a3)+
 	dbge	d7,.s
-	blt	.fin			; (tous vus)
+	blt	.over			; (tous vus)
 	move.l	a3,d5			; j
 	lea	O_TYPE+2(a5),a0
 	sub.l	a0,d5
@@ -1151,7 +1151,7 @@ F_28434:
 	abs_l	d0
 	cmp.l	d3,d0
 	bhi	.n
-	bsr	.ecrire
+	bsr	.write
 	move.l	a1,-(sp)
 	lea	G_COLLISION(a5),a0
 	bsr	m_long
@@ -1161,16 +1161,16 @@ F_28434:
 	move.w	d5,d0
 	bra	.f
 .n:	dbra	d7,.s
-.fin:	moveq	#-1,d0
+.over:	moveq	#-1,d0
 .f:	move.l	a1,d1
 	beq.s	.g
 	move.w	d0,-(sp)
-	bsr	.ecrire
+	bsr	.write
 	move.w	(sp)+,d0
 .g:	ext.l	d0
 	LEAVE
 ; G_COLLISION = position a1 - position a2, rayon a4 en $4170 (mots dans l'ordre du 68000, F_8ee0)
-.ecrire:
+.write:
 	lea	G_COLLISION(a5),a0
 	move.l	(a1),d1
 	sub.l	(a2),d1
@@ -1282,13 +1282,13 @@ F_2b89d:
 	bsr	p_collision_decoy
 	bra	.f
 .t12:	cmp.w	#12,d6
-	blt	.tir
+	blt	.shot
 	move.w	d4,d0
 	move.w	d5,d1
 	lea	-12(a6),a0
 	bsr	p_collision_ship
 	bra	.f
-.tir:	OB	O_SHOOTER,d4,d0		; type 8 : tir
+.shot:	OB	O_SHOOTER,d4,d0		; type 8 : tir
 	cmp.w	d5,d0
 	beq	.f
 	OW	O_TYPE,d5,d0
@@ -1358,10 +1358,10 @@ p_collision_missile:
 	tst.w	d0
 	bne	.e
 	tst.w	$6624(a5)
-	beq	.fin
+	beq	.over
 	tst.w	d5
 	beq	.e
-.fin:	move.w	d4,d0
+.over:	move.w	d4,d0
 	bsr	F_286e6
 	bra	.f
 .e:	move.w	d4,d0
@@ -2045,7 +2045,7 @@ F_2e7c5:
 	beq	.non
 	move.w	#1,$9e2c(a5)
 	move.w	#4,$ae(a5)
-	bra	.oui
+	bra	.aye
 .d:	cmp.w	$6626(a5),d5
 	bne	.e
 	move.w	#-1,$6626(a5)
@@ -2059,7 +2059,7 @@ F_2e7c5:
 	bsr	F_2e30a
 .g:	move.w	d5,d0
 	bsr	F_2e449
-.oui:	moveq	#1,d0
+.aye:	moveq	#1,d0
 	bra	.f
 .non:	moveq	#0,d0
 .f:	LEAVE
@@ -2171,15 +2171,15 @@ F_2acf9:
 	bne	.n
 	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d7.w)
 	bne	.n
-	bra	.fin
+	bra	.over
 .t7:	cmp.w	#7,d0
 	bne	.t8
 	move.w	O_CLASS(a5,d7.w),d0
 	cmp.w	#$1b,d0
-	beq	.fin
+	beq	.over
 	cmp.w	#$37,d0
 	bne	.n
-.fin:	move.w	d4,d0
+.over:	move.w	d4,d0
 	bsr	F_286e6
 	bra	.n
 .t8:	cmp.w	#8,d0
@@ -2189,7 +2189,7 @@ F_2acf9:
 	tst.w	d0
 	bne	.n
 	cmp.w	#$1b,O_CLASS(a5,d7.w)
-	bne	.fin
+	bne	.over
 	OB	O_SHOOTER,d4,d0
 	move.w	d4,d1
 	bsr	F_2e7c5
@@ -3155,12 +3155,12 @@ F_2e295:				; d0.w = t, d1.w = s
 	move.w	d0,d1			; (autres classes : registre si = t)
 	cmp.w	#12,d2
 	bhi	.k
-	move.b	.rang(pc,d2.w),d1
+	move.b	.rank(pc,d2.w),d1
 	ext.w	d1
 .k:	moveq	#-1,d2
 	bra	F_2e213
 .f:	rts
-.rang:	dc.b	1,2,2,3,3,6,4,4,6,7,7,8,8
+.rank:	dc.b	1,2,2,3,3,6,4,4,6,7,7,8,8
 	even
 ; d0.w = t, d1.w = s : musique de la victoire (0x7fff ; 0x7eeb : hors modele).
 F_7fff:
@@ -3299,7 +3299,7 @@ p_explosion_ship:
 	beq	.a1
 	cmp.w	O_GROUP(a5,d7.w),d5
 	beq	.radio
-.a1:	bsr	pourcent
+.a1:	bsr	percent
 	cmp.w	#3,d0
 	bge	.b
 .radio:	move.w	d4,d0
@@ -3975,7 +3975,7 @@ F_312dd:
 	addq.w	#1,d0
 	move.w	d0,$660b(a5)
 	cmp.w	d5,d6
-	bne	.fin
+	bne	.over
 	move.l	d4,d0
 	bsr	F_30dfc
 	move.l	d4,d0
@@ -3999,7 +3999,7 @@ F_312dd:
 	cmp.w	#10,d7
 	blt	.d
 	bra	.f
-.fin:	move.w	#-1,$660b(a5)
+.over:	move.w	#-1,$660b(a5)
 .f:	LEAVE
 ; d0.w = k, a0 = fiche de pilote f : formation predefinie (0x313b8).
 F_313b8:

@@ -32,34 +32,34 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLB8.PRG "$ROOT"/build/tests/VOLBD.PRG \
    "$ROOT"/build/tests/VOLBG.PRG "$ROOT"/build/tests/VOLBV.PRG "$ROOT"/build/tests/VOLG.PRG \
    "$ROOT"/build/tests/DSPT.PRG "$ROOT"/build/tests/RELVOLG.PRG "$ROOT"/build/tests/VOLRG.PRG "$OUT/WC/" || exit 1
-sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'FIN'
-Wing Commander - vol du TrainSim avec le vrai cockpit (tests V de TESTS.TXT)
-Programmes autonomes (aucun autre fichier necessaire), Falcon 14 Mo, RGB/TV puis VGA.
-Ecran true color par defaut (VOLB8 : 8 bits).
+sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
+Wing Commander - flight du TrainSim avec le true cockpit (tests V de TESTS.TXT)
+Programmes autonomes (aucun other fname necessaire), Falcon 14 Mo, RGB/TV puis VGA.
+Ecran true color par default (VOLB8 : 8 bits).
 
-V7  VOLB.PRG : mesure (~30 s : 300 tours dessines, puis jusqu'a 300 without image). Noter les
-    deux lignes MESURE (tour + conversion ; tour without image) et les affichages, puis une
+V7  VOLB.PRG : mesure (~30 s : 300 turns dessines, puis jusqu'a 300 without image). Noter les
+    deux lines MESURE (turn + conversion ; turn without image) et les displays, puis une
     touche. Dernier releve (kit 2026-10-25 00:46) : 50,90 + 3,10 = 54,0 ms ; without image 17,16.
-V8  Les variantes, meme mesure que V7 (noter les deux lignes MESURE de chacune) :
-    VOLBG.PRG : projection des objets calculee par le DSP (le 68030 envoie, le DSP calcule).
-    VOLB.PRG : score et temps du TrainSim au-dessus du cockpit (defaut) ; VOLBV.PRG : dans la vue,
-    comme l'original. Estimation (memprof) : VOLB ~40 ms par tour dessine ; VOLBV ~44.
-V9  DSPT.PRG : banc du DSP (rien a l'ecran, ~1 a 2 min), revient seul au bureau. Renvoyer le
-    fichier DSPT.BIN ecrit dans ce dossier (exactitude et temps du port hote du DSP).
-V10 RELVOLG.PRG : lance deux fois de suite le vol avec le DSP (VOLRG.PRG, commandes simulees,
-    fin seule au tour 400, ~30 s chacun). Attendu : deux vols, deux "Fin du vol", puis
-    "DEUX LANCEMENTS FINIS" (une touche : bureau). Un blocage au 2e vol = DSP mal rendu.
+V8  Les variants, meme mesure que V7 (noter les deux lines MESURE de chacune) :
+    VOLBG.PRG : projection des objects calculee par le DSP (le 68030 envoie, le DSP calcule).
+    VOLB.PRG : score et time du TrainSim au-dessus du cockpit (default) ; VOLBV.PRG : inside la view,
+    comme l'original. Estimation (memprof) : VOLB ~40 ms par turn dessine ; VOLBV ~44.
+V9  DSPT.PRG : bench du DSP (rien a l'scrn, ~1 a 2 min), revient seul au bureau. Renvoyer le
+    fname DSPT.BIN written inside ce folder (exactitude et time du port hote du DSP).
+V10 RELVOLG.PRG : lance deux fois de rest le flight avec le DSP (VOLRG.PRG, commandes simulees,
+    over seule au turn 400, ~30 s chacun). Attendu : deux vols, deux "Fin du flight", puis
+    "DEUX LANCEMENTS FINIS" (une touche : bureau). Un blocage au 2e flight = DSP mal render.
 V11 VOLG.PRG : jeu avec le DSP (comme VOL.PRG) : voler 1 min, Echap ; puis revenir au bureau
     et relancer VOL.PRG : il doit marcher normalement.
 
-V2  VOL.PRG : jeu. Touches 1 a 4 dans les 2 premieres secondes (adversaire), Get Ready,
-    puis voler 1 min : fleches / pave = manche, Espace = tir, + / - = vitesse,
-    Retour arriere = vitesse 0, Tab = postcombustion, souris. Echap = fin.
-    Attendu : cockpit, vue, textes et instruments comme sur PC, pas de reste d'image.
+V2  VOL.PRG : jeu. Touches 1 a 4 inside les 2 premieres secondes (opponent), Get Ready,
+    puis voler 1 min : fleches / pave = manche, Espace = shot, + / - = speed,
+    Retour arriere = speed 0, Tab = afterburner, souris. Echap = over.
+    Attendu : cockpit, view, textes et instruments comme sur PC, step de rest d'image.
 V3  V7 et V2 sur moniteur VGA.
-VOLA.PRG : comme VOL.PRG, commandes simulees, Echap automatique au tour 400.
-V4  VOLD.PRG : diagnostic de l'affichage (voir TESTS.TXT). V5  BORDT.PRG : couleur du bord.
-FIN
+VOLA.PRG : comme VOL.PRG, commandes simulees, Echap automatique au turn 400.
+V4  VOLD.PRG : diagnostic de l'display (see TESTS.TXT). V5  BORDT.PRG : colour du border.
+END
 sed 's/$/\r/' "$ROOT/docs/hardware-tests.md" > "$OUT/TESTS.TXT"
 [ -f "$ROOT/readme.txt" ] && sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/README.TXT"
 ( cd "$OUT" && echo "$KIT_ID" > VERSION.TXT; md5 -r *.PRG WC/*.PRG >> VERSION.TXT; git -C "$ROOT" describe --tags --always --dirty >> VERSION.TXT )

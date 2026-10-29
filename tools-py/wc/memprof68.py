@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-# Profil des acces memoire du vol en 68030 (Unicorn, le meme binaire que aff68.py) : par routine,
-# mots de 16 bits lus et ecrits par tour (bus de la ST-RAM du Falcon : un acces de 4 octets = 2
-# mots), et instructions executees. Sur le vrai Falcon, chaque mot coute ~15 cycles (bus 16 bits,
-# vol de bus du Videl en true color : mesure 2026-10-24), les instructions presque rien : ce profil
-# predit le vrai 030 mieux que celui de Hatari.
-#   memprof68.py [ADVERSAIRE [TOURS [SAUT]]] (SAUT=n : une image sur n tours ; defaut 1)
-# DEFS=A,B : symboles definis pour l'assemblage (variantes, ex. SCORE_SCREEN).
-# CACHE=1 : cache de donnees du 68030 modelise (256 octets, 16 lignes de 16 octets, correspondance
-# directe, un bit de validite par mot long, ecriture immediate avec allocation : CACR $3111 du
-# TOS 4.04) ; une lecture trouvee dans le cache ne coute rien, toute ecriture va sur le bus.
-# Avec le cache, cout estime = 12,4 cycles par mot + 4,9 par instruction : ajuste sur le vrai 030
-# (kit du 2026-10-25 00:43, 8 placements : 54,0 ms par tour dessine, 17,16 without image) ; les
-# routines sont alors classees par ce cout. MANQUES=n : les n mots longs les plus souvent lus hors du
-# cache (variable la plus proche) : conflits a eviter en placant les variables. Avec le cache, cout
-# PLACEMENTS=n (defaut 8) : le cache est simule pour n placements relatifs tires au hasard du
-# binaire, du DGROUP, de la pile et des tampons (decalages modulo 256 : sur le Falcon ils dependent de
-# l'adresse de chargement et des allocations) ; les mots comptes sont la moyenne : un changement
-# n'est plus juge sur un conflit de cache propre au placement du banc d'essai.
-# Cout aussi par affichage (crochet disp_hook_r, sous-routines comprises) et pour la logique ;
-# SOUS=r1,r2... : de meme pour ces routines (cout compte a la plus interieure).
-# Les tours de l'etape (lancement) ne sont pas comptes. Ecran true color factice (disp_tc) : la
-# recopie de la vue prend le chemin direct, comme VOL.PRG.
+# Profil des access memoire du flight en 68030 (Unicorn, le meme binary que aff68.py) : par routine,
+# words de 16 bits read et written par turn (bus de la ST-RAM du Falcon : un access de 4 raw = 2
+# words), et instructions executees. Sur le true Falcon, chaque word coute ~15 cycles (bus 16 bits,
+# flight de bus du Videl en true color : mesure 2026-10-24), les instructions presque rien : ce profil
+# predit le true 030 mieux que celui de Hatari.
+#   memprof68.py [ADVERSAIRE [TURNS [SAUT]]] (SAUT=n : une image sur n turns ; default 1)
+# DEFS=A,B : symbols definis pour l'assemblage (variants, ex. SCORE_SCREEN).
+# CACHE=1 : cache de payload du 68030 modelise (256 raw, 16 lines de 16 raw, correspondance
+# directe, un bit de validite par word long, ecriture immediate avec allocation : CACR $3111 du
+# TOS 4.04) ; une read trouvee inside le cache ne coute rien, toute ecriture va sur le bus.
+# Avec le cache, cost estime = 12,4 cycles par word + 4,9 par instruction : ajuste sur le true 030
+# (kit du 2026-10-25 00:43, 8 placements : 54,0 ms par turn dessine, 17,16 without image) ; les
+# routines sont alors classees par ce cost. MANQUES=n : les n words longs les plus souvent read outside du
+# cache (variable la plus near) : conflicts a eviter en placant les variables. Avec le cache, cost
+# PLACEMENTS=n (default 8) : le cache est simule pour n placements relatifs tires au random du
+# binary, du DGROUP, de la stack et des tampons (decalages modulo 256 : sur le Falcon ils dependent de
+# l'address de chargement et des allocations) ; les words comptes sont la moyenne : un changement
+# n'est plus juge sur un conflit de cache propre au placement du bench d'trial.
+# Cout aussi par display (hook disp_hook_r, sub-routines comprises) et pour la logique ;
+# SUB=r1,r2... : de meme pour ces routines (cost compte a la plus interieure).
+# Les turns de l'stage (lancement) ne sont step comptes. Ecran true color factice (disp_tc) : la
+# recopie de la view prend le path direct, comme VOL.PRG.
 import bisect
 import os
 import random
@@ -34,151 +34,151 @@ from unicorn.m68k_const import UC_M68K_REG_A7, UC_M68K_REG_D0, UC_M68K_REG_PC
 
 sys.path.insert(0, str(Path(__file__).parent))
 import aff68  # noqa: E402
-import etat68  # noqa: E402
-import etat_depart  # noqa: E402
+import state68  # noqa: E402
+import start_state  # noqa: E402
 import ia  # noqa: E402
 import mission  # noqa: E402
-import monde  # noqa: E402
+import world  # noqa: E402
 import test_ia68  # noqa: E402
-import vol  # noqa: E402
+import flight  # noqa: E402
 
 
-CW, CI = 12.4, 4.9                                         # cycles par mot, par instruction
+CW, CI = 12.4, 4.9                                         # cycles par word, par instruction
 
 
 def main():
     a = sys.argv[1:]
-    adv = int(a[0]) if a else 0
-    tours = int(a[1]) if len(a) > 1 else 100
-    saut = int(a[2]) if len(a) > 2 else 1
-    exe = (aff68.RACINE / "orig/gog/WC.EXE").read_bytes()
-    m = monde.Monde(etat_depart.etat_falcon(exe, adv), vol.Tables.depuis_exe(exe))
-    u = aff68.Aff68(etat68.convertir(bytes(m.d[:0x10000])))
-    syms = aff68.symboles()
-    noms = {n: ad for ad, n in syms}
+    opp = int(a[0]) if a else 0
+    turns = int(a[1]) if len(a) > 1 else 100
+    jump = int(a[2]) if len(a) > 2 else 1
+    exe = (aff68.ROOT / "orig/gog/WC.EXE").read_bytes()
+    m = world.World(start_state.state_falcon(exe, opp), flight.Tables.from_exe(exe))
+    u = aff68.Aff68(state68.convert(bytes(m.d[:0x10000])))
+    syms = aff68.symbols()
+    names = {n: ad for ad, n in syms}
     adrs = [ad for ad, n in syms if "." not in n]
     nms = [n for ad, n in syms if "." not in n]
-    u.mu.mem_write(0x600000, bytes(128000))              # ecran true color factice
-    u.mu.mem_write(noms["disp_tc"], struct.pack(">L", 0x600000))
-    u.mu.mem_write(noms["disp_tc_pal"], struct.pack(">L", 0x700000))
-    lect, ecr, ins = Counter(), Counter(), Counter()
-    grp, gpile = Counter(), []                           # cout par affichage : (nom, sp d'entree)
-    sous = {noms[r]: r for r in os.environ.get("SOUS", "").split(",") if r}
-    actif = [False]
+    u.mu.mem_write(0x600000, bytes(128000))              # scrn true color factice
+    u.mu.mem_write(names["disp_tc"], struct.pack(">L", 0x600000))
+    u.mu.mem_write(names["disp_tc_pal"], struct.pack(">L", 0x700000))
+    lect, scr, ins = Counter(), Counter(), Counter()
+    grp, gpile = Counter(), []                           # cost par display : (name, sp d'entree)
+    sub = {names[r]: r for r in os.environ.get("SUB", "").split(",") if r}
+    active = [False]
 
     def routine(pc):
         k = bisect.bisect_right(adrs, pc) - 1
         return nms[k] if k >= 0 else "?"
 
     cache = os.environ.get("CACHE") == "1"
-    long_entier = os.environ.get("LONG") == "1"            # LONG=1 : un manque lit le mot long entier
-    manques = Counter()
-    hasard = random.Random(7)
-    zones = (aff68.DGROUP, 0xF0000, 0x110000)              # (code, DGROUP, pile, le reste)
+    long_integer = os.environ.get("LONG") == "1"            # LONG=1 : un missing lit le word long entier
+    lacks = Counter()
+    random = random.Random(7)
+    zones = (aff68.DGROUP, 0xF0000, 0x110000)              # (code, DGROUP, stack, le rest)
 
     class Cache:
-        def __init__(self, decal):
-            self.etiq, self.valide, self.decal = [-1] * 16, [0] * 16, decal
+        def __init__(self, shift):
+            self.label, self.valid, self.shift = [-1] * 16, [0] * 16, shift
 
-        def mots(self, genre, ad, size, compter):
+        def words(self, kind, ad, size, count):
             z = 2 if zones[1] <= ad < zones[2] else 0 if ad < zones[0] else 1 \
                 if ad < aff68.DGROUP + 0x10000 else 3
-            d = self.decal[z]
-            mots = 0
-            a, fin = ad, ad + size
-            while a < fin:
+            d = self.shift[z]
+            words = 0
+            a, over = ad, ad + size
+            while a < over:
                 ml = a & ~3
-                n = min(fin, ml + 4) - a
+                n = min(over, ml + 4) - a
                 mp = ml + d
-                ligne, et, bit = (mp >> 4) & 15, mp >> 8, 1 << ((mp >> 2) & 3)
-                if genre == 16:
-                    if not (self.etiq[ligne] == et and self.valide[ligne] & bit):
-                        mots += 2 if long_entier else (n + 1) // 2
-                        if compter:
-                            manques[ml] += 1
-                        if self.etiq[ligne] != et:
-                            self.etiq[ligne], self.valide[ligne] = et, 0
-                        self.valide[ligne] |= bit
+                line, et, bit = (mp >> 4) & 15, mp >> 8, 1 << ((mp >> 2) & 3)
+                if kind == 16:
+                    if not (self.label[line] == et and self.valid[line] & bit):
+                        words += 2 if long_integer else (n + 1) // 2
+                        if count:
+                            lacks[ml] += 1
+                        if self.label[line] != et:
+                            self.label[line], self.valid[line] = et, 0
+                        self.valid[line] |= bit
                 else:
-                    mots += (n + 1) // 2
-                    if self.etiq[ligne] == et or (n == 4 and a == ml):
-                        if self.etiq[ligne] != et:
-                            self.etiq[ligne], self.valide[ligne] = et, 0
-                        if n == 4 or self.valide[ligne] & bit:
-                            self.valide[ligne] |= bit
+                    words += (n + 1) // 2
+                    if self.label[line] == et or (n == 4 and a == ml):
+                        if self.label[line] != et:
+                            self.label[line], self.valid[line] = et, 0
+                        if n == 4 or self.valid[line] & bit:
+                            self.valid[line] |= bit
                 a += n
-            return mots
+            return words
 
     nplac = int(os.environ.get("PLACEMENTS", "8"))
-    caches = [Cache((0, 0, 0, 0))] + [Cache(tuple(4 * hasard.randrange(64) for _ in range(4)))
+    caches = [Cache((0, 0, 0, 0))] + [Cache(tuple(4 * random.randrange(64) for _ in range(4)))
                                       for _ in range(nplac - 1)]
 
-    def dans_cache(genre, ad, size):
-        # mots de 16 bits qui vont sur le bus pour cet acces (moyenne des placements)
+    def in_cache(kind, ad, size):
+        # words de 16 bits qui vont sur le bus pour cet access (moyenne des placements)
         if not cache:
             return (size + 1) // 2
-        return sum(c.mots(genre, ad, size, i == 0) for i, c in enumerate(caches)) / len(caches)
+        return sum(c.words(kind, ad, size, i == 0) for i, c in enumerate(caches)) / len(caches)
 
-    def acces(mu, genre, ad, size, v, _):
-        if actif[0]:
+    def access(mu, kind, ad, size, v, _):
+        if active[0]:
             r = routine(mu.reg_read(UC_M68K_REG_PC))
-            w = dans_cache(genre, ad, size)
-            (lect if genre == 16 else ecr)[r] += w     # (UC_MEM_READ = 16)
+            w = in_cache(kind, ad, size)
+            (lect if kind == 16 else scr)[r] += w     # (UC_MEM_READ = 16)
             grp[gpile[-1][0] if gpile else "logique"] += CW * w
 
     def instr(mu, ad, size, _):
-        if actif[0]:
+        if active[0]:
             ins[routine(ad)] += 1
             if gpile and mu.reg_read(UC_M68K_REG_A7) > gpile[-1][1]:
                 gpile.pop()
-            if ad == noms["disp_hook_r"]:
+            if ad == names["disp_hook_r"]:
                 gpile.append((f"aff {mu.reg_read(UC_M68K_REG_D0) & 0xFFFF:04X}", mu.reg_read(UC_M68K_REG_A7)))
-            elif ad in sous:
-                gpile.append((sous[ad], mu.reg_read(UC_M68K_REG_A7)))
+            elif ad in sub:
+                gpile.append((sub[ad], mu.reg_read(UC_M68K_REG_A7)))
             grp[gpile[-1][0] if gpile else "logique"] += CI
-    u.mu.hook_add(UC_HOOK_MEM_READ, acces)
-    u.mu.hook_add(UC_HOOK_MEM_WRITE, acces)
+    u.mu.hook_add(UC_HOOK_MEM_READ, access)
+    u.mu.hook_add(UC_HOOK_MEM_WRITE, access)
     u.mu.hook_add(UC_HOOK_CODE, instr)
-    monde.init_screen(m)
+    world.init_screen(m)
     m.si_6e29 = m.w(0x8501) & 0xFFFF
-    u.appel("init")
+    u.call("init")
     mission.F_stage_trainsim(m)
-    u.appel("etape")
-    script = test_ia68.script_entrees(random.Random(1), tours)
+    u.call("stage")
+    script = test_ia68.script_entrees(random.Random(1), turns)
     n = 0
-    for t in range(tours):
-        m.sauter = t % saut != saut - 1
-        u.mu.mem_write(u.adr["disp_skip"], bytes([1 if m.sauter else 0]))
-        m.tour(script[t])
+    for t in range(turns):
+        m.skip = t % jump != jump - 1
+        u.mu.mem_write(u.addr["disp_skip"], bytes([1 if m.skip else 0]))
+        m.turn(script[t])
         r = ia.loop_turn(m)
-        actif[0] = True
-        u.appel("tour", test_ia68.coder_script([script[t]]))
-        actif[0] = False
+        active[0] = True
+        u.call("turn", test_ia68.encode_script([script[t]]))
+        active[0] = False
         n += 1
         if r:
             break
     tot = Counter()
-    for c in (lect, ecr):
+    for c in (lect, scr):
         tot.update(c)
     T = sum(tot.values())
     I = sum(ins.values())
-    print(f"{n} tours (une image sur {saut}) : {T / n:.0f} mots par tour "
-          f"(~{T / n * 15 / 16000:.1f} ms a 15 cycles le mot, 16 MHz), {I / n:.0f} instructions")
-    cout = Counter({r: CW * tot[r] + CI * ins[r] for r in set(tot) | set(ins)}) if cache else tot
+    print(f"{n} turns (une image sur {jump}) : {T / n:.0f} words par turn "
+          f"(~{T / n * 15 / 16000:.1f} ms a 15 cycles le word, 16 MHz), {I / n:.0f} instructions")
+    cost = Counter({r: CW * tot[r] + CI * ins[r] for r in set(tot) | set(ins)}) if cache else tot
     if cache:
-        print(f"cout estime : {(CW * T + CI * I) / n / 16000:.1f} ms par tour")
-    print(f"{'routine':18s} {'mots/tour':>9s} {'lus':>7s} {'ecrits':>7s} {'%':>5s} {'instr':>7s} {'ms':>6s}")
+        print(f"cost estime : {(CW * T + CI * I) / n / 16000:.1f} ms par turn")
+    print(f"{'routine':18s} {'words/turn':>9s} {'read':>7s} {'written':>7s} {'%':>5s} {'instr':>7s} {'ms':>6s}")
     if cache:
-        print("par affichage (ms par tour) : " + ", ".join(
+        print("par display (ms par turn) : " + ", ".join(
             f"{g} {v / n / 16000:.2f}" for g, v in grp.most_common(30)))
     nm = int(os.environ.get("MANQUES", "0"))
-    tout = sorted(syms)
-    for ad, v in manques.most_common(nm):
-        k = bisect.bisect_right([a for a, _ in tout], ad) - 1
-        print(f"  manque ${ad:06X} ({tout[k][1]}+{ad - tout[k][0]}, ligne {(ad >> 4) & 15}) {v / n:6.1f} par tour")
-    C = sum(cout.values())
-    for r, v in cout.most_common(40):
-        print(f"{r:18s} {tot[r] / n:9.0f} {lect[r] / n:7.0f} {ecr[r] / n:7.0f} {100 * v / C:5.1f} {ins[r] / n:7.0f}"
+    whole = sorted(syms)
+    for ad, v in lacks.most_common(nm):
+        k = bisect.bisect_right([a for a, _ in whole], ad) - 1
+        print(f"  missing ${ad:06X} ({whole[k][1]}+{ad - whole[k][0]}, line {(ad >> 4) & 15}) {v / n:6.1f} par turn")
+    C = sum(cost.values())
+    for r, v in cost.most_common(40):
+        print(f"{r:18s} {tot[r] / n:9.0f} {lect[r] / n:7.0f} {scr[r] / n:7.0f} {100 * v / C:5.1f} {ins[r] / n:7.0f}"
               f" {(CW * tot[r] + CI * ins[r]) / n / 16000:6.2f}")
 
 

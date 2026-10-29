@@ -1,0 +1,377 @@
+#!/usr/bin/env python3
+# Entrees des pilots graphiques (TM.DRV, SUPERTM.DRV, block 0 : VGA) utilisees par l'display du
+# flight, sur la memoire du PC (pc.MemPC) : chaque function prend le descripteur du buffer (address inside
+# le DGROUP) et les arguments de l'original. Pointeurs d'images : words longs seg:off. Entree k de
+# TM.DRV = word k + 1 de sa table ; table des pointeurs de WC.EXE : [0x7A4A] = entree 6, + 4 par
+# entree (docs/analysis.md). Verifie contre le code original : scale.check_erasures, et
+# check_pc.py (inside le bench).
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import scale  # noqa: E402
+from collections import Counter  # noqa: E402
+from pc import Surface  # noqa: E402
+
+COUNT = Counter()          # calls de chaque entree (couverture des verifications)
+
+
+def _count(f):
+    def g(*a, **k):
+        COUNT[f.__name__] += 1
+        return f(*a, **k)
+    g.__name__, g.__doc__ = f.__name__, f.__doc__
+    return g
+
+
+def _canvas(m, desc, clip=None):
+    s = Surface(m, desc, clip)
+    t, restore = s.canvas()
+    return s, t, restore
+
+
+# --- SUPERTM.DRV --------------------------------------------------------------------------------
+def su_draw(m, desc, x, y, img, index, angle, scl, flags):
+    """Entree 0 (0x15e9) : image mise a l'scale et tournee ; m.state_rot : cs:[0x4aa]."""
+    if (img >> 16) & 0xFFFF == 0:       # (segment nul : step d'image, comme TM.DRV)
+        return
+    s, t, restore = _canvas(m, desc)
+    m.state_rot = scale.draw(t, m.collection(img), index & 0xFFFF, x, y, scl & 0xFFFF, angle,
+                                  flags & 0xFFFF, s.clip, getattr(m, "state_rot", 0))
+    restore()
+
+
+def su_erase(m, desc, x, y, img, index, angle, scl, flags, colour):
+    """Entree 1 (0x1532) : box englobante du dessin remplie de colour."""
+    if (img >> 16) & 0xFFFF == 0:
+        return
+    s, t, restore = _canvas(m, desc)
+    scale.erase(t, m.collection(img), index & 0xFFFF, x, y, scl & 0xFFFF, angle, flags & 0xFFFF,
+                    s.clip, colour & 0xFF)
+    restore()
+
+
+def su_copy(m, src, dst, entree):
+    """Entree 3 (0x7454) : recopie la view (descripteur src) a l'scrn (dst) par segments : entree de
+    la table des views du cockpit (entree + 4 : origin x, + 6 : origin y de la view a l'scrn ; puis
+    (x, y, length) en coordonnees de l'scrn, over -1)."""
+    a, b = Surface(m, src), Surface(m, dst)
+    ox, oy = m.w(entree + 4), m.w(entree + 6)
+    k = entree + 8
+    while m.w(k) & 0xFFFF != 0xFFFF:
+        x, y, n = m.w(k), m.w(k + 2), m.w(k + 4) & 0xFFFF
+        o = a.addr(x - ox, y - oy)
+        d = b.addr(x, y)
+        m.ram[d:d + n] = m.ram[o:o + n]
+        k += 6
+
+
+# --- TM.DRV -------------------------------------------------------------------------------------
+def tm_image(m, desc, x, y, img, index, clip=None):
+    """Entree 6 (0xe86) : image without scale (meme regle que SUPERTM a l'scale 1) ; pointeur
+    de segment nul (block non loaded) : rien."""
+    if (img >> 16) & 0xFFFF == 0:
+        return
+    from images import collection
+    if (index & 0xFFFF) >= len(collection(m.collection(img))):
+        return                           # (image beyond the block: nothing, as image_addr, pilots.i)
+    s, t, restore = _canvas(m, desc, clip)
+    scale.draw(t, m.collection(img), index & 0xFFFF, x, y, 0x100, 0, 0, s.clip)
+    restore()
+
+
+def tm_erase_image(m, desc, x, y, img, index, colour):
+    """Entree 9 (0x17cc) : rectangle des etendues de l'image, cut, rempli de colour."""
+    s, t, restore = _canvas(m, desc)
+    scale.erase_tm(t, m.collection(img), index & 0xFFFF, x, y, s.clip, colour & 0xFF)
+    restore()
+
+
+def tm_fill(m, desc, colour, clip=None):
+    """Entree 11 (0x192f) : toute la cut remplie de colour."""
+    s = Surface(m, desc, clip)
+    x0, y0, x1, y1 = s.clip
+    for y in range(y0, y1 + 1):
+        a = s.addr(x0, y)
+        m.ram[a:a + x1 - x0 + 1] = bytes([colour & 0xFF]) * (x1 - x0 + 1)
+
+
+def tm_copy(m, src, dst):
+    """Entree 10 ([7A5A]) : la cut de src recopiee inside dst a partir de l'origin de sa
+    cut (dst + 4, + 6 ; view full scrn : y = 24, scene du briefing), decoupee a dst."""
+    a, b = Surface(m, src), Surface(m, dst)
+    sx0, sy0, sx1, sy1 = a.clip
+    dx0, dy0, dx1, dy1 = b.clip
+    n = min(sx1 - sx0, dx1 - dx0) + 1
+    for y in range(sy1 - sy0 + 1):
+        if dy0 + y > dy1:
+            break
+        o, d = a.addr(sx0, sy0 + y), b.addr(dx0, dy0 + y)
+        m.ram[d:d + n] = m.ram[o:o + n]
+
+
+def tm_read_point(m, desc, x, y):
+    """Entree 13 (0x37b4) : 0xFF00 + colour du point, ou 0xFFFF outside de la cut."""
+    s = Surface(m, desc)
+    x0, y0, x1, y1 = s.clip
+    if y0 <= y <= y1 and x0 <= x <= x1:
+        return 0xFF00 | m.ram[s.addr(x, y)]
+    return 0xFFFF
+
+
+def tm_point(m, desc, x, y, colour):
+    """Entree 12 (0x3762) : un point, s'il est inside la cut."""
+    s = Surface(m, desc)
+    x0, y0, x1, y1 = s.clip
+    if y0 <= y <= y1 and x0 <= x <= x1:
+        m.ram[s.addr(x, y)] = colour & 0xFF
+
+
+def tm_rectangle(m, desc, xa, ya, xb, yb, colour):
+    """Entree 17 (0x37f2) : rectangle full ; x cut (rien si xa > x1 ou xb < x0) ; lines ya a
+    yb (une seule, ya, si yb < ya), sautees au-dessus de y0, stop au-dessous de y1."""
+    s = Surface(m, desc)
+    x0, y0, x1, y1 = s.clip
+    if xa > x1 or xb < x0:
+        return
+    xa, xb = max(xa, x0), min(xb, x1)
+    n = ((xb - xa + 1) & 0xFFFF)
+    y, k = ya, yb - ya
+    while True:
+        if y > y1:
+            break
+        if y >= y0:
+            a = s.addr(xa, y)
+            m.ram[a:a + n] = bytes([colour & 0xFF]) * n
+        y += 1
+        k -= 1
+        if k < 0:
+            break
+
+
+def su_box(m, desc, x, y, img, index, angle, scl, flags, rect):
+    """Entree 2 (0x14ec) : box englobante du dessin (0x708, non decoupee) rangee en rect (4 words :
+    x0, y0, x1, y1) ; 0 si elle est outside de la cut (rect inchange)."""
+    s = Surface(m, desc)
+    b = scale.box(m.collection(img), index & 0xFFFF, x, y, scl & 0xFFFF, angle, flags & 0xFFFF,
+                      s.clip)
+    if b is None:
+        return 0
+    for k, v in enumerate(b):
+        m.sw(rect + 2 * k, v)
+    return 1
+
+
+def _rect_image(m, s, x, y, img, index):
+    """Rectangle de l'image without scale cut (comme 0x14a0 / 0x1636 / 0x17cc) : (x0, y0 de
+    l'image, xs, ys, width et hauteur copiees, width de l'image) ou None."""
+    from images import collection, word
+    block = m.collection(img)
+    oi = collection(block)[index & 0xFFFF]
+    dr, ga, ha, ba = (word(block, oi + 2 * k, True) for k in range(4))
+    x0c, y0c, x1c, y1c = s.clip
+    W, Hh = (dr + ga + 1) & 0xFFFF, (ba + ha + 1) & 0xFFFF
+    w_, h_ = W, Hh
+    x0 = x - ga
+    if x0 > x1c:
+        return None
+    xs = x0
+    if x0c - x0 >= 0:
+        w_ -= x0c - x0
+        xs = x0c
+    y0 = y - ha
+    if y0 > y1c:
+        return None
+    ys = y0
+    if y0c - y0 >= 0:
+        h_ -= y0c - y0
+        ys = y0c
+    if x + dr < x0c:
+        return None
+    if x + dr - x1c > 0:
+        w_ -= x + dr - x1c
+    if y + ba < y0c:
+        return None
+    if y + ba - y1c > 0:
+        h_ -= y + ba - y1c
+    return x0, y0, xs, ys, w_, h_, W
+
+
+def tm_save(m, desc, bufp, x, y, img, index, put_back=False):
+    """Entree 7 (0x14a0) : le rectangle de l'image (without scale, cut) copy de l'scrn inside le
+    buffer bufp (pointeur lointain ; lines de la width de l'image) ; entree 8 (0x1636,
+    restore) : l'inverse."""
+    buf, bufseg = bufp & 0xFFFF, (bufp >> 16) & 0xFFFF
+    s = Surface(m, desc)
+    r = _rect_image(m, s, x, y, img, index)
+    if r is None:
+        return
+    x0, y0, xs, ys, w_, h_, W = r
+    t = bufseg * 16 + ((((ys - y0) * W) & 0xFFFF) + (xs - x0) + buf & 0xFFFF)
+    for k in range(h_ & 0xFFFF or 0x10000):
+        e = s.addr(xs, ys + k)
+        if put_back:
+            m.ram[e:e + w_] = m.ram[t:t + w_]
+        else:
+            m.ram[t:t + w_] = m.ram[e:e + w_]
+        t += W
+
+
+def tm_restore(m, desc, bufp, x, y, img, index):
+    tm_save(m, desc, bufp, x, y, img, index, put_back=True)
+
+
+def _s16(v):
+    v &= 0xFFFF
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def tm_frame(m, desc, xa, ya, xb, yb, colour):
+    """Entree 18 (0x3896) : contour d'un rectangle (lines du haut et du bas decoupees en x, cotes
+    between les deux) ; y compares doubles (16 bits, comme l'original)."""
+    s = Surface(m, desc)
+    x0, y0, x1, y1 = s.clip
+    c = colour & 0xFF
+    if xa > x1 or xb < x0:
+        return
+    xs, xe = max(xa, x0), min(xb, x1)
+    if _s16(2 * ya) > _s16(2 * y1) or _s16(2 * yb) < _s16(2 * y0):
+        return
+    haut, bas = ya, yb
+    if _s16(2 * ya) >= _s16(2 * y0):
+        a = s.addr(xs, ya)
+        m.ram[a:a + xe - xs + 1] = bytes([c]) * (xe - xs + 1)
+        haut = ya + 1
+    else:
+        haut = y0
+    if _s16(2 * yb) <= _s16(2 * y1):
+        a = s.addr(xs, yb)
+        m.ram[a:a + xe - xs + 1] = bytes([c]) * (xe - xs + 1)
+        bas = yb - 1
+    else:
+        bas = y1
+    if xa >= x0:
+        if haut > bas:
+            return
+        for y in range(haut, bas + 1):
+            m.ram[s.addr(xa, y)] = c
+    if xb <= x1:
+        for y in range(haut, bas + 1):
+            m.ram[s.addr(xb, y)] = c
+
+
+def tm_line(m, desc, xa, ya, xb, yb, colour):
+    """Entree 14 (0x3a12) : segment ; horizontal et vertical decoupes ; oblique entierement inside la
+    cut : step de Bresenham de l'original (0x3c32) ; oblique a decouper : outside model."""
+    import ia
+    s = Surface(m, desc)
+    x0, y0, x1, y1 = s.clip
+    c = colour & 0xFF
+    if ya >= yb:
+        xa, xb, ya, yb = xb, xa, yb, ya
+    if _s16(2 * ya) > _s16(2 * y1) or _s16(2 * yb) < _s16(2 * y0):
+        return
+    mi, ma = min(xa, xb), max(xa, xb)
+    if mi > x1 or ma < x0:
+        return
+    if ya == yb:
+        mi, ma = max(mi, x0), min(ma, x1)
+        a = s.addr(mi, ya)
+        m.ram[a:a + ma - mi + 1] = bytes([c]) * (ma - mi + 1)
+        return
+    if xa == xb:
+        if xa < x0 or xa > x1:
+            return
+        for y in range(max(ya, y0), min(yb, y1) + 1):
+            m.ram[s.addr(xa, y)] = c
+        return
+    e6a = _s16(xa - xb)
+    dx, dy = abs(e6a), (yb - ya) & 0xFFFF
+    if not (x0 <= xa <= x1 and x0 <= xb <= x1 and yb <= y1 and ya >= y0):
+        raise ia.NonModelise("line oblique decoupee (TM 0x3ce7)")
+    step = -1 if e6a > 0 else 1
+    x, y = xa, ya
+    if dx < dy:
+        n, acc = dy, dy >> 1
+        while True:
+            m.ram[s.addr(x, y)] = c
+            n -= 1
+            if n < 0:
+                return
+            y += 1
+            acc += dx
+            if acc >= dy:
+                acc -= dy
+                x += step
+    else:
+        n, acc = dx, dx >> 1
+        while True:
+            m.ram[s.addr(x, y)] = c
+            n -= 1
+            if n < 0:
+                return
+            x += step
+            acc += dy
+            if acc >= dx:
+                acc -= dx
+                y += 1
+
+
+def _l32(v):
+    v &= 0xFFFFFFFF
+    return v - (1 << 32) if v & 0x80000000 else v
+
+
+def tm_ellipse(m, desc, xc, yc, rx, ry, colour):
+    """Entree 19 (0x401d) : contour d'une ellipse (point milieu, deux regions, calculs sur 32 bits) :
+    a chaque step, les 4 points symetriques, chacun s'il est inside la cut ; rayon nul : segment
+    (xc - rx, yc - ry) - (xc + rx, yc + ry) (entree 14)."""
+    if rx == 0 or ry == 0:
+        tm_line(m, desc, xc - rx, yc - ry, xc + rx, yc + ry, colour)
+        return
+    s = Surface(m, desc)
+    x0, y0, x1, y1 = s.clip
+    c = colour & 0xFF
+    a2, b2 = _l32(rx * rx), _l32(ry * ry)
+    a2x2, b2x2 = _l32(2 * a2), _l32(2 * b2)
+    dx, dy = 0, ry
+    px, py = 0, _l32(a2x2 * ry)
+    p = _l32((a2 >> 2) + b2 - _l32(a2 * ry))
+    bx = ry
+
+    def four():
+        for x in (xc + dx, xc - dx):
+            if not x0 <= x <= x1:
+                continue
+            for y in (yc + dy, yc - dy):
+                if y0 <= y <= y1:
+                    m.ram[s.addr(x, y)] = c
+    while _l32(px - py) < 0:                     # region 1
+        four()
+        if p >= 0:
+            dy -= 1
+            bx -= 1
+            py = _l32(py - a2x2)
+            p = _l32(p - py)
+        dx += 1
+        px = _l32(px + b2x2)
+        p = _l32(p + px + b2)
+    t = _l32(a2 - b2)                            # region 2
+    t = _l32(t + (t >> 1) - px - py)
+    p = _l32(p + (t >> 1))
+    while True:
+        four()
+        if p < 0:
+            dx += 1
+            px = _l32(px + b2x2)
+            p = _l32(p + px)
+        dy -= 1
+        py = _l32(py - a2x2)
+        p = _l32(p - _l32(py - a2))
+        bx -= 1
+        if bx < 0:
+            return
+
+
+for _n in [n for n in list(globals()) if n.startswith(("su_", "tm_"))]:
+    globals()[_n] = _count(globals()[_n])

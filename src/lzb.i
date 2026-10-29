@@ -78,12 +78,12 @@ lzb_chunk:
 	bls.s	.seq
 	move.l	a2,a3
 .seq:	cmp.l	a3,a1
-	bhs	.fin
+	bhs	.over
 	moveq	#0,d0
 	move.b	(a0)+,d0		; jeton : litteraux (4 bits hauts), copie - 4 (bas)
 	move.l	d0,d1
 	lsr.w	#4,d1
-	beq.s	.copie
+	beq.s	.copy
 	cmp.w	#15,d1
 	bne.s	.lit
 .le:	moveq	#0,d2			; 15 : octets ajoutes tant qu'ils valent 255
@@ -102,8 +102,8 @@ lzb_chunk:
 	subq.l	#1,d1
 	bne.s	.l1
 .lf:	cmp.l	a2,a1
-	bhs	.fin
-.copie:	moveq	#0,d1			; distance
+	bhs	.over
+.copy:	moveq	#0,d1			; distance
 	move.b	(a0)+,d1
 	lsl.w	#8,d1
 	move.b	(a0)+,d1
@@ -155,7 +155,7 @@ lzb_chunk:
 	subq.l	#1,d0
 	bne.s	.rb
 	bra	.seq
-.fin:	rts
+.over:	rts
 
 	section	bss
 lzb_header:	ds.l	3		; "LZB1", taille decompressee, ecart

@@ -15,16 +15,16 @@ MAIN_SRC="${MAIN_SRC:-demo.s}"
 make -C "$ROOT" -s || exit 1
 # nom : VBL avant la premiere image (demarrage d'EmuTOS > 200 VBL, chargements) : options
 CONFIGS=(
-  "depart:350:-DAUTOTEST=1"
+  "departure:350:-DAUTOTEST=1"
 )
 for cfg in "${CONFIGS[@]}"; do
-  nom=${cfg%%:*}; reste=${cfg#*:}; vbl0=${reste%%:*}; opt=${reste#*:}
-  [[ -n "$2" && "$nom" != *"$2"* ]] && continue
+  name=${cfg%%:*}; rest=${cfg#*:}; vbl0=${rest%%:*}; opt=${rest#*:}
+  [[ -n "$2" && "$name" != *"$2"* ]] && continue
   for n in 40 97 150 233; do
     # shellcheck disable=SC2086
     "$ROOT/tools/bin/vasmm68k_mot" -m68030 -Ftos -nosym -quiet -I "$SRC" -I "$ROOT/src" \
       -I "$ROOT/build/data" -DFREEZE=$n $opt ${FREEZE_OPT} -o "${HD:-$ROOT/emu/hd}/FREEZE.PRG" "$SRC/$MAIN_SRC" || exit 1
-    "$ROOT/scripts/shot.sh" FREEZE.PRG $((vbl0 + n * 3 + ${FREEZE_MARGIN:-0})) "$OUT/${nom}_$n.png" >/dev/null 2>&1 || echo "echec $nom $n"
+    "$ROOT/scripts/shot.sh" FREEZE.PRG $((vbl0 + n * 3 + ${FREEZE_MARGIN:-0})) "$OUT/${name}_$n.png" >/dev/null 2>&1 || echo "echec $name $n"
   done
 done
 rm -f "${HD:-$ROOT/emu/hd}/FREEZE.PRG"

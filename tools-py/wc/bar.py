@@ -5,7 +5,7 @@
 # text of the zone under the mouse); a click, Enter or Space on a zone: 0-2 a conversation (talk), 3
 # the killboard, 4 the door (barracks), 5 the TrainSim. The original draws into a buffer off the screen (9ED6, 0xdc35) and copies pieces of it;
 # here the scene is the screen itself (same drawings, same clips: same pixels). Same conventions as
-# mission.py (Mem: DGROUP little-endian; boundaries: m.affichage). Without a screen (bench), drawing
+# mission.py (Mem: DGROUP little-endian; boundaries: m.display). Without a screen (bench), drawing
 # is skipped.
 import struct
 import sys
@@ -14,12 +14,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import briefing  # noqa: E402
 import cockpit  # noqa: E402
-import funerailles  # noqa: E402
+import funeral  # noqa: E402
 import ia  # noqa: E402
 import images  # noqa: E402
 import mission  # noqa: E402
-import pilotes as P  # noqa: E402
-import texte as T  # noqa: E402
+import pilots as P  # noqa: E402
+import wctext as T  # noqa: E402
 
 BAR_FILE = 5            # BAR.VGA: block 0 background (and the seats 1-3), 0xB Shotglass, pilot + 3
 SCENE = 0x9ED6
@@ -48,7 +48,7 @@ def _rect(m, image, idx, x, y):
     """0xd306: rectangle of the image around (x, y) -> (x0, y0, x1, y1)."""
     b = m.collection(image)
     o = images.collection(b)[idx]
-    right, left, top, bottom = (images.mot(b, o + 2 * j, True) for j in range(4))
+    right, left, top, bottom = (images.word(b, o + 2 * j, True) for j in range(4))
     return (x - left, y - top, x + right, y + bottom)
 
 
@@ -74,7 +74,7 @@ class Bar:
 def pilots(m):
     """The two pilots at the bar for the mission (CAMP.000 block 2: 8 bytes a series, 2 a mission;
     0xFF: none)."""
-    b = mission.bloc("CAMP.000", 2)
+    b = mission.block("CAMP.000", 2)
     o = (mission._s8(m.b(0xC256)) - 1) * 8 + mission._s8(m.b(0xC255)) * 2
     return [mission._s8(b[o]), mission._s8(b[o + 1])]
 
@@ -88,14 +88,14 @@ def start(m):
     status line (context 9900, font 0, 2E17 / FF, zones 1B52, texts 1B9E); background (block 0);
     mouse at (160, 100). -> the bar's state."""
     s = Bar()
-    m.affichage(0x3F764, 0x1E)
-    m.affichage(0x7EEB, 0x1E, 2, 1)
+    m.display(0x3F764, 0x1E)
+    m.display(0x7EEB, 0x1E, 2, 1)
     s.idle0 = ia.F_ae23(m, 3, 0) + 9
     s.img = [0, 0, 0]
     for k, a in enumerate((0x1B54, 0x1B5E, 0x1B68)):
         for j, v in enumerate((0x190, 0x190, 0x191, 0x191)):
             m.sw(a + 2 * j, v)
-    s.img[0] = m.affichage_l(0x72DB, BAR_FILE, 0xB, 0)
+    s.img[0] = m.display_l(0x72DB, BAR_FILE, 0xB, 0)
     _set_zone(m, 0, s.img[0], 0)
     s.pilot = pilots(m)
     for k in (1, 2):
@@ -104,7 +104,7 @@ def start(m):
             continue
         buf = m.w(0x1B98 + 2 * k) & 0xFFFF
         if m.w(0xC260 + 2 * p) == 0:
-            s.img[k] = m.affichage_l(0x72DB, BAR_FILE, p + 3, 0)
+            s.img[k] = m.display_l(0x72DB, BAR_FILE, p + 3, 0)
             _set_zone(m, k, s.img[k], 0)
             name = (m.w(0x98CA + 2 * p) & 0xFFFF) + 0xE
             text = b"Talk to %s." % bytes(m.d[name:m.d.index(0, name)])
@@ -123,9 +123,9 @@ def start(m):
     m.d[SCENE:SCENE + 0x10] = m.d[SCREEN:SCREEN + 0x10]
     _desc_full(m, SCENE)
     m.d[STATUS_DESC:STATUS_DESC + 0x10] = m.d[SCREEN:SCREEN + 0x10]
-    m.affichage(0x3EEDA, 0)
+    m.display(0x3EEDA, 0)
     _clip(m, WINDOW, (0x36, 0x23, 0x92, 0x48))
-    funerailles.etoiles_init(m, WINDOW, -1, 6)
+    funeral.stars_init(m, WINDOW, -1, 6)
     s.script = [0x1A97, m.w(SCRIPTS + 2 * s.pilot[0]) & 0xFFFF, m.w(SCRIPTS + 2 * s.pilot[1]) & 0xFFFF]
     for k in range(3):                           # (texts of zones 0-2: [1B98 + 2 k], the data segment)
         m.sw(TEXTS + 4 * k, m.w(0x1B98 + 2 * k))
@@ -139,7 +139,7 @@ def start(m):
     m.sb(0xA8A6, 0)
     cockpit.F_74e5(m, STATUS_CTX, 0, m.b(0x2E17) & 0xFF, 0xFF)
     m.sw(0x98F6, 0)
-    s.background = m.affichage_l(0x72DB, BAR_FILE, 0, 0)
+    s.background = m.display_l(0x72DB, BAR_FILE, 0, 0)
     for a, v in ((0x84A4, 0xA0), (0x84A6, 0x64), (0x84EE, 0xA0), (0x84F0, 0x64)):
         m.sw(a, v)
     s.pilots_rect = None                         # (pieces redrawn each step: pilots, Shotglass)
@@ -201,7 +201,7 @@ def step(m, s):
         else:
             u = _union((0x36, 0x23, 0x92, 0x48), s.shotglass_rect)
             if _has_screen(m):
-                funerailles.etoiles(m)
+                funeral.stars(m)
             _clip(m, CLIP_B, u)
             _image(m, CLIP_B, 0, 0, s.background, 0)
             _image(m, CLIP_B, x, y, s.img[0], f)
@@ -222,9 +222,9 @@ def status(m, s):
     m.d[0x9772:0x9772 + 0x40] = (bytes(m.d[t:m.d.index(0, t) + 1]) + bytes(0x40))[:0x40]
     T.F_d820(m, STATUS_CTX)
     if _has_screen(m):
-        T.F_109b2(m, cockpit.chaine_ds(m, 0x1C18), 0, 0xBC, 0x9772)
+        T.F_109b2(m, cockpit.string_ds(m, 0x1C18), 0, 0xBC, 0x9772)
     else:
-        m.affichage(0x109B2, 0x1C18, 0, 0xBC, 0x9772)
+        m.display(0x109B2, 0x1C18, 0, 0xBC, 0x9772)
 
 
 def zone_at(m, x, y):
@@ -280,7 +280,7 @@ def killboard(m, s):
     q = m.w(0x9558) & 0xFFFF
     m.sw(0x1BB8, m.w(q))
     m.sw(0x1BBA, m.w(q + 2))
-    img = m.affichage_l(0x72DB, BAR_FILE, 2, 0)
+    img = m.display_l(0x72DB, BAR_FILE, 2, 0)
     ctx0 = m.w(0x80CC)
     m.sw(KB_CTX, 0xA83C)
     cockpit.F_74e5(m, KB_CTX, 3, m.b(0x2E17) & 0xFF, 0xFF)
@@ -289,25 +289,25 @@ def killboard(m, s):
         P.tm_image(m, 0xA83C, 0, 0, img, 0)
     m.sb(KB_CTX + 0x10, 2)
     T.F_d820(m, KB_CTX)
-    out = T.F_109b2 if _has_screen(m) else (lambda m_, f, *a: m_.affichage(0x109B2, f, *a))
-    put = T.F_10990 if _has_screen(m) else (lambda m_, f, *a: m_.affichage(0x10990, f, *a))
-    out(m, cockpit.chaine_ds(m, 0x1CB4), 0, 0xA)
-    put(m, cockpit.chaine_ds(m, 0x1CD1), 0x3C, 0x18)
-    put(m, cockpit.chaine_ds(m, 0x1CDB), 0xB9, 0x18)
+    out = T.F_109b2 if _has_screen(m) else (lambda m_, f, *a: m_.display(0x109B2, f, *a))
+    put = T.F_10990 if _has_screen(m) else (lambda m_, f, *a: m_.display(0x10990, f, *a))
+    out(m, cockpit.string_ds(m, 0x1CB4), 0, 0xA)
+    put(m, cockpit.string_ds(m, 0x1CD1), 0x3C, 0x18)
+    put(m, cockpit.string_ds(m, 0x1CDB), 0xB9, 0x18)
     y = 0x2E
     for k in range(9):
         p = m.w(ORDER + 2 * k)
         r = _record(p)
-        name = T.chaine_proche(m, r).upper()
+        name = T.string_near(m, r).upper()
         rank = m.w(0x17BE + 2 * m.w(r + 0x1E)) & 0xFFFF
-        put(m, cockpit.chaine_ds(m, 0x1CED), 0xA, y, rank, name)
+        put(m, cockpit.string_ds(m, 0x1CED), 0xA, y, rank, name)
         if p == 8 or m.w(0xC260 + 2 * p) == 0:
-            put(m, cockpit.chaine_ds(m, 0x1CF7), 0xE6, y, m.w(r + 0x20), 0x118, m.w(r + 0x22))
+            put(m, cockpit.string_ds(m, 0x1CF7), 0xE6, y, m.w(r + 0x20), 0x118, m.w(r + 0x22))
         else:
-            put(m, cockpit.chaine_ds(m, 0x1D02), 0xE6, y, 0x1D0E)
+            put(m, cockpit.string_ds(m, 0x1D02), 0xE6, y, 0x1D0E)
         y += 0x10
-    m.affichage(0x7550, 3)
-    m.affichage(0x10612, img)
+    m.display(0x7550, 3)
+    m.display(0x10612, img)
     m.sw(0x80CC, ctx0)
     return True
 
@@ -328,12 +328,12 @@ def talk_start(m, s, k):
     backgrounds of the close-ups) in [988C]; 0x34b2e mode 2 ([9770]). -> the replies (BRIEFING.000
     block 4 series + mission, part TALK_PARTS[k])."""
     mission.F_3ef82(m)
-    m.affichage(0x10612, s.background)
-    m.affichage(0x542B)
+    m.display(0x10612, s.background)
+    m.display(0x542B)
     mission.F_54aa(m)
-    m.sl(0x988C, m.affichage_l(0x72DB, BAR_FILE, 1, 0))
+    m.sl(0x988C, m.display_l(0x72DB, BAR_FILE, 1, 0))
     m.sw(0x9770, 2)
-    return briefing.repliques(mission._s8(m.b(0xC256)), mission._s8(m.b(0xC255)), TALK_PARTS[k])
+    return briefing.replies(mission._s8(m.b(0xC256)), mission._s8(m.b(0xC255)), TALK_PARTS[k])
 
 
 def talk_end(m, s):
@@ -341,44 +341,44 @@ def talk_end(m, s):
     released if the close-ups had stars: 165F) ; the bar back (0x3738e): [988C] released, whole
     screen, the window and its stars (6, to the left), background, screen filled with 2E16; the
     next step redraws everything."""
-    funerailles.eloge_fin(m)
+    funeral.eulogy_end(m)
     if m.w(0x165F) == 1:
         mission.F_3ef82(m)
         m.sw(0x165F, 0)
-    m.frontiere(0x70C4, 0x988C, 0)
+    m.boundary(0x70C4, 0x988C, 0)
     m.sl(0x988C, 0)
     m.sw(0x9EA8, 0)
     m.sw(0x9EAC, 0xC7)
     m.d[SCENE:SCENE + 0x10] = m.d[SCREEN:SCREEN + 0x10]
     _desc_full(m, SCENE)
     _clip(m, WINDOW, (0x36, 0x23, 0x92, 0x48))
-    m.affichage(0x3EEDA, 0)
-    funerailles.etoiles_init(m, WINDOW, -1, 6)
-    s.background = m.affichage_l(0x72DB, BAR_FILE, 0, 0)
+    m.display(0x3EEDA, 0)
+    funeral.stars_init(m, WINDOW, -1, 6)
+    s.background = m.display_l(0x72DB, BAR_FILE, 0, 0)
     if _has_screen(m):
         P.tm_fill(m, SCREEN, m.b(0x2E16) & 0xFF)
     s.first = True
 
 
 def talk(m, s, k):
-    """The conversation k, step by step (briefing.jouer: IMAGE or PAS)."""
+    """The conversation k, step by step (briefing.play: IMAGE or STEP)."""
     reps = talk_start(m, s, k)
-    prec = None
-    for j in briefing.suite(m, reps):
-        yield from briefing.jouer(m, reps[j], prec)
-        prec = briefing.scene_jouee(reps[j], prec)
+    prev = None
+    for j in briefing.cont(m, reps):
+        yield from briefing.play(m, reps[j], prev)
+        prev = briefing.scene_played(reps[j], prev)
     talk_end(m, s)
 
 
 def finish(m, s):
     """End: images released, the stars' images (0x3ef82), font, screen filled with 2E16, music."""
-    m.affichage(0x10612, s.img[0])
-    m.affichage(0x10612, s.img[1])
-    m.affichage(0x10612, s.img[2])
+    m.display(0x10612, s.img[0])
+    m.display(0x10612, s.img[1])
+    m.display(0x10612, s.img[2])
     mission.F_3ef82(m)
-    m.affichage(0x10612, s.background)
-    m.affichage(0x7550, 0)
+    m.display(0x10612, s.background)
+    m.display(0x7550, 0)
     if _has_screen(m):
         P.tm_fill(m, SCREEN, m.b(0x2E16) & 0xFF)
-    m.affichage(0x7F11)
-    m.affichage(0x3F7B4, 0x1E)
+    m.display(0x7F11)
+    m.display(0x3F7B4, 0x1E)

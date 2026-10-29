@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+# Verifie le model du dessin de la view (view.py) contre l'original execute inside le bench (bench.py) :
+# a chaque call de 0x8818 (tri), 0x8897 (effacement) et 0x8939 (dessin), le model part du DGROUP
+# et du buffer de la view a l'entree, et doit restore au retour le meme DGROUP (outside stack) et le meme
+# buffer, octet pour octet. Images : pointeurs lointains read inside la memoire du bench ; state de la
+# rotation : cs:[0x4aa] de SUPERTM.DRV (segment du pointeur [0x7A8A]). Memoire comparee : les champs
+# written par ces fonctions (ZONES) et whole ce que le model written (les interruptions de l'horloge et
+# de la music changent d'others raw pendant l'call).
+# Usage : check_view.py [-i FOLDER] [-s SCRIPT] [ADVERSAIRE] [STEP] [GRAINE]   (-i : images PNG model /
+# original ; -s tools-py/wc/scripts/campagne.txt : flight de la campagne)
+import random
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+from unicorn import UC_HOOK_CODE
+
+sys.path.insert(0, str(Path(__file__).parent))
+import bench  # noqa: E402
+import ia  # noqa: E402
+import view  # noqa: E402
+
+ENEMIES = {"salthi": (72, 45), "dralthi": (72, 150), "krant": (250, 45), "gratha": (250, 150)}
+ZONES = set(range(view.TAKEN, view.TAKEN + 2 * view.N_OBJ)) | set(range(view.LIST, view.LIST + 2 * view.N_OBJ + 2)) | \
+    set(range(view.EX, view.EX + 2 * view.N_OBJ)) | set(range(view.EY, view.EY + 2 * view.N_OBJ)) | {view.CURRENT, view.CURRENT + 1}
+FUNCTIONS = {0x8818: "tri", 0x8897: "effacement", 0x8939: "dessin"}
+
+
+def main():
+    a = sys.argv[1:]
+    folder = None
+    if a[:1] == ["-i"]:
+        folder = Path(a[1])
+        folder.mkdir(parents=True, exist_ok=True)
+        a = a[2:]
+    fname = None
+    if a[:1] == ["-s"]:                  # other parcours (scripts/campagne.txt : flight de la campagne)
+        fname = a[1]
+        a = a[2:]
+    enemy = a.pop(0) if a and a[0] in ENEMIES else "salthi"
+    npas = int(a[0]) if a else 300
+    rnd = random.Random(int(a[1]) if len(a) > 1 else 1)
+    b = bench.Bench()
+    if fname:
+        b.play(Path(fname).read_text())
+    else:
+        b.play((bench.ROOT / "tools-py/wc/scripts/simulateur.txt").read_text()
+                .replace("click 72 45", "click %d %d" % ENEMIES[enemy]))
+    mu = b.mu
+    ds = (b.base + bench.DGROUP) * 16
+    stats = {off: [0, 0, 0] for off in FUNCTIONS}    # calls, gaps (memoire), gaps (pixels)
+    waiting = {}
+
+    def lin(p):
+        return ((p >> 16) & 0xFFFF) * 16 + (p & 0xFFFF)
+
+    cache = {}
+
+    def images(p):
+        """Bloc d'images au pointeur p, relu s'il a change (campagne : images des grands ships
+        rechargees a la place d'others payload, 0x294c0)."""
+        a_ = lin(p)
+        head = bytes(mu.mem_read(a_, 64))
+        if a_ not in cache or cache[a_][:64] != head:
+            n = struct.unpack("<I", head[:4])[0]
+            cache[a_] = bytes(mu.mem_read(a_, n))
+        return cache[a_]
+
+    def state_addr(d):
+        return struct.unpack_from("<H", d, 0x7A8C)[0] * 16 + 0x4AA
+
+    def buffer(d):
+        seg, table, x0, y0, x1, y1 = struct.unpack_from("<6H", d, view.DESC)
+        lines = struct.unpack_from(f"<{y1 + 1}H", d, table)
+        step = lines[1] - lines[0]
+        e = np.zeros((200, 320), np.uint8)
+        for y, o in enumerate(lines):
+            e[y, :step] = np.frombuffer(bytes(mu.mem_read(seg * 16 + o, step)), np.uint8)
+        return e, step, y1 + 1
+
+    def entree(off):
+        def f(mu_, addr, size, _):
+            sp = b.r('sp')
+            ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
+            d = bytes(mu.mem_read(ds, 0x10000))
+            e, _, _ = buffer(d)
+            state = struct.unpack("<H", mu.mem_read(state_addr(d), 2))[0]
+            waiting[cs * 16 + ip] = (off, d, e, state, sp)
+            if last[0] is not None and off != 0x8818:     # le buffer a-t-il change between deux ?
+                key = (last[0], off)
+                between.setdefault(key, [0, 0])
+                between[key][0] += 1
+                ch = last[1] != e
+                between[key][1] += bool(ch.any())
+                if ch.any() and folder and between[key][1] <= 5:
+                    from PIL import Image
+                    ys, xs = np.nonzero(ch)
+                    print(f"  between {FUNCTIONS[last[0]]} et {FUNCTIONS[off]} : {int(ch.sum())} pixels, "
+                          f"x {xs.min()}-{xs.max()}, y {ys.min()}-{ys.max()}, couleurs "
+                          f"{sorted(set(e[ch].tolist()))[:8]}")
+                    pal = bytes(min(255, v * 4 + v // 16) for v in b.dac)
+                    for name, im in (("1", last[1]), ("2", e)):
+                        i = Image.fromarray(im[:81, :232]).convert("P")
+                        i.putpalette(pal)
+                        i.resize((464, 162), Image.NEAREST).save(folder / f"entre_{between[key][1]}_{name}.png")
+            if ("r", cs * 16 + ip) not in hooks:
+                hooks["r", cs * 16 + ip] = mu.hook_add(UC_HOOK_CODE, retour, None, cs * 16 + ip,
+                                                          cs * 16 + ip)
+        return f
+
+    def retour(mu_, addr, size, _):
+        if addr not in waiting:
+            return
+        off, d0, e0, etat0, sp = waiting.pop(addr)
+        d1 = bytes(mu.mem_read(ds, 0x10000))
+        e1, step, h = buffer(d1)
+        if off != 0x8818:
+            last[:] = [off, e1]
+        etat1 = struct.unpack("<H", mu.mem_read(state_addr(d1), 2))[0]
+        m = ia.Mem(d0, None)
+        e = e0.copy()
+        state = etat0
+        if off == 0x8818:
+            view.F_8818(m)
+        elif off == 0x8897:
+            view.F_8897(m, e, images)
+        else:
+            state = view.F_8939(m, e, images, etat0)
+        st = stats[off]
+        st[0] += 1
+        near = max([m.w(view.SCL + bx) for bx in view.objects(m) if m.w(view.TYPE + bx) > 4] or [0])
+        if folder and off == 0x8939 and (st[0] % 100 == 1 or near > nearest[0]):
+            nearest[0] = max(nearest[0], near)        # view du model (objects seuls)
+            from PIL import Image
+            pal = bytes(min(255, v * 4 + v // 16) for v in b.dac)
+            i = Image.fromarray(e[:h, :step]).convert("P")
+            i.putpalette(pal)
+            i.resize((2 * step, 2 * h), Image.NEAREST).save(
+                folder / (f"vue_{st[0]:05d}.png" if st[0] % 100 == 1 else "vue_proche.png"))
+        dm = [x for x in ZONES if m.d[x] != d1[x]] + \
+             [x for x in range(0x10000) if m.d[x] != d0[x] and m.d[x] != d1[x] and x not in ZONES]
+        dp = int((e[:h, :step] != e1[:h, :step]).sum())
+        if dm or state != etat1:
+            st[1] += 1
+            if st[1] <= 3:
+                print(f"  {FUNCTIONS[off]} : memoire {[(hex(x), d1[x], m.d[x]) for x in dm[:8]]}"
+                      f" state {etat1} / {state}")
+        if dp:
+            st[2] += 1
+            if st[2] <= 3:
+                ys, xs = np.nonzero(e[:h, :step] != e1[:h, :step])
+                print(f"  {FUNCTIONS[off]} : {dp} pixels d'gap (x {xs.min()}-{xs.max()}, "
+                      f"y {ys.min()}-{ys.max()}), step {b.step}")
+                print("    objects (i, type, x, y, image, view, angle, scale, flags) :",
+                      [(bx // 2, m.w(view.TYPE + bx), m.w(view.X + bx), m.w(view.Y + bx),
+                        hex(m.l(view.IMG + 2 * bx) & 0xFFFFFFFF), m.w(view.VIEW + bx), m.w(view.ANGLE + bx),
+                        m.w(view.SCL + bx), m.w(view.FLAGS + bx)) for bx in view.objects(m)
+                       if m.w(view.TYPE + bx) not in (0, 2, 4)])
+                if folder:
+                    from PIL import Image
+                    pal = bytes(min(255, v * 4 + v // 16) for v in b.dac)
+                    for name, im in (("model", e), ("original", e1), ("before", e0)):
+                        i = Image.fromarray(im[:h, :step]).convert("P")
+                        i.putpalette(pal)
+                        i.save(folder / f"{FUNCTIONS[off]}_{st[2]}_{name}.png")
+
+    hooks = {}
+    last, between = [None, None], {}
+    nearest = [0]
+    for off in FUNCTIONS:
+        a_ = b.base * 16 + off - 0x1200
+        hooks[off] = mu.hook_add(UC_HOOK_CODE, entree(off), None, a_, a_)
+    p0, t0 = b.step, b.ticks
+    keys = ["haut", "bas", "gauche", "droite", "+", "-"]
+    while b.step < p0 + npas and b.ticks < t0 + 8 * npas and b.done is None:
+        if b.ticks % 20 == 0:
+            b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
+        if b.ticks % 41 == 0:
+            b.press(rnd.choice(keys), rnd.randint(4, 30))
+        b.tick()
+    print(f"{enemy} : {b.step - p0} step")
+    for off, (n, fm, fp) in stats.items():
+        print(f"  {off:06x} {FUNCTIONS[off]:<11} {n:5d} calls, {fm} gap(s) memoire, {fp} gap(s) pixels")
+    for (a_, b_), (n, c) in between.items():
+        print(f"  buffer change between {FUNCTIONS[a_]} et {FUNCTIONS[b_]} : {c} fois sur {n}")
+
+
+if __name__ == "__main__":
+    main()
