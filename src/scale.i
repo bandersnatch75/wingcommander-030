@@ -1,34 +1,34 @@
-; scale.i - images tournees et mises a l'echelle comme SUPERTM.DRV (Wing Commander) :
-; reduction tournee (echelle < $100, angle hors 0/90/180/270, quatre miroirs), reproduite au pixel
-; pres. Specification : tools-py/wc/scale.py (_rotation_reduced, _line_turned), verifiee
-; contre le code original ; ce code-ci est verifie contre elle (scripts/scale_test.sh).
+; scale.i - images turned and scaled like SUPERTM.DRV (Wing Commander) :
+; turned reduction (scale < $100, angle other than 0/90/180/270, four mirrors), reproduced to the
+; pixel. Specification : tools-py/wc/scale.py (_rotation_reduced, _line_turned), checked
+; against the original code ; this code is checked against it (scripts/scale_test.sh).
 ;
-; A definir avant d'inclure : SCL_BPP (1 : index dans un tampon chunky ; 2 : true color 16 bits,
-; couleur lue dans la table scl_palette de 256 mots), SCL_LINE (octets par ligne de la cible).
+; To define before including : SCL_BPP (1 : index in a chunky buffer ; 2 : 16-bit true colour,
+; colour read from the table scl_palette of 256 words), SCL_LINE (bytes per line of the target).
 ;
-; rot_reduced : a0 = image au format prepare (mots : etendues droite, gauche, haut, bas, puis les
-; segments dans l'ordre des lignes : n, x, y (mots), n pixels (octets, longueur arrondie a pair) ;
-; n = 0 : fin). Variables : scl_x, scl_y (point chaud), scl_s (echelle 8.8, < $100), scl_angle
-; (0-359, sauf 0, 90, 180, 270), scl_flags (0, $10 miroir horizontal, $20 vertical, $30),
-; scl_clip (x0, y0, x1, y1 compris), scl_state (indicateur garde d'un appel a l'autre, comme
-; l'original : une variable globale), scl_target (adresse du pixel (0, 0)), scl_trig (|cos| puis
-; |sin|, 2 x 360 octets, 255 = 1 : tables du pilote du joueur), scl_palette (SCL_BPP = 2).
-; Sortie : scl_nboite = 1 et scl_box (x0, y0, x1, y1, dans scl_clip) : boite de l'original,
-; qui contient tous les pixels ecrits ; 0 si l'image est rejetee. Modifie tous les registres
-; (sauf sp).
+; rot_reduced : a0 = image in the prepared format (words : extents right, left, top, bottom, then the
+; segments in the order of the lines : n, x, y (words), n pixels (bytes, length rounded up to even) ;
+; n = 0 : end). Variables : scl_x, scl_y (hot spot), scl_s (scale 8.8, < $100), scl_angle
+; (0-359, except 0, 90, 180, 270), scl_flags (0, $10 horizontal mirror, $20 vertical, $30),
+; scl_clip (x0, y0, x1, y1 included), scl_state (flag kept from one call to the next, like
+; the original : a global variable), scl_target (address of pixel (0, 0)), scl_trig (|cos| then
+; |sin|, 2 x 360 bytes, 255 = 1 : tables of the player's driver), scl_palette (SCL_BPP = 2).
+; Output : scl_nboite = 1 and scl_box (x0, y0, x1, y1, inside scl_clip) : the original's box,
+; which contains all the pixels written ; 0 if the image is rejected. Modifies all the registers
+; (except sp).
 ;
-; Principe (docs/analysis.md, "Mise a l'echelle des images") : cos' = |cos| x s >> 8, sin' de
-; meme ; huit gestionnaires (quadrant x drapeaux) qui ne different que par des signes, decrits par
-; la table scl_gest ; d'une ligne de l'image a la suivante, accumulateurs 8 bits (ligne sautee sans
-; retenue) ; dans une ligne, un pixel par retenue (boucles SCL_LOOP) ; image qui deborde du
-; rectangle : trace decoupe (entree par un bord, compteurs de sortie).
-; Organisation (docs/prototype.md) : le code execute par ligne et par segment est lu en ST-RAM
-; (hors du cache de 256 octets) : il est court, en registres, une version par gestionnaire
-; (SCL_ROWS : 16 versions, signes et mode fixes a l'assemblage) ; un segment qui ne franchit
-; aucun bord prend le trace simple, meme quand l'image deborde (scl_inside) ; les autres, le
-; trace decoupe general (scl_line_dec, variables en memoire).
+; Principle (docs/analysis.md, "Scaling of the images") : cos' = |cos| x s >> 8, sin' the
+; same ; eight handlers (quadrant x flags) that only differ by signs, described by
+; the table scl_gest ; from one line of the image to the next, 8-bit accumulators (line skipped without
+; carry) ; inside a line, one pixel per carry (loops SCL_LOOP) ; image overflowing the
+; rectangle : clipped drawing (entry by an edge, exit counters).
+; Organisation (docs/prototype.md) : the code executed per line and per segment is read in ST-RAM
+; (outside the 256-byte cache) : it is short, in registers, one version per handler
+; (SCL_ROWS : 16 versions, signs and mode fixed at assembly time) ; a segment that crosses
+; no edge takes the simple drawing, even when the image overflows (scl_inside) ; the others, the
+; general clipped drawing (scl_line_dec, variables in memory).
 
-; ecrire le pixel d'index \1 (octet, bits hauts nuls) en (a2)
+; write the pixel of index \1 (byte, high bits zero) at (a2)
 SCL_PIX	macro
 	ifeq	SCL_BPP-1
 	move.b	\1,(a2)
@@ -37,9 +37,9 @@ SCL_PIX	macro
 	endc
 	endm
 
-; agrandissement tourne (scale_enl.i, scale_dec.i) : couleur du pixel courant (index d0.w) dans
-; a6 (16 bits), ou rangee a l'octet (a3) = ea_col (8 bits : a3 ne sert pas a la palette) ; ecritures
-; en (a4) ; second ajout de x a l'adresse (16 bits : 2 octets par pixel).
+; turned enlargement (scale_enl.i, scale_dec.i) : colour of the current pixel (index d0.w) in
+; a6 (16 bits), or stored in the byte (a3) = ea_col (8 bits : a3 is not used for the palette) ; writes
+; at (a4) ; second addition of x to the address (16 bits : 2 bytes per pixel).
 SCL_COUL6	macro
 	ifeq	SCL_BPP-1
 	move.b	d0,(a3)
@@ -69,7 +69,7 @@ SCL_X2	macro
 
 	section	text
 
-; Point d'entree : comme l'entree 0x15e9 de SUPERTM.DRV (echelle < $100 : rot_reduced ; sinon
+; Entry point : like entry 0x15e9 of SUPERTM.DRV (scale < $100 : rot_reduced ; else
 ; rot_enlarged, 16 bits ; angles 0, 90, 180, 270 : rot_straight).
 scl_draw:
 	clr.w	scl_missing
@@ -83,8 +83,8 @@ scl_draw:
 	bhs	rot_enlarged
 	bra	rot_reduced
 
-; Boite (d0, d1) - (d2, d3) contre scl_clip : Z = 0 si entierement dehors (rien a dessiner) ;
-; sinon Z = 1, d4 = 1 si elle deborde, scl_box / scl_nboite (boite limitee au rectangle).
+; Box (d0, d1) - (d2, d3) against scl_clip : Z = 0 if entirely outside (nothing to draw) ;
+; else Z = 1, d4 = 1 if it overflows, scl_box / scl_nboite (box limited to the rectangle).
 scl_box_rect:
 	lea	scl_clip,a1
 	cmp.w	4(a1),d0
@@ -129,9 +129,9 @@ scl_box_rect:
 	moveq	#1,d0			; Z = 0
 	rts
 
-; Mode "boite seule" (scl_single <> 0, SUPERTM entrees 1 et 2) : boite (d0, d1) - (d2, d3) non
-; decoupee -> scl_raw, scl_nboite = 0 si elle est entierement hors du rectangle, 1 sinon ; rien
-; n'est dessine.
+; "Box only" mode (scl_single <> 0, SUPERTM entries 1 and 2) : box (d0, d1) - (d2, d3) not
+; clipped -> scl_raw, scl_nboite = 0 if it is entirely outside the rectangle, 1 else ; nothing
+; is drawn.
 scl_raw_restore:
 	lea	scl_raw,a1
 	movem.w	d0-d3,(a1)
@@ -148,8 +148,8 @@ scl_raw_restore:
 	move.w	#1,scl_nboite
 .f:	rts
 
-; scl_angle, scl_flags -> d0 = angle (0-179 : demi-tour = deux miroirs), d1 = gestionnaire
-; (quadrant 91-179 : +4, + drapeaux / $10).
+; scl_angle, scl_flags -> d0 = angle (0-179 : half turn = two mirrors), d1 = handler
+; (quadrant 91-179 : +4, + flags / $10).
 scl_handler:
 	move.w	scl_angle,d0
 	move.w	scl_flags,d1
@@ -171,7 +171,7 @@ rot_reduced:
 	move.w	d1,ev_h
 	mulu	#SCL_GEST_T,d1
 	lea	scl_gest,a5
-	add.l	d1,a5			; a5 = description du gestionnaire
+	add.l	d1,a5			; a5 = description of the handler
 	move.l	scl_trig,a1
 	moveq	#0,d1
 	move.b	(a1,d0.w),d1		; |cos|
@@ -184,20 +184,20 @@ rot_reduced:
 	lsr.w	#8,d2			; ch = sin'
 	move.w	d1,ev_cl
 	move.w	d2,ev_ch
-	move.b	d1,d0			; comparaison signee des octets cos' et sin' (cmp cl,ch / jl)
+	move.b	d1,d0			; signed comparison of the bytes cos' and sin' (cmp cl,ch / jl)
 	cmp.b	d2,d0
 	slt	d0
 	ext.w	d0
 	move.w	d0,ev_cllt
 	moveq	#0,d3
-	move.b	5(a0),d3		; T = haut & $ff
+	move.b	5(a0),d3		; T = top & $ff
 	move.w	d3,d4
 	mulu	d2,d4
 	lsr.w	#8,d4			; tch
 	move.w	d3,d5
 	mulu	d1,d5
 	lsr.w	#8,d5			; tcl
-	move.b	3(a0),d3		; G = gauche & $ff
+	move.b	3(a0),d3		; G = left & $ff
 	move.w	d3,d6
 	mulu	d1,d6
 	lsr.w	#8,d6			; gcl
@@ -209,26 +209,26 @@ rot_reduced:
 	add.w	(a0),d3
 	addq.w	#1,d3
 	and.w	#$ff,d3
-	move.w	d3,ev_wn		; wn = (gauche + droite + 1) & $ff
+	move.w	d3,ev_wn		; wn = (left + right + 1) & $ff
 	move.w	4(a0),d0
 	add.w	6(a0),d0
 	addq.w	#1,d0
 	and.w	#$ff,d0
-	move.w	d0,ev_hn		; hn = (haut + bas + 1) & $ff
-	mulu	d1,d0			; hb = plafond(hn x cl + wn x ch)
+	move.w	d0,ev_hn		; hn = (top + bottom + 1) & $ff
+	mulu	d1,d0			; hb = ceiling(hn x cl + wn x ch)
 	move.w	d3,d1
 	mulu	d2,d1
 	add.l	d1,d0
 	bsr	scl_ceiling
 	move.w	d0,ev_hb
-	move.w	ev_hn,d0		; lb = plafond(hn x ch + wn x cl)
+	move.w	ev_hn,d0		; lb = ceiling(hn x ch + wn x cl)
 	mulu	ev_ch,d0
 	move.w	ev_wn,d1
 	mulu	ev_cl,d1
 	add.l	d1,d0
 	bsr	scl_ceiling
 	move.w	d0,ev_lb
-	; coin de depart : bx = x +- tch +- gcl, bp = y +- tcl +- gch (signes de la table)
+	; starting corner : bx = x +- tch +- gcl, bp = y +- tcl +- gch (signs of the table)
 	move.b	(a5)+,d0
 	ext.w	d0
 	muls	d0,d4
@@ -249,15 +249,15 @@ rot_reduced:
 	add.w	d5,d1
 	add.w	d7,d1
 	move.w	d1,ev_bp
-	; boite englobante : ancre x = bx, y = bp, l'une decalee de +- (m8(P, Q) + 1)
-	move.b	(a5)+,d4		; decalage sur x (1) ou y (0)
-	move.b	(a5)+,d5		; signe
+	; bounding box : anchor x = bx, y = bp, one of them shifted by +- (m8(P, Q) + 1)
+	move.b	(a5)+,d4		; shift on x (1) or y (0)
+	move.b	(a5)+,d5		; sign
 	ext.w	d5
-	move.w	ev_hn,d2		; P : hn (0) ou wn (1)
+	move.w	ev_hn,d2		; P : hn (0) or wn (1)
 	tst.b	(a5)+
 	beq.s	.p
 	move.w	ev_wn,d2
-.p:	move.w	ev_cl,d3		; Q : cl (0) ou ch (1)
+.p:	move.w	ev_cl,d3		; Q : cl (0) or ch (1)
 	tst.b	(a5)+
 	beq.s	.q
 	move.w	ev_ch,d3
@@ -270,19 +270,19 @@ rot_reduced:
 	add.w	d2,d0
 	bra.s	.bo
 .dy:	add.w	d2,d1
-.bo:	move.w	d0,d2			; x : [ancre, ancre + lb] (sens +) ou [ancre - lb, ancre]
+.bo:	move.w	d0,d2			; x : [anchor, anchor + lb] (direction +) or [anchor - lb, anchor]
 	tst.b	(a5)+
 	bpl.s	.bx
 	sub.w	ev_lb,d0
 	bra.s	.bx2
 .bx:	add.w	ev_lb,d2
-.bx2:	move.w	d1,d3			; y, de meme avec hb
+.bx2:	move.w	d1,d3			; y, the same with hb
 	tst.b	(a5)+
 	bpl.s	.by
 	sub.w	ev_hb,d1
 	bra.s	.by2
 .by:	add.w	ev_hb,d3
-.by2:	; (d0, d1) - (d2, d3) : rejet si hors du rectangle, decoupe s'il deborde
+.by2:	; (d0, d1) - (d2, d3) : rejected if outside the rectangle, clipped if it overflows
 	tst.w	scl_single
 	bne	scl_raw_restore
 	lea	scl_clip,a1
@@ -305,8 +305,8 @@ rot_reduced:
 	bgt.s	.dec
 	moveq	#0,d4
 .dec:	move.w	d4,ev_dec
-	lea	scl_box,a2		; boite de l'image, limitee au rectangle (tous les pixels ecrits
-	cmp.w	(a1),d0			; y sont : rectangles sales du rendu)
+	lea	scl_box,a2		; box of the image, limited to the rectangle (all the pixels written
+	cmp.w	(a1),d0			;  are inside : dirty rectangles of the rendering)
 	bge.s	.b0
 	move.w	(a1),d0
 .b0:	move.w	d0,(a2)+
@@ -323,7 +323,7 @@ rot_reduced:
 	move.w	6(a1),d3
 .b3:	move.w	d3,(a2)
 	move.w	#1,scl_nboite
-	; pas d'une ligne de l'image (rx, ry), mode de l'indicateur, sens du trace (sx, sy)
+	; step of one line of the image (rx, ry), mode of the flag, direction of the drawing (sx, sy)
 	move.b	(a5)+,d0
 	ext.w	d0
 	move.w	d0,ev_rx
@@ -343,14 +343,14 @@ rot_reduced:
 	move.w	d0,ev_sy
 	muls	#SCL_LINE,d0
 	move.l	d0,ev_pasy
-	; registres des lignes de l'image (SCL_ROWS)
+	; registers of the lines of the image (SCL_ROWS)
 	move.l	ev_img,a0
 	lea	8(a0),a6		; segments
 	move.w	4(a0),d5
-	neg.w	d5			; r = -haut
+	neg.w	d5			; r = -top
 	move.w	6(a0),d0
 	addq.w	#1,d0
-	move.w	d0,ev_rfin		; r de fin : bas + 1 (haut + bas + 1 lignes)
+	move.w	d0,ev_rfin		; end r : bottom + 1 (top + bottom + 1 lines)
 	moveq	#0,d1
 	move.w	ev_cl,d1
 	moveq	#0,d2
@@ -365,16 +365,16 @@ rot_reduced:
 	endc
 	move.l	ev_pasx,a4
 	move.l	ev_pasy,a5
-	move.w	ev_h,d0			; version : gestionnaire x 2 + (cos' < sin', signe)
+	move.w	ev_h,d0			; version : handler x 2 + (cos' < sin', sign)
 	add.w	d0,d0
-	sub.w	ev_cllt,d0		; (ev_cllt : 0 ou -1)
+	sub.w	ev_cllt,d0		; (ev_cllt : 0 or -1)
 	lea	scl_versions,a1
 	move.l	(a1,d0.w*4),a1
 	jmp	(a1)
 .over:	rts
 
-; d0.l (16 bits utiles) -> d0.w = plafond de l'original : octet haut, + 1 si octet bas non nul
-; (sur 8 bits), + 1. Modifie d3.
+; d0.l (16 useful bits) -> d0.w = the original's ceiling : high byte, + 1 if low byte not zero
+; (on 8 bits), + 1. Modifies d3.
 scl_ceiling:
 	move.w	d0,d3
 	lsr.w	#8,d0
@@ -385,14 +385,14 @@ scl_ceiling:
 	addq.w	#1,d0
 	rts
 
-; Segment avec decoupe (bord franchi ou possible), trace general : d5 = X, d6 = Y, d3 = fx,
-; d4 = fy, d7 = n, a1 = pixels ; ev_e = indicateur ; variables ev_*. Modifie d0-d7, a0-a5.
+; Segment with clipping (edge crossed or possible), general drawing : d5 = X, d6 = Y, d3 = fx,
+; d4 = fy, d7 = n, a1 = pixels ; ev_e = flag ; variables ev_*. Modifies d0-d7, a0-a5.
 scl_line_dec:
 	clr.w	ev_cpt
 	clr.w	ev_retro
-	; --- decoupe : entree par le cote de depart de chaque axe, puis compteurs de sortie ---
+	; --- clipping : entry by the starting side of each axis, then exit counters ---
 	lea	scl_clip,a0
-	moveq	#0,d2			; cotes franchis : 1 gauche, 2 haut, 4 droite, 8 bas
+	moveq	#0,d2			; sides crossed : 1 left, 2 top, 4 right, 8 bottom
 	tst.w	ev_sx
 	bmi.s	.xm
 	cmp.w	4(a0),d5
@@ -410,7 +410,7 @@ scl_line_dec:
 	moveq	#4,d1
 .xent:	or.w	d1,d2
 	move.w	ev_cl,d1
-	bsr	scl_skip		; d0 = k pixels sautes
+	bsr	scl_skip		; d0 = k pixels skipped
 	add.l	d0,a1
 	ext.l	d7
 	sub.l	d0,d7
@@ -447,7 +447,7 @@ scl_line_dec:
 	ble.s	.sorties
 	moveq	#8,d1
 .yent:	or.w	d1,d2
-	exg	d3,d4			; (scl_skip lit la fraction dans d3)
+	exg	d3,d4			; (scl_skip reads the fraction in d3)
 	move.w	ev_ch,d1
 	bsr	scl_skip
 	exg	d3,d4
@@ -472,7 +472,7 @@ scl_line_dec:
 	muls	ev_sx,d0
 	add.w	d0,d5
 .sorties:
-	; colonnes restantes (c56f) et fin du segment en x
+	; columns left (c56f) and end of the segment in x
 	tst.w	ev_sx
 	bmi.s	.cxm
 	move.w	4(a0),d0
@@ -509,7 +509,7 @@ scl_line_dec:
 	cmp.w	(a0),d0
 	bge.s	.cy
 	or.w	#1,d2
-.cy:	; lignes restantes (c571) et fin du segment en y
+.cy:	; lines left (c571) and end of the segment in y
 	tst.w	ev_sy
 	bmi.s	.cym
 	move.w	6(a0),d0
@@ -546,8 +546,8 @@ scl_line_dec:
 	cmp.w	2(a0),d0
 	bge.s	.cpt
 	or.w	#2,d2
-.cpt:	; sortie possible : cotes d'arrivee franchis
-	tst.w	d2			; aucun cote franchi : comme sans decoupe
+.cpt:	; possible exit : arrival sides crossed
+	tst.w	d2			; no side crossed : like without clipping
 	beq	.trace
 	moveq	#4,d0
 	tst.w	ev_sx
@@ -558,10 +558,10 @@ scl_line_dec:
 	addq.w	#2,d0
 	bra.s	.s3
 .s2:	addq.w	#8,d0
-.s3:	and.w	d2,d0			; d0 = sortie
+.s3:	and.w	d2,d0			; d0 = exit
 	cmp.w	#2,ev_e
 	bne.s	.no_e
-	moveq	#8,d1			; indicateur : cote d'entree de l'axe qui bouge d'abord
+	moveq	#8,d1			; flag : entry side of the axis that moves first
 	tst.w	ev_sy
 	bmi.s	.ent
 	moveq	#1,d1
@@ -570,7 +570,7 @@ scl_line_dec:
 	moveq	#4,d1
 .ent:	and.w	d2,d1
 	beq.s	.no_e
-	move.w	#1,ev_cpt		; entree : rebouchage du coin, sauf au bord
+	move.w	#1,ev_cpt		; entry : filling of the corner, except at the edge
 	tst.w	ev_sy
 	bmi.s	.r2
 	cmp.w	2(a0),d6		; sy = +1 : Y <> y0
@@ -590,7 +590,7 @@ scl_line_dec:
 	tst.w	d0
 	beq.s	.trace
 	move.w	#1,ev_cpt
-	; --- trace ---
+	; --- drawing ---
 .trace:	and.w	#$ff,d7			; n & $ff
 	beq	.ret
 	move.l	scl_target,a2
@@ -609,7 +609,7 @@ scl_line_dec:
 	moveq	#0,d0
 	tst.w	ev_retro
 	beq.s	.first
-	; le pas d'entree etait-il diagonal ? on remonte les pixels sautes
+	; was the entry step diagonal ? we go back over the skipped pixels
 	move.w	d3,d1			; a = fx
 	move.w	d4,d2			; b = fy
 	move.l	a1,a0
@@ -618,7 +618,7 @@ scl_line_dec:
 	bpl.s	.rb1
 	sub.w	ev_ch,d2
 	bpl.s	.first
-	move.l	a2,d1			; pixel precedent, a cote du point d'entree
+	move.l	a2,d1			; previous pixel, beside the entry point
 	tst.w	ev_sy
 	bmi.s	.rbx
 	sub.l	a5,d1			; (X, Y - sy)
@@ -632,12 +632,12 @@ scl_line_dec:
 .rb1:	sub.w	ev_ch,d2
 	bpl.s	.rb
 .first:
-	move.b	(a1),d0			; premier pixel
+	move.b	(a1),d0			; first pixel
 	SCL_PIX	d0
-	ifd	ECH_PROFIL		; (mesure : sans les boucles de pixels)
+	ifd	SCL_PROFILE		; (measure : without the pixel loops)
 	rts
 	endc
-	subq.w	#2,d7			; n - 1 pas
+	subq.w	#2,d7			; n - 1 steps
 	bmi.s	.ret
 	move.w	ev_cl,d1
 	move.w	ev_ch,d2
@@ -658,12 +658,12 @@ scl_line_dec:
 	bra	scl_bCc
 .ret:	rts
 
-; d0.w = distance d (> 0) au bord, d3.w = fraction, d1.w = pas -> d0.l = k = plafond((d x 256 -
-; fraction) / max(pas, 1)). Modifie d1.
+; d0.w = distance d (> 0) to the edge, d3.w = fraction, d1.w = step -> d0.l = k = ceiling((d x 256 -
+; fraction) / max(step, 1)). Modifies d1.
 scl_skip:
 	ext.l	d0
 	lsl.l	#8,d0
-	sub.l	d3,d0			; (d3 : fraction, bits hauts nuls)
+	sub.l	d3,d0			; (d3 : fraction, high bits zero)
 	and.l	#$ffff,d1
 	bne.s	.d
 	moveq	#1,d1
@@ -672,20 +672,20 @@ scl_skip:
 	divu.l	d1,d0
 	rts
 
-; Boucles des pixels d'un segment (a1 : pixel courant, a2 : sa place ; d1 = cos', d2 = sin',
-; d3 = fx, d4 = fy, d7 = pas - 1 ; a4, a5 : pas de x, de y ; d6 : colonnes (bas) et lignes (haut)
-; restantes). \1 : 0 = sans indicateur, 1 = indicateur avec pas en x d'abord (sy = +1 : le
-; pixel precedent aussi en (X + sx, Y)), 2 = en y d'abord (sy = -1 : en (X, Y + sy)) ;
-; \2 : compteurs de sortie (trace decoupe).
+; Loops of the pixels of a segment (a1 : current pixel, a2 : its place ; d1 = cos', d2 = sin',
+; d3 = fx, d4 = fy, d7 = step - 1 ; a4, a5 : step of x, of y ; d6 : columns (low) and lines (high)
+; left). \1 : 0 = without flag, 1 = flag with step in x first (sy = +1 : the
+; previous pixel also at (X + sx, Y)), 2 = in y first (sy = -1 : at (X, Y + sy)) ;
+; \2 : exit counters (clipped drawing).
 SCL_LOOP	macro
 .l\@:	add.b	d1,d3			; fx += cos'
 	bcs.s	.x\@
 	add.b	d2,d4			; fy += sin'
 	bcs.s	.y\@
-	addq.l	#1,a1			; ni l'un ni l'autre (le plus frequent : sans saut)
+	addq.l	#1,a1			; neither one nor the other (the most frequent : without a jump)
 	dbra	d7,.l\@
 	rts
-.y\@:	addq.l	#1,a1			; y seul
+.y\@:	addq.l	#1,a1			; y only
 	ifne	\2
 	swap	d6
 	subq.w	#1,d6
@@ -707,7 +707,7 @@ SCL_LOOP	macro
 	add.b	d2,d4			; fy += sin'
 	bcc.s	.w\@
 	ifeq	\1-1
-	move.b	(a1),d0			; pixel precedent en (X + sx, Y)
+	move.b	(a1),d0			; previous pixel at (X + sx, Y)
 	SCL_PIX	d0
 	endc
 	ifne	\2
@@ -727,7 +727,7 @@ SCL_LOOP	macro
 	swap	d6
 	endc
 	add.l	a5,a2			; Y += sy
-	move.b	(a1),d0			; pixel precedent en (X, Y + sy)
+	move.b	(a1),d0			; previous pixel at (X, Y + sy)
 	SCL_PIX	d0
 .c\@:
 	ifne	\2
@@ -750,16 +750,16 @@ scl_bAc:	SCL_LOOP	0,1
 scl_bBc:	SCL_LOOP	1,1
 scl_bCc:	SCL_LOOP	2,1
 
-; Lignes de l'image, une version par gestionnaire (\1 rx, \2 ry, \3 mode : 0 comparaison,
-; 1 anticipe, \4 : cos' < sin' (signe), \5 sx, \6 sy : constantes de l'assemblage).
-; Registres : a6 segment courant, d1 = cos', d2 = sin', d3.b = dl, d4.b = dh, d5 = r, d6 = bx,
-; d7 = bp, a0 = indicateur ; a3 palette, a4 / a5 pas de x / y (gardes par les boucles de pixels).
+; Lines of the image, one version per handler (\1 rx, \2 ry, \3 mode : 0 comparison,
+; 1 anticipated, \4 : cos' < sin' (sign), \5 sx, \6 sy : constants of the assembly).
+; Registers : a6 current segment, d1 = cos', d2 = sin', d3.b = dl, d4.b = dh, d5 = r, d6 = bx,
+; d7 = bp, a0 = flag ; a3 palette, a4 / a5 step of x / y (kept by the pixel loops).
 SCL_ROWS	macro
 .rank\@:
-	move.w	(a6),d0			; segments de la ligne r (dans l'ordre des lignes)
+	move.w	(a6),d0			; segments of line r (in the order of the lines)
 	beq	.step\@
 	cmp.w	4(a6),d5
-	blt	.step\@			; segment d'une ligne suivante
+	blt	.step\@			; segment of a following line
 	bgt	.saute\@
 	SCL_SEG	\5,\6
 	move.w	(a6),d0
@@ -768,14 +768,14 @@ SCL_ROWS	macro
 	and.w	#-2,d0
 	lea	6(a6,d0.w),a6
 	bra	.rank\@
-.step\@:	addq.w	#1,d5			; ligne suivante
+.step\@:	addq.w	#1,d5			; next line
 	cmp.w	ev_rfin,d5
 	beq.s	.done\@
-	moveq	#0,d0			; indicateur
+	moveq	#0,d0			; flag
 	add.b	d2,d3			; dl += sin'
 	bcc.s	.sx\@
 	ifgt	\1
-	addq.w	#1,d6			; x avance
+	addq.w	#1,d6			; x advances
 	else
 	subq.w	#1,d6
 	endc
@@ -786,10 +786,10 @@ SCL_ROWS	macro
 	bcc.s	.ok\@
 	bra.s	.y\@
 .sx\@:	add.b	d1,d4
-	bcc.s	.step\@			; ni x ni y : ligne de l'image sautee
+	bcc.s	.step\@			; neither x nor y : line of the image skipped
 .y\@:
 	ifgt	\2
-	addq.w	#1,d7			; y avance
+	addq.w	#1,d7			; y advances
 	else
 	subq.w	#1,d7
 	endc
@@ -799,7 +799,7 @@ SCL_ROWS	macro
 	endc
 	endc
 .ok\@:
-	ifne	\3			; anticipe : laquelle des deux retenues suivantes d'abord ?
+	ifne	\3			; anticipated : which of the next two carries first ?
 	move.l	d3,a1
 	move.l	d4,a2
 	ifeq	\4
@@ -826,7 +826,7 @@ SCL_ROWS	macro
 	rts
 	endm
 
-; Un segment (a6 : n, x, y, pixels) dans le sens (\1 sx, \2 sy), registres d'SCL_ROWS (gardes).
+; A segment (a6 : n, x, y, pixels) in the direction (\1 sx, \2 sy), registers of SCL_ROWS (kept).
 SCL_SEG	macro
 	movem.l	d3-d4/d6-d7,-(sp)
 	lea	6(a6),a1		; pixels
@@ -865,10 +865,10 @@ SCL_SEG	macro
 	endc
 	move.w	(a6),d7
 	moveq	#0,d0
-	move.b	(a1),d0			; premier pixel
+	move.b	(a1),d0			; first pixel
 	SCL_PIX	d0
-	ifnd	ECH_PROFIL
-	subq.w	#2,d7			; n - 1 pas
+	ifnd	SCL_PROFILE
+	subq.w	#2,d7			; n - 1 steps
 	bmi.s	.f\@
 	cmp.w	#2,a0
 	beq.s	.e2\@
@@ -882,7 +882,7 @@ SCL_SEG	macro
 	endc
 	endc
 	bra.s	.f\@
-.dec\@:	bsr	scl_inside		; segment entier dans le rectangle : comme sans decoupe
+.dec\@:	bsr	scl_inside		; whole segment inside the rectangle : like without clipping
 	beq.s	.dedans\@
 	move.w	a0,ev_e
 	movem.l	d1-d2/d5/a0/a3-a5,-(sp)
@@ -894,9 +894,9 @@ SCL_SEG	macro
 .f\@:	movem.l	(sp)+,d3-d4/d6-d7
 	endm
 
-; Image qui deborde : le segment (d6 = X, d7 = Y, d3 = fx, d4 = fy, a6) est-il entier dans le
-; rectangle, debut et fin (exactement comme le trace decoupe le calcule) ? Z = 1 : oui (le trace
-; decoupe n'y franchirait aucun bord, et ferait le trace simple). Modifie d0, a2.
+; Image that overflows : is the segment (d6 = X, d7 = Y, d3 = fx, d4 = fy, a6) entirely inside the
+; rectangle, start and end (exactly as the clipped drawing computes it) ? Z = 1 : yes (the clipped
+; drawing would cross no edge there, and would do the simple drawing). Modifies d0, a2.
 scl_inside:
 	move.l	d5,-(sp)
 	lea	scl_clip,a2
@@ -904,11 +904,11 @@ scl_inside:
 	and.w	#$ff,d0
 	mulu	d1,d0
 	add.w	d3,d0
-	lsr.w	#8,d0			; etendue en x
+	lsr.w	#8,d0			; extent in x
 	move.w	d6,d5
 	tst.w	ev_sx
 	bpl.s	.xp
-	sub.w	d0,d5			; end_x (a gauche)
+	sub.w	d0,d5			; end_x (on the left)
 	cmp.w	(a2),d5
 	blt.s	.non
 	cmp.w	4(a2),d6
@@ -923,7 +923,7 @@ scl_inside:
 	and.w	#$ff,d0
 	mulu	d2,d0
 	add.w	d4,d0
-	lsr.w	#8,d0			; etendue en y
+	lsr.w	#8,d0			; extent in y
 	move.w	d7,d5
 	tst.w	ev_sy
 	bpl.s	.yp
@@ -945,7 +945,7 @@ scl_inside:
 	moveq	#1,d0
 	rts
 
-; les 16 versions (gestionnaire 0 a 7, puis cos' < sin')
+; the 16 versions (handler 0 to 7, then cos' < sin')
 scl_v0:		SCL_ROWS	-1,1,0,0,1,1
 scl_v0l:	SCL_ROWS	-1,1,0,1,1,1
 scl_v1:		SCL_ROWS	-1,1,0,0,-1,-1
@@ -967,10 +967,10 @@ scl_v7l:	SCL_ROWS	1,1,0,1,1,-1
 scl_versions:
 	dc.l	scl_v0,scl_v0l,scl_v1,scl_v1l,scl_v2,scl_v2l,scl_v3,scl_v3l
 	dc.l	scl_v4,scl_v4l,scl_v5,scl_v5l,scl_v6,scl_v6l,scl_v7,scl_v7l
-; Gestionnaires (quadrant 1-89 : 0 a 3, 91-179 : 4 a 7 ; puis drapeaux / $10) : signes de tch,
-; gcl (bx), tcl, gch (bp) ; boite : decalage sur x (1) / y (0), son signe, P (0 : hn, 1 : wn),
-; Q (0 : cos', 1 : sin'), sens en x et en y ; pas d'une ligne rx, ry ; mode de l'indicateur
-; (0 : comparaison, 1 : anticipe) ; sens du trace sx, sy.
+; Handlers (quadrant 1-89 : 0 to 3, 91-179 : 4 to 7 ; then flags / $10) : signs of tch,
+; gcl (bx), tcl, gch (bp) ; box : shift on x (1) / y (0), its sign, P (0 : hn, 1 : wn),
+; Q (0 : cos', 1 : sin'), direction in x and in y ; step of a line rx, ry ; mode of the flag
+; (0 : comparison, 1 : anticipated) ; direction of the drawing sx, sy.
 SCL_GEST_T	equ	15
 scl_gest:
 	dc.b	1,-1,-1,-1,	1,-1,0,1,	1,1,	-1,1,0,	1,1	; 0x9f8
@@ -984,7 +984,7 @@ scl_gest:
 	even
 
 	section	bss
-scl_vars:				; (base des variables : adressage d16(a5))
+scl_vars:				; (base of the variables : addressing d16(a5))
 scl_x:		ds.w	1
 scl_y:		ds.w	1
 scl_s:		ds.w	1
@@ -995,8 +995,8 @@ scl_state:	ds.w	1
 scl_target:	ds.l	1
 scl_trig:	ds.l	1
 scl_palette:	ds.l	1
-scl_single:	ds.w	1		; boite seule (scl_raw_restore)
-scl_raw:	ds.w	4		; boite non decoupee
+scl_single:	ds.w	1		; box only (scl_raw_restore)
+scl_raw:	ds.w	4		; unclipped box
 scl_nboite:	ds.w	1
 scl_missing:	ds.w	1
 scl_box:	ds.w	4
@@ -1028,7 +1028,7 @@ ev_c56f:	ds.w	1
 ev_c571:	ds.w	1
 ev_h:		ds.w	1
 ev_rfin:	ds.w	1
-ev_dl:		ds.b	1		; accumulateurs des lignes (octets)
+ev_dl:		ds.b	1		; accumulators of the lines (bytes)
 ev_dh:		ds.b	1
 	section	text
 

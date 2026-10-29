@@ -1,17 +1,17 @@
-; departure.i - affichage du debut d'une etape en 68030 : ecran et contextes de texte poses au
-; demarrage du jeu (init_screen : 0x3fd1b, curseur 0xe3cb), chargement du cockpit (0x3f068 : images,
-; table des vues, descripteurs, contextes, champs, tampons), cockpit a l'ecran (0x3ea73), couleurs
-; (0x3e9f7) ; frontieres a la maniere du Falcon (world.py : poignees, tas proche dans le DGROUP,
-; tas lointain, tampon de la vue). pc_word : mot du PC a une adresse quelconque du DGROUP (carte).
-; Au pixel pres comme le modele (cockpit.py, instruments.py, world.py). A inclure apres
+; departure.i - display of the start of a stage in 68030 : screen and text contexts set at
+; the start of the game (init_screen : 0x3fd1b, cursor 0xe3cb), loading of the cockpit (0x3f068 : images,
+; table of the views, descriptors, contexts, fields, buffers), cockpit on screen (0x3ea73), colours
+; (0x3e9f7) ; boundaries the Falcon's way (world.py : handles, near heap in the DGROUP,
+; far heap, buffer of the view). pc_word : PC word at any address of the DGROUP (map).
+; To the pixel like the model (cockpit.py, instruments.py, world.py). To include after
 ; instruments.i.
 
-TM_SEG		equ	$3DD4		; ([7A4C] : segment du pilote TM.DRV, comme world.py)
+TM_SEG		equ	$3DD4		; ([7A4C] : segment of the driver TM.DRV, like world.py)
 
 	section	text
 
-; --- frontieres -----------------------------------------------------------------------------------
-; tas proche : d0.w = octets -> d0.w = adresse dans le DGROUP
+; --- boundaries -------------------------------------------------------------------------------------
+; near heap : d0.w = bytes -> d0.w = address in the DGROUP
 alloc_near:
 	move.w	disp_near,d1
 	addq.w	#3,d0
@@ -21,7 +21,7 @@ alloc_near:
 	move.w	d1,d0
 	rts
 
-; tas lointain : d0.w = octets -> d0.l = pointeur lointain (segment : 0)
+; far heap : d0.w = bytes -> d0.l = far pointer (segment : 0)
 alloc_far:
 	move.w	disp_far,d1
 	add.w	#15,d0
@@ -33,8 +33,8 @@ alloc_far:
 	clr.w	d0
 	rts
 
-; 0xdc35 : tampon de la vue (descripteur A812, decoupe deja posee) : segment VIEW_SEG, table des
-; lignes TABLE_VIEW (PAS octets par ligne), rempli du fond
+; 0xdc35 : buffer of the view (descriptor A812, clipping already set) : segment VIEW_SEG, table of the
+; lines TABLE_VIEW (STEP bytes per line), filled with the background
 alloc_view:
 	lea	C_VIEW(a5),a0
 	move.w	#VIEW_SEG,(a0)
@@ -52,13 +52,13 @@ alloc_view:
 	bsr	col_bg
 	bra	tm_fill
 
-; taille de la sauvegarde de l'image d0.w du bloc d1.l (0xd2c2) -> d0.l
+; size of the save of image d0.w of block d1.l (0xd2c2) -> d0.l
 size_image:
 	move.l	d2,-(sp)
 	exg	d0,d1
-	bsr	image_addr		; (d1 = indice)
+	bsr	image_addr		; (d1 = index)
 	beq.s	.nm
-	move.w	(a0),d0			; largeur = droite + gauche + 1, + 3 sous 12
+	move.w	(a0),d0			; width = right + left + 1, + 3 below 12
 	add.w	2(a0),d0
 	addq.w	#1,d0
 	cmp.w	#$C,d0
@@ -73,8 +73,8 @@ size_image:
 .nm:	move.l	(sp)+,d2
 	NONMOD	100
 
-; --- contextes de texte --------------------------------------------------------------------------
-; 0x74e5 : contexte d0.w, police d1.w (bloc du fichier 0, gardee en 9EB4 + 4 n), couleurs d2.b, d3.b
+; --- text contexts -----------------------------------------------------------------------------------
+; 0x74e5 : context d0.w, font d1.w (block of file 0, kept at 9EB4 + 4 n), colours d2.b, d3.b
 ctx_74e5:
 	and.l	#$ffff,d0
 	lea	(a5,d0.l),a1
@@ -93,7 +93,7 @@ ctx_74e5:
 	move.w	d0,TX_CTX(a5)
 	rts
 
-; 0x3fd1b : contextes du demarrage (A890 : ecran entier ; 9EE6 : textes de la vue), ecran efface
+; 0x3fd1b : contexts of the start (A890 : whole screen ; 9EE6 : texts of the view), screen cleared
 init_3fd1b:
 	move.w	#C_SCREEN,p_desc
 	clr.w	p_dclip
@@ -122,15 +122,15 @@ init_3fd1b:
 	moveq	#-1,d3
 	bra	ctx_74e5
 
-; 0xe3cb : curseur de la souris (image : bloc 0 d'ARROW.VGA, fichier 14), tampon a la taille de la
-; plus grande de ses images, image 1 au repos
+; 0xe3cb : mouse cursor (image : block 0 of ARROW.VGA, file 14), buffer the size of the
+; largest of its images, image 1 at rest
 init_e3cb:
 	movem.l	d4-d5,-(sp)
 	handle	#14,#0,d0
 	move.l	d0,$84F7(a5)
 	bsr	far_addr
-	move.l	(a0),d4			; nombre d'images
-	moveq	#0,d5			; plus grande taille
+	move.l	(a0),d4			; number of images
+	moveq	#0,d5			; largest size
 .i:	subq.l	#1,d4
 	bmi.s	.a
 	move.w	d4,d0
@@ -147,8 +147,8 @@ init_e3cb:
 	movem.l	(sp)+,d4-d5
 	rts
 
-; Ecran du jeu au demarrage (monde.init_ecran) : descripteur 9EA2 (ecran 320 x 200, table des
-; lignes TABLE_VGA), [7A4C], contextes de texte, curseur ; tas proche et lointain.
+; Screen of the game at the start (world.init_screen) : descriptor 9EA2 (screen 320 x 200, table of the
+; lines TABLE_VGA), [7A4C], text contexts, cursor ; near and far heaps.
 init_screen:
 	move.w	#HEAP_NEAR,disp_near
 	move.w	#HEAP_FAR,disp_far
@@ -169,8 +169,8 @@ init_screen:
 	bsr	init_3fd1b
 	bra	init_e3cb
 
-; --- chargement du cockpit (0x3f068) --------------------------------------------------------------
-; 0x3efc2 : ecrans de gauche (9F36, contexte 9F02, mode 1) et de droite (9F4A, 9F24, mode 3 / 5)
+; --- loading of the cockpit (0x3f068) ----------------------------------------------------------------
+; 0x3efc2 : left screens (9F36, context 9F02, mode 1) and right screens (9F4A, 9F24, mode 3 / 5)
 screens_3efc2:
 	lea	C_SCREEN(a5),a0
 	lea	$9F4A(a5),a1
@@ -209,12 +209,12 @@ screens_3efc2:
 	clr.w	$CA48(a5)
 	rts
 
-; plus grande taille de sauvegarde des images d0.w (premiere) a d1.w (derniere) du bloc d2.l ;
-; a0 : table des indices (0 : suite d0..d1) -> d0.l
+; largest save size of the images d0.w (first) to d1.w (last) of block d2.l ;
+; a0 : table of the indices (0 : sequence d0..d1) -> d0.l
 max_sizes:
 	rts
 
-; 0x3f068 : cockpit de la classe d0.w
+; 0x3f068 : cockpit of class d0.w
 disp_3f068:
 	ENTER
 	move.w	d0,d4
@@ -222,7 +222,7 @@ disp_3f068:
 	bne.s	.a
 	cmp.b	$BFF4(a5),d4
 	beq	.f
-	NONMOD	101			; (autre cockpit 0x3f459)
+	NONMOD	101			; (other cockpit 0x3f459)
 .a:	move.w	#1,$2E10(a5)
 	move.b	d4,$BFF4(a5)
 	move.b	d4,d0
@@ -240,15 +240,15 @@ disp_3f068:
 	tst.w	C_VIEW(a5)
 	beq.s	.b
 	clr.w	C_VIEW(a5)		; (0xe101)
-.b:	move.w	#$2DD0,d0		; images du cockpit
+.b:	move.w	#$2DD0,d0		; images of the cockpit
 	move.b	$9D64(a5),d1
 	ext.w	d1
 	bsr	f_3e8f0
-	move.w	d4,d0			; table des vues (bloc 6) dans le tas proche (0x724c)
+	move.w	d4,d0			; table of the views (block 6) in the near heap (0x724c)
 	bsr	views_cockpit
 	move.l	a0,a2
-	addq.l	#2,a2			; (destination prevue : E464)
-	move.w	(a2)+,d5		; taille
+	addq.l	#2,a2			; (intended destination : E464)
+	move.w	(a2)+,d5		; size
 	move.w	d5,d0
 	bsr	alloc_near
 	move.w	d0,$9EB2(a5)
@@ -274,9 +274,9 @@ disp_3f068:
 	ext.w	d5
 	lsl.w	#2,d5			; 4 k
 	lea	.champs(pc),a2
-.ch:	move.w	(a2)+,d0		; champ
+.ch:	move.w	(a2)+,d0		; field
 	bmi.s	.ch2
-	move.w	(a2)+,d1		; table des positions
+	move.w	(a2)+,d1		; table of the positions
 	add.w	d5,d1
 	lea	(a5,d1.w),a0
 	lea	$9EC4(a5),a1
@@ -285,7 +285,7 @@ disp_3f068:
 	move.w	#$9EC4,d1
 	bsr	field_21838
 	bra.s	.ch
-.ch2:	move.b	$BFF4(a5),d0		; points d'accroche
+.ch2:	move.b	$BFF4(a5),d0		; attachment points
 	ext.w	d0
 	lsl.w	#3,d0
 	lea	$470C(a5,d0.w),a0
@@ -298,16 +298,16 @@ disp_3f068:
 	move.l	(a0),(a1)
 	tst.l	$A88C(a5)
 	bne	.nm2
-	move.w	#$2DB2,d0		; images (fichier par defaut 0)
+	move.w	#$2DB2,d0		; images (default file 0)
 	moveq	#0,d1
 	bsr	f_3e8f0
-	moveq	#2,d0			; tampon du point de navigation (tas proche)
+	moveq	#2,d0			; buffer of the navigation point (near heap)
 	move.l	$A84C(a5),d1
 	bsr	size_image
 	bsr	alloc_near
 	move.w	#SEG_DS,$8CBE(a5)
 	move.w	d0,$8CC0(a5)
-	clr.l	$769(a5)		; armes : tampon de l'image qui part (769, 76B : mots)
+	clr.l	$769(a5)		; weapons : buffer of the image that leaves (769, 76B : words)
 	moveq	#0,d6
 	moveq	#0,d7
 .w:	move.b	$C472(a5),d0
@@ -338,7 +338,7 @@ disp_3f068:
 	bsr	alloc_far
 	swap	d0
 	move.l	d0,$769(a5)
-.x:	clr.l	$75F(a5)		; curseur des messages
+.x:	clr.l	$75F(a5)		; cursor of the messages
 	tst.l	$763(a5)
 	beq.s	.y
 	moveq	#0,d6
@@ -393,9 +393,9 @@ disp_3f068:
 .nm2:	NONMOD	103
 .champs:	dc.w	4,$46BC,5,$46D0,2,$46E4,3,$46F8,-1
 
-; 0x3118d (preparation de la mission) : textes radio des pilotes nommes des 32 fiches (classe 6EA0 - 5 :
-; 0-7, et au-dela de 8 : parleur - 1 et drapeaux du pilote 0x44dc4), puis des parleurs 13 et 12
-; (Kilrathi, Confederation) ; visages non charges (comme l'original sans memoire paginee : AE0 = 0)
+; 0x3118d (preparation of the mission) : radio texts of the named pilots of the 32 records (class 6EA0 - 5 :
+; 0-7, and from 8 on : speaker - 1 and flags of the pilot 0x44dc4), then of speakers 13 and 12
+; (Kilrathi, Confederation) ; faces not loaded (like the original without paged memory : AE0 = 0)
 texts_radio:
 	ENTER
 	moveq	#0,d4
@@ -430,10 +430,10 @@ texts_radio:
 	bsr.s	texts_speaker
 	LEAVE
 
-; 0x3107a : d0.w = p : les 11 textes radio du parleur p (COMMUNIC.DAT, dans mission.bin : 80 octets
-; par texte, 11 par parleur), chacun dans le tas lointain (sa longueur + 1), pointeurs en 8ED6 + 0x2C p
-; + 4 k ; un parleur deja charge : textes recopies a la meme place (l'original les rend et les
-; realloue)
+; 0x3107a : d0.w = p : the 11 radio texts of speaker p (COMMUNIC.DAT, in mission.bin : 80 bytes
+; per text, 11 per speaker), each in the far heap (its length + 1), pointers at 8ED6 + 0x2C p
+; + 4 k ; a speaker already loaded : texts copied to the same place (the original frees and
+; reallocates them)
 texts_speaker:
 	ENTER
 	move.w	d0,d4
@@ -446,8 +446,8 @@ texts_speaker:
 	add.l	d0,a2
 	move.w	d5,d0
 	mulu	#$50,d0
-	add.l	d0,a2			; texte
-	moveq	#0,d6			; longueur (80 au plus)
+	add.l	d0,a2			; text
+	moveq	#0,d6			; length (80 at most)
 .n:	cmp.w	#$50,d6
 	beq.s	.m
 	tst.b	(a2,d6.w)
@@ -478,8 +478,8 @@ texts_speaker:
 	blt.s	.l
 	LEAVE
 
-; --- cockpit a l'ecran (0x3ea73) -------------------------------------------------------------------
-; 0x3e9f7 : couleurs des voyants (B9 a BE) et du fond de la vue depuis 2E00 (DAC)
+; --- cockpit on screen (0x3ea73) ---------------------------------------------------------------------
+; 0x3e9f7 : colours of the lights (B9 to BE) and of the background of the view from 2E00 (DAC)
 colours_3e9f7:
 	lea	$2E00(a5),a0
 	lea	$A868(a5),a1
@@ -504,7 +504,7 @@ colours_3e9f7:
 	lea	$9EFC(a5),a0
 	bra	dac_word
 
-; registre d0.w du DAC <- octets bas des mots (a0), 2(a0), 4(a0)
+; DAC register d0.w <- low bytes of the words (a0), 2(a0), 4(a0)
 dac_word:
 	move.l	a1,-(sp)
 	move.w	d0,-(sp)
@@ -525,7 +525,7 @@ dac_word:
 	move.l	(sp)+,a1
 	rts
 
-; 0x245c7 : quatre voyants fixes (bloc 4 du fichier du cockpit)
+; 0x245c7 : four fixed lights (block 4 of the cockpit's file)
 lights_245c7:
 	movem.l	d4-d5,-(sp)
 	tst.l	$75B(a5)
@@ -559,7 +559,7 @@ lights_245c7:
 	movem.l	(sp)+,d4-d5
 	rts
 
-; 0x5386 : tampon de la vue alloue (0xdc35), s'il n'existe pas
+; 0x5386 : buffer of the view allocated (0xdc35), if it does not exist
 view_5386:
 	tst.w	$C2(a5)
 	beq.s	.f
@@ -568,11 +568,11 @@ view_5386:
 	bra	alloc_view
 .f:	rts
 
-; 0x3ea73 : vue d0.w du cockpit (0 au debut de l'etape)
+; 0x3ea73 : view d0.w of the cockpit (0 at the start of the stage)
 disp_3ea73:
 	ENTER
 	move.w	d0,d4
-	tst.w	$8D96(a5)		; (message radio en cours : arrete, 0x26004)
+	tst.w	$8D96(a5)		; (radio message in progress : stopped, 0x26004)
 	ble.s	.r0
 	bsr	radio_26004
 .r0:	cmp.b	$3BEE(a5),d4
@@ -586,7 +586,7 @@ disp_3ea73:
 .a:	tst.w	C_VIEW(a5)		; (0x5363)
 	beq.s	.b
 	clr.w	C_VIEW(a5)
-.b:	lea	C_SCREEN(a5),a0		; 9EA2 sauve, decoupe de l'ecran entier
+.b:	lea	C_SCREEN(a5),a0		; 9EA2 saved, clipping of the whole screen
 	lea	ea_saved,a1
 	moveq	#4-1,d0
 .s:	move.l	(a0)+,(a1)+
@@ -646,19 +646,19 @@ disp_3ea73:
 .r:	move.l	(a0)+,(a1)+
 	dbra	d0,.r
 .f:	LEAVE
-.v4:	moveq	#5,d5			; plein ecran : 6 (mort) 320 x 200, geometrie 5
+.v4:	moveq	#5,d5			; full screen : 6 (death) 320 x 200, geometry 5
 	cmp.w	#6,d4
 	beq.s	.v4g
-	cmp.w	#7,d4			; 7 (capsule d'ejection) : COCKPIT.VGA bloc 7 (ou 9D7A),
-	bne.s	.v4a			;  geometrie 0 de la table de la capsule (9EB2)
+	cmp.w	#7,d4			; 7 (ejection pod) : COCKPIT.VGA block 7 (or 9D7A),
+	bne.s	.v4a			;  geometry 0 of the pod's table (9EB2)
 	moveq	#0,d5
 	move.w	#C_SCREEN,p_desc
 	move.l	$9D7A(a5),d0
 	bne.s	.v4c
 	handle	#8,#7,d0
 	bra.s	.v4c
-.v4a:	cmp.w	#4,d4			; 4 (pilote automatique) 320 x 128 en y = 24 : cadre
-	bne	.nm2			;  (COCKPIT.VGA bloc 6, si 2E06 = 1)
+.v4a:	cmp.w	#4,d4			; 4 (autopilot) 320 x 128 at y = 24 : frame
+	bne	.nm2			;  (COCKPIT.VGA block 6, if 2E06 = 1)
 	moveq	#4,d5
 	cmp.w	#1,$2E06(a5)
 	bne.s	.v4g
@@ -688,20 +688,20 @@ disp_3ea73:
 .r4:	move.l	(a0)+,(a1)+
 	dbra	d0,.r4
 	bra	.f
-.nm2:	NONMOD	105			; (autre vue du cockpit)
+.nm2:	NONMOD	105			; (other view of the cockpit)
 .nm3:	NONMOD	106			; (0x243eb)
 
-; --- mot du PC a une adresse quelconque (carte) -------------------------------------------------
-; d0.w = adresse dans le DGROUP -> d0.w = mot petit-boutiste du PC qui y est (les champs de la
-; carte sont en ordre 68000 : disp_map donne, pour chaque octet du PC, sa place dans a5)
+; --- PC word at any address (map) --------------------------------------------------------------------
+; d0.w = address in the DGROUP -> d0.w = little-endian PC word that is there (the fields of the
+; map are in 68000 order : disp_map gives, for each PC byte, its place in a5)
 pc_word:
 	movem.l	d1/a0,-(sp)
 	move.l	disp_map,a0
 	and.l	#$ffff,d0
 	move.w	d0,d1
 	addq.w	#1,d1
-	move.w	(a0,d1.l*2),d1		; place de l'octet haut
-	move.w	(a0,d0.l*2),d0		; place de l'octet bas
+	move.w	(a0,d1.l*2),d1		; place of the high byte
+	move.w	(a0,d0.l*2),d0		; place of the low byte
 	and.l	#$ffff,d0
 	and.l	#$ffff,d1
 	move.b	(a5,d1.l),d1
@@ -711,8 +711,8 @@ pc_word:
 	movem.l	(sp)+,d1/a0
 	rts
 
-; disp_map (64 K mots) depuis la carte d'images.bin (fichier $FFFF, bloc 2 : (adresse, nombre,
-; taille) en mots, fin 0)
+; disp_map (64 K words) from the map of images.bin (file $FFFF, block 2 : (address, number,
+; size) in words, end 0)
 init_map:
 	move.l	disp_map,a0
 	moveq	#0,d0
@@ -720,13 +720,13 @@ init_map:
 	addq.l	#1,d0
 	cmp.l	#$10000,d0
 	blo.s	.i
-	move.l	#$FFFF0003,d0		; (poignee : fichier $FFFF, bloc 2)
+	move.l	#$FFFF0003,d0		; (handle : file $FFFF, block 2)
 	bsr	images_block
 	move.l	disp_map,a1
-.e:	move.w	(a0)+,d0		; adresse
+.e:	move.w	(a0)+,d0		; address
 	beq.s	.f
-	move.w	(a0)+,d1		; nombre
-	move.w	(a0)+,d2		; taille (2 ou 4)
+	move.w	(a0)+,d1		; number
+	move.w	(a0)+,d2		; size (2 or 4)
 	subq.w	#1,d1
 .k:	moveq	#0,d3
 	move.w	d0,d3
@@ -734,8 +734,8 @@ init_map:
 	bne.s	.l
 	move.w	d3,d4
 	addq.w	#1,d4
-	move.w	d4,(a1,d3.l*2)		; octet bas du PC -> +1
-	move.w	d3,2(a1,d3.l*2)		; octet haut -> +0
+	move.w	d4,(a1,d3.l*2)		; low PC byte -> +1
+	move.w	d3,2(a1,d3.l*2)		; high byte -> +0
 	bra.s	.n
 .l:	move.w	d3,d4
 	addq.w	#3,d4
@@ -750,7 +750,7 @@ init_map:
 	bra.s	.e
 .f:	rts
 
-; d0.l = ($FFFF << 16) + bloc + 1 : entree speciale d'images.bin -> a0 (sans le cache des poignees)
+; d0.l = ($FFFF << 16) + block + 1 : special entry of images.bin -> a0 (without the cache of the handles)
 images_block:
 	move.l	d0,d1
 	subq.w	#1,d1
@@ -769,24 +769,24 @@ images_block:
 	add.l	d0,a0
 	rts
 
-; Affichage pret : images.bin en disp_images, tampons disp_screen / disp_view / disp_heap, disp_map
-; (128 Ko) ; table de recoloriage, palette de depart, trigonometrie de SUPERTM, carte.
+; Display ready : images.bin at disp_images, buffers disp_screen / disp_view / disp_heap, disp_map
+; (128 KB) ; recolouring table, starting palette, trigonometry of SUPERTM, map.
 init_display:
 	movem.l	d2-d4/a2,-(sp)
-	move.l	#$FFFF0001,d0		; recoloriage des caracteres
+	move.l	#$FFFF0001,d0		; recolouring of the characters
 	bsr	images_block
 	lea	disp_recol,a1
 	move.w	#256-1,d0
 .r:	move.b	(a0)+,(a1)+
 	dbra	d0,.r
-	move.l	#$FFFF0002,d0		; palette (768 octets)
+	move.l	#$FFFF0002,d0		; palette (768 bytes)
 	bsr	images_block
 	lea	disp_dac,a1
 	move.w	#768-1,d0
 .p:	move.b	(a0)+,(a1)+
 	dbra	d0,.p
 	move.w	#1,disp_dac_change
-	move.l	#$FFFF0004,d0		; |cos|, |sin| de SUPERTM (2 x 360 octets)
+	move.l	#$FFFF0004,d0		; |cos|, |sin| of SUPERTM (2 x 360 bytes)
 	bsr	images_block
 	move.l	a0,scl_trig
 	bsr	init_map
@@ -812,8 +812,8 @@ init_display:
 disp_near:	ds.w	1
 disp_far:	ds.w	1
 ea_saved:	ds.l	4
-disp_map:	ds.l	1		; table de 64 K mots
-disp_dac:	ds.b	768		; registres du DAC (6 bits)
+disp_map:	ds.l	1		; table of 64 K words
+disp_dac:	ds.b	768		; DAC registers (6 bits)
 disp_dac_change:	ds.w	1
 	even
 	section	text
