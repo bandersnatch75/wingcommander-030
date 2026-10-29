@@ -425,11 +425,11 @@ tx_hex:
 	and.l	#$ffff,d0
 .h:	move.w	d0,d1
 	and.w	#15,d1
-	move.b	.chiffres(pc,d1.w),-(a0)
+	move.b	.digits(pc,d1.w),-(a0)
 	lsr.w	#4,d0
 	bne.s	.h
 	rts
-.chiffres:	dc.b	"0123456789ABCDEF"
+.digits:	dc.b	"0123456789ABCDEF"
 
 ; 0x1074e : format a0, arguments txt_args. Keeps d2-d7/a2-a6.
 txt_printf:

@@ -406,11 +406,11 @@ main:
 .st:
 	endc
 	ifd	DIAG
-	NOTE	"fin : nm_code",nm_code
-	NOTE	"  tours",turns
+	NOTE	"end : nm_code",nm_code
+	NOTE	"  turns",turns
 	bsr	traps_restore
 	endc
-	NOTE	"sortie : palette rendue",d0
+	NOTE	"exit : palette given back",d0
 	bsr	remove_ikbd
 	rts
 
@@ -1795,17 +1795,17 @@ hex:	movem.l	d1-d3,-(sp)
 	tst.w	d1
 	bne.s	.s
 .e:	moveq	#1,d3
-	move.b	.chif(pc,d2.w),(a0)+
+	move.b	.hexd(pc,d2.w),(a0)+
 .s:	dbra	d1,.h
 	movem.l	(sp)+,d1-d3
 	rts
-.chif:	dc.b	"0123456789ABCDEF"
+.hexd:	dc.b	"0123456789ABCDEF"
 msg_b1:	dc.b	"MEASURE ",0
-msg_b2:	dc.b	" : tour ",0		; (short lines : desktop in 40 columns)
+msg_b2:	dc.b	" : turn ",0		; (short lines : desktop in 40 columns)
 msg_b3:	dc.b	" conv ",0
 msg_b4:	dc.b	0
 msg_b5:	dc.b	"MEASURE ",0
-msg_b6:	dc.b	" sans image ",0
+msg_b6:	dc.b	" no frame ",0
 	even
 	endc
 
@@ -1816,13 +1816,13 @@ msg_b6:	dc.b	" sans image ",0
 diag_start:
 	bsr	diag_clear
 	bsr	traps_set
-	NOTE	"debut : ecran (a6)",a6
-	NOTE	"  vga_marge",vga_margin
+	NOTE	"start : screen (a6)",a6
+	NOTE	"  vga_margin",vga_margin
 	NOTE	"  vbl_60",vbl_60
-	NOTE	"  mode_videl",videl_mode
+	NOTE	"  videl_mode",videl_mode
 	bsr	diag_videl
 	move.l	d0,diag_v
-	NOTE	"  Videl (adresse affichee)",diag_v
+	NOTE	"  Videl (address shown)",diag_v
 	move.w	#2,-(sp)		; Physbase
 	trap	#14
 	addq.l	#2,sp
@@ -1853,7 +1853,7 @@ diag_start:
 	dbra	d7,.w
 	bsr	diag_videl
 	move.l	d0,diag_v
-	NOTE	"bandes montrees : Videl",diag_v
+	NOTE	"bands shown : Videl",diag_v
 	move.w	#2,-(sp)
 	trap	#14
 	addq.l	#2,sp
@@ -1865,7 +1865,7 @@ diag_start:
 ; index and of the true colour screen, first colours
 diag_state:
 	NOTE	"image",diag_img
-	NOTE	"  tours",turns
+	NOTE	"  turns",turns
 	bsr	diag_videl
 	move.l	d0,diag_v
 	NOTE	"  Videl",diag_v
@@ -1873,28 +1873,28 @@ diag_state:
 	move.l	#768,d1
 	bsr	diag_sum
 	move.l	d0,diag_v
-	NOTE	"  somme DAC",diag_v
+	NOTE	"  sum DAC",diag_v
 	NOTE	"  DAC 0-3",disp_dac
 	ifd	SCREEN16
 	lea	disp_pal565,a0
 	move.l	#512,d1
 	bsr	diag_sum
 	move.l	d0,diag_v
-	NOTE	"  somme RGB565",diag_v
+	NOTE	"  sum RGB565",diag_v
 	NOTE	"  RGB565 0-1",disp_pal565
 	else
 	lea	disp_pal_v,a0
 	move.l	#1024,d1
 	bsr	diag_sum
 	move.l	d0,diag_v
-	NOTE	"  somme palette (Videl)",diag_v
+	NOTE	"  sum palette (Videl)",diag_v
 	NOTE	"  palette 0",disp_pal_v
 	endc
 	move.l	disp_screen,a0
 	move.l	#64000,d1
 	bsr	diag_sum
 	move.l	d0,diag_v
-	NOTE	"  somme index",diag_v
+	NOTE	"  sum index",diag_v
 	move.l	disp_screen,a0
 	move.l	100*320+160(a0),diag_v
 	NOTE	"  index (160,100)",diag_v
@@ -1902,11 +1902,11 @@ diag_state:
 	move.l	#SCR_SIZE,d1
 	bsr	diag_sum
 	move.l	d0,diag_v
-	NOTE	"  somme ecran",diag_v
+	NOTE	"  sum screen",diag_v
 	move.l	screen_front,a0
 	move.l	(100*320+160)*2(a0),diag_v
-	NOTE	"  ecran (160,100)",diag_v
-	NOTE	"  aff_dac_change",disp_dac_change
+	NOTE	"  screen (160,100)",diag_v
+	NOTE	"  disp_dac_change",disp_dac_change
 	rts
 	endc
 
@@ -2125,11 +2125,11 @@ carre:
 .f:	movem.l	(sp)+,d0-d3/d5/a0
 	rts
 
-msg_nm:		dc.b	"Branche non modelisee ",0
-msg_ae:		dc.b	"Fin du vol : AE = ",0
-msg_turns:	dc.b	", tours : ",0
+msg_nm:		dc.b	"Branch not modelled ",0
+msg_ae:		dc.b	"End of the flight : AE = ",0
+msg_turns:	dc.b	", turns : ",0
 	ifd	CHECK_TC
-msg_vt:		dc.b	", pixels faux : ",0
+msg_vt:		dc.b	", wrong pixels : ",0
 	endc
 	even
 
@@ -2202,7 +2202,7 @@ dg_load:
 	endc
 
 	section	data
-msg_memory:	dc.b	"Memoire insuffisante",13,10,0
+msg_memory:	dc.b	"Not enough memory",13,10,0
 	ifd	SUM_STATE
 name_sum:	dc.b	"SOMME.BIN",0
 	endc

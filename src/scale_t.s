@@ -143,7 +143,7 @@ mesure:
 name:	dc.b	"ECHT.BIN",0
 	ifd	BENCH
 t_mes:	dc.b	"MEASURE turned reduction, 16 bits : ",0
-t_us:	dc.b	" us par image (moyenne des cas)",13,10,0
+t_us:	dc.b	" us per image (average of the cases)",13,10,0
 	endc
 	even
 payload:	incbin	"echt.bin"

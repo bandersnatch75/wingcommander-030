@@ -16,7 +16,7 @@ diag_note:
 .h:	rol.l	#4,d0
 	moveq	#15,d1
 	and.w	d0,d1
-	move.b	.chiffres(pc,d1.w),(a0)+
+	move.b	.digits(pc,d1.w),(a0)+
 	dbra	d2,.h
 	move.b	#13,(a0)+
 	move.b	#10,(a0)+
@@ -55,7 +55,7 @@ diag_note:
 	addq.l	#4,sp
 .f:	movem.l	(sp)+,d0-d7/a0-a6
 	rts
-.chiffres:	dc.b	"0123456789ABCDEF"
+.digits:	dc.b	"0123456789ABCDEF"
 
 ; VOLDIAG.TXT emptied. Keeps the registers.
 diag_clear:
@@ -149,7 +149,7 @@ piege:					; (sp) = return of the bsr (-> number), then the exception frame
 	NOTE	"EXCEPTION",d1
 	sub.l	#start,d3
 	NOTE	"  PC-start",d3
-	NOTE	"  adresse",d4
+	NOTE	"  address",d4
 	NOTE	"  SR",d2
 	move.l	#msg_exception,exit_msg
 	move.w	#1,exit_wait
@@ -158,7 +158,7 @@ piege:					; (sp) = return of the bsr (-> number), then the exception frame
 
 	section	data
 diag_name:	dc.b	"VOLDIAG.TXT",0
-msg_exception:	dc.b	"Exception : voir VOLDIAG.TXT",13,10,0
+msg_exception:	dc.b	"Exception : see VOLDIAG.TXT",13,10,0
 	even
 	section	bss
 diag_line:	ds.b	128
