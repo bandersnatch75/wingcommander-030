@@ -1038,3 +1038,31 @@ in `CLAUDE.md` (Architecture decisions).
 - aff68 : `function(..., count)` now fails when the routine is not over (it stopped silently).
 - **Next** : the attract demo before the menu (0x3cb5a, first part : "In the distant future...", the
   scripted combat, the logo zoomed, the credits), then the music.
+
+## 2026-10-29 : the attract demo (0x3cb5a, first part)
+- **Original** (overlay 11a5, before the menu ; skipped if Esc is held) : music 0x17, no frame (2E06 = 0),
+  the mission's images (0x3f51e(0)), AC = 2 (cinematic : in 0x2c0d0, the ships of type >= 12 follow
+  their scripts, **0x3e81e**, instead of a decision), the letters (TITLE.VGA block 1), the demo's images
+  (list 27BF within the memory budget) ; then again until a key : pilot records 0x20-0x2D free again,
+  wave **0x10** (fighters of order 8 : scripts at their "pilot" field, 6672-687B : 0 wait n, 1 turn by three
+  angles with a set point, 2 explode, 3 fire, 4 afterburner), TITLE.VGA block 0 (WING COMMANDER), the
+  camera scripted (**664C** : position, speed, rotation, view 15 full screen, a rotation speed : commands
+  4-8, a wait) ; 25 steps with "In the distant future..." (0x3e665), 110 steps of the fight, 100 steps
+  with the logo zoomed (**0x3ca60** : SUPERTM, scale 0x1000 / n, n from 200 to 16 by 4) ; the camera
+  forwards (150), wave **0x11** (an asteroid field), 660E = 1 (**0x49033** : the player at the camera, the
+  field's centre follows it), 12 credits (70 steps with the text, 40 without ; a key during the 40 : the
+  next text still played) ; with a sound card, steps until the music's end (0x7f2e). The waves 0x10,
+  0x11, the pilot records 0x20-0x2D and the scripts : initial data of WC.EXE (a mission's data do not
+  reach them).
+- Model `attract.py` (start, cycle, finish ; `ia.F_3e81e`, `asteroids.F_49033`, commands 4-8, 0xF, 0x10
+  of the scripted camera ; `ia.F_6ca0` returns 1 when a frame is rendered). **Checked** against the
+  original : `check_ia.py -q -s tools-py/wc/scripts/demo.txt N` (the demo plays after the introduction ;
+  every modelled function of the flight compared at each call) : 0 gap.
+- **68030** `src/attract.i` (`at_demo`) ; combat.i : `F_3e81e`, the camera's commands ; asteroids.i :
+  `F_49033`. `aff68.py DEMO=n` (a key at the n-th check) : **3 500 images out of 3 500** (two cycles), the
+  state : 0 gap. VOL.PRG : `demo_play` after the introduction (a step every two ticks of 50 Hz ; a key or a
+  click : the menu). Hatari : fight, text, logo, credits, asteroids ; a key : the menu. `state68` : the
+  camera's and ships' scripts (664C-687B), the texts' pointers (2666, 277F), the list 27BF, pilot records up
+  to 0x2D ; `images.bin` : TITLE.VGA block 0 ; `mission.bin` : sizes of the list 27BF's blocks.
+- Without a sound card on the Falcon (772C = 0) : no wait for the music's end between two cycles.
+- **Next** : the music (MIDI / MT-32, perhaps the DSP) : the intro's position 7730, the demo's end of music.

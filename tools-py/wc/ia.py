@@ -3487,6 +3487,27 @@ def F_3e769(m, k):
     m.so(0xC670, k, si)
 
 
+def F_3e81e(m, k):
+    """Script of ship k at each step (the attract demo, AC = 2 : instead of the decision) : command 0 :
+    BFC2 counted down, at 0 the next command ; 1 : once the three aimed angles reached, the next one (the
+    original's test : a boolean, the player's speed (CAE2) longer than the setpoint - 0x400, below the
+    setpoint + 0x400) ; 3, 4 : the next at once ; 2, other : nothing."""
+    c = m.o(0xB7B6, k)
+    if c == 0:
+        m.so(0xBFC2, k, m16(m.o(0xBFC2, k) - 1))
+        if m.o(0xBFC2, k) == 0:
+            F_3e769(m, k)
+    elif c == 1:
+        if m.o(AIMED_YAW, k) == 0 and m.o(AIMED_PITCH, k) == 0 and m.o(AIMED_ROLL, k) == 0:
+            length = s32(m.t.length(m.vec(SPEED)))
+            sp = m.l(SETPOINT + 4 * k)
+            b = 1 if length > s32(sp - 0x400) else 0
+            if b < s32(sp + 0x400):
+                F_3e769(m, k)
+    elif c in (3, 4):
+        F_3e769(m, k)
+
+
 def F_31763(m, k):
     """Starting order of ship k : navigation point (ADC4), according to the order (AE4C) ; named
     pilot (byte D1A2) from the level, aggressiveness 0."""
@@ -4333,7 +4354,8 @@ def F_2c0d0(m, i):
     if m.w(0xAC) == 4:
         return
     if m.w(0xAC) == 2 and m.o(TYPE, i) >= 12:
-        raise NotModelled("0x3e81e")
+        F_3e81e(m, i)
+        return
     t = m.o(TYPE, i)
     if t == 12:
         F_4310f(m, i)
@@ -4483,6 +4505,21 @@ def F_4a3b0(m):
             F_27bc4(m, t, k)
         elif op == 0xC:                  # position of 3BCC
             m.svec(pv(k), m.vec(pv(t)))
+        elif 4 <= op <= 8:               # rotation speed of the camera (4, 7 : negated) and its bound
+            a, bound = {4: (0xD24A, 0x6601), 5: (0xD24A, 0x6601), 6: (0xCA3A, 0x6603),
+                        7: (0xCA3A, 0x6603), 8: (0xCE98, 0x6605)}[op]
+            v = arg()
+            m.sw(a, m16(-v) if op in (4, 7) else v)
+            m.sw(bound, arg())
+        elif op == 0xF:                  # the camera's front towards 3BCC (not normalised), axes again
+            m.svec(FRONT + 12 * k, [s32(b - a) for a, b in zip(m.vec(pv(k)), m.vec(pv(t)))])
+            F_27c33(m, k)
+        elif op == 0x10:                 # 3BCC : the ship of the pilot record n (C974)
+            n = arg()
+            for si in range(10):
+                if m.o(0xC974, si) == n:
+                    m.sw(0x3BCC, si)
+                    break
         elif 0 <= op <= 0x10 and op != 0xD:
             raise NotModelled("command %d of the scripted camera (0x4a3b0)" % op)
         if m.w(m.w(0x9E9E) & 0xFFFF) == 0xD:
@@ -5500,9 +5537,9 @@ def F_6bfa(m):
 def F_6ca0(m):
     """End of a loop turn : rendering (0x6b06) ; TrainSim : time (0x6bfa), pause between the waves
     (C4) : at its end, player brought back to the centre if he is too far, time bonus, next
-    wave (307B) or end (AE = 1). Drawing and cockpit : boundaries."""
+    wave (307B) or end (AE = 1). Drawing and cockpit : boundaries. -> 1 if a frame was rendered."""
     if not F_6b06(m):
-        return
+        return 0
     m.display(0x221E2)
     F_6bfa(m)
     m.display(0x23DCC)
@@ -5527,6 +5564,7 @@ def F_6ca0(m):
         m.display(0x7A5E)
     else:
         m.display(0x8897)
+    return 1
 
 
 def loop_turn(m):

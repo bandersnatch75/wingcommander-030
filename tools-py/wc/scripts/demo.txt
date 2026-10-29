@@ -1,0 +1,2 @@
+# attract demo : no key (check_ia -q : the demo plays after the introduction)
+10 mouse 160 100

@@ -9,7 +9,7 @@
 #     table of the views (file ship_class + 0x11 : PCSHIP.V04, PCSHIP.V00 ; block 6) ; then the ejection
 #     pod (ship_class 0x108 : COCKPIT.VGA, block 8) ; the table of the series of the campaign (key 0x200 :
 #     CAMP.000 block 1, at DFCE, already in 68000 order) ;
-#   sizes : count, then (file, block : words ; size : long) of the images of the list
+#   sizes : count, then (file, block : words ; size : long) of the images of the lists (2D22, 27BF)
 #     2D22 (budget of 0x3e96f) ;
 #   scenery : scenery objects of the series (CAMP.000, block 0 : 13 x 4 x (image, yaw, pitch, roll)) ;
 #   radio texts : COMMUNIC.DAT as it is (14 speakers x 11 texts of 80 bytes : 0x3107a) ;
@@ -84,13 +84,15 @@ def main():
         cockpit += struct.pack(">HHH", cls, 0xE464, len(views)) + struct.pack(f">{len(words)}H", *words)
     t = mission.block("CAMP.000", 0)      # scenery objects of the series (f_3eeda : 4 x 4 words)
     scenery = struct.pack(f">{len(t) // 2}h", *struct.unpack(f"<{len(t) // 2}h", t))
-    sizes, n = b"", 0
-    si = 0x2D22
-    while m.w(si):
-        f, b = m.w(si + 2), m.w(si + 4)
-        sizes += struct.pack(">HHi", f, b, boundaries.size_block(m, f, b))
-        n += 1
-        si += 6
+    sizes, n, seen = b"", 0, set()
+    for si in (0x2D22, 0x27BF):          # (the lists of a mission's images, of the attract demo's)
+        while m.w(si):
+            f, b = m.w(si + 2), m.w(si + 4)
+            if (f, b) not in seen:
+                seen.add((f, b))
+                sizes += struct.pack(">HHi", f, b, boundaries.size_block(m, f, b))
+                n += 1
+            si += 6
     sizes = struct.pack(">H", n) + sizes
     radio = (mission.GAMEDAT / "COMMUNIC.DAT").read_bytes()
     camp = [x for x in MISSIONS if x[0] > 0]

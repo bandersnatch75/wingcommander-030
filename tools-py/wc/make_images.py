@@ -32,8 +32,8 @@ BLOCKS = {
     0: None,             # FONTS.FNT
     3: None,             # OBJECTS.VGA (scenery, fragments)
     8: None,             # COCKPIT.VGA
-    9: [1, 3, 4] + list(range(6, 0x12)),   # TITLE.VGA : letters of "Get Ready", the OriginFX logo's top
-                         #  (3), buttons of the menu (title_menu.py), the introduction (intro.py : 6-17), fire
+    9: [0, 1, 3, 4] + list(range(6, 0x12)),   # TITLE.VGA : WING COMMANDER (the attract demo), letters of
+                         #  "Get Ready", the OriginFX logo's top (3), buttons of the menu (title_menu.py), the introduction (intro.py : 6-17), fire
                          #  works of "Victory" (trainsim.py, 0x11)
     12: None,            # PLANETS.VGA
     14: [0],             # ARROW.VGA : cursor

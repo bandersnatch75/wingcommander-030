@@ -208,7 +208,15 @@ def F_48fcb(m, s, k):
 
 
 def F_49033(m):
-    raise ia.NotModelled("field d'asteroids, 660E (0x49033)")
+    """The field of the attract demo's credits (660E) : the player at the camera's place, with its axes,
+    the speed 100 forwards ; the area's centre at the camera (the field follows it)."""
+    k = ia.CAMERA_OBJECT
+    m.sw(PLAYER_SPEED, 0x64)
+    m.svec(pv(0), m.vec(pv(k)))
+    for a in (RIGHT, TOP, FRONT):
+        m.svec(a, m.vec(a + 12 * k))
+    m.svec(SPEED, [fmul(c, 0x64 << 8) for c in m.vec(FRONT)])
+    m.svec((m.w(ZONE) + 2) & 0xFFFF, m.vec(pv(k)))
 
 
 def F_490b7(m):

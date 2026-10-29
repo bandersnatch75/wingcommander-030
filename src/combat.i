@@ -3509,6 +3509,57 @@ F_31763:
 	movem.l	(sp)+,d4-d5
 	rts
 
+; d0.w = k : script of ship k at each step (the attract demo, AC = 2 : instead of the decision ;
+; 0x3e81e) : command 0 : BFC2 counted down, at 0 the next command ; 1 : once the three aimed angles
+; reached, the next one (the original's test : a boolean, the player's speed longer than the set point
+; - 0x400, below the set point + 0x400) ; 3, 4 : the next at once ; 2, other : nothing.
+F_3e81e:
+	movem.l	d4,-(sp)
+	move.w	d0,d4
+	OW	$b7b6,d4,d0
+	tst.w	d0
+	bne	.c1
+	OW	$bfc2,d4,d0
+	subq.w	#1,d0
+	OWS	$bfc2,d4,d0,d1
+	tst.w	d0
+	bne	.f
+	bra	.n
+.c1:	cmp.w	#1,d0
+	bne	.c3
+	OW	O_AIMED_L,d4,d0
+	tst.w	d0
+	bne	.f
+	OW	O_AIMED_T,d4,d0
+	tst.w	d0
+	bne	.f
+	OW	O_AIMED_R,d4,d0
+	tst.w	d0
+	bne	.f
+	lea	O_SPEED(a5),a0
+	movem.l	d4,-(sp)
+	bsr	m_long
+	movem.l	(sp)+,d4
+	OL	O_SETPOINT,d4,d1
+	move.l	d1,d2
+	sub.l	#$400,d2
+	moveq	#0,d3
+	cmp.l	d2,d0
+	ble	.b
+	moveq	#1,d3
+.b:	add.l	#$400,d1
+	cmp.l	d1,d3
+	bge	.f
+	bra	.n
+.c3:	cmp.w	#3,d0
+	beq	.n
+	cmp.w	#4,d0
+	bne	.f
+.n:	move.w	d4,d0
+	bsr	F_3e769
+.f:	movem.l	(sp)+,d4
+	rts
+
 ; d0.w = k : next command of the script of ship k (address C670 + 2 k, advanced) -> B7B6 (0x3e769) :
 ; 0 word BFC2 ; 1 aimed angles (yaw, pitch, roll) and set point (word << 8) ; 2 destruction ; 3 fire
 ; (0x2f726) ; 4 state 1 ; other : nothing.
@@ -4460,8 +4511,7 @@ F_2c0d0:
 	cmp.w	#2,$ac(a5)
 	bne	.a
 	cmp.w	#12,d1
-	blt	.a
-	NONMOD	90
+	bge	F_3e81e			; (the attract demo : the ship's script)
 .a:	cmp.w	#12,d1
 	beq	F_4310f
 	cmp.w	#1,d1
@@ -4923,11 +4973,60 @@ cs_command:
 	moveq	#CAMERA_OBJECT,d1
 	bra	F_27bc4
 .cc:	cmp.w	#$c,d0
-	bne.s	.nm
+	bne.s	.c4
 	move.w	$3bcc(a5),d0
 	OV	O_POS,d0,a0,d1
 	lea	O_POS+12*CAMERA_OBJECT(a5),a1
 	bra	v_copy
+.c4:	cmp.w	#4,d0			; 4 to 8 : a rotation speed of the camera (4, 7 : negated) and
+	blt.s	.cf			;  its bound
+	cmp.w	#8,d0
+	bgt.s	.cf
+	move.w	d0,-(sp)
+	sub.w	#4,d0
+	add.w	d0,d0
+	add.w	d0,d0
+	lea	.rs(pc,d0.w),a1
+	bsr	cs_arg
+	cmp.w	#4,(sp)
+	beq.s	.ng
+	cmp.w	#7,(sp)
+	bne.s	.ps
+.ng:	neg.w	d0
+.ps:	moveq	#0,d1
+	move.w	(a1)+,d1
+	move.w	d0,(a5,d1.l)
+	bsr	cs_arg
+	moveq	#0,d1
+	move.w	(a1),d1
+	move.w	d0,(a5,d1.l)
+	addq.l	#2,sp
+	rts
+.rs:	dc.w	$D24A,$6601,$D24A,$6601,$CA3A,$6603,$CA3A,$6603,$CE98,$6605
+.cf:	cmp.w	#$f,d0			; the camera's front towards 3BCC (not normalised), axes again
+	bne.s	.c10
+	move.w	$3bcc(a5),d0
+	OV	O_POS,d0,a0,d1
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	lea	O_POS+12*CAMERA_OBJECT(a5),a0
+	bsr	v_minus
+	moveq	#CAMERA_OBJECT,d0
+	bra	o_reorthonormalise
+.c10:	cmp.w	#$10,d0			; 3BCC : the ship of the pilot record n (C974)
+	bne.s	.nm
+	bsr	cs_arg
+	moveq	#0,d1
+.s:	move.w	d1,d2
+	add.w	d2,d2
+	cmp.w	$C974(a5,d2.w),d0
+	beq.s	.so
+	addq.w	#1,d1
+	cmp.w	#10,d1
+	blt.s	.s
+	rts
+.so:	move.w	d1,$3bcc(a5)
+	rts
 .nm:	NONMOD	201			; other command of the scripted camera
 ; next argument of the script -> d0.l (signed word) ; keeps a0-a1
 cs_arg:	moveq	#0,d1

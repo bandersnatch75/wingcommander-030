@@ -527,6 +527,34 @@ F_48fcb:
 .f:	movem.l	(sp)+,d4-d5
 	rts
 
+; the field of the attract demo's credits (660E ; 0x49033) : the player at the camera's place, with its
+; axes, the speed 100 forwards ; the area's centre at the camera (the field follows it).
+F_49033:
+	move.w	#$64,A_SPEED(a5)
+	lea	O_POS+12*CAMERA_OBJECT(a5),a0
+	lea	O_POS(a5),a1
+	bsr	v_copy
+	lea	O_RIGHT+12*CAMERA_OBJECT(a5),a0
+	lea	O_RIGHT(a5),a1
+	bsr	v_copy
+	lea	O_TOP+12*CAMERA_OBJECT(a5),a0
+	lea	O_TOP(a5),a1
+	bsr	v_copy
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a0
+	lea	O_FRONT(a5),a1
+	bsr	v_copy
+	lea	O_FRONT(a5),a0
+	lea	O_SPEED(a5),a1
+	bsr	v_copy
+	move.l	a1,a0
+	move.l	#$64<<8,d0
+	bsr	v_times
+	moveq	#0,d0
+	move.w	A_ZONE(a5),d0
+	lea	2(a5,d0.l),a1
+	lea	O_POS+12*CAMERA_OBJECT(a5),a0
+	bra	v_copy
+
 ; each scenery frame inside an area (0x490b7) : places of the field followed (0x48fcb) ; a free
 ; place : new object, all the more often as the player goes fast.
 F_490b7:
@@ -534,10 +562,12 @@ F_490b7:
 	moveq	#-1,d5
 	tst.w	$660e(a5)
 	beq.s	.v
-	NONMOD	144			; asteroid field, 660E (0x49033)
+	bsr	F_49033			; (the attract demo's credits)
+	bra.s	.v2
 .v:	moveq	#0,d0
 	bsr	F_2d1ed
 	move.w	d0,A_SPEED(a5)
+.v2:
 	moveq	#0,d4
 .p:	move.b	A_PLACES(a5,d4.w),d0
 	ext.w	d0

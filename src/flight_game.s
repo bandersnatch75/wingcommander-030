@@ -194,7 +194,8 @@ main:
 	bra	.bar
 	endc
 	ifnd	NO_INTRO
-	bsr	intro_play		; the introduction (the conductor), then the title
+	bsr	intro_play		; the introduction (the conductor), then the title : the attract
+	bsr	demo_play		;  demo, the menu
 	endc
 	bsr	title_menu		; title menu : Start Vega Campaign, or keys 1 to 4 : TrainSim
 	lea	state_mem,a5
@@ -667,6 +668,22 @@ intro_play:
 	clr.l	hook_clock
 	clr.l	hook_tick
 	clr.l	hook_fadein
+	move.w	#1,disp_dac_change
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+; The attract demo (attract.i : at_demo) : a step every two ticks of 50 Hz (image_cine, like the
+; flight) ; a key newly pressed or a click : the end.
+demo_play:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	#ip_key,hook_key
+	bsr	kb_reset
+	move.b	mouse_buttons,tmn_buttons
+	bsr	clock50
+	move.l	d0,last
+	move.w	#1,disp_dac_change
+	lea	at_demo,a0
+	bsr	logique
+	clr.l	hook_key
 	move.w	#1,disp_dac_change
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
@@ -2318,6 +2335,7 @@ msg_vt:		dc.b	", wrong pixels : ",0
 	include	"bar.i"
 	include	"barracks.i"
 	include	"intro.i"
+	include	"attract.i"
 	include	"departure.i"
 	include	"display.i"
 	endc

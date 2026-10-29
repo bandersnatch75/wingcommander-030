@@ -2068,12 +2068,11 @@ F_6ca0:
 	beq	.g
 	clr.w	$b4(a5)
 	move.l	#$7a5e,d0
-	bra	call_display
+	bra.s	.h
 .g:	move.l	#$8897,d0
-	bra	call_display
+.h:	bsr	call_display
+	moveq	#1,d0			; (-> d0 = 1 : a frame rendered)
 .f:	rts
-; A turn of the flight loop (0x6ec3) : commands, step, rendering, cockpit (0x24bba, hook) ->
-; d0 = 0, or AE (end of the flight).
 ; A turn of the flight loop (0x6ec3) -> d0.l = AE. The navigation map asked by the commands (key N :
 ; map_request) : at once, the caller plays the map then loop_turn_rest.
 loop_turn:

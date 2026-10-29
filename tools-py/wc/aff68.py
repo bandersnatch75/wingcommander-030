@@ -46,7 +46,7 @@ import flight  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "build/u68"
 MODULES = ["flight.i", "ia.i", "combat.i", "loop.i", "mission.i", "asteroids.i", "scale.i", "pilots.i",
-           "text.i", "cockpit.i", "instruments.i", "departure.i", "navmap.i", "briefing.i", "autopilot.i", "death.i", "ejection.i", "landing.i", "debriefing.i", "mission_end.i", "funeral.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i", "intro.i"]
+           "text.i", "cockpit.i", "instruments.i", "departure.i", "navmap.i", "briefing.i", "autopilot.i", "death.i", "ejection.i", "landing.i", "debriefing.i", "mission_end.i", "funeral.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i", "intro.i", "attract.i"]
 SYMS = ["disp_cine", "disp_fade_seen", "disp_images", "disp_screen", "disp_view", "disp_heap", "disp_map", "disp_dac", "si_6e29",
         "nm_code", "disp_script", "disp_near", "disp_far", "disp_skip", "flight_fast", "map_request"]
 DGROUP, SCREEN, VIEW, HEAP, MAP, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
@@ -608,6 +608,8 @@ def main():
         return barracks_case(m, u)
     if __import__("os").environ.get("INTRO"):
         return intro_case(m, u)
+    if __import__("os").environ.get("DEMO"):
+        return demo_case(m, u, int(__import__("os").environ["DEMO"]))
     if __import__("os").environ.get("FORCED"):      # FORCED=1 : TrainSim stage 2 of a new campaign
         for a, v in ((0x3004, 1), (0x3079, 2), (0xC178, 0x10)):   # (3004 : the wave forced ; C178 :
                                                                    #  as the title leaves it)
@@ -1033,6 +1035,35 @@ def bar_case(m, u):
     if not compare(m, u, "bar : finish"):
         return 1
     print("bar : 0 gap")
+    return 0
+
+
+def demo_case(m, u, n):
+    """DEMO=n : the attract demo (attract.py / attract.i) after the init, a key at the n-th check (0x7944) :
+    each image compared, then the state (DGROUP, screen) at the end."""
+    import attract
+    u.images_model.clear()
+    u.cine_n[0] = 0
+    u.cine_gaps.clear()
+    m.image = lambda: u.images_model.append(bytes(m.ram[0xA0000:0xA0000 + 64000]))
+    m.key_left = n
+    try:
+        attract.demo(m)
+    except ia.NotModelled as e:
+        print("demo : model :", e)
+        return 1
+    u.write_var("at_key_left", n, ">l")
+    u.mu.mem_write(u.syms["hook_key"], struct.pack(">L", u.syms["at_key_left_hook"]))
+    u.function("at_demo", count=4_000_000_000)
+    nm = struct.unpack(">h", u.read(u.syms["nm_code"], 2))[0]
+    if nm:
+        print("demo : branch not modelled", nm)
+        return 1
+    print(f"  (demo : {len(u.images_model)} images, 68030 {u.cine_n[0]}, {len(u.cine_gaps)} different)")
+    if u.cine_gaps or u.cine_n[0] != len(u.images_model) or not compare(m, u, "demo"):
+        print("demo : gaps", u.cine_gaps[:4])
+        return 1
+    print("demo : 0 gap")
     return 0
 
 

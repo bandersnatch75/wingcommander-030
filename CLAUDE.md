@@ -115,7 +115,8 @@ Old (French) names -> new : `docs/english-names.txt`.
   `p_view_tactical`), the navigation map N (`navmap.i` `map_fl_*`, VOL.PRG `map_play` ;
   `MAP=n [MAP_ESC=1] KEYS="t:31" aff68.py c` : n turns of the map) ; the introduction before the menu
   (`src/intro.i`, model `intro.py`, `check_intro.py [-n]` against the original, `INTRO=1 aff68.py 0 1` ;
-  `-DNO_INTRO` : without) ; `KEYS="t:code,..." aff68.py` : keys at turn t ; `check_ia.py -r "step:key"`,
+  `-DNO_INTRO` : without), then the attract demo (`src/attract.i`, model `attract.py`, `DEMO=n aff68.py 0 1` :
+  a key at the n-th check ; `check_ia.py -q -s tools-py/wc/scripts/demo.txt N` against the original) ; `KEYS="t:code,..." aff68.py` : keys at turn t ; `check_ia.py -r "step:key"`,
   `check_pc.py -k "step:key"` (bench.KEYS : f1-f12...) ;
   `-DSTART_MISSION` : VOL.PRG starts with mission 1, without briefing) ;
   keys 1 to 4 : TrainSim against opponent n ; Esc : exit ; `MENU=1 aff68.py` : menu compared

@@ -73,6 +73,7 @@ GLOBALS = (
     (0xB856, 3, 4), (0xBE1A, 3, 4), (0x914C, 2, 2), (0xC362, 1, 2), (0xC9F, 3, 4),
     # preparation of a mission (mission.i) : image handles, cockpit, navigation points
     (0x2CDA, 34, 2), (0x2D22, 13, 2), (0x2DD0, 22, 2),   # lists of images (field, file, block)
+    (0x27BF, 7, 2),                                       # (the attract demo's, attract.py)
     (0x64CE, 10, 2),   (0xBFE0, 10, 2), (0x1E6E, 2, 2), (0x8A54, 1, 2), (0x9D90, 1, 2),
     (0x470C, 20, 2), (0x4734, 20, 2),             # attachment points of the cockpits (8 bytes)
     (0x9D88, 1, 4), (0x9D60, 1, 4), (0x9F46, 1, 4), (0x75B, 1, 4), (0x9EF8, 1, 4),
@@ -186,6 +187,8 @@ GLOBALS = (
     # introduction (intro.py) : the musicians' letters (pointers) and places, the blocks, the music's
     # position, 2E14
     (0x39C9, 10, 2), (0x39DD, 4 * 10, 2), (0x9E66, 14, 4), (0x7730, 1, 2), (0x2E14, 1, 2),
+    # attract demo (attract.py) : the camera's script (664C), then the ships' scripts (6672 to 687B)
+    (0x664C, (0x687C - 0x664C) // 2, 2), (0x2666, 1, 2), (0x277F, 12, 2),   # (and its texts)
 ) + tuple((0x136E + 16 * p + k, 1, 2) for p in range(8) for k in (0, 2, 4, 6, 8, 0xD)
 ) + tuple((0x9912 + 0x26 * k + 0x1E, 1, 2) for k in range(9)   # ranks of the pilots (98CA) and of the player
 ) + tuple((0x9DB3 + 5 * k, 1, 4) for k in range(6)      # (scores of the high score table)
@@ -206,7 +209,7 @@ CLASSES, NCLASSES, TCLASS = 0x49DC, 0x3A, 0x6F             # (0x3B, 0x3C : speci
 CLASS_WORDS = (0, 2, 4, 6, 8, 0xA, 0x10, 0x12, 0x14, 0x16, 0x18, 0x1A, 0x20, 0x22, 0x24, 0x26, 0x5B, 0x5D,
                0x5F, 0x61, 0x63, 0x65) + tuple(0x29 + 5 * k + d for k in range(10) for d in (0, 2))
 CLASS_LONGS = (0xC, 0x1C, 0x67, 0x6B)
-PILOTS, NPILOTES, TPILOTE = 0x6E80, 0x20, 0x2A
+PILOTS, NPILOTES, TPILOTE = 0x6E80, 0x2E, 0x2A             # (0x20-0x2D : the attract demo's)
 PILOT_WORDS = (0, 2, 6, 0x15, 0x17, 0x19, 0x1C, 0x20)
 PILOT_LONGS = (9, 0xD, 0x11)                                      # offset (vector)
 WAVES, NWAVES, TWAVE = 0x682F, 21, 0x4D                         # (689B : points, + 0x1F)
