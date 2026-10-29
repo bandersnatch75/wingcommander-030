@@ -1,12 +1,12 @@
-; scale_straight.i - angles 0, 90, 180, 270 de SUPERTM.DRV (toutes echelles, quatre miroirs), au
-; pixel pres (inclus par scale.i). Specification : tools-py/wc/scale.py (axe, axe_90_agrandi,
-; _Q_REDUC, _Q_AGR, _remplir, _quart_agrandi_decoupe).
-; Chaque axe est une table d'intervalles d'ecran [a, b[ par indice de l'image (dr_tx : colonnes
-; d'ecran, dr_ty : lignes) ; a 0 degre, la colonne c de l'image va en x, la ligne r en y ; a 90,
-; transpose (ligne r -> x, colonne c -> y). Le trace remplit les rectangles, limites au rectangle
-; de decoupe. A 90 degres en agrandissement, image qui deborde : nombre de pixels restant d'un
-; segment teste comme un octet signe (l'original ne trace pas les segments de 128 pixels et plus,
-; sauf le pixel coupe par le bord d'arrivee, avec la valeur du premier : _quart_agrandi_decoupe).
+; scale_straight.i - angles 0, 90, 180, 270 of SUPERTM.DRV (all scales, four mirrors), to the
+; pixel (included by scale.i). Specification : tools-py/wc/scale.py (axis, axis_90_enlarged,
+; _Q_REDUC, _Q_ENL, _fill, _quarter_enlarged_cut).
+; Each axis is a table of screen intervals [a, b[ by index in the image (dr_tx : screen
+; columns, dr_ty : lines) ; at 0 degree, column c of the image goes to x, line r to y ; at 90,
+; transposed (line r -> x, column c -> y). The drawing fills the rectangles, limited to the clip
+; rectangle. At 90 degrees enlarged, an image that overflows : number of pixels left in a
+; segment tested as a signed byte (the original does not draw segments of 128 pixels or more,
+; except the pixel cut by the arrival edge, with the first one's value : _quarter_enlarged_cut).
 
 	section	text
 
@@ -21,23 +21,23 @@ rot_straight:
 	sub.w	#180,d0
 	eor.w	#$30,d1
 .a:	move.w	d1,dr_f
-	move.w	(a0),d2			; droite
-	move.w	2(a0),d3		; gauche
-	move.w	4(a0),d4		; haut
-	move.w	6(a0),d5		; bas
+	move.w	(a0),d2			; right
+	move.w	2(a0),d3		; left
+	move.w	4(a0),d4		; top
+	move.w	6(a0),d5		; bottom
 	move.w	d3,dr_W
 	add.w	d2,dr_W
-	addq.w	#1,dr_W			; largeur = gauche + droite + 1
+	addq.w	#1,dr_W			; width = left + right + 1
 	move.w	d4,dr_H
 	add.w	d5,dr_H
-	addq.w	#1,dr_H			; hauteur = haut + bas + 1
+	addq.w	#1,dr_H			; height = top + bottom + 1
 	clr.w	dr_quarter
 	tst.w	d0
 	bne	.q90
-	; 0 degre : colonnes en x (gauche / droite, miroir $10), lignes en y (haut / bas, $20)
+	; 0 degree : columns in x (left / right, mirror $10), lines in y (top / bottom, $20)
 	clr.w	dr_tr
 	move.w	scl_x,d0
-	move.w	d3,d1			; (avant : gauche, arriere : droite)
+	move.w	d3,d1			; (front : left, back : right)
 	moveq	#$10,d7
 	and.w	dr_f,d7
 	beq.s	.x0
@@ -57,14 +57,14 @@ rot_straight:
 	lea	dr_ty,a1
 	bsr	dr_axis
 	bra	.tables
-.q90:	move.w	#1,dr_tr		; 90 degres : lignes de l'image en x, colonnes en y
+.q90:	move.w	#1,dr_tr		; 90 degrees : lines of the image in x, columns in y
 	move.w	dr_f,d0
-	lsr.w	#2,d0			; (drapeaux / $10 x 4 : entree des tables de 4 octets)
+	lsr.w	#2,d0			; (flags / $10 x 4 : entry of the tables of 4 bytes)
 	cmp.w	#$100,scl_s
 	bhs	.q90a
 	lea	dr_qreduc,a2		; reduction : _Q_REDUC (ex, mx, ey, my)
 	add.w	d0,a2
-	move.w	scl_x,d0		; x : (haut, bas) ou (bas, haut), miroir
+	move.w	scl_x,d0		; x : (top, bottom) or (bottom, top), mirror
 	move.w	d4,d1
 	tst.b	(a2)
 	beq.s	.r1
@@ -76,13 +76,13 @@ rot_straight:
 .r1b:	moveq	#0,d7
 	move.b	1(a2),d7
 	beq.s	.r2
-	move.w	dr_e2,d1		; (miroir : l'etendue arriere)
+	move.w	dr_e2,d1		; (mirror : the back extent)
 .r2:	move.w	dr_H,d6
 	lea	dr_tx,a1
 	movem.l	d2-d5/a2,-(sp)
 	bsr	dr_axis
 	movem.l	(sp)+,d2-d5/a2
-	move.w	scl_y,d0		; y : (gauche, droite) ou (droite, gauche), miroir
+	move.w	scl_y,d0		; y : (left, right) or (right, left), mirror
 	move.w	d3,d1
 	tst.b	2(a2)
 	beq.s	.r3
@@ -99,9 +99,9 @@ rot_straight:
 	lea	dr_ty,a1
 	bsr	dr_axis
 	bra	.tables
-.q90a:	lea	dr_qagr,a2		; agrandissement : _Q_AGR (ex, rx, ey, ry)
+.q90a:	lea	dr_qagr,a2		; enlargement : _Q_ENL (ex, rx, ey, ry)
 	add.w	d0,a2
-	move.w	scl_x,d0		; x : (haut, bas)[ex] + 1, recul rx
+	move.w	scl_x,d0		; x : (top, bottom)[ex] + 1, back rx
 	move.w	d4,d1
 	tst.b	(a2)
 	beq.s	.g1
@@ -114,7 +114,7 @@ rot_straight:
 	movem.l	d2-d5/a2,-(sp)
 	bsr	dr_axe90
 	movem.l	(sp)+,d2-d5/a2
-	move.w	scl_y,d0		; y : (gauche, droite)[ey], recul ry
+	move.w	scl_y,d0		; y : (left, right)[ey], back ry
 	move.w	d3,d1
 	tst.b	2(a2)
 	beq.s	.g2
@@ -122,7 +122,7 @@ rot_straight:
 .g2:	move.w	d1,d5
 	mulu	scl_s,d5
 	and.w	#$ff,d5
-	move.w	d5,dr_acc		; fraction de depart (pour le cas deborde)
+	move.w	d5,dr_acc		; starting fraction (for the overflow case)
 	move.w	dr_W,d6
 	moveq	#0,d7
 	move.b	3(a2),d7
@@ -130,11 +130,11 @@ rot_straight:
 	lea	dr_ty,a1
 	bsr	dr_axe90
 	move.w	#1,dr_quarter
-	; boite (intervalles monotones : premiers et derniers) ; rejet ; tables limitees au rectangle
+	; box (monotonic intervals : first and last) ; reject ; tables limited to the rectangle
 .tables:
 	lea	dr_tx,a1
 	move.w	dr_tr,d0
-	move.w	dr_W,d6			; (x : colonnes a 0 degre, lignes a 90)
+	move.w	dr_W,d6			; (x : columns at 0 degree, lines at 90)
 	tst.w	d0
 	beq.s	.t1
 	move.w	dr_H,d6
@@ -154,7 +154,7 @@ rot_straight:
 	exg	d1,d2			; (d0, d1) - (d2, d3)
 	bsr	scl_box_rect
 	bne	.over
-	tst.w	dr_quarter		; 90 degres agrandi : deborde ?
+	tst.w	dr_quarter		; 90 degrees enlarged : overflows ?
 	beq.s	.tr
 	move.w	d4,dr_quarter
 .tr:	lea	dr_tx,a1
@@ -188,9 +188,9 @@ rot_straight:
 	lea	6(a6),a1		; pixels
 	move.w	4(a6),d0
 	move.l	ev_img,a0
-	add.w	4(a0),d0		; r = y + haut
+	add.w	4(a0),d0		; r = y + top
 	move.w	2(a6),d1
-	add.w	2(a0),d1		; c0 = x + gauche
+	add.w	2(a0),d1		; c0 = x + left
 	tst.w	dr_tr
 	bne.s	.t90
 	bsr	dr_seg0
@@ -207,10 +207,10 @@ rot_straight:
 	bra	.seg
 .over:	rts
 
-; Axe a 0 degre (et 90 en reduction) : d0 = p, d1 = etendue E (avant, ou arriere si miroir),
-; d6 = n, d7 <> 0 : miroir, a1 = table (n paires de mots a, b). P = E x s ; depart d0 - (P >> 8),
-; fraction -P & $ff ; indice i : [(i x s + acc) >> 8, ((i + 1) x s + acc) >> 8[ ; miroir : depuis
-; la borne rb = depart + ((n x s + acc) >> 8) + 1 (reduction) ou - 1 (agrandissement), a l'envers.
+; Axis at 0 degree (and 90 in reduction) : d0 = p, d1 = extent E (front, or back if mirror),
+; d6 = n, d7 <> 0 : mirror, a1 = table (n pairs of words a, b). P = E x s ; start d0 - (P >> 8),
+; fraction -P & $ff ; index i : [(i x s + acc) >> 8, ((i + 1) x s + acc) >> 8[ ; mirror : from
+; the bound rb = start + ((n x s + acc) >> 8) + 1 (reduction) or - 1 (enlargement), backwards.
 dr_axis:
 	moveq	#0,d3
 	move.w	scl_s,d3
@@ -218,7 +218,7 @@ dr_axis:
 	muls	d3,d1			; P
 	move.l	d1,d2
 	asr.l	#8,d2
-	sub.w	d2,d0			; depart
+	sub.w	d2,d0			; start
 	neg.l	d1
 	and.l	#$ff,d1			; acc
 	tst.w	d7
@@ -264,9 +264,9 @@ dr_axis:
 	dbra	d6,.ml
 	rts
 
-; Axe a 90 degres en agrandissement : d0 = p, d1 = E + plus1, d6 = n, d7 <> 0 : recul, a1 =
-; table. P = (E + plus1) x s ; depart d0 - (P >> 8), fraction P & $ff (non inversee) ; A(i) =
-; (i x s + acc) >> 8 ; [d + A(i), d + A(i+1)[, ou en recul [S - A(i+1), S - A(i)[, S = d + A(n).
+; Axis at 90 degrees in enlargement : d0 = p, d1 = E + plus1, d6 = n, d7 <> 0 : back, a1 =
+; table. P = (E + plus1) x s ; start d0 - (P >> 8), fraction P & $ff (not inverted) ; A(i) =
+; (i x s + acc) >> 8 ; [d + A(i), d + A(i+1)[, or going back [S - A(i+1), S - A(i)[, S = d + A(n).
 dr_axe90:
 	moveq	#0,d3
 	move.w	scl_s,d3
@@ -274,11 +274,11 @@ dr_axe90:
 	muls	d3,d1
 	move.l	d1,d2
 	asr.l	#8,d2
-	sub.w	d2,d0			; depart
+	sub.w	d2,d0			; start
 	and.l	#$ff,d1			; acc
 	tst.w	d7
 	beq.s	.n
-	moveq	#0,d2			; S = depart + A(n)
+	moveq	#0,d2			; S = start + A(n)
 	move.w	d6,d2
 	mulu	d3,d2
 	add.l	d1,d2
@@ -308,7 +308,7 @@ dr_axe90:
 	dbra	d6,.l
 .f:	rts
 
-; table a1 (d6 paires) -> d0 = min des a, d1 = max des b - 1 (premiere et derniere paires)
+; table a1 (d6 pairs) -> d0 = min of the a, d1 = max of the b - 1 (first and last pairs)
 dr_bounds:
 	move.w	(a1),d0
 	move.w	2(a1),d1
@@ -325,7 +325,7 @@ dr_bounds:
 .b:	subq.w	#1,d1
 	rts
 
-; table a1 (d6 paires) -> a2 : intervalles limites a [d0, d1[ (vides : a >= b)
+; table a1 (d6 pairs) -> a2 : intervals limited to [d0, d1[ (empty : a >= b)
 dr_clamp:
 	subq.w	#1,d6
 	bmi.s	.f
@@ -342,8 +342,8 @@ dr_clamp:
 	dbra	d6,.l
 .f:	rts
 
-; remplir [d2, d3[ de la ligne d'ecran d4 avec la couleur d5 (index ; 16 bits : par la palette).
-; Modifie d2, d3, a4.
+; fill [d2, d3[ of screen line d4 with colour d5 (index ; 16 bits : through the palette).
+; Modifies d2, d3, a4.
 DR_LINE	macro
 	move.w	d4,d3
 	muls	#SCL_LINE,d3
@@ -355,8 +355,8 @@ DR_LINE	macro
 	add.w	d2,a4
 	endm
 
-; Segment a 0 degre : d0 = r, d1 = c0, d7 = n, a1 = pixels. Lignes d'ecran de la ligne r, puis
-; pour chaque pixel ses colonnes.
+; Segment at 0 degree : d0 = r, d1 = c0, d7 = n, a1 = pixels. Screen lines of line r, then
+; for each pixel its columns.
 dr_seg0:
 	lsl.w	#2,d0
 	lea	dr_tyc,a0
@@ -366,9 +366,9 @@ dr_seg0:
 	bge.s	.f
 	lsl.w	#2,d1
 	lea	dr_txc,a5
-	add.w	d1,a5			; intervalles des colonnes du segment
+	add.w	d1,a5			; intervals of the segment's columns
 	subq.w	#1,d7
-.y:	move.w	d4,d3			; ligne d4
+.y:	move.w	d4,d3			; line d4
 	muls	#SCL_LINE,d3
 	move.l	scl_target,a2
 	add.l	d3,a2
@@ -398,11 +398,11 @@ dr_seg0:
 	addq.w	#1,d4
 	cmp.w	d6,d4
 	blt.s	.y
-.f:	move.l	a1,a6			; (a6 : reconstitue par l'appelant)
+.f:	move.l	a1,a6			; (a6 : restored by the caller)
 	lea	-6(a1),a6
 	rts
 
-; Segment a 90 degres : d0 = r (colonnes d'ecran), d1 = c0 (lignes : un pixel par intervalle).
+; Segment at 90 degrees : d0 = r (screen columns), d1 = c0 (lines : one pixel per interval).
 dr_seg90:
 	lsl.w	#2,d0
 	lea	dr_txc,a0
@@ -427,7 +427,7 @@ dr_seg90:
 	dbra	d7,.p
 .f:	rts
 
-; rectangle [dr_xa, dr_xa + dr_nx[ x [d4, d6[ en couleur d5 (deja convertie en 16 bits)
+; rectangle [dr_xa, dr_xa + dr_nx[ x [d4, d6[ in colour d5 (already converted to 16 bits)
 dr_rect:
 	cmp.w	d6,d4
 	bge.s	.f
@@ -456,8 +456,8 @@ dr_rect:
 	blt.s	.y
 .f:	rts
 
-; Segment a 90 degres en agrandissement, image qui deborde (_quart_agrandi_decoupe) : calculs
-; dans le sens du trace (t = y, ou -y en recul : proche / loin) sur les tables non limitees.
+; Segment at 90 degrees in enlargement, image that overflows (_quarter_enlarged_cut) : computations
+; in the drawing's direction (t = y, or -y going back : near / far) on the tables not limited.
 dr_seg90d:
 	move.w	d0,d2
 	lsl.w	#2,d2
@@ -472,7 +472,7 @@ dr_seg90d:
 	move.w	d7,dr_n
 	move.l	a1,dr_px
 	lea	scl_clip,a0
-	move.w	2(a0),d2		; proche, loin = y0, y1 (ou -y1, -y0 en recul)
+	move.w	2(a0),d2		; near, far = y0, y1 (or -y1, -y0 going back)
 	move.w	6(a0),d3
 	tst.w	dr_back
 	beq.s	.pl
@@ -481,7 +481,7 @@ dr_seg90d:
 	neg.w	d3
 .pl:	move.w	d2,dr_near
 	move.w	d3,dr_far
-	moveq	#0,d0			; st(0) et st(n)
+	moveq	#0,d0			; st(0) and st(n)
 	bsr	dr_st
 	move.w	d0,dr_y0
 	move.w	dr_n,d0
@@ -500,12 +500,12 @@ dr_seg90d:
 	move.l	d0,dr_cl
 	moveq	#0,d6
 	move.w	scl_s,d6		; (s)
-	move.w	dr_n,dr_k		; k = n, pas de pixel coupe
+	move.w	dr_n,dr_k		; k = n, no pixel cut
 	clr.w	dr_part
 	move.w	dr_stn,d0
 	cmp.w	dr_far,d0
 	ble.s	.k
-	move.w	dr_far,d0		; k, reste = ((loin + 1 - y0) x 256 - cl) / s
+	move.w	dr_far,d0		; k, rest = ((far + 1 - y0) x 256 - cl) / s
 	addq.w	#1,d0
 	sub.w	dr_y0,d0
 	ext.l	d0
@@ -517,7 +517,7 @@ dr_seg90d:
 	sne	d1
 	and.w	#1,d1
 	move.w	d1,dr_part
-.k:	clr.w	dr_q			; q = ((proche - y0) x 256 - cl) / s si y0 < proche
+.k:	clr.w	dr_q			; q = ((near - y0) x 256 - cl) / s if y0 < near
 	move.w	dr_y0,d0
 	cmp.w	dr_near,d0
 	bge.s	.q
@@ -528,12 +528,12 @@ dr_seg90d:
 	sub.l	dr_cl,d0
 	divul.l	d6,d1:d0
 	move.w	d0,dr_q
-.q:	move.w	dr_k,d0			; pixels restants (octet signe)
+.q:	move.w	dr_k,d0			; pixels left (signed byte)
 	sub.w	dr_q,d0
 	tst.b	d0
 	beq.s	.coupe
 	bmi.s	.coupe
-	move.w	dr_c0,d1		; 1 a 127 : comme sans debordement
+	move.w	dr_c0,d1		; 1 to 127 : as without overflow
 	move.w	dr_n,d7
 	subq.w	#1,d7
 	move.l	dr_px,a1
@@ -550,21 +550,21 @@ dr_seg90d:
 	bsr	dr_rect
 	dbra	d7,.p
 	bra.s	.f
-.coupe:	tst.w	dr_part			; sinon : seul le pixel coupe par le bord d'arrivee
+.coupe:	tst.w	dr_part			; else : only the pixel cut by the arrival edge
 	beq.s	.f
 	move.w	dr_k,d0
 	bsr	dr_st
-	move.w	dr_far,d1		; nb = ((loin + 1 - st(k)) & $ff) ou 256
+	move.w	dr_far,d1		; nb = ((far + 1 - st(k)) & $ff) or 256
 	addq.w	#1,d1
 	sub.w	d0,d1
 	and.w	#$ff,d1
 	bne.s	.nb
 	move.w	#256,d1
-.nb:	move.w	dr_y0,d4		; t0 = max(y0, proche)
+.nb:	move.w	dr_y0,d4		; t0 = max(y0, near)
 	cmp.w	dr_near,d4
 	bge.s	.t0
 	move.w	dr_near,d4
-.t0:	move.l	dr_px,a1		; valeur : pixel q
+.t0:	move.l	dr_px,a1		; value : pixel q
 	add.w	dr_q,a1
 	moveq	#0,d5
 	move.b	(a1),d5
@@ -572,7 +572,7 @@ dr_seg90d:
 	move.w	(a3,d5.w*2),d5
 	endc
 	subq.w	#1,d1
-.t:	move.w	d4,d0			; y = t, ou -t en recul ; dans l'ecran seulement
+.t:	move.w	d4,d0			; y = t, or -t going back ; on the screen only
 	tst.w	dr_back
 	beq.s	.t1
 	neg.w	d0
@@ -588,12 +588,12 @@ dr_seg90d:
 	dbra	d1,.t
 .f:	rts
 
-; d0.w = j -> d0.w = st(j) : debut du pixel c0 + j dans le sens du trace (j = n : fin du dernier)
+; d0.w = j -> d0.w = st(j) : start of pixel c0 + j in the drawing's direction (j = n : end of the last)
 dr_st:
 	move.w	dr_c0,d1
 	cmp.w	dr_n,d0
 	bne.s	.j
-	add.w	d0,d1			; st(n) : sur le pixel n - 1, l'autre borne
+	add.w	d0,d1			; st(n) : on pixel n - 1, the other bound
 	subq.w	#1,d1
 	lsl.w	#2,d1
 	lea	dr_ty,a0
@@ -616,14 +616,14 @@ dr_st:
 	rts
 
 	section	data
-; quart de tour : (etendue x : 0 haut / 1 bas, miroir ou recul, etendue y : 0 gauche / 1 droite,
-; miroir ou recul) par drapeaux / $10
+; quarter turn : (x extent : 0 top / 1 bottom, mirror or back, y extent : 0 left / 1 right,
+; mirror or back) by flags / $10
 dr_qreduc:	dc.b	0,1,0,0, 1,1,1,1, 1,0,1,0, 0,0,0,1
 dr_qagr:	dc.b	1,1,0,0, 0,1,0,1, 1,0,1,0, 0,0,1,1
 
 	section	bss
-dr_tx:		ds.w	2*512		; (512 indices : images de plus de 256 pixels, comme le pont du
-dr_ty:		ds.w	2*512		;  porte-avions a l'appontage, SCRAMBLE.VGA bloc 8 : 296 et 320)
+dr_tx:		ds.w	2*512		; (512 indexes : images of more than 256 pixels, like the
+dr_ty:		ds.w	2*512		;  carrier's deck at the landing, SCRAMBLE.VGA block 8 : 296 and 320)
 dr_txc:		ds.w	2*512
 dr_tyc:		ds.w	2*512
 dr_cl:		ds.l	1

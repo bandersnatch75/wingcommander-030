@@ -1,33 +1,33 @@
-; falcon.i - routines systeme communes (a inclure en tete de programme)
-; (atari-port-kit, issu de Shadow of the Beast : Falcon RGB/VGA, TT, CT60)
+; falcon.i - common system routines (to include at the head of a program)
+; (atari-port-kit, from Shadow of the Beast : Falcon RGB/VGA, TT, CT60)
 ;
-; Le programme principal definit le label `main`, appele une fois l'ecran pret
-; (a6 = adresse de l'ecran), en mode superviseur (acces aux variables systeme).
-; Au retour de `main`, la video est restauree, le message pointe par `exit_msg`
-; (chaine terminee par 0) est affiche s'il existe (puis une touche attendue si sortie_attente),
-; et on quitte.
+; The main program defines the label `main`, called once the screen is ready
+; (a6 = address of the screen), in supervisor mode (access to the system variables).
+; On return from `main`, the video is restored, the message pointed to by `exit_msg`
+; (string ended by 0) is shown if there is one (then a key awaited if exit_wait),
+; and the program quits.
 ;
-; Moniteur VGA (mon_type = 2) : les modes sont donnes pour un ecran RGB/TV (PAL) et convertis
-; par mode_ecran (VGA, lignes doublees : 200 -> 240 lignes, 400 entrelacees -> 480). L'image est
-; centree : affichee vga_marge octets avant l'ecran (show_screen), marges noires allouees avant et
-; apres (alloc_screen ; les autres ecrans : marge_mode). En RGB, vga_marge = 0 (rien ne change).
+; VGA monitor (mon_type = 2) : the modes are given for an RGB/TV (PAL) screen and converted
+; by screen_mode (VGA, doubled lines : 200 -> 240 lines, 400 interlaced -> 480). The image is
+; centred : shown vga_margin bytes before the screen (show_screen), black margins allocated before and
+; after (alloc_screen ; the other screens : mode_margin). In RGB, vga_margin = 0 (nothing changes).
 ;
-; TT (cookie _MCH, machine_tt) : pas de Videl ; TT basse (320x480, 256 couleurs, memes plans
-; entrelaces). Le programme dessine toujours en 320x200 ; show_screen recopie la fenetre en
-; doublant les lignes dans l'un des deux ecrans TT (centree : TT_HAUT lignes noires en haut). Palette : ecrite dans pal_ombre (adr_palette), convertie a chaque VBL (tt_vbl) vers les
-; registres du TT ($ff8400, 4 bits par composante). VBL a ~60 Hz : vbl_60 (horloge50).
+; TT (cookie _MCH, machine_tt) : no Videl ; TT low (320x480, 256 colours, same interleaved
+; planes). The program always draws in 320x200 ; show_screen copies the window
+; doubling the lines into one of the two TT screens (centred : TT_TOP black lines at the top). Palette : written to pal_shadow (palette_addr), converted at each VBL (tt_vbl) to the
+; TT's registers ($ff8400, 4 bits per component). VBL at ~60 Hz : vbl_60 (clock50).
 
 	ifnd	VSETMODE_MODE
-VSETMODE_MODE	equ	$24		; BPS16 (4) | PAL (32), 40 colonnes, ecran RGB
+VSETMODE_MODE	equ	$24		; BPS16 (4) | PAL (32), 40 columns, RGB screen
 	endc
 SCR_W		equ	320
 SCR_H		equ	200
-	ifnd	SCR_SIZE		; (taille de l'ecran alloue ici : true color par defaut)
+	ifnd	SCR_SIZE		; (size of the screen allocated here : true colour by default)
 SCR_SIZE	equ	SCR_W*SCR_H*2
 	endc
-; Fenetre recopiee (8 bits : 1 octet = 1 pixel) par fr_vers_st et tt_afficher : FEN_X0 premier
-; pixel (multiple de 16), FEN_LARG largeur (multiple de 4), FEN_H lignes. Defaut : 288 x 200 a
-; partir de x 16 (fenetre de l'Amiga, bords noirs) ; plein ecran : -DFEN_X0=0 -DFEN_LARG=320.
+; Window copied (8 bits : 1 byte = 1 pixel) by fast_to_st and tt_show : WIN_X0 first
+; pixel (multiple of 16), WIN_W width (multiple of 4), WIN_H lines. Default : 288 x 200 from
+; x 16 (the Amiga's window, black borders) ; full screen : -DWIN_X0=0 -DWIN_W=320.
 	ifnd	WIN_X0
 WIN_X0		equ	16
 	endc
@@ -37,9 +37,9 @@ WIN_W	equ	288
 	ifnd	WIN_H
 WIN_H		equ	200
 	endc
-WIN_BLOCKS	equ	WIN_W/36		; copies de 36 octets (movem.l de 9 registres)
-WIN_REST	equ	(WIN_W-WIN_BLOCKS*36)/4	; puis mots longs
-WIN_SKIP	equ	320-WIN_W		; octets sautes en fin de ligne
+WIN_BLOCKS	equ	WIN_W/36		; copies of 36 bytes (movem.l of 9 registers)
+WIN_REST	equ	(WIN_W-WIN_BLOCKS*36)/4	; then longs
+WIN_SKIP	equ	320-WIN_W		; bytes skipped at the end of a line
 
 	section	text
 
@@ -47,8 +47,8 @@ start:
 	move.l	4(sp),a5		; basepage
 	lea	stack_top,sp
 
-	; Mshrink : rendre au systeme la memoire non utilisee
-	move.l	$0c(a5),d0		; taille TEXT
+	; Mshrink : give the unused memory back to the system
+	move.l	$0c(a5),d0		; TEXT size
 	add.l	$14(a5),d0		; + DATA
 	add.l	$1c(a5),d0		; + BSS
 	add.l	#$100,d0		; + basepage
@@ -59,15 +59,15 @@ start:
 	trap	#1
 	lea	12(sp),sp
 
-	dc.w	$a00a			; Line-A : cacher la souris
+	dc.w	$a00a			; Line-A : hide the mouse
 
-	clr.l	-(sp)			; Super(0) : passage en superviseur
+	clr.l	-(sp)			; Super(0) : to supervisor mode
 	move.w	#$20,-(sp)
 	trap	#1
 	addq.l	#6,sp
 	move.l	d0,old_ssp
 
-	; sauvegarder l'etat video
+	; save the video state
 	move.w	#2,-(sp)		; Physbase
 	trap	#14
 	addq.l	#2,sp
@@ -89,7 +89,7 @@ start:
 	move.l	#pal_shadow,palette_addr
 	bra.s	.scrn
 .falcon:
-	move.w	#-1,-(sp)		; VsetMode(-1) = lire le mode courant
+	move.w	#-1,-(sp)		; VsetMode(-1) = read the current mode
 	move.w	#88,-(sp)
 	trap	#14
 	addq.l	#4,sp
@@ -133,7 +133,7 @@ start:
 	tst.w	machine_tt
 	beq.s	.vrest
 	bsr	tt_exit
-.vrest:	; restaurer la video : VsetScreen(log, phys, 3, mode) ; TT : Setscreen(log, phys, rez)
+.vrest:	; restore the video : VsetScreen(log, phys, 3, mode) ; TT : Setscreen(log, phys, rez)
 	move.w	old_mode,-(sp)
 	move.w	old_rez,-(sp)
 	move.l	old_phys,-(sp)
@@ -145,35 +145,35 @@ start:
 	beq.s	.pr
 	bsr	tt_palette_restore
 .pr:
-	move.l	old_ssp,-(sp)		; retour en mode utilisateur
+	move.l	old_ssp,-(sp)		; back to user mode
 	move.w	#$20,-(sp)
 	trap	#1
 	addq.l	#6,sp
 
-	dc.w	$a009			; Line-A : montrer la souris
+	dc.w	$a009			; Line-A : show the mouse
 
-	move.l	exit_msg,d0		; message de fin (capture par Hatari --conout 2)
+	move.l	exit_msg,d0		; exit message (captured by Hatari --conout 2)
 	beq.s	sys_exit
 	move.l	d0,-(sp)
 	move.w	#9,-(sp)		; Cconws
 	trap	#1
 	addq.l	#6,sp
-	tst.w	exit_wait		; (outils de test : le temps de lire, avant que le bureau
-	beq.s	sys_exit		;  ne redessine l'ecran)
+	tst.w	exit_wait		; (test tools : the time to read, before the desktop
+	beq.s	sys_exit		;  redraws the screen)
 	bsr	wait_key
 sys_exit:
 	clr.w	-(sp)			; Pterm0
 	trap	#1
 
-; Allouer un ecran en ST-RAM, aligne sur 256 octets, avec vga_marge octets noirs avant et apres.
-; Sortie : d0 = adresse (0 si echec, drapeau Z positionne)
+; Allocate a screen in ST-RAM, aligned on 256 bytes, with vga_margin black bytes before and after.
+; Output : d0 = address (0 if it failed, Z flag set)
 alloc_screen:
 	move.l	#SCR_SIZE,d0
 	move.l	vga_margin,d1
 
-; Allouer d0 octets en ST-RAM, avec d1 octets de marge noire avant et apres (aligne sur 256).
-; alloc_marge_tt : pareil, en memoire rapide si possible sur TT (ecran jamais affiche par la
-; video : recopie par tt_afficher). Sortie : d0 = adresse apres la marge (0 si echec, Z)
+; Allocate d0 bytes in ST-RAM, with d1 bytes of black margin before and after (aligned on 256).
+; alloc_margin_tt : the same, in fast memory if possible on the TT (screen never shown by the
+; video : copied by tt_show). Output : d0 = address after the margin (0 if it failed, Z)
 alloc_margin_tt:
 	tst.w	machine_tt
 	beq.s	alloc_margin
@@ -185,10 +185,10 @@ alloc_margin:
 	move.l	d0,-(sp)
 	bsr.s	alloc_stram
 	clr.w	mx_mode
-	move.l	(sp)+,d1		; (taille totale)
+	move.l	(sp)+,d1		; (total size)
 	tst.l	d0
 	beq.s	.f
-	move.l	d0,a0			; tout en noir (Mxalloc ne l'efface pas)
+	move.l	d0,a0			; all black (Mxalloc does not clear it)
 	lsr.l	#2,d1
 .e:	clr.l	(a0)+
 	subq.l	#1,d1
@@ -198,14 +198,14 @@ alloc_margin:
 	tst.l	d0
 	rts
 
-; d0.w = mode VsetMode prevu pour un ecran RGB/TV -> d1.l = marge d'affichage en VGA (0 sinon) :
-; 20 lignes (40 en 400 lignes) de la largeur du mode.
+; d0.w = VsetMode mode intended for an RGB/TV screen -> d1.l = display margin in VGA (0 else) :
+; 20 lines (40 with 400 lines) of the mode's width.
 mode_margin:
 	moveq	#0,d1
 	tst.w	vga_monitor
 	beq.s	.f
 	movem.l	d0/d2,-(sp)
-	move.l	#320,d1			; octets par ligne : 320 ou 640 px (COL80) x bits par pixel / 8
+	move.l	#320,d1			; bytes per line : 320 or 640 px (COL80) x bits per pixel / 8
 	btst	#3,d0
 	beq.s	.c
 	add.l	d1,d1
@@ -214,15 +214,15 @@ mode_margin:
 	lsl.l	d2,d1
 	lsr.l	#3,d1
 	moveq	#20,d2
-	btst	#8,d0			; VERTFLAG (entrelace en RGB : 400 lignes)
+	btst	#8,d0			; VERTFLAG (interlaced in RGB : 400 lines)
 	beq.s	.l
 	moveq	#40,d2
 .l:	mulu	d2,d1
 	movem.l	(sp)+,d0/d2
 .f:	rts
 
-; d0.w = mode VsetMode prevu pour un ecran RGB/TV -> d0.w = mode pour le moniteur branche, et
-; vga_marge (marge_mode). VGA : bit VGA, sans PAL, VERTFLAG inverse (en VGA : lignes doublees).
+; d0.w = VsetMode mode intended for an RGB/TV screen -> d0.w = mode for the monitor plugged in, and
+; vga_margin (mode_margin). VGA : VGA bit, no PAL, VERTFLAG inverted (in VGA : doubled lines).
 screen_mode:
 	move.l	d1,-(sp)
 	bsr.s	mode_margin
@@ -235,11 +235,11 @@ screen_mode:
 	and.w	#$ffdf,d0
 .f:	rts
 
-; Allouer d0 octets en ST-RAM (Mxalloc mode 0, accessible par la video), aligne sur 256.
-; Sortie : d0 = adresse (0 si echec, drapeau Z positionne)
+; Allocate d0 bytes in ST-RAM (Mxalloc mode 0, readable by the video), aligned on 256.
+; Output : d0 = address (0 if it failed, Z flag set)
 alloc_stram:
 	add.l	#256,d0
-	move.w	mx_mode,-(sp)		; (0 : ST-RAM ; alloc_marge_tt : 3)
+	move.w	mx_mode,-(sp)		; (0 : ST-RAM ; alloc_margin_tt : 3)
 	move.l	d0,-(sp)
 	move.w	#$44,-(sp)
 	trap	#1
@@ -250,12 +250,12 @@ alloc_stram:
 	and.l	#$ffffff00,d0
 .over:	rts
 
-; Afficher l'ecran a0 a la prochaine VBL : Setscreen(-1, a0 - vga_marge, -1, -1). En VGA, les
-; 1024 octets avant l'ecran (debordements du dessin avant la ligne 0, caches en RGB) sont effaces.
-; TT : copie avec les lignes doublees dans l'ecran TT cache, affiche (tt_afficher).
-; 68040/68060 : cache de donnees vide en memoire avant (si la ST-RAM est en copie differee, une
-; partie de l'image serait encore dans le cache et pas dans l'ecran lu par le Videl).
-; Tampon de dessin en memoire rapide (fr_actif) : recopie dans son ecran en ST-RAM (fr_vers_st).
+; Show screen a0 at the next VBL : Setscreen(-1, a0 - vga_margin, -1, -1). In VGA, the
+; 1024 bytes before the screen (drawing overflows before line 0, hidden in RGB) are cleared.
+; TT : copy with doubled lines into the hidden TT screen, shown (tt_show).
+; 68040/68060 : data cache flushed to memory first (if the ST-RAM is in copyback, a
+; part of the image would still be in the cache and not in the screen read by the Videl).
+; Drawing buffer in fast memory (fast_active) : copied into its screen in ST-RAM (fast_to_st).
 show_screen:
 	tst.w	machine_tt
 	bne	tt_show
@@ -263,7 +263,7 @@ show_screen:
 	cmp.w	#40,cpu_type
 	blo.s	.v
 	nop
-	dc.w	$f478			; cpusha dc (non assemblee en -m68030)
+	dc.w	$f478			; cpusha dc (not assembled with -m68030)
 	nop
 .v:	move.l	vga_margin,d0
 	beq.s	.a
@@ -285,13 +285,13 @@ show_screen:
 	lea	14(sp),sp
 	rts
 
-; Falcon avec memoire rapide (FastRAM d'une CT60, TT-RAM ; fr_actif, mis en place par le
-; programme) : il dessine dans deux tampons en memoire rapide (fr_rapide1/2), que le Videl ne
-; peut pas lire ; chacun a son ecran en ST-RAM (fr_st1/2), de meme disposition (fr_avant octets
-; avant l'adresse, fr_total en tout). a0 = adresse a afficher -> a0 = adresse en ST-RAM : pour
-; un tampon rapide, sa fenetre (FEN_LARG x FEN_H a partir de x FEN_X0) est recopiee au
-; meme decalage dans son ecran (les bords y restent noirs) ; sinon a0 tel quel. Preserve les
-; autres registres.
+; Falcon with fast memory (a CT60's FastRAM, TT-RAM ; fast_active, set up by the
+; program) : it draws into two buffers in fast memory (fast_buf1/2), which the Videl cannot
+; read ; each has its screen in ST-RAM (fast_st1/2), with the same layout (fast_before bytes
+; before the address, fast_total in all). a0 = address to show -> a0 = address in ST-RAM : for
+; a fast buffer, its window (WIN_W x WIN_H from x WIN_X0) is copied at the
+; same offset into its screen (the borders stay black there) ; else a0 as it is. Keeps the
+; other registers.
 fast_to_st:
 	tst.w	fast_active
 	beq	.f
@@ -307,9 +307,9 @@ fast_to_st:
 	move.l	fast_st2,a1
 	add.l	fast_before,d0
 	cmp.l	fast_total,d0
-	bhs	.r			; (pas un tampon rapide)
+	bhs	.r			; (not a fast buffer)
 .c:	sub.l	fast_before,d0
-	add.l	d0,a1			; meme decalage dans l'ecran en ST-RAM
+	add.l	d0,a1			; same offset in the screen in ST-RAM
 	move.l	a1,a2
 	lea	WIN_X0(a0),a0
 	lea	WIN_X0(a1),a1
@@ -329,8 +329,8 @@ fast_to_st:
 .r:	movem.l	(sp)+,d0-d7/a1-a4
 .f:	rts
 
-; Processeur (cookie _CPU : 30, 40, 60 ; 30 sans cookie) -> type_cpu ; machine (cookie _MCH :
-; $00020000 = TT) -> machine_tt. En superviseur.
+; Processor (cookie _CPU : 30, 40, 60 ; 30 without cookie) -> cpu_type ; machine (cookie _MCH :
+; $00020000 = TT) -> machine_tt. In supervisor mode.
 read_cpu:
 	move.w	#30,cpu_type
 	move.l	#'_CPU',d1
@@ -346,9 +346,9 @@ read_cpu:
 	move.w	#1,machine_tt
 .f:	rts
 
-; d1.l = nom du cookie -> d0.l = valeur (N = 1 : absent). Modifie a0.
+; d1.l = name of the cookie -> d0.l = value (N = 1 : missing). Modifies a0.
 cookie:
-	move.l	$5a0.w,d0		; boite a cookies
+	move.l	$5a0.w,d0		; cookie jar
 	beq.s	.non
 	move.l	d0,a0
 .c:	move.l	(a0)+,d0
@@ -364,12 +364,12 @@ cookie:
 	rts
 
 ; ---- TT ----
-TT_LINE	equ	320			; octets par ligne (TT basse : 320 px, 8 plans)
+TT_LINE	equ	320			; bytes per line (TT low : 320 px, 8 planes)
 TT_SCREEN	equ	TT_LINE*480
-TT_TOP		equ	(480-2*WIN_H)/2		; lignes noires au-dessus de l'image
-TT_PALETTE	equ	$ffff8400		; 256 mots 0000RRRRGGGGBBBB
+TT_TOP		equ	(480-2*WIN_H)/2		; black lines above the image
+TT_PALETTE	equ	$ffff8400		; 256 words 0000RRRRGGGGBBBB
 
-; Deux ecrans TT basse (ST-RAM), TT basse affiche, palette convertie a la VBL. Z = 1 si echec.
+; Two TT low screens (ST-RAM), TT low shown, palette converted at the VBL. Z = 1 if it failed.
 tt_init:
 	move.l	#2*TT_SCREEN,d0
 	moveq	#0,d1
@@ -378,12 +378,12 @@ tt_init:
 	move.l	d0,tt_visible
 	add.l	#TT_SCREEN,d0
 	move.l	d0,tt_hidden
-	lea	TT_PALETTE.w,a0		; palette du systeme (rendue par tt_fin)
+	lea	TT_PALETTE.w,a0		; the system's palette (restored by tt_exit)
 	lea	tt_pal_saved,a1
 	move.w	#256/2-1,d0
 .ps:	move.l	(a0)+,(a1)+
 	dbra	d0,.ps
-	move.w	#-1,-(sp)		; Setscreen(e, e, 7) : TT basse
+	move.w	#-1,-(sp)		; Setscreen(e, e, 7) : TT low
 	move.w	#7,-(sp)
 	move.l	tt_visible,-(sp)
 	move.l	tt_visible,-(sp)
@@ -405,7 +405,7 @@ tt_exit:
 	move.w	(sp)+,sr
 	rts
 
-; TT : palette du systeme rendue (apres le retour a la resolution d'origine)
+; TT : the system's palette restored (after the return to the original resolution)
 tt_palette_restore:
 	lea	tt_pal_saved,a0
 	lea	TT_PALETTE.w,a1
@@ -414,15 +414,15 @@ tt_palette_restore:
 	dbra	d0,.p
 	rts
 
-; TT : les deux ecrans TT en noir (apres un ecran large, ecrit sur toute la largeur : les
-; bords hors de la fenetre ne sont plus recopies ensuite)
+; TT : both TT screens in black (after a wide screen, written on its whole width : the
+; borders outside the window are no longer copied afterwards)
 tt_clear:
 	movem.l	d0-d1/a0,-(sp)
 	move.l	tt_visible,a0
 	move.l	tt_hidden,d0
 	cmp.l	a0,d0
 	bhs.s	.a
-	move.l	d0,a0			; (le premier des deux, alloues ensemble)
+	move.l	d0,a0			; (the first of both, allocated together)
 .a:	moveq	#0,d1
 	move.l	#2*TT_SCREEN/16-1,d0
 .e:	move.l	d1,(a0)+
@@ -434,7 +434,7 @@ tt_clear:
 	movem.l	(sp)+,d0-d1/a0
 	rts
 
-; VBL du TT : pal_ombre (format du Videl : RRRRRRxx GGGGGGxx 00000000 BBBBBBxx) -> palette du TT
+; The TT's VBL : pal_shadow (the Videl's format : RRRRRRxx GGGGGGxx 00000000 BBBBBBxx) -> the TT's palette
 tt_vbl:
 	movem.l	d0-d3/a0-a1,-(sp)
 	lea	pal_shadow,a0
@@ -457,17 +457,17 @@ tt_vbl:
 	move.l	tt_vbl_old,-(sp)
 	rts
 
-; a0 = ecran 320x200 du programme -> ecran TT cache (lignes doublees, a partir de la ligne
-; TT_HAUT), affiche a la prochaine VBL ; les deux ecrans TT echangent leur role.
+; a0 = the program's 320x200 screen -> hidden TT screen (doubled lines, from line
+; TT_TOP), shown at the next VBL ; the two TT screens swap their roles.
 tt_show:
 	movem.l	d3-d7/a3-a4,-(sp)
 	move.l	tt_hidden,a1
-	lea	TT_TOP*TT_LINE+WIN_X0(a1),a1	; seulement la fenetre (les bords restent noirs)
+	lea	TT_TOP*TT_LINE+WIN_X0(a1),a1	; only the window (the borders stay black)
 	lea	WIN_X0(a0),a0
 	move.w	#WIN_H-1,d0
 	tst.w	tt_scanlines
 	bne	.b
-.l:	rept	WIN_BLOCKS		; chaque ligne ecrite deux fois
+.l:	rept	WIN_BLOCKS		; each line written twice
 	movem.l	(a0)+,d1-d7/a3-a4
 	movem.l	d1-d7/a3-a4,(a1)
 	movem.l	d1-d7/a3-a4,TT_LINE(a1)
@@ -481,8 +481,8 @@ tt_show:
 	lea	TT_LINE+WIN_SKIP(a1),a1
 	dbra	d0,.l
 	bra	.a
-.b:	rept	WIN_BLOCKS		; lignes de balayage (mode SCANLINES) : une ligne sur deux,
-	movem.l	(a0)+,d1-d7/a3-a4	;  l'autre reste noire (copie deux fois moins chere)
+.b:	rept	WIN_BLOCKS		; scanlines (mode SCANLINES) : one line in two,
+	movem.l	(a0)+,d1-d7/a3-a4	;  the other stays black (copy half as expensive)
 	movem.l	d1-d7/a3-a4,(a1)
 	lea	36(a1),a1
 	endr
@@ -505,10 +505,10 @@ tt_show:
 	lea	14(sp),sp
 	rts
 
-; Vider les caches d'instructions et de donnees (apres une modification de code). 68030 :
-; bits CI/CD du CACR ; 68040/68060 (carte CT60...) : cpusha bc (le CACR n'a plus ces bits) ;
-; 68060 : aussi le cache des branchements (bit CABC du CACR), que cpusha ne vide pas.
-; En superviseur. Preserve les registres.
+; Flush the instruction and data caches (after a code modification). 68030 :
+; bits CI/CD of the CACR ; 68040/68060 (CT60 card...) : cpusha bc (the CACR no longer has these bits) ;
+; 68060 : also the branch cache (bit CABC of the CACR), which cpusha does not flush.
+; In supervisor mode. Keeps the registers.
 flush_caches:
 	move.l	d0,-(sp)
 	cmp.w	#40,cpu_type
@@ -518,7 +518,7 @@ flush_caches:
 	movec	d0,cacr
 	bra.s	.f
 .c40:	nop
-	dc.w	$f4f8			; cpusha bc (non assemblee en -m68030)
+	dc.w	$f4f8			; cpusha bc (not assembled with -m68030)
 	nop
 	cmp.w	#60,cpu_type
 	bne.s	.f
@@ -528,9 +528,9 @@ flush_caches:
 .f:	move.l	(sp)+,d0
 	rts
 
-; d0.w = mode deja mis par VsetScreen(.., 3, mode) -> VsetMode(mode) (Falcon). Le TOS 4.04 d'origine
-; garde dans VsetScreen le bit PAL du bureau (bureau en NTSC : mode lu $0003 apres VsetScreen($23),
-; 60 Hz) ; VsetMode le respecte (VBLTEST de beast-falcon, 2026-10-23 : 50 Hz). Detruit d0-d2/a0-a2 (XBIOS).
+; d0.w = mode already set by VsetScreen(.., 3, mode) -> VsetMode(mode) (Falcon). The original TOS 4.04
+; keeps the desktop's PAL bit in VsetScreen (desktop in NTSC : mode read $0003 after VsetScreen($23),
+; 60 Hz) ; VsetMode honours it (VBLTEST of beast-falcon, 2026-10-23 : 50 Hz). Destroys d0-d2/a0-a2 (XBIOS).
 set_pal_mode:
 	move.w	d0,-(sp)
 	move.w	#88,-(sp)
@@ -538,26 +538,26 @@ set_pal_mode:
 	addq.l	#4,sp
 	rts
 
-; Frequence reelle de la VBL apres le premier changement de mode (Falcon en RGB/TV ; en VGA,
-; vbl_60 deja mis) : le TOS 4.04 d'un vrai Falcon peut donner 60 Hz malgre le bit PAL (beast-falcon,
-; 2026-10-23) ; logique et musique a 60 ticks par seconde. 25 VBL comptees sur le Timer C (200 Hz :
-; 100 a 50 Hz, 83 a 60 Hz) : a 60 Hz, vbl_60 = 1, comme en VGA (horloge50, vsync). ~0,5 s au
-; lancement. -DVBL_60 : (test) vbl_60 impose ; -DSANS_MESURE_VBL : sans.
+; Real VBL frequency after the first mode change (Falcon in RGB/TV ; in VGA,
+; vbl_60 already set) : a real Falcon's TOS 4.04 can give 60 Hz despite the PAL bit (beast-falcon,
+; 2026-10-23) ; logic and music at 60 ticks per second. 25 VBLs counted on the Timer C (200 Hz :
+; 100 at 50 Hz, 83 at 60 Hz) : at 60 Hz, vbl_60 = 1, as in VGA (clock50, vsync). ~0.5 s at the
+; launch. -DVBL_60 : (test) vbl_60 forced ; -DNO_VBL_MEASURE : none.
 measure_vbl:
-	ifd	NO_VBL_MEASURE		; (test : comportement d'avant)
+	ifd	NO_VBL_MEASURE		; (test : the former behaviour)
 	rts
 	endif
 	ifd	VBL_60
 	move.w	#1,vbl_60
 	endif
-	ifd	TEST_VBL_MEASURE		; (test en VGA sous Hatari : la mesure doit retrouver le 60 Hz)
+	ifd	TEST_VBL_MEASURE		; (test in VGA under Hatari : the measure must find 60 Hz again)
 	clr.w	vbl_60
 	endif
 	tst.w	vbl_60
 	bne.s	.f
 	movem.l	d0-d1,-(sp)
 	move.l	$462.w,d0
-.a:	cmp.l	$462.w,d0		; debut d'une VBL
+.a:	cmp.l	$462.w,d0		; start of a VBL
 	beq.s	.a
 	move.l	$4ba.w,d1
 	move.l	$462.w,d0
@@ -571,16 +571,16 @@ measure_vbl:
 	bhs.s	.r
 	move.w	#1,vbl_60
 .r:
-	ifd	TEST_VBL_MEASURE		; (resultat en $3e0 : mesure.l, vbl_60.w ; scripts/memtrace.sh)
+	ifd	TEST_VBL_MEASURE		; (result at $3e0 : measure.l, vbl_60.w ; scripts/memtrace.sh)
 	move.l	vbl_measured,$3e0.w
 	move.w	vbl_60,$3e4.w
 	endif
 	movem.l	(sp)+,d0-d1
 .f:	rts
 
-; Attendre la VBL (Vsync). En VGA (60 Hz) : une VBL de plus si aucun tick de 50 Hz (horloge50)
-; ne s'est ecoule depuis le retour precedent : 50 retours par seconde, toujours a une VBL (les
-; boucles qui comptent les vsync gardent leur duree ; une VBL sur 6 est sautee).
+; Wait for the VBL (Vsync). In VGA (60 Hz) : one more VBL if no tick of 50 Hz (clock50)
+; has passed since the previous return : 50 returns per second, always at a VBL (the
+; loops counting the vsyncs keep their duration ; one VBL in 6 is skipped).
 vsync:
 	move.w	#37,-(sp)
 	trap	#14
@@ -597,8 +597,8 @@ vsync:
 .t:	move.l	d0,vsync_tick
 .f:	rts
 
-; d0.l = horloge du jeu a 50 Hz : compteur de VBL ($462) en RGB/TV (PAL : 50 Hz) ; en VGA
-; (60 Hz), compteur a 200 Hz du systeme ($4ba, Timer C) / 4. (Ne modifie que d0.)
+; d0.l = the game's clock at 50 Hz : VBL counter ($462) in RGB/TV (PAL : 50 Hz) ; in VGA
+; (60 Hz), the system's 200 Hz counter ($4ba, Timer C) / 4. (Only modifies d0.)
 clock50:
 	tst.w	vbl_60
 	bne.s	.vga
@@ -608,7 +608,7 @@ clock50:
 	lsr.l	#2,d0
 	rts
 
-; Touche disponible ? (Cconis) -> d0 = -1 si oui, 0 sinon
+; Key available ? (Cconis) -> d0 = -1 if so, 0 else
 key_pressed:
 	move.w	#11,-(sp)
 	trap	#1
@@ -616,7 +616,7 @@ key_pressed:
 	tst.w	d0
 	rts
 
-; Convertir d0.w (0..65535) en decimal ASCII a l'adresse a0 (avance a0)
+; Convert d0.w (0..65535) to decimal ASCII at address a0 (advances a0)
 utoa:
 	movem.l	d1-d2/a1,-(sp)
 	lea	.tmp+6,a1
@@ -636,7 +636,7 @@ utoa:
 	rts
 .tmp:	ds.b	6
 
-; Attendre une touche (Crawcin)
+; Wait for a key (Crawcin)
 wait_key:
 	move.w	#7,-(sp)
 	trap	#1
@@ -650,32 +650,32 @@ old_log:	ds.l	1
 screen:		ds.l	1
 old_ssp:	ds.l	1
 exit_msg:	ds.l	1
-exit_wait:	ds.w	1		; 1 : attendre une touche apres le message de sortie
-vsync_tick:	ds.l	1		; (vsync en VGA) horloge50 au retour precedent
-vga_margin:	ds.l	1		; octets affiches avant l'ecran (VGA : image centree), sinon 0
+exit_wait:	ds.w	1		; 1 : wait for a key after the exit message
+vsync_tick:	ds.l	1		; (vsync in VGA) clock50 at the previous return
+vga_margin:	ds.l	1		; bytes shown before the screen (VGA : centred image), else 0
 old_mode:	ds.w	1
-videl_mode:	ds.w	1		; mode du programme (VSETMODE_MODE adapte au moniteur)
-vga_monitor:	ds.w	1		; 1 : moniteur VGA (mon_type = 2)
-vbl_measured:	ds.l	1		; Timer C (200 Hz) pendant 25 VBL au lancement (mesure_vbl ; 0 en VGA)
-vbl_60:		ds.w	1		; 1 : VBL a ~60 Hz (VGA, TT) : horloge50 sur le Timer C
+videl_mode:	ds.w	1		; the program's mode (VSETMODE_MODE adapted to the monitor)
+vga_monitor:	ds.w	1		; 1 : VGA monitor (mon_type = 2)
+vbl_measured:	ds.l	1		; Timer C (200 Hz) during 25 VBLs at the launch (measure_vbl ; 0 in VGA)
+vbl_60:		ds.w	1		; 1 : VBL at ~60 Hz (VGA, TT) : clock50 on the Timer C
 machine_tt:	ds.w	1		; 1 : TT (cookie _MCH)
-mx_mode:	ds.w	1		; mode de Mxalloc d'alloc_stram (0, sauf alloc_marge_tt)
-old_rez:	ds.w	1		; (restauration : 3 = Falcon, sinon resolution du TT)
-palette_addr:	ds.l	1		; registres de couleur (Falcon : $ff9800 ; TT : pal_ombre)
-tt_scanlines:	ds.w	1		; 1 : lignes de balayage (une ligne sur deux : mode SCANLINES)
-fast_active:	ds.w	1		; 1 : dessin dans des tampons en memoire rapide (fr_vers_st)
-fast_buf1:	ds.l	1		; tampons en memoire rapide
+mx_mode:	ds.w	1		; Mxalloc mode of alloc_stram (0, except alloc_margin_tt)
+old_rez:	ds.w	1		; (restoring : 3 = Falcon, else the TT's resolution)
+palette_addr:	ds.l	1		; colour registers (Falcon : $ff9800 ; TT : pal_shadow)
+tt_scanlines:	ds.w	1		; 1 : scanlines (one line in two : mode SCANLINES)
+fast_active:	ds.w	1		; 1 : drawing into buffers in fast memory (fast_to_st)
+fast_buf1:	ds.l	1		; buffers in fast memory
 fast_buf2:	ds.l	1
-fast_st1:		ds.l	1		; leurs ecrans en ST-RAM
+fast_st1:		ds.l	1		; their screens in ST-RAM
 fast_st2:		ds.l	1
-fast_before:	ds.l	1		; octets avant l'adresse d'un tampon (marges)
-fast_total:	ds.l	1		; taille d'un tampon, marges comprises
-tt_visible:	ds.l	1		; ecrans TT basse (affiche, cache)
+fast_before:	ds.l	1		; bytes before a buffer's address (margins)
+fast_total:	ds.l	1		; size of a buffer, margins included
+tt_visible:	ds.l	1		; TT low screens (shown, hidden)
 tt_hidden:	ds.l	1
 tt_vbl_old:	ds.l	1
-pal_shadow:	ds.l	256		; TT : palette au format du Videl (convertie par tt_vbl)
-tt_pal_saved:	ds.w	256		; TT : palette du systeme
-cpu_type:	ds.w	1		; 30, 40 ou 60 (lire_cpu)
+pal_shadow:	ds.l	256		; TT : palette in the Videl's format (converted by tt_vbl)
+tt_pal_saved:	ds.w	256		; TT : the system's palette
+cpu_type:	ds.w	1		; 30, 40 or 60 (read_cpu)
 		ds.b	4096
 stack_top:
 
