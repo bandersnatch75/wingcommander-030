@@ -9,7 +9,7 @@
 #   kind 1 : block as it is (fonts : bytes of the PC) ;
 #   file 0xFFFF : block 0 = recolouring table of the characters of TM.DRV (256 bytes, cs:0x4819),
 #        block 1 = starting palette (GAME.PAL, 768 bytes of 6 bits), block 2 = map of the 68000 state
-#        (state68.navmap : address, number, size in words ; end 0), block 3 = |cos| then |sin| of
+#        (state68.state_map : address, number, size in words ; end 0), block 3 = |cos| then |sin| of
 #        SUPERTM.DRV (2 x 360 bytes, 255 = 1).
 # Blocks : those the display of the TrainSim and of mission 1 of the campaign uses (recorded on the world of the Falcon, world.py) ;
 # a missing handle is a branch not modelled for the 68030.
@@ -111,7 +111,7 @@ def main():
     entries.append((0xFFFF, 0, 1, tm[0x4819:0x4819 + 256]))
     entries.append((0xFFFF, 1, 1, bytes(v >> 2 for v in d[k:k + 768])))
     import state68
-    entries.append((0xFFFF, 2, 1, b"".join(struct.pack(">3H", a, n, t) for a, n, t in state68.navmap())
+    entries.append((0xFFFF, 2, 1, b"".join(struct.pack(">3H", a, n, t) for a, n, t in state68.state_map())
                     + struct.pack(">H", 0)))
     cos, sin = scale.tables_trigo()
     entries.append((0xFFFF, 3, 1, bytes(cos) + bytes(sin)))

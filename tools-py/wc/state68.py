@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # Etat du flight en order 68000 (src/flight.i, ia.i, combat.i) : meme disposition que le segment des
 # payload de l'original (DGROUP), words et words longs big-boutistes. Copie brute du segment, puis
-# les words et words longs de la navmap sont retournes (un field absent de la navmap rest
-# petit-boutiste : wrong pour le 68030 ; test_ia68.py verifie que la navmap couvre chaque word et word
+# les words et words longs de la state map sont retournes (un field absent de la state map rest
+# petit-boutiste : wrong pour le 68030 ; test_ia68.py verifie que la state map couvre chaque word et word
 # long lu ou written par le model).
 # Tableaux par objet : 64 entrees (objects 0-60, camera 61, 62-63 : la table suivante commence
 # juste after), 10 pour ceux des ships. Plus : scripts d'animation (words pointes par le field
@@ -241,7 +241,7 @@ MIRRORS = ((0x17C8, 0xC240, 0x44), (0x180C, 0x9912, 0x156))
 def build(d):
     """Carte (address, number, size) without chevauchement, depuis le segment initial d : les
     premiers champs l'emportent (variables, tableaux, scripts, puis fiches)."""
-    taken, navmap_ = set(), []
+    taken, smap = set(), []
 
     def add(a, n, t):
         for k in range(n):
@@ -249,11 +249,11 @@ def build(d):
             if any(x + j in taken for j in range(t)):
                 continue
             taken.update(x + j for j in range(t))
-            navmap_.append((x, 1, t))
+            smap.append((x, 1, t))
     for a, n, t in TABLES + OBJECTS + GLOBALS:
         add(a, n, t)
     for src, dst, n in MIRRORS:          # (templates copied by bytes: laid out as their copy)
-        for a, k, t in [e for e in navmap_ if dst <= e[0] < dst + n]:
+        for a, k, t in [e for e in smap if dst <= e[0] < dst + n]:
             add(a - dst + src, k, t)
     for a in scripts(d):
         add(a, 1, 2)
@@ -269,13 +269,13 @@ def build(d):
                 add(base + size * k + c, 1, 2)
             for c in longs:
                 add(base + size * k + c, 1, 4)
-    return tuple(navmap_)
+    return tuple(smap)
 
 
 _MAP = None
 
 
-def navmap():
+def state_map():
     """Carte du segment de WC.EXE (orig/gog : la copy du player)."""
     global _MAP
     if _MAP is None:
@@ -286,22 +286,22 @@ def navmap():
 
 
 # table des views du cockpit du Hornet (PCSHIP.V00, block 6 : 3 704 raw, des words), en E464 when
-# le cockpit loaded (BFF4, octet) est celui de la ship_class 0 ; celle du TrainSim (ship_class 4) : la navmap
+# le cockpit loaded (BFF4, octet) est celui de la ship_class 0 ; celle du TrainSim (ship_class 4) : la state map
 VIEWS_HORNET = (0xE464, 3704 // 2, 2)
 
 
-def convert(d, navmap_=None, views=False):
+def convert(d, smap=None, views=False):
     """Image 68000 (64 Ko) depuis un DGROUP petit-boutiste (et inversement : go_back deux fois
     les memes champs rend l'image de departure). views : table des views du Hornet convertie meme
     rendue (0x3f459 : le 68030 la laisse en place, inside sound order)."""
     output = bytearray(d[:0x10000])
-    if navmap_ is None and d[0xBFF4] == 0 and (views or d[0x2E10] + d[0x2E11] == 1):   # (Hornet
+    if smap is None and d[0xBFF4] == 0 and (views or d[0x2E10] + d[0x2E11] == 1):   # (Hornet
         # loaded ; 2E10 = 1 : un word, inside un order ou inside l'other)
         a, n, t = VIEWS_HORNET
         for k in range(0x118, n):
             v = struct.unpack_from("<H", d, a + t * k)[0]
             struct.pack_into(">H", output, a + t * k, v)
-    for a, n, t in (navmap() if navmap_ is None else navmap_):
+    for a, n, t in (state_map() if smap is None else smap):
         f = {2: "H", 4: "I"}[t]
         for k in range(n):
             v = struct.unpack_from("<" + f, d, a + t * k)[0]
