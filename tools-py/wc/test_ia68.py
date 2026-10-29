@@ -854,7 +854,7 @@ def map_sizes():
 # Words read inside a long of the state map, handled apart by the 68030 : low word of the
 # long +0xC of the classes (timer of the projectiles : read at +0xE) ; team of object -1 (BE92 : high
 # word of the energy of ship 9, read at BE90).
-ALIAS = {(state68.CLASSES + state68.TCLASSE * k + 0xC, 2) for k in range(state68.NCLASSES)} | {
+ALIAS = {(state68.CLASSES + state68.TCLASS * k + 0xC, 2) for k in range(state68.NCLASSES)} | {
     (0xBE92, 2)} | {
     # (0x2c9c0, list of 10 weapons full : byte b + 0x37, in the starting word of the first
     # weapon of the next ship, written at b + 0x36 by the 68030)
@@ -867,7 +867,7 @@ ALIAS = {(state68.CLASSES + state68.TCLASSE * k + 0xC, 2) for k in range(state68
     # image pointer 769 (long written by 0x3f068, read as two words by 0x2244c)
     (0x769, 4)} | {
     # pointer +0x18 of the classes (script : a word ; images of the capital ships : long, two words)
-    (state68.CLASSES + state68.TCLASSE * k + 0x18, 4) for k in range(state68.NCLASSES)}
+    (state68.CLASSES + state68.TCLASS * k + 0x18, 4) for k in range(state68.NCLASSES)}
 
 
 NAMES_FIELDS = None
