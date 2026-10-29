@@ -1813,3 +1813,5 @@ ecrv	writev
 T_CLE0	T_KEY0
 T_FACTEUR0	T_FACTOR0
 vm_etat0	vm_state0
+dg_ecrire32	dg_write32
+DROITE63	RIGHT63

@@ -1,29 +1,29 @@
-; loop.i - boucle du vol de Wing Commander en 68030, au bit pres comme l'original (modele :
-; tools-py/wc/ia.py, memes noms F_xxxxx) : commandes du joueur (0x6347 : file d'evenements, manche,
-; tir, consigne, postcombustion), rendu minimal (0x6b06 : projection 0x28d7b, vues des vaisseaux,
-; decor qui suit la camera 0x2a9a6 / 0x2a893, temps du TrainSim 0x6bfa / 0x6ca0) et tour de
-; boucle (0x6ec3). A inclure apres flight.i, ia.i, combat.i (memes conventions).
-; Hors modele, par crochets du programme : module d'entrees (hook_entry : d0 = genre, d1 / d2
-; = arguments, a0 = evenement a remplir (8 mots : classe, code, ecart y, temps (mot long),
-; boutons, x, y) -> d0), dessin et cockpit (hook_display), sons (hook_sound). Flammes des
-; moteurs (0x2f8ea, 0x2fab7) : appels d'affichage, a faire avec le vrai rendu (la poussiere
-; d'espace, 0x2a9a6, tire au hasard : modelisee).
+; loop.i - flight loop of Wing Commander in 68030, to the bit like the original (model :
+; tools-py/wc/ia.py, same names F_xxxxx) : commands of the player (0x6347 : event queue, stick,
+; firing, set point, afterburner), minimal rendering (0x6b06 : projection 0x28d7b, views of the ships,
+; scenery following the camera 0x2a9a6 / 0x2a893, time of the TrainSim 0x6bfa / 0x6ca0) and loop
+; turn (0x6ec3). To include after flight.i, ia.i, combat.i (same conventions).
+; Outside the model, by hooks of the program : input module (hook_entry : d0 = kind, d1 / d2
+; = arguments, a0 = event to fill (8 words : class, code, y gap, time (long),
+; buttons, x, y) -> d0), drawing and cockpit (hook_display), sounds (hook_sound). Engine
+; flames (0x2f8ea, 0x2fab7) : display calls, to do with the real rendering (the space
+; dust, 0x2a9a6, drawn at random : modelled).
 
-ENT_KEYBOARD	equ	0		; -> octets 0, 1, 2 de l'evenement : Ctrl, Alt, Maj
-ENT_PEEK	equ	1		; etat courant (0xcfc:0x7d0) -> d0 = classe, evenement
-ENT_POLL	equ	2		; evenement suivant (0xd8e:0xa) -> d0 = classe (0 : plus rien)
-ENT_STATE	equ	3		; d1 = n -> d0 = etat de la commande n (0xcfc:0x795)
-ENT_D8D		equ	4		; (0xd8d:0 : classe, code, ecart y)
-ENT_CURSOR	equ	5		; curseur replace : d1 = x, d2 = y (0xb87:6)
-STICK_T	equ	$C3AA		; crans du manche, -9..9
+ENT_KEYBOARD	equ	0		; -> bytes 0, 1, 2 of the event : Ctrl, Alt, Shift
+ENT_PEEK	equ	1		; current state (0xcfc:0x7d0) -> d0 = class, event
+ENT_POLL	equ	2		; next event (0xd8e:0xa) -> d0 = class (0 : nothing left)
+ENT_STATE	equ	3		; d1 = n -> d0 = state of command n (0xcfc:0x795)
+ENT_D8D		equ	4		; (0xd8d:0 : class, code, y gap)
+ENT_CURSOR	equ	5		; cursor put back : d1 = x, d2 = y (0xb87:6)
+STICK_T	equ	$C3AA		; notches of the stick, -9..9
 STICK_L	equ	$C3AC
 STICK_R	equ	$C3AE
-KEY		equ	$6609		; touche du pas (octet ; 660A : celle du pas precedent)
+KEY		equ	$6609		; key of the step (byte ; 660A : that of the previous step)
 CLASS_PLAYER	equ	$C242
 CAMERA_TOP	equ	O_TOP+12*CAMERA_OBJECT
-OBJ63		equ	$3f		; objet de travail des vues
+OBJ63		equ	$3f		; work object of the views
 
-; d0 = genre, d1 / d2 = arguments -> d0 (mot, etendu) ; evenement dans bc_ev. Garde d1-d7/a1-a6.
+; d0 = kind, d1 / d2 = arguments -> d0 (word, extended) ; event in bc_ev. Keeps d1-d7/a1-a6.
 call_entry:
 	movem.l	d1-d3/a1,-(sp)
 	lea	bc_ev,a0
@@ -33,16 +33,16 @@ call_entry:
 	movem.l	(sp)+,d1-d3/a1
 	rts
 
-; --- commandes du joueur (03BE, 1135) -----------------------------------------------------------
-; Manche au clavier (0x5725, vol.manche_clavier) : fleches, . , Suppr Inser (roulis), pave 7 9 1
-; 3 (diagonales), pave 5 (au centre, curseur replace) ; Maj : cran 9 ; a 9 le cran oscille 8 / 9
-; tant que la touche reste enfoncee.
+; --- commands of the player (03BE, 1135) -------------------------------------------------------------
+; Stick on the keyboard (0x5725, flight.stick_keyboard) : arrows, . , Del Ins (roll), keypad 7 9 1
+; 3 (diagonals), keypad 5 (centre, cursor put back) ; Shift : notch 9 ; at 9 the notch alternates 8 / 9
+; while the key stays down.
 F_5725:
 	ENTER
-	moveq	#1,d7			; rendu
+	moveq	#1,d7			; rendering
 	move.b	KEY(a5),d5
 	ext.w	d5
-	moveq	#0,d6			; deuxieme touche
+	moveq	#0,d6			; second key
 	lea	.diag(pc),a0
 .dg:	move.b	(a0)+,d0
 	beq	.une
@@ -61,7 +61,7 @@ F_5725:
 .f:	move.w	d7,d0
 	ext.l	d0
 	LEAVE
-.axis:	cmp.w	#$4c,d0			; pave 5
+.axis:	cmp.w	#$4c,d0			; keypad 5
 	bne	.a0
 	move.w	$a816(a5),d1
 	add.w	$a81a(a5),d1
@@ -81,8 +81,8 @@ F_5725:
 .a1:	move.b	(a0)+,d1
 	beq	.inc
 	moveq	#0,d2
-	move.b	(a0)+,d2		; adresse du cran (bas)
-	move.b	(a0)+,d3		; sens
+	move.b	(a0)+,d2		; address of the notch (low)
+	move.b	(a0)+,d3		; direction
 	cmp.b	d0,d1
 	bne	.a1
 	ext.w	d3
@@ -95,12 +95,12 @@ F_5725:
 	bpl	.a2
 	moveq	#0,d4
 	bra	.a5
-.a2:	tst.b	bc_keyboard+2		; Maj
+.a2:	tst.b	bc_keyboard+2		; Shift
 	beq	.a3
 	moveq	#9,d4
 .a3:	cmp.w	#9,d4
 	blt	.a4
-	tst.b	KEY+1(a5)		; (precedente : bit 7 = relachee)
+	tst.b	KEY+1(a5)		; (previous : bit 7 = released)
 	bmi	.a4
 	subq.w	#1,d4
 	bra	.a5
@@ -108,16 +108,16 @@ F_5725:
 .a5:	muls.w	d3,d4
 	move.w	d4,(a5,d2.l)
 	rts
-.inc:	subq.w	#1,d7			; touche inconnue
+.inc:	subq.w	#1,d7			; unknown key
 	rts
 .diag:	dc.b	$47,$48,$4b, $49,$48,$4d, $4f,$50,$4b, $51,$50,$4d, 0
 .axes:	dc.b	$48,STICK_T&$ff,1, $50,STICK_T&$ff,-1, $4d,STICK_L&$ff,1
 	dc.b	$4b,STICK_L&$ff,-1, $34,STICK_R&$ff,1, $53,STICK_R&$ff,1
 	dc.b	$33,STICK_R&$ff,-1, $52,STICK_R&$ff,-1, 0
 	even
-; Vitesses de rotation du joueur depuis le manche (0x5a2e, vol.rotations_joueur) : maximums de sa
-; classe (+0x22 tangage, +0x20 lacet, +0x24 roulis) x cran / 8 ; etat 8 : sortie si les trois
-; maximums depassent les vitesses, sinon le manche freine.
+; Rotation speeds of the player from the stick (0x5a2e, flight.rotations_player) : maxima of his
+; class (+0x22 pitch, +0x20 yaw, +0x24 roll) x notch / 8 ; state 8 : exit if the three
+; maxima exceed the speeds, else the stick brakes.
 F_5a2e:
 	move.w	CLASS_PLAYER(a5),d0
 	bsr	record_class
@@ -162,7 +162,7 @@ F_5a2e:
 	divs.w	#8,d0
 	move.w	d0,O_ROLL(a5)
 	rts
-; d0.w = i : tir de toutes les armes pretes de categorie 8 (0x2f726) ; d0 = -1 si un tir echoue.
+; d0.w = i : firing of all the ready weapons of category 8 (0x2f726) ; d0 = -1 if a shot fails.
 F_2f726:
 	ENTER
 	move.w	d0,d4
@@ -193,7 +193,7 @@ F_2f726:
 .f:	moveq	#0,d0
 .r:	ext.l	d0
 	LEAVE
-; Tir du joueur (0x59ea) : delai ecoule et energie des canons ; affichage de la cible.
+; Firing of the player (0x59ea) : delay elapsed and energy of the guns ; display of the target.
 F_59ea:
 	cmp.w	#-1,O_BB8E(a5)
 	bne	.f
@@ -210,8 +210,8 @@ F_59ea:
 	move.l	#$24c6d,d0
 	bsr	call_display
 .f:	rts
-; d0.w = d : consigne du joueur + d x 256 (0x2fe2e ; commande en panne : d - 2, un son un pas
-; sur trois).
+; d0.w = d : set point of the player + d x 256 (0x2fe2e ; command damaged : d - 2, a sound one step
+; in three).
 F_2fe2e:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -234,13 +234,13 @@ F_2fe2e:
 	bsr	o_setpoint
 	move.l	(sp)+,d4
 	rts
-sound_failure:				; (son de la commande en panne, 0x18:0x7a5)
+sound_failure:				; (sound of the damaged command, 0x18:0x7a5)
 	move.w	#$52e,d0
 	moveq	#-1,d1
 	moveq	#0,d2
 	moveq	#$7f,d3
 	bra	call_sound
-; Tab : postcombustion du joueur (0x2fe88).
+; Tab : afterburner of the player (0x2fe88).
 F_2fe88:
 	tst.l	O_ENERGY(a5)
 	ble	.f
@@ -262,15 +262,15 @@ F_2fe88:
 	beq	.s
 	tst.w	G_STEP(a5)
 	bne	.f
-.s:	move.w	#$576,d0		; son de la postcombustion
+.s:	move.w	#$576,d0		; sound of the afterburner
 	moveq	#-1,d1
 	moveq	#0,d2
 	moveq	#$7f,d3
 	bsr	call_sound
 	move.l	d0,G_SOUND_PC(a5)
 .f:	rts
-; d0 = x, d1 = y (curseur) -> d0 = cran x, d1 = cran y (vol.manche_souris : seuils DGROUP:00D1
-; et 00DD, +-8 a 4 pixels des bords de la vue, bornes a +-8).
+; d0 = x, d1 = y (cursor) -> d0 = notch x, d1 = notch y (flight.stick_mouse : thresholds DGROUP:00D1
+; and 00DD, +-8 at 4 pixels from the edges of the view, bounded to +-8).
 stick_mouse:
 	movem.l	d4-d7,-(sp)
 	move.w	d0,d4			; x
@@ -290,12 +290,12 @@ stick_mouse:
 	sub.w	d0,d7
 	move.w	d6,d0
 	move.w	#$d1,d1
-	bsr	.cran
-	move.w	d0,d6			; cran x
+	bsr	.notch
+	move.w	d0,d6			; notch x
 	move.w	d7,d0
 	move.w	#$dd,d1
-	bsr	.cran
-	move.w	d0,d7			; cran y
+	bsr	.notch
+	move.w	d0,d7			; notch y
 	move.w	d4,d0
 	subq.w	#4,d0
 	cmp.w	$a816(a5),d0
@@ -325,7 +325,7 @@ stick_mouse:
 	move.w	d6,d0
 	movem.l	(sp)+,d4-d7
 	rts
-.cran:	move.w	d0,d2			; d0 = ecart, d1 = table -> d0 = cran
+.notch:	move.w	d0,d2			; d0 = gap, d1 = table -> d0 = notch
 	bpl	.c0
 	neg.w	d2
 .c0:	moveq	#0,d3
@@ -347,10 +347,10 @@ stick_mouse:
 	bgt	.o2
 	moveq	#-8,d0
 .o2:	rts
-; Souris (0x5aed, classe 13) : d4 = boutons au debut du pas ; evenement dans bc_ev.
+; Mouse (0x5aed, class 13) : d4 = buttons at the start of the step ; event in bc_ev.
 p_mouse:
 	movem.l	d4-d7,-(sp)
-	moveq	#0,d6			; roulis (bouton droit)
+	moveq	#0,d6			; roll (right button)
 	btst	#2,d4
 	beq	.a
 	cmp.w	#1,O_STATE(a5)
@@ -366,8 +366,8 @@ p_mouse:
 	move.w	d0,$84ee(a5)
 	move.w	d1,$84f0(a5)
 	bsr	stick_mouse
-	move.w	d0,d4			; cran x
-	move.w	d1,d5			; cran y
+	move.w	d0,d4			; notch x
+	move.w	d1,d5			; notch y
 	tst.w	d6
 	beq	.c
 	move.w	#1,$cf(a5)
@@ -397,7 +397,7 @@ p_mouse:
 	move.w	d5,STICK_T(a5)
 .f:	movem.l	(sp)+,d4-d7
 	rts
-cursor_center:				; curseur au centre de la vue (0xb87:6)
+cursor_center:				; cursor at the centre of the view (0xb87:6)
 	move.w	$a816(a5),d1
 	add.w	$a81a(a5),d1
 	ext.l	d1
@@ -408,7 +408,7 @@ cursor_center:				; curseur au centre de la vue (0xb87:6)
 	divs.w	#2,d2
 	moveq	#ENT_CURSOR,d0
 	bra	call_entry
-; Manette (0x5aed, classe 6) : axes C9, CB, boutons CD.
+; Joystick (0x5aed, class 6) : axes C9, CB, buttons CD.
 p_joystick:
 	clr.w	$cf(a5)
 	clr.w	$c6(a5)
@@ -427,7 +427,7 @@ p_joystick:
 	beq	.nr
 	cmp.w	#1,O_STATE(a5)
 	beq	.nr
-	move.w	$c9(a5),STICK_R(a5)	; roulis et consigne
+	move.w	$c9(a5),STICK_R(a5)	; roll and set point
 	move.w	$cb(a5),d0
 	neg.w	d0
 	ext.l	d0
@@ -463,7 +463,7 @@ p_joystick:
 	beq	.v
 	move.b	#$f,KEY(a5)
 .v:	rts
-; Boutons de la souris (0x5aed, classe 2) : 1 tir (Espace), 3 Entree, 2 au double clic Tab.
+; Mouse buttons (0x5aed, class 2) : 1 fire (Space), 3 Return, 2 on double click Tab.
 p_buttons:
 	move.w	bc_ev+2,d0		; code
 	cmp.w	#1,d0
@@ -497,12 +497,12 @@ p_buttons:
 .d:	bsr	time_ev
 	move.l	d0,$e9(a5)
 	rts
-time_ev:				; -> d0 = temps de l'evenement (mot bas, puis mot haut)
+time_ev:				; -> d0 = time of the event (low word, then high word)
 	move.w	bc_ev+8,d0
 	swap	d0
 	move.w	bc_ev+6,d0
 	rts
-; File d'evenements -> manche, touche du pas (0x5aed).
+; Event queue -> stick, key of the step (0x5aed).
 F_5aed:
 	movem.l	d4-d5,-(sp)
 	move.b	KEY(a5),KEY+1(a5)
@@ -511,7 +511,7 @@ F_5aed:
 	move.w	STICK_R(a5),$d19e(a5)
 	moveq	#ENT_PEEK,d0
 	bsr	call_entry
-	move.w	bc_ev+10,d4		; boutons au debut du pas
+	move.w	bc_ev+10,d4		; buttons at the start of the step
 	move.w	d4,$84da(a5)
 	moveq	#ENT_D8D,d0
 	bsr	call_entry
@@ -577,23 +577,23 @@ F_5aed:
 	move.b	bc_ev+3,KEY(a5)
 	bsr	F_5725
 	bra	.ev
-.over:	lea	$c9(a5),a0		; (6 octets : C9..CE -> 89B6..89BB)
+.over:	lea	$c9(a5),a0		; (6 bytes : C9..CE -> 89B6..89BB)
 	lea	$89b6(a5),a1
 	moveq	#6-1,d0
 .cp:	move.b	(a0)+,(a1)+
 	dbra	d0,.cp
 	movem.l	(sp)+,d4-d5
 	rts
-; Commandes du pas (0x6347 ; TrainSim, et campagne sans ses touches propres) -> d0 = 0, ou -1
-; (Echap : fin).
+; Commands of the step (0x6347 ; TrainSim, and campaign without its own keys) -> d0 = 0, or -1
+; (Esc : end).
 F_6347:
 	ENTER
 	moveq	#ENT_KEYBOARD,d0
 	bsr	call_entry
-	move.l	bc_ev,bc_keyboard	; Ctrl, Alt, Maj
+	move.l	bc_ev,bc_keyboard	; Ctrl, Alt, Shift
 	bsr	F_5aed
 	bsr	F_5a2e
-	moveq	#0,d4			; si : touche nouvelle
+	moveq	#0,d4			; si : new key
 	move.b	KEY+1(a5),d0
 	cmp.b	KEY(a5),d0
 	beq	.s
@@ -601,8 +601,8 @@ F_6347:
 .s:	cmp.w	#8,$6624(a5)
 	bne	.v
 	NONMOD	100
-.v:	tst.w	G_TRAINSIM(a5)		; touches de la campagne (table de saut 0x6392 ; sans
-	bne	.ts			; nouvel appui : rien, sauf F7 et F12)
+.v:	tst.w	G_TRAINSIM(a5)		; keys of the campaign (jump table 0x6392 ; without
+	bne	.ts			; new press : nothing, except F7 and F12)
 	move.b	KEY(a5),d0
 	ext.w	d0
 	bmi	.ts
@@ -612,8 +612,8 @@ F_6347:
 	beq	.tc
 	tst.w	d4
 	beq	.ts
-	cmp.w	#$12,d0			; Ctrl E : ejection (0x64c0), si le siege (systeme 7, D253) n'est
-	bne.s	.tk0			;  pas detruit : tirage, 0 -> AE = 2 ; sinon son de l'echec
+	cmp.w	#$12,d0			; Ctrl E : ejection (0x64c0), if the seat (system 7, D253) is not
+	bne.s	.tk0			;  destroyed : draw, 0 -> AE = 2 ; else sound of the failure
 	tst.b	bc_keyboard		;  (0x2229e)
 	beq	.ts
 	cmp.b	#4,$d253(a5)
@@ -676,7 +676,7 @@ F_6347:
 	beq	.ts
 	cmp.b	d1,d0
 	bne	.tk
-.tc:	NONMOD	101			; touche de la campagne
+.tc:	NONMOD	101			; key of the campaign
 .ts:	move.b	KEY(a5),d5
 	ext.w	d5
 	lea	.cockpit(pc),a0
@@ -689,7 +689,7 @@ F_6347:
 	move.l	#$24c6d,d0
 	bsr	call_display
 	bra	.b6
-.k1:	cmp.w	#1,d5			; Echap
+.k1:	cmp.w	#1,d5			; Esc
 	bne	.k2
 	moveq	#-1,d0
 	bra	.f
@@ -706,11 +706,11 @@ F_6347:
 	ext.w	d0
 	bsr	F_2fe2e
 	bra	.b6
-.k3:	cmp.w	#$e,d5			; Retour arriere : consigne 0
+.k3:	cmp.w	#$e,d5			; Backspace : set point 0
 	bne	.k4
 	clr.l	O_SETPOINT(a5)
 	bra	.b6
-.k4:	cmp.w	#$f,d5			; Tab, pave * : postcombustion
+.k4:	cmp.w	#$f,d5			; Tab, keypad * : afterburner
 	beq	.pc
 	cmp.w	#$37,d5
 	bne	.k5
@@ -719,7 +719,7 @@ F_6347:
 .k5:	cmp.w	#$19,d5
 	bne	.k6
 	NONMOD	103			; pause
-.k6:	cmp.w	#$1c,d5			; Entree : missile ou leurre
+.k6:	cmp.w	#$1c,d5			; Return : missile or decoy
 	bne	.k7
 	tst.w	d4
 	beq	.b6
@@ -729,17 +729,17 @@ F_6347:
 	muls.w	#5,d0
 	cmp.w	#$21,O_WEAPONS+1(a5,d0.l)
 	bne	.k6b
-	NONMOD	104			; missile du joueur
+	NONMOD	104			; missile of the player
 .k6b:	cmp.w	#-1,$6626(a5)
 	bne	.b6
 	moveq	#0,d0
-	bsr	F_2f67e			; leurre du joueur
+	bsr	F_2f67e			; decoy of the player
 	move.w	d0,$6626(a5)
 	cmp.w	#1,$6643(a5)
 	bne	.b6
 	cmp.w	#-1,d0
 	beq	.b6
-	NONMOD	108			; camera sur le leurre (0x2a1bd)
+	NONMOD	108			; camera on the decoy (0x2a1bd)
 .k7:	cmp.w	#$26,d5
 	bne	.k8
 	tst.w	d4
@@ -754,13 +754,13 @@ F_6347:
 	tst.b	bc_keyboard
 	beq	.b6
 	NONMOD	106
-.k9:	cmp.w	#$39,d5			; Espace : tir
+.k9:	cmp.w	#$39,d5			; Space : fire
 	bne	.k10
 	bsr	F_59ea
 	bra	.b6
 .k10:
 	ifd	DISPLAY
-	cmp.w	#$1e,d5			; A : pilote automatique (ecran de droite : navigation)
+	cmp.w	#$1e,d5			; A : autopilot (right screen : navigation)
 	bne	.b6
 	tst.w	G_TRAINSIM(a5)
 	bne	.b6
@@ -775,7 +775,7 @@ F_6347:
 	bsr	call_display
 .k10b:	bsr	F_210be
 	endc
-.b6:	tst.w	$b6(a5)			; touches de mise au point
+.b6:	tst.w	$b6(a5)			; debugging keys
 	beq	.z
 	cmp.w	#$32,d5
 	beq	.nm
@@ -792,7 +792,7 @@ F_6347:
 .cockpit:
 	dc.b	$11,$14,$20,$22,0
 	ifd	DISPLAY
-AP_KEY	equ	$7f		; (A : pilote automatique, autopilot.i ; code jamais lu)
+AP_KEY	equ	$7f		; (A : autopilot, autopilot.i ; code never read)
 	else
 AP_KEY	equ	$1e
 	endc
@@ -802,14 +802,14 @@ AP_KEY	equ	$1e
 .cons:	dc.b	$c,-1,$4a,-1,$d,1,$4e,1,0
 	even
 
-; --- rendu minimal : projection (110B), temps du TrainSim (03BE) ----------------------------------
-m_rotate:				; d0.w = angle, a0, a1 = vecteurs, d1.w = lacet
+; --- minimal rendering : projection (110B), time of the TrainSim (03BE) ------------------------------
+m_rotate:				; d0.w = angle, a0, a1 = vectors, d1.w = yaw
 	movem.l	d4-d7,-(sp)
 	bsr	flight_rotate
 	movem.l	(sp)+,d4-d7
 	rts
-; d0.w = i, a0 = vecteur (vers l'objet, repere de la camera non encore applique) : angle d'un
-; objet de type 3 vu de la camera (0x29178).
+; d0.w = i, a0 = vector (towards the object, frame of the camera not yet applied) : angle of an
+; object of type 3 seen from the camera (0x29178).
 p_view_object:
 	ENTER_L 24
 	move.w	d0,d4
@@ -829,7 +829,7 @@ p_view_object:
 	tst.l	d0
 	bne	.a
 	NONMOD	110
-.a:	move.w	d1,d5			; azimut
+.a:	move.w	d1,d5			; azimuth
 	move.w	d2,d6			; elevation
 	moveq	#OBJ63,d0
 	bsr	F_27ae2
@@ -858,7 +858,7 @@ p_view_object:
 	bsr	m_acos
 	ext.l	d0
 	divs.w	#360,d0
-	swap	d0			; reste
+	swap	d0			; remainder
 	tst.l	-24(a6)
 	bmi	.b
 	neg.w	d0
@@ -866,8 +866,8 @@ p_view_object:
 .b:	OWS	$beb2,d4,d0,d1
 	OWS	$b8f6,d4,#$ff,d1
 	LEAVE_L
-; d0.w = i, a0 = vecteur (camera -> objet, monde) : vue d'un vaisseau (0x29246) : image BB02,
-; drapeaux B7CA, angle BEB2 ; type 13 : non modelise.
+; d0.w = i, a0 = vector (camera -> object, world) : view of a ship (0x29246) : image BB02,
+; flags B7CA, angle BEB2 ; type 13 : not modelled.
 F_29246:
 	ENTER_L 72
 	move.w	d0,d4
@@ -892,13 +892,13 @@ F_29246:
 	bne	.a
 	NONMOD	111
 .a:	move.w	d2,d6			; elevation
-	move.w	d1,d0			; lacet -azimut : A, C
+	move.w	d1,d0			; yaw -azimuth : A, C
 	neg.w	d0
 	moveq	#1,d1
 	lea	-24(a6),a0
 	lea	-48(a6),a1
 	bsr	m_rotate
-	move.w	d6,d0			; tangage -elevation : B, C
+	move.w	d6,d0			; pitch -elevation : B, C
 	neg.w	d0
 	moveq	#0,d1
 	lea	-36(a6),a0
@@ -908,11 +908,11 @@ F_29246:
 	bsr	m_norm
 	lea	-48(a6),a0
 	bsr	m_norm
-	move.w	d4,d0			; w1 = C dans le repere de i
+	move.w	d4,d0			; w1 = C in the frame of i
 	lea	-48(a6),a0
 	lea	-60(a6),a1
 	bsr	v_frame
-	move.w	d4,d0			; w2 = haut de la camera dans le repere de i
+	move.w	d4,d0			; w2 = top of the camera in the frame of i
 	lea	CAMERA_TOP(a5),a0
 	lea	-72(a6),a1
 	bsr	v_frame
@@ -921,7 +921,7 @@ F_29246:
 	tst.l	d0
 	bne	.b
 	NONMOD	112
-.b:	move.w	d2,d0			; bande d'elevation
+.b:	move.w	d2,d0			; elevation band
 	ext.l	d0
 	divs.w	#30,d0
 	move.w	d0,d6
@@ -944,7 +944,7 @@ F_29246:
 	divs.w	#30,d0
 	move.w	d0,d7
 	swap	d0
-	move.w	d0,d3			; reste
+	move.w	d0,d3			; remainder
 	moveq	#12,d0
 	sub.w	d7,d0
 	ext.l	d0
@@ -961,7 +961,7 @@ F_29246:
 .d2:	ext.l	d7
 	divs.w	#12,d7
 	swap	d7
-.d3:	moveq	#0,d5			; vue
+.d3:	moveq	#0,d5			; view
 	tst.w	d6
 	beq	.e
 	moveq	#$3d,d5
@@ -972,12 +972,12 @@ F_29246:
 	mulu.w	#12,d5
 	add.w	d7,d5
 	addq.w	#1,d5
-.e:	move.w	d5,d0			; angle : tables des vues 9F5A / A242
+.e:	move.w	d5,d0			; angle : tables of the views 9F5A / A242
 	mulu.w	#12,d0
 	lea	-72(a6),a0
 	lea	$9f5a(a5,d0.l),a1
 	bsr	m_scal
-	move.l	d0,-24(a6)		; (A n'est plus utile)
+	move.l	d0,-24(a6)		; (A no longer useful)
 	move.w	d5,d0
 	mulu.w	#12,d0
 	lea	-72(a6),a0
@@ -1035,9 +1035,9 @@ F_29246:
 .i:	OWS	O_IMAGE,d4,d3,d1
 	LEAVE_L
 
-; d0.w = i, d1.w = image : grand vaisseau (0x294c0) : quand son image change (BFE0), pointeur de la
-; nouvelle (C754 + 4 i) pris dans le cache de sa classe (D94 + 0x94 k, k : place C13A + 0xD k de la
-; classe, 1 ou 2), ou lu dans le fichier 0x16 + classe ; memoire, ecran : hors modele.
+; d0.w = i, d1.w = image : big ship (0x294c0) : when its image changes (BFE0), pointer of the
+; new one (C754 + 4 i) taken from the cache of its class (D94 + 0x94 k, k : place C13A + 0xD k of the
+; class, 1 or 2), or read from file 0x16 + class ; memory, screen : outside the model.
 images_type13:
 	movem.l	d4-d6,-(sp)
 	move.w	d0,d4
@@ -1062,13 +1062,13 @@ images_type13:
 	lsl.w	#2,d1
 	tst.w	$a812(a5)
 	beq	.p
-	move.b	O_C754(a5,d1.w),d0	; (0x9a66 : pointeur pagine ?)
+	move.b	O_C754(a5,d1.w),d0	; (0x9a66 : paged pointer ?)
 	and.b	#$c0,d0
 	cmp.b	#$c0,d0
 	beq	.p
 	move.l	#$5363,d0
 	bsr	call_display
-.p:	clr.l	O_C754(a5,d1.w)		; (0x70c4 : memoire rendue)
+.p:	clr.l	O_C754(a5,d1.w)		; (0x70c4 : memory freed)
 	mulu.w	#$94,d2
 	move.w	d5,d0
 	lsl.w	#2,d0
@@ -1091,9 +1091,9 @@ images_type13:
 	bsr	call_display
 .f:	movem.l	(sp)+,d4-d6
 	rts
-; Projection des objets 0-60 (0x28d7b) : CE9A (repere de la camera), ACC4 / AD44 (ecran ; 0x8001 :
-; non dessine), B862 (profondeur ; C8C2 : la precedente), B8F6 (echelle) ; vues des types 3, 4,
-; 11-13. Debut : verrouillage de la cible du cockpit (0x23aa2, crochet).
+; Projection of the objects 0-60 (0x28d7b) : CE9A (frame of the camera), ACC4 / AD44 (screen ; 0x8001 :
+; not drawn), B862 (depth ; C8C2 : the previous one), B8F6 (scale) ; views of the types 3, 4,
+; 11-13. Start : locking of the cockpit's target (0x23aa2, hook).
 F_28d7b:
 	ifd	DSP_GEOM
 	tst.b	dsp_geom
@@ -1104,7 +1104,7 @@ F_28d7b:
 	move.l	#$23aa2,d0
 	bsr	call_display
 	move.w	$3be0(a5),d7
-	asr.w	#1,d7			; l2 (demi-largeur de la vue)
+	asr.w	#1,d7			; l2 (half width of the view)
 	moveq	#0,d4			; i
 .s:	OW	O_TYPE,d4,d5		; t
 	tst.w	d5
@@ -1114,13 +1114,13 @@ F_28d7b:
 	cmp.w	$7a6(a5),d4
 	beq	.n
 	move.w	d4,d6
-	add.w	d6,d6			; (index mot)
+	add.w	d6,d6			; (word index)
 	move.w	$b862(a5,d6.w),$c8c2(a5,d6.w)
 	clr.w	$b862(a5,d6.w)
 	cmp.w	#1,d5
 	beq	.cache
-	OV	O_POS,d4,a0,d0		; v (-12) : position, moins la camera (ac9e) sauf types 2, 3
-	cmp.w	#2,d5			; (v_copy, v_minus de l'original, ecrits sur place)
+	OV	O_POS,d4,a0,d0		; v (-12) : position, minus the camera (ac9e) except types 2, 3
+	cmp.w	#2,d5			; (v_copy, v_minus of the original, written in place)
 	beq.s	.v0
 	cmp.w	#3,d5
 	beq.s	.v0
@@ -1151,7 +1151,7 @@ F_28d7b:
 	bne	.c
 	cmp.l	#$57800,a2
 	bgt	.cache
-.c:	OV	G_CAMERA,d4,a4,d0	; repere de la camera
+.c:	OV	G_CAMERA,d4,a4,d0	; frame of the camera
 	moveq	#CAMERA_OBJECT,d0
 	lea	-12(a6),a0
 	move.l	a4,a1
@@ -1173,7 +1173,7 @@ F_28d7b:
 	move.l	d0,a2
 .r:	cmp.w	#5,d5
 	blt	.p
-	move.w	d7,d0			; echelle
+	move.w	d7,d0			; scale
 	ext.l	d0
 	swap	d0
 	clr.w	d0
@@ -1193,7 +1193,7 @@ F_28d7b:
 .e2:	move.w	d0,$b8f6(a5,d6.w)
 	cmp.w	#4,d0
 	bls	.cache
-.p:	move.l	a2,d0			; profondeur, position a l'ecran
+.p:	move.l	a2,d0			; depth, position on screen
 	asr.l	#8,d0
 	move.w	d0,$b862(a5,d6.w)
 	move.w	d7,d0
@@ -1213,7 +1213,7 @@ F_28d7b:
 	bsr	m_fdiv
 	asr.l	#8,d0
 	move.w	d0,$ad44(a5,d6.w)
-	cmp.w	#3,d5			; vues
+	cmp.w	#3,d5			; views
 	bne	.t4
 	cmp.w	#$ff,$b8f6(a5,d6.w)
 	bne	.n
@@ -1223,7 +1223,7 @@ F_28d7b:
 	bra	.n
 .t4:	cmp.w	#4,d5
 	bne	.t11
-	move.w	$c42a(a5),d0		; image d'un eclat selon la distance
+	move.w	$c42a(a5),d0		; image of a fragment according to the distance
 	ext.l	d0
 	asl.l	#8,d0
 	move.l	a2,d1
@@ -1261,12 +1261,12 @@ F_28d7b:
 	LEAVE_L
 ;
 	ifd	DSP_GEOM
-; F_28d7b avec la projection sur le DSP (commande 7 de geom.a56, docs/dsp_geometry.md) : passe A
-; (objet par objet, memes tests que l'original) : type, v, rayon, taille envoyes ; passe B (dans
-; l'ordre des objets, entrelacee avec A des qu'un resultat est arrive) : toutes les ecritures de
-; l'original, dans le meme ordre (F_29246 et p_view_object n'ecrivent que dans l'objet i et l'objet
-; 63 : les entrees des objets suivants, lues plus tot par la passe A, sont les memes).
-; Entree de la liste : i, type, sur le DSP (0 : type 1, cache), 0, v (3 mots longs).
+; F_28d7b with the projection on the DSP (command 7 of geom.a56, docs/dsp_geometry.md) : pass A
+; (object by object, same tests as the original) : type, v, radius, size sent ; pass B (in
+; the order of the objects, interleaved with A as soon as a result has arrived) : all the writes of
+; the original, in the same order (F_29246 and p_view_object only write into object i and object
+; 63 : the entries of the following objects, read earlier by pass A, are the same).
+; Entry of the list : i, type, on the DSP (0 : type 1, hidden), 0, v (3 longs).
 PL_T	equ	20
 DGE	macro
 .\@:	btst	#1,HOST_ISR.w
@@ -1284,29 +1284,29 @@ F_28d7b_dsp:
 	move.l	#$23aa2,d0
 	bsr	call_display
 	move.w	$3be0(a5),d7
-	asr.w	#1,d7			; l2 (demi-largeur de la vue)
-	moveq	#7,d0			; tour : LIM, K, L16, axes de la camera
+	asr.w	#1,d7			; l2 (half width of the view)
+	moveq	#7,d0			; turn : LIM, K, L16, axes of the camera
 	bsr	dg_write
 	move.w	$c42a(a5),d0
 	ext.l	d0
 	asl.l	#8,d0
-	bsr	dg_ecrire32
+	bsr	dg_write32
 	move.w	d7,d0
 	ext.l	d0
 	asl.l	#8,d0
-	bsr	dg_ecrire32
+	bsr	dg_write32
 	move.w	d7,d0
 	ext.l	d0
 	swap	d0
 	clr.w	d0
-	bsr	dg_ecrire32
+	bsr	dg_write32
 	lea	O_RIGHT+12*CAMERA_OBJECT(a5),a0
 	bsr	dg_write_v
 	lea	O_TOP+12*CAMERA_OBJECT(a5),a0
 	bsr	dg_write_v
 	lea	O_FRONT+12*CAMERA_OBJECT(a5),a0
 	bsr	dg_write_v
-	lea	pl_list,a3		; a3 : ecriture, a4 : lecture (passe B)
+	lea	pl_list,a3		; a3 : write, a4 : read (pass B)
 	move.l	a3,a4
 	moveq	#0,d4			; i
 .s:	OW	O_TYPE,d4,d5		; t
@@ -1322,14 +1322,14 @@ F_28d7b_dsp:
 	cmp.w	#1,d5
 	beq	.e
 	move.w	#1,4(a3)
-	move.w	d4,d6			; objet (empaquete) : type << 16 | taille, 24 bits bas de v0,
-	add.w	d6,d6			;  v1, v2, leurs octets hauts, rayon
+	move.w	d4,d6			; object (packed) : type << 16 | size, low 24 bits of v0,
+	add.w	d6,d6			;  v1, v2, their high bytes, radius
 	moveq	#0,d0
 	move.w	d5,d0
 	swap	d0
 	move.w	O_SIZE(a5,d6.w),d0
 	DGE
-	OV	O_POS,d4,a0,d0		; v : position, moins la camera (ac9e) sauf types 2, 3
+	OV	O_POS,d4,a0,d0		; v : position, minus the camera (ac9e) except types 2, 3
 	cmp.w	#2,d5
 	beq.s	.v0
 	cmp.w	#3,d5
@@ -1344,7 +1344,7 @@ F_28d7b_dsp:
 	bra.s	.v
 .v0:	movem.l	(a0),d1-d3
 .v:	movem.l	d1-d3,8(a3)
-	move.l	d1,d0			; (le port ne prend que les 24 bits bas)
+	move.l	d1,d0			; (the port only takes the low 24 bits)
 	DGE
 	move.l	d2,d0
 	DGE
@@ -1361,7 +1361,7 @@ F_28d7b_dsp:
 	ext.l	d0
 	DGE
 .e:	lea	PL_T(a3),a3
-.b:	cmp.l	a3,a4			; passe B des objets dont le resultat est la
+.b:	cmp.l	a3,a4			; pass B of the objects whose result is there
 	beq.s	.n
 	tst.w	4(a4)
 	beq.s	.b1
@@ -1373,18 +1373,18 @@ F_28d7b_dsp:
 .n:	addq.w	#1,d4
 	cmp.w	#$3d,d4
 	blt	.s
-	moveq	#-1,d0			; fin du tour
+	moveq	#-1,d0			; end of the turn
 	DGE
-.r:	cmp.l	a3,a4			; passe B des derniers
+.r:	cmp.l	a3,a4			; pass B of the last ones
 	beq.s	.f
 	bsr	dg_object
 	lea	PL_T(a4),a4
 	bra.s	.r
 .f:	LEAVE_L
 
-; passe B de l'entree a4 (resultat du DSP lu si elle y est passee). Garde d4-d7/a2-a4.
-; Reponse : etat | echelle << 8 ; repere : 24 bits bas de chaque valeur, puis leurs octets hauts ;
-; visible : profondeur << 8 | x >> 8, (x & $ff) << 16 | y ; eclat : son mot.
+; pass B of entry a4 (result of the DSP read if it went there). Keeps d4-d7/a2-a4.
+; Answer : state | scale << 8 ; frame : low 24 bits of each value, then their high bytes ;
+; visible : depth << 8 | x >> 8, (x & $ff) << 16 | y ; fragment : its word.
 dg_object:
 	movem.l	d4-d7,-(sp)
 	move.w	(a4),d4			; i
@@ -1395,14 +1395,14 @@ dg_object:
 	clr.w	$b862(a5,d6.w)
 	tst.w	4(a4)
 	beq	.cache			; (type 1)
-	DGL	d7			; etat
-	btst	#1,d7			; repere de la camera
+	DGL	d7			; state
+	btst	#1,d7			; frame of the camera
 	beq.s	.a
 	DGL	d1
 	DGL	d2
 	DGL	d3
 	DGL	d0
-	rol.l	#8,d3			; octet haut (bits 24-31 lus : quelconques) remplace
+	rol.l	#8,d3			; high byte (bits 24-31 read : anything) replaced
 	move.b	d0,d3
 	ror.l	#8,d3
 	lsr.l	#8,d0
@@ -1419,14 +1419,14 @@ dg_object:
 	add.l	a0,a0
 	lea	G_CAMERA(a5,a0.l),a0
 	movem.l	d1-d3,(a0)
-.a:	btst	#2,d7			; echelle
+.a:	btst	#2,d7			; scale
 	beq.s	.b
 	move.l	d7,d0
 	lsr.l	#8,d0
 	move.w	d0,$b8f6(a5,d6.w)
 .b:	btst	#0,d7
 	beq	.cache
-	DGL	d1			; profondeur, position a l'ecran
+	DGL	d1			; depth, position on screen
 	DGL	d2
 	move.l	d1,d0
 	lsr.l	#8,d0
@@ -1438,7 +1438,7 @@ dg_object:
 	swap	d2
 	move.w	d0,O_SCREEN_X(a5,d6.w)
 	move.w	d2,$ad44(a5,d6.w)
-	cmp.w	#3,d5			; vues
+	cmp.w	#3,d5			; views
 	bne.s	.t4
 	cmp.w	#$ff,$b8f6(a5,d6.w)
 	bne	.f
@@ -1448,7 +1448,7 @@ dg_object:
 	bra	.f
 .t4:	cmp.w	#4,d5
 	bne.s	.t11
-	DGL	d0			; image d'un eclat selon la distance
+	DGL	d0			; image of a fragment according to the distance
 	cmp.w	#3,d0
 	ble.s	.t4a
 	moveq	#3,d0
@@ -1476,16 +1476,16 @@ dg_object:
 .f:	movem.l	(sp)+,d4-d7
 	rts
 
-; port hote du DSP (le 68030 attend : interruptions du DSP de son cote) ; DGE : d0 emis (24
-; bits bas), DGL : mot recu -> \1 (bits 24-31 quelconques), sur place
-HOST_ISR	equ	$ffffa202	; bit 0 mot recu, bit 1 emetteur libre
-HOST_DATA	equ	$ffffa204	; (mot long : octets 1-3 = le mot de 24 bits)
+; host port of the DSP (the 68030 waits : interrupts of the DSP on its side) ; DGE : d0 sent (low 24
+; bits), DGL : word received -> \1 (bits 24-31 anything), in place
+HOST_ISR	equ	$ffffa202	; bit 0 word received, bit 1 transmitter free
+HOST_DATA	equ	$ffffa204	; (long : bytes 1-3 = the 24-bit word)
 dg_write:
 	btst	#1,HOST_ISR.w
 	beq.s	dg_write
 	move.l	d0,HOST_DATA.w
 	rts
-dg_ecrire32:				; bits 24-31 (signe etendu), puis 0-23
+dg_write32:				; bits 24-31 (sign extended), then 0-23
 	move.l	d0,-(sp)
 	asr.l	#8,d0
 	asr.l	#8,d0
@@ -1494,13 +1494,13 @@ dg_ecrire32:				; bits 24-31 (signe etendu), puis 0-23
 	move.l	(sp)+,d0
 	and.l	#$ffffff,d0
 	bra.s	dg_write
-dg_write_v:				; vecteur a0 (3 mots longs)
+dg_write_v:				; vector a0 (3 longs)
 	move.l	(a0)+,d0
-	bsr.s	dg_ecrire32
+	bsr.s	dg_write32
 	move.l	(a0)+,d0
-	bsr.s	dg_ecrire32
+	bsr.s	dg_write32
 	move.l	(a0),d0
-	bra.s	dg_ecrire32
+	bra.s	dg_write32
 dg_read:
 	btst	#0,HOST_ISR.w
 	beq.s	dg_read
@@ -1520,7 +1520,7 @@ dg_lire32:
 	rts
 	endc
 
-; Secousse de l'ecran (0x556c).
+; Shaking of the screen (0x556c).
 F_556c:
 	tst.w	$9efc(a5)
 	beq	.f
@@ -1540,7 +1540,7 @@ F_556c:
 	move.l	#$7a46,d0
 	bra	call_display
 .f:	rts
-; Rendu, une image sur [B2] (0x6b06) -> d0 = 1 si l'image est rendue.
+; Rendering, one frame in [B2] (0x6b06) -> d0 = 1 if the frame is rendered.
 F_6b06:
 	bsr	F_556c
 	subq.w	#1,$b0(a5)
@@ -1550,7 +1550,7 @@ F_6b06:
 	addq.w	#1,$c752(a5)
 	bsr	F_28d7b
 	bsr	F_2a9a6
-	lea	.aff(pc),a0
+	lea	.disp_tab(pc),a0
 .a:	move.l	(a0)+,d0
 	beq	.b
 	move.l	a0,-(sp)
@@ -1565,16 +1565,16 @@ F_6b06:
 	rts
 .non:	moveq	#0,d0
 	rts
-.aff:	dc.l	$2f8ea,$2fab7,$8818,$8939,0	; flammes, tri, dessin
+.disp_tab:	dc.l	$2f8ea,$2fab7,$8818,$8939,0	; flames, sorting, drawing
 
-; --- decor qui suit la camera (objets 0x22-0x30) -------------------------------------------------
-B_POINT		equ	$be1a		; point de reference de l'image (B856 : le precedent)
-DROITE63	equ	O_RIGHT+12*$3f	; axes de l'objet de travail 63
+; --- scenery following the camera (objects 0x22-0x30) ------------------------------------------------
+B_POINT		equ	$be1a		; reference point of the image (B856 : the previous one)
+RIGHT63	equ	O_RIGHT+12*$3f	; axes of work object 63
 HAUT63		equ	O_TOP+12*$3f
 AVANT63		equ	O_FRONT+12*$3f
 
-; d0.w = s, a0 = point p, d1.w = d, d2.l = r2, d3.l = r1 : objet de decor s (classe 0x3B) en
-; p + d x avant + r2 x droite + r1 x haut de la camera, + AC9E ; vitesse et angle au hasard
+; d0.w = s, a0 = point p, d1.w = d, d2.l = r2, d3.l = r1 : scenery object s (class 0x3B) at
+; p + d x front + r2 x right + r1 x top of the camera, + AC9E ; random speed and angle
 ; (0x2a78b).
 F_2a78b:
 	ENTER_L 12
@@ -1625,9 +1625,9 @@ F_2a78b:
 	add.w	d6,d1
 	OWS	$beb2,d4,d1,d0
 	LEAVE_L
-; Objet lointain s (type 2) dans une direction au hasard : axes de la camera copies dans l'objet
-; 63, tournes de 914E (tangage) puis 914C (lacet) quand tangage est vrai (d0 = 1), sinon dans
-; l'ordre inverse ; position = avant x 0x3A9800, image au hasard.
+; Distant object s (type 2) in a random direction : axes of the camera copied into object
+; 63, turned by 914E (pitch) then 914C (yaw) when pitch is true (d0 = 1), else in
+; the reverse order ; position = front x 0x3A9800, random image.
 p_far:
 	movem.l	d4-d5,-(sp)
 	move.w	d1,d4			; s
@@ -1639,13 +1639,13 @@ p_far:
 	moveq	#0,d1
 	bsr	m_rotate
 	move.w	$914c(a5),d0
-	lea	DROITE63(a5),a0
+	lea	RIGHT63(a5),a0
 	lea	AVANT63(a5),a1
 	moveq	#1,d1
 	bsr	m_rotate
 	bra	.p
 .l:	move.w	$914c(a5),d0
-	lea	DROITE63(a5),a0
+	lea	RIGHT63(a5),a0
 	lea	AVANT63(a5),a1
 	moveq	#1,d1
 	bsr	m_rotate
@@ -1667,8 +1667,8 @@ p_far:
 	OWS	$bb02,d4,d0,d1
 	movem.l	(sp)+,d4-d5
 	rts
-; Decor au debut d'une vue (0x2a893) : objets 0x22-0x29 autour du point C9F (0x2a78b, distance
-; et decalages au hasard), 0x2A-0x30 (type 2) au loin.
+; Scenery at the start of a view (0x2a893) : objects 0x22-0x29 around point C9F (0x2a78b, random
+; distance and offsets), 0x2A-0x30 (type 2) far away.
 F_2a893:
 	ENTER_L 12
 	lea	$c9f(a5),a0
@@ -1706,17 +1706,17 @@ F_2a893:
 	moveq	#CAMERA_OBJECT,d0
 	moveq	#$3f,d1
 	bsr	F_27bc4
-	moveq	#0,d0			; (lacet puis tangage)
+	moveq	#0,d0			; (yaw then pitch)
 	move.w	d4,d1
 	bsr	p_far
 	addq.w	#1,d4
 	cmp.w	#$31,d4
 	blt	.b
 	LEAVE_L
-; Decor qui suit la camera, a chaque image rendue (0x2a9a6) : le premier objet 0x22-0x30 sorti
-; de l'ecran est replace, un seul par appel. Type 2 : au loin du cote ou le joueur tourne (BF42,
-; BD9A) ; type 4 (poussiere) : devant la camera, deux chances sur huit. Un objet de type 0, 9
-; ou 0x21 redevient du decor (0x3B).
+; Scenery following the camera, at each rendered frame (0x2a9a6) : the first object 0x22-0x30 gone
+; off the screen is put back, only one per call. Type 2 : far away on the side the player turns to (BF42,
+; BD9A) ; type 4 (dust) : ahead of the camera, two chances in eight. An object of type 0, 9
+; or 0x21 becomes scenery again (0x3B).
 F_2a9a6:
 	ENTER_L 24
 	lea	B_POINT(a5),a0
@@ -1732,7 +1732,7 @@ F_2a9a6:
 	lea	O_SPEED+12*CAMERA_OBJECT(a5),a1
 	move.l	#$1400,d0
 	bsr	v_add_times
-	lea	B_POINT(a5),a0		; rel = point - precedent
+	lea	B_POINT(a5),a0		; rel = point - previous
 	lea	-12(a6),a1
 	bsr	v_copy
 	lea	$b856(a5),a0
@@ -1745,7 +1745,7 @@ F_2a9a6:
 	moveq	#0,d1
 	bsr	F_ae23
 	move.w	d0,d5			; di
-	tst.w	$c362(a5)		; (zone d'asteroides : la poussiere s'efface, 0x48f22)
+	tst.w	$c362(a5)		; (asteroid area : the dust fades out, 0x48f22)
 	beq.s	.z
 	cmp.w	#$2a,d4
 	bge	.t
@@ -1801,7 +1801,7 @@ F_2a9a6:
 	moveq	#45,d0
 	bsr	F_44de3
 	move.w	d0,$914e(a5)
-.r:	moveq	#1,d0			; (tangage puis lacet)
+.r:	moveq	#1,d0			; (pitch then yaw)
 	move.w	d4,d1
 	bsr	p_far
 	bra	.f
@@ -1809,7 +1809,7 @@ F_2a9a6:
 	bne	.n
 	cmp.w	#2,d5
 	bge	.n
-	moveq	#CAMERA_OBJECT,d0	; v = vitesse de la camera sur ses axes x 0xA00
+	moveq	#CAMERA_OBJECT,d0	; v = speed of the camera on its axes x 0xA00
 	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
 	lea	-24(a6),a1
 	bsr	v_frame
@@ -1864,13 +1864,13 @@ F_2a9a6:
 .n:	addq.w	#1,d4
 	cmp.w	#$31,d4
 	blt	.s
-.f:	tst.w	$c362(a5)		; (zone d'asteroides : le champ suit, 0x490b7)
+.f:	tst.w	$c362(a5)		; (asteroid area : the field follows, 0x490b7)
 	beq.s	.f2
 	bsr	F_490b7
 .f2:	LEAVE_L
 
-; TrainSim (0x6bfa) : temps - 1 et un point par image rendue, fin a 0 ; pause entre les vagues :
-; affichage seul.
+; TrainSim (0x6bfa) : time - 1 and one point per rendered frame, end at 0 ; pause between the waves :
+; display only.
 F_6bfa:
 	tst.w	G_TRAINSIM(a5)
 	beq	.f
@@ -1892,7 +1892,7 @@ F_6bfa:
 	bgt	.f
 	move.w	#4,$ae(a5)
 .f:	rts
-; Fin d'un tour de boucle (0x6ca0) : rendu ; TrainSim : temps, pause entre les vagues (C4).
+; End of a loop turn (0x6ca0) : rendering ; TrainSim : time, pause between the waves (C4).
 F_6ca0:
 	bsr	F_6b06
 	tst.w	d0
@@ -1916,7 +1916,7 @@ F_6ca0:
 	beq	.b
 	subq.w	#1,$c4(a5)
 	bne	.b
-	lea	O_POS(a5),a0		; fin de la pause : joueur ramene au centre s'il est loin
+	lea	O_POS(a5),a0		; end of the pause : player brought back to the centre if he is far
 	bsr	m_long
 	cmp.l	#$271000,d0
 	ble	.c
@@ -1939,8 +1939,8 @@ F_6ca0:
 .g:	move.l	#$8897,d0
 	bra	call_display
 .f:	rts
-; Un tour de la boucle du vol (0x6ec3) : commandes, pas, rendu, cockpit (0x24bba, crochet) ->
-; d0 = 0, ou AE (fin du vol).
+; A turn of the flight loop (0x6ec3) : commands, step, rendering, cockpit (0x24bba, hook) ->
+; d0 = 0, or AE (end of the flight).
 loop_turn:
 	bsr	F_6347
 	cmp.w	#-1,d0
@@ -1958,12 +1958,12 @@ loop_turn:
 	rts
 
 	section	bss
-dsp_geom:	ds.b	1		; 1 : projection sur le DSP (F_28d7b_dsp)
+dsp_geom:	ds.b	1		; 1 : projection on the DSP (F_28d7b_dsp)
 	even
 	ifd	DSP_GEOM
 pl_list:	ds.b	62*PL_T
 	endc
-hook_entry:	ds.l	1		; module d'entrees (hors modele)
-bc_ev:		ds.w	8		; evenement rendu par le module d'entrees
-bc_keyboard:	ds.b	4		; Ctrl, Alt, Maj
+hook_entry:	ds.l	1		; input module (outside the model)
+bc_ev:		ds.w	8		; event returned by the input module
+bc_keyboard:	ds.b	4		; Ctrl, Alt, Shift
 	section	text

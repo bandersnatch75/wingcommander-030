@@ -1,25 +1,25 @@
-; mission.i - debut d'une etape du TrainSim ou d'une mission de la campagne en 68030, au bit pres
-; comme le modele (mission.py, boundaries.py ; memes noms F_xxxxx) : preparation de la mission
-; (0x305c7 : fichier des missions, objets remis a zero, decor de la serie, vaisseaux, points de
-; navigation et choix du premier), lancement (0x3b4ee, 40 pas ; campagne : 0x3c0bb, 25 pas), debut
-; de la boucle (0x30e9f, vue 0x2a1bd, decor), et les frontieres a la maniere du Falcon : pointeurs
-; d'images = poignees non nulles ((fichier | 0x100) << 16 | bloc + 1), budget d'images de la machine de
-; reference, geometrie de la vue dans le fichier du cockpit. A inclure apres flight.i, ia.i,
+; mission.i - start of a TrainSim stage or of a campaign mission in 68030, to the bit
+; like the model (mission.py, boundaries.py ; same names F_xxxxx) : preparation of the mission
+; (0x305c7 : missions file, objects reset, scenery of the series, ships, navigation
+; points and choice of the first one), launch (0x3b4ee, 40 steps ; campaign : 0x3c0bb, 25 steps), start
+; of the loop (0x30e9f, view 0x2a1bd, scenery), and the boundaries the Falcon's way : image
+; pointers = non-zero handles ((file | 0x100) << 16 | block + 1), image budget of the reference
+; machine, geometry of the view in the cockpit's file. To include after flight.i, ia.i,
 ; combat.i, loop.i.
-; Donnees (tools-py/wc/make_mission.py, depuis la copie du joueur), a l'etiquette data_mission :
-;   +0 : 4 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor ;
-;   missions : mot (nombre), par mission : serie, numero, 6 blocs : destination, taille (mots),
-;   octets (pairs) ; cockpits : nombre, par cockpit : classe, destination, taille, octets ;
-;   tailles : nombre, (fichier, bloc : mots, taille : mot long) ; decor : 13 series x 4 x (image,
-;   lacet, tangage, roulis). Les blocs sont dans l'ordre du 68000 (carte de l'etat, state68.py).
+; Data (tools-py/wc/make_mission.py, from the player's copy), at the label data_mission :
+;   +0 : 4 longs, offsets of the parts : missions, cockpits, sizes of the blocks, scenery ;
+;   missions : word (count), per mission : series, number, 6 blocks : destination, size (words),
+;   bytes (even) ; cockpits : count, per cockpit : class, destination, size, bytes ;
+;   sizes : count, (file, block : words, size : long) ; scenery : 13 series x 4 x (image,
+;   yaw, pitch, roll). The blocks are in 68000 order (map of the state, state68.py).
 
-NAV_N	equ	$bd19			; nombre de points de navigation : octet BD18 de l'original,
-					; dans le mot BD18 (type de l'objet -1) : octet bas, en BD19
+NAV_N	equ	$bd19			; number of navigation points : byte BD18 of the original,
+					; in the word BD18 (type of object -1) : low byte, at BD19
 
-; --- frontieres ---------------------------------------------------------------------------------
-; (poignee : macro de ia.i)
+; --- boundaries -------------------------------------------------------------------------------------
+; (handle : macro of ia.i)
 
-; d0.w = liste (pointeur du champ, fichier (-1 : d1), bloc ; fin 0) : images chargees (0x3e8f0).
+; d0.w = list (pointer of the field, file (-1 : d1), block ; end 0) : images loaded (0x3e8f0).
 f_3e8f0:
 	movem.l	d4/a2,-(sp)
 	move.w	d1,d4
@@ -42,8 +42,8 @@ f_3e8f0:
 	movem.l	(sp)+,d4/a2
 	rts
 
-; d0.w = liste, d1.l = budget -> d0.l = budget restant : comme 0x3e8f0, dans la limite du
-; budget (taille des blocs : table des donnees) (0x3e96f).
+; d0.w = list, d1.l = budget -> d0.l = budget left : like 0x3e8f0, within the limit of the
+; budget (size of the blocks : table of the data) (0x3e96f).
 f_3e96f:
 	movem.l	d4/a2-a3,-(sp)
 	move.l	d1,d4
@@ -55,7 +55,7 @@ f_3e96f:
 	move.w	(a2),d0
 	tst.l	(a5,d0.l)
 	bne	.n
-	move.l	data_mission+8,d1	; (tailles)
+	move.l	data_mission+8,d1	; (sizes)
 	lea	data_mission,a3
 	add.l	d1,a3
 	move.w	(a3)+,d1
@@ -63,13 +63,13 @@ f_3e96f:
 .t:	move.l	(a3)+,d2
 	move.l	(a3)+,d3
 	swap	d2
-	cmp.w	2(a2),d2		; fichier
+	cmp.w	2(a2),d2		; file
 	bne	.ts
 	swap	d2
-	cmp.w	4(a2),d2		; bloc
+	cmp.w	4(a2),d2		; block
 	beq	.tt
 .ts:	dbra	d1,.t
-	NONMOD	120			; taille d'un bloc inconnue
+	NONMOD	120			; unknown size of a block
 .tt:	cmp.l	d4,d3
 	bge	.n
 	handle	2(a2),4(a2),d1
@@ -82,8 +82,8 @@ f_3e96f:
 	movem.l	(sp)+,d4/a2-a3
 	rts
 
-; d0.w = a : images des planetes (fichier 0xC) ; campagne (serie a > 0) : jusqu'a 4 objets de
-; decor de la serie (table de CAMP.000, bloc 0 : donnees, partie decor ; objets dans 2E08)
+; d0.w = a : images of the planets (file 0xC) ; campaign (series a > 0) : up to 4 scenery objects
+; of the series (table of CAMP.000, block 0 : data, scenery part ; objects in 2E08)
 ; (0x3eeda).
 f_3eeda:
 	movem.l	d4-d6,-(sp)
@@ -96,12 +96,12 @@ f_3eeda:
 	subq.w	#1,d0
 	bmi	.f
 	and.l	#$ffff,d0
-	lsl.l	#5,d0			; (4 entrees de 8 octets par serie)
+	lsl.l	#5,d0			; (4 entries of 8 bytes per series)
 	move.l	data_mission+12,d4
 	add.l	#data_mission,d4
-	add.l	d0,d4			; entree
+	add.l	d0,d4			; entry
 	moveq	#0,d5			; si
-.e:	moveq	#-1,d6			; objet
+.e:	moveq	#-1,d6			; object
 	move.l	d4,a0
 	cmp.w	#-1,(a0)
 	beq	.k
@@ -121,8 +121,8 @@ f_3eeda:
 .f:	movem.l	(sp)+,d4-d6
 	rts
 
-; d0.w = k, a0 = entree (image de PLANETS.VGA, lacet, tangage, roulis) : objet de decor k (type 3),
-; a 0x753000 devant dans la direction des trois angles (axes de l'objet 63) (0x3ede9).
+; d0.w = k, a0 = entry (image of PLANETS.VGA, yaw, pitch, roll) : scenery object k (type 3),
+; 0x753000 ahead in the direction of the three angles (axes of object 63) (0x3ede9).
 f_3ede9:
 	movem.l	d4/a2-a3,-(sp)
 	move.w	d0,d4
@@ -133,16 +133,16 @@ f_3ede9:
 	moveq	#$3f,d0
 	move.w	2(a2),d1
 	neg.w	d1
-	moveq	#1,d2			; lacet (0x27d50)
+	moveq	#1,d2			; yaw (0x27d50)
 	bsr	p_rotate_object
 	moveq	#$3f,d0
 	move.w	4(a2),d1
 	neg.w	d1
-	moveq	#0,d2			; tangage (0x27d1f)
+	moveq	#0,d2			; pitch (0x27d1f)
 	bsr	p_rotate_object
 	moveq	#$3f,d0
 	move.w	6(a2),d1
-	moveq	#2,d2			; roulis (0x27d81)
+	moveq	#2,d2			; roll (0x27d81)
 	bsr	p_rotate_object
 	move.w	(a2),d0			; image
 	addq.w	#1,d0
@@ -165,7 +165,7 @@ f_3ede9:
 	movem.l	(sp)+,d4/a2-a3
 	rts
 
-; Images des objets communs (0x3f587) : liste 2CDA, recopies entre classes, places (0x307f9).
+; Images of the common objects (0x3f587) : list 2CDA, copied between classes, places (0x307f9).
 f_3f587:
 	move.w	#$2cda,d0
 	moveq	#-1,d1
@@ -190,8 +190,8 @@ f_3f587:
 	move.l	d0,$56f6(a5)
 	rts
 
-; d0.w = c, d1.w = place : images de la classe c dans la place (C13A + 0xD place : classe, trois
-; pointeurs) (0x307f9).
+; d0.w = c, d1.w = place : images of class c in the place (C13A + 0xD place : class, three
+; pointers) (0x307f9).
 f_307f9:
 	movem.l	d4-d6/a2-a3,-(sp)
 	move.w	d0,d4
@@ -201,18 +201,18 @@ f_307f9:
 	bgt.s	.outside
 	cmp.w	#-1,d4
 	bge.s	.inside
-.outside:	NONMOD	143			; classe hors de la table
+.outside:	NONMOD	143			; class outside the table
 .inside:	mulu.w	#$d,d1
 	lea	$c13a(a5,d1.l),a2
 	tst.l	1(a2)
 	bne	.f
 	move.b	d4,(a2)
 	move.w	d4,d5
-	add.w	#$16,d5			; fichier
+	add.w	#$16,d5			; file
 	move.b	d5,$955a(a5)
 	cmp.w	#$16,d4
 	bne	.a
-	handle	#3,#$d,d0		; asteroides : fichier 3 (classes 0x22 a 0x28)
+	handle	#3,#$d,d0		; asteroids : file 3 (classes 0x22 to 0x28)
 	move.l	d0,$5b9b(a5)
 	handle	#3,#$10,d0
 	move.l	d0,$5abd(a5)
@@ -248,7 +248,7 @@ f_307f9:
 	beq	.cap
 	tst.w	$7680(a5)
 	beq	.b
-	NONMOD	123			; images en memoire paginee
+	NONMOD	123			; images in paged memory
 .b:	handle	d5,#$25,d0
 	move.l	d0,9(a2)
 	move.l	d0,$6b(a3)
@@ -262,12 +262,12 @@ f_307f9:
 	cmp.w	#10,d6
 	blt	.o
 	bra	.f
-.cap:	handle	d5,#0,d0		; capitaux : +0x67, +0x18, +0x6B
+.cap:	handle	d5,#0,d0		; capital ships : +0x67, +0x18, +0x6B
 	move.l	d0,1(a2)
 	move.l	d0,$67(a3)
 	handle	d5,#2,d0
 	move.l	d0,5(a2)
-	swap	d0			; (+0x18, +0x1A : deux mots)
+	swap	d0			; (+0x18, +0x1A : two words)
 	move.l	d0,$18(a3)
 	handle	d5,#1,d0
 	move.l	d0,9(a2)
@@ -286,23 +286,23 @@ f_307f9:
 .f:	movem.l	(sp)+,d4-d6/a2-a3
 	rts
 
-f_70c4:					; d0.w = adresse : memoire rendue, pointeur nul
+f_70c4:					; d0.w = address : memory freed, null pointer
 	and.l	#$ffff,d0
 	clr.l	(a5,d0.l)
 	rts
 
-; d0.w = place : images de la classe de la place (C13A + 0xD place) rendues (0x30afb) : classe de
-; type 0xD (0x307ab : images des vaisseaux de la classe ; r + 9) ; puis, si chargees (r + 1), les
-; trois pointeurs, ceux de la fiche de la classe (+0x67, +0x18, +0x6B) et ceux des vaisseaux de type
-; >= 0xB de la classe ; 0x16 : non modelisee, 0x17 : rien de plus.
+; d0.w = place : images of the class of the place (C13A + 0xD place) freed (0x30afb) : class of
+; type 0xD (0x307ab : images of the ships of the class ; r + 9) ; then, if loaded (r + 1), the
+; three pointers, those of the class record (+0x67, +0x18, +0x6B) and those of the ships of type
+; >= 0xB of the class ; 0x16 : not modelled, 0x17 : nothing more.
 f_30afb:
 	movem.l	d4-d6/a2-a3,-(sp)
 	mulu.w	#$d,d0
 	lea	$c13a(a5,d0.l),a2
 	move.b	(a2),d4
-	ext.w	d4			; classe
+	ext.w	d4			; class
 	cmp.w	#$39,d4
-	bhi	.outside			; (non signe : negatif aussi)
+	bhi	.outside			; (unsigned : negative too)
 	move.w	d4,d0
 	bsr	record_class
 	move.l	a0,a3
@@ -319,7 +319,7 @@ f_30afb:
 	blt.s	.v
 	tst.w	$7680(a5)
 	beq.s	.v2
-	NONMOD	140			; images en memoire paginee
+	NONMOD	140			; images in paged memory
 .v2:	clr.l	9(a2)
 	clr.l	$6b(a3)
 .c:	tst.l	1(a2)
@@ -327,7 +327,7 @@ f_30afb:
 	clr.l	1(a2)
 	cmp.w	#$16,d4
 	bne.s	.c2
-	lea	.ast(pc),a0		; asteroides : images des classes 0x22 a 0x28 rendues
+	lea	.ast(pc),a0		; asteroids : images of the classes 0x22 to 0x28 freed
 	moveq	#7-1,d0
 .c16:	move.w	(a0)+,d1
 	clr.l	(a5,d1.l)
@@ -367,18 +367,18 @@ f_30afb:
 	blt.s	.o
 .f:	movem.l	(sp)+,d4-d6/a2-a3
 	rts
-.outside:	NONMOD	143			; classe hors de la table
+.outside:	NONMOD	143			; class outside the table
 .ast:	dc.w	$5b9b,$5970,$5b2c,$5abd,$5a4e,$59df,$5901
 
-; d0.w = ecran, d1.w = mode : mode d'un ecran du cockpit (pile remise a 0) (0x22048).
+; d0.w = screen, d1.w = mode : mode of a cockpit screen (stack reset) (0x22048).
 f_22048:
 	clr.b	$d1a0(a5,d0.w)
 	lsl.w	#3,d0
 	move.w	d1,$bf32(a5,d0.w)
 	rts
 
-; d0.w = classe : cockpit (0x3f068) : fichier, table des vues (E464), modes des ecrans,
-; points d'accroche (470C, 4734), images (liste 2DD0).
+; d0.w = class : cockpit (0x3f068) : file, table of the views (E464), modes of the screens,
+; attachment points (470C, 4734), images (list 2DD0).
 f_3f068:
 	movem.l	d4/a2,-(sp)
 	move.w	d0,d4
@@ -386,7 +386,7 @@ f_3f068:
 	bne	.a
 	cmp.b	$bff4(a5),d4
 	beq	.f
-	NONMOD	125			; autre cockpit (0x3f459)
+	NONMOD	125			; other cockpit (0x3f459)
 .a:	move.w	#1,$2e10(a5)
 	move.b	d4,$bff4(a5)
 	move.b	d4,d0
@@ -401,7 +401,7 @@ f_3f068:
 	move.b	$9d64(a5),d1
 	ext.w	d1
 	bsr	f_3e8f0
-	move.w	d4,d0			; table des vues du cockpit de la classe
+	move.w	d4,d0			; table of the views of the class's cockpit
 	bsr	views_cockpit
 	moveq	#0,d0
 	move.w	(a0)+,d0		; destination
@@ -411,12 +411,12 @@ f_3f068:
 	bra	.cs
 .cp:	move.b	(a0)+,(a1)+
 .cs:	dbra	d0,.cp
-	lea	$9ea2(a5),a0		; (A854 : rectangle de 9EA2)
+	lea	$9ea2(a5),a0		; (A854 : rectangle of 9EA2)
 	lea	$a854(a5),a1
 	moveq	#16-1,d0
 .r:	move.b	(a0)+,(a1)+
 	dbra	d0,.r
-	moveq	#0,d0			; modes des ecrans (0x3efc2)
+	moveq	#0,d0			; modes of the screens (0x3efc2)
 	moveq	#1,d1
 	bsr	f_22048
 	clr.w	$ca46(a5)
@@ -427,7 +427,7 @@ f_3f068:
 	moveq	#3,d1
 .m:	bsr	f_22048
 	clr.w	$ca48(a5)
-	move.w	d4,d0			; points d'accroche
+	move.w	d4,d0			; attachment points
 	lsl.w	#3,d0
 	lea	$470c(a5,d0.w),a0
 	lea	$9f3a(a5),a1
@@ -442,13 +442,13 @@ f_3f068:
 	move.b	$9d64(a5),d0
 	ext.w	d0
 	handle	d0,#5,d1
-	swap	d1			; (769 et 76B : lus en mots par 0x2244c)
+	swap	d1			; (769 and 76B : read as words by 0x2244c)
 	move.l	d1,$769(a5)
 .f:	movem.l	(sp)+,d4/a2
 	rts
 
-; d0.w = classe -> a0 = table des vues de son cockpit dans les donnees (destination, taille,
-; octets) ; non modelise si elle n'y est pas.
+; d0.w = class -> a0 = table of the views of its cockpit in the data (destination, size,
+; bytes) ; not modelled if it is not there.
 views_cockpit:
 	move.l	data_mission+4,d1
 	lea	data_mission,a0
@@ -462,11 +462,11 @@ views_cockpit:
 	move.w	(a0)+,d2
 	add.l	d2,a0
 .ts:	dbra	d1,.t
-	NONMOD	133			; cockpit absent des donnees
+	NONMOD	133			; cockpit missing from the data
 .f:	rts
 
-; d0.w = v : geometrie de la vue v (0x87c1) : table des vues du cockpit ([9EB2] : decalage de
-; l'entree v en +2 + 2 v) ou 3BEF / 3BFF (vues 4, 5).
+; d0.w = v : geometry of view v (0x87c1) : table of the views of the cockpit ([9EB2] : offset of
+; entry v at +2 + 2 v) or 3BEF / 3BFF (views 4, 5).
 F_87c1:
 	move.b	d0,$3bee(a5)
 	move.w	#$3bff,d1
@@ -496,8 +496,8 @@ F_87c1:
 	move.w	d1,$3bec(a5)
 	rts
 
-; d0.w = v : vue v du cockpit (0x3ea73) : geometrie, rectangle de la vue (A816..A81C), vue 0 :
-; depart des armes (8DE6 / 8DE8).
+; d0.w = v : view v of the cockpit (0x3ea73) : geometry, rectangle of the view (A816..A81C), view 0 :
+; start of the weapons (8DE6 / 8DE8).
 f_3ea73:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -518,13 +518,13 @@ f_3ea73:
 	move.w	$9f3c(a5),d1
 	add.w	$64d0(a5,d0.w),d1
 	move.w	d1,$8de8(a5)
-.v:	cmp.w	#4,d4			; (4 : plein ecran ; cadre 2E06 : affichage seul ; 6 : plein
-	bls	.g			;  ecran 320 x 200, geometrie 5)
+.v:	cmp.w	#4,d4			; (4 : full screen ; frame 2E06 : display only ; 6 : full
+	bls	.g			;  screen 320 x 200, geometry 5)
 	cmp.w	#6,d4
 	bne.s	.nm
 	moveq	#5,d4
 	bra.s	.g
-.nm:	NONMOD	126			; autre vue (0x3ea73)
+.nm:	NONMOD	126			; other view (0x3ea73)
 .g:	move.w	d4,d0
 	bsr	F_87c1
 	move.w	#1,$c2(a5)
@@ -538,23 +538,23 @@ f_3ea73:
 .f:	move.l	(sp)+,d4
 	rts
 
-; --- preparation de la mission (0x305c7) ----------------------------------------------------------
-; d0.w = a, d1.w = b : donnees de la mission b de la serie a (0x3601a) : six blocs du fichier des
-; missions, pris dans les donnees (deja dans l'ordre du 68000 ; missions reperees par a, b).
+; --- preparation of the mission (0x305c7) ------------------------------------------------------------
+; d0.w = a, d1.w = b : data of mission b of series a (0x3601a) : six blocks of the missions
+; file, taken from the data (already in 68000 order ; missions identified by a, b).
 F_3601a:
 	move.l	d4,-(sp)
 	move.l	data_mission,d2
 	lea	data_mission,a0
 	add.l	d2,a0
-	move.w	(a0)+,d2		; nombre de missions
+	move.w	(a0)+,d2		; number of missions
 	bra	.ms
-.m:	move.l	(a0)+,d3		; serie, numero
+.m:	move.l	(a0)+,d3		; series, number
 	cmp.w	d3,d1
 	bne	.s
 	swap	d3
 	cmp.w	d3,d0
 	beq	.t
-.s:	moveq	#6-1,d3			; six blocs a sauter
+.s:	moveq	#6-1,d3			; six blocks to skip
 .mb:	addq.l	#2,a0
 	moveq	#0,d4
 	move.w	(a0)+,d4
@@ -563,7 +563,7 @@ F_3601a:
 	add.l	d4,a0
 	dbra	d3,.mb
 .ms:	dbra	d2,.m
-	NONMOD	128			; mission absente des donnees
+	NONMOD	128			; mission missing from the data
 .t:	move.l	(sp)+,d4
 	moveq	#6-1,d3
 .c:	moveq	#0,d0
@@ -580,7 +580,7 @@ F_3601a:
 .cn:	dbra	d3,.c
 	rts
 
-; d0.w = a : objets remis a zero (0x286e6, 0 a 63) et variables du vol ; images (0x3f51e).
+; d0.w = a : objects reset (0x286e6, 0 to 63) and flight variables ; images (0x3f51e).
 F_3f51e:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -612,11 +612,11 @@ F_3f51e:
 .f:	move.l	(sp)+,d4
 	rts
 
-; d0.w = p -> d0 = vague qui contient la fiche p : la premiere active (+0x1E = 1), sinon la vague
-; active qui precede la premiere qui la contient ; -1 (0x46068).
+; d0.w = p -> d0 = wave containing the record p : the first active one (+0x1E = 1), else the active
+; wave preceding the first one that contains it ; -1 (0x46068).
 F_46068:
 	movem.l	d4-d6,-(sp)
-	moveq	#-1,d6			; premiere
+	moveq	#-1,d6			; first
 	moveq	#0,d4			; v
 .v:	move.w	d4,d1
 	mulu.w	#$4d,d1
@@ -658,7 +658,7 @@ F_46068:
 	movem.l	(sp)+,d4-d6
 	rts
 
-; d0.w = n (0x19 n en D256) : x, y de la carte (position / 100 / 256) (0x319f2).
+; d0.w = n (0x19 n at D256) : x, y of the map (position / 100 / 256) (0x319f2).
 p_map:
 	move.w	d0,d1
 	mulu.w	#$19,d1
@@ -673,11 +673,11 @@ p_map:
 	move.w	d0,2(a0)
 	tst.w	$1114(a5)
 	beq	.f
-	NONMOD	129			; carte agrandie (0x319c3)
+	NONMOD	129			; enlarged map (0x319c3)
 .f:	rts
 
-; Points de navigation de la mission (fiches de 0x40 octets en 9156, fin -1) -> table de 0x19
-; octets en D256 ; points selectionnables en C462 (0x31c3e).
+; Navigation points of the mission (records of 0x40 bytes at 9156, end -1) -> table of 0x19
+; bytes at D256 ; selectable points at C462 (0x31c3e).
 F_31c3e:
 	ENTER_L 12
 	clr.w	$1114(a5)
@@ -694,13 +694,13 @@ F_31c3e:
 	move.b	NAV_N(a5),d0
 	ext.w	d0
 	mulu.w	#$19,d0
-	lea	(a5,d0.l),a2		; enregistrement - D256
+	lea	(a5,d0.l),a2		; record - D256
 	clr.b	$d25e(a2)
 	cmp.w	#4,d5
 	bhi	.e
 	tst.w	d5
 	bne	.v
-	move.w	2(a5,d4.l),d0		; point de navigation p
+	move.w	2(a5,d4.l),d0		; navigation point p
 	mulu.w	#$4d,d0
 	lea	$689b(a5,d0.l),a0
 	lea	-12(a6),a1
@@ -709,7 +709,7 @@ F_31c3e:
 	mulu.w	#$4d,d7
 	add.w	#$687c,d7
 	bra	.s
-.v:	move.w	2(a5,d4.l),d0		; vaisseau de la fiche p
+.v:	move.w	2(a5,d4.l),d0		; ship of record p
 	mulu.w	#$2a,d0
 	lea	$6e80(a5,d0.l),a3
 	move.w	(a3),d0
@@ -726,7 +726,7 @@ F_31c3e:
 .s:	move.b	NAV_N(a5),$c462(a5,d6.w)
 	addq.w	#1,d6
 .e:	move.w	d5,$d25b(a2)
-	move.b	3(a5,d4.l),$d25d(a2)	; (octet bas du mot +2)
+	move.b	3(a5,d4.l),$d25d(a2)	; (low byte of the word +2)
 	move.w	d4,d0
 	addq.w	#4,d0
 	move.w	d0,$d261(a2)
@@ -749,7 +749,7 @@ F_31c3e:
 	clr.b	$660d(a5)
 	tst.b	NAV_N(a5)
 	beq	.f
-.ch:	move.b	$c684(a5),d0		; premier point selectionnable (0x229d5)
+.ch:	move.b	$c684(a5),d0		; first selectable point (0x229d5)
 	ext.w	d0
 	bsr	F_229d5
 	tst.w	d0
@@ -758,9 +758,9 @@ F_31c3e:
 	bra	.ch
 .f:	LEAVE_L
 
-; d0.w = n -> d0 = 1 si le point de navigation n est a sauter : nom ([D25F], [D261]) commencant
-; par '.', vaisseau de pilote nomme, ou vaisseau de type 7 present quand le dernier point de la
-; table est du type 0 (0x228ee).
+; d0.w = n -> d0 = 1 if navigation point n is to be skipped : name ([D25F], [D261]) starting
+; with '.', ship of a named pilot, or ship of type 7 present when the last point of the
+; table is of type 0 (0x228ee).
 F_228ee:
 	movem.l	d4-d5,-(sp)
 	mulu.w	#$19,d0
@@ -774,7 +774,7 @@ F_228ee:
 	beq	.aye
 	move.b	$d25d(a0),d5
 	ext.w	d5			; p
-	move.w	$d25b(a0),d1		; vaisseau (types 1 a 4 : 0x22fc2) ?
+	move.w	$d25b(a0),d1		; ship (types 1 to 4 : 0x22fc2) ?
 	beq	.non
 	cmp.w	#4,d1
 	bhi	.non
@@ -802,8 +802,8 @@ F_228ee:
 .f:	movem.l	(sp)+,d4-d5
 	rts
 
-; d0.w = n -> d0 : choix du point de navigation n (C684 ; ramene dans la liste C462, -1 : le
-; dernier) ; 0 si le point est a sauter, sinon 660D, type du point dans CDE2, distance (0x229d5).
+; d0.w = n -> d0 : choice of navigation point n (C684 ; brought back into the list C462, -1 : the
+; last one) ; 0 if the point is to be skipped, else 660D, type of the point in CDE2, distance (0x229d5).
 F_229d5:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -847,9 +847,9 @@ F_229d5:
 .f:	move.l	(sp)+,d4
 	rts
 
-; d0.w = f : distance au point de navigation choisi (660D) : C686 = longueur du vecteur du joueur
-; vers le point, dans son repere, >> 8 ; rend d0 = longueur, d1 = azimut, d2 = elevation (0x230d2 ;
-; f : point du radar 0x22ed7, fait par l'appelant : instruments.i).
+; d0.w = f : distance to the chosen navigation point (660D) : C686 = length of the vector from the player
+; to the point, in his frame, >> 8 ; returns d0 = length, d1 = azimuth, d2 = elevation (0x230d2 ;
+; f : radar point 0x22ed7, done by the caller : instruments.i).
 F_230d2:
 	ENTER_L 24
 	move.b	$660d(a5),d4
@@ -877,8 +877,8 @@ F_230d2:
 	move.l	d3,$c686(a5)
 	LEAVE_L
 
-; Vaisseaux de la mission (0x30627) : le joueur (fiche 9560), les fiches 9562.. disponibles et
-; hors des vagues ; points de navigation ; 8CF4.
+; Ships of the mission (0x30627) : the player (record 9560), the records 9562.. available and
+; outside the waves ; navigation points ; 8CF4.
 F_30627:
 	ENTER
 	clr.w	$c27e(a5)
@@ -890,7 +890,7 @@ F_30627:
 	move.w	$9560(a5),d4		; di
 	move.w	d4,d0
 	mulu.w	#$2a,d0
-	lea	$6e80(a5,d0.l),a2	; fiche
+	lea	$6e80(a5,d0.l),a2	; record
 	move.w	(a2),$c242(a5)
 	move.w	$c242(a5),d0
 	moveq	#0,d1
@@ -899,7 +899,7 @@ F_30627:
 	move.w	$c242(a5),d1
 	moveq	#-1,d2
 	bsr	F_2cacc
-	move.b	$955d(a5),8(a2)		; (octet bas du mot 955C)
+	move.b	$955d(a5),8(a2)		; (low byte of the word 955C)
 	tst.w	$3077(a5)
 	bne	.a
 	cmp.w	#-1,$c0(a5)
@@ -946,9 +946,9 @@ F_30627:
 	blt	.k
 	clr.w	$d92(a5)
 	bsr	F_31c3e
-	moveq	#0,d0			; 8CF4 : premiere fiche de type 8 parmi les 32 de
-.h:	move.w	d0,d1			; la mission (l'original va au-dela : sans usage
-	mulu.w	#$2a,d1			; dans le TrainSim), -1 si aucune
+	moveq	#0,d0			; 8CF4 : first record of type 8 among the 32 of
+.h:	move.w	d0,d1			; the mission (the original goes further : no use
+	mulu.w	#$2a,d1			; in the TrainSim), -1 if none
 	cmp.w	#8,$6e80(a5,d1.l)
 	beq	.h1
 	addq.w	#1,d0
@@ -960,7 +960,7 @@ F_30627:
 	clr.w	$6641(a5)
 	LEAVE
 
-; d0.w = a, d1.w = b : preparation de la mission b de la serie a (0x305c7).
+; d0.w = a, d1.w = b : preparation of mission b of series a (0x305c7).
 F_305c7:
 	ENTER
 	move.w	d0,d4
@@ -979,20 +979,20 @@ F_305c7:
 	beq	.c
 	move.w	$c242(a5),d0
 .c:	ifd	DISPLAY
-	bsr	disp_3f068		; (cockpit dessine : departure.i)
+	bsr	disp_3f068		; (cockpit drawn : departure.i)
 	else
 	bsr	f_3f068
 	endc
 	LEAVE
 
-; --- debut de la boucle du vol (0x6e29) ----------------------------------------------------------
+; --- start of the flight loop (0x6e29) ---------------------------------------------------------------
 F_3f6f7:
 	move.w	#1,$65a(a5)
 	move.w	#1,$656(a5)
 	clr.w	$658(a5)
 	rts
 
-; d0.w = p -> d0 = 1 si la fiche p est absente ou detruite (+0x26 = 3) (0x45f74).
+; d0.w = p -> d0 = 1 if record p is missing or destroyed (+0x26 = 3) (0x45f74).
 F_45f74:
 	cmp.w	#-1,d0
 	beq	.o
@@ -1004,7 +1004,7 @@ F_45f74:
 .o:	moveq	#1,d0
 	rts
 
-; d0.w = p, a0 = sortie -> d0 = 1 si la position du vaisseau de la fiche p est connue (0x460dc).
+; d0.w = p, a0 = output -> d0 = 1 if the position of the ship of record p is known (0x460dc).
 F_460dc:
 	movem.l	d4/a2,-(sp)
 	move.w	d0,d4
@@ -1041,7 +1041,7 @@ F_460dc:
 .f:	movem.l	(sp)+,d4/a2
 	rts
 
-F_22b25:				; d0.w = n : position du point de navigation n (vaisseaux)
+F_22b25:				; d0.w = n : position of navigation point n (ships)
 	mulu.w	#$19,d0
 	lea	(a5,d0.l),a0
 	move.w	$d25b(a0),d1
@@ -1062,7 +1062,7 @@ F_21aea:
 	clr.b	$8d39(a5)
 	rts
 
-F_304a9:				; ailier : ordre 8 (vole avec le joueur)
+F_304a9:				; wingman : order 8 (flies with the player)
 	clr.w	$6641(a5)
 	st	$c284(a5)
 	move.w	$662c(a5),d0
@@ -1074,7 +1074,7 @@ F_304a9:				; ailier : ordre 8 (vole avec le joueur)
 	bsr	F_457a6
 .f:	bra	F_21aea
 
-; d0.w = v : debut de la vague v (0x30e9f).
+; d0.w = v : start of wave v (0x30e9f).
 F_30e9f:
 	ENTER
 	move.w	d0,d4
@@ -1163,7 +1163,7 @@ F_30e9f:
 	clr.b	$c9c(a5)
 	LEAVE
 
-; d0.w = v, d1.w = objet : vue v sur l'objet (0x2a1bd).
+; d0.w = v, d1.w = object : view v on the object (0x2a1bd).
 F_2a1bd:
 	movem.l	d4-d5,-(sp)
 	move.w	d0,d4
@@ -1211,15 +1211,15 @@ F_2a1bd:
 	beq	.v10
 	cmp.w	#11,d4
 	beq	.v11
-	cmp.w	#15,d4			; (appontage : comme 11)
+	cmp.w	#15,d4			; (landing : like 11)
 	beq	.v11
 	cmp.w	#13,d4
 	beq	.v13
 	endc
-	NONMOD	131			; autre vue (0x2a1bd)
+	NONMOD	131			; other view (0x2a1bd)
 	ifd	DISPLAY
-.v4:	moveq	#4,d0			; poursuite (mort du joueur) : plein ecran ; camera a 1 200
-	bsr	disp_3ea73		;  derriere l'objet 6600, ses axes, immobile
+.v4:	moveq	#4,d0			; chase (death of the player) : full screen ; camera 1 200
+	bsr	disp_3ea73		;  behind object 6600, its axes, still
 	tst.w	$3bce(a5)
 	bne	.c2
 	move.b	$6600(a5),d0
@@ -1247,13 +1247,13 @@ F_2a1bd:
 	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
 	bsr	v_zero
 	bra	.c2
-.v9:	moveq	#6,d0			; (mort du joueur) plein ecran 320 x 200
+.v9:	moveq	#6,d0			; (death of the player) full screen 320 x 200
 	bsr	disp_3ea73
 	bra	.c2
-.v10:	moveq	#7,d0			; (ejection) dans la capsule
+.v10:	moveq	#7,d0			; (ejection) inside the pod
 	bsr	disp_3ea73
 	bra	.c2
-.v11:	moveq	#4,d0			; (ejection) vers la capsule ; rotations de la camera nulles
+.v11:	moveq	#4,d0			; (ejection) towards the pod ; rotations of the camera zero
 	bsr	disp_3ea73
 	clr.w	$ce98(a5)
 	clr.w	$ca3a(a5)
@@ -1263,9 +1263,9 @@ F_2a1bd:
 	move.w	d0,$6603(a5)
 	move.w	d0,$6601(a5)
 	bra	.c2
-.v13:	moveq	#4,d0			; (pilote perdu) joueur et 662C immobiles ; camera aux axes
-	bsr	disp_3ea73		;  de 6600, vers le chef de la vague du joueur (0x45353),
-	lea	O_SPEED(a5),a0		;  10 dessous et 400 derriere elle, reculant de 35 par pas
+.v13:	moveq	#4,d0			; (pilot lost) player and 662C still ; camera with the axes
+	bsr	disp_3ea73		;  of 6600, towards the leader of the player's wave (0x45353),
+	lea	O_SPEED(a5),a0		;  10 below and 400 behind it, moving back by 35 per step
 	bsr	v_zero
 	move.w	$662c(a5),d0
 	cmp.w	#-1,d0
@@ -1294,8 +1294,8 @@ F_2a1bd:
 	move.l	#-$2300,d0
 	bsr	v_times
 	bra	.c2
-.v12:	moveq	#4,d0			; (pilote automatique) plein ecran, camera devant le joueur
-	bsr	disp_3ea73		;  (500 a droite, 2000 devant), immobile, sur lui
+.v12:	moveq	#4,d0			; (autopilot) full screen, camera ahead of the player
+	bsr	disp_3ea73		;  (500 to the right, 2000 ahead), still, on him
 	moveq	#0,d0
 	moveq	#CAMERA_OBJECT,d1
 	bsr	F_27bc4
@@ -1314,7 +1314,7 @@ F_2a1bd:
 	endc
 .v:	move.w	d4,d0
 	ifd	DISPLAY
-	bsr	disp_3ea73		; (cockpit a l'ecran : departure.i)
+	bsr	disp_3ea73		; (cockpit on screen : departure.i)
 	else
 	bsr	f_3ea73
 	endc
@@ -1329,11 +1329,11 @@ F_2a1bd:
 .f:	movem.l	(sp)+,d4-d5
 	rts
 
-F_2a1a4:				; vue imposee (meme la courante)
+F_2a1a4:				; view imposed (even the current one)
 	move.w	#-1,$6624(a5)
 	bra	F_2a1bd
 
-F_6d7d:					; pas, ecran recopie (B0 <= 1), rendu -> d0
+F_6d7d:					; step, screen copied (B0 <= 1), rendering -> d0
 	bsr	F_5515
 	cmp.w	#1,$b0(a5)
 	bgt	.r
@@ -1341,9 +1341,9 @@ F_6d7d:					; pas, ecran recopie (B0 <= 1), rendu -> d0
 	bsr	call_display
 .r:	bra	F_6b06
 
-; Lancement (0x3b4ee) : 40 pas (0x6d7d), le nom de la mission grossissant (0x3e516, 0x53bb :
-; affichage) ; en trois temps pour qu'un programme puisse montrer chaque pas : F_3b4ee_start,
-; F_3b4ee_step (40 fois), F_3b4ee_end.
+; Launch (0x3b4ee) : 40 steps (0x6d7d), the name of the mission growing (0x3e516, 0x53bb :
+; display) ; in three parts so that a program can show each step : F_3b4ee_start,
+; F_3b4ee_step (40 times), F_3b4ee_end.
 LAUNCH_STEP	equ	$28
 F_3b4ee:
 	move.l	d4,-(sp)
@@ -1382,7 +1382,7 @@ F_3b4ee_end:
 	move.l	#$83f6,d0
 	bra	call_display
 
-; d0.w = di : debut de la boucle du vol (0x6e29, avant le premier tour).
+; d0.w = di : start of the flight loop (0x6e29, before the first turn).
 F_loop_start:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -1409,9 +1409,9 @@ F_loop_start:
 	move.l	(sp)+,d4
 	rts
 
-; Lancement d'une mission de la campagne (0x3c0bb) : musique, vue du cockpit imposee, son, 25 pas
-; (0x6d7d) avec le tube de lancement (0x3c000, 0x53bb, 0x24bba : affichage) ; AC = 1 pendant le
-; lancement (une touche l'arrete : non modelise).
+; Launch of a campaign mission (0x3c0bb) : music, cockpit view imposed, sound, 25 steps
+; (0x6d7d) with the launch tube (0x3c000, 0x53bb, 0x24bba : display) ; AC = 1 during the
+; launch (a key stops it : not modelled).
 LAUNCH_C	equ	$19
 F_3c0bb:
 	move.l	d4,-(sp)
@@ -1421,8 +1421,8 @@ F_3c0bb:
 	dbra	d4,.l
 	move.l	(sp)+,d4
 	bra	F_3c0bb_end
-; (en trois temps, pour qu'un programme puisse montrer chaque pas : F_3c0bb_start, F_3c0bb_step
-; 25 fois, F_3c0bb_end)
+; (in three parts, so that a program can show each step : F_3c0bb_start, F_3c0bb_step
+; 25 times, F_3c0bb_end)
 F_3c0bb_start:
 	move.l	#$7eeb,d0
 	bsr	call_display
@@ -1440,7 +1440,7 @@ F_3c0bb_start:
 	moveq	#$40,d3
 	bsr	call_sound
 .s:	move.w	#1,$b0(a5)
-	move.l	$25ba(a5),tube_v	; (copie locale des 4 mots de 25BA ; pas qui croit)
+	move.l	$25ba(a5),tube_v	; (local copy of the 4 words of 25BA ; growing step)
 	move.l	$25be(a5),tube_v+4
 	move.w	#1,tube_step
 	clr.w	tube_k
@@ -1453,7 +1453,7 @@ F_3c0bb_step:
 	lea	tube_v,a2
 	moveq	#4-1,d0
 .t:	move.w	d0,-(sp)
-	move.w	(a2),tube_n		; (tube a la distance tube_n : disp_3c000, cockpit.i)
+	move.w	(a2),tube_n		; (tube at distance tube_n : disp_3c000, cockpit.i)
 	move.l	#$3c000,d0
 	bsr	call_display
 	move.w	tube_step,d0
@@ -1481,12 +1481,12 @@ F_3c0bb_end:
 	move.l	#$83f6,d0
 	bra	call_display
 
-; d0.w = a, d1.w = b : mission b de la serie a de la campagne (0x40514 : a = C256, b = C255) :
-; preparation, lancement, debut de la boucle (0x6e29(-1)) ; en trois temps aussi : F_mission_start
-; (d0, d1 : preparation, debut du lancement), F_3c0bb_step (25 fois), F_mission_end.
-; d0.w = serie, d1.w = mission : etat de la campagne avant la mission (l'original : chargement de la
-; partie) : table des series (mission.bin, cle $200 : CAMP.000 bloc 1) en DFCE (9A88), C256, C255.
-; Garde d0-d1.
+; d0.w = a, d1.w = b : mission b of series a of the campaign (0x40514 : a = C256, b = C255) :
+; preparation, launch, start of the loop (0x6e29(-1)) ; in three parts too : F_mission_start
+; (d0, d1 : preparation, start of the launch), F_3c0bb_step (25 times), F_mission_end.
+; d0.w = series, d1.w = mission : state of the campaign before the mission (the original : loading of the
+; saved game) : table of the series (mission.bin, key $200 : CAMP.000 block 1) at DFCE (9A88), C256, C255.
+; Keeps d0-d1.
 campaign_state:
 	movem.l	d0-d2/a0-a1,-(sp)
 	move.b	d0,$c256(a5)
@@ -1519,8 +1519,8 @@ F_mission_end:
 	moveq	#-1,d0
 	bra	F_loop_start
 
-; Une etape du TrainSim (0x41adb), jusqu'au premier tour de la boucle ; en trois temps aussi :
-; F_stage_start (preparation, debut du lancement), F_3b4ee_step (40 fois), F_stage_end.
+; A TrainSim stage (0x41adb), up to the first turn of the loop ; in three parts too :
+; F_stage_start (preparation, start of the launch), F_3b4ee_step (40 times), F_stage_end.
 F_stage_trainsim:
 	move.l	d4,-(sp)
 	bsr	F_stage_start
@@ -1560,7 +1560,7 @@ F_stage_end:
 	bsr	F_3b4ee_end
 	tst.w	$3004(a5)
 	beq	.a
-	bsr	ts_forced_wave		; (nouvelle campagne : vague imposee, trainsim.i)
+	bsr	ts_forced_wave		; (new campaign : forced wave, trainsim.i)
 .a:	move.l	#$221a9,d0
 	bsr	call_display
 	move.l	#$221a9,d0
@@ -1569,9 +1569,9 @@ F_stage_end:
 	bra	F_loop_start
 
 	section	bss
-launch_size: ds.w	1		; taille du nom de la mission (400 a 100)
-tube_v:		ds.w	4		; lancement de la campagne : distances du tube (0x3c0bb)
+launch_size: ds.w	1		; size of the name of the mission (400 to 100)
+tube_v:		ds.w	4		; launch of the campaign : distances of the tube (0x3c0bb)
 tube_step:	ds.w	1
-tube_k:		ds.w	1		; (numero du pas du lancement)
-tube_n:		ds.w	1		; (distance passee a l'affichage du tube : disp_3c000)
+tube_k:		ds.w	1		; (number of the launch step)
+tube_n:		ds.w	1		; (distance passed to the display of the tube : disp_3c000)
 	section	text
