@@ -13,5 +13,8 @@ read -r -a SON <<< "${SON_OPTS:---sound-sync on --sound-buffer-size 20}"
 # JOYPAD=1 : joypad A (STE/Jaguar) emule au clavier (touches de [Joystick2] dans hatari.cfg :
 # fleches, A = Ctrl droit, B, C, chiffres) ; les fleches ne vont alors plus au clavier Atari.
 JOY=(); [ -n "$JOYPAD" ] && JOY=(--joy2 keys)
-exec "$HATARI" "${HATARI_OPTS[@]}" --zoom 2 "${SON[@]}" "${JOY[@]}" \
+# Mouse grabbed in the window (bar, barracks : otherwise the cursor leaves the window) ; AltGr+M
+# (right Option + M on a Mac) releases it / grabs it again ; NO_GRAB=1 : not grabbed.
+GRAB=(--grab); [ -n "$NO_GRAB" ] && GRAB=()
+exec "$HATARI" "${HATARI_OPTS[@]}" --zoom 2 "${SON[@]}" "${JOY[@]}" "${GRAB[@]}" \
   --auto "C:\\$PRG"
