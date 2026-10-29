@@ -109,6 +109,7 @@ snd_flush:
 	move.w	mu_head,mu_tail
 .f:	rts
 
+	ifd	PRE_VIDEO
 ; The MT-32's start (pre_video : the TOS's text screen of hardware.i, before the game) : the 76 messages
 ; of music.bin by Midiws, each followed by SND_WAIT ticks of 200 Hz (the MT-32 needs ~40 ms after a long
 ; message ; the original waits 240 ms : 18 s) ; their number shown ; Esc : the rest skipped (no MT-32).
@@ -181,6 +182,7 @@ snd_mt32:
 snd_t_start:	dc.b	"PREPARING THE ROLAND MT-32 (MIDI)",0
 snd_t_esc:	dc.b	"(ESC : SKIP, WITHOUT AN MT-32)",0
 	even
+	endc
 
 ; The MIDI ACIA's transmitter free (ikbd.i, interrupt ; d0-d1/a0) : the next byte of the ring ; the ring
 ; empty : the transmitter's interrupt off

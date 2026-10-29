@@ -1174,3 +1174,14 @@ in `CLAUDE.md` (Architecture decisions).
   (< 1 s). To confirm on a real MT-32 (test E3).
 - Space / Esc during the introduction and the demo : checked in Hatari in real time (each scene, the
   fireworks, the demo's text) : they leave it.
+
+## 2026-10-29 : the sound's cost ; the rate against the original's
+- `VOLBS.PRG` (`-DBENCH -DSOUND_BENCH` : VOLB with the MT-32's player, 772C = 1) : 300 turns, Hatari :
+  **turn 22.98 -> 24.25 ms (+1.27 ms, +5.5 %)**, turn without a frame 7.75 -> 8.78 ms. The parts (each removed
+  in turn : the director 0x8247 ~1.1 ms, of which the music's choice and the fly-bys ; Timer A's sequencer ~0.4
+  ms) are blurred by the 68030's instruction cache (Hatari : a code moved changes the times). The director
+  is the original's own work at each step.
+- The original's rate in the first mission (the bench : GOG's DOSBox, instruction by instruction, no input)
+  : **~21.5 steps/s** (19-22), against 25 fixed on the Falcon (decision of 2026-10-21) : the action ~16 %
+  faster. The player's state at the start of mission 1 (Hornet, shields 40 / 40, armour 45 / 40 / 30 / 30) :
+  identical to the original's.

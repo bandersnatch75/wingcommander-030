@@ -54,6 +54,9 @@ MT32		equ	1
 	endc
 	endc
 	endc
+	ifd	SOUND_BENCH		; (-DSOUND_BENCH : the sound in a measure, VOLBS)
+MT32		equ	1
+	endc
 	include	"falcon.i"
 	include	"ikbd.i"
 	include	"diag.i"
