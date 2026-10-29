@@ -162,7 +162,8 @@ cmd_vbl:
 .f:	rts
 
 ikbd_irq:
-	movem.l	d0-d1/a0,-(sp)
+	movem.l	d0-d2/a0,-(sp)
+	moveq	#16-1,d2		; (rounds at most : see .over)
 .encore:
 	move.b	ACIA_KBD.w,d0
 	bpl.s	.midi			; bit 7 : no keyboard interrupt request
@@ -178,10 +179,16 @@ ikbd_irq:
 .tx:	btst	#1,d0
 	beq.s	.over
 	move.l	midi_tx,d1
-	beq.s	.over
-	move.l	d1,a0
+	bne.s	.txr
+	move.b	#$95,ACIA_MIDI.w	; (no routine : the transmitter's interrupt off, TOS setting)
+	bra.s	.over
+.txr:	move.l	d1,a0
 	jsr	(a0)
-.over:	movem.l	(sp)+,d0-d1/a0
+.over:	move.b	ACIA_KBD.w,d0		; again while either ACIA still asks : the MFP sees only the
+	or.b	ACIA_MIDI.w,d0		;  falling edge of the shared line (GPIP4) ; a request raised
+	bpl.s	.out			;  meanwhile would keep it low, no interrupt any more (real
+	dbra	d2,.encore		;  Falcon + MT-32, 2026-10-29 : keyboard and mouse dead at the bar)
+.out:	movem.l	(sp)+,d0-d2/a0
 	bclr	#6,MFP_ISRB.w		; end of interrupt (MFP in software EOI mode)
 	rte
 
