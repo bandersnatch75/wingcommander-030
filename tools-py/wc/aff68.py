@@ -543,7 +543,7 @@ def main():
         return briefing_case(m, u)
     if __import__("os").environ.get("NAV_CASE"):
         return case_nav(m, u, int(__import__("os").environ["NAV_CASE"]), seed)
-    script = test_ia68.script_entrees(random.Random(seed), turns)
+    script = test_ia68.script_inputs(random.Random(seed), turns)
     if __import__("os").environ.get("AUTO"):     # AUTO=n : touche A (pilote automatique) au turn n
         n = int(__import__("os").environ["AUTO"])
         for t, code in ((n, 0x1E), (n + 1, 0x9E)):

@@ -366,8 +366,8 @@ def step_real(b, nsteps, seed=7):
     t0 = b.ticks
     while b.step < p0 + nsteps and b.ticks < t0 + 8 * nsteps and b.done is None:   # (combat done)
         if b.ticks % 20 == 0:
-            b.souris[0], b.souris[1] = rnd.randint(40, 280), rnd.randint(20, 180)
-            b.souris[2] = 2 if rnd.random() < 0.35 else 0
+            b.mouse_state[0], b.mouse_state[1] = rnd.randint(40, 280), rnd.randint(20, 180)
+            b.mouse_state[2] = 2 if rnd.random() < 0.35 else 0
         if b.ticks % 37 == 0:
             if rnd.random() < 0.25:
                 b.press("shift", 30)

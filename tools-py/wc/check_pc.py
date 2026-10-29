@@ -374,13 +374,13 @@ def main():
                               for a_ in (ia.SCREEN_X + 2, 0xAD44 + 2, 0x3BE4, 0x3BE6))
             ex, ey = ex + cx, ey + cy
             if ex != -0x7FFF + cx and 0 <= ex < 320 and 0 <= ey < 200:
-                b.souris[0], b.souris[1], b.souris[2] = ex, ey, 1 if b.ticks % 30 < 20 else 0
+                b.mouse_state[0], b.mouse_state[1], b.mouse_state[2] = ex, ey, 1 if b.ticks % 30 < 20 else 0
             else:
-                b.souris[2] = 0
+                b.mouse_state[2] = 0
                 if b.ticks % 20 == 0:
-                    b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
+                    b.mouse_state[0], b.mouse_state[1] = rnd.randint(60, 260), rnd.randint(30, 170)
         elif b.ticks % 20 == 0:
-            b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
+            b.mouse_state[0], b.mouse_state[1] = rnd.randint(60, 260), rnd.randint(30, 170)
         if b.ticks % 41 == 0:
             b.press(rnd.choice(keys), rnd.randint(4, 30))
         b.tick()

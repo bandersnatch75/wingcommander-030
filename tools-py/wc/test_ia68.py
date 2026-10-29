@@ -175,7 +175,7 @@ KEYS_FLIGHT = [0x48, 0x50, 0x4B, 0x4D, 0x34, 0x33, 0x52, 0x53, 0x4C, 0x47, 0x49,
                0x0F, 0x37, 0x0C, 0x0D, 0x4A, 0x4E, 0x0E, 0x11, 0x14, 0x22, 0x1C]
 
 
-def script_entrees(rnd, turns):
+def script_inputs(rnd, turns):
     """Entrees de turns de loop, comme les rendrait le module d'entrees de l'original : par
     turn, Ctrl / Alt / Maj, state courant (peek), 5 states, evenements (souris, buttons, keys,
     manette) termines par la ship_class 0. Rend [(keyboard, peek, states, [evenements])]."""
@@ -257,7 +257,7 @@ def states_campaign(exe):
         seeds = [bytes(r.getrandbits(8) for _ in range(n)) for _, n in start_state.SEEDS]
         m = falcon_control.MemF(start_state.state_falcon(exe, None, seeds), TABLES)
         mission.F_mission(m, a, b)
-        for t, (keyboard, peek, ets, evs) in enumerate(script_entrees(random.Random(g), TURNS_CAMPAIGN[-1] + 1)):
+        for t, (keyboard, peek, ets, evs) in enumerate(script_inputs(random.Random(g), TURNS_CAMPAIGN[-1] + 1)):
             if t in TURNS_CAMPAIGN:
                 out.append(bytes(m.d))
             m.loop = [("keyboard", keyboard, None), ("peek", peek[0], peek)] + [
@@ -803,7 +803,7 @@ def case(seed, ops):
         if s not in batch[0]:
             batch[0].append(s)
             size += 0x10000
-        script = encode_script(script_entrees(random.Random(args[1]), args[0])) if op in SCRIPTED \
+        script = encode_script(script_inputs(random.Random(args[1]), args[0])) if op in SCRIPTED \
             else b""
         batch[1].append(struct.pack(">HH6iH", op, batch[0].index(s), *[ia.s32(x) for x in args],
                                   len(corr) // 4) + corr + struct.pack(">I", len(script)) + script)
@@ -917,7 +917,7 @@ def continuous(m, image, output, r, npas, stats, examples, ident, op=CONTINUOUS)
     l'enregistrement du 68030 (state : celui du step precedent + ses changements). Une branche non
     modelisee arrete la part (des deux cotes). Rend l'indice de l'enregistrement following."""
     st = stats.setdefault(op, [0, 0, 0, 0])
-    script = script_entrees(random.Random(ident[1][1]), npas) if op in SCRIPTED else None
+    script = script_inputs(random.Random(ident[1][1]), npas) if op in SCRIPTED else None
     st[0] += 1
     final = bytearray(image)
     wrong = []

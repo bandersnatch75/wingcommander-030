@@ -756,17 +756,17 @@ def main():
                               for a in (ia.SCREEN_X + 2, 0xAD44 + 2, 0x3BE4, 0x3BE6))
             ex, ey = ex + cx, ey + cy
             if ex != -0x7FFF + cx and 0 <= ex < 320 and 0 <= ey < 200:
-                b.souris[0], b.souris[1], b.souris[2] = ex, ey, 1
+                b.mouse_state[0], b.mouse_state[1], b.mouse_state[2] = ex, ey, 1
             else:
-                b.souris[2] = 0
+                b.mouse_state[2] = 0
                 if b.ticks % 20 == 0:
-                    b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
+                    b.mouse_state[0], b.mouse_state[1] = rnd.randint(60, 260), rnd.randint(30, 170)
         elif cmd:                         # souris, buttons (1 gauche, 2 droit), touches, Maj
             if b.ticks % 9 == 0:
-                b.souris[0] = max(0, min(319, b.souris[0] + rnd.randint(-40, 40)))
-                b.souris[1] = max(0, min(199, b.souris[1] + rnd.randint(-30, 30)))
+                b.mouse_state[0] = max(0, min(319, b.mouse_state[0] + rnd.randint(-40, 40)))
+                b.mouse_state[1] = max(0, min(199, b.mouse_state[1] + rnd.randint(-30, 30)))
             if b.ticks % 23 == 0:
-                b.souris[2] = rnd.choice([0, 0, 0, 1, 2, 3])
+                b.mouse_state[2] = rnd.choice([0, 0, 0, 1, 2, 3])
             if b.ticks % 17 == 0:
                 if rnd.random() < 0.2:
                     b.press("shift", rnd.randint(4, 20))
@@ -774,7 +774,7 @@ def main():
                                                 "delete", "pad5", "pad7", "pad3", "w", "t", "g"]),
                           rnd.randint(1, 20))
         elif b.ticks % 20 == 0 and not quiet:
-            b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
+            b.mouse_state[0], b.mouse_state[1] = rnd.randint(60, 260), rnd.randint(30, 170)
         if b.ticks % 41 == 0 and not cmd and not quiet:
             b.press(rnd.choice(keys), rnd.randint(4, 30))
         if auto is not None and b.step >= p0 + auto:

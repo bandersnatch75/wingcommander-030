@@ -67,7 +67,7 @@ def play(m, stage, turns, seed):
     else:
         mission.F_stage_trainsim(m)
     states = [bytes(m.d)]
-    for keyboard, peek, ets, evs in test_ia68.script_entrees(random.Random(seed), turns):
+    for keyboard, peek, ets, evs in test_ia68.script_inputs(random.Random(seed), turns):
         m.loop = [("keyboard", keyboard, None), ("peek", peek[0], peek)] + [
             ("state", e, None) for e in ets] + [("poll", e[0], e) for e in evs]
         over = ia.loop_turn(m)

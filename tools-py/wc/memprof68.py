@@ -144,7 +144,7 @@ def main():
     u.call("init")
     mission.F_stage_trainsim(m)
     u.call("stage")
-    script = test_ia68.script_entrees(random.Random(1), turns)
+    script = test_ia68.script_inputs(random.Random(1), turns)
     n = 0
     for t in range(turns):
         m.skip = t % jump != jump - 1

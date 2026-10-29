@@ -175,7 +175,7 @@ def main():
     keys = ["haut", "bas", "gauche", "droite", "+", "-"]
     while b.step < p0 + npas and b.ticks < t0 + 8 * npas and b.done is None:
         if b.ticks % 20 == 0:
-            b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
+            b.mouse_state[0], b.mouse_state[1] = rnd.randint(60, 260), rnd.randint(30, 170)
         if b.ticks % 41 == 0:
             b.press(rnd.choice(keys), rnd.randint(4, 30))
         b.tick()

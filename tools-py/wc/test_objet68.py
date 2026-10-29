@@ -55,11 +55,11 @@ def capture(by_opp):
             ex, ey, cx, cy = (struct.unpack_from("<h", d, a)[0]
                               for a in (ia.SCREEN_X + 2, 0xAD44 + 2, 0x3BE4, 0x3BE6))
             if ex != -0x7FFF and 0 <= ex + cx < 320 and 0 <= ey + cy < 200:
-                b.souris[0], b.souris[1], b.souris[2] = ex + cx, ey + cy, 1
+                b.mouse_state[0], b.mouse_state[1], b.mouse_state[2] = ex + cx, ey + cy, 1
             else:
-                b.souris[2] = 0
+                b.mouse_state[2] = 0
                 if b.ticks % 20 == 0:
-                    b.souris[0], b.souris[1] = rnd.randint(60, 260), rnd.randint(30, 170)
+                    b.mouse_state[0], b.mouse_state[1] = rnd.randint(60, 260), rnd.randint(30, 170)
             if b.ticks % 41 == 0:
                 b.press(rnd.choice(["up", "down", "left", "right", "+", "-", "tab"]),
                           rnd.randint(4, 30))

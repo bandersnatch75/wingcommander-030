@@ -133,7 +133,7 @@ def reads(stage, turns, seed):
     stage_play(m, stage)
     assert bytes(m.d) == bytes(bytearray(after)[:len(m.d)]) or True
     prep = set(m.read)
-    script = test_ia68.script_entrees(random.Random(seed), turns)
+    script = test_ia68.script_inputs(random.Random(seed), turns)
     for keyboard, peek, states, evs in script:
         m.loop = [("keyboard", keyboard, None), ("peek", peek[0], peek)] + [
             ("state", e, None) for e in states] + [("poll", e[0], e) for e in evs]
@@ -208,7 +208,7 @@ def play(stage, departure, turns, seed):
     except ia.NonModelise as e:
         return states, str(e)
     states.append(bytes(m.d))
-    for keyboard, peek, states_c, evs in test_ia68.script_entrees(random.Random(seed), turns):
+    for keyboard, peek, states_c, evs in test_ia68.script_inputs(random.Random(seed), turns):
         m.loop = [("keyboard", keyboard, None), ("peek", peek[0], peek)] + [
             ("state", e, None) for e in states_c] + [("poll", e[0], e) for e in evs]
         try:

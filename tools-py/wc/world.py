@@ -356,7 +356,7 @@ CAMPAIGN = (1, 0)                        # campaign mission played (series, numb
 
 def opponent(x):
     """Argument : 0 to 3 (opponent of the TrainSim), or c (campaign mission) -> None."""
-    return None if x in ("c", "campagne") else int(x)
+    return None if x in ("c", "campaign") else int(x)
 
 
 def departure(m, opp):
@@ -384,7 +384,7 @@ def main():
     departure(m, opp)
     import random
     import test_ia68
-    script = test_ia68.script_entrees(random.Random(1), turns)
+    script = test_ia68.script_inputs(random.Random(1), turns)
     for t in range(turns):
         m.turn(script[t])
         r = ia.loop_turn(m)
