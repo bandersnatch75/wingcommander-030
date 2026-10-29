@@ -1,28 +1,28 @@
-; cockpit.i - affichage du vol en 68030 (TrainSim) : objets de la vue (tri 0x8818, dessin 0x8939,
-; effacement 0x8897), viseur et marques de la cible (0x23c9e, 0x23753, 0x23de7) avec le
-; verrouillage des missiles (0x234a7), textes du TrainSim (0x6bfa), vue recopiee a l'ecran
-; (0x53bb), "Get Ready" (0x3e516), aiguillage des affichages appeles par la logique
-; (disp_hook : offset dans d0, comme call_display). Au pixel pres comme le modele (view.py,
-; cockpit.py, world.py). A inclure apres pilots.i, text.i ; instruments : instruments.i.
-; Conventions de ia.i (d0-d3/a0-a1 detruits, d4-d7/a2-a4 gardes, a5 = DGROUP).
+; cockpit.i - display of the flight in 68030 (TrainSim) : objects of the view (sort 0x8818, drawing 0x8939,
+; clearing 0x8897), sight and marks of the target (0x23c9e, 0x23753, 0x23de7) with the
+; locking of the missiles (0x234a7), texts of the TrainSim (0x6bfa), view copied to the screen
+; (0x53bb), "Get Ready" (0x3e516), dispatch of the displays called by the logic
+; (disp_hook : offset in d0, like call_display). To the pixel like the model (view.py,
+; cockpit.py, world.py). To include after pilots.i, text.i ; instruments : instruments.i.
+; Conventions of ia.i (d0-d3/a0-a1 destroyed, d4-d7/a2-a4 kept, a5 = DGROUP).
 
-C_VIEW		equ	$A812		; descripteurs : vue, ecran
+C_VIEW		equ	$A812		; descriptors : view, screen
 C_SCREEN		equ	$9EA2
-C_BG		equ	$2E25		; couleur du fond de la vue (octet)
-V_TAKEN		equ	$3C0F		; marques du tri (mots)
-V_LIST		equ	$42E8		; objets a dessiner (bx), fin -1
+C_BG		equ	$2E25		; colour of the background of the view (byte)
+V_TAKEN		equ	$3C0F		; marks of the sort (words)
+V_LIST		equ	$42E8		; objects to draw (bx), end -1
 V_PROF		equ	$B862
-V_X		equ	$ACC4		; position a l'ecran (relative au centre ; $7D00 : absent)
+V_X		equ	$ACC4		; position on screen (relative to the centre ; $7D00 : absent)
 V_Y		equ	$AD44
 V_TYPE		equ	$BD1A
 V_SCL		equ	$B8F6
 V_FLAGS		equ	$B7CA
 V_VIEW		equ	$BB02
 V_ANGLE		equ	$BEB2
-V_EX		equ	$BC0E		; place du dernier dessin
+V_EX		equ	$BC0E		; place of the last drawing
 V_EY		equ	$BC8E
-V_IMG		equ	$C754		; mots longs (4 i)
-V_SCENERY		equ	$9F46		; images des types 2 et 4
+V_IMG		equ	$C754		; longs (4 i)
+V_SCENERY		equ	$9F46		; images of the types 2 and 4
 V_CURRENT	equ	$3C8F
 V_CX		equ	$3BE4
 V_CY		equ	$3BE6
@@ -30,33 +30,33 @@ C_TEAM	equ	$BE94
 
 	section	text
 
-; p_col = couleur du fond de la vue
+; p_col = colour of the background of the view
 col_bg:
 	moveq	#0,d0
 	move.b	C_BG(a5),d0
 	move.w	d0,p_col
 	rts
 
-; --- objets de la vue ----------------------------------------------------------------------------
-; 0x8818 : tri par selection du plus profond (le premier en cas d'egalite), arret a la profondeur
-; 0 ; retenus : X <> $7D00, type <> 0, et type <= 4 (non signe) ou echelle > 4 (signee).
+; --- objects of the view -----------------------------------------------------------------------------
+; 0x8818 : selection sort of the deepest (the first one when equal), stop at depth
+; 0 ; kept : X <> $7D00, type <> 0, and type <= 4 (unsigned) or scale > 4 (signed).
 disp_8818:
 	ENTER
-	lea	-64*4(sp),sp		; (cles triees : profondeur << 16 | 255 - bx, decroissantes)
+	lea	-64*4(sp),sp		; (sorted keys : depth << 16 | 255 - bx, decreasing)
 	move.l	sp,a3
-	moveq	#0,d7			; nombre de cles
+	moveq	#0,d7			; number of keys
 	moveq	#0,d4			; bx
 .c:	moveq	#0,d0
 	move.w	V_PROF(a5,d4.w),d0
 	beq.s	.z
-	move.w	#-1,V_TAKEN(a5,d4.w)	; (pris : toute profondeur non nulle, comme l'original)
+	move.w	#-1,V_TAKEN(a5,d4.w)	; (taken : any non-zero depth, like the original)
 	swap	d0
 	move.w	#255,d1
 	sub.w	d4,d1
 	move.w	d1,d0
 	move.w	d7,d2
 	lea	(a3,d7.w*4),a0
-.i:	subq.w	#1,d2			; insertion (cles toutes differentes)
+.i:	subq.w	#1,d2			; insertion (keys all different)
 	bmi.s	.p
 	cmp.l	-4(a0),d0
 	bls.s	.p
@@ -70,7 +70,7 @@ disp_8818:
 .s:	addq.w	#2,d4
 	cmp.w	#128,d4
 	blo.s	.c
-	lea	V_LIST(a5),a2		; objets a dessiner, du plus profond au moins profond
+	lea	V_LIST(a5),a2		; objects to draw, from the deepest to the least deep
 	move.l	a3,a0
 .o:	subq.w	#1,d7
 	bmi.s	.over
@@ -91,12 +91,12 @@ disp_8818:
 	lea	64*4(sp),sp
 	LEAVE
 
-; (0x8818 de l'original : tant qu'il en reste, la plus grande profondeur parmi les 64 objets non
-; pris, a egalite le plus petit indice ; fin a profondeur nulle : 4 096 lectures au pire. Ici un
-; seul passage et un tri par insertion des profondeurs non nulles : meme liste, memes marques
-; V_TAKEN ; vrai 030 : 2,15 ms par tour, 5,7 fois Hatari, 2026-10-24.)
+; (0x8818 of the original : while some are left, the largest depth among the 64 objects not
+; taken, when equal the smallest index ; end at zero depth : 4 096 reads at worst. Here a
+; single pass and an insertion sort of the non-zero depths : same list, same marks
+; V_TAKEN ; real 030 : 2.15 ms per turn, 5.7 times Hatari, 2026-10-24.)
 
-; parametres de l'objet bx = d4 (vue, angle, echelle, drapeaux, image)
+; parameters of object bx = d4 (view, angle, scale, flags, image)
 param_object:
 	move.w	V_VIEW(a5,d4.w),p_idx
 	move.w	V_ANGLE(a5,d4.w),p_angle
@@ -107,7 +107,7 @@ param_object:
 	move.l	V_IMG(a5,d0.w),p_img
 	rts
 
-; 0x8939 : dessin des objets de la liste au centre de la vue + (X, Y), place gardee en EX, EY.
+; 0x8939 : drawing of the objects of the list at the centre of the view + (X, Y), place kept in EX, EY.
 disp_8939:
 	ENTER
 	lea	V_LIST(a5),a2
@@ -140,7 +140,7 @@ disp_8939:
 	bra.s	.o
 .f:	LEAVE
 
-; 0x8897 : effacement de chaque objet de la liste a la place de son dernier dessin (fond).
+; 0x8897 : clearing of each object of the list at the place of its last drawing (background).
 disp_8897:
 	ENTER
 	lea	V_LIST(a5),a2
@@ -169,15 +169,15 @@ disp_8897:
 	bra.s	.o
 .f:	LEAVE
 
-; toute la vue a la couleur du fond (0x5415, [0x7A5E] : TM entree 11)
+; the whole view in the background colour (0x5415, [0x7A5E] : TM entry 11)
 disp_fill_view:
 	move.w	#C_VIEW,p_desc
 	clr.w	p_dclip
 	bsr	col_bg
 	bra	tm_fill
 
-; --- vue a l'ecran, textes du TrainSim ---------------------------------------------------------------
-; 0x53bb : vue recopiee a l'ecran (segments de l'entree [3BEC] de la table des vues).
+; --- view on screen, texts of the TrainSim -------------------------------------------------------------
+; 0x53bb : view copied to the screen (segments of the entry [3BEC] of the table of the views).
 disp_53bb:
 	move.b	$3BEE(a5),d0
 	cmp.b	#4,d0
@@ -192,7 +192,7 @@ disp_53bb:
 	tst.w	$be(a5)
 	bne.s	.nm2
 	rts
-.v4:	move.w	#$18,C_SCREEN+6(a5)	; plein ecran : vue recopiee (TM [7A5A]), en y = 24 pour la 4
+.v4:	move.w	#$18,C_SCREEN+6(a5)	; full screen : view copied (TM [7A5A]), at y = 24 for the 4
 .v5:	move.w	#C_VIEW,p_desc
 	move.w	#C_SCREEN,p_desc2
 	clr.w	p_dclip
@@ -203,10 +203,10 @@ disp_53bb:
 	rts
 .nm2:	NONMOD	71
 
-; 0x6cd6 : bande du haut de la vue remplie du fond (TM 17), sous les textes du TrainSim.
+; 0x6cd6 : top strip of the view filled with the background (TM 17), under the texts of the TrainSim.
 disp_strip:
 	ifd	SCORE_SCREEN
-	rts				; (variante : score hors de la vue, disp_6bae)
+	rts				; (variant : score outside the view, disp_6bae)
 	endc
 	move.w	#C_VIEW,p_desc
 	clr.w	p_dclip
@@ -217,12 +217,12 @@ disp_strip:
 	bsr	col_bg
 	bra	tm_rectangle
 
-; chaine du DGROUP d0.w -> a0
+; string of the DGROUP d0.w -> a0
 ch_ds:	and.l	#$ffff,d0
 	lea	(a5,d0.l),a0
 	rts
 
-; sprintf "%0ld" / "%ld" du mot long d0 -> disp_nb (chaine), a0 = disp_nb
+; sprintf "%0ld" / "%ld" of the long d0 -> disp_nb (string), a0 = disp_nb
 disp_ld:
 	movem.l	d1-d2/a1,-(sp)
 	moveq	#1,d1
@@ -235,17 +235,17 @@ disp_ld:
 	movem.l	(sp)+,d1-d2/a1
 	rts
 
-; 0x6bae : "Score: %s0 %XTime: %u %X1 UP" (format 0x2c7) en (10, 10) : score [9D98].
+; 0x6bae : "Score: %s0 %XTime: %u %X1 UP" (format 0x2c7) at (10, 10) : score [9D98].
 	ifd	SCORE_SCREEN
-; Variante Performance (comme Beast) : la ligne est ecrite sur l'ecran, centree sur le mur au-dessus
-; du cadre de la vue (meme police, bande a elle remplie une fois), et seule la fin changee du
-; score et du temps est refaite a chaque image (positions par la table des largeurs de la police).
-; Une autre ecriture dans la bande (sc_dirty : mark_zone, pixel_addr, su_copy) la fait
-; refaire entiere. Plus de bande ni de texte dans la vue ; le contexte du texte est laisse comme
-; l'original le laisse (la vue, apres "1 UP", y = 10).
-SC_DX		equ	44		; decalage de la ligne (10 - fin de "1 UP" ~222 : centree sur 160)
-SC_TY		equ	5		; y du texte
-SC_X0		equ	50		; bande : centree, dans le mur (le cadre blanc commence en y 16)
+; Performance variant (like Beast) : the line is written on the screen, centred on the wall above
+; the frame of the view (same font, its own strip filled once), and only the changed end of the
+; score and of the time is redone at each frame (positions by the table of the widths of the font).
+; Another write into the strip (sc_dirty : mark_zone, pixel_addr, su_copy) makes it
+; redone entirely. No more strip or text in the view ; the context of the text is left as
+; the original leaves it (the view, after "1 UP", y = 10).
+SC_DX		equ	44		; offset of the line (10 - end of "1 UP" ~222 : centred on 160)
+SC_TY		equ	5		; y of the text
+SC_X0		equ	50		; strip : centred, in the wall (the white frame starts at y 16)
 SC_X1		equ	270
 SC_Y0		equ	3
 SC_Y1		equ	14
@@ -258,21 +258,21 @@ disp_6bae:
 	bne.s	.c1
 	move.b	#'0',-1(a1)
 	clr.b	(a1)
-	moveq	#0,d0			; temps : "%u"
+	moveq	#0,d0			; time : "%u"
 	move.w	$9D96(a5),d0
 	moveq	#0,d1
 	bsr	tx_dec
 	lea	sc_nt,a1
 .c2:	move.b	(a0)+,(a1)+
 	bne.s	.c2
-	bsr	tx_ctx			; a1 = contexte, a2 = police
+	bsr	tx_ctx			; a1 = context, a2 = font
 	move.l	a1,a3
-	move.w	(a3),-(sp)		; (descripteur de la vue, rendu a la fin)
+	move.w	(a3),-(sp)		; (descriptor of the view, given back at the end)
 	move.w	#C_SCREEN,(a3)
 	st	sc_owner
 	tst.b	sc_ok
 	bne.s	.inc
-	move.w	#SC_X0,p_x		; tout : bande, libelles, nombres
+	move.w	#SC_X0,p_x		; everything : strip, labels, numbers
 	move.w	#SC_Y0,p_y
 	move.w	#SC_X1,p_x2
 	move.w	#SC_Y1,p_y2
@@ -295,7 +295,7 @@ disp_6bae:
 	move.w	d0,sc_xf
 	st	sc_ok
 	bra.s	.cp
-.inc:	lea	sc_vs,a0		; fins changees
+.inc:	lea	sc_vs,a0		; changed ends
 	lea	sc_ns,a4
 	move.w	sc_xs,d0
 	bsr	sc_field
@@ -308,9 +308,9 @@ disp_6bae:
 	moveq	#32-1,d0
 .c3:	move.b	(a0)+,(a1)+
 	dbra	d0,.c3
-	bsr	txm_clear		; (ses marques : siennes)
+	bsr	txm_clear		; (its marks : its own)
 	sf	sc_owner
-	move.w	(sp)+,(a3)		; contexte comme apres l'original
+	move.w	(sp)+,(a3)		; context as after the original
 	move.w	sc_xf,d0
 	sub.w	#SC_DX,d0
 	moveq	#0,d1
@@ -328,8 +328,8 @@ sc_l2:	dc.b	"Time: ",0
 sc_l3:	dc.b	"1 UP",0
 	even
 
-; rectangle p_x - p_x2, p_y - p_y2 de l'ecran (dans l'ecran) remis au fond de la vue : lignes
-; remplies sur place, une seule marque
+; rectangle p_x - p_x2, p_y - p_y2 of the screen (inside the screen) set back to the background of the view : lines
+; filled in place, a single mark
 sc_rect:
 	movem.l	d2-d4/a2,-(sp)
 	move.w	#C_SCREEN,p_desc
@@ -337,7 +337,7 @@ sc_rect:
 	bsr	surface
 	move.w	p_y,d4
 	move.w	p_y2,d3
-	sub.w	d4,d3			; lignes - 1
+	sub.w	d4,d3			; lines - 1
 	move.l	s_table,a2
 .l:	moveq	#0,d0
 	move.w	(a2,d4.w*2),d0
@@ -350,7 +350,7 @@ sc_rect:
 	bsr	fill_bytes
 	addq.w	#1,d4
 	dbra	d3,.l
-	movem.w	p_x,d2-d3		; (p_x, p_y consecutifs)
+	movem.w	p_x,d2-d3		; (p_x, p_y consecutive)
 	move.w	d3,d0			; y0
 	move.w	p_y2,d1
 	move.w	p_x2,d3
@@ -358,7 +358,7 @@ sc_rect:
 	movem.l	(sp)+,d2-d4/a2
 	rts
 
-; chaine a0 ecrite en (d0.w, SC_TY) par le contexte a3 -> d0.w = x de fin. Garde d2-d7/a2-a6.
+; string a0 written at (d0.w, SC_TY) by context a3 -> d0.w = end x. Keeps d2-d7/a2-a6.
 sc_text:
 	move.l	a4,-(sp)
 	move.l	a0,a4
@@ -373,7 +373,7 @@ sc_text:
 	move.l	(sp)+,a4
 	rts
 
-; largeur de la chaine a0 (police a2) -> d1.w. Garde les autres registres.
+; width of string a0 (font a2) -> d1.w. Keeps the other registers.
 sc_width:
 	move.l	a0,-(sp)
 	move.l	d0,-(sp)
@@ -389,14 +389,14 @@ sc_width:
 	move.l	(sp)+,a0
 	rts
 
-; champ : ancienne chaine a0, nouvelle a4, en x d0.w : depuis le premier caractere different,
-; fond remis jusqu'a la plus longue des deux fins, puis la nouvelle fin ecrite.
+; field : old string a0, new a4, at x d0.w : from the first different character,
+; background set back up to the longer of the two ends, then the new end written.
 sc_field:
 .k:	move.b	(a0),d1
 	cmp.b	(a4),d1
 	bne.s	.d
 	tst.b	d1
-	beq.s	.f			; (identiques)
+	beq.s	.f			; (identical)
 	moveq	#0,d2
 	move.b	d1,d2
 	moveq	#0,d1
@@ -405,8 +405,8 @@ sc_field:
 	addq.l	#1,a0
 	addq.l	#1,a4
 	bra.s	.k
-.d:	move.w	d0,d6			; x du premier different
-	bsr	sc_width			; fins : ancienne, nouvelle
+.d:	move.w	d0,d6			; x of the first different one
+	bsr	sc_width			; ends : old, new
 	move.w	d1,d7
 	move.l	a4,a0
 	bsr	sc_width
@@ -428,8 +428,8 @@ sc_field:
 	bra	sc_text
 .f:	rts
 
-; zone ecrite de l'ecran (x d2 a d3, y d0 a d1) par autre chose : la bande du score est-elle
-; touchee ? (refaite entiere a la prochaine image). Garde les registres.
+; area of the screen written (x d2 to d3, y d0 to d1) by something else : is the score strip
+; touched ? (redone entirely at the next frame). Keeps the registers.
 sc_dirty:
 	tst.b	sc_owner
 	bne.s	.f
@@ -451,7 +451,7 @@ disp_6bae:
 	move.l	#10,(a1)+
 	move.l	#10,(a1)+
 	move.l	a0,d0
-	bset	#31,d0			; (adresse 68030)
+	bset	#31,d0			; (68030 address)
 	move.l	d0,(a1)+
 	move.l	#10+$82,(a1)+
 	moveq	#0,d0
@@ -463,12 +463,12 @@ disp_6bae:
 	bra	txt_printf
 	endc
 
-; 0xd820 (TrainSim) : contexte des textes de la vue
+; 0xd820 (TrainSim) : context of the texts of the view
 disp_d820:
 	move.w	#$9EE6,TX_CTX(a5)
 	rts
 
-; 0x109b2 de la pause (0x6c3e) : "Wave n complete. Bonus Points: %s0" (ou "Mission n"), centre.
+; 0x109b2 of the pause (0x6c3e) : "Wave n complete. Bonus Points: %s0" (or "Mission n"), centred.
 disp_pause:
 	move.l	$9D9C(a5),d0
 	bsr	disp_ld
@@ -505,22 +505,22 @@ disp_pause:
 .p:	bsr	ch_ds
 	bra	txt_buffer
 
-; 0x83f6 : sons coupes (poignees remises a 0)
+; 0x83f6 : sounds cut (handles reset)
 disp_83f6:
 	clr.l	$9152(a5)
 	clr.l	$8D98(a5)
 	rts
 
-; --- lancement d'une mission de la campagne : tube (0x3c000) -----------------------------------------
-; tube a la distance tube_n (plus de 10 : mission.i) : trois morceaux de l'image [9D58] (gauche,
-; centre, droite) dans la vue, a l'echelle 0x1a00 / n, autour du centre de la vue
+; --- launch of a campaign mission : tube (0x3c000) -------------------------------------------------
+; tube at distance tube_n (more than 10 : mission.i) : three pieces of image [9D58] (left,
+; centre, right) in the view, at the scale 0x1a00 / n, around the centre of the view
 disp_3c000:
 	ENTER
 	move.w	tube_n,d7
 	cmp.w	#$A,d7
 	ble	.f
 	move.l	#$1A00,d6
-	divs	d7,d6			; echelle
+	divs	d7,d6			; scale
 	move.w	$3BE0(a5),d4
 	asr.w	#1,d4			; x
 	move.w	$3BE2(a5),d5
@@ -548,7 +548,7 @@ disp_3c000:
 	bsr	.p
 	bsr	su_draw
 .f:	LEAVE
-.p:	move.w	#C_VIEW,p_desc		; d0 = x, d1 = morceau
+.p:	move.w	#C_VIEW,p_desc		; d0 = x, d1 = piece
 	clr.w	p_dclip
 	move.w	d0,p_x
 	move.w	d5,p_y
@@ -558,14 +558,14 @@ disp_3c000:
 	move.w	d6,p_scl
 	clr.w	p_flags
 	rts
-.nm:	NONMOD	135			; (tube hors de la vue)
+.nm:	NONMOD	135			; (tube outside the view)
 
-disp_5363:				; 0x5363 : tampon de la vue rendu (0xe101)
+disp_5363:				; 0x5363 : buffer of the view freed (0xe101)
 	clr.w	C_VIEW(a5)
 	rts
 
-; --- "Get Ready" (0x3e516) -------------------------------------------------------------------------
-; boite de la lettre d0.w a l'echelle d1.w (en (0, 0) dans la vue) -> d0.w = x1
+; --- "Get Ready" (0x3e516) ---------------------------------------------------------------------------
+; box of letter d0.w at scale d1.w (at (0, 0) in the view) -> d0.w = x1
 letter_x1:
 	move.w	#C_VIEW,p_desc
 	clr.w	p_dclip
@@ -583,7 +583,7 @@ letter_x1:
 	rts
 .nm:	NONMOD	72
 
-; avance apres une lettre : d0.w = x1 de sa boite, d1.w = e -> d0.w = x1 + 1 + (2 e >> 8)
+; advance after a letter : d0.w = x1 of its box, d1.w = e -> d0.w = x1 + 1 + (2 e >> 8)
 letter_step:
 	addq.w	#1,d0
 	move.w	d1,d2
@@ -592,7 +592,7 @@ letter_step:
 	add.w	d2,d0
 	rts
 
-; 0x3e516 : "Get Ready" (chaine 0x2514) centre en ([3BE4], [3BE6]) a l'echelle 0xc800 / taille
+; 0x3e516 : "Get Ready" (string 0x2514) centred at ([3BE4], [3BE6]) at the scale 0xc800 / size
 disp_get_ready:
 	move.w	#$2514,d0
 	move.w	launch_size,d1
@@ -602,12 +602,12 @@ disp_scaled_text:
 	ENTER
 	moveq	#0,d2
 	move.w	d0,d2
-	lea	(a5,d2.l),a2		; chaine
+	lea	(a5,d2.l),a2		; string
 	move.l	#$c800,d0
 	ext.l	d1
 	divs.l	d1,d0
 	move.w	d0,d7			; e
-	moveq	#0,d6			; largeur (0x3e490)
+	moveq	#0,d6			; width (0x3e490)
 	move.l	a2,a3
 .l1:	move.b	(a3)+,d0
 	beq.s	.l2
@@ -632,7 +632,7 @@ disp_scaled_text:
 	asr.w	#8,d0
 	add.w	d0,d6
 	bra.s	.l1
-.l2:	move.w	V_CX(a5),d4		; si = x - largeur / 2
+.l2:	move.w	V_CX(a5),d4		; si = x - width / 2
 	ext.l	d6
 	divs	#2,d6
 	sub.w	d6,d4
@@ -679,8 +679,8 @@ disp_scaled_text:
 	bra	.d
 .f:	LEAVE
 
-; --- viseur, marques de la cible, verrouillage ------------------------------------------------------
-; 0x8465 : un son si [654] (crochet du son : d0 = 0 ; rendu ignore)
+; --- sight, marks of the target, locking ----------------------------------------------------------
+; 0x8465 : a sound if [654] (hook of the sound : d0 = 0 ; return value ignored)
 disp_sound:
 	tst.w	$654(a5)
 	beq.s	.f
@@ -693,13 +693,13 @@ disp_sound:
 	movem.l	(sp)+,d1-d3/a0-a1
 .f:	rts
 
-; --- messages des ecrans du cockpit (fiches 8D20 : gauche, 8D2F : droite) ---------------------------
-; Fiche : +0 contexte de texte, +2 x, +4 y, +6 couleur, +8 couleur affichee (mots), +A clignotements
-; restants (octet, FF : sans fin), +B texte (decalage, segment : 0 aucun).
+; --- messages of the cockpit screens (records 8D20 : left, 8D2F : right) ---------------------------
+; Record : +0 text context, +2 x, +4 y, +6 colour, +8 colour shown (words), +A blinks
+; left (byte, FF : endless), +B text (offset, segment : 0 none).
 
-; 0x219d1 : a0 = fiche : message redessine ; clignote (couleur du fond 2E16 un tiers du temps :
-; horloge 84B4 en ticks de 60 Hz, periodes de 40) ; a chaque retour a la couleur, un clignotement de
-; moins (a 0 : couleur du fond). -> d0 = 1 si dessine dans la couleur du fond (rien hors de la vue du
+; 0x219d1 : a0 = record : message redrawn ; blinks (background colour 2E16 a third of the time :
+; clock 84B4 in ticks of 60 Hz, periods of 40) ; at each return to the colour, one blink
+; less (at 0 : background colour). -> d0 = 1 if drawn in the background colour (nothing outside the view of the
 ; cockpit : 1)
 msg_219d1:
 	ENTER
@@ -707,12 +707,12 @@ msg_219d1:
 	moveq	#1,d7
 	tst.w	$6624(a5)
 	bne	.f
-	move.w	8(a2),d5		; couleur d'avant
+	move.w	8(a2),d5		; previous colour
 	moveq	#0,d6
-	move.b	$2E16(a5),d6		; fond
+	move.b	$2E16(a5),d6		; background
 	move.l	$84B4(a5),d0
 	divu.l	#40,d0
-	divul.l	#3,d2:d0		; (d2 : reste)
+	divul.l	#3,d2:d0		; (d2 : remainder)
 	move.w	d6,d0
 	tst.l	d2
 	beq.s	.a
@@ -738,7 +738,7 @@ msg_219d1:
 	and.w	#1,d7
 	moveq	#0,d1
 	move.w	(a2),d1
-	lea	(a5,d1.l),a3		; contexte : couleur 1 prise le temps du dessin
+	lea	(a5,d1.l),a3		; context : colour 1 taken for the time of the drawing
 	move.b	$a(a3),d5
 	move.b	9(a2),$a(a3)
 	move.w	$b(a2),d0
@@ -750,7 +750,7 @@ msg_219d1:
 .f:	move.l	d7,d0
 	LEAVE
 
-; 0x21aa4 : a0 = fiche : message retire (dessine dans la couleur du fond)
+; 0x21aa4 : a0 = record : message removed (drawn in the background colour)
 disp_21aa4:
 	clr.b	$a(a0)
 	tst.l	$b(a0)
@@ -761,7 +761,7 @@ disp_21aa4:
 .z:	clr.l	$b(a0)
 	rts
 
-; 0x21b55 : a0 = fiche : message redessine a chaque image ; retire quand il a fini de clignoter
+; 0x21b55 : a0 = record : message redrawn at each frame ; removed when it has finished blinking
 msg_21b55:
 	tst.l	$b(a0)
 	beq.s	.f
@@ -775,9 +775,9 @@ msg_21b55:
 	bsr	disp_21aa4
 .f:	rts
 
-; 0x21bac : message de l'ecran de droite (8D2F) d0.w:d1.w (decalage, segment), couleur d2.w, d3.w
-; clignotements, s'il n'y est pas deja ; 0x21b81 / 0x21b11 : en bas de l'ecran (y = [9F54] - 6),
-; l'ancien retire
+; 0x21bac : message of the right screen (8D2F) d0.w:d1.w (offset, segment), colour d2.w, d3.w
+; blinks, if it is not there already ; 0x21b81 / 0x21b11 : at the bottom of the screen (y = [9F54] - 6),
+; the old one removed
 msg_21bac:
 	cmp.w	$8D3C(a5),d1
 	bne.s	msg_21b81
@@ -803,7 +803,7 @@ msg_21b81:
 	move.b	d3,$a(a0)
 	rts
 
-; 0x23385 : fin du verrouillage
+; 0x23385 : end of the locking
 disp_23385:
 	cmp.w	#-1,$6638(a5)
 	ble.s	.a
@@ -818,7 +818,7 @@ disp_23385:
 .b:	move.w	#-1,$6638(a5)
 	rts
 
-; 0x2334c / 0x2336a : d0.w = n -> d0 = 1 si le verrouillage commence
+; 0x2334c / 0x2336a : d0.w = n -> d0 = 1 if the locking starts
 disp_2336a:
 	cmp.w	#-1,$6638(a5)
 	bne.s	.n
@@ -848,7 +848,7 @@ disp_233a8:
 	moveq	#1,d0
 .f:	rts
 
-; 0x233f9 : d0.w = distance (x de la cible) -> d0
+; 0x233f9 : d0.w = distance (x of the target) -> d0
 disp_233f9:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -881,7 +881,7 @@ disp_233f9:
 .f:	move.l	(sp)+,d4
 	rts
 
-; 0x234a7 : verrouillage d'un missile sur la cible d0.b (-1 : aucune)
+; 0x234a7 : locking of a missile on target d0.b (-1 : none)
 disp_234a7:
 	ENTER
 	cmp.b	#-1,d0
@@ -934,8 +934,8 @@ disp_234a7:
 .over:	bsr	disp_23385
 .r:	LEAVE
 
-; cos / sin de l'original (0x8b45 / 0x8ae9) : d0.w = angle -> d0.w ; hors de 0..359 (apres + 360
-; une fois) : mot du PC lu hors de la table, comme l'original (pc_word).
+; cos / sin of the original (0x8b45 / 0x8ae9) : d0.w = angle -> d0.w ; outside 0..359 (after + 360
+; once) : PC word read outside the table, like the original (pc_word).
 disp_cos:
 	tst.w	d0
 	bpl.s	.a
@@ -991,14 +991,14 @@ disp_sin:
 	add.w	#$3C92,d0
 	bra	pc_word
 
-; 0x23753 : marques autour de l'objet o. Arguments : am_col, am_obj (octet), am_frame,
-; am_lock, am_margin, am_rect (DGROUP : 4 mots, x0 = $8001 : aucune marque).
+; 0x23753 : marks around object o. Arguments : am_col, am_obj (byte), am_frame,
+; am_lock, am_margin, am_rect (DGROUP : 4 words, x0 = $8001 : no mark).
 disp_23753:
 	ENTER
 	move.b	am_obj+1,d0
 	ext.w	d0
 	move.w	d0,d4
-	add.w	d4,d4			; 2 o (signe)
+	add.w	d4,d4			; 2 o (signed)
 	moveq	#0,d0
 	move.w	am_rect,d0
 	lea	(a5,d0.l),a2		; rect
@@ -1006,7 +1006,7 @@ disp_23753:
 	move.b	C_BG(a5),d1
 	cmp.w	am_col,d1
 	bne.s	.vis
-	cmp.w	#-$7fff,(a2)		; effacement : marques precedentes
+	cmp.w	#-$7fff,(a2)		; clearing : previous marks
 	beq	.non
 	movem.w	(a2),d0-d3
 	movem.w	d0-d3,am_loc
@@ -1042,7 +1042,7 @@ disp_23753:
 	add.w	d5,d2
 	add.w	d5,d3
 	movem.w	d0-d3,am_loc
-.ok:	moveq	#0,d0			; ennemi de la couleur 2E1A dans l'equipe du joueur : 2E18
+.ok:	moveq	#0,d0			; enemy of colour 2E1A in the player's team : 2E18
 	move.b	$2E1A(a5),d0
 	cmp.w	am_col,d0
 	bne.s	.c
@@ -1180,7 +1180,7 @@ disp_23753:
 	move.w	#-$7fff,(a2)
 	LEAVE
 
-; segment (d0, d1) - (d2, a3.w) de la vue a la couleur p_col
+; segment (d0, d1) - (d2, a3.w) of the view in colour p_col
 am_line:
 	move.w	d0,p_x
 	move.w	d1,p_y
@@ -1188,7 +1188,7 @@ am_line:
 	move.w	a3,p_y2
 	bra	tm_line
 
-; d0.w = couleur, d1.b = objet, d2 = cadre, d3 = verrou, a0.w = marge, a1.w = rect : 0x23753
+; d0.w = colour, d1.b = object, d2 = frame, d3 = lock, a0.w = margin, a1.w = rect : 0x23753
 am_call:
 	move.w	d0,am_col
 	move.b	d1,am_obj+1
@@ -1198,7 +1198,7 @@ am_call:
 	move.w	a1,am_rect
 	bra	disp_23753
 
-; 0x23c9e : dans la vue, apres les objets
+; 0x23c9e : in the view, after the objects
 disp_23c9e:
 	move.b	$C284(a5),d0
 	bsr	disp_234a7
@@ -1206,7 +1206,7 @@ disp_23c9e:
 	ble.s	.a
 	cmp.w	#-1,$B04(a5)
 	beq.s	.a
-	move.b	$B05(a5),$8CF6(a5)	; (octet bas du mot B04)
+	move.b	$B05(a5),$8CF6(a5)	; (low byte of the word B04)
 	moveq	#0,d0
 	move.b	$2E19(a5),d0
 	move.b	$8CF6(a5),d1
@@ -1231,7 +1231,7 @@ disp_23c9e:
 	move.w	#1,a0
 	move.w	#$796,a1
 	bsr	am_call
-.v:	move.w	#C_VIEW,p_desc		; viseur
+.v:	move.w	#C_VIEW,p_desc		; sight
 	clr.w	p_dclip
 	move.w	V_CX(a5),p_x
 	move.w	V_CY(a5),p_y
@@ -1251,7 +1251,7 @@ disp_23c9e:
 	bsr	tm_image
 .f:	rts
 
-; curseur de la souris : descripteur [8501], position 84EE, image [84F7] / [84FB], tampon [84FD]
+; mouse cursor : descriptor [8501], position 84EE, image [84F7] / [84FB], buffer [84FD]
 cursor_params:
 	move.w	$8501(a5),p_desc
 	clr.w	p_dclip
@@ -1262,7 +1262,7 @@ cursor_params:
 	move.l	$84FD(a5),p_buf
 	rts
 
-; curseur des messages (ecrans du cockpit) : ecran, position 8D3E, image [763] / [767], tampon [75F]
+; cursor of the messages (cockpit screens) : screen, position 8D3E, image [763] / [767], buffer [75F]
 cursor_msg_params:
 	move.w	#C_SCREEN,p_desc
 	clr.w	p_dclip
@@ -1273,7 +1273,7 @@ cursor_msg_params:
 	move.l	$75F(a5),p_buf
 	rts
 
-; 0x23de7 : apres la recopie de la vue
+; 0x23de7 : after the copy of the view
 disp_23de7:
 	cmp.w	#1,$C6(a5)
 	bne.s	.a
@@ -1318,7 +1318,7 @@ disp_23de7:
 	st	$712(a5)
 .f:	rts
 
-; 0x23dcc / 0x246e6 : fond sous le curseur des messages rendu
+; 0x23dcc / 0x246e6 : background under the cursor of the messages given back
 disp_23dcc:
 	cmp.w	#8,$767(a5)
 	bge.s	.f
@@ -1332,7 +1332,7 @@ disp_23dcc:
 	clr.w	p_rest
 .f:	rts
 
-; 0x221e2 : duree de la cible des communications
+; 0x221e2 : duration of the target of the communications
 disp_221e2:
 	tst.w	$8D96(a5)
 	ble.s	.f
@@ -1341,16 +1341,16 @@ disp_221e2:
 	bra	radio_26004
 .f:	rts
 
-; --- messages radio (0x26230) : texte en haut de la vue, cible des communications (B04) -------------
-; Variables locales de l'original (sur sa pile) dans le haut du DGROUP, comme le modele (cockpit.py) :
-LOCALS		equ	$FC00		; 0x235b0 : contexte ($11), cadre ($10), texte coupe ($52), copie
-LOCALS_RADIO	equ	LOCALS+$D0	; 0x26230 : "nom: texte" ($5A)
-DIGITS	equ	$9772		; texte du message apres les $
+; --- radio messages (0x26230) : text at the top of the view, target of the communications (B04) -------
+; Local variables of the original (on its stack) at the top of the DGROUP, like the model (cockpit.py) :
+LOCALS		equ	$FC00		; 0x235b0 : context ($11), frame ($10), cut text ($52), copy
+LOCALS_RADIO	equ	LOCALS+$D0	; 0x26230 : "name: text" ($5A)
+DIGITS	equ	$9772		; text of the message after the $
 
-; 0x235b0 : d0.l = message (pointeur lointain), d1.w = couleur (2E25 : efface) : en haut de la vue
-; (cadre [780 + 4 k], k = cockpit BFF4 ; 0x13F - 2 x de large, 0x3C de haut), coupe en lignes de
-; (largeur / 6) caracteres (retour a la ligne apres le dernier espace : place calculee comme
-; l'original, en avant du texte copie) ; 70E = 70A
+; 0x235b0 : d0.l = message (far pointer), d1.w = colour (2E25 : clears) : at the top of the view
+; (frame [780 + 4 k], k = cockpit BFF4 ; 0x13F - 2 x wide, 0x3C high), cut into lines of
+; (width / 6) characters (new line after the last space : place computed like
+; the original, ahead of the copied text) ; 70E = 70A
 radio_235b0:
 	ENTER
 	move.w	d1,d7
@@ -1360,7 +1360,7 @@ radio_235b0:
 	bne.s	.c0
 	clr.b	LOCALS+$22(a5)
 	moveq	#0,d0
-	move.w	$9EE6(a5),d0		; cadre du contexte 9EE6 (16 octets), puis le contexte (17)
+	move.w	$9EE6(a5),d0		; frame of context 9EE6 (16 bytes), then the context (17)
 	lea	(a5,d0.l),a0
 	lea	LOCALS+$12(a5),a1
 	moveq	#16-1,d0
@@ -1391,11 +1391,11 @@ radio_235b0:
 	move.w	8(a0),d6
 	sub.w	4(a0),d6
 	ext.l	d6
-	divs	#6,d6			; caracteres par ligne
+	divs	#6,d6			; characters per line
 	lea	LOCALS+$74(a5),a0
 	lea	LOCALS+$22(a5),a1
 	moveq	#0,d4			; i
-	moveq	#-1,d5			; dernier espace
+	moveq	#-1,d5			; last space
 .l:	move.b	(a0),d0
 	beq.s	.e
 	move.b	d0,(a1)
@@ -1429,7 +1429,7 @@ radio_235b0:
 	move.l	$70A(a5),$70E(a5)
 	LEAVE
 
-; 0x26004 : fin du message radio : duree 8D96 a 0 (0x221b9), ecran du visage (mode 6 : non modelise),
+; 0x26004 : end of the radio message : duration 8D96 at 0 (0x221b9), screen of the face (mode 6 : not modelled),
 ; 70A = 0
 radio_26004:
 	clr.w	$8D96(a5)
@@ -1439,10 +1439,10 @@ radio_26004:
 	beq.s	.nm
 	clr.l	$70A(a5)
 	rts
-.nm:	NONMOD	136			; (ecran du visage rendu 0x25fb7)
+.nm:	NONMOD	136			; (screen of the face given back 0x25fb7)
 
-; 0x2372e : d0.w = fin : message 70E efface (couleur du fond de la vue) ; fin : celui en cours
-; arrete d'abord
+; 0x2372e : d0.w = end : message 70E cleared (background colour of the view) ; end : the current one
+; stopped first
 radio_2372e:
 	tst.w	d0
 	beq.s	.a
@@ -1452,8 +1452,8 @@ radio_2372e:
 	move.b	C_BG(a5),d1
 	bra	radio_235b0
 
-; 0x23ee1 : nouveau message dans la vue d0.l (pointeur lointain), couleur d1.w, duree d2.w (l'ancien
-; arrete et efface)
+; 0x23ee1 : new message in the view d0.l (far pointer), colour d1.w, duration d2.w (the old one
+; stopped and cleared)
 radio_23ee1:
 	tst.w	$8D96(a5)
 	ble.s	.a
@@ -1466,7 +1466,7 @@ radio_23ee1:
 	move.w	d2,$8D96(a5)
 	rts
 
-; a0 = chaine (adresse) ajoutee a CHIFFRES. Modifie a0-a1.
+; a0 = string (address) appended to DIGITS. Modifies a0-a1.
 radio_strcat:
 	lea	DIGITS(a5),a1
 .f:	tst.b	(a1)+
@@ -1476,23 +1476,23 @@ radio_strcat:
 	bne.s	.c
 	rts
 
-; 0x26108 : d0.w = texte (DGROUP) -> CHIFFRES : codes remplaces : $C indicatif du joueur (fiche
-; [C240] + 0xE), $N et $P son nom, $R son grade (table 17BE ; '.' double evite) ; autre : rien
+; 0x26108 : d0.w = text (DGROUP) -> DIGITS : codes replaced : $C call sign of the player (record
+; [C240] + 0xE), $N and $P his name, $R his rank (table 17BE ; double '.' avoided) ; other : nothing
 radio_26108:
 	ENTER
 	clr.b	DIGITS(a5)
 	moveq	#0,d7
-	move.w	$C240(a5),d7		; fiche du joueur
+	move.w	$C240(a5),d7		; record of the player
 	and.l	#$ffff,d0
-	lea	(a5,d0.l),a2		; texte
-.l:	move.l	a2,a3			; prochain '$'
+	lea	(a5,d0.l),a2		; text
+.l:	move.l	a2,a3			; next '$'
 .s:	move.b	(a3),d0
 	beq	.over
 	cmp.b	#'$',d0
 	beq.s	.t
 	addq.l	#1,a3
 	bra.s	.s
-.t:	lea	DIGITS(a5),a1		; texte d'avant le '$' ajoute
+.t:	lea	DIGITS(a5),a1		; text before the '$' appended
 .e:	tst.b	(a1)+
 	bne.s	.e
 	subq.l	#1,a1
@@ -1514,13 +1514,13 @@ radio_26108:
 	beq	.aj
 	cmp.b	#'R',d6
 	bne	.l
-	move.w	$1E(a5,d7.l),d0		; grade
+	move.w	$1E(a5,d7.l),d0		; rank
 	add.w	d0,d0
 	move.w	$17BE(a5,d0.w),d0
 	and.l	#$ffff,d0
 	lea	(a5,d0.l),a0
 	bsr	radio_strcat
-	subq.l	#2,a1			; (dernier caractere)
+	subq.l	#2,a1			; (last character)
 	cmp.b	#'.',(a1)
 	bne	.l
 	cmp.b	#'.',(a2)
@@ -1535,11 +1535,11 @@ radio_26108:
 	bsr	radio_strcat
 	LEAVE
 
-; 0x26230 : d0.w = k, d1.w = msg : message radio msg du vaisseau k : cible des communications
-; B04 = k, parleur (B06 : pilote nomme D1A2 + k ; B08 : 0x258c0 -> textes 8ED6 + 0x2C B08, lus dans
-; COMMUNIC.DAT) ; "nom: texte" (nom : indicatif du pilote nomme, nom 9-12 de la table ACF, ou de la
-; classe), codes remplaces, dans la vue pendant (min(5, longueur / 2) + 5) x (ADC + 1) tours ;
-; visage (AE0, ADF = 0) : non modelise
+; 0x26230 : d0.w = k, d1.w = msg : radio message msg of ship k : target of the communications
+; B04 = k, speaker (B06 : named pilot D1A2 + k ; B08 : 0x258c0 -> texts 8ED6 + 0x2C B08, read from
+; COMMUNIC.DAT) ; "name: text" (name : call sign of the named pilot, name 9-12 of table ACF, or of the
+; class), codes replaced, in the view during (min(5, length / 2) + 5) x (ADC + 1) turns ;
+; face (AE0, ADF = 0) : not modelled
 radio_26230:
 	ENTER
 	move.w	d0,d4			; k
@@ -1574,8 +1574,8 @@ radio_26230:
 	add.w	d5,d0
 	add.w	d5,d0
 	add.w	d5,d0
-	move.l	$8ED6(a5,d0.l),d7	; texte (pointeur lointain)
-	cmp.w	#7,d6			; nom
+	move.l	$8ED6(a5,d0.l),d7	; text (far pointer)
+	cmp.w	#7,d6			; name
 	bhi.s	.n1
 	move.w	d6,d0
 	add.w	d0,d0
@@ -1608,7 +1608,7 @@ radio_26230:
 	bne.s	.c2
 	move.w	#LOCALS_RADIO,d0
 	bsr	radio_26108
-	lea	LOCALS_RADIO(a5),a0	; (0x610a : longueur)
+	lea	LOCALS_RADIO(a5),a0	; (0x610a : length)
 	moveq	#-1,d0
 .c3:	addq.w	#1,d0
 	tst.b	(a0)+
@@ -1622,7 +1622,7 @@ radio_26230:
 	ext.w	d1
 	addq.w	#1,d1
 	muls	d1,d0
-	move.w	d0,d2			; duree
+	move.w	d0,d2			; duration
 	lea	DIGITS(a5),a0		; (0x2602d)
 	lea	$8DF8(a5),a1
 .c4:	move.b	(a0)+,(a1)+
@@ -1632,32 +1632,32 @@ radio_26230:
 	move.b	$2E19(a5),d1
 	bsr	radio_23ee1
 .f:	LEAVE
-.nm:	NONMOD	137			; (visage du message radio 0x26058)
+.nm:	NONMOD	137			; (face of the radio message 0x26058)
 
-; 0x221a9 (0) puis (1) : ecrans du cockpit a redessiner
+; 0x221a9 (0) then (1) : cockpit screens to redraw
 disp_221a9:
 	clr.w	$CA46(a5)
 	clr.w	$CA48(a5)
 	rts
 
-; --- aiguillage des affichages (hook_display) -----------------------------------------------
-; d0 = offset de la fonction de l'original -> d0 (0)
+; --- dispatch of the displays (hook_display) ---------------------------------------------------
+; d0 = offset of the original's function -> d0 (0)
 disp_hook:
 	tst.b	disp_skip
 	bne	.skip
-.t:	move.l	d0,d1			; entree de la table de hachage (disp_hash_init) : une lecture
-	lsr.l	#5,d1			; au lieu de parcourir disp_table (memoire : le vrai 030 paie
-	eor.l	d0,d1			; chaque acces)
+.t:	move.l	d0,d1			; entry of the hash table (disp_hash_init) : one read
+	lsr.l	#5,d1			; instead of going through disp_table (memory : the real 030 pays
+	eor.l	d0,d1			; for each access)
 	and.w	#63,d1
 	lsl.w	#4,d1
 	lea	disp_hash,a0
 	add.w	d1,a0
 	cmp.l	(a0),d0
-	bne.s	.z			; (affichage sans effet)
+	bne.s	.z			; (display without effect)
 	move.l	4(a0),a1
 	movem.l	d4-d7/a2-a4,-(sp)
 	ifd	BENCH
-	move.w	8(a0),-(sp)		; (mesure : Timer C cumule par affichage, disp_prof)
+	move.w	8(a0),-(sp)		; (measure : Timer C accumulated per display, disp_prof)
 	move.l	$4ba.w,-(sp)
 	jsr	(a1)
 	move.l	$4ba.w,d0
@@ -1672,11 +1672,11 @@ disp_hook:
 .z:	moveq	#0,d0
 	rts
 
-; tour sans image (disp_skip, flight_game.s : rattrapage) : les affichages qui ne font que dessiner
-; sont sautes ; les instruments sont reduits a ce qui change l'etat du jeu (disp_24bba_logic :
-; cible, pannes ; campagne : navigation, alarme, AUTO, communications, fin de mission),
-; 0x23c9e au verrouillage (0x234a7, minuterie 6638) : ce qu'ils changent de l'etat du jeu (world.py,
-; 1 000 tours, 4 adversaires, une image sur 2, 3 ou 4 : logique identique). Le reste passe.
+; turn without a frame (disp_skip, flight_game.s : catching up) : the displays that only draw
+; are skipped ; the instruments are reduced to what changes the state of the game (disp_24bba_logic :
+; target, damage ; campaign : navigation, alarm, AUTO, communications, end of mission),
+; 0x23c9e to the locking (0x234a7, timer 6638) : what they change of the state of the game (world.py,
+; 1 000 turns, 4 opponents, one frame in 2, 3 or 4 : identical logic). The rest goes on.
 .skip:	cmp.l	#$24BBA,d0
 	beq.s	.si
 	cmp.l	#$23C9E,d0
@@ -1700,10 +1700,10 @@ disp_hook:
 	moveq	#0,d0
 	rts
 
-; (hook_fast, ia.i) comme disp_hook, mais garde lui-meme d1-d3/a0-a1 (call_display n'a
-; plus rien a sauver) : rien pour un affichage saute ou sans effet, tout pour un vrai affichage.
+; (hook_fast, ia.i) like disp_hook, but keeps d1-d3/a0-a1 itself (call_display has
+; nothing left to save) : nothing for a skipped display or one without effect, everything for a real display.
 disp_hook_r:
-	movem.l	d1/a0,-(sp)		; entree de la table de hachage (disp_hash_init)
+	movem.l	d1/a0,-(sp)		; entry of the hash table (disp_hash_init)
 	move.l	d0,d1
 	lsr.l	#5,d1
 	eor.l	d0,d1
@@ -1712,12 +1712,12 @@ disp_hook_r:
 	lea	disp_hash,a0
 	add.w	d1,a0
 	cmp.l	(a0),d0
-	bne.s	.vide			; (affichage sans effet)
+	bne.s	.empty			; (display without effect)
 	tst.b	disp_skip
 	beq.s	.p0
-	tst.w	10(a0)			; (tour sans image : 1 = saute)
+	tst.w	10(a0)			; (turn without a frame : 1 = skipped)
 	beq.s	.p0
-.vide:	movem.l	(sp)+,d1/a0
+.empty:	movem.l	(sp)+,d1/a0
 	moveq	#0,d0
 	rts
 .p0:	movem.l	(sp)+,d1/a0
@@ -1729,8 +1729,8 @@ disp_hook_r:
 disp_nothing:
 	rts
 
-; table de hachage des affichages (64 entrees de 16 octets : offset, routine, rang * 8 dans
-; disp_table ; vide : 0), cle (offset ^ offset >> 5) & 63, sans collision pour disp_table (verifie ici :
+; hash table of the displays (64 entries of 16 bytes : offset, routine, rank * 8 in
+; disp_table ; empty : 0), key (offset ^ offset >> 5) & 63, without collision for disp_table (checked here :
 ; collision -> NONMOD 200).
 disp_hash_init:
 	lea	disp_hash,a0
@@ -1738,7 +1738,7 @@ disp_hash_init:
 .z:	clr.l	(a0)+
 	dbra	d0,.z
 	lea	disp_table,a1
-	moveq	#0,d2			; rang * 8
+	moveq	#0,d2			; rank * 8
 .e:	move.l	(a1),d0
 	beq.s	.f
 	move.l	d0,d1
@@ -1753,7 +1753,7 @@ disp_hash_init:
 	move.l	d0,(a0)
 	move.l	4(a1),4(a0)
 	move.w	d2,8(a0)
-	movem.l	a1,-(sp)		; (sautee dans un tour sans image : dans disp_skipped)
+	movem.l	a1,-(sp)		; (skipped in a turn without a frame : in disp_skipped)
 	lea	disp_skipped,a1
 .sa:	move.l	(a1)+,d1
 	beq.s	.sa2
@@ -1768,7 +1768,7 @@ disp_hash_init:
 .nm:	NONMOD	200
 
 	section	data
-disp_skipped:				; (tours sans image : rien)
+disp_skipped:				; (turns without a frame : nothing)
 	dc.l	$8818,$8939,$6BAE,$23DCC,$53BB,$23DE7,$7A76,$8897,0
 disp_table:
 	dc.l	$5415,disp_fill_view
@@ -1796,14 +1796,14 @@ disp_table:
 
 	section	bss
 	ifd	SCORE_SCREEN
-sc_ns:		ds.b	32		; score et temps, nouveaux puis affiches (sc_vs, sc_vt)
+sc_ns:		ds.b	32		; score and time, new then shown (sc_vs, sc_vt)
 sc_nt:		ds.b	32
 sc_vs:		ds.b	32
 sc_vt:		ds.b	32
-sc_xs:		ds.w	1		; x des nombres, de la fin de la ligne
+sc_xs:		ds.w	1		; x of the numbers, from the end of the line
 sc_xt:		ds.w	1
 sc_xf:		ds.w	1
-sc_ok:		ds.b	1		; bande a l'ecran, a jour
+sc_ok:		ds.b	1		; strip on the screen, up to date
 sc_owner:	ds.b	1
 	even
 	endc
@@ -1817,10 +1817,10 @@ am_px:		ds.w	1
 am_py:		ds.w	1
 am_loc:		ds.w	4
 disp_nb:		ds.b	16
-disp_skip:	ds.b	1		; 1 : tour sans image (flight_game.s)
+disp_skip:	ds.b	1		; 1 : turn without a frame (flight_game.s)
 	even
 disp_hash:	ds.l	64*4		; (disp_hash_init)
 	ifd	BENCH
-disp_prof:	ds.l	2*32		; (mesure : ticks du Timer C par entree d'disp_table, 1 sur 2)
+disp_prof:	ds.l	2*32		; (measure : Timer C ticks per entry of disp_table, 1 in 2)
 	endc
 	section	text

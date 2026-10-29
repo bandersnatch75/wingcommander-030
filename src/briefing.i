@@ -7,7 +7,7 @@
 ; Donnees : mission.bin, 6e partie (make_mission.py) : par mission, serie, numero, nombre de
 ; repliques, taille des chaines (octets) ; repliques de 12 octets (scene, parleur, c, 0, duree en
 ; ticks de 60 Hz, decalages du texte, de la phonetique, de l'animation) ; chaines. A inclure apres
-; cockpit.i (LOCAUX, CHIFFRES) et ia.i (m_random).
+; cockpit.i (LOCALS, DIGITS) et ia.i (m_random).
 
 BR_Y		equ	160		; haut du sous-titre
 BR_END		equ	254		; scene de fin
@@ -142,7 +142,7 @@ brief_play:
 	movem.l	(sp)+,d4/a3
 	rts
 
-; fin de la scene 4 : ecran rempli de 2E16 des lignes 4 a 151 (descripteur LOCAUX + $12)
+; fin de la scene 4 : ecran rempli de 2E16 des lignes 4 a 151 (descripteur LOCALS + $12)
 brief_end_plan:
 	lea	C_SCREEN(a5),a0
 	lea	LOCALS+$12(a5),a1
@@ -995,7 +995,7 @@ brief_scene:
 .nm:	NONMOD	139			; (scene du briefing)
 
 ; a1 = replique, a2 = texte : zone du sous-titre (y 160 a 199) effacee, texte centre (police 0,
-; couleur du parleur [2E34 + 2 p]) ; contexte et descripteur dans LOCAUX (copies de 9EE6 et 9EA2)
+; couleur du parleur [2E34 + 2 p]) ; contexte et descripteur dans LOCALS (copies de 9EE6 et 9EA2)
 brief_subtitle:
 	ENTER
 	move.l	a1,a3
@@ -1043,7 +1043,7 @@ brief_subtitle:
 	bsr	txt_7597
 	LEAVE
 
-; 0x355e4 : a0 = texte (adresse) -> CHIFFRES, codes remplaces : $C indicatif du joueur ([C240] + 0xE),
+; 0x355e4 : a0 = texte (adresse) -> DIGITS, codes remplaces : $C indicatif du joueur ([C240] + 0xE),
 ; $N / $P son nom, $R son grade (17BE ; '.' double evite), $S serie (9574), $T heure ([9556] : %02d:%02d
 ; des octets heure, minutes), $D date ([9558] : %03d.%03d de l'annee puis du jour), $E (12E8, 12E6),
 ; $K / $L (9E12, 9E16 : %d) ; A, W : non modelises ; autre : rien
@@ -1435,7 +1435,7 @@ brief_step:
 	move.w	#$a98e,d0
 	move.b	$2e16(a5),d1
 	bsr	m_fill
-	move.w	#$a82a,TX_CTX(a5)	; (contexte des scenes : les autres sous-titres, LOCAUX)
+	move.w	#$a82a,TX_CTX(a5)	; (contexte des scenes : les autres sous-titres, LOCALS)
 	lea	txt_args,a1
 	clr.l	(a1)+
 	move.l	#$a0,(a1)+

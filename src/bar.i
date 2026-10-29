@@ -567,7 +567,7 @@ bar_3ef82:
 ; 0x375d5 if the double click's delay ([84C0] ticks of [84B4]) has passed since the last one (model :
 ; bar.killboard) : the order 1BBC sorted (key : kills x 1000 + 1 - sorties ; each pilot swapped with
 ; any later one of a greater key) ; 1BB8 = the long at [9558] ; RECROOM.VGA block 2 on the screen ; a
-; text context (LOCAUX : font 3, colours 2E17 / FF, paragraph 2) : title, headers, each pilot's rank
+; text context (LOCALS : font 3, colours 2E17 / FF, paragraph 2) : title, headers, each pilot's rank
 ; and name in capitals, sorties and kills or "KIA" (a dead wingman : C260) ; font released, context
 ; back. -> d0.w = 1 shown (then a key, bar_killboard_end), 0 not.
 bar_killboard:
