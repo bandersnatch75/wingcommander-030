@@ -1091,5 +1091,10 @@ in `CLAUDE.md` (Architecture decisions).
   demo 9 000 ticks (9 139 events, 376 sound effects, 22 566 bytes), campaign to tick 20 000 (menus, bar,
   barracks, briefing, take-off, flight : 19 815 events), TrainSim : **0 gap** ; the start's sysex : the
   10 179 bytes identical. Not reached yet : `0xb4ce` (controller of a sound effect), `0xc9cf` (Ctrl S).
-- **Next** : the game's side (`0x7eeb` / `0x7cc4` : the pieces in two buffers, `0x3f764`, `0x7f11`,
-  `0x7f2e`, `0x8247`, `0x84b2`...), then the 68030 (sequencer at 60 Hz, the MIDI ACIA).
+- **68030** `src/music.i` (`mu_*` : the same functions, state in DGROUP in 68000 order, pointers :
+  addresses ; the MIDI bytes into a ring, `mu_buf`). `check_music.py -6` : also executed in Unicorn
+  (`music68.py` : the PC's memory mirrored, a5 = its DGROUP, the sound's fields converted) and compared with
+  the original at each event : the three runs above, **0 gap**. Trap : Origin's jumps (`FE 0 / 2 / 4 / 5`)
+  are in 16-bit arithmetic on the offset (`FE 02 02 44 FF` : minus 0xFF44 = forwards 0xBC).
+- **Next** : the Falcon's side (MIDI ACIA by interrupt, 60 Hz timer, the start's sysex), the game's side
+  (`0x7eeb` / `0x7cc4` : the pieces in two buffers, `0x3f764`, `0x7f11`, `0x7f2e`, `0x8247`, `0x84b2`...).

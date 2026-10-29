@@ -8,7 +8,8 @@
 # the bytes the game writes itself (7732 : the branch) are taken from the original before each event.
 # The 60 Hz interrupt is held while the sound's code runs (the calls atomic, as on the Falcon).
 # The data of the pieces and of the envelopes : read in the bench's memory (constant while they play).
-# Usage : check_music.py [-s SCRIPT] [-v] TICKS
+# -6 : src/music.i (the 68030) too, in Unicorn (music68.py), against the original : MIDI bytes and fields.
+# Usage : check_music.py [-s SCRIPT] [-v] [-6] TICKS
 import argparse
 import os
 import struct
@@ -21,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 os.environ.setdefault("BENCH_CFG", "v r904 z")
 import bench  # noqa: E402
 import music as M  # noqa: E402
+import music68  # noqa: E402
 
 SEG = 0x9C5                                  # the sound's segment (file 0xae50 = 0x9c5:0)
 ENTRIES = {
@@ -44,16 +46,45 @@ def model_call(m, name, a):
     return f(m, *a)
 
 
+def call68(u, name, args, dgroup):
+    """The same call on the 68030 (music.i) -> its MIDI bytes."""
+    u.sync(dgroup)
+    slot = (args[0] & 0xFFFF) if args and args[0] else 0
+    if name in ("c8aa", "c8d6", "c942", "c6a4") and args[0]:      # (the envelopes : in DGROUP)
+        u.copy(_pc_read, args[0])
+    p = u.ptr68(args[0]) if args else 0
+    call = {
+        "tick": ("mu_c129", (), None), "note": ("mu_note", args, None), "control": ("mu_ctl", args, None),
+        "program": ("mu_prog", args, None), "bend": ("mu_bend", args, None),
+        "c8aa": ("mu_c8aa", (), p), "c8d6": ("mu_c8d6", args[1:], p), "c942": ("mu_c942", args[1:], p),
+        "c6a4": ("mu_c6a4", (), p), "c2ee": ("mu_c2ee", args, None), "c985": ("mu_c985", args, None),
+        "c9cf": ("mu_c9cf", args, None), "c622": ("mu_c622", (), None), "b76f": ("mu_b76f", (), None),
+        "b343": ("mu_b343", args[1:], p), "b4ce": ("mu_b4ce", [slot] + args[1:], None),
+        "b724": ("mu_b724", [slot] + args[1:], None), "b6b2": ("mu_b6b2", [slot] + args[1:], None),
+        "b644": ("mu_b644", args, None), "c0b5": ("mu_c0b5", (), None), "c0f2": ("mu_c0f2", args, None),
+    }.get(name)
+    if call is None:
+        raise RuntimeError(f"68030 : {name} not ported")
+    return u.call(call[0], call[1], call[2])[0]
+
+
+_pc_read = None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ticks", type=int)
     ap.add_argument("-s", "--script")
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("-6", dest="m68", action="store_true", help="the 68030 too (src/music.i)")
     a = ap.parse_args()
     b = bench.Bench()
     ds = b.base + bench.DGROUP
+    global _pc_read
+    _pc_read = lambda lin, n: b.mu.mem_read(lin, n)   # noqa: E731
     cs = b.base + SEG
-    st = {"m": None, "k": 0, "ev": None, "n": 0, "calls": {}, "gap": None, "init": False}
+    st = {"m": None, "k": 0, "ev": None, "n": 0, "calls": {}, "gap": None, "init": False, "u": None,
+          "out68": []}
     mpu = b.mpu
 
     def word(o):
@@ -71,11 +102,16 @@ def main():
         now = bytes(b.mu.mem_read(ds * 16, 0x10000))
         sent = [v for _, v in mpu[st["k"]:]]
         gap = [x for x in COMPARED if m.d[x] != now[x] and x not in GAME]
-        if m.out == sent and not gap:
+        gap68 = [g for g in st["u"].gaps(now) if g[0] not in GAME] if st["u"] else []
+        if m.out == sent and not gap and (not st["u"] or (st["out68"] == sent and not gap68)):
             return True
         name, args, t = ev
         lines = [f"event {st['n'] - 1} (tick {t}) {name} {[hex(x) for x in args]} : gap",
                  "  MIDI original : " + bytes(sent).hex(" "), "  MIDI model    : " + bytes(m.out).hex(" ")]
+        if st["u"]:
+            lines.append("  MIDI 68030    : " + bytes(st["out68"]).hex(" "))
+            if gap68:
+                lines.append("  68030 : " + ", ".join(f"{x:04x} {o:x}/{v:x}" for x, o, v in gap68[:16]))
         if gap:
             lines.append("  state : " + ", ".join(f"{x:04x} {now[x]:02x}/{m.d[x]:02x}" for x in gap[:24]))
         st["gap"] = "\n".join(lines)
@@ -93,6 +129,9 @@ def main():
                 return
             st["m"] = M.Mem(bytes(b.mu.mem_read(ds * 16, 0x10000)), fb)
             st["k0"] = len(mpu)
+            if a.m68:
+                st["u"] = music68.Music68(ds)
+                st["u"].start(b.mu.mem_read(0, 0x100000), st["m"].d)
         elif not verify():
             return
         m = st["m"]
@@ -112,7 +151,9 @@ def main():
                 r = model_call(m, name, args)
                 if a.verbose:
                     print(f"event {st['n'] - 1} (tick {b.ticks}) {name} {[hex(x) for x in args]} -> {r}")
-        except (AttributeError, AssertionError) as ex:
+            if st["u"]:
+                st["out68"] = call68(st["u"], name, args, bytes(now))
+        except (AttributeError, AssertionError, RuntimeError) as ex:
             st["gap"] = f"event {st['n'] - 1} (tick {b.ticks}) {name} {[hex(x) for x in args]} : not modelled ({ex})"
             b.done = "gap"
             b.mu.emu_stop()
