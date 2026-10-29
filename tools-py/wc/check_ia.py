@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-# Verifie les fonctions de l'IA modelisees (ia.py) contre l'original, sur des step reels du combat
-# du TrainSim (bench.py) : a l'entree de chaque function, DGROUP et les arguments ; au retour,
-# DGROUP et la value rendue ; le model rejoue l'call sur la copy : DGROUP entier (outside stack)
-# et value rendue identiques attendus.
-# Usage : check_ia.py [-t] [-c] [-k] [-m MANOEUVRE] [salthi|dralthi|krant|gratha] [STEP [GRAINE]] [FONCTION...]
-# (offsets en hexa ; default : toutes). -m : a chaque entree inside 0x477e8, manoeuvre forcee (stage
-# 0) si le ship en a une other : pour check celles que le TrainSim ne choisit step ; -t : le
-# player aimed l'opponent (souris sur sa position a l'scrn) et tire (button tenu) ; -c : every les
-# 60 step, l'opponent est place contre le player (impact de ships) ; -a N : touche A (pilote
-# automatique) au step N ; -e N : Ctrl E (ejection) au step N ; -l N : au step N, player place ahead
-# le porte-avions (rayon + 400), face a lui, B8 / C9C = 1 (landing) ; -g : fonctions des overlays
-# reconnues a chaque instruction (slow ; overlays deplaces after leur read) ; -q : ni touches ni souris au random (le parcours du script) ; -p : hooks placed before
-# le clic sur l'opponent (preparation de la mission, 0x305c7, puis STEP step) ; -s SCRIPT : other
-# parcours jusqu'au flight (scripts/campaign.txt : premiere mission de la campagne).
+# Checks the modelled functions of the AI (ia.py) against the original, on real steps of the combat
+# of the TrainSim (bench.py) : at the entry of each function, DGROUP and the arguments ; at the return,
+# DGROUP and the value returned ; the model replays the call on the copy : whole DGROUP (outside the stack)
+# and value returned identical expected.
+# Usage : check_ia.py [-t] [-c] [-k] [-m MANOEUVRE] [salthi|dralthi|krant|gratha] [STEP [SEED]] [FUNCTION...]
+# (offsets in hex ; default : all). -m : at each entry into 0x477e8, manoeuvre forced (stage
+# 0) if the ship has another one : to check those the TrainSim does not choose ; -t : the
+# player aims at the opponent (mouse on its position on the screen) and fires (button held) ; -c : every
+# 60 steps, the opponent is placed against the player (impact of ships) ; -a N : key A (auto
+# pilot) at step N ; -e N : Ctrl E (ejection) at step N ; -l N : at step N, player placed in front of
+# the carrier (radius + 400), facing it, B8 / C9C = 1 (landing) ; -g : functions of the overlays
+# recognised at each instruction (slow ; overlays moved after their reading) ; -q : no random keys or mouse (the path of the script) ; -p : hooks placed before
+# the click on the opponent (preparation of the mission, 0x305c7, then STEP steps) ; -s SCRIPT : other
+# path up to the flight (scripts/campaign.txt : first mission of the campaign).
 import random
 import struct
 import sys
@@ -31,7 +31,7 @@ from unicorn import UC_HOOK_CODE
 EXE = test_flight.EXE
 OVS = overlays(EXE)
 
-# offset -> (model, number d'arguments, value rendue : 0 aucune, 16 ax, 32 dx:ax)
+# offset -> (model, number of arguments, value returned : 0 none, 16 ax, 32 dx:ax)
 FUNCTIONS = {
     0x27DE1: (ia.F_27de1, 2, 16), 0x27E1D: (ia.F_27e1d, 2, 16), 0x27E41: (ia.F_27e41, 2, 0),
     0x27EAD: (ia.F_27ead, 2, 0), 0x44DF8: (ia.F_44df8, 2, 16), 0x44E25: (ia.F_44e25, 2, 0),
@@ -76,7 +76,7 @@ FUNCTIONS = {
     0x47617: (ia.F_47617, 2, 0), 0x46722: (ia.F_46722, 2, 0), 0x4762D: (ia.F_4762d, 2, 0),
     0x4661E: (ia.F_4661e, 2, 0), 0x46834: (ia.F_46834, 2, 0),
     0x2F67E: (ia.F_2f67e, 1, 16), 0x24FAD: (ia.F_24fad, 1, 16),
-    # preparation de la mission (mission.py, -p)
+    # preparation of the mission (mission.py, -p)
     0x305C7: (mission.F_305c7, 2, 0), 0x3601A: (mission.F_3601a, 2, 0),
     0x3F51E: (mission.F_3f51e, 1, 0), 0x30627: (mission.F_30627, 0, 0),
     0x31C3E: (mission.F_31c3e, 0, 0), 0x46068: (mission.F_46068, 1, 16),
@@ -104,16 +104,16 @@ FUNCTIONS = {
     0x25DFC: (radio.F_25dfc, 0, 0), 0x42245: (ia.F_42245, 0, 0), 0x457D0: (ia.F_457d0, 2, 0),
     0x4549B: (ia.F_4549b, 1, 16),
     0x2A1A4: (mission.F_2a1a4, 2, 0),
-    # ejection (Ctrl E) : cinematique, camera scriptee, pilote perdu
+    # ejection (Ctrl E) : cinematic, scripted camera, pilot lost
     0x3B960: (mission.F_3b960, 0, 0), 0x249EA: (mission.F_249ea, 0, 0),
     0x4A6E5: (ia.F_4a6e5, 1, 0), 0x4A68D: (ia.F_4a68d, 0, 0), 0x3BE82: (mission.F_3be82, 0, 0),
-    # landing : cinematique, lutins des scenes
+    # landing : cinematic, sprites of the scenes
     0x3C22E: (mission.F_3c22e, 1, 0), 0x39424: (lambda m, x, y, dx, dy, img, e, a, d, i: mission.F_39424(m, i, x, y, dx, dy, img, e, a, d), 9, 0), 0x392A5: (mission.F_392a5, 1, 0),
     0x30D62: (mission.F_30d62, 0, 0),
-    # debriefing : scene du hangar, state du chasseur, contexte des sub-titres, polices
+    # debriefing : scene of the hangar, state of the fighter, context of the subtitles, fonts
     0x39C55: (mission.F_39c55, 1, 0), 0x394D3: (mission.F_394d3, 0, 0), 0x6F38: (mission.F_6f38, 0, 16),
     0x54AA: (mission.F_54aa, 0, 0), 0x74E5: (mission.F_74e5, 4, 0),
-    # over de la mission : liberation, fiches, bilan
+    # end of the mission : release, records, summary
     0x3F63C: (mission.F_3f63c, 0, 0), 0x3EF82: (mission.F_3ef82, 0, 0), 0x3F66B: (mission.F_3f66b, 0, 0),
     0x40143: (mission.F_40143, 0, 0), 0x40120: (mission.F_40120, 3, 0), 0x40301: (mission.F_40301, 0, 0),
     0x4026E: (mission.F_4026e, 0, 16), 0x402AF: (mission.F_402af, 0, 16),
@@ -131,29 +131,29 @@ FUNCTIONS = {
     0x2F228: (ia.F_2f228, 2, 16), 0x2F782: (ia.F_2f782, 4, 16), 0x2B534: (ia.F_2b534, 1, 0),
     0x286E6: (ia.F_286e6, 1, 0),
     0x2EA1D: (ia.F_2ea1d, 2, 0), 0x45C3F: (ia.F_45c3f, 2, 0),
-    # racines
+    # roots
     0x42C7C: (ia.F_42c7c, 1, 0), 0x41F68: (ia.F_41f68, 1, 0), 0x421AC: (ia.F_421ac, 2, 0),
     0x42DF7: (ia.F_42df7, 1, 0), 0x4310F: (ia.F_4310f, 1, 0),
-    # collisions et degats
+    # collisions and damage
     0x8EE0: (ia.F_8ee0, 2, 16), 0x28434: (ia.F_28434, 1, 16),
-    # duration de vie, explosions
+    # lifetime, explosions
     0x2ACF9: (ia.F_2acf9, 0, 0), 0x286B8: (ia.F_286b8, 0, 16),
     0x2E647: (ia.F_2e647, 1, 16), 0x2E67F: (ia.F_2e67f, 2, 0), 0x2E449: (ia.F_2e449, 1, 16),
     0x2E7C5: (ia.F_2e7c5, 2, 16), 0x2E03B: (ia.F_2e03b, 1, 0),
-    # shot qui touche
+    # shot that hits
     0x2B89D: (ia.F_2b89d, 1, 0), 0x28802: (ia.F_28802, 3, 0), 0x2CFD7: (ia.F_2cfd7, 1, 0),
     0x46036: (ia.F_46036, 2, 16), 0x45FCD: (ia.F_45fcd, 1, 16), 0x2D349: (ia.F_2d349, 4, 0),
     0x5537: (ia.F_5537, 0, 0),
-    # degats aux systemes, cockpit
+    # damage to the systems, cockpit
     0x2D78B: (ia.F_2d78b, 4, 0), 0x2DB23: (ia.F_2db23, 3, 0), 0x2238C: (ia.F_2238c, 3, 16),
     0x222C0: (ia.F_222c0, 1, 16), 0x22029: (ia.F_22029, 1, 16), 0x2DAA3: (ia.F_2daa3, 1, 0),
     0x26BA5: (ia.F_26ba5, 3, 0), 0x26B7D: (ia.F_26b7d, 2, 0), 0x26B0D: (ia.F_26b0d, 1, 0),
     0x2DF6D: (ia.F_2df6d, 2, 0), 0x2D2B8: (ia.F_2d2b8, 2, 0), 0x2C972: (ia.F_2c972, 2, 16),
-    # destruction, victoire, radio
+    # destruction, victory, radio
     0x24410: (ia.F_24410, 2, 0), 0x30447: (ia.F_30447, 1, 0), 0x2E213: (ia.F_2e213, 3, 0),
     0x2E295: (ia.F_2e295, 2, 0), 0x7FFF: (ia.F_7fff, 2, 0), 0x2E30A: (ia.F_2e30a, 2, 0),
     0x2E36E: (ia.F_2e36e, 1, 16), 0x28AE9: (ia.F_28ae9, 3, 0),
-    # nouvelle vague, creation d'un ship, order 4, modes 1 et 8
+    # new wave, creation of a ship, order 4, modes 1 and 8
     0x2CACC: (ia.F_2cacc, 3, 0), 0x312DD: (ia.F_312dd, 0, 0), 0x3166D: (ia.F_3166d, 2, 16),
     0x314AA: (ia.F_314aa, 3, 0), 0x31763: (ia.F_31763, 1, 0), 0x3160B: (ia.F_3160b, 1, 0),
     0x312A4: (ia.F_312a4, 3, 0), 0x3121B: (ia.F_3121b, 2, 16), 0x6B50: (ia.F_6b50, 0, 0),
@@ -162,71 +162,71 @@ FUNCTIONS = {
     0x45F18: (ia.F_45f18, 1, 0), 0x45EAA: (ia.F_45eaa, 1, 0), 0x46337: (ia.F_46337, 3, 0),
     0x42D29: (ia.F_42d29, 2, 0), 0x42CAA: (ia.F_42caa, 3, 0), 0x45779: (ia.F_45779, 2, 0),
     0x313B8: (ia.F_313b8, 2, 0),
-    # step complet
+    # full step
     0x5515: (ia.F_5515, 0, 0), 0x2B06B: (ia.F_2b06b, 0, 0), 0x55BE: (ia.F_55be, 0, 0),
     0x2988D: (ia.F_2988d, 0, 0), 0x2C0D0: (ia.F_2c0d0, 1, 0), 0x2B67B: (ia.F_2b67b, 1, 0),
     0x2FD92: (ia.F_2fd92, 1, 0), 0x2FCBE: (ia.F_2fcbe, 1, 0), 0x2FC93: (ia.F_2fc93, 1, 0),
-    # commandes du player, render minimal (projection), time du TrainSim
+    # commands of the player, minimal rendering (projection), time of the TrainSim
     0x6347: (ia.F_6347, 0, 16), 0x5A2E: (ia.F_5a2e, 0, 0), 0x59EA: (ia.F_59ea, 0, 0),
     0x2F726: (ia.F_2f726, 1, 0), 0x2FE2E: (ia.F_2fe2e, 1, 0), 0x2FE88: (ia.F_2fe88, 0, 0),
     0x28D7B: (ia.F_28d7b, 0, 0), 0x6B06: (ia.F_6b06, 0, 16), 0x6CA0: (ia.F_6ca0, 0, 0),
     0x556C: (ia.F_556c, 0, 0), 0x6BFA: (ia.F_6bfa, 0, 0),
 }
-# outside model, ecritures relevees puis rejouees : wctext, voyants, voix, selection d'weapon du cockpit,
+# outside the model, writes recorded then replayed : text, lights, voices, weapon selection of the cockpit,
 # music (0x7eeb)
 DISPLAY = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
              0x21AA4, 0x21BAC,    # (radio : a screen's message removed, the menu's prompt)
-             # render et cockpit (dessin, poussiere 0x2a9a6, flammes des moteurs 0x2f8ea / 0x2fab7)
+             # rendering and cockpit (drawing, dust 0x2a9a6, flames of the engines 0x2f8ea / 0x2fab7)
              0x24C6D, 0x23AA2, 0x2F8EA, 0x2FAB7, 0x8818, 0x8939, 0x23C9E, 0x221E2,
              0x23DCC, 0x53BB, 0x23DE7, 0x8897, 0x24BBA, 0xD820, 0x6BAE, 0x2746, 0xD83E, 0x109B2,
-             # preparation de la mission : files, images, cockpit, point de navigation
+             # preparation of the mission : files, images, cockpit, navigation point
              0x72DB, 0x10612, 0x3EEDA, 0x3F587, 0x3E96F, 0x3F068, 0x307F9, 0x3EA73,
              0x70C4, 0x5415, 0x3E516, 0x83F6, 0x30AFB,
-             # lancement d'une mission de la campagne (tube de lancement)
+             # launch of a campaign mission (launch tube)
              0x3C000,
-             # mort du player : memoire du tas near, font, tampons, sounds, palette
+             # death of the player : memory of the near heap, font, buffers, sounds, palette
              0x4A10, 0x7550, 0xE101, 0x7F11, 0x7CC4, 0xEE9B, 0xCC00,
-             # ejection : sounds de la navmap (0x3f764 / 0x3f7b4), fname de la table des views
+             # ejection : sounds of the map (0x3f764 / 0x3f7b4), file of the table of the views
              # (0x76e1, size 0x113e1, malloc 0x4adf, read 0x71f0), music (0xc942, 0x7f2e)
              0x3F764, 0x3F7B4, 0x76E1, 0x113E1, 0x4ADF, 0x71F0, 0xC942, 0x7F2E,
-             0x3E665,             # (pilote perdu : wctext)
-             0xB4CE, 0x8494,      # (landing : sound modifie, arrete)
-             # debriefing : buffer de la scene, recopie, render ; entrees, waiting, music
+             0x3E665,             # (pilot lost : text)
+             0xB4CE, 0x8494,      # (landing : sound modified, stopped)
+             # debriefing : buffer of the scene, copy, freed ; inputs, wait, music
              0x542B, 0x54F8, 0x5490, 0xEA79, 0x7ADB, 0x7F4F)
-# idem, relevees au site d'call (overlay 10F0 loaded a l'call puis libere) : site -> (function,
-# instruction suivante)
+# the same, recorded at the call site (overlay 10F0 loaded at the call then freed) : site -> (function,
+# next instruction)
 SITES = {0x2CA96: (0x24F77, 0x2CA9B),
-         0x2BAFB: (0x48610, 0x2BB00), 0x2BC14: (0x48610, 0x2BC19),   # (pilote graphique)
+         0x2BAFB: (0x48610, 0x2BB00), 0x2BC14: (0x48610, 0x2BC19),   # (graphics driver)
          0x561E: (0x7A46, 0x5622),
          0x5599: (0x7A46, 0x559D), 0x55A9: (0x7A5E, 0x55AD), 0x6CED: (0x7A76, 0x6CF1),
          0x6D4F: (0x7A5E, 0x6D53), 0x6D6D: (0x7A5E, 0x6D71)}
-# module d'entrees (outside model : evenements, states, cursor) : rendus et ecritures releves
+# input module (outside the model : events, states, cursor) : returns and writes recorded
 ENTREES = {0xE990: ("peek", 1), 0xEAEA: ("poll", 0), 0xE955: ("state", None),
-           0xEAD0: ("d8d", None), 0xCA76: ("cursor", None)}   # (indice de l'argument pointeur)
-PILOT_SOUND = 0xB343                      # outside model : ses poignees sont relevees et rejouees
-SOUND_COMMANDS = 0x1B25                   # (sounds des commandes du player : 0x18:0x7a5)
-# written par les interruptions pendant l'call : pilote de music, compteurs a 60 Hz
-OUT = ((0x7700, 0x7A04), (0x84B0, 0x84D0), (0xD400, 0xD580))   # (+ state des sounds)
-# registres de l'appelant read a l'entree, ajoutes aux arguments (0x3166d rend di pour une zone)
+           0xEAD0: ("d8d", None), 0xCA76: ("cursor", None)}   # (index of the pointer argument)
+PILOT_SOUND = 0xB343                      # outside the model : its handles are recorded and replayed
+SOUND_COMMANDS = 0x1B25                   # (sounds of the commands of the player : 0x18:0x7a5)
+# written by the interrupts during the call : music driver, counters at 60 Hz
+OUT = ((0x7700, 0x7A04), (0x84B0, 0x84D0), (0xD400, 0xD580))   # (+ state of the sounds)
+# registers of the caller read at the entry, added to the arguments (0x3166d returns di for an area)
 REGISTRES = {0x3166D: ("di",)}
 LONGS = {0x4868F: (1, 2, 3), 0x2D09B: (1,), 0x2D124: (1,), 0x8CD1: (0, 1), 0x8BA1: (0,), 0x8BCB: (0,),
-         0x44018: (2,), 0x39424: (4,), 0x40B68: (1,), 0x40A69: (2,)}   # arguments 32 bits (indices des arguments longs)
+         0x44018: (2,), 0x39424: (4,), 0x40B68: (1,), 0x40A69: (2,)}   # 32-bit arguments (indices of the long arguments)
 
 
-# campagne (scripts/campaign.txt) : tick d'before la preparation de la mission (after le briefing)
+# campaign (scripts/campaign.txt) : tick before the preparation of the mission (after the briefing)
 PREP_CAMPAIGN = 8300
 
-# scrn "SELECT ENEMY" du TrainSim
+# screen "SELECT ENEMY" of the TrainSim
 ENEMIES = {"salthi": (72, 45), "dralthi": (72, 88), "krant": (248, 45), "gratha": (248, 88)}
 
 
-_LOADED = {}                            # overlay -> address (vide a chaque pose des hooks)
-_READ = {}                                # overlay -> address ou il vient d'etre lu (bench)
+_LOADED = {}                            # overlay -> address (empty at each setting of the hooks)
+_READ = {}                                # overlay -> address where it has just been read (bench)
 
 
 def _mask(off, n=24):
-    """Octets a compare inside le code loaded : step le segment d'un call lointain (9A off seg),
-    reloge au chargement."""
+    """Bytes to compare in the loaded code : not the segment of a far call (9A off seg),
+    relocated at loading."""
     return [not any(EXE[off + k - j] == 0x9A for j in (3, 4) if k >= j) for k in range(n)]
 
 
@@ -243,14 +243,14 @@ def address(b, off):
                 except AssertionError:
                     _LOADED[o["fname"]] = None
             if _LOADED[o["fname"]] is None:
-                raise AssertionError("overlay absent")
+                raise AssertionError("overlay missing")
             return _LOADED[o["fname"]] + off - o["fname"]
     raise ValueError(hex(off))
 
 
 def place_landing(b, ds):
-    """Joueur ahead le porte-avions (ship_class 8 parmi 0-9) a sound rayon + 400, face a lui, speed
-    nulle ; B8 / C9C = 1 : l'landing follow (0x2acf9 : AE = 1)."""
+    """Player in front of the carrier (ship_class 8 among 0-9) at its radius + 400, facing it, speed
+    zero ; B8 / C9C = 1 : the landing follows (0x2acf9 : AE = 1)."""
     rw = lambda a: struct.unpack("<h", bytes(b.mu.mem_read(ds + a, 2)))[0]
     rv = lambda a: list(struct.unpack("<3i", bytes(b.mu.mem_read(ds + a, 12))))
     wv = lambda a, v: b.mu.mem_write(ds + a, struct.pack("<3i", *v))
@@ -275,34 +275,34 @@ def main():
         if a[0] == "-r":
             radio_keys = sorted((int(x.split(":")[0]), x.split(":")[1]) for x in a[1].split(","))
             a = a[2:]
-        elif a[0] == "-a":                 # pilote automatique : touche A au step N du releve
+        elif a[0] == "-a":                 # autopilot : key A at step N of the recording
             auto = int(a[1])
             a = a[2:]
-        elif a[0] == "-e":               # ejection : Ctrl E au step N du releve
+        elif a[0] == "-e":               # ejection : Ctrl E at step N of the recording
             eject = int(a[1])
             a = a[2:]
-        elif a[0] == "-l":               # landing : player ahead le porte-avions au step N
+        elif a[0] == "-l":               # landing : player in front of the carrier at step N
             landing = int(a[1])
             a = a[2:]
-        elif a[0] == "-g":               # fonctions d'overlays reconnues a chaque instruction
+        elif a[0] == "-g":               # functions of overlays recognised at each instruction
             everywhere_g = True
             a = a[1:]
-        elif a[0] == "-q":               # step de touches au random (cinematiques : une touche abrege)
+        elif a[0] == "-q":               # no random keys (cinematics : a key shortens)
             quiet = True
             a = a[1:]
-        elif a[0] == "-s":                 # other parcours (scripts/campaign.txt : flight de la campagne)
+        elif a[0] == "-s":                 # other path (scripts/campaign.txt : flight of the campaign)
             fname = a[1]
             a = a[2:]
-        elif a[0] == "-p":                 # preparation de la mission comprise
+        elif a[0] == "-p":                 # preparation of the mission included
             prep = True
             a = a[1:]
-        elif a[0] == "-t":               # le player aimed l'objet 1 et tire
+        elif a[0] == "-t":               # the player aims at object 1 and fires
             shot = True
             a = a[1:]
-        elif a[0] == "-k":               # le player se sert de toutes les commandes
+        elif a[0] == "-k":               # the player uses all the commands
             cmd = True
             a = a[1:]
-        elif a[0] == "-c":               # l'objet 1 place contre le player every les 60 step
+        elif a[0] == "-c":               # object 1 placed against the player every 60 steps
             impact = True
             a = a[1:]
         else:
@@ -318,12 +318,12 @@ def main():
         choice.append(0x477E8)
     b = bench.Bench()
     script = (bench.ROOT / "tools-py/wc/scripts/simulator.txt").read_text()
-    if fname and prep:                 # (campagne : jusqu'au clic sur "Mission Hangar")
+    if fname and prep:                 # (campaign : up to the click on "Mission Hangar")
         lines = Path(fname).read_text().splitlines()
         b.play("\n".join(lines[:[k for k, x in enumerate(lines) if "click 300 50" in x][0]]))
     elif fname:
         b.play(Path(fname).read_text())
-    elif prep:                           # (jusqu'a l'scrn du choice de l'opponent)
+    elif prep:                           # (up to the screen of the choice of the opponent)
         lines = script.splitlines()
         b.play("\n".join(lines[:[k for k, x in enumerate(lines) if "click 72 45" in x][0]]))
     else:
@@ -333,9 +333,9 @@ def main():
     waiting = {}
     hooks = {}
     sounds, wait_sound = [], set()
-    entrees, wait_ent = [], {}        # module d'entrees : (kind, ecritures, value, evenement)
-    keyboard = (b.base + 0x8EE) * 16      # table des touches du gestionnaire d'int 9
-    forced = [0]                         # number de forcings (-m) faits
+    inputs_log, wait_ent = [], {}        # input module : (kind, writes, value, event)
+    keyboard = (b.base + 0x8EE) * 16      # table of the keys of the int 9 handler
+    forced = [0]                         # number of forcings (-m) done
     disps, wait_disp, before_site = [], {}, {}
 
     def purge():
@@ -359,7 +359,7 @@ def main():
             if bytes(mu.mem_read(addr, len(expected))) != expected:
                 return
             purge()
-            if wait_disp or before_site:   # (appele par une other : deja inside sound releve)
+            if wait_disp or before_site:   # (called by another one : already in its recording)
                 return
 
             sp = b.r('sp')
@@ -370,18 +370,18 @@ def main():
                 hooks["aff", ret] = mu.hook_add(UC_HOOK_CODE, disp_return, None, ret, ret)
         return f
 
-    def disp_return(mu, addr, size, _):       # (retf ou retf n)
+    def disp_return(mu, addr, size, _):       # (retf or retf n)
         if addr not in wait_disp or not 4 <= ((b.r('sp') - wait_disp[addr][2]) & 0xFFFF) <= 16:
             return
         off, before, sp = wait_disp.pop(addr)
         after = bytes(mu.mem_read(ds, 0x10000))
-        lim = 0x10000 if glob[0] else (sp - 0x1000) & 0xFFFF   # (stage : whole, stack comprise)
+        lim = 0x10000 if glob[0] else (sp - 0x1000) & 0xFFFF   # (stage : everything, stack included)
         disps.append((off, [(x, after[x]) for x in range(lim) if before[x] != after[x]], b.r('ax'),
                      b.r('dx')))
 
     def sound_entry(mu, addr, size, _):
-        if wait_disp or before_site or wait_sound:   # (sound played par l'display, ou par un
-            return                                     # other sound : inside sound releve)
+        if wait_disp or before_site or wait_sound:   # (sound played by the display, or by another
+            return                                     #  sound : in its recording)
         sp = b.r('sp')
         ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
         ret = cs * 16 + ip
@@ -399,7 +399,7 @@ def main():
         kind, iptr = ENTREES[off]
 
         def f(mu, addr, size, _):
-            if wait_ent or wait_disp or before_site:   # (appele par une other boundary)
+            if wait_ent or wait_disp or before_site:   # (called by another boundary)
                 return
             sp = b.r('sp')
             ip, cs, a0, a1 = struct.unpack("<HHHH", mu.mem_read(b.r('ss') * 16 + sp, 8))
@@ -417,7 +417,7 @@ def main():
         after = bytes(mu.mem_read(ds, 0x10000))
         lim = (sp - 0x1000) & 0xFFFF
         ev = struct.unpack("<8h", after[ptr:ptr + 16]) if ptr is not None else None
-        entrees.append((kind, [(x, after[x]) for x in range(lim) if before[x] != after[x]],
+        inputs_log.append((kind, [(x, after[x]) for x in range(lim) if before[x] != after[x]],
                         struct.unpack("<h", struct.pack("<H", b.r('ax')))[0], ev))
     for off in ENTREES:
         a_ = address(b, off)
@@ -426,7 +426,7 @@ def main():
     def entree(off):
         model, nargs, render = FUNCTIONS[off]
         expected = EXE[off:off + 8]
-        if 0x9A in expected[:5]:              # (call lointain : segment reloge en memoire)
+        if 0x9A in expected[:5]:              # (far call : segment relocated in memory)
             expected = expected[:expected.index(0x9A) + 3]
 
         def f(mu, addr, size, _):
@@ -436,7 +436,7 @@ def main():
             words = struct.unpack("<HH" + "h" * (nargs + len(LONGS.get(off, ()))),
                                  mu.mem_read(b.r('ss') * 16 + sp, 4 + 2 * (nargs + len(LONGS.get(off, ())))))
             ip, cs, raw = words[0], words[1], list(words[2:])
-            if off == 0x477E8 and force is not None:   # (before la copy de DGROUP)
+            if off == 0x477E8 and force is not None:   # (before the copy of the DGROUP)
                 i = raw[0]
                 if struct.unpack("<h", mu.mem_read(ds + ia.MANOEUVRE + 2 * i, 2))[0] != force:
                     mu.mem_write(ds + ia.MANOEUVRE + 2 * i, struct.pack("<h", force))
@@ -454,10 +454,10 @@ def main():
             for r_ in REGISTRES.get(off, ()):
                 args.append(ia.m16(b.r(r_)))
             ret = cs * 16 + ip
-            n0e = len(entrees)
-            if off == 0x6347:                # (Ctrl, Alt, Maj : read inside la table des touches)
+            n0e = len(inputs_log)
+            if off == 0x6347:                # (Ctrl, Alt, Shift : read in the table of the keys)
                 t = bytes(mu.mem_read(keyboard, 0x200))
-                entrees.append(("keyboard", [], (t[0x13F], t[0x15A], t[0x14C] | t[0x158]), None))
+                inputs_log.append(("keyboard", [], (t[0x13F], t[0x15A], t[0x14C] | t[0x158]), None))
             waiting.setdefault((ret, (sp + 4) & 0xFFFF), []).append(
                 (off, args, bytes(mu.mem_read(ds, 0x10000)), sp, len(sounds), forced[0], len(disps),
                  n0e))
@@ -470,7 +470,7 @@ def main():
         if key not in waiting or not waiting[key]:
             return
         off, args, before, sp, n0, f0, a0, n0e = waiting[key].pop()
-        if f0 != forced[0]:                  # forcage pendant l'call (appelants de 0x477e8)
+        if f0 != forced[0]:                  # forcing during the call (callers of 0x477e8)
             stats.setdefault(("forcage pendant l'call", hex(off)), [0, 0, None])[0] += 1
             return
         after = bytes(mu.mem_read(ds, 0x10000))
@@ -478,7 +478,7 @@ def main():
         m = ia.Mem(before, test_flight.TABLES)
         m.sounds = iter(sounds[n0:])
         m.displays = iter(disps[a0:])
-        m.entrees = iter(entrees[n0e:])
+        m.inputs_log = iter(inputs_log[n0e:])
         try:
             r = model(m, *args)
         except ia.NonModelise as e:
@@ -503,9 +503,9 @@ def main():
                         (r, b.r('ax'), b.r('dx')) if render else None)
     func_addr = set()
 
-    glob = [False]                       # (-p : fonctions des overlays reconnues a chaque instruction)
+    glob = [False]                       # (-p : functions of the overlays recognised at each instruction)
 
-    def hook_functions():           # (overlays charges en cours de part : 114B...)
+    def hook_functions():           # (overlays loaded during the game : 114B...)
         _LOADED.clear()
         for off in choice:
             if glob[0] and off >= 0x20BC0:
@@ -523,7 +523,7 @@ def main():
         b.mu.hook_add(UC_HOOK_CODE, sound_entry, None, addr, addr)
     disp_addr = set()
 
-    def attach_display():           # (overlays charges en cours de part : 10F0)
+    def attach_display():           # (overlays loaded during the game : 10F0)
         _LOADED.clear()
         for off in DISPLAY:
             if glob[0] and off >= 0x20BC0:
@@ -549,7 +549,7 @@ def main():
         for key, (off, before, sp) in list(before_site.items()):
             try:
                 a_ = address(b, key)
-            except AssertionError:       # (overlay sorti du cache : position relue)
+            except AssertionError:       # (overlay out of the cache : position read again)
                 _LOADED.clear()
                 try:
                     a_ = address(b, key)
@@ -563,7 +563,7 @@ def main():
                              b.r('ax')))
     sites_addr = set()
 
-    def hook_sites():               # (overlays absents a l'scrn du choice : -p)
+    def hook_sites():               # (overlays absent from the screen of the choice : -p)
         _LOADED.clear()
         for site, (off, after) in SITES.items():
             try:
@@ -576,7 +576,7 @@ def main():
                 b.mu.hook_add(UC_HOOK_CODE, site_after, None, a2, a2)
     hook_sites()
 
-    def reading(b_, path, pos, lin, n):    # overlay lu inside WC.EXE : hooks a sa place
+    def reading(b_, path, pos, lin, n):    # overlay read from WC.EXE : hooks at its place
         if path.name.upper() != "WC.EXE":
             return
         loaded = [o for o in OVS if pos <= o["fname"] < pos + n]
@@ -591,8 +591,8 @@ def main():
     b.after_read.append(reading)
     rnd = random.Random(seed)
     if prep:
-        # Les overlays se chargent et se deplacent pendant la preparation : leurs fonctions sont
-        # reconnues a chaque instruction (begin de 6 raw, puis le controle de chaque hook).
+        # The overlays load and move during the preparation : their functions are
+        # recognised at each instruction (start of 6 bytes, then the check of each hook).
         glob[0] = True
         signes = {}
         for off, hook in [(o, entree) for o in choice] + [(o, disp_entry) for o in DISPLAY]:
@@ -602,10 +602,10 @@ def main():
             signes.setdefault(EXE[off:off + 6], []).append((off, EXE[off:off + 24], mask,
                                                             hook(off)))
 
-        stack_min = [0x10000]             # (sp le plus bas pendant l'stage : stack exclue)
+        stack_min = [0x10000]             # (lowest sp during the stage : stack excluded)
 
         def everywhere(mu, addr, size, _):
-            # retours (address de retour corrigee si l'overlay a bouge : stack seule)
+            # returns (return address corrected if the overlay moved : stack only)
             sp = b.r('sp')
             if sp < stack_min[0]:
                 stack_min[0] = sp
@@ -618,7 +618,7 @@ def main():
             if mu.mem_read(addr, 1)[0] != 0x55:
                 return
             for off, sig, mask, f in signes.get(bytes(mu.mem_read(addr, 6)), ()):
-                if (off, addr) in func_addr or (off, addr) in disp_addr:   # (deja un hook fixe)
+                if (off, addr) in func_addr or (off, addr) in disp_addr:   # (already a fixed hook)
                     continue
                 lu = mu.mem_read(addr, 24)
                 if all(lu[k] == sig[k] for k in range(24) if mask[k]):
@@ -626,8 +626,8 @@ def main():
         h_glob = [None]
         if not fname:
             h_glob[0] = b.mu.hook_add(UC_HOOK_CODE, everywhere)
-        # Etape entiere (mission.F_stage_trainsim) : DGROUP a la head de l'stage (0x41adb,
-        # overlay 11C4) et au first turn de la loop (0x6ec4), boundaries rejouees.
+        # Whole stage (mission.F_stage_trainsim) : DGROUP at the head of the stage (0x41adb,
+        # overlay 11C4) and at the first turn of the loop (0x6ec4), boundaries replayed.
         stage = {}
         sig_e = EXE[0x41ADB:0x41ADB + 24]
         msq_e = _mask(0x41ADB)
@@ -638,10 +638,10 @@ def main():
             lu = mu.mem_read(addr, 24)
             if all(lu[k] == sig_e[k] for k in range(24) if msq_e[k]):
                 stage["front"] = (bytes(mu.mem_read(ds, 0x10000)), len(sounds), len(disps),
-                                  len(entrees), b.r('sp'))
-        # Campagne : mission (a, b) de 0x40514, de l'entree de 0x305c7 (overlay 1150, reconnue
-        # a sa signature ; arguments sur la stack) au first turn ; hooks everywhere des cet call.
-        # (Crochets placed peu before la preparation, after le briefing : cache de traduction vide.)
+                                  len(inputs_log), b.r('sp'))
+        # Campaign : mission (a, b) of 0x40514, from the entry of 0x305c7 (overlay 1150, recognised
+        # by its signature ; arguments on the stack) to the first turn ; hooks everywhere from this call.
+        # (Hooks placed shortly before the preparation, after the briefing : translation cache empty.)
         sig_p = EXE[0x305C7:0x305C7 + 24]
         msq_p = _mask(0x305C7)
 
@@ -656,7 +656,7 @@ def main():
             wait_ent.clear()
             stage["mission"] = struct.unpack("<hh", mu.mem_read(b.r('ss') * 16 + b.r('sp') + 4, 4))
             stage["front"] = (bytes(mu.mem_read(ds, 0x10000)), len(sounds), len(disps),
-                              len(entrees), b.r('sp'))
+                              len(inputs_log), b.r('sp'))
             h_glob[0] = b.mu.hook_add(UC_HOOK_CODE, everywhere)
             b.mu.ctl_flush_tb()
         if fname:
@@ -668,7 +668,7 @@ def main():
         else:
             h_head = b.mu.hook_add(UC_HOOK_CODE, head)
             b.click(*ENEMIES[enemy])
-        turn = [False]                   # (jusqu'au first turn de la loop : 0x6ec4)
+        turn = [False]                   # (up to the first turn of the loop : 0x6ec4)
         a_turn = b.base * 16 + 0x6EC4 - 0x1200
         def at_turn(mu, addr, size, _):
             if not turn[0]:
@@ -682,21 +682,21 @@ def main():
         if "front" in stage:
             before, n0, a0, e0, sp0 = stage["front"]
             after = stage["after"]
-            if __import__("os").environ.get("STAGE"):    # (state de head et boundaries : analyse)
+            if __import__("os").environ.get("STAGE"):    # (state of the head and boundaries : analysis)
                 import pickle
                 with open(__import__("os").environ["STAGE"], "wb") as f:
-                    pickle.dump((before, after, sounds[n0:], disps[a0:], entrees[e0:])
+                    pickle.dump((before, after, sounds[n0:], disps[a0:], inputs_log[e0:])
                                 + ((stage["mission"],) if fname else ()), f)
             m = ia.Mem(before, test_flight.TABLES)
-            m.sounds, m.displays, m.entrees = iter(sounds[n0:]), iter(disps[a0:]), iter(entrees[e0:])
+            m.sounds, m.displays, m.inputs_log = iter(sounds[n0:]), iter(disps[a0:]), iter(inputs_log[e0:])
             try:
                 if fname:
                     name = "mission %d, %d (0x305c7, 0x6e29 -> first turn)" % stage["mission"]
                     mission.F_mission(m, *stage["mission"])
                 else:
-                    name = "stage du TrainSim (0x41adb -> first turn)"
+                    name = "TrainSim stage (0x41adb -> first turn)"
                     mission.F_stage_trainsim(m)
-                lim = stack_min[0] - 0x20       # (stack reellement utilisee exclue)
+                lim = stack_min[0] - 0x20       # (stack really used excluded)
                 diff = [x for x in range(lim) if m.d[x] != after[x]
                         and not any(d <= x < f for d, f in OUT)]
                 print(f"  {name} (stack {stack_min[0]:#x}-{sp0:#x}) : {len(diff)} octet(s) d'gap"
@@ -705,7 +705,7 @@ def main():
                 print("  preparation : non modelise :", e)
         if h_glob[0] is not None:
             b.mu.hook_del(h_glob[0])
-        wait_disp.clear()               # (calls en cours au first turn : outside des releves)
+        wait_disp.clear()               # (calls in progress at the first turn : outside the recordings)
         before_site.clear()
         wait_ent.clear()
         if "DEBUG" in __import__("os").environ:
@@ -715,10 +715,10 @@ def main():
         attach_display()
         hook_functions()
         hook_sites()
-    if everywhere_g:                        # (overlays charges puis deplaces : leurs entrees reconnues
-        sigs = {}                        #  a chaque instruction, par leurs premiers raw ; aussi
+    if everywhere_g:                        # (overlays loaded then moved : their entries recognised
+        sigs = {}                        #  at each instruction, by their first bytes ; also
         for off, hook in [(o, entree) for o in choice] + [(o, disp_entry) for o in DISPLAY]:
-            if off >= 0x20BC0:           #  les displays)
+            if off >= 0x20BC0:           #  the displays)
                 sigs.setdefault(EXE[off:off + 6], []).append((off, EXE[off:off + 24], _mask(off),
                                                               hook(off)))
 
@@ -734,7 +734,7 @@ def main():
         b.mu.hook_add(UC_HOOK_CODE, partout2)
     p0, t0 = b.step, b.ticks
     keys = ["top", "down", "left", "right", "+", "-", "tab"]
-    def wait_empty():                  # (true si un call verifie est en cours)
+    def wait_empty():                  # (true if a checked call is in progress)
         return any(v for v in waiting.values()) or wait_disp or before_site or wait_ent
 
     last_impact = [None]
@@ -751,7 +751,7 @@ def main():
             hook_functions()
             hook_sites()
         if shot:
-            d = b.dgroup()                # (scrn : relatif au centre de la view, 3BE4 / 3BE6)
+            d = b.dgroup()                # (screen : relative to the centre of the view, 3BE4 / 3BE6)
             ex, ey, cx, cy = (struct.unpack_from("<h", d, a)[0]
                               for a in (ia.SCREEN_X + 2, 0xAD44 + 2, 0x3BE4, 0x3BE6))
             ex, ey = ex + cx, ey + cy
@@ -761,7 +761,7 @@ def main():
                 b.mouse_state[2] = 0
                 if b.ticks % 20 == 0:
                     b.mouse_state[0], b.mouse_state[1] = rnd.randint(60, 260), rnd.randint(30, 170)
-        elif cmd:                         # souris, buttons (1 gauche, 2 droit), touches, Maj
+        elif cmd:                         # mouse, buttons (1 left, 2 right), keys, Shift
             if b.ticks % 9 == 0:
                 b.mouse_state[0] = max(0, min(319, b.mouse_state[0] + rnd.randint(-40, 40)))
                 b.mouse_state[1] = max(0, min(199, b.mouse_state[1] + rnd.randint(-30, 30)))
@@ -790,7 +790,7 @@ def main():
             b.press("e", 4, b.ticks + 3)
             eject = None
         b.tick()
-    print(f"{b.step - p0} step" + (f" (over du programme : {b.done})" if b.done is not None else "") + f", {b.ticks - t0} ticks")
+    print(f"{b.step - p0} steps" + (f" (end of the program : {b.done})" if b.done is not None else "") + f", {b.ticks - t0} ticks")
     if wait_disp or before_site or wait_ent:
         print("  releves restes ouverts :", [(hex(k), hex(v[0])) for k, v in wait_disp.items()],
               [hex(k) for k in before_site], [(hex(k), v[0]) for k, v in wait_ent.items()])
