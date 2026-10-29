@@ -60,7 +60,7 @@ if __name__ == "__main__":
         inds = sorted({x[1] for x in b})
         ok = all(x[4] for x in b)
         tot = sum(len(x[3]) for x in b)
-        print(f"{Path(f).name:14s} {len(b):4d} blocks, indicateurs {[hex(i) for i in inds]}, "
+        print(f"{Path(f).name:14s} {len(b):4d} blocks, flags {[hex(i) for i in inds]}, "
               f"{len(d):7d} -> {tot:7d} bytes{'' if ok else ' WRONG SIZES'}")
         if dest:
             dd = dest / Path(f).name; dd.mkdir(parents=True, exist_ok=True)
