@@ -271,7 +271,8 @@ def main():
     a = sys.argv[1:]
     force, shot, impact, cmd, prep, fname = None, False, False, False, False, None
     auto, everywhere_g, quiet, eject, landing = None, False, False, None, None
-    radio_keys = []                      # (-r "N:key,N:key" : keys pressed at step N of the record)
+    radio_keys = []                      # (-r "N:key,N:key" : keys pressed at step N of the record ;
+                                         #  "N:a+b" : b 150 ticks after a, the map of N suspending the flight)
     while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"], ["-a"], ["-g"], ["-q"], ["-e"], ["-l"],
                     ["-r"]):
         if a[0] == "-r":
@@ -783,7 +784,8 @@ def main():
             b.press("a")
             auto = None
         while radio_keys and b.step >= p0 + radio_keys[0][0]:
-            b.press(radio_keys.pop(0)[1])
+            for j, name in enumerate(radio_keys.pop(0)[1].split("+")):   # ("n+enter" : the next
+                b.press(name, when=b.ticks + 150 * j)                    #  150 ticks later)
         if landing is not None and b.step >= p0 + landing:
             place_landing(b, ds)
             landing = None

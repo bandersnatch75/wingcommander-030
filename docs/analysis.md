@@ -909,6 +909,10 @@ what the original does between the choice of the opponent and the first step, an
   ellipse).
 - **Check** (`check_map.py`) : map of the briefing modelled on the memory of the original (buffer
   first filled with a witness colour) : **40 560 pixels out of 40 560 identical**.
+- **In flight** (key N, the right screen in navigation : `0x32e7f`, modal ; 2026-10-29) : the same map
+  with the player, "MISSION FLIGHT PATH" / "HOME BASE", the location and the time of the mission ; the
+  point under the mouse selected at each turn ; N : next point ; Return, Space, click : back ; Esc :
+  the selection put back. Details : `docs/decisions.md` (2026-10-29, "the navigation map in flight").
 - **Animations** (2026-10-26 ; a step = an image shown by `8:0x718` = `0x54f8` : wait for the
   vertical retrace of the VGA, port 3DA bit 3, then copy 9ED6 -> 9EA2 ; `[B2]` = 1 : an image at
   each step, hence **70 steps per second** on a real PC ; timer : `0x2d0:0xe` sets `84C4` = duration,

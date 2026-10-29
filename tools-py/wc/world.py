@@ -59,6 +59,9 @@ class World(boundaries.Falcon, pc.MemPC):
         self.far = HEAP_FAR
         self.musics = []
 
+    def map_request(self):                     # (key N : the caller plays the map, navmap.flight_*)
+        self.map_pending = 1
+
     # --- handles --------------------------------------------------------------------------------------
     def block(self, p):
         p &= 0xFFFF0000 | 0xFFFF
@@ -130,6 +133,8 @@ class World(boundaries.Falcon, pc.MemPC):
             return 1
         if off == 0xE101:                     # buffer of the view freed
             self.sw(args[0], 0)
+            return 0
+        if off in (0xEC9D, 0xEC5F):           # mouse cursor of the original (the Falcon's : drawn apart)
             return 0
         raise ia.NotModelled("boundary 0x%x (world)" % off)
 
@@ -343,7 +348,8 @@ DISPLAYS = {
     0x7F4F: lambda m: 0,
     0xEA79: lambda m, *a: 0,
     # radio (radio.py): screen 1 in mode 4 (the other modes : no effect here, as before)
-    0x24C6D: lambda m, *a: radio.F_24c6d(m, *a) if a == (1, 4) else 0,
+    0x24C6D: lambda m, *a: radio.F_24c6d(m, *a) if a == (1, 4) or a == (1, 5) and ia.F_22029(m, 1) == 5
+    else 0,                                     # (N : the map, if the right screen is in navigation)
     0x21AA4: lambda m, si: cockpit.F_21aa4(m, si),
     0x21BAC: lambda m, *a: cockpit.F_21bac(m, *a),
     # keys V, F8 (0x23ee1 : text of the DGROUP) and M (0x61db) of the campaign : message in the view
@@ -399,7 +405,7 @@ def main():
         m.turn(script[t])
         r = ia.loop_turn(m)
         if folder and t % 10 == 0:
-            scrn(m).resize((640, 400)).save(folder / f"tour_{t:04d}.png")
+            scrn(m).resize((640, 400)).save(folder / f"turn_{t:04d}.png")
         if r:
             print("end of the flight, AE =", r)
             break

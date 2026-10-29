@@ -56,6 +56,10 @@ class Mem:
         ax = self.display(off, *args)
         return ((self.dx_display & 0xFFFF) << 16) | (ax & 0xFFFF)
 
+    def map_request(self):
+        """Key N, the right screen already in navigation : the map in flight (0x32e7f, modal)."""
+        raise NotModelled("navigation map in flight (0x32e7f)")
+
     def sound(self):
         """Handle returned by the sound driver (0xb343, outside the model : it only writes into its
         state, DGROUP:7700-79FF)."""
@@ -4978,6 +4982,9 @@ def F_6347(m):
             if k != 0x41 or m.b(0xC284) != -1:    #  needed (0x6690...)
                 m.sw(0xC6, 0)
                 mission.F_2a1bd(m, (0, 2, 1, 3, 4, 0xE, 7)[k - 0x3B], 0)
+        elif k == 0x31:                      # N : right screen in navigation ; already : the map
+            if si:                           #  (0x64fa : 0x24c6d(1, 5) -> 0x32e7f)
+                m.display(0x24C6D, 1, 5)
         elif k == 0x43:                      # F9 : chase view on the next ship (0x6787)
             if si:
                 import mission
@@ -5524,10 +5531,19 @@ def F_6ca0(m):
 
 def loop_turn(m):
     """A turn of the flight loop (0x6ec3) : commands, step, rendering ; cockpit (0x24bba, outside
-    model). Returns 0, or the new value of AE (end of the flight)."""
+    model). Returns 0, or the new value of AE (end of the flight). The navigation map asked by the
+    commands (key N : m.map_pending, the Falcon's world) : 0 at once, the caller plays the map then
+    loop_turn_rest."""
     if F_6347(m) == -1:
         m.sw(0xAE, 5)
         return 5
+    if getattr(m, "map_pending", 0):
+        return 0
+    return loop_turn_rest(m)
+
+
+def loop_turn_rest(m):
+    """The turn after the commands : step, rendering, cockpit."""
     if m.w(0xAE) == 0:
         F_5515(m)
         F_6ca0(m)

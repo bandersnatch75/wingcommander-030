@@ -48,13 +48,14 @@ FOLDER = ROOT / "build/u68"
 MODULES = ["flight.i", "ia.i", "combat.i", "loop.i", "mission.i", "asteroids.i", "scale.i", "pilots.i",
            "text.i", "cockpit.i", "instruments.i", "departure.i", "navmap.i", "briefing.i", "autopilot.i", "death.i", "ejection.i", "landing.i", "debriefing.i", "mission_end.i", "funeral.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i"]
 SYMS = ["disp_cine", "disp_fade_seen", "disp_images", "disp_screen", "disp_view", "disp_heap", "disp_map", "disp_dac", "si_6e29",
-        "nm_code", "disp_script", "disp_near", "disp_far", "disp_skip", "flight_fast"]
+        "nm_code", "disp_script", "disp_near", "disp_far", "disp_skip", "flight_fast", "map_request"]
 DGROUP, SCREEN, VIEW, HEAP, MAP, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0xA00000)
 STACK, RETURN = 0xFFFF0, 0xF00
-OPS = {"init": 0, "stage": 1, "turn": 2, "mission": 3, "briefing": 4, "step": 5, "mort": 6, "ejection": 7, "perdu": 8, "landing": 9,
+OPS = {"init": 0, "stage": 1, "turn": 2, "mission": 3, "briefing": 4, "step": 5, "death": 6, "ejection": 7, "lost": 8, "landing": 9,
        "debrief_start": 10, "debrief_rep": 11, "debrief_end": 12,
-       "fm_avant": 13, "fm_apres": 14, "fm_fin": 15, "fu_start": 16, "fu_cer": 17, "fu_fin": 18, "fm_suiv": 19}
+       "fm_before": 13, "fm_after": 14, "fm_end": 15, "fu_start": 16, "fu_cer": 17, "fu_end": 18, "fm_next": 19,
+       "map_start": 20, "map_draw": 21, "map_event": 22, "map_finish": 23, "turn_rest": 24}
 
 ENTRY_CODE = """
 	org	$1000
@@ -94,7 +95,21 @@ disp_entry:
 	bsr	init_screen
 	move.w	$8501(a5),si_6e29
 	rts
-.e:	cmp.w	#19,d0
+.e:	cmp.w	#20,d0			; navigation map in flight (navmap.i)
+	blt.s	.e19
+	beq	map_fl_start
+	cmp.w	#21,d0
+	beq	map_fl_draw
+	cmp.w	#22,d0
+	bne.s	.e23
+	move.w	d1,d0			; (d1 = class << 8 | code)
+	lsr.w	#8,d0
+	and.w	#$ff,d1
+	bra	map_fl_event
+.e23:	cmp.w	#23,d0
+	beq	map_fl_finish
+	bra	loop_turn_rest
+.e19:	cmp.w	#19,d0
 	bne.s	.e15
 	bra	fm_next
 .e15:	cmp.w	#15,d0
@@ -468,6 +483,67 @@ def place_landing(m, u):
     u.mu.mem_write(DGROUP + 0xC9C, b"\x01")
 
 
+def play_map(m, u, t, rnd):
+    """The navigation map in flight (navmap.flight_* / navmap.i map_fl_*) : MAP=n turns (default 60) :
+    the clock + 2 ticks, the mouse moved (class 13) or a key (keypad, N, other) at random ; the last
+    turn : Return, or Esc (MAP_ESC=1) ; compared after the start and after each turn."""
+    import navmap
+    import os
+    n = int(os.environ.get("MAP", "60"))
+    try:
+        s = navmap.flight_start(m)
+    except ia.NotModelled as e:
+        print(f"turn {t} : map : model : {e}")
+        return False
+    nm = u.call("map_start")
+    if nm or not compare(m, u, f"turn {t} : map start"):
+        print(f"turn {t} : map start : branch not modelled {nm}") if nm else None
+        return False
+    for k in range(n):
+        h = (m.l(0x84B4) + 2) & 0xFFFFFFFF
+        m.sl(0x84B4, h)
+        u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", h))
+        if k == n - 1:
+            ev = (3, 1 if os.environ.get("MAP_ESC") else 0x1C)
+        else:
+            x = rnd.random()
+            if x < 0.4:                            # the mouse moved
+                ev = (13, 0)
+                for a, lim in ((0x84EE, 319), (0x84F0, 199)):
+                    v = max(0, min(lim, m.w(a) + rnd.randint(-30, 30)))
+                    m.sw(a, v)
+                    u.mu.mem_write(DGROUP + a, struct.pack(">h", v))
+            elif x < 0.55:
+                ev = (3, rnd.choice([0x47, 0x48, 0x49, 0x4B, 0x4C, 0x4D, 0x4F, 0x50, 0x51]))
+            elif x < 0.6:
+                ev = (3, 0x31)
+            elif x < 0.62:
+                ev = (3, 0x20)                     # (another key : nothing)
+            else:
+                ev = (0, 0)
+        try:
+            navmap.flight_draw(m, s)
+            done = navmap.flight_event(m, s, *ev)
+        except ia.NotModelled as e:
+            print(f"turn {t} : map {k} : model : {e}")
+            return False
+        nm = u.call("map_draw") or u.call("map_event", d1=(ev[0] << 8) | ev[1])
+        if nm or not compare(m, u, f"turn {t} : map {k} {ev}"):
+            print(f"turn {t} : map {k} : branch not modelled {nm}") if nm else None
+            return False
+        if done:
+            break
+    navmap.flight_finish(m, s)
+    nm = u.call("map_finish")
+    m.map_pending = 0
+    u.mu.mem_write(u.addr["map_request"], b"\0")
+    if nm or not compare(m, u, f"turn {t} : map end"):
+        print(f"turn {t} : map end : branch not modelled {nm}") if nm else None
+        return False
+    print(f"  (turn {t} : the map, {k + 1} turns, selected entry {m.b(0xC684)})")
+    return True
+
+
 def compare(m, u, when, views=False):
     """Gaps between the Python world m and the 68030 u (68030 / Python) ; views : state68.convert."""
     s = []
@@ -623,8 +699,22 @@ def main():
                   f" {len(u.cine_gaps)} different)" + (f" : {u.cine_gaps[:4]}" if u.cine_gaps else ""))
             if u.cine_gaps:
                 return 1
-        if nm or not compare(m, u, f"turn {t}"):
-            print(f"turn {t} : branch not modelled {nm}") if nm else None
+        if nm:
+            print(f"turn {t} : branch not modelled {nm}")
+            return 1
+        req = u.mu.mem_read(u.addr["map_request"], 1)[0] != 0
+        if req != bool(getattr(m, "map_pending", 0)):
+            print(f"turn {t} : map asked : 68030 {req}, model {getattr(m, 'map_pending', 0)}")
+            return 1
+        if req:                                    # key N : the navigation map, then the turn's end
+            if not play_map(m, u, t, rnd):
+                return 1
+            r = ia.loop_turn_rest(m)
+            nm = u.call("turn_rest")
+            if nm:
+                print(f"turn {t} : (after the map) branch not modelled {nm}")
+                return 1
+        if not compare(m, u, f"turn {t}"):
             return 1
         if r:
             print("end of the flight, AE =", r, "3079 =", m.w(0x3079), "307B =", m.w(0x307B))
@@ -655,18 +745,18 @@ def main():
                 except ia.NotModelled as e:
                     print("mort : model :", e)
                     return 1
-                nm = u.call("mort")
+                nm = u.call("death")
                 print(f"  (death : cinematic, {len(u.images_model)} images,"
                       f" {len(u.cine_gaps)} different)" + (f" : {u.cine_gaps[:4]}" if u.cine_gaps else ""))
                 fd = u.fade
                 fd_ok = fd["ref"] is not None and fd["k"] == len(fd["ref"]) and not fd["gaps"]
                 print(f"  (death : fade, {fd['k']} steps of {len(fd['ref'] or [])}, {fd['gaps']} different)")
-                if nm or not compare(m, u, "mort", views=True) or u.cine_gaps or not fd_ok:
+                if nm or not compare(m, u, "death", views=True) or u.cine_gaps or not fd_ok:
                     print(f"death : branch not modelled {nm}") if nm else None
                     return 1
                 print("mort : 0 gap")
                 mission.F_3f63c(m)
-                nm = u.call("fm_fin")
+                nm = u.call("fm_end")
                 if nm or not compare(m, u, "end of the mission", views=True):
                     print(f"end of the mission : branch not modelled {nm}") if nm else None
                     return 1
@@ -722,7 +812,7 @@ def main():
                     except ia.NotModelled as e:
                         print("pilote perdu : model :", e)
                         return 1
-                    nm = u.call("perdu")
+                    nm = u.call("lost")
                 print(f"  (ejection : AE = {m.w(0xAE)}, {len(u.images_model)} images,"
                       f" {len(u.cine_gaps)} different)" + (f" : {u.cine_gaps[:4]}" if u.cine_gaps else ""))
                 if nm or not compare(m, u, "ejection", views=True) or u.cine_gaps:
@@ -799,7 +889,7 @@ def debriefing_case(m, u, a, b):
     import briefing
     from unicorn.m68k_const import UC_M68K_REG_D0
     ns, nm, played = mission.end_before_debrief(m, a, b)
-    nm68 = u.call("fm_avant")
+    nm68 = u.call("fm_before")
     j68 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
     if nm68 or j68 != played or not compare(m, u, "before the debriefing", views=True):
         print(f"before the debriefing : 68030 {j68} (nm {nm68}), model {played}")
@@ -851,7 +941,7 @@ def debriefing_case(m, u, a, b):
         u.call("debrief_end")
         print(f"  (debriefing of the commander : lines {cont}, {images} images)")
     mission.end_after_debrief(m, ns, nm, played)
-    u.call("fm_apres", d1=int(played))
+    u.call("fm_after", d1=int(played))
     if not compare(m, u, "after the debriefing", views=True):
         return 1
     print("debriefing : 0 gap")
@@ -859,7 +949,7 @@ def debriefing_case(m, u, a, b):
         if funeral_case(m, u, 0):     #  the next series and mission)
             return 1
     mission.end_next(m, ns, nm)
-    u.call("fm_suiv")
+    u.call("fm_next")
     return 0 if compare(m, u, "next series and mission", views=True) else 1
 
 
@@ -1175,7 +1265,7 @@ def funeral_case(m, u, p):
     if nm or not compare(m, u, "start of the funeral", views=True):
         print(f"funeral : branch not modelled {nm}") if nm else None
         return 1
-    for reps, op, name in ((a, "fu_cer", "first eulogy"), (b, "fu_fin", "second eulogy")):
+    for reps, op, name in ((a, "fu_cer", "first eulogy"), (b, "fu_end", "second eulogy")):
         r = replies_case(m, u, reps, name)
         if r is None:
             return 1
@@ -1197,7 +1287,7 @@ def funeral_case(m, u, p):
         nm = u.call(op)
         stages.append(f"{op} : {len(u.images_model)} images, {len(u.cine_gaps)} different")
         fd_ok = True
-        if op == "fu_fin":
+        if op == "fu_end":
             fd = u.fade
             fd_ok = fd["ref"] is not None and fd["k"] == len(fd["ref"]) and not fd["gaps"]
             stages.append(f"fade : {fd['k']} steps of {len(fd['ref'] or [])}, {fd['gaps']} different")

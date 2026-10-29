@@ -1851,3 +1851,7 @@ BANC_SANS	BENCH_NO
 BANC_CFG	BENCH_CFG
 ARRET_HATARI	HATARI_STOP
 NonModelise	NotModelled
+cliquer	press_button
+mort (aff68 op)	death
+perdu (aff68 op)	lost
+fm_avant / fm_apres / fm_fin / fm_suiv	fm_before / fm_after / fm_end / fm_next

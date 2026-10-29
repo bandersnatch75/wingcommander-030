@@ -784,7 +784,23 @@ F_6347:
 	ext.w	d1
 	bsr	F_2a1a4
 	bra	.ts
-.tv9:
+.tv9:	cmp.w	#$31,d0			; N : the navigation map, if the right screen is already in
+	bne.s	.tvn			;  navigation (0x24c6d(1, 5) -> 0x32e7f : played by the caller,
+	moveq	#1,d0			;  map_request)
+	bsr	F_22029
+	cmp.w	#5,d0
+	bne	.ts
+	tst.w	$6624(a5)
+	bne	.ts
+	moveq	#3,d0
+	bsr	F_222c0
+	tst.w	d0
+	bne.s	.nmn
+	bsr	disp_sound
+	st	map_request
+	bra	.ts
+.nmn:	NONMOD	222			; (screen damaged : 0x222fa)
+.tvn:
 	endc
 	lea	.campagne(pc),a0
 .tk:	move.b	(a0)+,d1
@@ -2058,19 +2074,24 @@ F_6ca0:
 .f:	rts
 ; A turn of the flight loop (0x6ec3) : commands, step, rendering, cockpit (0x24bba, hook) ->
 ; d0 = 0, or AE (end of the flight).
+; A turn of the flight loop (0x6ec3) -> d0.l = AE. The navigation map asked by the commands (key N :
+; map_request) : at once, the caller plays the map then loop_turn_rest.
 loop_turn:
 	bsr	F_6347
 	cmp.w	#-1,d0
-	bne	.a
+	bne.s	.a
 	move.w	#5,$ae(a5)
-	bra	.f
-.a:	tst.w	$ae(a5)
-	bne	.f
+	bra.s	lt_f
+.a:	tst.b	map_request
+	bne.s	lt_f
+loop_turn_rest:				; (the turn after the commands : step, rendering, cockpit)
+	tst.w	$ae(a5)
+	bne.s	lt_f
 	bsr	F_5515
 	bsr	F_6ca0
 	move.l	#$24bba,d0
 	bsr	call_display
-.f:	move.w	$ae(a5),d0
+lt_f:	move.w	$ae(a5),d0
 	ext.l	d0
 	rts
 
@@ -2080,6 +2101,8 @@ dsp_geom:	ds.b	1		; 1 : projection on the DSP (F_28d7b_dsp)
 	ifd	DSP_GEOM
 pl_list:	ds.b	62*PL_T
 	endc
+map_request:	ds.b	1		; key N : the navigation map to play (navmap.i)
+	even
 hook_entry:	ds.l	1		; input module (outside the model)
 bc_ev:		ds.w	8		; event returned by the input module
 bc_keyboard:	ds.b	4		; Ctrl, Alt, Shift

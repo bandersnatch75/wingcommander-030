@@ -940,7 +940,7 @@ in `CLAUDE.md` (Architecture decisions).
 - **Checked** : against the original (`check_ia.py -q -s campaign.txt -r "30:h,50:v,70:m,90:f8,..."`,
   and `-a 20 -r "60:b,...,100:h..."` in combat : B then H, 2 messages) : 0 gap ; 68030 against the model
   (`KEYS=... NAV=100 aff68.py c 420`) : 0 difference. `bench.KEYS` : f6-f12.
-- **Next** : views F1-F7 / F9 (done, below), map N (`0x24c6d(1, 5)`), Ctrl S (sound, 0x8418 / 0x8427),
+- **Next** : views F1-F7 / F9 and map N (done, below), Ctrl S (sound, 0x8418 / 0x8427),
   F12 (0x4843d : waits for a key sequence through the BIOS : a cheat ? not done).
 
 ## 2026-10-29 : views F1-F7 and F9
@@ -969,5 +969,42 @@ in `CLAUDE.md` (Architecture decisions).
   `-DSTART_MISSION`, keyseq.sh) : F2, F4, F5, F6, F1 in sequence.
 - Model : `m.b` is signed (a byte 0xFF reads -1 : tests of "no target" written accordingly) ; world.py :
   `display_l` of the world's functions returns their whole value (0x106bd : a long).
-- **Next** : map N (`0x24c6d(1, 5)`), Ctrl S (sound), views 5, 6 (decoy, missile camera F8 : `6643`),
+- **Next** : map N (done, below), Ctrl S (sound), views 5, 6 (decoy, missile camera F8 : `6643`),
   8 (chase of a big ship).
+
+## 2026-10-29 : the navigation map in flight (key N)
+- **Original** : N (0x64fa, new press) -> `0x24c6d(1, 5)` ; the right screen already in navigation ->
+  **`0x32e7f`**, a modal screen (the flight suspended) : state of the input module kept (84EE, 0x1A
+  bytes), radio message stopped, buffer of the view freed (0x5363), `3BEE` = -1, frame COCKPIT.VGA
+  block 1 on the screen, `0x32c1c` (frame and stars [117C], buffer 9ED6 260 x 156, positions of the ship
+  points), `0x32e2e` (the map `0x32a62(0x12D5, 1)` at (0x1E, 0x16) : in flight, "MISSION FLIGHT PATH" /
+  "HOME BASE" in the panel (`0x329d3`), the player and his callsign, "Location: %d.%d.%d" (the first three
+  PC words of his position), the buffer copied to the screen), the mouse on the selected point (`0x32dcc`).
+  Loop (not blocking : the event may be none) : the map redrawn when C684 changed (sound 0x5de), the
+  player blinking (2E17 / 2E1F, clock 84B4 / 15), "Standard time HH:MM" (time of the mission 0xcd16 :
+  (84B0 + 84B4) ticks of 60 Hz ; the colon blinking, / 60), an event (0xe990) : click or class 10 : end ;
+  key : Return, Space : end, N : next point (0x22a5f), other : 0x7ba1 (keypad : the mouse moved by 2,
+  keypad 5 : speed 35F) ; Esc : a flag of the keyboard interrupt (cs:[0x23]) ; mouse moved : the
+  cursor ; then **each turn** the point under the mouse selected (`0x32d10` : closer than 6, or its name
+  `0x32133`). End : Esc -> the selection put back (0x229d5), buffers freed, state of the input module
+  put back, `0x2a1a4(0, 0)` (the cockpit).
+- Model `navmap.py` : `flight_start`, `flight_draw`, `flight_event`, `flight_finish` (the original's
+  loop cut per turn), `F_32a62(.., 1)` completed. **Checked** against the original : `check_pc.py -k
+  "60:n"` : the 8 functions of the map as sites (0x32c1c, 0x32e2e, 0x32977, 0x3253b, 0x328d0, 0x32d10,
+  0x32dcc, 0x7ba1 ; the original's mouse cursor 0xec9d / 0xec5f : boundaries recorded and replayed,
+  the Falcon draws its own) : ~2 500 turns of the loop, 0 gap ; `check_ia.py -r "30:n+n+enter,
+  70:n+esc"` (new : "a+b", b 150 ticks after a : the map suspends the flight steps) : 0 gap.
+- **68030** : `navmap.i` (`map_fl_start`, `map_fl_draw`, `map_fl_event`, `map_fl_finish`, `map_3253b`,
+  `map_329d3`, `map_32d10`, `map_7ba1`, `map_time`) ; `loop.i` : N sets `map_request` (if the right screen
+  is in navigation, view 0 ; like the world : `0x24c6d(1, 5)` otherwise without effect), `loop_turn`
+  returns at once, `loop_turn_rest` does the step, the rendering and the cockpit after the map (the
+  original's order : the map inside 0x6347) ; VOL.PRG `map_play` : a turn per VBL (clock, mouse :
+  class 13, left button : 2, key : 3 ; the Atari numeric pad -> PC codes), `scene_show` (the cursor).
+  The buffer 9ED6 at VIEW_SEG (like 0xdc35 in world.py). `state68` : 84B0 (long), 35F converted.
+- **Checked** : 68030 against the model (`aff68.py` : `MAP=n` turns of the map after N, events at random :
+  mouse, keypad, N, another key ; the last : Return, or Esc with `MAP_ESC=1`) : 0 difference (one, two,
+  three maps in a game, 40 to 200 turns) ; Hatari (VOL.PRG `-DSTART_MISSION`) : N, N, keypad, Return :
+  "Nav 2" on the right screen afterwards.
+- Also : `aff68` operations in English (death, lost, fm_before...), `bench.press_button`.
+- **Next** : Ctrl S (sound), views 5, 6, 8, F12 ; the map without a point to select (0x32f39) and
+  with a damaged screen (0x222fa) : not done.

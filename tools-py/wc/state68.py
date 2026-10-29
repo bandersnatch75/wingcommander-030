@@ -168,7 +168,7 @@ GLOBALS = (
     (0xA812, 2, 2), (0xA81E, 2, 2), (0xA83C, 8, 2), (0xA854, 8, 2),   # descriptors
     (0xA84C, 1, 4), (0xA88C, 1, 4), (0xA99E, 1, 4),
     # messages : of the screens of the cockpit (records 8D20, 8D2F : 0x219d1), radio (0x26230), in the view
-    (0x8D20, 5, 2), (0x8D2F, 5, 2), (0xB06, 2, 2), (0x8CB0, 1, 2), (0x84B4, 1, 4), (0x779, 1, 2),
+    (0x8D20, 5, 2), (0x8D2F, 5, 2), (0xB06, 2, 2), (0x8CB0, 1, 2), (0x84B4, 1, 4), (0x84B0, 1, 4), (0x35F, 1, 2), (0x779, 1, 2),
     (0x780, 10, 2),                                # top of the view (5 cockpits x (x, y))
     (0x8E90, 14, 4), (0x8ED6, 14 * 11, 4),         # faces, radio texts (14 speakers x 11)
     (0xC240, 1, 2), (0x17BE, 5, 2),                # record of the player ; ranks

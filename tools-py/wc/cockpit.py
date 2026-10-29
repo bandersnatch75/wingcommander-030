@@ -830,7 +830,8 @@ def F_3f068(m, cls):
 
 # functions of the original outside the model, replayed (pc.MemPC.boundary) : loading of a block,
 # memory freed, buffer of the view allocated / freed
-BOUNDARIES = (0x72DB, 0x10612, 0x70C4, 0xDC35, 0xE101, 0x724C, 0x4ADF, 0x1058D, 0x3118D)
+BOUNDARIES = (0x72DB, 0x10612, 0x70C4, 0xDC35, 0xE101, 0x724C, 0x4ADF, 0x1058D, 0x3118D,
+              0xEC9D, 0xEC5F)     # (mouse cursor of the original : hidden, shown)
 
 # name : (entry, exit, model) : piece of code of the original (offsets of WC.EXE)
 SITES = {
@@ -847,4 +848,18 @@ SITES = {
     "3c000": (0x3C000, None, lambda m, n, *_: F_3c000(m, n), "function"),
     "3f068": (0x3F068, None, lambda m, c, *_: F_3f068(m, c), "function"),
     "3ea73": (0x3EA73, None, lambda m, v, *_: __import__("instruments").F_3ea73(m, v), "function"),
+    # navigation map in flight (key N : 0x32e7f)
+    "32c1c": (0x32C1C, None, lambda m, *_: _nm().F_32c1c(m), "function"),
+    "32e2e": (0x32E2E, None, lambda m, *_: _nm().F_32e2e(m), "function"),
+    "32977": (0x32977, None, lambda m, a, *_: _nm().F_32977(m, a), "function"),
+    "3253b": (0x3253B, None, lambda m, c, aye, *_: _nm().F_3253b(m, c & 0xFF, aye), "function"),
+    "328d0": (0x328D0, None, lambda m, f, *_: _nm().F_328d0(m, f), "function"),
+    "32d10": (0x32D10, None, lambda m, x, y, *_: _nm().F_32d10(m, s16(x), s16(y)), "function"),
+    "32dcc": (0x32DCC, None, lambda m, *_: _nm().F_32dcc(m), "function"),
+    "7ba1": (0x7BA1, None, lambda m, p, *_: _nm()._7ba1(m, m.w(p + 2)), "function"),
 }
+
+
+def _nm():
+    import navmap
+    return navmap

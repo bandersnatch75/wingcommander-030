@@ -406,7 +406,7 @@ class Bench:
         else:
             self.unknown(f"int 33h ax={ax:04x}")
 
-    def cliquer(self, x, y, button=1):
+    def press_button(self, x, y, button=1):
         self.mouse_state[0], self.mouse_state[1] = x, y
         self.mouse_state[2] = button
         self.mouse_n[0][button - 1] += 1
@@ -435,7 +435,7 @@ class Bench:
 
     def click(self, x, y, duration=6):
         self.aim_at(x, y)
-        self.cliquer(x, y)
+        self.press_button(x, y)
         for _ in range(duration):
             self.mouse_state[0], self.mouse_state[1] = x, y
             self.tick()

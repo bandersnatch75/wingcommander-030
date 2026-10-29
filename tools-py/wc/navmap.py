@@ -341,5 +341,255 @@ def F_32a62(m, title, player):
     F_31940(m, 2, c, 0x1280)
     F_31940(m, 0, c, 0x1288, F_32a29(m, m.b(0x660D)))
     if player:
-        raise ia.NotModelled("navigation map in flight (0x329d3)")
+        F_329d3(m)
     F_3259c(m, player)
+    if player:                       # (in flight : the player's location under the map)
+        F_324af(m, 0, 0, 0x103, 0x9B)
+        T.F_d820(m, CTX_PANEL)
+        F_31940(m, 0, c, 0x128C, 8, 0x8E, *[m.w(ia.POS + 2 * k) & 0xFFFF for k in range(6)])
+    if m.w(BUFFER) & 0xFFFF != 0xA000:    # buffer copied to the screen (TM [7A5A] ; the briefing's
+        P.tm_copy(m, BUFFER, 0x9EA2)      #  map is drawn on the screen itself)
+
+
+def F_3299a(m, text, n):
+    """Title of the panel (colour 2E19, then a new line) if the selected entry C684 is n."""
+    if m.b(0xC684) == n:
+        c = m.b(0x2E19) & 0xFF
+        F_31940(m, 0, c, text)
+        F_31940(m, 0, c, 0x1230)
+
+
+def F_329d3(m):
+    """In flight : "MISSION FLIGHT PATH" if the selected entry (C684) is the first point neither
+    visited (bit 0) nor to skip, "HOME BASE" if it is the last one ; at y = 0x78 of the panel."""
+    si = 0
+    while m.b(0xBD18) > si and (_flags(m, si, 1) or mission.F_228ee(m, si)):
+        si += 1
+    T.F_d83e(m, 0x78, m.w(BUFFER + 4))
+    F_3299a(m, 0x1232, si)
+    F_3299a(m, 0x1246, m.b(0xBD18) - 1)
+
+
+# --- the map in flight (key N, right screen in navigation : 0x32e7f) -------------------------------------
+# Modal screen : the flight is suspended. The original's loop (0x32fdf) is cut into flight_start, then
+# flight_step for each turn (an event of the input module : (class, code), the mouse at 84EE / 84F0,
+# the clock 84B4), flight_finish when flight_step returns 1. The mouse cursor (0xec9d / 0xec5f) is the
+# Falcon's : not drawn here.
+SCREEN = 0x9EA2
+
+
+class FlightMap:
+    pass
+
+
+def _clip(m, d, x0, y0, x1, y1):          # 0x2357e
+    for k, v in enumerate((x0, y0, x1, y1)):
+        m.sw(d + 4 + 2 * k, v)
+
+
+def mouse_to(m, x, y):                    # 0xca76 : cursor of the game and of the input module
+    for a, v in ((0x84A4, x), (0x84A6, y), (0x84EE, x), (0x84F0, y)):
+        m.sw(a, v)
+
+
+def F_32c1c(m):
+    """Frame and stars (COCKPIT.VGA block 2 at [117C]), buffer of the map (260 x 156 : 0xdc35),
+    positions of the ship points (0x22b25)."""
+    m.sl(0x117C, m.boundary(0x72DB, FILE_COCKPIT, 2, 0))
+    F_324af(m, 0, 0, 0x103, 0x9B)
+    if m.boundary(0xDC35, BUFFER, m.b(0x2E16) & 0xFF, 0) & 0xFFFF == 0:
+        raise ia.NotModelled("not enough memory (0x61bd)")
+    for n in range(m.b(0xBD18)):
+        mission.F_22b25(m, n)
+
+
+def F_32e2e(m):
+    """The map redrawn, at (0x1E, 0x16) of the screen."""
+    _clip(m, SCREEN, 0x1E, 0x16, 0x121, 0xB1)
+    m.boundary(0xEC9D)                    # (mouse cursor hidden, shown : the Falcon's own cursor)
+    F_32a62(m, 0x12D5, 1)
+    m.boundary(0xEC5F)
+    _clip(m, SCREEN, 0, 0, 0x13F, 0xC7)
+
+
+def _point(m, k):                         # (x, y) of the map of entry k of the list C462
+    p = m.b(0xC462 + k)
+    return F_319c3(m, m.w(0xD256 + 0x19 * p), m.w(0xD258 + 0x19 * p))
+
+
+def F_32dcc(m):                           # mouse on the selected point
+    x, y = _point(m, m.b(0xC684))
+    m.boundary(0xEC9D)
+    mouse_to(m, s16(x + 0x1E), s16(y + 0x16))
+    m.boundary(0xEC5F)
+
+
+def F_32133(m, k, x, y):
+    """Name k (96B6 : x, y, colour, text) under (x, y) : 4 pixels per character, 6 high."""
+    a = 0x96B6 + 8 * k
+    x0, y0 = m.w(a), m.w(a + 2)
+    n = len(T.string_near(m, m.w(a + 6) & 0xFFFF))
+    return 1 if x0 <= x and ((x0 + 4 * n) & 0xFFFF) >= (x & 0xFFFF) and y0 <= y and y0 + 6 >= y else 0
+
+
+def F_32d10(m, x, y):
+    """The point under the mouse (closer than 6, or its name) selected (0x229d5) ; stops on the
+    selected one."""
+    di, cur = 0, m.b(0xC684)
+    x, y = s16(x - 0x1E), s16(y - 0x16)
+    si = 0
+    while m.b(0xC462 + si) != -1:
+        p = m.b(0xC462 + si)
+        if not mission.F_228ee(m, p):
+            px, py = _point(m, si)
+            if s16(abs(s16(x - px)) + abs(s16(y - py))) < 6 or F_32133(m, m.w(0x95CA + 2 * si), x, y):
+                di = 1
+                mission.F_229d5(m, si)
+                if si == cur:
+                    break
+        si += 1
+    return di
+
+
+def F_32977(m, a):
+    """Time of the mission (0xcd16 : ticks 84B0 + 84B4, 60 per second) : hours at [a], minutes at [a + 1]."""
+    t = ia.s32(m.l(0x84B0) + m.l(0x84B4)) & 0xFFFFFFFF
+    t //= 60 * 60
+    m.sb(a + 1, t % 60)
+    m.sb(a, t // 60 % 24)
+
+
+def F_328d0(m, colon):
+    """Under the map : "Standard time HH" then ":" (blinking : colon) "MM"."""
+    T.F_d820(m, CTX_PANEL)
+    d = m.w(CTX_PANEL) & 0xFFFF
+    a = m.w(0x9556) & 0xFFFF
+    T.F_10990(m, T.string_near(m, 0x11C6), s16(m.w(d + 4) + 2), s16(m.w(d + 6) + 0x8C),
+              b"%02d" % m.b(a))
+    x = m.w(CTX_PANEL + 2)
+    if not colon:
+        T.F_10990(m, T.string_near(m, 0x11DB))
+    else:
+        m.sw(CTX_PANEL + 2, m.w(CTX_PANEL + 2) + 4)
+    T.F_10990(m, b"%02d  " % m.b(a + 1))
+    m.sw(CTX_PANEL + 2, x)
+    if colon:
+        T.F_10990(m, T.string_near(m, 0x11E4))
+
+
+def flight_start(m):
+    """0x32e7f up to its loop : state of the input module kept (84EE, 0x1A bytes), radio message
+    stopped, buffer of the view freed, screen : frame (COCKPIT.VGA block 1), the map (0x32c1c,
+    0x32e2e), the mouse on the selected point -> state ; None if no point can be selected (the
+    original then waits for a key : not done)."""
+    import cockpit
+    s = FlightMap()
+    s.inputs = bytes(m.d[0x84EE:0x84EE + 0x1A])
+    s.done = 0
+    s.esc = 0
+    s.prev = s.orig = m.b(0xC684)
+    if cockpit.F_221c4(m):
+        cockpit.F_26004(m)
+    m.display(0x5363)
+    m.sb(0x3BEE, -1)
+    p = m.boundary(0x72DB, FILE_COCKPIT, 1, 0)
+    P.tm_fill(m, SCREEN, m.b(0x2E16) & 0xFF)
+    P.tm_image(m, SCREEN, 0, 0, p, 0)
+    m.boundary(0x10612, p)
+    F_32c1c(m)
+    F_32e2e(m)
+    if all(mission.F_228ee(m, n) for n in range(m.b(0xBD18))):
+        raise ia.NotModelled("map without a point to select (0x32f39)")
+    F_32dcc(m)
+    return s
+
+
+def _7ba1(m, code):
+    """Other key (0x7ba1) : keypad 5 : speed of the keyboard cursor 35F (1 / 4) ; keypad 7 8 9 4 6
+    1 2 3 : the mouse moved by 2, [35F] times ; then the cursor of the game = the mouse."""
+    if code == 0x4C:
+        m.sw(0x35F, 4 if m.w(0x35F) == 1 else 1)
+        return
+    moves = {0x47: (-1, -1), 0x48: (0, -1), 0x49: (1, -1), 0x4B: (-1, 0), 0x4D: (1, 0),
+             0x4F: (-1, 1), 0x50: (0, 1), 0x51: (1, 1)}
+    for _ in range(max(0, m.w(0x35F))):
+        m.boundary(0xEC9D)
+        dx, dy = moves.get(code, (0, 0))
+        x, y = m.w(0x84EE), m.w(0x84F0)
+        if code in (0x47, 0x49):             # (up first, then left / right)
+            if y >= 2:
+                m.sw(0x84F0, y - 2)
+            if dx < 0 and x >= 2 or dx > 0 and x <= 0x13E:
+                m.sw(0x84EE, x + 2 * dx)
+        elif code in (0x4F, 0x51):           # (left / right first, then down)
+            if dx < 0 and x >= 2 or dx > 0 and x <= 0x13E:
+                m.sw(0x84EE, x + 2 * dx)
+            if m.w(0x84F0) <= 0xC6:
+                m.sw(0x84F0, m.w(0x84F0) + 2)
+        elif dy < 0 and y >= 2 or dy > 0 and y <= 0xC6:
+            m.sw(0x84F0, y + 2 * dy)
+        elif dx < 0 and x >= 2 or dx > 0 and x <= 0x13E:
+            m.sw(0x84EE, x + 2 * dx)
+        m.sw(0x84A4, m.w(0x84EE))
+        m.sw(0x84A6, m.w(0x84F0))
+        m.boundary(0xEC5F)
+
+
+def flight_draw(m, s):
+    """Top of the loop (0x32fdf) : the map redrawn if the selection changed (with a sound), the
+    player (blinking : 2E17 / 2E1F, clock / 15), the time (colon : clock / 60)."""
+    import cockpit
+    if m.b(0xC684) != s.prev:
+        s.prev = m.b(0xC684)
+        cockpit.sound(m, 0x5DE, m.ds, 0, 0x7F, 0x40, 1)
+        F_32e2e(m)
+    _clip(m, SCREEN, 0x20, 0x18, 0x121, 0xB1)
+    F_32977(m, m.w(0x9556) & 0xFFFF)
+    t = ia.ldiv(ia.s32(m.l(0x84B4)), 0xF)
+    m.sw(CTX_NAMES, SCREEN)
+    F_3253b(m, (m.b(0x2E17) if t % 2 else m.b(0x2E1F)) & 0xFF, 0)
+    m.sw(CTX_PANEL, SCREEN)
+    F_328d0(m, ia.ldiv(t, 4) % 2)
+    _clip(m, SCREEN, 0, 0, 0x13F, 0xC7)
+
+
+def flight_event(m, s, cls, code):
+    """An event (class, code) then the point under the mouse (0x32d10) ; returns 1 at the end (click,
+    Return, Space ; Esc : the flag of the keyboard interrupt)."""
+    import instruments
+    if cls == 13:                         # (mouse moved : the cursor redrawn)
+        m.boundary(0xEC9D)
+        m.boundary(0xEC5F)
+    if cls in (2, 10):
+        s.done = 1
+    elif cls in (3, 5):
+        if code in (0x1C, 0x39):
+            s.done = 1
+        elif code == 0x31:
+            instruments.F_22a5f(m)
+            m.boundary(0xEC9D)
+            m.boundary(0xEC5F)
+            F_32dcc(m)
+        else:
+            if code == 1:
+                s.esc = 1
+            _7ba1(m, code)
+    F_32d10(m, m.w(0x84EE), m.w(0x84F0))
+    return 1 if s.done or s.esc else 0
+
+
+def flight_finish(m, s):
+    """End : Esc : the selection put back ; buffer freed, font of the names, the state of the input
+    module put back, mouse, back to the cockpit (0x2a1a4(0, 0))."""
+    import cockpit
+    if s.esc:
+        m.sb(0xC684, s.orig)
+        mission.F_229d5(m, s.orig)
+    m.boundary(0xE101, BUFFER)
+    m.boundary(0xEC9D)
+    m.boundary(0x10612, m.l(0x117C))
+    T.F_d820(m, 0xA890)
+    cockpit.sound(m, 0x5DE, m.ds, 0, 0x7F, 0x40, 1)
+    m.d[0x84EE:0x84EE + 0x1A] = s.inputs
+    mouse_to(m, m.w(0x84EE), m.w(0x84F0))
+    mission.F_2a1a4(m, 0, 0)

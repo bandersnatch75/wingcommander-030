@@ -1250,7 +1250,7 @@ scene_play:
 	move.l	4(a0),a0
 	bsr	.logic0
 	bne	.err
-	bsr	.show
+	bsr	scene_show
 	sf	d7
 .m:	bsr	vsync
 	lea	state_mem,a5
@@ -1261,7 +1261,7 @@ scene_play:
 	move.l	8(a0),a0
 	bsr	.logic0
 	bne	.err
-	bsr	.show
+	bsr	scene_show
 .b:	move.b	mouse_buttons,d0	; left button pressed : a click
 	move.b	tmn_buttons,d1
 	move.b	d0,tmn_buttons
@@ -1341,7 +1341,9 @@ scene_play:
 	jsr	(a0)
 	moveq	#0,d0
 	rts
-.show:	movem.l	d2-d7,-(sp)		; the screen with the cursor (bar_cursor) shown, then its lines
+; The screen with the cursor (bar_cursor) shown, then its lines put back (and converted again).
+scene_show:
+	movem.l	d2-d7,-(sp)		; the screen with the cursor (bar_cursor) shown, then its lines
 	lea	state_mem,a5		;  put back (and converted again)
 	move.l	$84f7(a5),p_img
 	move.w	bar_cursor,p_idx
@@ -1405,6 +1407,79 @@ scene_play:
 	moveq	#0,d0
 .l1:	mulu	#320/16,d0
 	rts
+
+; The navigation map in flight (navmap.i : map_fl_*), interactive : a turn per VBL (clock 84B4) : the map
+; drawn, an event : the mouse moved (class 13), a click (left button : 2), a key (3 : Return, Space,
+; Esc : the end ; N : the next point ; keypad : the cursor) -> d0.l = 0, or -1 (a branch not done).
+map_play:
+	movem.l	d2-d7/a2-a4,-(sp)
+	lea	map_fl_start,a0
+	bsr	logique
+	tst.l	d0
+	bmi	.r
+	move.w	#1,disp_dac_change	; (screen converted whole)
+	clr.w	bar_cursor
+	bsr	kb_reset
+	clr.l	mouse_dx
+	move.b	mouse_buttons,tmn_buttons
+.l:	bsr	clock50			; (the clock 84B4)
+	mulu.l	#6,d0
+	divu.l	#5,d0
+	lea	state_mem,a5
+	move.l	d0,$84b4(a5)
+	lea	map_fl_draw,a0
+	bsr	logique
+	tst.l	d0
+	bmi	.r
+	moveq	#0,d6			; event : class d6, code d7
+	moveq	#0,d7
+	lea	state_mem,a5
+	bsr	mouse_poll
+	tst.w	d0
+	beq.s	.c
+	moveq	#13,d6
+.c:	move.b	mouse_buttons,d0	; left button pressed : a click
+	move.b	tmn_buttons,d1
+	move.b	d0,tmn_buttons
+	not.b	d1
+	and.b	d1,d0
+	btst	#0,d0
+	beq.s	.k
+	moveq	#2,d6
+	bra.s	.e
+.k:	cmp.w	#13,d6
+	beq.s	.e
+	bsr	kb_next
+	tst.w	d0
+	beq.s	.e
+	moveq	#3,d6
+	move.w	d0,d7
+	cmp.w	#$67,d0			; (Atari numeric pad -> PC codes)
+	blt.s	.e
+	cmp.w	#$72,d0
+	bgt.s	.e
+	move.b	.pad-$67(pc,d0.w),d7
+.e:	move.w	d6,mp_cls
+	move.w	d7,mp_code
+	lea	.ev(pc),a0
+	bsr	logique
+	tst.l	d0
+	bmi.s	.r
+	move.l	d0,d5
+	bsr	scene_show
+	bsr	vsync
+	tst.l	d5
+	beq	.l
+	lea	map_fl_finish,a0
+	bsr	logique
+	move.w	#1,disp_dac_change
+.r:	movem.l	(sp)+,d2-d7/a2-a4
+	rts
+.ev:	move.w	mp_cls,d0
+	move.w	mp_code,d1
+	bra	map_fl_event
+.pad:	dc.b	$47,$48,$49,$4B,$4C,$4D,$4F,$50,$51,$52,$53,$1C	; ($67-$72 : 7 8 9 4 5 6 1 2 3 0 . Enter)
+	even
 
 ; The mouse : relative moves of ikbd.i, the cursor kept on the screen (84EE, 84F0 ; 84A4, 84A6) ->
 ; d0.w = 1 if it moved, else 0. Modifies d1-d2.
@@ -1541,6 +1616,16 @@ one_turn:
 .z:	moveq	#0,d0
 	bra.s	.f
 .b:	lea	loop_turn,a0
+	bsr	logique
+	tst.b	map_request		; key N : the navigation map, then the turn's end
+	beq.s	.f
+	tst.l	d0
+	bmi.s	.f
+	bsr	map_play
+	clr.b	map_request
+	tst.l	d0
+	bmi.s	.f
+	lea	loop_turn_rest,a0
 	bsr	logique
 .f:
 	ifd	SUM_STATE		; (test : sum of the DGROUP after each turn -> SOMME.BIN)
@@ -2241,6 +2326,8 @@ kb_held:	ds.b	128		; keys held (kb_next)
 kb_tables:	ds.l	1		; TOS keyboard tables (Keytbl), 0 : not read yet
 nc_call:	ds.l	1		; new campaign : routine called by .logic0
 scene_tab:	ds.l	1		; scene_play : the scene's routines
+mp_cls:		ds.w	1		; map_play : the event
+mp_code:	ds.w	1
 bt_k:		ds.w	1		; bar_talk : the conversation
 nc_c282:	ds.w	1		; C282, 9D90 kept during the stages
 nc_9d90:	ds.w	1

@@ -75,7 +75,8 @@ def F_24c6d(m, i, mode):
     """Screen i in mode `mode` (C: 4; N: 5): view 0 only; a damaged system (0x222c0(3), and (4) for
     the radio): error message (not done); else sound 0x5de; mode changed: pushed modes popped,
     redrawn, mode 4: 0x25e36, else the base's mode; the screens (0x24a1f). Same mode: mode 4 the
-    menu refreshed (0x25f58), others not done."""
+    menu refreshed (0x25f58), mode 5 of the right screen the navigation map (0x32e7f : m.map_request),
+    others not done."""
     if m.w(0x6624) != 0:
         return
     if ia.F_222c0(m, 3) or mode == 4 and ia.F_222c0(m, 4):
@@ -91,6 +92,8 @@ def F_24c6d(m, i, mode):
         instruments.F_24a1f(m)
     elif mode == 4:
         F_25dc4(m)
+    elif (i, mode) == (1, 5):
+        m.map_request()
     else:
         raise ia.NotModelled("screen %d again in mode %d (0x24c6d)" % (i, mode))
 
