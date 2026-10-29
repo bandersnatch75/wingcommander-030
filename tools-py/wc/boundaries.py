@@ -47,10 +47,10 @@ class Falcon:
         self.nsons_falcon = getattr(self, "nsons_falcon", 0) + 1
         return self.nsons_falcon
 
-    def entree(self, kind):
+    def read_input(self, kind):
         if kind in ("cursor", "d8d"):
             return 0, None
-        return super().entree(kind)
+        return super().read_input(kind)
 
 
 class MemFalcon(Falcon, ia.Mem):

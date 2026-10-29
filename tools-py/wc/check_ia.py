@@ -201,7 +201,7 @@ SITES = {0x2CA96: (0x24F77, 0x2CA9B),
          0x5599: (0x7A46, 0x559D), 0x55A9: (0x7A5E, 0x55AD), 0x6CED: (0x7A76, 0x6CF1),
          0x6D4F: (0x7A5E, 0x6D53), 0x6D6D: (0x7A5E, 0x6D71)}
 # input module (outside the model : events, states, cursor) : returns and writes recorded
-ENTREES = {0xE990: ("peek", 1), 0xEAEA: ("poll", 0), 0xE955: ("state", None),
+INPUT_FUNCS = {0xE990: ("peek", 1), 0xEAEA: ("poll", 0), 0xE955: ("state", None),
            0xEAD0: ("d8d", None), 0xCA76: ("cursor", None)}   # (index of the pointer argument)
 PILOT_SOUND = 0xB343                      # outside the model : its handles are recorded and replayed
 SOUND_COMMANDS = 0x1B25                   # (sounds of the commands of the player : 0x18:0x7a5)
@@ -396,7 +396,7 @@ def main():
             sounds.append(ia.s32((b.r('dx') << 16) | b.r('ax')))
 
     def ent_entry(off):
-        kind, iptr = ENTREES[off]
+        kind, iptr = INPUT_FUNCS[off]
 
         def f(mu, addr, size, _):
             if wait_ent or wait_disp or before_site:   # (called by another boundary)
@@ -419,11 +419,11 @@ def main():
         ev = struct.unpack("<8h", after[ptr:ptr + 16]) if ptr is not None else None
         inputs_log.append((kind, [(x, after[x]) for x in range(lim) if before[x] != after[x]],
                         struct.unpack("<h", struct.pack("<H", b.r('ax')))[0], ev))
-    for off in ENTREES:
+    for off in INPUT_FUNCS:
         a_ = address(b, off)
         b.mu.hook_add(UC_HOOK_CODE, ent_entry(off), None, a_, a_)
 
-    def entree(off):
+    def entry(off):
         model, nargs, render = FUNCTIONS[off]
         expected = EXE[off:off + 8]
         if 0x9A in expected[:5]:              # (far call : segment relocated in memory)
@@ -478,7 +478,7 @@ def main():
         m = ia.Mem(before, test_flight.TABLES)
         m.sounds = iter(sounds[n0:])
         m.displays = iter(disps[a0:])
-        m.inputs_log = iter(inputs_log[n0e:])
+        m.inputs = iter(inputs_log[n0e:])
         try:
             r = model(m, *args)
         except ia.NonModelise as e:
@@ -516,7 +516,7 @@ def main():
                 continue
             if (off, addr) not in func_addr:
                 func_addr.add((off, addr))
-                b.mu.hook_add(UC_HOOK_CODE, entree(off), None, addr, addr)
+                b.mu.hook_add(UC_HOOK_CODE, entry(off), None, addr, addr)
     hook_functions()
     for off in (PILOT_SOUND, SOUND_COMMANDS):
         addr = address(b, off)
@@ -595,7 +595,7 @@ def main():
         # recognised at each instruction (start of 6 bytes, then the check of each hook).
         glob[0] = True
         signes = {}
-        for off, hook in [(o, entree) for o in choice] + [(o, disp_entry) for o in DISPLAY]:
+        for off, hook in [(o, entry) for o in choice] + [(o, disp_entry) for o in DISPLAY]:
             if off < 0x20BC0:
                 continue
             mask = _mask(off)
@@ -620,8 +620,8 @@ def main():
             for off, sig, mask, f in signes.get(bytes(mu.mem_read(addr, 6)), ()):
                 if (off, addr) in func_addr or (off, addr) in disp_addr:   # (already a fixed hook)
                     continue
-                lu = mu.mem_read(addr, 24)
-                if all(lu[k] == sig[k] for k in range(24) if mask[k]):
+                got = mu.mem_read(addr, 24)
+                if all(got[k] == sig[k] for k in range(24) if mask[k]):
                     f(mu, addr, size, _)
         h_glob = [None]
         if not fname:
@@ -635,8 +635,8 @@ def main():
         def head(mu, addr, size, _):
             if stage or mu.mem_read(addr, 1)[0] != sig_e[0]:
                 return
-            lu = mu.mem_read(addr, 24)
-            if all(lu[k] == sig_e[k] for k in range(24) if msq_e[k]):
+            got = mu.mem_read(addr, 24)
+            if all(got[k] == sig_e[k] for k in range(24) if msq_e[k]):
                 stage["front"] = (bytes(mu.mem_read(ds, 0x10000)), len(sounds), len(disps),
                                   len(inputs_log), b.r('sp'))
         # Campaign : mission (a, b) of 0x40514, from the entry of 0x305c7 (overlay 1150, recognised
@@ -648,8 +648,8 @@ def main():
         def head_campaign(mu, addr, size, _):
             if stage or mu.mem_read(addr, 1)[0] != sig_p[0]:
                 return
-            lu = mu.mem_read(addr, 24)
-            if not all(lu[k] == sig_p[k] for k in range(24) if msq_p[k]):
+            got = mu.mem_read(addr, 24)
+            if not all(got[k] == sig_p[k] for k in range(24) if msq_p[k]):
                 return
             wait_disp.clear()
             before_site.clear()
@@ -688,7 +688,7 @@ def main():
                     pickle.dump((before, after, sounds[n0:], disps[a0:], inputs_log[e0:])
                                 + ((stage["mission"],) if fname else ()), f)
             m = ia.Mem(before, test_flight.TABLES)
-            m.sounds, m.displays, m.inputs_log = iter(sounds[n0:]), iter(disps[a0:]), iter(inputs_log[e0:])
+            m.sounds, m.displays, m.inputs = iter(sounds[n0:]), iter(disps[a0:]), iter(inputs_log[e0:])
             try:
                 if fname:
                     name = "mission %d, %d (0x305c7, 0x6e29 -> first turn)" % stage["mission"]
@@ -717,7 +717,7 @@ def main():
         hook_sites()
     if everywhere_g:                        # (overlays loaded then moved : their entries recognised
         sigs = {}                        #  at each instruction, by their first bytes ; also
-        for off, hook in [(o, entree) for o in choice] + [(o, disp_entry) for o in DISPLAY]:
+        for off, hook in [(o, entry) for o in choice] + [(o, disp_entry) for o in DISPLAY]:
             if off >= 0x20BC0:           #  the displays)
                 sigs.setdefault(EXE[off:off + 6], []).append((off, EXE[off:off + 24], _mask(off),
                                                               hook(off)))
@@ -728,8 +728,8 @@ def main():
             for off, sig, mask, f in sigs.get(bytes(mu.mem_read(addr, 6)), ()):
                 if (off, addr) in func_addr or (off, addr) in disp_addr:
                     continue
-                lu = mu.mem_read(addr, 24)
-                if all(lu[k] == sig[k] for k in range(24) if mask[k]):
+                got = mu.mem_read(addr, 24)
+                if all(got[k] == sig[k] for k in range(24) if mask[k]):
                     f(mu, addr, size, _)
         b.mu.hook_add(UC_HOOK_CODE, partout2)
     p0, t0 = b.step, b.ticks

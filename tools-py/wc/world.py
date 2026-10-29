@@ -144,13 +144,13 @@ class World(boundaries.Falcon, pc.MemPC):
     def sound(self):
         return 0
 
-    def turn(self, entrees):
+    def turn(self, inputs_):
         """Inputs of a loop turn (test_ia68.script_inputs : keyboard, peek, states, events)."""
-        keyboard, peek, states, evs = entrees
+        keyboard, peek, states, evs = inputs_
         self.file = [("keyboard", keyboard, None), ("peek", peek[0], peek)] + [
             ("state", e, None) for e in states] + [("poll", e[0], e) for e in evs]
 
-    def entree(self, kind):
+    def read_input(self, kind):
         if kind in ("d8d", "cursor"):
             return 0, None
         if not getattr(self, "file", None) or self.file[0][0] != kind:

@@ -100,7 +100,7 @@ class Bench:
         self.port60 = 0
         self.p64 = 0x1C             # state of the keyboard controller (bit 0 : byte to read)
         self.pit = 0xFFFF           # counter of channel 0 : goes down at each read (waits)
-        self.pit_octet = 0
+        self.pit_byte = 0
         self.keys = []           # queue of int 16h : (scan << 8) | ascii
         self.files = {}          # handle -> [path, contents (bytearray), position, written]
         self.dta = (0, 0x80)
@@ -137,7 +137,7 @@ class Bench:
     def lin(self, seg, off):
         return ((seg << 4) + off) & 0xFFFFF
 
-    def lit(self, seg, off, n):
+    def read_mem(self, seg, off, n):
         return bytes(self.mu.mem_read(self.lin(seg, off), n))
 
     def string(self, seg, off, over=0):
@@ -273,12 +273,12 @@ class Bench:
         if port == 0x64:
             return self.p64
         if port == 0x40:                        # channel 0 of the PIT : low byte then high
-            if self.pit_octet == 0:
+            if self.pit_byte == 0:
                 self.pit = (self.pit - 12) & 0xFFFF
                 v = self.pit & 0xFF
             else:
                 v = self.pit >> 8
-            self.pit_octet ^= 1
+            self.pit_byte ^= 1
             return v
         if port == 0x201:                       # joystick absent
             return 0xFF
@@ -300,7 +300,7 @@ class Bench:
             self.dac[self.dac_i % 768] = value & 0x3F
             self.dac_i += 1
         elif port == 0x43:
-            self.pit_octet = 0
+            self.pit_byte = 0
         elif port in (0x388, 0x389, 0x20, 0x21, 0xA0, 0xA1, 0x40, 0x41, 0x42, 0x61, 0x3C4, 0x3C5,
                       0x3CE, 0x3CF, 0x3D4, 0x3D5, 0x3C2, 0x3C0, 0x201):
             pass
@@ -557,7 +557,7 @@ class Bench:
             self.w('ax', len(data))
         elif ah == 0x40:
             h, n = self.r('bx'), self.r('cx')
-            data = self.lit(self.r('ds'), self.r('dx'), n)
+            data = self.read_mem(self.r('ds'), self.r('dx'), n)
             if h in (1, 2):
                 sys.stderr.write(data.decode("latin-1"))
             else:
@@ -767,7 +767,7 @@ def main():
     ap.add_argument("ticks", type=int, nargs="?", default=600)
     ap.add_argument("-i", "--images", help="folder : one image every 60 ticks")
     ap.add_argument("-t", "--trace", action="store_true")
-    ap.add_argument("-s", "--script", help="fname d'entrees (see Bench.play)")
+    ap.add_argument("-s", "--script", help="file of inputs (see Bench.play)")
     ap.add_argument("-p", "--step", help="file .npz : DGROUP at the entry of each flight step")
     a = ap.parse_args()
     import time

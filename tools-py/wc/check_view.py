@@ -79,7 +79,7 @@ def main():
             e[y, :step] = np.frombuffer(bytes(mu.mem_read(seg * 16 + o, step)), np.uint8)
         return e, step, y1 + 1
 
-    def entree(off):
+    def entry(off):
         def f(mu_, addr, size, _):
             sp = b.r('sp')
             ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
@@ -170,7 +170,7 @@ def main():
     nearest = [0]
     for off in FUNCTIONS:
         a_ = b.base * 16 + off - 0x1200
-        hooks[off] = mu.hook_add(UC_HOOK_CODE, entree(off), None, a_, a_)
+        hooks[off] = mu.hook_add(UC_HOOK_CODE, entry(off), None, a_, a_)
     p0, t0 = b.step, b.ticks
     keys = ["up", "down", "left", "right", "+", "-"]
     while b.step < p0 + npas and b.ticks < t0 + 8 * npas and b.done is None:

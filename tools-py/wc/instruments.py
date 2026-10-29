@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import ia  # noqa: E402
 import pilots as P  # noqa: E402
 import wctext as T  # noqa: E402
-from cockpit import (SCREEN, TEAM, X_SCR, F_215d3, F_221c4, octet, s8, s16, sound,  # noqa: E402
+from cockpit import (SCREEN, TEAM, X_SCR, F_215d3, F_221c4, byte, s8, s16, sound,  # noqa: E402
                      F_23dcc, F_21b55, F_21bac)
 
 TYPE, PROF, CLASS = 0xBD1A, 0xB862, 0xBFF8
@@ -113,7 +113,7 @@ def F_240b1(m):
             m.sb(0xC284, m.b(0xD240 + rem(di, n)))
     if s8(m.b(0xC284)) != before:
         if before != -1:
-            if octet(m, 0xC284) == 0xFF or m.w(TEAM + 2 * before) != m.w(TEAM + 2 * si):
+            if byte(m, 0xC284) == 0xFF or m.w(TEAM + 2 * before) != m.w(TEAM + 2 * si):
                 m.sw(0x6641, 0)
         m.sw(0x6638, -1)
 
@@ -285,7 +285,7 @@ def F_21d42(m):
             continue
         x = m.w(0x436A + 14 * c + 2 * i)
         y = m.w(0x43B0 + 14 * c + 2 * i)
-        idx = s8(m.b((0x4419 if octet(m, FLAG_BITS + i) == 1 else 0x43F6) + 7 * c + i))
+        idx = s8(m.b((0x4419 if byte(m, FLAG_BITS + i) == 1 else 0x43F6) + 7 * c + i))
         P.tm_image(m, SCREEN, x, y, m.l(0x9EF8), idx)
         m.sb(0x8CA8 + i, m.b(FLAG_BITS + i))
 
@@ -324,7 +324,7 @@ def F_21889(m, field, string):
     T.F_d83e(m, m.w(t + 4), m.w(t + 2))
     T.F_10990(m, T.string_near(m, string))
     y = m.w(t + 4)
-    F_215e6(m, SCREEN, m.w(c + 2), y, m.w(t + 6), y + m.fw(T.font(m)) - 1, octet(m, 0x2E16))
+    F_215e6(m, SCREEN, m.w(c + 2), y, m.w(t + 6), y + m.fw(T.font(m)) - 1, byte(m, 0x2E16))
     m.sw(t + 6, m.w(c + 2))
 
 
@@ -374,11 +374,11 @@ def F_2314b(m, i):
     if t < 0xB:
         return None
     if t == 0xC:
-        return octet(m, 0x2E1A if e == 1 else (0x2E18 if e == 0 else 0x2E1C))
+        return byte(m, 0x2E1A if e == 1 else (0x2E18 if e == 0 else 0x2E1C))
     if t == 0xD:
-        return octet(m, 0x2E1D if e == 1 else (0x2E17 if m.w(CLASS + 2 * i) == 8 else 0x2E1F))
+        return byte(m, 0x2E1D if e == 1 else (0x2E17 if m.w(CLASS + 2 * i) == 8 else 0x2E1F))
     if m.b(0xC284 + i) == 0:
-        return octet(m, 0x2E19)
+        return byte(m, 0x2E19)
     return None
 
 
@@ -430,7 +430,7 @@ def F_231de(m):
     if c != -1:
         col = F_2314b(m, c)
         if col is not None:
-            col = col if rem(m.w(0xC0B8), 2) != 0 else octet(m, 0x2E16)
+            col = col if rem(m.w(0xC0B8), 2) != 0 else byte(m, 0x2E16)
             P.tm_point(m, SCREEN, m.w(PX + 2 * c), m.w(PY + 2 * c), col)
 
 
@@ -439,7 +439,7 @@ def F_2211a(m, i):
     """Screen i cleared (colour 2E16 ; mode 0 : frame, outside the model) ; mode kept at CA46 + 2 i."""
     if ia.F_22029(m, i) == 0:
         raise ia.NonModelise("cockpit screen off (0x23f12)")
-    P.tm_fill(m, 0x9F4A if i == 1 else 0x9F36, octet(m, 0x2E16))
+    P.tm_fill(m, 0x9F4A if i == 1 else 0x9F36, byte(m, 0x2E16))
     m.sw(0xCA46 + 2 * i, ia.F_22029(m, i))
 
 
@@ -456,9 +456,9 @@ def F_25480(m):
     half) and its shields (images of [A99E])."""
     T.F_7597(m, 0x9F24, m.w(0x9F4E), m.w(0x9F50), 0xA70, 2)
     if m.w(0x6641) != 0:
-        T.F_10990(m, T.string_near(m, 0xA71), octet(m, 0x2E1A), 0xA78, octet(m, 0x2E22))
+        T.F_10990(m, T.string_near(m, 0xA71), byte(m, 0x2E1A), 0xA78, byte(m, 0x2E22))
     else:
-        T.F_10990(m, T.string_near(m, 0xA89), octet(m, 0x2E22), 0xA8E)
+        T.F_10990(m, T.string_near(m, 0xA89), byte(m, 0x2E22), 0xA8E)
     c = s8(m.b(0xC284))
     if c != -1 and (m.w(TYPE + 2 * c) < 0xC or m.w(STATE + 2 * c) == 9):
         m.sb(0xC284, 0xFF)
@@ -527,7 +527,7 @@ def F_2575d(m):
             m.sw(0x663F, 0)
     elif m.w(0x6636) != 0:
         F_215e6(m, 0x9F4A, m.w(0x9F4E), s16(m.w(0x9F54) - 6), m.w(0x9F52), m.w(0x9F54),
-                octet(m, 0x2E16))
+                byte(m, 0x2E16))
         m.sw(0x6636, 0)
 
 
@@ -582,7 +582,7 @@ def F_22848(m, n):
     and point not seen yet), else [D25F] (near pointer)."""
     if m.b(0xBD18) <= n:
         return 0x87D
-    if octet(m, m.w(0xD261 + 0x19 * n)) == 0x3F and not _nav_flags(m, n, 4):
+    if byte(m, m.w(0xD261 + 0x19 * n)) == 0x3F and not _nav_flags(m, n, 4):
         return 0x882
     return m.w(0xD25F + 0x19 * n) & 0xFFFF
 
@@ -687,7 +687,7 @@ def F_224e6(m):
     """Weapon leaving on the weapons screen (76D : image in [A864], -1 : nothing) : background freed (TM 8,
     buffer 769), the image goes up (or down : type 0x21) by 76E pixels (growing), background saved and
     image drawn if screen 0 is in mode 1 ; end when it leaves the area (9F3C - 10, 9F40)."""
-    if octet(m, 0x76D) == 0xFF:
+    if byte(m, 0x76D) == 0xFF:
         return
     see = 1 if m.w(0x6624) == 0 and ia.F_22029(m, 0) == 1 else 0
     if m.b(0x76F) != 0:
@@ -803,14 +803,14 @@ def F_22bb7(m, n, force):
     if m.b(0x660D) == n:
         if force or not F_22b9c(m) or di == -1 or m.b(0xD25D + r) == m.w(0xD3E6):
             msg = 0x8E6 if _nav_flags(m, n, 1) else 0x8F6
-            F_21bac(m, msg, m.ds, octet(m, 0x2E19), 4)
+            F_21bac(m, msg, m.ds, byte(m, 0x2E19), 4)
             other = cont = 1
         elif not (t == 1 and m.b(0x6EA6 + 0x2A * c) == 1):
             name = T.string_near(m, m.w(0x49DC + 0x6F * m.w(CLASS + 2 * di)))
             t_ = b"Wait for " + name + b"\0"
             a = m.w(0x779) & 0xFFFF
             m.d[a:a + len(t_)] = t_
-            F_21bac(m, m.w(0x779), m.ds, octet(m, 0x2E19), 4)
+            F_21bac(m, m.w(0x779), m.ds, byte(m, 0x2E19), 4)
     if t != 1 and other:
         if not _nav_flags(m, n, 1) and di != -1 and m.b(0xD25D + r) == m.w(0xD3E6) \
                 and m.w(CLASS + 2 * di) != 8:
@@ -902,7 +902,7 @@ def F_225d3(m):
     F_2211a(m, 0)
     T.F_7597(m, 0x9F02, m.w(0x9F3A), m.w(0x9F3C), 0x83F, 2)
     y = s16(m.w(0x9F3C) + 5)
-    P.tm_line(m, 0x9F36, s16(m.w(0x9F3A) + 2), y, s16(m.w(0x9F3E) - 2), y, octet(m, 0x2E1C))
+    P.tm_line(m, 0x9F36, s16(m.w(0x9F3A) + 2), y, s16(m.w(0x9F3E) - 2), y, byte(m, 0x2E1C))
     a = 0x770 if m.w(0x6632) == -1 else m.w(0x49DC + 0x6F * m.w(si))
     c = m.w(0x6630)
     b = 0x770 if c == -1 else (0x84E if c == 0x80 else m.w(0x49DC + 0x6F * c))
@@ -934,7 +934,7 @@ def F_3e9f7(m):
         _dac(m, 0xB9 + si, a)
     m.d[0x9EFC:0x9F02] = c
     m.sw(0x9F00, 8)
-    _dac(m, octet(m, 0x2E25), 0x9EFC)
+    _dac(m, byte(m, 0x2E25), 0x9EFC)
 
 
 def _dac(m, i, a):
@@ -965,9 +965,9 @@ def F_3ea73(m, v):
     if F_221c4(m):
         import cockpit
         cockpit.F_26004(m)
-    if octet(m, 0x3BEE) == v:
+    if byte(m, 0x3BEE) == v:
         if m.w(0xA812) != 0:
-            P.tm_fill(m, 0xA812, octet(m, 0x2E25))
+            P.tm_fill(m, 0xA812, byte(m, 0x2E25))
         else:
             F_5386(m)
         return
@@ -976,7 +976,7 @@ def F_3ea73(m, v):
     saved = bytes(m.d[0x9EA2:0x9EB2])
     for k, val in enumerate((0, 0, 0x13F, 0xC7)):
         m.sw(0x9EA6 + 2 * k, val)
-    P.tm_fill(m, 0xA83C, octet(m, 0x2E16))
+    P.tm_fill(m, 0xA83C, byte(m, 0x2E16))
     m.sb(0x3BEE, v)
     m.sb(0x9D64, m.b(0xBFF4) + 0x11)
     if v in (4, 6, 7):                       # full screen (4 : 320 x 128 at y = 24, frame 2E06 ;
@@ -1025,5 +1025,5 @@ def F_3ea73(m, v):
 def F_5386(m):
     """Buffer of the view allocated (0xdc35) and filled with the background, if it does not exist."""
     if m.w(0xC2) != 0 and m.w(0xA812) == 0:
-        if m.boundary(0xDC35, 0xA812, octet(m, 0x2E25), 0x20) & 0xFFFF == 0:
+        if m.boundary(0xDC35, 0xA812, byte(m, 0x2E25), 0x20) & 0xFFFF == 0:
             raise ia.NonModelise("memoire insuffisante (0x61bd)")

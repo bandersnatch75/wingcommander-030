@@ -44,7 +44,7 @@ def F_d83e(m, y, x):
     m.sw(c + 4, y)
 
 
-def _glyph(m, c, ch, haut, width, y):
+def _glyph(m, c, ch, height, width, y):
     """TM.DRV entry 0 (0x4925) : drawing of character ch at (x of the context, y). Colours of the context
     = those of the font : direct copy ; else recolouring table of the driver (cs:0x4819, colours
     1 and 2 of the font replaced by those of the context for the time of the drawing), 0xFF transparent.
@@ -59,7 +59,7 @@ def _glyph(m, c, ch, haut, width, y):
     p1, p2 = m.fb(pol, 2), m.fb(pol, 3)
     x = m.w(c + 2)
     if (c1, c2) == (p1, p2):
-        for r in range(haut):
+        for r in range(height):
             d = seg * 16 + ((m.w(table + 2 * (y + r)) + x) & 0xFFFF)
             m.ram[d:d + width] = m.ram[src:src + width]
             src += width
@@ -68,7 +68,7 @@ def _glyph(m, c, ch, haut, width, y):
         rec = bytearray(m.ram[tm + 0x4819:tm + 0x4819 + 256])
         rec[p1] = c1
         rec[p2] = c2
-        for r in range(haut):
+        for r in range(height):
             d = seg * 16 + ((m.w(table + 2 * (y + r)) + x) & 0xFFFF)
             for k in range(width):
                 v = rec[m.ram[src + k]]
@@ -107,7 +107,7 @@ def chr_(m, ch):
         new_line(m)
         return
     pol = font(m)
-    haut = m.fw(pol)
+    height = m.fw(pol)
     width = m.fb(pol, 4 + ch)
     while True:
         c = ctx(m)
@@ -116,9 +116,9 @@ def chr_(m, ch):
             break
         new_line(m)
     y = m.w(c + 4)
-    if s16(y + haut) > m.w(desc + 0xA):
+    if s16(y + height) > m.w(desc + 0xA):
         return
-    _glyph(m, c, ch, haut, width, y)
+    _glyph(m, c, ch, height, width, y)
 
 
 def string_near(m, a):

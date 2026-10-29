@@ -84,7 +84,7 @@ def main():
     def state_addr(ram):
         return struct.unpack_from("<H", ram, ds * 16 + 0x7A8C)[0] * 16 + 0x4AA
 
-    def entree(name, check_code=True):
+    def entry(name, check_code=True):
         off_ = cockpit.SITES[name][0]
         msq = check_ia._mask(off_, 16)
         expected = check_ia.EXE[off_:off_ + 16]
@@ -152,22 +152,22 @@ def main():
                       f"{struct.unpack_from('<6H', ram1, ds * 16 + 0xA812)} C2 {struct.unpack_from('<h', ram1, ds * 16 + 0xC2)}")
             return True
         r = m.ram
-        bas, haut = ss * 16 + ((sp - 0x800) & 0xFFFF), ss * 16 + sp + 0x40
+        low, high = ss * 16 + ((sp - 0x800) & 0xFFFF), ss * 16 + sp + 0x40
         gaps = [x for x in range(ds * 16, ds * 16 + 0x10000)
-                  if r[x] != ram1[x] and x - ds * 16 not in NOISE and not bas <= x < haut]
+                  if r[x] != ram1[x] and x - ds * 16 not in NOISE and not low <= x < high]
         # pointers to local variables (text context 80CC, current text 80E2 : 0x235b0) :
         # stack of the original, area LOCALS of the model
         for a in (0x80CC, 0x80E2):
             vo = struct.unpack_from("<H", ram1, ds * 16 + a)[0]
             vm = struct.unpack_from("<H", r, ds * 16 + a)[0]
-            if vo != vm and bas <= ds * 16 + vo < haut + 0x100 \
+            if vo != vm and low <= ds * 16 + vo < high + 0x100 \
                     and cockpit.LOCALS <= vm < cockpit.LOCALS + 0x200:
                 gaps = [x for x in gaps if x - ds * 16 not in (a, a + 1)]
         v = np.frombuffer(ram1, np.uint8)
         mo = np.frombuffer(bytes(r), np.uint8)
         av = np.frombuffer(bytes(ram0), np.uint8)
         outside = np.nonzero((mo != av) & (mo != v))[0]
-        gaps += [int(x) for x in outside if not ds * 16 <= x < ds * 16 + 0x10000 and not bas <= x < haut
+        gaps += [int(x) for x in outside if not ds * 16 <= x < ds * 16 + 0x10000 and not low <= x < high
                    and x not in noise_lin]
         gaps += [int(x) for x in np.nonzero(mo[VGA[0]:VGA[1]] != v[VGA[0]:VGA[1]])[0] + VGA[0]
                    if not (mo[x] != av[x])]
@@ -261,7 +261,7 @@ def main():
         """Linear address of the resident entry point (VROOMM stub) of the function off of an
         overlay : mandatory passage of the far calls, at a fixed address."""
         for o in check_ia.OVS:
-            for k, e in enumerate(o["entrees"]):
+            for k, e in enumerate(o["entries"]):
                 if o["fname"] + e == off:
                     return b.base * 16 + o["seg"] * 16 + 0x20 + 5 * k
         return None
@@ -271,7 +271,7 @@ def main():
     for name in choice:
         off = cockpit.SITES[name][0]
         if off >= 0x20BC0 and stub(off):
-            mu.hook_add(UC_HOOK_CODE, entree(name, check_code=False), None, stub(off), stub(off))
+            mu.hook_add(UC_HOOK_CODE, entry(name, check_code=False), None, stub(off), stub(off))
 
     def hook():
         check_ia._LOADED.clear()
@@ -294,7 +294,7 @@ def main():
                 continue
             if (name, addr) not in placed:
                 placed.add((name, addr))
-                mu.hook_add(UC_HOOK_CODE, entree(name), None, addr, addr)
+                mu.hook_add(UC_HOOK_CODE, entry(name), None, addr, addr)
     hook()
     b.after_read.append(lambda b_, path, *_: hook() if "WC.EXE" in str(path).upper() else None)
     if prep:
@@ -302,7 +302,7 @@ def main():
         # (sites and boundaries) are recognised at each instruction, up to the first turn (0x6ec4)
         signes = {}
         functions_ovl = {n for n in choice if cockpit.SITES[n][0] >= 0x20BC0}
-        for off, f in ([(cockpit.SITES[n][0], entree(n, check_code=False)) for n in choice]
+        for off, f in ([(cockpit.SITES[n][0], entry(n, check_code=False)) for n in choice]
                        + [(o, fr_entry(o)) for o in cockpit.BOUNDARIES]):
             if off >= 0x20BC0:
                 signes.setdefault(check_ia.EXE[off:off + 6], []).append(
@@ -320,8 +320,8 @@ def main():
             if mu_.mem_read(addr, 1)[0] != 0x55:
                 return
             for sig, mask, f in signes.get(bytes(mu_.mem_read(addr, 6)), ()):
-                lu = mu_.mem_read(addr, 24)
-                if all(lu[k] == sig[k] for k in range(24) if mask[k]):
+                got = mu_.mem_read(addr, 24)
+                if all(got[k] == sig[k] for k in range(24) if mask[k]):
                     f(mu_, addr, size, x)
         if fname:                      # (campaign : hooks everywhere after the briefing)
             b.click(300, 50)

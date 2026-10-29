@@ -107,9 +107,9 @@ class MemSuivie(ia.Mem):
     def display(self, off, *args):
         return 0 if self.loop is not None else super().display(off, *args)
 
-    def entree(self, kind):
+    def read_input(self, kind):
         if self.loop is None:
-            return super().entree(kind)
+            return super().read_input(kind)
         if kind in ("d8d", "cursor"):
             return 0, None
         if not self.loop or self.loop[0][0] != kind:

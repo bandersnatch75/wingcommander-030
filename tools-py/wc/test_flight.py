@@ -310,7 +310,7 @@ def step_real(b, nsteps, seed=7):
         if any(o["aim_" + a] for a in ("pitch", "yaw", "roll")):
             note("actuator of the AI, aimed angle not zero", ok, ())
 
-    def entree(name, read, check, nargs, off):
+    def entry(name, read, check, nargs, off):
         expected = EXE[off:off + 8]
         def f(mu, address, size, _):
             if bytes(mu.mem_read(address, 8)) != expected:
@@ -328,7 +328,7 @@ def step_real(b, nsteps, seed=7):
             check, e = waiting.pop(address)
             check(e, dg())
 
-    def souris(button):
+    def mouse_hook(button):
         """Mouse branch of 0x5aed : notches computed (bp-6, di) from the cursor (bp-0x12,
         bp-0x10) ; check at 0x5d95 (without button) / 0x5d2a (button : roll)."""
         def f(mu, address, size, _):
@@ -353,9 +353,9 @@ def step_real(b, nsteps, seed=7):
             (o1135 + 0x2D09B - 0x2C8B0, ("setpoint", cons_entry, cons_return, 3, 0x2D09B)),
             (o1135 + 0x2F80D - 0x2C8B0, ("afterburner", pc_entry, pc_return, 2, 0x2F80D)),
             (o1135 + 0x2CEB6 - 0x2C8B0, ("actuator", rot_entry, act_return, 1, 0x2CEB6))):
-        b.mu.hook_add(UC_HOOK_CODE, entree(*args_), None, a, a)
+        b.mu.hook_add(UC_HOOK_CODE, entry(*args_), None, a, a)
     for off, button in ((0x5D95, False), (0x5D2A, True)):
-        b.mu.hook_add(UC_HOOK_CODE, souris(button), None, res(off), res(off))
+        b.mu.hook_add(UC_HOOK_CODE, mouse_hook(button), None, res(off), res(off))
 
     # the player manoeuvres : random mouse (right button : roll), keys of the stick, of the
     # speed and of the afterburner

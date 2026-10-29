@@ -57,13 +57,13 @@ class MemT(ia.Mem):
         f = boundaries.BOUNDARIES.get(off)
         return (f(self, *args) or 0) if f else self.display(off)
 
-    def turn(self, entrees):
+    def turn(self, inputs_):
         """Scripted inputs of a loop turn (keyboard, peek, states, events)."""
-        keyboard, peek, states, evs = entrees
+        keyboard, peek, states, evs = inputs_
         self.file = [("keyboard", keyboard, None), ("peek", peek[0], peek)] + [
             ("state", e, None) for e in states] + [("poll", e[0], e) for e in evs]
 
-    def entree(self, kind):
+    def read_input(self, kind):
         if kind in ("d8d", "cursor"):      # (logged, as in IAT.PRG)
             self.log.append(0xEAD0 if kind == "d8d" else 0xCA76)
             return 0, None

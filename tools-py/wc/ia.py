@@ -28,7 +28,7 @@ class Mem:
         self.inputs = None              # returns of the input module (iterator)
         self.keyboard = (0, 0, 0)         # Ctrl, Alt, Shift (table of the keys of int 9)
 
-    def entree(self, kind):
+    def read_input(self, kind):
         """Input module of the original (0xcfc : event queue, states of the commands, cursor ;
         outside the model) : next record, of the expected kind ; its writes into memory (its
         state) are replayed ; returns (value, event). Kinds : keyboard, peek (0xcfc:0x7d0),
@@ -778,7 +778,7 @@ def F_44859(m, i, sit):
         F_45841(m, i, r)
 
 
-def _octet(v):
+def _byte8(v):
     return ((v + 0x80) & 0xFF) - 0x80
 
 
@@ -788,24 +788,24 @@ def F_448ed(m, i, sit):
     base = m.b(0x37BC + level)
     a = m.b(AGGRESSION + i)
     if sit in (-1, 2):
-        a = _octet(a - m.b(0x37CE + level))
+        a = _byte8(a - m.b(0x37CE + level))
     elif sit in (3, 4, 7):
-        a = _octet(a + base)
+        a = _byte8(a + base)
     elif sit == 5:
-        a = _octet(a - base)
+        a = _byte8(a - base)
     elif sit == 6:
-        a = _octet(a + _octet(base * 2))
+        a = _byte8(a + _byte8(base * 2))
     elif sit == 8:
-        a = _octet(div16(a, 2))
+        a = _byte8(div16(a, 2))
     m.sb(AGGRESSION + i, a)
     h = F_4646e(m, i)
     a = m.b(AGGRESSION + i)
     if h < 40:
-        a = _octet(a + _octet(base * 2))
+        a = _byte8(a + _byte8(base * 2))
     elif h < 75:
-        a = _octet(mini(m16(a + base), 28))
+        a = _byte8(mini(m16(a + base), 28))
     else:
-        a = _octet(mini(a, 7))
+        a = _byte8(mini(a, 7))
     m.sb(AGGRESSION + i, a)
     if sit == 6 and m.b(AGGRESSION + i) >= 30:
         m.sb(AGGRESSION + i, 29)
@@ -2030,7 +2030,7 @@ def F_24fad(m, t):
     gun nor of the same type (byte +5 : 1 the old one, 0 the new one) ; display (0x221a9) if
     the screen is in mode 1."""
     n = m.b(_weapon(0, 0))
-    j = _octet(m.b(0x6632) + 1)
+    j = _byte8(m.b(0x6632) + 1)
     if j >= n:
         j = 0
     if m.w(0x6632) == -1:
@@ -2059,7 +2059,7 @@ def F_24fad(m, t):
                 m.sb(_weapon(0, j) + 5, 0)
                 m.sw(0x6632, j)
                 break
-            j = _octet(j + 1)
+            j = _byte8(j + 1)
             if j >= n:
                 j = 0
             if j == begin:
@@ -2107,7 +2107,7 @@ def F_2f782(m, i, k, typ, delay):
     """Launch of missile k of i : free object (10-60) of ship_class typ, axes of the shooter, at the
     starting point of the weapon, speed zero ; delay (BB8E, byte AE75 ; -1 : 20 steps) ; the weapon is
     removed from the list. Returns the number of the missile or -1."""
-    k = _octet(k)
+    k = _byte8(k)
     s = F_2c918(m, typ, i)
     if s == -1:
         return -1
@@ -2116,7 +2116,7 @@ def F_2f782(m, i, k, typ, delay):
     if delay == -1:
         delay = 0x14
     m.sb(0xAE75 + s, delay)
-    m.so(0xBB8E, s, _octet(delay))
+    m.so(0xBB8E, s, _byte8(delay))
     if i == 0:
         raise NonModelise("missile of the player (0x2244c)")
     F_2c9c0(m, i, k)
@@ -3030,7 +3030,7 @@ def F_2d78b(m, src, tgt, deg, k):
                 return F_2e7c5(m, src, tgt)
         elif r == 5:
             if k == 0 and m.b(_weapon(tgt, 0)) > 0:
-                F_2c9c0(m, tgt, _octet(random(m, m.b(_weapon(tgt, 0)) - 1)))
+                F_2c9c0(m, tgt, _byte8(random(m, m.b(_weapon(tgt, 0)) - 1)))
                 di -= 1
         elif r == 6:
             if k == 0 and m.b(0xBD0E + tgt) < 5:
@@ -3059,11 +3059,11 @@ def F_222c0(m, sys):                     # visible damage : random(0..15) < leve
     return 1 if h < (m16(n * n) & 0xFFFF) else 0
 
 
-def F_2238c(m, sys, plus, maxi_):
+def F_2238c(m, sys, plus, max_level):
     """Damage of system sys of the player : level (byte D24C + sys) + plus, bounded by maxi_ ;
     display (lights, message according to the mode of the screen : outside the model) ; returns the level."""
-    sys, plus, maxi_ = _octet(sys), _octet(plus), _octet(maxi_)   # (bytes pushed as words)
-    m.sb(FAILURES + sys, mini(m.b(FAILURES + sys) + plus, maxi_))
+    sys, plus, max_level = _byte8(sys), _byte8(plus), _byte8(max_level)   # (bytes pushed as words)
+    m.sb(FAILURES + sys, mini(m.b(FAILURES + sys) + plus, max_level))
     if F_222c0(m, sys) and sys == 3:
         m.display(0x222FA)
         m.display(0x222FA)
@@ -3091,7 +3091,7 @@ def F_2db23(m, src, deg, k):
         zone, v = (3 if k == 1 else 1), deg >> 5
     si = maxi(1, v)
     cl = m.w(0xBFF8)
-    pick = _octet(random(m, 10))
+    pick = _byte8(random(m, 10))
     m.so(0xC17A, 0, m.o(0xC17A, 0) + si)
     if si > 1:
         random(m, 3)                     # (choice of the voice)
@@ -3136,7 +3136,7 @@ def F_2db23(m, src, deg, k):
             if k != 0:
                 si += 1
             elif m.b(0xC472) > 0:       # weapon lost
-                F_2c9c0(m, 0, _octet(random(m, m.b(0xC472) - 1)))
+                F_2c9c0(m, 0, _byte8(random(m, m.b(0xC472) - 1)))
                 m.display(0x2232D)
         elif r == 6:
             if k != 0:
@@ -3179,15 +3179,15 @@ def F_24410(m, i, msg):
 
 
 def F_44d10(m, k, bits):                 # flags of named pilot k (byte C270 + k)
-    return 1 if m.b(0xC270 + k) & _octet(bits) == _octet(bits) else 0
+    return 1 if m.b(0xC270 + k) & _byte8(bits) == _byte8(bits) else 0
 
 
 def F_44d2b(m, k, bits):
-    m.sb(0xC270 + k, m.b(0xC270 + k) & ~_octet(bits))
+    m.sb(0xC270 + k, m.b(0xC270 + k) & ~_byte8(bits))
 
 
 def F_44d44(m, k, bits):
-    m.sb(0xC270 + k, m.b(0xC270 + k) | _octet(bits))
+    m.sb(0xC270 + k, m.b(0xC270 + k) | _byte8(bits))
 
 
 def F_44d53(m, k):                       # named pilot k killed
@@ -4620,7 +4620,7 @@ def F_5725(m):
          "stick_pitch": m.w(STICK_T), "stick_yaw": m.w(STICK_L),
          "stick_roll": m.w(STICK_R), "c6": m.w(0xC6)}
     if o["key"] == 0x4C:
-        m.entree("cursor")
+        m.read_input("cursor")
     o = flight.stick_keyboard(o)
     m.sw(STICK_T, o["stick_pitch"])
     m.sw(STICK_L, o["stick_yaw"])
@@ -4698,7 +4698,7 @@ def _mouse(m, ev, buttons0):            # 0x5aed, class 13 : cursor -> stick
     if rl and m.o(STATE, 0) == 1:
         rl = 0
     if m.w(0xC6) == 0:
-        m.entree("cursor")
+        m.read_input("cursor")
         m.sw(0xC6, 1)
         m.sw(0x84FB, 2)
     x, y = ev[6], ev[7]
@@ -4719,7 +4719,7 @@ def _mouse(m, ev, buttons0):            # 0x5aed, class 13 : cursor -> stick
         m.sw(STICK_L, 0)
         m.sw(0xF1, 0)
         m.sw(STICK_T, 0)
-        m.entree("cursor")
+        m.read_input("cursor")
     else:
         m.sw(STICK_R, 0)
         m.sw(0xEF, sx)
@@ -4787,14 +4787,14 @@ def F_5aed(m):
     m.sw(0xD19C, m.w(STICK_L))
     m.sw(0xD19A, m.w(STICK_T))
     m.sw(0xD19E, m.w(STICK_R))
-    _, ev = m.entree("peek")
+    _, ev = m.read_input("peek")
     m.sw(0x84DA, ev[5])
     buttons0 = ev[5]
-    m.entree("d8d")
-    e6 = m.entree("state")[0]
-    ed = m.entree("state")[0]
-    e35 = m16(m.entree("state")[0] | m.entree("state")[0])
-    e2 = m.entree("state")[0]
+    m.read_input("d8d")
+    e6 = m.read_input("state")[0]
+    ed = m.read_input("state")[0]
+    e35 = m16(m.read_input("state")[0] | m.read_input("state")[0])
+    e2 = m.read_input("state")[0]
     m.sw(0x89C4, e6)
     m.sw(0x89BC, ed)
     m.sw(0x89BE, e35)
@@ -4810,7 +4810,7 @@ def F_5aed(m):
     if e2 == 0:
         m.sb(0xEE, 0)
     while True:
-        ship_class, ev = m.entree("poll")
+        ship_class, ev = m.read_input("poll")
         if ship_class == 0:
             break
         if ship_class == 13:
@@ -4837,7 +4837,7 @@ def F_6347(m):
     """Commands of the step (TrainSim) : event queue, stick, rotation speeds, then the key
     of the step : Space shot, Tab / keypad * afterburner, + / - setpoint, Backspace setpoint 0,
     Return missile or decoy, Esc end (-1) ; W, G, T, D : displays of the cockpit."""
-    m.keyboard = m.entree("keyboard")[0]
+    m.keyboard = m.read_input("keyboard")[0]
     F_5aed(m)
     F_5a2e(m)
     si = 1 if m.b(0x660A) != m.b(0x6609) else 0

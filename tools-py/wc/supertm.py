@@ -64,9 +64,9 @@ class Pilot:
         args = [self.desc, x, y, 0, SEG_IMAGE, index, angle, scale, flag_bits]
         if colour is not None:             # entry 1 (0x1532) : clearing of the box
             args.append(colour)
-        entree = 0x15E9 if colour is None else 0x1532
+        entry = 0x15E9 if colour is None else 0x1532
         if tm is not None:                  # driver TM.DRV : (desc, x, y, image, index[, colour])
-            entree = tm
+            entry = tm
             args = args[:6] + ([] if colour is None else [colour])
         sp = 0xFF00
         self._args = args
@@ -78,7 +78,7 @@ class Pilot:
                      (UC_X86_REG_ES, SEG_DATA), (UC_X86_REG_SS, SEG_DATA),
                      (UC_X86_REG_SP, sp), (UC_X86_REG_BP, 0)):
             mu.reg_write(r, v)
-        mu.emu_start(SEG_PILOT * 16 + entree, self.over, count=20_000_000)
+        mu.emu_start(SEG_PILOT * 16 + entry, self.over, count=20_000_000)
         self.state = struct.unpack("<H", mu.mem_read(SEG_PILOT * 16 + 0x4AA, 2))[0]
         return np.frombuffer(mu.mem_read(SEG_SCREEN * 16, L * H), np.uint8).reshape(H, L).copy()
 

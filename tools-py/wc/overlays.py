@@ -23,13 +23,13 @@ def overlays(d):
         off, size, rel, n = struct.unpack("<IHHH", img[a + 4:a + 14])
         if size == 0 or F + 0x10 + off + size > len(d) or img[a + 0x20:a + 0x22] != b"\xcd\x3f":
             continue  # wrong stub (entry points of another stub)
-        entrees = []
+        entries = []
         for k in range(n):
             e = a + 0x20 + 5 * k
             if img[e:e + 2] != b"\xcd\x3f":
                 break
-            entrees.append(struct.unpack("<H", img[e + 2:e + 4])[0])
-        res.append(dict(seg=a // 16, fname=F + 0x10 + off, size=size, rel=rel, entrees=entrees))
+            entries.append(struct.unpack("<H", img[e + 2:e + 4])[0])
+        res.append(dict(seg=a // 16, fname=F + 0x10 + off, size=size, rel=rel, entries=entries))
     return res
 
 def find(ovs, file_addr):
@@ -49,7 +49,7 @@ def target(d, sel, off, ovs=None, segs=None):
     p = (segs or segments(d))[sel // 8]
     for o in ovs:
         if o["seg"] == p:
-            return o["fname"] + o["entrees"][(off - 0x20) // 5]
+            return o["fname"] + o["entries"][(off - 0x20) // 5]
     return 0x1200 + p * 16 + off
 
 def calls(d, o):
@@ -74,5 +74,5 @@ if __name__ == "__main__":
     for o in ovs:
         begin = d[o["fname"]:o["fname"] + 3].hex()
         print(f"seg {o['seg']:04x} fname {o['fname']:06x} code {o['size']:5d} rel {o['rel']:4d} "
-              f"entrees {len(o['entrees']):3d} begin {begin}")
+              f"entries {len(o['entries']):3d} begin {begin}")
     print(len(ovs), "overlays,", sum(o["size"] for o in ovs), "bytes of code")

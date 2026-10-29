@@ -51,13 +51,13 @@ def su_erase(m, desc, x, y, img, index, angle, scl, flags, colour):
     restore()
 
 
-def su_copy(m, src, dst, entree):
+def su_copy(m, src, dst, entry):
     """Entry 3 (0x7454) : copies the view (descriptor src) to the screen (dst) by segments : entry of
     the table of the views of the cockpit (entry + 4 : origin x, + 6 : origin y of the view on the screen ; then
     (x, y, length) in screen coordinates, end -1)."""
     a, b = Surface(m, src), Surface(m, dst)
-    ox, oy = m.w(entree + 4), m.w(entree + 6)
-    k = entree + 8
+    ox, oy = m.w(entry + 4), m.w(entry + 6)
+    k = entry + 8
     while m.w(k) & 0xFFFF != 0xFFFF:
         x, y, n = m.w(k), m.w(k + 2), m.w(k + 4) & 0xFFFF
         o = a.addr(x - ox, y - oy)
@@ -237,26 +237,26 @@ def tm_frame(m, desc, xa, ya, xb, yb, colour):
     xs, xe = max(xa, x0), min(xb, x1)
     if _s16(2 * ya) > _s16(2 * y1) or _s16(2 * yb) < _s16(2 * y0):
         return
-    haut, bas = ya, yb
+    top, bottom = ya, yb
     if _s16(2 * ya) >= _s16(2 * y0):
         a = s.addr(xs, ya)
         m.ram[a:a + xe - xs + 1] = bytes([c]) * (xe - xs + 1)
-        haut = ya + 1
+        top = ya + 1
     else:
-        haut = y0
+        top = y0
     if _s16(2 * yb) <= _s16(2 * y1):
         a = s.addr(xs, yb)
         m.ram[a:a + xe - xs + 1] = bytes([c]) * (xe - xs + 1)
-        bas = yb - 1
+        bottom = yb - 1
     else:
-        bas = y1
+        bottom = y1
     if xa >= x0:
-        if haut > bas:
+        if top > bottom:
             return
-        for y in range(haut, bas + 1):
+        for y in range(top, bottom + 1):
             m.ram[s.addr(xa, y)] = c
     if xb <= x1:
-        for y in range(haut, bas + 1):
+        for y in range(top, bottom + 1):
             m.ram[s.addr(xb, y)] = c
 
 

@@ -385,7 +385,7 @@ def F_2a1bd(m, v, obj):
     if v == 6 and m.w(0x6626) == -1:
         return
     m.sb(0x6600, obj)
-    if v == 4 and m.o(ia.TYPE, ia._octet(obj)) == 13:
+    if v == 4 and m.o(ia.TYPE, ia._byte8(obj)) == 13:
         v = 8
     m.sw(0x6624, v)
     m.sw(0xC42A, ia.maxi(m.o(ia.RADIUS, obj), 10) if obj != -1 else 10)
@@ -485,7 +485,7 @@ def F_loop_start(m, di):
     F_30e9f(m, di)
     F_2a1bd(m, 0, 0)
     ia.F_27bc4(m, 0, 0x3E)
-    m.entree("cursor")
+    m.read_input("cursor")
     m.sw(0xC6, 0)
     m.sw(0xAE, 0)
 

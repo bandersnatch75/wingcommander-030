@@ -15,14 +15,14 @@ VIEW, SCREEN = 0xA812, 0x9EA2      # descriptors : view (232 x 81 in the TrainSi
 BG = 0x2E25
 
 
-def octet(m, a):
+def byte(m, a):
     return m.b(a) & 0xFF
 
 
 def F_53bb(m):
     """View copied to the screen (SUPERTM entry 3, by the segments of entry [3BEC] of the table of the
     views) ; views 4 and 5 (full screen) : TM [0x7A5A] ; then 0x4e82 (debugging texts if [BE])."""
-    v = octet(m, 0x3BEE)
+    v = byte(m, 0x3BEE)
     if v in (4, 5):                          # full screen : the view copied (TM [7A5A]), at y = 24
         if v == 4:                           #  for the 4
             m.sw(SCREEN + 6, 0x18)
@@ -36,7 +36,7 @@ def F_53bb(m):
 
 def strip_trainsim(m):
     """0x6cd6 (TrainSim) : top strip of the view filled with the background (TM entry 17), under the texts."""
-    P.tm_rectangle(m, VIEW, 10, 10, m.w(0xA81A), 0x11, octet(m, BG))
+    P.tm_rectangle(m, VIEW, 10, 10, m.w(0xA81A), 0x11, byte(m, BG))
 
 
 def string_ds(m, a):
@@ -142,13 +142,13 @@ def F_219d1(m, si):
         return 1
     before = m.w(si + 8)
     phase = (m.l(0x84B4) & 0xFFFFFFFF) // 0x28 % 3
-    m.sw(si + 8, octet(m, 0x2E16) if phase == 0 else m.w(si + 6))
-    if octet(m, si + 0xA) != 0xFF:
-        if m.w(si + 8) == octet(m, 0x2E16) and m.w(si + 6) == before:
+    m.sw(si + 8, byte(m, 0x2E16) if phase == 0 else m.w(si + 6))
+    if byte(m, si + 0xA) != 0xFF:
+        if m.w(si + 8) == byte(m, 0x2E16) and m.w(si + 6) == before:
             m.sb(si + 0xA, max(0, s8(m.b(si + 0xA)) - 1))
         if m.b(si + 0xA) == 0:
-            m.sw(si + 8, octet(m, 0x2E16))
-    di = 1 if m.w(si + 8) == octet(m, 0x2E16) else 0
+            m.sw(si + 8, byte(m, 0x2E16))
+    di = 1 if m.w(si + 8) == byte(m, 0x2E16) else 0
     c = m.w(si)
     col = m.b(c + 0xA)
     m.sb(c + 0xA, m.b(si + 8))
@@ -243,7 +243,7 @@ def F_233f9(m, dist):
     if m.w(0x663F):
         if not F_233a8(m):
             sound(m, 0x5C6, m.ds, 0, 0x7F, flight, 2, -1)
-            F_21bac(m, m.w(0x77D), m.ds, octet(m, 0x2E1A), 2)
+            F_21bac(m, m.w(0x77D), m.ds, byte(m, 0x2E1A), 2)
     else:
         sound(m, 0x5BE, m.ds, 0, 0x7F, flight, 2, -1)
     return 1
@@ -257,7 +257,7 @@ def F_234a7(m, o):
         F_23385(m)
         return
     o = s8(o)
-    if m.w(TEAM + 2 * o) == m.w(TEAM) or octet(m, 0xD251) >= 4:
+    if m.w(TEAM + 2 * o) == m.w(TEAM) or byte(m, 0xD251) >= 4:
         F_23385(m)
         return
     si, di = m.w(X_SCR + 2 * o), m.w(Y_SCR + 2 * o)
@@ -294,7 +294,7 @@ def F_23753(m, col, o, frame, lock, margin, rect):
     loc = [0, 0, 0, 0]
     o = o & 0xFF
     os_ = s8(o)
-    if col == octet(m, BG):
+    if col == byte(m, BG):
         ok = m.w(rect) != -0x7FFF
         loc = [m.w(rect + 2 * k) for k in range(4)]
         px = py = 0
@@ -316,8 +316,8 @@ def F_23753(m, col, o, frame, lock, margin, rect):
     if not ok:
         m.sw(rect, -0x7FFF)
         return
-    if octet(m, 0x2E1A) == col and m.w(TEAM + 2 * os_) == m.w(TEAM):
-        col = octet(m, 0x2E18)
+    if byte(m, 0x2E1A) == col and m.w(TEAM + 2 * os_) == m.w(TEAM):
+        col = byte(m, 0x2E18)
     x0, y0, x1, y1 = (s16(v) for v in loc)
     if frame:
         P.tm_frame(m, VIEW, x0, y0, x1, y1, col)
@@ -331,9 +331,9 @@ def F_23753(m, col, o, frame, lock, margin, rect):
                                (x1, y1, x1, y1 - d)):
             P.tm_line(m, VIEW, xa, ya, xb, yb, col)
     if lock:
-        if col == octet(m, BG):
+        if col == byte(m, BG):
             if m.w(0x794) != -0x7FFF:
-                P.tm_erase_image(m, VIEW, m.w(0x794), m.w(0x8D9C), m.l(0xA84C), 1, octet(m, BG))
+                P.tm_erase_image(m, VIEW, m.w(0x794), m.w(0x8D9C), m.l(0xA84C), 1, byte(m, BG))
                 m.sw(0x794, -0x7FFF)
         elif m.w(0x6638) > -1:
             m.sw(0x663A, m.w(0x663A) + m.w(0xBF42) + m.w(0xD1AC))
@@ -343,7 +343,7 @@ def F_23753(m, col, o, frame, lock, margin, rect):
             P.tm_image(m, VIEW, px, py, m.l(0xA84C), 1)
             m.sw(0x794, px)
             m.sw(0x8D9C, py)
-    if col != octet(m, BG):
+    if col != byte(m, BG):
         for k in range(4):
             m.sw(rect + 2 * k, loc[k])
     else:
@@ -413,7 +413,7 @@ def F_2372e(m, over):
     """Message 70E cleared (background colour of the view) ; end : the current one stopped first."""
     if over:
         F_26004(m)
-    F_235b0(m, m.w(0x70E), m.w(0x710), octet(m, BG))
+    F_235b0(m, m.w(0x70E), m.w(0x710), byte(m, BG))
 
 
 def F_23ee1(m, off, seg, col, duration):
@@ -490,24 +490,24 @@ def F_26230(m, k, msg):
     n = len(T.string_near(m, b))                                   # 0x610a
     duration = s16((min(5, n >> 1) + 5) * (s8(m.b(0xADC)) + 1))
     strcpy(m, 0x8DF8, r)                                              # 0x2602d
-    F_23ee1(m, 0x8DF8, m.ds, octet(m, 0x2E19), duration)
+    F_23ee1(m, 0x8DF8, m.ds, byte(m, 0x2E19), duration)
 
 
 def F_23c9e(m):
     """In the view, after the objects : locking (0x234a7), marks of the target of the
     communications (B04, 2E19) and of the target (C284, 2E1A ; blinking while 6638 = 0), sight
     (image 0 of block [A84C] at the centre), message 70A, mouse cursor (background saved, TM 7)."""
-    F_234a7(m, octet(m, 0xC284))
+    F_234a7(m, byte(m, 0xC284))
     if F_221c4(m) and m.w(0xB04) != -1:
         m.sb(0x8CF6, m.b(0xB04))
-        F_23753(m, octet(m, 0x2E19), octet(m, 0x8CF6), 0, 0, 2, 0x79E)
+        F_23753(m, byte(m, 0x2E19), byte(m, 0x8CF6), 0, 0, 2, 0x79E)
     if m.w(0x6638) == 0:
         if m.w(0xC752) % 2 == 0:
             m.sb(0x77F, m.b(0x77F) ^ 1)
-        if octet(m, 0x77F) == 1:
-            F_23753(m, octet(m, 0x2E1A), octet(m, 0xC284), m.w(0x6641), 1, 1, 0x796)
+        if byte(m, 0x77F) == 1:
+            F_23753(m, byte(m, 0x2E1A), byte(m, 0xC284), m.w(0x6641), 1, 1, 0x796)
     else:
-        F_23753(m, octet(m, 0x2E1A), octet(m, 0xC284), m.w(0x6641), 1, 1, 0x796)
+        F_23753(m, byte(m, 0x2E1A), byte(m, 0xC284), m.w(0x6641), 1, 1, 0x796)
     P.tm_image(m, VIEW, m.w(0x3BE4), m.w(0x3BE6), m.l(0xA84C), 0)
     m.sw(0x6634, 0)
     if m.l(0x70A) != 0:
@@ -524,10 +524,10 @@ def F_23de7(m):
     if m.w(0xC6) == 1:
         P.tm_restore(m, m.w(0x8501), m.l(0x84FD), m.w(0x84EE),
                        m.w(0x84F0), m.l(0x84F7), m.w(0x84FB))
-    if octet(m, 0x8CF6) != 0xFF:
-        F_23753(m, octet(m, BG), octet(m, 0x8CF6), 0, 0, 2, 0x79E)
+    if byte(m, 0x8CF6) != 0xFF:
+        F_23753(m, byte(m, BG), byte(m, 0x8CF6), 0, 0, 2, 0x79E)
         m.sb(0x8CF6, 0xFF)
-    F_23753(m, octet(m, BG), octet(m, 0xC284), m.w(0x6641), 1, 1, 0x796)
+    F_23753(m, byte(m, BG), byte(m, 0xC284), m.w(0x6641), 1, 1, 0x796)
     if m.l(0x70E) != m.l(0x70A) and m.l(0x70E) != 0:
         F_2372e(m, 0)
     if F_215d3(m) and m.l(0x75F) != 0:
@@ -660,15 +660,15 @@ def F_3fd1b(m):
     """Text contexts set at the start : A890 (whole screen A83C, font 1, debugging) and
     9EE6 (texts of the view A812 : font 1, colours [2E1A] / 0xFF, buffer A8A6, centred) ; A83C =
     copy of 9EA2 (the screen, cleared to colour [2E16])."""
-    P.tm_fill(m, SCREEN, octet(m, 0x2E16))
+    P.tm_fill(m, SCREEN, byte(m, 0x2E16))
     m.d[0xA83C:0xA84C] = m.d[0x9EA2:0x9EB2]
     m.sw(0xA890, 0xA83C)
     m.sw(0xA89C, 0xA8A6)
-    F_74e5(m, 0xA890, 1, octet(m, 0x2E1C), octet(m, 0x2E16))
+    F_74e5(m, 0xA890, 1, byte(m, 0x2E1C), byte(m, 0x2E16))
     m.sw(0x9EE6, 0xA812)
     m.sw(0x9EF2, 0xA8A6)
     m.sb(0x9EF6, 2)
-    F_74e5(m, 0x9EE6, 1, octet(m, 0x2E1A), 0xFF)
+    F_74e5(m, 0x9EE6, 1, byte(m, 0x2E1A), 0xFF)
 
 
 def F_e3cb(m, img):
@@ -715,12 +715,12 @@ def F_3efc2(m):
     import boundaries
     m.d[0x9F4A:0x9F5A] = m.d[0x9EA2:0x9EB2]
     m.d[0x9F36:0x9F46] = m.d[0x9F4A:0x9F5A]
-    F_74e5(m, 0x9F02, 2, octet(m, 0x2E1C), octet(m, 0x2E16))
+    F_74e5(m, 0x9F02, 2, byte(m, 0x2E1C), byte(m, 0x2E16))
     m.sw(0x9F02, 0x9F36)
     m.sw(0x9F0E, 0xA8A6)
     boundaries.f_22048(m, 0, 1)
     m.sw(0xCA46, 0)
-    F_74e5(m, 0x9F24, 2, octet(m, 0x2E1C), octet(m, 0x2E16))
+    F_74e5(m, 0x9F24, 2, byte(m, 0x2E1C), byte(m, 0x2E16))
     m.sw(0x9F24, 0x9F4A)
     m.sw(0x9F30, 0xA8A6)
     boundaries.f_22048(m, 1, 3 if m.w(0x3077) else 5)
@@ -748,7 +748,7 @@ def F_3f068(m, cls):
     of the communications (0x3118d)."""
     import mission
     if m.w(0x2E10) == 1:
-        if octet(m, 0xBFF4) == cls & 0xFF:
+        if byte(m, 0xBFF4) == cls & 0xFF:
             return
         raise ia.NonModelise("other cockpit (0x3f459)")
     m.sw(0x2E10, 1)
@@ -768,7 +768,7 @@ def F_3f068(m, cls):
     m.sw(0x9EB2, m.boundary(0x724C, s8(m.b(0x9D64)), 6))
     m.d[0xA854:0xA864] = m.d[0x9EA2:0x9EB2]
     F_3efc2(m)
-    F_74e5(m, 0x9EC4, 2, octet(m, 0x2E1C), octet(m, 0x2E16))
+    F_74e5(m, 0x9EC4, 2, byte(m, 0x2E1C), byte(m, 0x2E16))
     m.sw(0x9EC4, 0x9EA2)
     T.F_d820(m, 0x9EC4)
     k = s8(m.b(0xBFF4))

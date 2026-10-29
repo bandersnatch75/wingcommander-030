@@ -34,9 +34,9 @@ class MemOrig(ia.Mem):
     def display(self, off, *args):
         return 0 if self.loop is not None else super().display(off, *args)
 
-    def entree(self, kind):
+    def read_input(self, kind):
         if self.loop is None:
-            return super().entree(kind)
+            return super().read_input(kind)
         return _script(self, kind)
 
 
@@ -46,9 +46,9 @@ class MemF(boundaries.Falcon, ia.Mem):
     def display(self, off, *args):
         return 0 if self.loop is not None else super().display(off, *args)
 
-    def entree(self, kind):
+    def read_input(self, kind):
         if self.loop is None:
-            return super().entree(kind)
+            return super().read_input(kind)
         return _script(self, kind)
 
 

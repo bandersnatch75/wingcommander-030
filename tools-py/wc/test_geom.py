@@ -36,19 +36,19 @@ def factor_q(t, q):
     best_node = 0x2A
     d = (q - m(0x4060)) & 0xFFFF
     if q < m(0x4060):
-        c = t.octet(0x3F54 + 0x54)
+        c = t.byte(0x3F54 + 0x54)
         d = (-d) & 0xFFFF
     else:
-        c = t.octet(0x3F55 + 0x54)
+        c = t.byte(0x3F55 + 0x54)
     best = d
     while c != 0xFF:
         k = m(0x4008 + 2 * c)
         e = (q - k) & 0xFFFF
         if q < k:
-            next = t.octet(0x3F54 + 2 * c)
+            next = t.byte(0x3F54 + 2 * c)
             e = (-e) & 0xFFFF
         else:
-            next = t.octet(0x3F55 + 2 * c)
+            next = t.byte(0x3F55 + 2 * c)
         if e < best:
             best, best_node = e, c
         c = next

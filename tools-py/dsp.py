@@ -75,10 +75,10 @@ def main():
     exports = re.findall(r"^;EXPORT\s+(\w+)", source, re.M)
     boot = None
     if all(m == "P" for m, _, _ in words):
-        bas = [(a, v) for _, a, v in words if a < 512]
+        low = [(a, v) for _, a, v in words if a < 512]
         high = sorted((a, v) for _, a, v in words if a >= 512)
-        p = [0] * (max(a for a, _ in bas) + 1)
-        for a, v in bas:
+        p = [0] * (max(a for a, _ in low) + 1)
+        for a, v in low:
             p[a] = v
         if high and re.search(r"^;BOOT_RELOCATE", source, re.M):
             if (len(p) != syms["ld_src"] or [a for a, _ in high] != list(range(high[0][0], high[-1][0] + 1))

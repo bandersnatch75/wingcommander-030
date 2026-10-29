@@ -72,7 +72,7 @@ class Tables:
     def word(self, a):
         return struct.unpack_from("<H", self.d, a)[0]
 
-    def octet(self, a):
+    def byte(self, a):
         return self.d[a]
 
     def cos(self, angle):
@@ -129,19 +129,19 @@ class Tables:
         best_node = 0x2A
         d = (q - self.word(0x4060)) & 0xFFFF
         if q < self.word(0x4060):
-            c = self.octet(0x3F54 + 0x54)
+            c = self.byte(0x3F54 + 0x54)
             d = (-d) & 0xFFFF
         else:
-            c = self.octet(0x3F55 + 0x54)
+            c = self.byte(0x3F55 + 0x54)
         best = d
         while c != 0xFF:
             k = self.word(0x4008 + 2 * c)
             e = (q - k) & 0xFFFF
             if q < k:
-                next = self.octet(0x3F54 + 2 * c)
+                next = self.byte(0x3F54 + 2 * c)
                 e = (-e) & 0xFFFF
             else:
-                next = self.octet(0x3F55 + 2 * c)
+                next = self.byte(0x3F55 + 2 * c)
             if e < best:
                 best = e
                 best_node = c
@@ -219,11 +219,11 @@ def rotations(t, o):
     return o
 
 
-def acceleration(t, i, ship_class, octet_d1a2):
+def acceleration(t, i, ship_class, byte_d1a2):
     """0x26bda : acceleration of the ship_class (DGROUP:49DC + 0x6F x ship_class, +0x1C, long), + a
     third (integer division towards 0) for the objects 0-9 whose byte DGROUP:D1A2 + i exceeds 8."""
     a = struct.unpack_from("<i", t.d, 0x49DC + 0x6F * ship_class + 0x1C)[0]
-    if i < 10 and octet_d1a2 > 8:
+    if i < 10 and byte_d1a2 > 8:
         a = s32(a + int(a / 3))
     return a
 
