@@ -2,18 +2,18 @@
 # Images, polices et tables de l'affichage du vol pour le 68030, tirees de la copie du joueur (jamais
 # diffusees) : build/data/images.bin.
 #   +0 : nombre d'entrees (mot), puis par entree : fichier, bloc, genre (mots), 0 (mot), decalage
-#        depuis le debut du fichier (mot long), taille (mot long) ;
+#        depuis le debut du fichier (mot long), size (mot long) ;
 #   genre 0 : bloc d'images au format prepare d'echelle.i (mot long : nombre d'images, puis leurs
 #        decalages depuis le debut du bloc (mots longs), puis les images : mots etendues droite,
 #        gauche, haut, bas, segments (n, x, y, n pixels arrondis a pair), n = 0 : fin) ;
 #   genre 1 : bloc tel quel (polices : octets du PC) ;
 #   fichier 0xFFFF : bloc 0 = table de recoloriage des caracteres de TM.DRV (256 octets, cs:0x4819),
 #        bloc 1 = palette de depart (GAME.PAL, 768 octets de 6 bits), bloc 2 = carte de l'etat 68000
-#        (etat68.carte : adresse, nombre, taille en mots ; fin 0), bloc 3 = |cos| puis |sin| de
+#        (etat68.carte : adresse, nombre, size en mots ; fin 0), bloc 3 = |cos| puis |sin| de
 #        SUPERTM.DRV (2 x 360 octets, 255 = 1).
 # Blocs : ceux dont l'affichage du TrainSim et de la mission 1 de la campagne se sert (releves sur le monde du Falcon, monde.py) ;
 # une poignee absente est une branche non modelisee pour le 68030.
-# Usage : make_images.py [SORTIE]
+# Usage : make_images.py [LEAVE]
 import struct
 import sys
 from pathlib import Path
@@ -46,11 +46,11 @@ BLOCS = {
     22: [0, 1, 2], 23: [0, 1, 2], 24: [0, 1, 2], 25: [0, 1, 2],   # SHIPTYPE.V00 a V03
     30: None,            # SHIP.V08 : Tiger's Claw
     # briefing (scenes : briefing.py)
-    4: [0, 1, 2, 3, 4, 5, 6, 9],   # BRIEFING.VGA : fonds, ecran mural, commandant, gestes, public
+    4: [0, 1, 2, 3, 4, 5, 6, 9],   # BRIEFING.VGA : bgs, ecran mural, commandant, gestes, public
                          #  (corps, tetes), salle du debriefing, funerailles (funerailles.py)
     6: None,             # TALKING.VGA : visages (commandant, pilotes, joueur, Shotglass ; bloc 0xB :
                          #  accessoires)
-    5: list(range(0, 13)),         # RECROOM.VGA : bar (decor ; fonds des gros plans 1 ; tableau 2 ; pilotes
+    5: list(range(0, 13)),         # RECROOM.VGA : bar (decor ; bgs des gros plans 1 ; tableau 2 ; pilotes
                                       #  0-7 : blocs 3-10 ; Shotglass 0xB), chambree 0xC
     # mort du joueur (0x3b300 : mission.F_3b300), ejection (0x3b960 : mission.F_3b960)
     2: [0, 1, 2],        # PILOTANM.VGA : explosion du cockpit, pilote qui s'ejecte, capsule
@@ -62,7 +62,7 @@ def mots(*v):
 
 
 def image_preparee(bloc, o):
-    """Format prepare (echelle.i) : segments dans l'ordre des lignes, sans RLE."""
+    """Format prepare (echelle.i) : segments dans l'ordre des lignes, without RLE."""
     segs = echelle.lignes(bloc, o)
     ext = [mot(bloc, o + 2 * j, True) for j in range(4)]
     out = mots(*ext)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Briefing minimal d'une mission de la campagne : les repliques de BRIEFING.000 en sous-titres, sans
+# Briefing minimal d'une mission de la campagne : les repliques de BRIEFING.000 en sous-titres, without
 # les scenes (salle, plan, visages animes). Sous-titre comme l'original (verifie au pixel pres sur
 # les 24 repliques de la mission 1 : verif_briefing.py) : police 0 de FONTS.FNT, paragraphe centre
 # en y = 160 sur toute la largeur, couleur du parleur (table 2E34), codes remplaces (0x355e4).
@@ -19,8 +19,8 @@ import texte as T  # noqa: E402
 
 FICHIER = "BRIEFING.000"
 COULEURS = 0x2E34                # couleur du parleur (mots)
-CHIFFRES = 0x9772                # texte apres les codes
-LOCAUX = 0xFC00                  # contexte (0x11) et descripteur (0x10) du sous-titre (cockpit.LOCAUX)
+DIGITS = 0x9772                # texte apres les codes
+LOCALS = 0xFC00                  # contexte (0x11) et descripteur (0x10) du sous-titre (cockpit.LOCALS)
 Y_SOUS_TITRE = 160
 FIN = 254
 
@@ -153,7 +153,7 @@ def condition(m, cond):
                     25: c == 1 or c >= m.w(0x3002), 26: m.w(0x2FFE) == 1 and m.w(0xC27A) > 1,
                     35: _points(m, True) == _points(m, False), 36: _points(m, True) < _points(m, False),
                     37: _tous_objectifs(m) != 0, 38: _tous_objectifs(m) == 0}.get(op)
-            if vrai is None:             # (operations sans effet : seul le nombre est lu)
+            if vrai is None:             # (operations without effet : seul le nombre est lu)
                 continue
         else:
             continue
@@ -167,7 +167,7 @@ def _points(m, remplis):
 
 
 def suite(m, reps):
-    """Repliques jouees (0x34b2e : conditions evaluees avant chaque replique, saut sans la jouer) :
+    """Repliques jouees (0x34b2e : conditions evaluees avant chaque replique, saut without la jouer) :
     numeros dans l'ordre, jusqu'a la fin (254)."""
     k, out = 0, []
     while reps[k][0] != FIN:
@@ -182,8 +182,8 @@ def suite(m, reps):
 
 
 def _strcat(m, t):
-    n = len(T.chaine_proche(m, CHIFFRES))
-    m.d[CHIFFRES + n:CHIFFRES + n + len(t) + 1] = t + b"\0"
+    n = len(T.chaine_proche(m, DIGITS))
+    m.d[DIGITS + n:DIGITS + n + len(t) + 1] = t + b"\0"
 
 
 def _dec(v, larg=0):
@@ -191,11 +191,11 @@ def _dec(v, larg=0):
 
 
 def F_355e4(m, src):
-    """Texte src (octets) avec ses codes remplaces dans CHIFFRES : $C indicatif du joueur ([C240] +
+    """Texte src (octets) avec ses codes remplaces dans DIGITS : $C indicatif du joueur ([C240] +
     0xE), $N / $P son nom, $R son grade (17BE ; '.' double evite), $S nom de la serie (9574), $T heure
     ([9556] : octets heure, minutes : %02d:%02d), $D date ([9558] : jour, annee : %03d.%03d de l'annee
     puis du jour), $E (12E8, 12E6), $K / $L (9E12, 9E16 : %d) ; A, W : hors modele ; autre : rien."""
-    m.d[CHIFFRES] = 0
+    m.d[DIGITS] = 0
     p = m.w(0xC240) & 0xFFFF
     i = 0
     while True:
@@ -211,9 +211,9 @@ def F_355e4(m, src):
             _strcat(m, T.chaine_proche(m, p))
         elif c == 0x52:
             _strcat(m, T.chaine_proche(m, m.w(0x17BE + 2 * m.w(p + 0x1E))))
-            n = len(T.chaine_proche(m, CHIFFRES))
-            if m.d[CHIFFRES + n - 1] == 0x2E and i < len(src) and src[i] == 0x2E:
-                m.d[CHIFFRES + n - 1] = 0
+            n = len(T.chaine_proche(m, DIGITS))
+            if m.d[DIGITS + n - 1] == 0x2E and i < len(src) and src[i] == 0x2E:
+                m.d[DIGITS + n - 1] = 0
         elif c == 0x53:
             _strcat(m, T.chaine_proche(m, 0x9574))
         elif c == 0x54:
@@ -231,7 +231,7 @@ def F_355e4(m, src):
         elif c in (0x41, 0x57):
             raise ia.NonModelise("code $%c du briefing (0x355e4)" % c)
     _strcat(m, src[i:])
-    return CHIFFRES
+    return DIGITS
 
 
 SCENE = 0x9ED6                   # descripteur du tampon de la scene
@@ -241,7 +241,7 @@ TABLE_SCENE = 0x830C + 2 * 24    # (Falcon : lignes 24 a 151 de l'ecran, TABLE_V
 def debut(m):
     """Ecran efface (noir) avant la premiere replique ; sur le Falcon, tampon de la scene = l'ecran a
     partir de la ligne 24 (l'original : tampon hors ecran recopie en y = 24) ; images de la salle."""
-    P.tm_remplir(m, 0x9EA2, 0)
+    P.tm_fill(m, 0x9EA2, 0)
     for k, v in enumerate((0xA000, TABLE_SCENE, 0, 0, 319, 127, 0, 0xA000)):
         m.sw(SCENE + 2 * k, v)
     charger_images(m)
@@ -249,13 +249,13 @@ def debut(m):
 
 def sous_titre(m, r):
     """Replique r : zone du sous-titre (y 160 a 199) effacee, texte centre (police 0, couleur du
-    parleur [2E34 + 2 p]). Contexte et descripteur dans LOCAUX (copies de 9EE6 et de l'ecran 9EA2) ;
+    parleur [2E34 + 2 p]). Contexte et descripteur dans LOCALS (copies de 9EE6 et de l'ecran 9EA2) ;
     police 0 chargee une fois, gardee en 9EB4 (comme 0x74e5)."""
-    c, desc = LOCAUX, LOCAUX + 0x12
+    c, desc = LOCALS, LOCALS + 0x12
     m.d[desc:desc + 0x10] = bytes(m.d[0x9EA2:0x9EB2])
     for k, v in enumerate((0, Y_SOUS_TITRE, 319, 199)):
         m.sw(desc + 4 + 2 * k, v)
-    P.tm_remplir(m, desc, 0)
+    P.tm_fill(m, desc, 0)
     m.d[c:c + 0x11] = bytes(m.d[0x9EE6:0x9EE6 + 0x11])
     m.sw(c, desc)
     if m.l(0x9EB4) == 0:
@@ -263,12 +263,12 @@ def sous_titre(m, r):
     m.sl(c + 6, m.l(0x9EB4))
     m.sb(c + 0xA, m.w(0x9886) if r[1] == 0xFF else m.w(COULEURS + 2 * r[1]))   # (0xff : le precedent)
     F_355e4(m, r[4])
-    T.F_7597(m, c, 0, Y_SOUS_TITRE, CHIFFRES, 2)
+    T.F_7597(m, c, 0, Y_SOUS_TITRE, DIGITS, 2)
 
 
 # --- scenes (premiere image de chacune ; animations : jouer, plus bas) ----------------------------
 # Tampon de la scene : descripteur (320 x 128 ; l'original : 9ED6, hors ecran, recopie en y = 24) ;
-# images : [988C] BRIEFING.VGA bloc 0 (fonds), [975A] bloc 1 (ecran mural), [975E] bloc 3 (gestes du
+# images : [988C] BRIEFING.VGA bloc 0 (bgs), [975A] bloc 1 (ecran mural), [975E] bloc 3 (gestes du
 # commandant), [987E] bloc 4 (corps du public), [9872] bloc 5 (tetes), [9888] bloc 2 (commandant
 # devant l'ecran) ; fichier 4 = BRIEFING.VGA.
 # Public : 8 fiches de 16 octets en 136E (x, y du corps, x, y de la tete, echelle, presence 1378,
@@ -289,7 +289,7 @@ def charger_images(m):
 
 def F_35151(m, D, p, f, v):
     """Pilote p du public, trame f : tete (SUPERTM, image [1379] (+ v si v < [137A]), angle, echelle
-    [1376]) puis corps (image f, sans angle) ; rien si absent (1378 = 0)."""
+    [1376]) puis corps (image f, without angle) ; rien si absent (1378 = 0)."""
     a = 0x136E + 16 * p
     if m.b(a + 0xA) == 0:
         return
@@ -300,8 +300,8 @@ def F_35151(m, D, p, f, v):
     angle = m.w(0x14E8 + 0x18 * p + 2 * f)
     x = ia.m16(m.w(a + 4) + m.b(0x1428 + 0xC * p + f))
     y = ia.m16(m.w(a + 6) + m.b(0x1488 + 0xC * p + f))
-    P.su_dessiner(m, D, x, y, m.l(0x9872), di, angle, ech, 0)
-    P.su_dessiner(m, D, m.w(a), ia.m16(m.w(a + 2) + 0xA), m.l(0x987E), f, 0, ech, 0)
+    P.su_draw(m, D, x, y, m.l(0x9872), di, angle, ech, 0)
+    P.su_draw(m, D, m.w(a), ia.m16(m.w(a + 2) + 0xA), m.l(0x987E), f, 0, ech, 0)
 
 
 def _salle(m, D, mural, v):
@@ -316,7 +316,7 @@ def _salle(m, D, mural, v):
 
 
 def _commandant(m, D, image):
-    """Commandant devant l'ecran (bloc 2 de BRIEFING.VGA, charge pour la scene) : fonds 1 et 2 (x -0x60
+    """Commandant devant l'ecran (bloc 2 de BRIEFING.VGA, charge pour la scene) : bgs 1 et 2 (x -0x60
     et 0xE0), commandant en (0xF0, 0x7F), fond 3 en (0xFC, 0x7F)."""
     for a in (0x9888, 0x987E, 0x9872):           # (images rendues : 0x10:0x24)
         if m.l(a):
@@ -374,13 +374,13 @@ def _visage_image(m, D, bouche, yeux):
         funerailles.etoiles(m)
     t = m.w(0x9770)
     if t == 3:
-        P.tm_remplir(m, D, m.b(0x2E25) & 0xFF)
+        P.tm_fill(m, D, m.b(0x2E25) & 0xFF)
     elif not 0 <= t <= 5:
-        P.tm_remplir(m, D, m.b(0x2E16) & 0xFF)
+        P.tm_fill(m, D, m.b(0x2E16) & 0xFF)
     elif m.w(0x165D) != -1:
         P.tm_image(m, D, 0, 0, m.l(0x988C), m.w(0x165D))
     else:
-        P.tm_remplir(m, D, m.b(0x2E16) & 0xFF)
+        P.tm_fill(m, D, m.b(0x2E16) & 0xFF)
     P.tm_image(m, D, 0, 0, m.l(0x9888), 0)
     if yeux > -1:
         P.tm_image(m, D, m.w(0x98A4), m.w(0x98A6), m.l(0x9888), yeux + 0xB)
@@ -458,13 +458,13 @@ def plan(m):
     Falcon, ce tampon est l'ecran a partir de la ligne 4 (puis le descripteur de la scene est rendu ;
     police 2 rendue : 0x7550)."""
     import carte
-    P.tm_remplir(m, SCENE, m.b(0x2E16) & 0xFF)
+    P.tm_fill(m, SCENE, m.b(0x2E16) & 0xFF)
     m.sb(0x660D, m.w(0x1659))
     sauve = bytes(m.d[SCENE:SCENE + 0x10])
     m.sl(0x117C, m.frontiere(0x72DB, FICH_COCKPIT, 2, 0))
     for k, v in enumerate((0xA000, TABLE_PLAN, 0, 0, 0x103, 0x9B, 0, 0xA000)):
         m.sw(SCENE + 2 * k, v)
-    P.tm_remplir(m, SCENE, m.b(0x2E16) & 0xFF)
+    P.tm_fill(m, SCENE, m.b(0x2E16) & 0xFF)
     for n in range(m.b(0xBD18)):
         mission.F_22b25(m, n)
     carte.F_32a62(m, 0x12C4, 0)
@@ -475,11 +475,11 @@ def plan(m):
 def fin_plan(m):
     """Fin de la scene 4 (0x3633b) : ecran rempli de 2E16 de la ligne 4 (haut de la recopie du plan,
     9EA8 = 4) a la ligne 151."""
-    d = LOCAUX + 0x12
+    d = LOCALS + 0x12
     m.d[d:d + 0x10] = bytes(m.d[0x9EA2:0x9EB2])
     for k, v in enumerate((0, 4, 319, 0x97)):
         m.sw(d + 4 + 2 * k, v)
-    P.tm_remplir(m, d, m.b(0x2E16) & 0xFF)
+    P.tm_fill(m, d, m.b(0x2E16) & 0xFF)
 
 
 def replique(m, r, prec):
@@ -599,9 +599,9 @@ def _ceremonie(m, r, d):
     if r[0] == 17:
         m.sw(0x165B, -1)
     F_355e4(m, r[4])
-    P.tm_remplir(m, 0xA98E, m.b(0x2E16) & 0xFF)
-    T.F_d820(m, 0xA82A)                  # (contexte des scenes : les autres sous-titres, LOCAUX)
-    T.F_109b2(m, cockpit.chaine_ds(m, 0x246A), 0, 0xA0, m.w(0x9886) & 0xFF, CHIFFRES)
+    P.tm_fill(m, 0xA98E, m.b(0x2E16) & 0xFF)
+    T.F_d820(m, 0xA82A)                  # (contexte des scenes : les autres sous-titres, LOCALS)
+    T.F_109b2(m, cockpit.chaine_ds(m, 0x246A), 0, 0xA0, m.w(0x9886) & 0xFF, DIGITS)
     m.sw(0xB0, 1)
     for _ in range(pas_de(d)):
         yield IMAGE if funerailles.F_3a15e(m) else PAS
@@ -656,7 +656,7 @@ def jouer(m, r, prec):
                 P.tm_image(m, SCENE, 0xE1, 0x22, m.l(0x975E), ph.v)
             yield IMAGE
             if ph.finie():
-                if minuterie <= 0:               # (minuterie echue : sortie sans attente)
+                if minuterie <= 0:               # (minuterie echue : sortie without attente)
                     return
                 break
         yield from _attendre(pas_de(d))
@@ -768,7 +768,7 @@ def debriefing_debut(m, serie, numero):
     m.affichage(0x542B)
     mission.F_54aa(m)
     if hasattr(m, "ram"):
-        P.tm_remplir(m, m.w(0xA82A) & 0xFFFF, m.b(0x2E16) & 0xFF)
+        P.tm_fill(m, m.w(0xA82A) & 0xFFFF, m.b(0x2E16) & 0xFF)
     T.F_d820(m, 0xA82A)
     m.sl(0x988C, m.affichage_l(0x72DB, FICH_BRIEFING, 6, 0))
 
@@ -786,7 +786,7 @@ def debriefing_fin(m):
 
 
 def promotion(m):
-    """0x406fa (sans ejection) : tirage 0 a 5 ; C27C + tirage > 7 -> C27C = 0, promotion (2FFC) si le
+    """0x406fa (without ejection) : tirage 0 a 5 ; C27C + tirage > 7 -> C27C = 0, promotion (2FFC) si le
     grade (+0x1E de la fiche C240) est sous 3 (9D90 nul) ou sous 4 (9D90 positif) ; 2FFA aussi."""
     r = ia.F_ae23(m, 5, 0)
     if (m.w(0xC27C) + r) & 0xFFFF > 7:

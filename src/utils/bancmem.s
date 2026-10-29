@@ -12,9 +12,9 @@
 VSETMODE_MODE	equ	$23		; 8 bits, 320 x 200, RGB/TV (converti pour le VGA par falcon.i)
 SCR_SIZE	equ	320*200*2	; (ecran alloue : assez pour le mode 16 bits)
 _HZ_200		equ	$4ba
-DUREE		equ	80		; ticks de 200 Hz par mesure (0,4 s)
+DURATION		equ	80		; ticks de 200 Hz par mesure (0,4 s)
 ZONE		equ	2*128000	; zones de test : ST-RAM et memoire rapide (source, destination)
-FEN		equ	288*200		; fenetre du jeu en chunky (un octet par pixel)
+WIN		equ	288*200		; fenetre du jeu en chunky (un octet par pixel)
 ; unites des resultats
 U_KOS		equ	0		; Ko/s (operation = 1 Ko)
 U_MS		equ	1		; ms par operation
@@ -44,25 +44,25 @@ main:
 	trap	#1
 	addq.l	#8,sp
 	tst.l	d0
-	beq.s	.sans
+	beq.s	.without
 	add.l	#255,d0
 	and.l	#-256,d0
 	move.l	d0,z_rap
 	add.l	#ZONE/2,d0
 	move.l	d0,z_rap2
-.sans:
+.without:
 	lea	texte,a0		; (a0 detruit par Mxalloc : le TOS 4.04 d'un vrai Falcon y laisse une
 					;  adresse de la ROM -> erreur de bus en ecrivant le texte, 2026-10-24)
-	lea	t_titre,a1		; en-tete : processeur, memoire rapide, moniteur
+	lea	t_title,a1		; en-tete : processeur, memoire rapide, moniteur
 	bsr	ecrire
 	moveq	#0,d0
 	move.w	cpu_type,d0
 	add.l	#68000,d0
-	bsr	ecrire_nombre
-	lea	t_rapide,a1
+	bsr	write_number
+	lea	t_fast,a1
 	tst.l	z_rap
 	bne.s	.r
-	lea	t_pas_rapide,a1
+	lea	t_step_fast,a1
 .r:	bsr	ecrire
 	lea	t_rgb,a1
 	tst.w	vga_monitor
@@ -70,8 +70,8 @@ main:
 	lea	t_vga,a1
 .m:	bsr	ecrire
 	move.l	a0,txt
-	bsr	remplir_chunky
-	bsr	verifier_c2p
+	bsr	fill_chunky
+	bsr	check_c2p
 	move.l	txt,a0
 	lea	t_c2p_ok,a1
 	tst.w	d0
@@ -104,7 +104,7 @@ main:
 	move.l	txt,a0
 	bra.s	.fin
 .mem:	lea	texte,a0		; (a0 detruit par Mxalloc)
-	lea	t_memoire,a1
+	lea	t_memory,a1
 	bsr	ecrire
 .fin:	clr.b	(a0)
 	move.l	#texte,exit_msg
@@ -138,7 +138,7 @@ serie:
 	bsr	mesurer
 	movem.l	(sp)+,d5/a3
 	move.l	txt,a0
-	move.l	m_nombre,d0
+	move.l	m_number,d0
 	move.l	m_ticks,d1
 	cmp.w	#U_MS,d5
 	beq.s	.ms
@@ -146,19 +146,19 @@ serie:
 	beq.s	.mips
 	mulu.l	#200,d0			; Ko/s = nombre x 200 / ticks
 	divu.l	d1,d0
-	bsr	ecrire_nombre
+	bsr	write_number
 	lea	t_kos,a1
 	bra.s	.u
 .ms:	move.l	d1,d2			; dixiemes de ms = ticks x 50 / nombre
 	mulu.l	#50,d2
 	divu.l	d0,d2
 	move.l	d2,d0
-	bsr	ecrire_dixiemes
+	bsr	write_tenths
 	lea	t_ms,a1
 	bra.s	.u
 .mips:	lsl.l	#3,d0			; dixiemes de MIPS = nombre x 8 / ticks
 	divu.l	d1,d0
-	bsr	ecrire_dixiemes
+	bsr	write_tenths
 	lea	t_mips,a1
 .u:	bsr	ecrire
 .s:	move.l	a0,txt
@@ -169,18 +169,18 @@ serie:
 ; modifier tous les registres.
 mesurer:
 	move.l	a4,m_routine
-	clr.l	m_nombre
+	clr.l	m_number
 	clr.l	m_ofs
 	move.l	_HZ_200.w,d0
 .s:	cmp.l	_HZ_200.w,d0		; debut d'un tick
 	beq.s	.s
-	move.l	_HZ_200.w,m_debut
+	move.l	_HZ_200.w,m_start
 .b:	move.l	m_routine,a4
 	jsr	(a4)
-	addq.l	#1,m_nombre
+	addq.l	#1,m_number
 	move.l	_HZ_200.w,d0
-	sub.l	m_debut,d0
-	cmp.l	#DUREE,d0
+	sub.l	m_start,d0
+	cmp.l	#DURATION,d0
 	blo.s	.b
 	move.l	d0,m_ticks
 	rts
@@ -188,7 +188,7 @@ mesurer:
 ; ---- operations mesurees (m_src, m_dst) ----
 
 ; 1000 tours de 4 instructions de calcul (registres seulement)
-op_calcul:
+op_calc:
 	move.w	#1000-1,d0
 .l:	add.l	d1,d2
 	eor.l	d2,d3
@@ -197,8 +197,8 @@ op_calcul:
 	rts
 
 ; 1 Ko ecrit (m_dst, 64 Ko parcourus)
-op_ecrire:
-	bsr.s	adr_zone
+op_write:
+	bsr.s	addr_zone
 	moveq	#0,d1
 	moveq	#1024/32-1,d0
 .l:	move.l	d1,(a0)+
@@ -211,7 +211,7 @@ op_ecrire:
 	move.l	d1,(a0)+
 	dbra	d0,.l
 	rts
-adr_zone:				; a0 = m_dst + (m_ofs mod 64 Ko), m_ofs + 1 Ko
+addr_zone:				; a0 = m_dst + (m_ofs mod 64 Ko), m_ofs + 1 Ko
 	move.l	m_ofs,d0
 	add.l	#1024,m_ofs
 	and.l	#$ffff,d0
@@ -220,8 +220,8 @@ adr_zone:				; a0 = m_dst + (m_ofs mod 64 Ko), m_ofs + 1 Ko
 	rts
 
 ; 1 Ko lu (m_dst, 64 Ko parcourus)
-op_lire:
-	bsr.s	adr_zone
+op_read:
+	bsr.s	addr_zone
 	moveq	#1024/32-1,d0
 .l:	move.l	(a0)+,d1
 	move.l	(a0)+,d1
@@ -235,7 +235,7 @@ op_lire:
 	rts
 
 ; fenetre 288 x 200 d'un ecran 8 bits (x 16 a 303) : m_src -> m_dst (comme fr_vers_st)
-op_copie_fen:
+op_copy_win:
 	move.l	m_src,a0
 	move.l	m_dst,a1
 	lea	16(a0),a0
@@ -252,11 +252,11 @@ op_copie_fen:
 	rts
 
 ; ecran 8 bits entier (64000 octets) : m_src -> m_dst
-op_copie_8:
+op_copy_8:
 	move.w	#64000/32-1,d0
 	bra.s	copie32
 ; ecran 16 bits entier (128000 octets)
-op_copie_16:
+op_copy_16:
 	move.w	#128000/32-1,d0
 copie32:
 	move.l	m_src,a0
@@ -287,7 +287,7 @@ op_c2p:
 ; ---- preparation, verification ----
 
 ; source chunky : pixel = (x + 3 y) mod 256 (dans z_rap, sinon z_st)
-remplir_chunky:
+fill_chunky:
 	move.l	z_rap,d0
 	bne.s	.a
 	move.l	z_st,d0
@@ -307,7 +307,7 @@ remplir_chunky:
 
 ; c2p de la fenetre dans z_st2, compare sur la premiere ligne a une conversion bit par bit ->
 ; d0.w = 0 si correct
-verifier_c2p:
+check_c2p:
 	move.l	z_chunky,m_src
 	move.l	z_st2,m_dst
 	bsr	op_c2p
@@ -347,7 +347,7 @@ ecrire:
 	rts
 
 ; d0.l -> decimal a a0 (avance a0)
-ecrire_nombre:
+write_number:
 	movem.l	d0-d1/a1,-(sp)
 	lea	.tmp+12,a1
 .d:	moveq	#0,d1			; d1 = d0 mod 10, d0 = d0 / 10
@@ -364,11 +364,11 @@ ecrire_nombre:
 .tmp:	ds.b	12
 
 ; d0.l = dixiemes -> "n,d" a a0
-ecrire_dixiemes:
+write_tenths:
 	movem.l	d0-d1,-(sp)
 	moveq	#0,d1
 	divul.l	#10,d1:d0
-	bsr	ecrire_nombre
+	bsr	write_number
 	move.b	#',',(a0)+
 	add.b	#'0',d1
 	move.b	d1,(a0)+
@@ -378,7 +378,7 @@ ecrire_dixiemes:
 ; texte -> MESURES.TXT (dossier courant)
 fichier:
 	clr.w	-(sp)			; Fcreate(nom, 0)
-	pea	t_nom
+	pea	t_name
 	move.w	#$3c,-(sp)
 	trap	#1
 	addq.l	#8,sp
@@ -405,26 +405,26 @@ fichier:
 
 	section	data
 ; libelle, routine, source, destination (adresses des variables), unite, memoire rapide exigee
-tests:	dc.l	l_calcul,op_calcul,z_st,z_st
+tests:	dc.l	l_calc,op_calc,z_st,z_st
 	dc.w	U_MIPS,0
 tests_16:
-	dc.l	l_ecr_st,op_ecrire,z_st,z_st
+	dc.l	l_scr_st,op_write,z_st,z_st
 	dc.w	U_KOS,0
-	dc.l	l_lec_st,op_lire,z_st,z_st
+	dc.l	l_lec_st,op_read,z_st,z_st
 	dc.w	U_KOS,0
-	dc.l	l_ecr_rap,op_ecrire,z_rap,z_rap
+	dc.l	l_scr_rap,op_write,z_rap,z_rap
 	dc.w	U_KOS,1
-	dc.l	l_lec_rap,op_lire,z_rap,z_rap
+	dc.l	l_lec_rap,op_read,z_rap,z_rap
 	dc.w	U_KOS,1
-	dc.l	l_fen_st,op_copie_fen,z_st,z_st2
+	dc.l	l_win_st,op_copy_win,z_st,z_st2
 	dc.w	U_MS,0
-	dc.l	l_fen_rap,op_copie_fen,z_rap,z_st
+	dc.l	l_win_rap,op_copy_win,z_rap,z_st
 	dc.w	U_MS,1
-	dc.l	l_e8_rap,op_copie_8,z_rap,z_st
+	dc.l	l_e8_rap,op_copy_8,z_rap,z_st
 	dc.w	U_MS,1
-	dc.l	l_e16_rap,op_copie_16,z_rap,z_st
+	dc.l	l_e16_rap,op_copy_16,z_rap,z_st
 	dc.w	U_MS,1
-	dc.l	l_e16_st,op_copie_16,z_st,z_st2
+	dc.l	l_e16_st,op_copy_16,z_st,z_st2
 	dc.w	U_MS,0
 	dc.l	l_c2p_st,op_c2p,z_chunky,z_st2
 	dc.w	U_MS,0
@@ -432,23 +432,23 @@ tests_16:
 	dc.w	U_MS,1
 	dc.l	0
 
-t_titre:	dc.b	13,10,"BANCMEM - mesures de la memoire et de l'affichage (Falcon)",13,10
+t_title:	dc.b	13,10,"BANCMEM - mesures de la memoire et de l'affichage (Falcon)",13,10
 		dc.b	"Processeur : ",0
-t_rapide:	dc.b	", memoire rapide : oui",0
-t_pas_rapide:	dc.b	", memoire rapide : non",0
+t_fast:	dc.b	", memoire rapide : oui",0
+t_step_fast:	dc.b	", memoire rapide : non",0
 t_rgb:		dc.b	", moniteur RGB/TV",13,10,0
 t_vga:		dc.b	", moniteur VGA",13,10,0
 t_c2p_ok:	dc.b	"Conversion chunky -> plans : correcte",13,10,0
 t_c2p_err:	dc.b	"Conversion chunky -> plans : ERREUR",13,10,0
 t_8bits:	dc.b	13,10,"Ecran 8 bits (256 couleurs, mode du jeu) :",13,10,0
 t_16bits:	dc.b	13,10,"Ecran 16 bits (true color : le Videl lit 2 fois plus) :",13,10,0
-l_calcul:	dc.b	" calcul (registres)                 ",0
-l_ecr_st:	dc.b	" ecriture ST-RAM                    ",0
+l_calc:	dc.b	" calcul (registres)                 ",0
+l_scr_st:	dc.b	" ecriture ST-RAM                    ",0
 l_lec_st:	dc.b	" lecture ST-RAM                     ",0
-l_ecr_rap:	dc.b	" ecriture memoire rapide            ",0
+l_scr_rap:	dc.b	" ecriture memoire rapide            ",0
 l_lec_rap:	dc.b	" lecture memoire rapide             ",0
-l_fen_st:	dc.b	" copie fenetre 57,6 Ko ST->ST       ",0
-l_fen_rap:	dc.b	" copie fenetre 57,6 Ko rapide->ST   ",0
+l_win_st:	dc.b	" copie fenetre 57,6 Ko ST->ST       ",0
+l_win_rap:	dc.b	" copie fenetre 57,6 Ko rapide->ST   ",0
 l_e8_rap:	dc.b	" copie ecran 8 bits rapide->ST      ",0
 l_e16_rap:	dc.b	" copie ecran 16 bits rapide->ST     ",0
 l_e16_st:	dc.b	" copie ecran 16 bits ST->ST         ",0
@@ -459,8 +459,8 @@ t_ms:		dc.b	" ms",13,10,0
 t_mips:		dc.b	" MIPS",13,10,0
 t_absent:	dc.b	" -",13,10,0
 t_tt:		dc.b	"BANCMEM : Falcon seulement",13,10,0
-t_memoire:	dc.b	"BANCMEM : pas assez de memoire",13,10,0
-t_nom:		dc.b	"MESURES.TXT",0
+t_memory:	dc.b	"BANCMEM : pas assez de memoire",13,10,0
+t_name:		dc.b	"MESURES.TXT",0
 	even
 
 	section	bss
@@ -474,8 +474,8 @@ z_chunky:	ds.l	1		; source chunky (z_rap, sinon z_st)
 m_routine:	ds.l	1
 m_src:		ds.l	1
 m_dst:		ds.l	1
-m_nombre:	ds.l	1
-m_debut:	ds.l	1
+m_number:	ds.l	1
+m_start:	ds.l	1
 m_ticks:	ds.l	1
 m_ofs:		ds.l	1
 c2p_x:		ds.w	1

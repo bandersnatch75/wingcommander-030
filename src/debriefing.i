@@ -13,7 +13,7 @@
 ; 5, 40, 70.
 F_6f38:
 	movem.l	d4-d6/a2,-(sp)
-	move.w	O_CLASSE(a5),d0
+	move.w	O_CLASS(a5),d0
 	mulu	#$6f,d0
 	lea	$49dc(a5,d0.l),a2
 	move.w	$c17a(a5),d4
@@ -97,8 +97,8 @@ db_542b:
 	clr.w	p_dclip
 	moveq	#0,d0
 	move.b	$2e16(a5),d0
-	move.w	d0,p_coul
-	bsr	tm_remplir
+	move.w	d0,p_col
+	bsr	tm_fill
 	move.w	#$18,$9ea8(a5)
 	move.w	#$97,$9eac(a5)
 	lea	$9ed6(a5),a0
@@ -125,7 +125,7 @@ F_394d3:
 	subq.w	#1,$b0(a5)
 	cmp.w	#1,$b0(a5)
 	bge	.r
-	ENTREE
+	ENTER
 	move.w	$b2(a5),$b0(a5)
 	move.w	$9ab8(a5),d4		; x0
 	move.w	$9aba(a5),d5		; y0
@@ -181,9 +181,9 @@ F_394d3:
 	move.l	$9ad8(a5),p_img
 	move.w	#1,p_idx
 	move.w	$9aea(a5),p_angle
-	move.w	#$ff,p_ech
-	clr.w	p_drap
-	bsr	su_dessiner
+	move.w	#$ff,p_scl
+	clr.w	p_flags
+	bsr	su_draw
 	bra.s	.dg
 .c1:	move.w	d6,d7
 	subq.w	#1,d7
@@ -237,9 +237,9 @@ F_394d3:
 	move.w	$9ae4(a5),d3
 	bsr	db_image
 .mo:	move.l	#$54f8,d0		; (0x54f8 : recopie de la scene ; ici la scene est l'ecran)
-	bsr	appel_affichage
+	bsr	call_display
 	bsr	m_image_cine
-	SORTIE
+	LEAVE
 .r:	rts
 .dy3:	dc.w	$19,$10,$f,$b
 .dx2:	dc.w	$99,$94,$9e
@@ -247,14 +247,14 @@ F_394d3:
 
 ; Debriefing (0x39c55) : d0.w = etat du chasseur (0x6f38).
 F_39c55:
-	ENTREE
-	sf	aff_sauter		; (images de la cinematique toutes dessinees)
+	ENTER
+	sf	disp_skip		; (images de la cinematique toutes dessinees)
 	move.w	d0,d4
 	ext.w	d4
 	move.l	#$3f764,d0		; (sons de la carte, musique, entrees : sans effet ici)
-	bsr	appel_affichage
+	bsr	call_display
 	move.l	#$7eeb,d0
-	bsr	appel_affichage
+	bsr	call_display
 	bsr	db_542b
 	add.w	d4,d4			; (2 g)
 	move.w	$2330(a5,d4.w),$9ade(a5)
@@ -326,7 +326,7 @@ F_39c55:
 	tst.w	d6
 	bne.s	.p
 	move.w	#$168,$9aea(a5)
-.p:	bsr	aff_son			; (son 0x59e)
+.p:	bsr	disp_sound			; (son 0x59e)
 	move.w	#1,$b0(a5)
 	moveq	#$1e-1,d7		; le chasseur avance
 .a:	bsr	F_394d3
@@ -341,7 +341,7 @@ F_39c55:
 	move.w	d0,$9aee(a5)
 	moveq	#0,d6
 	move.w	$237b(a5,d4.w),d6	; bouche : octets, 0x40 a la fin
-	bsr	aff_son			; (son 0x58e)
+	bsr	disp_sound			; (son 0x58e)
 	move.w	#1,$b0(a5)
 	moveq	#0,d7
 .b:	cmp.w	#$1d,$c752(a5)
@@ -378,8 +378,8 @@ F_39c55:
 	clr.w	p_dclip
 	moveq	#0,d0
 	move.b	$2e16(a5),d0
-	move.w	d0,p_coul
-	bsr	tm_remplir
+	move.w	d0,p_col
+	bsr	tm_fill
 	lea	txt_args,a1
 	clr.l	(a1)+
 	move.l	#$a0,(a1)+
@@ -391,10 +391,10 @@ F_39c55:
 	move.l	d0,(a1)+
 	move.w	#$2457,d0
 	bsr	ch_ds
-	bsr	txt_tampon
+	bsr	txt_buffer
 	move.l	#$7550,d0		; (police 0 rendue, attente : 0x7adb, musique : sans effet ici)
-	bsr	appel_affichage
-	move.l	crochet_attente,d0
+	bsr	call_display
+	move.l	hook_wait,d0
 	beq.s	.w
 	move.l	d0,a0
 	move.w	#$12c,d0		; (300 ticks de 60 Hz ou une touche)
@@ -406,10 +406,10 @@ F_39c55:
 	clr.w	p_dclip
 	moveq	#0,d0
 	move.b	$2e16(a5),d0
-	move.w	d0,p_coul
-	bsr	tm_remplir
+	move.w	d0,p_col
+	bsr	tm_fill
 	moveq	#0,d0
-	SORTIE
+	LEAVE
 .l3:	dc.w	3,$8c,$58,2,0,$80,0,0
 .l4:	dc.w	4,$8b,$58,2,0,$80,0,0
 .l0:	dc.w	0,$f0,$5e,-1,0,$100,0,$10
@@ -422,5 +422,5 @@ F_39c55:
 	dc.w	$7e,-$d,-$1c,0
 
 	section	bss
-crochet_attente: ds.l	1		; attente du debriefing (0x7adb ; VOL.PRG : voljeu.s) : d0.w = ticks
+hook_wait: ds.l	1		; attente du debriefing (0x7adb ; VOL.PRG : voljeu.s) : d0.w = ticks
 	section	text

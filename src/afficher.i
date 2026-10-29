@@ -14,22 +14,22 @@
 	ifd	ECRAN8
 ; a0 = ecran (plans entrelaces, 320 octets par ligne : un bloc de 32 pixels en index et ses deux
 ; groupes de 16 pixels ont le meme decalage)
-aff_convertir:
+disp_convert:
 	movem.l	d2-d7/a2-a6,-(sp)
-	bsr	txm_vider		; (marque de texte en attente)
+	bsr	txm_clear		; (marque de texte en attente)
 	move.l	a0,-(sp)		; (ecran)
-	tst.w	aff_dac_change
+	tst.w	disp_dac_change
 	beq	.p
-	clr.w	aff_dac_change
-	bsr	aff_palette_tos
+	clr.w	disp_dac_change
+	bsr	disp_palette_tos
 .p:	move.l	(sp)+,a2		; ecran
-	sf	c8_tout
-	tst.b	c8_fait			; premiere fois : tout l'ecran
+	sf	c8_all
+	tst.b	c8_done			; premiere fois : tout l'ecran
 	bne	.d
-	st	c8_fait
-	st	c8_tout
-.d:	move.l	aff_ecran,a3		; lignes : seulement l'etendue ecrite (ec_x0 / ec_x1, par blocs
-	lea	aff_ombre,a4		; de 32 pixels)
+	st	c8_done
+	st	c8_all
+.d:	move.l	disp_screen,a3		; lignes : seulement l'etendue ecrite (ec_x0 / ec_x1, par blocs
+	lea	disp_shadow,a4		; de 32 pixels)
 	lea	ec_x0,a5
 	move.w	#200-1,c8_y
 .y:	move.w	(a5),d0
@@ -37,7 +37,7 @@ aff_convertir:
 	move.w	#$7FFF,(a5)
 	move.w	#-$8000,400(a5)
 	addq.l	#2,a5
-	tst.b	c8_tout
+	tst.b	c8_all
 	beq.s	.y1
 	moveq	#0,d0
 	move.w	#319,d1
@@ -54,12 +54,12 @@ aff_convertir:
 	sub.w	d0,d1
 	bmi	.ny
 	move.w	d1,c8_x
-	movem.l	a2-a4,c8_lig		; (debut de la ligne)
+	movem.l	a2-a4,c8_line		; (debut de la ligne)
 	lsl.w	#5,d0
 	add.w	d0,a2
 	add.w	d0,a3
 	add.w	d0,a4
-.x:	tst.b	c8_tout
+.x:	tst.b	c8_all
 	bne	.cv
 	move.l	a3,a0			; bloc de 32 pixels change ?
 	move.l	a4,a1
@@ -77,7 +77,7 @@ aff_convertir:
 	lea	32(a4),a4
 	subq.w	#1,c8_x
 	bpl	.x
-	movem.l	c8_lig,a2-a4
+	movem.l	c8_line,a2-a4
 .ny:	lea	320(a2),a2
 	lea	320(a3),a3
 	lea	320(a4),a4
@@ -89,9 +89,9 @@ aff_convertir:
 ; aff_dac (256 x 3 octets de 6 bits) -> aff_pal_v (format du Videl : RRRRRRxx GGGGGGxx 00000000
 ; BBBBBBxx), puis ecrite dans les registres (comme Beast : jamais VsetRGB, le retour au bureau
 ; plantait sur le vrai Falcon avec). Modifie d0-d3/a0-a1.
-aff_palette_tos:
-	lea	aff_dac,a0
-	lea	aff_pal_v,a1
+disp_palette_tos:
+	lea	disp_dac,a0
+	lea	disp_pal_v,a1
 	move.w	#256-1,d2
 .l:	moveq	#0,d0
 	move.b	(a0)+,d0		; rouge
@@ -105,9 +105,9 @@ aff_palette_tos:
 	move.l	d0,(a1)+
 	dbra	d2,.l
 ; aff_pal_v -> registres de couleur (adr_palette). Garde les registres.
-aff_palette_ecrire:
+disp_palette_write:
 	movem.l	d0/a0-a1,-(sp)
-	lea	aff_pal_v,a0
+	lea	disp_pal_v,a0
 	move.l	palette_addr,a1
 	move.w	#256-1,d0
 .e:	move.l	(a0)+,(a1)+
@@ -116,31 +116,31 @@ aff_palette_ecrire:
 	rts
 
 	section	bss
-aff_pal_v:	ds.l	256		; palette du jeu au format du Videl
-aff_ombre:	ds.b	64000		; index deja convertis
+disp_pal_v:	ds.l	256		; palette du jeu au format du Videl
+disp_shadow:	ds.b	64000		; index deja convertis
 c8_y:		ds.w	1
-c8_lig:		ds.l	3		; (debut de la ligne : ecran, index, ombre)
+c8_line:		ds.l	3		; (debut de la ligne : ecran, index, ombre)
 c8_x:		ds.w	1
-c8_tout:	ds.b	1
-c8_fait:	ds.b	1
+c8_all:	ds.b	1
+c8_done:	ds.b	1
 	even
 	section	text
 
 	else
 
 ; a0 = ecran true color (320 x 200 x 2)
-aff_convertir:
+disp_convert:
 	movem.l	d2-d7/a2-a6,-(sp)
-	bsr	txm_vider		; (marque de texte en attente)
+	bsr	txm_clear		; (marque de texte en attente)
 	move.l	a0,a2
-	lea	aff_pal565,a3
-	tst.w	aff_dac_change
+	lea	disp_pal565,a3
+	tst.w	disp_dac_change
 	beq.s	.d
-	clr.w	aff_dac_change
-	bsr	aff_palette565
+	clr.w	disp_dac_change
+	bsr	disp_palette565
 	bra	.tout
-.d:	move.l	aff_ecran,a0		; lignes : seulement l'etendue ecrite (ec_x0 / ec_x1, par 4 pixels)
-	lea	aff_ombre,a1
+.d:	move.l	disp_screen,a0		; lignes : seulement l'etendue ecrite (ec_x0 / ec_x1, par 4 pixels)
+	lea	disp_shadow,a1
 	moveq	#0,d4			; (2 y)
 	move.w	#200-1,d5
 .y:	lea	ec_x0,a4
@@ -195,9 +195,9 @@ aff_convertir:
 	dbra	d5,.y
 .fin:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
-.tout:	bsr	ec_effacer		; tout l'ecran (palette changee)
-	move.l	aff_ecran,a0
-	lea	aff_ombre,a1
+.tout:	bsr	ec_erase		; tout l'ecran (palette changee)
+	move.l	disp_screen,a0
+	lea	disp_shadow,a1
 	move.w	#64000/4-1,d7
 	moveq	#0,d1
 .t:	move.l	(a0)+,d0
@@ -221,32 +221,32 @@ aff_convertir:
 	ifd	VERIF_TC
 ; (verification) ecran true color a0 recalcule depuis l'ecran en index : pixels differents
 ; ajoutes a verif_tc (une ombre a jour n'est pas exigee : seule l'image compte)
-aff_verifier:
+disp_check:
 	movem.l	d0-d3/a0-a3,-(sp)
-	tst.w	aff_dac_change		; (palette changee, pas encore convertie : rien)
+	tst.w	disp_dac_change		; (palette changee, pas encore convertie : rien)
 	bne.s	.f
-	move.l	aff_ecran,a1
-	lea	aff_pal565,a2
+	move.l	disp_screen,a1
+	lea	disp_pal565,a2
 	move.l	#64000-1,d2
 	moveq	#0,d1
 .p:	move.b	(a1)+,d1
 	move.w	(a2,d1.w*2),d3
 	cmp.w	(a0)+,d3
 	beq.s	.n
-	addq.l	#1,verif_tc
+	addq.l	#1,check_tc
 .n:	subq.l	#1,d2
 	bpl.s	.p
 .f:	movem.l	(sp)+,d0-d3/a0-a3
 	rts
 	section	bss
-verif_tc:	ds.l	1
+check_tc:	ds.l	1
 	section	text
 	endc
 
 ; aff_dac (256 x 3 octets de 6 bits) -> aff_pal565
-aff_palette565:
-	lea	aff_dac,a0
-	lea	aff_pal565,a1
+disp_palette565:
+	lea	disp_dac,a0
+	lea	disp_pal565,a1
 	move.w	#256-1,d2
 .c:	moveq	#0,d0
 	move.b	(a0)+,d0		; rouge 6 -> 5 bits
@@ -263,8 +263,8 @@ aff_palette565:
 	rts
 
 	section	bss
-aff_pal565:	ds.w	256
-aff_ombre:	ds.b	64000		; index deja convertis
+disp_pal565:	ds.w	256
+disp_shadow:	ds.b	64000		; index deja convertis
 	even
 	section	text
 	endc

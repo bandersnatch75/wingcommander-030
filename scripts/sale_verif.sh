@@ -6,7 +6,7 @@
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 make -s >/dev/null || exit 1
-OPTS="${OPTS:--DMOTEUR=16 -DROT=1}"
+OPTS="${OPTS:--DENGINE=16 -DROT=1}"
 D=shots/sale; mkdir -p $D/ref $D/sale
 faux=0
 for n in ${@:-3 51 125 200 249}; do

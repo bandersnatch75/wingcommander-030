@@ -50,7 +50,7 @@ class MemPC(ia.Mem):
         return bytes(self.ram[a:a + n])
 
     def collection(self, p):
-        """Bloc d'images (taille en tete, 32 bits) pointe par p."""
+        """Bloc d'images (size en tete, 32 bits) pointe par p."""
         a = self.lin(p)
         n = struct.unpack_from("<I", self.ram, a)[0]
         return bytes(self.ram[a:a + n])

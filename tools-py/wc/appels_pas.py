@@ -19,7 +19,7 @@ def main():
     pile, arbre, cache = [], OrderedDict(), {}
     actif = [True]
 
-    def code(mu, adresse, taille, _):
+    def code(mu, adresse, size, _):
         if b.pas != p0 + 1 or not actif[0]:
             return
         if mu.mem_read(adresse, 3) != b"\x55\x8b\xec":

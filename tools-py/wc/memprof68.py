@@ -5,21 +5,21 @@
 # vol de bus du Videl en true color : mesure 2026-10-24), les instructions presque rien : ce profil
 # predit le vrai 030 mieux que celui de Hatari.
 #   memprof68.py [ADVERSAIRE [TOURS [SAUT]]] (SAUT=n : une image sur n tours ; defaut 1)
-# DEFS=A,B : symboles definis pour l'assemblage (variantes, ex. SCORE_ECRAN).
+# DEFS=A,B : symboles definis pour l'assemblage (variantes, ex. SCORE_SCREEN).
 # CACHE=1 : cache de donnees du 68030 modelise (256 octets, 16 lignes de 16 octets, correspondance
 # directe, un bit de validite par mot long, ecriture immediate avec allocation : CACR $3111 du
 # TOS 4.04) ; une lecture trouvee dans le cache ne coute rien, toute ecriture va sur le bus.
 # Avec le cache, cout estime = 12,4 cycles par mot + 4,9 par instruction : ajuste sur le vrai 030
-# (kit du 2026-10-25 00:43, 8 placements : 54,0 ms par tour dessine, 17,16 sans image) ; les
+# (kit du 2026-10-25 00:43, 8 placements : 54,0 ms par tour dessine, 17,16 without image) ; les
 # routines sont alors classees par ce cout. MANQUES=n : les n mots longs les plus souvent lus hors du
 # cache (variable la plus proche) : conflits a eviter en placant les variables. Avec le cache, cout
 # PLACEMENTS=n (defaut 8) : le cache est simule pour n placements relatifs tires au hasard du
 # binaire, du DGROUP, de la pile et des tampons (decalages modulo 256 : sur le Falcon ils dependent de
 # l'adresse de chargement et des allocations) ; les mots comptes sont la moyenne : un changement
 # n'est plus juge sur un conflit de cache propre au placement du banc d'essai.
-# Cout aussi par affichage (crochet aff_crochet_r, sous-routines comprises) et pour la logique ;
+# Cout aussi par affichage (crochet disp_hook_r, sous-routines comprises) et pour la logique ;
 # SOUS=r1,r2... : de meme pour ces routines (cout compte a la plus interieure).
-# Les tours de l'etape (lancement) ne sont pas comptes. Ecran true color factice (aff_tc) : la
+# Les tours de l'etape (lancement) ne sont pas comptes. Ecran true color factice (disp_tc) : la
 # recopie de la vue prend le chemin direct, comme VOL.PRG.
 import bisect
 import os
@@ -59,8 +59,8 @@ def main():
     adrs = [ad for ad, n in syms if "." not in n]
     nms = [n for ad, n in syms if "." not in n]
     u.mu.mem_write(0x600000, bytes(128000))              # ecran true color factice
-    u.mu.mem_write(noms["aff_tc"], struct.pack(">L", 0x600000))
-    u.mu.mem_write(noms["aff_tc_pal"], struct.pack(">L", 0x700000))
+    u.mu.mem_write(noms["disp_tc"], struct.pack(">L", 0x600000))
+    u.mu.mem_write(noms["disp_tc_pal"], struct.pack(">L", 0x700000))
     lect, ecr, ins = Counter(), Counter(), Counter()
     grp, gpile = Counter(), []                           # cout par affichage : (nom, sp d'entree)
     sous = {noms[r]: r for r in os.environ.get("SOUS", "").split(",") if r}
@@ -80,12 +80,12 @@ def main():
         def __init__(self, decal):
             self.etiq, self.valide, self.decal = [-1] * 16, [0] * 16, decal
 
-        def mots(self, genre, ad, taille, compter):
+        def mots(self, genre, ad, size, compter):
             z = 2 if zones[1] <= ad < zones[2] else 0 if ad < zones[0] else 1 \
                 if ad < aff68.DGROUP + 0x10000 else 3
             d = self.decal[z]
             mots = 0
-            a, fin = ad, ad + taille
+            a, fin = ad, ad + size
             while a < fin:
                 ml = a & ~3
                 n = min(fin, ml + 4) - a
@@ -113,25 +113,25 @@ def main():
     caches = [Cache((0, 0, 0, 0))] + [Cache(tuple(4 * hasard.randrange(64) for _ in range(4)))
                                       for _ in range(nplac - 1)]
 
-    def dans_cache(genre, ad, taille):
+    def dans_cache(genre, ad, size):
         # mots de 16 bits qui vont sur le bus pour cet acces (moyenne des placements)
         if not cache:
-            return (taille + 1) // 2
-        return sum(c.mots(genre, ad, taille, i == 0) for i, c in enumerate(caches)) / len(caches)
+            return (size + 1) // 2
+        return sum(c.mots(genre, ad, size, i == 0) for i, c in enumerate(caches)) / len(caches)
 
-    def acces(mu, genre, ad, taille, v, _):
+    def acces(mu, genre, ad, size, v, _):
         if actif[0]:
             r = routine(mu.reg_read(UC_M68K_REG_PC))
-            w = dans_cache(genre, ad, taille)
+            w = dans_cache(genre, ad, size)
             (lect if genre == 16 else ecr)[r] += w     # (UC_MEM_READ = 16)
             grp[gpile[-1][0] if gpile else "logique"] += CW * w
 
-    def instr(mu, ad, taille, _):
+    def instr(mu, ad, size, _):
         if actif[0]:
             ins[routine(ad)] += 1
             if gpile and mu.reg_read(UC_M68K_REG_A7) > gpile[-1][1]:
                 gpile.pop()
-            if ad == noms["aff_crochet_r"]:
+            if ad == noms["disp_hook_r"]:
                 gpile.append((f"aff {mu.reg_read(UC_M68K_REG_D0) & 0xFFFF:04X}", mu.reg_read(UC_M68K_REG_A7)))
             elif ad in sous:
                 gpile.append((sous[ad], mu.reg_read(UC_M68K_REG_A7)))
@@ -139,18 +139,18 @@ def main():
     u.mu.hook_add(UC_HOOK_MEM_READ, acces)
     u.mu.hook_add(UC_HOOK_MEM_WRITE, acces)
     u.mu.hook_add(UC_HOOK_CODE, instr)
-    monde.init_ecran(m)
+    monde.init_screen(m)
     m.si_6e29 = m.w(0x8501) & 0xFFFF
     u.appel("init")
-    mission.F_etape_trainsim(m)
+    mission.F_stage_trainsim(m)
     u.appel("etape")
     script = test_ia68.script_entrees(random.Random(1), tours)
     n = 0
     for t in range(tours):
         m.sauter = t % saut != saut - 1
-        u.mu.mem_write(u.adr["aff_sauter"], bytes([1 if m.sauter else 0]))
+        u.mu.mem_write(u.adr["disp_skip"], bytes([1 if m.sauter else 0]))
         m.tour(script[t])
-        r = ia.tour_de_boucle(m)
+        r = ia.loop_turn(m)
         actif[0] = True
         u.appel("tour", test_ia68.coder_script([script[t]]))
         actif[0] = False

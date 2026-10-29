@@ -9,7 +9,7 @@ IFS=',' read -ra LP <<< "${1:-8 48,48 128,128 256}"
 for plage in "${LP[@]}"; do
   tools/venv/bin/python tools-py/wc/test_echelle.py cas "${N:-150}" 7 $plage >/dev/null || exit 1
   # shellcheck disable=SC2086
-  tools/bin/vasmm68k_mot -m68030 -Ftos -nosym -quiet -I src -I build/data -DECH_BPP=2 -DBENCH=1 \
+  tools/bin/vasmm68k_mot -m68030 -Ftos -nosym -quiet -I src -I build/data -DSCL_BPP=2 -DBENCH=1 \
     $OPTS -o emu/hd/ECHMES.PRG src/echt.s || exit 1
   r=$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$HATARI" "${HATARI_OPTS[@]}" --sound off \
     --fast-forward on --conout 2 --run-vbls 8000 --auto 'C:\ECHMES.PRG' 2>/dev/null \

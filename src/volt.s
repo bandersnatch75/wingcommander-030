@@ -8,9 +8,9 @@
 
 main:
 	cmp.w	#60,cpu_type		; (multiplication et division 64 bits sauf sur 68060 : vol.i)
-	slo	vol_rapide
+	slo	flight_fast
 	lea	etat,a5
-	bsr	vol_facteurs_prets	; (table des facteurs : vol.i)
+	bsr	flight_factors_ready	; (table des facteurs : vol.i)
 	lea	cas,a4
 	lea	sortie,a3
 	move.w	nombre,d7
@@ -54,85 +54,85 @@ main:
 	addq.l	#4,sp
 .fin:	rts
 
-.ops:	dc.w	op_rien-.ops, op_fmul-.ops, op_fdiv-.ops, op_facteur-.ops, op_longueur-.ops
-	dc.w	op_hasard-.ops, op_hypot-.ops, op_cos-.ops, op_acos-.ops, op_vectoriel-.ops
-	dc.w	op_normaliser-.ops, op_scalaire-.ops
+.ops:	dc.w	op_nothing-.ops, op_fmul-.ops, op_fdiv-.ops, op_factor-.ops, op_length-.ops
+	dc.w	op_random-.ops, op_hypot-.ops, op_cos-.ops, op_acos-.ops, op_cross-.ops
+	dc.w	op_normalise-.ops, op_dot-.ops
 
-op_rien:
+op_nothing:
 	rts
 op_fmul:
 	movem.l	entree,d0-d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	move.l	d0,resultat
 	rts
 op_fdiv:
 	movem.l	entree,d0-d1
-	bsr	vol_fdiv
+	bsr	flight_fdiv
 	move.l	d0,resultat
 	rts
-op_facteur:
+op_factor:
 	movem.l	entree,d0-d1
-	bsr	vol_facteur
+	bsr	flight_factor
 	move.l	d0,resultat
 	rts
-op_longueur:
+op_length:
 	lea	entree,a0
-	bsr	vol_longueur
+	bsr	flight_length
 	move.l	d0,resultat
 	rts
-op_hasard:				; entree : etat, n
-	move.l	entree,E_HASARD(a5)
+op_random:				; entree : etat, n
+	move.l	entree,E_RANDOM(a5)
 	move.l	entree+4,d0
-	bsr	vol_hasard
+	bsr	flight_random
 	move.l	d0,resultat
-	move.l	E_HASARD(a5),resultat+4
+	move.l	E_RANDOM(a5),resultat+4
 	rts
 op_hypot:				; resultat : racine, compteur, somme laissee
-	clr.w	T_RACINE_N(a5)
-	move.l	#-1,T_RACINE(a5)
-	move.l	#-1,T_RACINE+4(a5)
+	clr.w	T_ROOT_N(a5)
+	move.l	#-1,T_ROOT(a5)
+	move.l	#-1,T_ROOT+4(a5)
 	movem.l	entree,d0-d1
-	bsr	vol_hypot
+	bsr	flight_hypot
 	move.l	d0,resultat
 	moveq	#0,d0
-	move.w	T_RACINE_N(a5),d0
+	move.w	T_ROOT_N(a5),d0
 	move.l	d0,resultat+4
-	move.l	T_RACINE(a5),d0
-	or.l	T_RACINE+4(a5),d0
+	move.l	T_ROOT(a5),d0
+	or.l	T_ROOT+4(a5),d0
 	move.l	d0,resultat+8
 	rts
 op_cos:
 	move.l	entree,d0
-	bsr	vol_cos
+	bsr	flight_cos
 	move.l	d0,resultat
 	move.l	entree,d0
-	bsr	vol_sin
+	bsr	flight_sin
 	move.l	d0,resultat+4
 	rts
 op_acos:
 	move.l	entree,d0
-	bsr	vol_acos
+	bsr	flight_acos
 	move.l	d0,resultat
 	move.l	entree,d0
-	bsr	vol_asin
+	bsr	flight_asin
 	move.l	d0,resultat+4
 	rts
-op_vectoriel:
+op_cross:
 	lea	entree,a0
 	lea	entree+12,a1
 	lea	resultat,a2
-	bra	vol_vectoriel
-op_normaliser:
+	bra	flight_cross
+op_normalise:
 	lea	entree,a0
-	bsr	vol_normaliser
+	bsr	flight_normalise
 	move.l	d0,resultat+12
 	movem.l	entree,d0-d2
 	movem.l	d0-d2,resultat
 	rts
-op_scalaire:
+op_dot:
 	lea	entree,a0
 	lea	entree+12,a1
-	bsr	vol_scalaire
+	bsr	flight_dot
 	move.l	d0,resultat
 	rts
 

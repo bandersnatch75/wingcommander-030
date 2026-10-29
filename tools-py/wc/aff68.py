@@ -6,7 +6,7 @@
 # etat68.convertir), ecran et tampon de la vue (index), tas lointain, DAC.
 #   aff68.py [ADVERSAIRE [TOURS [GRAINE]]] [-i FICHIER.png] (ecran du 68030 a la fin ; ADVERSAIRE :
 #   0 a 3, ou c : mission de la campagne, monde.CAMPAGNE) ; SAUT=n : une
-#   image sur n tours (tours sans image : m.sauter / aff_sauter des deux cotes) ; NAV=n : tous les n
+#   image sur n tours (tours without image : m.sauter / disp_skip des deux cotes) ; NAV=n : tous les n
 #   tours, joueur place pres du point de navigation choisi (660D : arrivee 0x22bb7) ; RADIO=n : tous
 #   les n tours, message radio en attente (D236 + k) pour un vaisseau au hasard (0x26230). Horloge de
 #   l'original (84B4, ticks de 60 Hz) : 2,4 par tour, comme VOL.PRG. CAS_NAV=n (campagne) : apres
@@ -47,29 +47,29 @@ RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
            "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i", "funerailles.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i"]
-SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
-        "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
+SYMS = ["aff_cine", "aff_fondu_vu", "disp_images", "disp_screen", "disp_view", "disp_heap", "disp_map", "disp_dac", "si_6e29",
+        "nm_code", "aff_script", "disp_near", "disp_far", "disp_skip", "flight_fast"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0xA00000)
 PILE, RETOUR = 0xFFFF0, 0xF00
 OPS = {"init": 0, "etape": 1, "tour": 2, "mission": 3, "briefing": 4, "pas": 5, "mort": 6, "ejection": 7, "perdu": 8, "appontage": 9,
-       "debrief_debut": 10, "debrief_rep": 11, "debrief_fin": 12,
-       "fm_avant": 13, "fm_apres": 14, "fm_fin": 15, "fu_debut": 16, "fu_cer": 17, "fu_fin": 18, "fm_suiv": 19}
+       "debrief_start": 10, "debrief_rep": 11, "debrief_end": 12,
+       "fm_avant": 13, "fm_apres": 14, "fm_fin": 15, "fu_start": 16, "fu_cer": 17, "fu_fin": 18, "fm_suiv": 19}
 
-ENTREE = """
+ENTER = """
 	org	$1000
 	bra.w	aff_entree
 	dc.l	{syms}
-; d0 = operation : 0 init (init_affichage, init_ecran), 1 etape du TrainSim, 2 tour de boucle,
+; d0 = operation : 0 init (init_display, init_screen), 1 etape du TrainSim, 2 tour de boucle,
 ; 3 mission de la campagne (monde.CAMPAGNE), 4 replique d1 du briefing de la mission preparee (0 : ecran
-; efface d'abord), 5 un pas du briefing (brief_pas -> d0)
+; efface d'abord), 5 un pas du briefing (brief_step -> d0)
 aff_cine:				; (image d'une cinematique : CINE=dossier)
 	rts
 aff_fondu:				; (fondu de la mort : chaque pas compare a mission.fondu)
 	movem.l	d0-d7/a0-a4,-(sp)
-	bsr	fondu_debut
+	bsr	fade_start
 	bsr	aff_fondu_vu		; (depart)
-.l:	bsr	fondu_pas
+.l:	bsr	fade_step
 	beq.s	.f
 	bsr	aff_fondu_vu
 	bra.s	.l
@@ -79,60 +79,60 @@ aff_fondu_vu:
 	rts
 aff_entree:
 	move.l	sp,nm_sp
-	move.l	#.r,nm_retour
+	move.l	#.r,nm_return
 	clr.w	nm_code
-	move.l	#.son,crochet_son
-	move.l	#aff_crochet,crochet_affichage
-	move.l	#aff_crochet_r,crochet_rapide
-	move.l	#aff_cine,crochet_image
-	move.l	#aff_fondu,crochet_fondu
-	move.l	#.ent,crochet_entree
+	move.l	#.son,hook_sound
+	move.l	#disp_hook,hook_display
+	move.l	#disp_hook_r,hook_fast
+	move.l	#aff_cine,hook_image
+	move.l	#aff_fondu,hook_fade
+	move.l	#.ent,hook_entry
 	tst.w	d0
 	bne.s	.e
-	bsr	vol_facteurs_prets
-	bsr	init_affichage
-	bsr	init_ecran
+	bsr	flight_factors_ready
+	bsr	init_display
+	bsr	init_screen
 	move.w	$8501(a5),si_6e29
 	rts
 .e:	cmp.w	#19,d0
 	bne.s	.e15
-	bra	fm_suivante
+	bra	fm_next
 .e15:	cmp.w	#15,d0
 	bne.s	.e16
 	bra	F_3f63c
 .e16:	cmp.w	#16,d0
 	bne.s	.e17
 	move.w	d1,d0
-	bra	fu_debut
+	bra	fu_start
 .e17:	cmp.w	#17,d0
 	bne.s	.e18
-	bra	fu_ceremonie
+	bra	fu_ceremony
 .e18:	cmp.w	#18,d0
 	bne.s	.e13
-	bra	fu_salves
+	bra	fu_volleys
 .e13:	cmp.w	#13,d0
 	bne.s	.e14
-	bra	fm_avant_debrief
+	bra	fm_before_debrief
 .e14:	cmp.w	#14,d0
 	bne.s	.e10
 	move.w	d1,d0
-	bra	fm_apres_debrief
+	bra	fm_after_debrief
 .e10:	cmp.w	#10,d0
 	bne.s	.e11
 	move.w	d1,d0			; (debriefing : d1 = serie << 8 | numero)
 	lsr.w	#8,d0
 	and.w	#$ff,d1
-	bra	debrief_debut
+	bra	debrief_start
 .e11:	cmp.w	#11,d0
 	bne.s	.e12
 	move.w	d1,d0
-	bra	debrief_replique
+	bra	debrief_reply
 .e12:	cmp.w	#12,d0
 	bne.s	.e9
-	bra	debrief_fin
+	bra	debrief_end
 .e9:	cmp.w	#9,d0
 	bne.s	.e8
-	bra	F_appontage		; (appontage : 0x3f459, 0x3c22e)
+	bra	F_landing		; (appontage : 0x3f459, 0x3c22e)
 .e8:	cmp.w	#8,d0
 	bne.s	.e7
 	bra	F_3be82			; (pilote perdu)
@@ -145,20 +145,20 @@ aff_entree:
 	bra	F_3b300
 .e5:	cmp.w	#5,d0
 	bne.s	.e4
-	bra	brief_pas
+	bra	brief_step
 .e4:	cmp.w	#4,d0
 	bne.s	.e0
 	move.w	d1,-(sp)
 	bne.s	.b0
 	moveq	#{serie},d0
 	moveq	#{numero},d1
-	bsr	brief_preparer
-	bsr	brief_debut
+	bsr	brief_prepare
+	bsr	brief_start
 .b0:	moveq	#{serie},d0
 	moveq	#{numero},d1
 	bsr	brief_mission
 	move.w	(sp)+,d0
-	bra	brief_jouer
+	bra	brief_play
 .e0:	cmp.w	#3,d0
 	bne.s	.e1
 	moveq	#{serie},d0
@@ -166,13 +166,13 @@ aff_entree:
 	bra	F_mission
 .e1:	cmp.w	#1,d0
 	bne.s	.t
-	bra	F_etape_trainsim
-.t:	bra	tour_de_boucle
+	bra	F_stage_trainsim
+.t:	bra	loop_turn
 .r:	rts
 .son:	moveq	#0,d0
 	rts
 .ent:	move.l	aff_script,a1		; (comme IAT : entrees scriptees)
-	cmp.w	#ENT_CLAVIER,d0
+	cmp.w	#ENT_KEYBOARD,d0
 	bne.s	.p
 	move.l	(a1)+,(a0)
 	moveq	#0,d0
@@ -187,7 +187,7 @@ aff_entree:
 	move.l	(a1)+,(a0)+
 	move.w	-16(a1),d0
 	bra.s	.f
-.x:	cmp.w	#ENT_ETAT,d0
+.x:	cmp.w	#ENT_STATE,d0
 	bne.s	.j
 	move.w	(a1)+,d0
 	bra.s	.f
@@ -219,9 +219,9 @@ def assembler():
         corps += sans_sections(RACINE / "src" / m, bss)
     defs = "".join(f"{d.split('=')[0]}\tequ\t{d.split('=')[1] if '=' in d else 1}\n"
                    for d in __import__("os").environ.get("DEFS", "").split(",") if d)   # (NOM ou NOM=valeur)
-    src = (defs + "AFFICHAGE\tequ\t1\nECH_BPP\tequ\t1\nECH_LIGNE\tequ\t320\n"
-           + ENTREE.format(syms=",".join(SYMS), serie=monde.CAMPAGNE[0], numero=monde.CAMPAGNE[1]) + "\n".join(corps)
-           + "\n\tdata\ndonnees_mission:\n\tincbin\t\"mission.bin\"\n\teven\n" + "\n".join(bss) + "\n\teven\nfin_binaire:\n")
+    src = (defs + "DISPLAY\tequ\t1\nSCL_BPP\tequ\t1\nSCL_LINE\tequ\t320\n"
+           + ENTER.format(syms=",".join(SYMS), serie=monde.CAMPAGNE[0], numero=monde.CAMPAGNE[1]) + "\n".join(corps)
+           + "\n\tdata\ndata_mission:\n\tincbin\t\"mission.bin\"\n\teven\n" + "\n".join(bss) + "\n\teven\nfin_binaire:\n")
     (DOSSIER / "aff_u.s").write_text(src.replace("\tdata\n", "\teven\n"))
     r = subprocess.run([str(RACINE / "tools/bin/vasmm68k_mot"), "-m68030", "-Fbin", "-quiet",
                         "-I", str(RACINE / "build/data"), "-L", str(DOSSIER / "aff_u.lst"),
@@ -259,7 +259,7 @@ def lieu(syms, pc):
 
 class ModeleDSP:
     """Port hote du DSP pour DEFS=DSP_GEOM : le programme geom.a56 (commande 7, un tour de projection)
-    remplace par son modele (test_geom.projeter) ; le 68030 lit et ecrit HOTE_ISR / HOTE_DATA."""
+    remplace par son modele (test_geom.projeter) ; le 68030 lit et ecrit HOST_ISR / HOST_DATA."""
 
     def __init__(self):
         import collections
@@ -327,12 +327,12 @@ class Aff68:
         images = (RACINE / "build/data/images.bin").read_bytes()
         assert IMAGES + len(images) <= SCRIPT, "images.bin deborde sur SCRIPT"
         mu.mem_write(IMAGES, images)
-        for nom, v in (("aff_images", IMAGES), ("aff_ecran", ECRAN), ("aff_vue", VUE),
-                       ("aff_tas", TAS), ("aff_carte", CARTE)):
+        for nom, v in (("disp_images", IMAGES), ("disp_screen", ECRAN), ("disp_view", VUE),
+                       ("disp_heap", TAS), ("disp_map", CARTE)):
             mu.mem_write(self.adr[nom], struct.pack(">L", v))
         mu.mem_write(DGROUP, dgroup68)
         rapide = __import__("os").environ.get("RAPIDE", "1") == "1"   # chemins 64 bits (68030)
-        mu.mem_write(self.adr["vol_rapide"], bytes([1 if rapide else 0]))
+        mu.mem_write(self.adr["flight_fast"], bytes([1 if rapide else 0]))
         mu.mem_write(RETOUR, b"\x4e\x71")
         if "DSP_GEOM" in __import__("os").environ.get("DEFS", ""):     # projection sur le DSP (modele)
             from unicorn import UC_HOOK_MEM_READ
@@ -350,7 +350,7 @@ class Aff68:
         from unicorn import UC_HOOK_CODE
         self.cine_n = n = [0]
 
-        def image(mu_, adr, taille, _):
+        def image(mu_, adr, size, _):
             e = self.lire(ECRAN, 64000)
             if n[0] < len(self.images_modele):
                 d = sum(1 for a, b in zip(e, self.images_modele[n[0]]) if a != b)
@@ -358,7 +358,7 @@ class Aff68:
                     self.cine_ecarts.append((n[0], d))
                     if cine:                    # (image differente : les deux en PNG)
                         from PIL import Image
-                        pal = bytes(min(255, v * 4 + v // 16) for v in self.lire(self.adr["aff_dac"], 768))
+                        pal = bytes(min(255, v * 4 + v // 16) for v in self.lire(self.adr["disp_dac"], 768))
                         for nom, octets in (("68", e), ("mod", self.images_modele[n[0]])):
                             im = Image.frombytes("P", (320, 200), bytes(octets))
                             im.putpalette(pal)
@@ -367,13 +367,13 @@ class Aff68:
             if cine and n[0] % 10 == 1:
                 from PIL import Image
                 im = Image.frombytes("P", (320, 200), e)
-                im.putpalette(bytes(min(255, v * 4 + v // 16) for v in self.lire(self.adr["aff_dac"], 768)))
+                im.putpalette(bytes(min(255, v * 4 + v // 16) for v in self.lire(self.adr["disp_dac"], 768)))
                 im.save(Path(cine) / f"cine_{n[0]:03d}.png")
         mu.hook_add(UC_HOOK_CODE, image, None, self.adr["aff_cine"], self.adr["aff_cine"])
         self.fondu = f = {"ref": None, "k": 0, "ecarts": 0}     # (fondu : pas compares au modele)
 
-        def fondu(mu_, adr, taille, _):
-            dac = self.lire(self.adr["aff_dac"], 768)
+        def fondu(mu_, adr, size, _):
+            dac = self.lire(self.adr["disp_dac"], 768)
             if f["ref"] is None:
                 import mission
                 f["ref"] = mission.fondu(dac, self.lire(ECRAN, 64000), self.lire(DGROUP + 0x2E16, 1)[0])
@@ -481,11 +481,11 @@ def comparer(m, u, quand, vues=False):
     obtenu = u.lire(DGROUP, 0x10000)
     ecarts("DGROUP", obtenu, attendu, s)
     ecarts("ecran", u.lire(ECRAN, 64000), bytes(m.ram[0xA0000:0xA0000 + 64000]), s, pas=320)
-    v = monde.VUE_SEG * 16
+    v = monde.VIEW_SEG * 16
     ecarts("vue", u.lire(VUE, 320 * 105), bytes(m.ram[v:v + 320 * 105]), s, pas=320)
-    t = monde.TAS_LOIN * 16
+    t = monde.HEAP_FAR * 16
     ecarts("tas lointain", u.lire(TAS, 0x10000), bytes(m.ram[t:t + 0x10000]), s, base=t)
-    ecarts("DAC", u.lire(u.adr["aff_dac"], 768), bytes(m.dac), s)
+    ecarts("DAC", u.lire(u.adr["disp_dac"], 768), bytes(m.dac), s)
     if s:
         print(f"{quand} :")
         print("\n".join(s))
@@ -513,7 +513,7 @@ def main():
     exe = (RACINE / "orig/gog/WC.EXE").read_bytes()
     m = monde.Monde(etat_depart.etat_falcon(exe, adv), vol.Tables.depuis_exe(exe))
     u = Aff68(etat68.convertir(bytes(m.d[:0x10000])))
-    monde.init_ecran(m)
+    monde.init_screen(m)
     m.si_6e29 = m.w(0x8501) & 0xFFFF
     nm = u.appel("init")
     if nm or not comparer(m, u, "init"):
@@ -606,13 +606,13 @@ def main():
                 m.sb(0xD236 + k, msg)
                 u.mu.mem_write(DGROUP + 0xD236 + k, bytes([msg]))
         m.sauter = t % saut != saut - 1
-        u.mu.mem_write(u.adr["aff_sauter"], bytes([1 if m.sauter else 0]))
+        u.mu.mem_write(u.adr["disp_skip"], bytes([1 if m.sauter else 0]))
         u.images_modele.clear()
         u.cine_n[0] = 0
         m.image = lambda: u.images_modele.append(bytes(m.ram[0xA0000:0xA0000 + 64000]))
         m.tour(script[t])
         try:
-            r = ia.tour_de_boucle(m)
+            r = ia.loop_turn(m)
         except ia.NonModelise as e:
             print(f"tour {t} : modele : {e}")
             return 0
@@ -734,7 +734,7 @@ def main():
     if image:
         from PIL import Image
         im = Image.frombytes("P", (320, 200), u.lire(ECRAN, 64000))
-        im.putpalette(bytes(min(255, v * 4 + v // 16) for v in u.lire(u.adr["aff_dac"], 768)))
+        im.putpalette(bytes(min(255, v * 4 + v // 16) for v in u.lire(u.adr["disp_dac"], 768)))
         im.resize((640, 400)).save(image)
         print(image)
     return 0
@@ -742,7 +742,7 @@ def main():
 
 def briefing_cas(m, u):
     """Briefing de la mission (monde.CAMPAGNE) : chaque replique jouee pas a pas (animations) par le
-    modele (briefing.jouer) et par le 68030 (BRIEFING=1 : brief_jouer, brief_pas), comparees (ecran,
+    modele (briefing.jouer) et par le 68030 (BRIEFING=1 : brief_play, brief_step), comparees (ecran,
     DGROUP, tas) a chaque image et a la fin de la replique ; meme suite de pas attendue."""
     import briefing
     from unicorn.m68k_const import UC_M68K_REG_D0
@@ -785,7 +785,7 @@ def briefing_cas(m, u):
         if d:
             from PIL import Image
             im = Image.frombytes("P", (320, 200), u.lire(ECRAN, 64000))
-            im.putpalette(bytes(min(255, v * 4 + v // 16) for v in u.lire(u.adr["aff_dac"], 768)))
+            im.putpalette(bytes(min(255, v * 4 + v // 16) for v in u.lire(u.adr["disp_dac"], 768)))
             im.save(Path(d) / f"replique_{k:02d}.png")
     print(f"{k} repliques ({images} images) : 0 ecart")
     return 0
@@ -794,7 +794,7 @@ def briefing_cas(m, u):
 def debriefing_cas(m, u, a, b):
     """Apres le bilan : promotion et debriefing du commandant (0x406e0, 0x35cf8) : chaque replique
     (ordre des conditions : le 68030 rend la replique jouee, comparee a briefing.suite) jouee pas a
-    pas par le modele (briefing.jouer) et le 68030 (debrief_replique, brief_pas), comparees a chaque
+    pas par le modele (briefing.jouer) et le 68030 (debrief_reply, brief_step), comparees a chaque
     image ; puis la fin (grade, serie et mission suivantes)."""
     import briefing
     from unicorn.m68k_const import UC_M68K_REG_D0
@@ -807,7 +807,7 @@ def debriefing_cas(m, u, a, b):
     if joue:
         reps = briefing.repliques(a, b, briefing.DEBRIEFING)
         briefing.debriefing_debut(m, a, b)
-        nm68 = u.appel("debrief_debut", d1=(a << 8) | b)
+        nm68 = u.appel("debrief_start", d1=(a << 8) | b)
         if nm68 or not comparer(m, u, "debut du debriefing", vues=True):
             print(f"debut du debriefing : branche non modelisee {nm68}") if nm68 else None
             return 1
@@ -848,7 +848,7 @@ def debriefing_cas(m, u, a, b):
             print("debriefing : le 68030 continue apres la derniere replique du modele")
             return 1
         briefing.debriefing_fin(m)
-        u.appel("debrief_fin")
+        u.appel("debrief_end")
         print(f"  (debriefing du commandant : repliques {suite}, {images} images)")
     mission.fin_apres_debrief(m, ns, nm, joue)
     u.appel("fm_apres", d1=int(joue))
@@ -1117,7 +1117,7 @@ def menu_case(m, u):
 
 def repliques_cas(m, u, reps, nom):
     """Repliques reps (0x34b2e) jouees pas a pas par le modele (briefing.jouer) et par le 68030
-    (debrief_replique sur db_m, brief_pas), comparees a chaque image ; ordre des conditions : le
+    (debrief_reply sur db_m, brief_step), comparees a chaque image ; ordre des conditions : le
     68030 rend la replique jouee, comparee a briefing.suite. -> (repliques, images) ou None."""
     import briefing
     from unicorn.m68k_const import UC_M68K_REG_D0
@@ -1171,7 +1171,7 @@ def funerailles_cas(m, u, p):
     except ia.NonModelise as e:
         print("funerailles : modele :", e)
         return 1
-    nm = u.appel("fu_debut", d1=p)
+    nm = u.appel("fu_start", d1=p)
     if nm or not comparer(m, u, "debut des funerailles", vues=True):
         print(f"funerailles : branche non modelisee {nm}") if nm else None
         return 1
@@ -1259,9 +1259,9 @@ def cas_nav(m, u, n, graine):
             print(f"cas {c} : modele : {e}")
             continue
         r = u.fonction("nav_22bb7", d0=k, d1=force)
-        r = u.fonction("ecrans_24a1f")
+        r = u.fonction("screens_24a1f")
         u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", m.l(0x84B4)))
-        r = u.fonction("ecrans_24a1f")
+        r = u.fonction("screens_24a1f")
         if __import__("os").environ.get("CAS_NAV_DETAIL"):
             print(f"cas {c} : point {k} (choisi {m.b(0x660D)}), force {force}, message "
                   f"{T.chaine_lointaine(m, (m.w(0x8D3C) << 16) | (m.w(0x8D3A) & 0xFFFF))!r}")

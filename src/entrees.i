@@ -15,8 +15,8 @@
 
 ENT_FILE	equ	32		; evenements de la file (16 octets)
 
-ent_crochet:
-	cmp.w	#ENT_CLAVIER,d0
+ent_hook:
+	cmp.w	#ENT_KEYBOARD,d0
 	bne.s	.p
 	moveq	#0,d0			; Ctrl, Alt, Maj (0 / 1)
 	tst.b	keys+$1d
@@ -38,19 +38,19 @@ ent_crochet:
 	rts
 .p:	cmp.w	#ENT_PEEK,d0
 	bne.s	.q
-	bsr	ent_refaire
-	bra	ent_retirer
+	bsr	ent_redo
+	bra	ent_remove
 .q:	cmp.w	#ENT_POLL,d0
-	beq	ent_retirer
-	cmp.w	#ENT_ETAT,d0
-	beq	ent_etat
+	beq	ent_remove
+	cmp.w	#ENT_STATE,d0
+	beq	ent_state
 	cmp.w	#ENT_D8D,d0
 	bne.s	.c
 	move.w	(a0),d0			; evenement du peek, remis en fin de file
 	move.w	2(a0),d1
 	move.w	4(a0),d2
-	bra	ent_poster
-.c:	cmp.w	#ENT_CURSEUR,d0
+	bra	ent_post
+.c:	cmp.w	#ENT_CURSOR,d0
 	bne.s	.f
 	move.w	d1,ent_x		; (curseur replace : la souris y est, sans evenement)
 	move.w	d2,ent_y
@@ -58,14 +58,14 @@ ent_crochet:
 	rts
 
 ; File refaite (0xcfc:0x7d0) : touches, boutons, deplacement.
-ent_refaire:
+ent_redo:
 	movem.l	d3-d4/a0/a2,-(sp)
 	bsr	clock50		; temps (tops a 60 Hz)
 	mulu.l	#6,d0
 	divu.l	#5,d0
-	move.l	d0,ent_temps
+	move.l	d0,ent_time
 	clr.w	ent_n
-	clr.w	ent_tete
+	clr.w	ent_head
 	clr.w	ent_queue
 	move.w	ent_btn,ent_hist
 	moveq	#$7f,d3			; touches : codes PC de $7f a 1
@@ -89,15 +89,15 @@ ent_refaire:
 	moveq	#3,d0
 	move.w	d3,d1
 	moveq	#0,d2
-	bsr	ent_poster
+	bsr	ent_post
 .ts:	subq.w	#1,d3
 	bne.s	.t
 	move.w	sr,-(sp)		; souris : deplacement cumule par ikbd.i
 	or.w	#$0700,sr
-	move.w	souris_dx,d0
-	move.w	souris_dy,d1
-	clr.l	souris_dx
-	move.b	souris_boutons,d4	; (bit 0 gauche, bit 1 droit)
+	move.w	mouse_dx,d0
+	move.w	mouse_dy,d1
+	clr.l	mouse_dx
+	move.b	mouse_buttons,d4	; (bit 0 gauche, bit 1 droit)
 	move.w	(sp)+,sr
 	add.w	ent_x,d0
 	bpl.s	.x0
@@ -135,7 +135,7 @@ ent_refaire:
 	moveq	#2,d0			; appui
 .b1:	moveq	#0,d2
 	move.l	d1,-(sp)
-	bsr	ent_poster
+	bsr	ent_post
 	move.l	(sp)+,d1
 .bs:	lsr.b	#1,d4
 	addq.w	#1,d1
@@ -151,12 +151,12 @@ ent_refaire:
 	move.w	ent_x,ent_px
 	move.w	ent_y,ent_py
 	moveq	#13,d0
-	bsr	ent_poster
+	bsr	ent_post
 .f:	movem.l	(sp)+,d3-d4/a0/a2
 	rts
 
 ; Evenement poste (0xe456) : d0 = classe, d1 = code, d2 = ecart y.
-ent_poster:
+ent_post:
 	movem.l	d3/a1,-(sp)
 	cmp.w	#3,d0
 	bge.s	.c3
@@ -186,8 +186,8 @@ ent_poster:
 	lsl.w	#4,d3
 	add.l	d3,a1
 	move.w	d0,(a1)
-	move.w	ent_temps+2,6(a1)	; temps : mot bas, mot haut
-	move.w	ent_temps,8(a1)
+	move.w	ent_time+2,6(a1)	; temps : mot bas, mot haut
+	move.w	ent_time,8(a1)
 	move.w	ent_btn,d3
 	or.w	ent_hist,d3
 	move.w	d3,ent_hist
@@ -200,22 +200,22 @@ ent_poster:
 	bne.s	.file
 	cmp.w	#3,d2
 	beq.s	.dbl
-	move.l	ent_temps,d3
-	sub.l	ent_clic,d3
+	move.l	ent_time,d3
+	sub.l	ent_click,d3
 	cmp.l	$84c0(a5),d3
 	bcc.s	.ndbl
 	move.w	ent_code,4(a1)
 .dbl:	or.w	#$10,10(a1)
-.ndbl:	move.l	ent_temps,ent_clic
+.ndbl:	move.l	ent_time,ent_click
 	move.w	d1,ent_code
 .file:	move.w	ent_queue,d3		; file pleine : le plus ancien est perdu
 	tst.w	ent_n
 	beq.s	.aj
-	cmp.w	ent_tete,d3
+	cmp.w	ent_head,d3
 	bne.s	.aj
 	addq.w	#1,d3
 	and.w	#ENT_FILE-1,d3
-	move.w	d3,ent_tete
+	move.w	d3,ent_head
 	move.w	d3,ent_queue
 	subq.w	#1,ent_n
 	bra.s	.n
@@ -228,7 +228,7 @@ ent_poster:
 
 ; Evenement suivant (0xd8e:0xa) -> (a0), d0 = classe ; file vide : classe 0 et position seules
 ; (les autres mots restent ceux de l'evenement precedent, comme dans l'original).
-ent_retirer:
+ent_remove:
 	tst.w	ent_n
 	bne.s	.e
 	clr.w	(a0)
@@ -238,28 +238,28 @@ ent_retirer:
 	rts
 .e:	lea	ent_file,a1
 	moveq	#0,d0
-	move.w	ent_tete,d0
+	move.w	ent_head,d0
 	lsl.w	#4,d0
 	add.l	d0,a1
 	move.l	(a1)+,(a0)
 	move.l	(a1)+,4(a0)
 	move.l	(a1)+,8(a0)
 	move.l	(a1)+,12(a0)
-	move.w	ent_tete,d0
+	move.w	ent_head,d0
 	addq.w	#1,d0
 	and.w	#ENT_FILE-1,d0
-	move.w	d0,ent_tete
+	move.w	d0,ent_head
 	subq.w	#1,ent_n
 	move.w	(a0),d0
 	cmp.w	#-1,d0
-	beq.s	ent_retirer
+	beq.s	ent_remove
 	rts
 
 ; Etat de la commande d1 (0xcfc:0x795) : d1 si un evenement de la file est de cette classe (octet
 ; bas), sinon 0.
-ent_etat:
+ent_state:
 	move.w	ent_n,d2
-	move.w	ent_tete,d0
+	move.w	ent_head,d0
 	lea	ent_file,a1
 	bra.s	.s
 .l:	move.w	d0,d3
@@ -289,10 +289,10 @@ pc_atari:
 
 	section	bss
 ent_file:	ds.b	16*ENT_FILE
-ent_temps:	ds.l	1		; temps du pas (tops a 60 Hz)
-ent_clic:	ds.l	1		; temps du dernier appui (double clic)
+ent_time:	ds.l	1		; temps du pas (tops a 60 Hz)
+ent_click:	ds.l	1		; temps du dernier appui (double clic)
 ent_n:		ds.w	1		; evenements dans la file
-ent_tete:	ds.w	1
+ent_head:	ds.w	1
 ent_queue:	ds.w	1
 ent_btn:	ds.w	1		; boutons (mot 5 des evenements : 84DA de l'original)
 ent_hist:	ds.w	1		; (84DE)

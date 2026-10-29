@@ -25,7 +25,7 @@ MOTS = {
     "angle": 0xBEB2,        # [bx-0x414E] (roulis, degres)
     "classe": 0xBFF8,       # [bx-0x4008]
     "rayon": 0xC3B0,        # [bx-0x3C50]
-    "taille": 0xC6D2,       # [bx-0x392E]
+    "size": 0xC6D2,       # [bx-0x392E]
 }
 CAMERA = 0xCE9A             # 3 mots longs par objet (vx, vy, vz) dans le repere de la camera
 # vecteurs de 3 mots longs (24.8) par objet, 12 octets : monde

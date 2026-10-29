@@ -23,7 +23,7 @@ TM_KEY		equ	3
 ; when two buttons : 27AB = -1), screen cleared and buttons drawn, 8501 = the screen, mouse at
 ; (160, 100).
 tm_start:
-	ENTREE
+	ENTER
 	move.w	#1,$27d1(a5)
 	poignee	#9,#4,d1
 	move.l	d1,tm_block
@@ -69,13 +69,13 @@ tm_start:
 	move.w	#$64,$84a6(a5)
 	move.w	#$a0,$84ee(a5)
 	move.w	#$64,$84f0(a5)
-	SORTIE
+	LEAVE
 
 ; screen cleared (2E16), buttons drawn at their entries
 tm_draw:
 	move.w	#TM_SCREEN,d0
 	move.b	$2e16(a5),d1
-	bsr	m_remplir
+	bsr	m_fill
 ; buttons drawn at their entries (into the screen 9EA2)
 tm_buttons:
 	movem.l	d4-d5/a2,-(sp)
@@ -182,10 +182,10 @@ tm_event:
 ; Secret Missions without their files : screen cleared, the text 2668 centred from y 30 in the
 ; context A890 (font 0, colours 2E17 / 2E16).
 tm_message:
-	ENTREE
+	ENTER
 	move.w	#TM_WHOLE,d0
 	move.b	$2e16(a5),d1
-	bsr	m_remplir
+	bsr	m_fill
 	lea	$a890(a5),a0
 	moveq	#0,d0
 	move.b	$2e17(a5),d1
@@ -199,21 +199,21 @@ tm_message:
 	move.l	#$2668,(a1)
 	move.w	#$2b3c,d0		; "%s%P"
 	bsr	ch_ds
-	bsr	txt_tampon
-	SORTIE
+	bsr	txt_buffer
+	LEAVE
 
 ; after the message : screen cleared, buttons redrawn
 tm_redraw:
 	move.w	#TM_WHOLE,d0
 	move.b	$2e16(a5),d1
-	bsr	m_remplir
+	bsr	m_fill
 	bra	tm_buttons
 
 ; end of the menu : buttons released, scene of the whole screen ; fade to 2E16, screen filled,
 ; palette restored (crochet_fondu : ej_fondu).
 tm_finish:
 	clr.l	tm_block
-	bra	ej_fondu
+	bra	ej_fade
 
 	section	bss
 tm_block:	ds.l	1		; TITLE.VGA block 4 (the original : a local of 0x3cb5a)

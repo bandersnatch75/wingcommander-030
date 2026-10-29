@@ -6,7 +6,7 @@
 # a zero et les recopier. Le budget de memoire des images de 0x3e96f est celui de la machine de
 # reference ([9D7E], DOSBox de GOG : ce que l'original y charge, et donc les classes voisines qu'il
 # prend, en depend). La geometrie de la vue vient du fichier du cockpit (bloc 6). Les affichages,
-# sons et ecrans sont sans effet.
+# sons et ecrans sont without effet.
 import struct
 
 import ia
@@ -21,7 +21,7 @@ def poignee(fichier, bloc):
 
 def taille_bloc(m, fichier, bloc):
     """Taille d'un bloc pour le budget de 0x3e96f (0x113e1) : bloc brut, sa longueur ; bloc LZW,
-    la taille decompressee (4 premiers octets)."""
+    la size decompressee (4 premiers octets)."""
     import conteneur
     d = (mission.GAMEDAT / mission.fichier(m, fichier).upper()).read_bytes()
     ent = conteneur.lire(d)
@@ -74,7 +74,7 @@ def f_3e8f0(m, liste, _, defaut):
 
 
 def f_3e96f(m, liste, _, budget):
-    """Comme 0x3e8f0, dans la limite de budget (taille des blocs) ; rend ce qu'il en reste."""
+    """Comme 0x3e8f0, dans la limite de budget (size des blocs) ; rend ce qu'il en reste."""
     si = liste
     while m.w(si):
         p, f, b = (m.w(si + 2 * k) & 0xFFFF for k in range(3))

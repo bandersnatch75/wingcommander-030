@@ -27,7 +27,7 @@ ts_3ade0:
 ; y) ; frame 1 : a sound (no handle kept on the Falcon) ; after frame 7 : free (0x3ae00) -> d0.w = free
 ; sparks.
 ts_3ae00:
-	ENTREE
+	ENTER
 	move.w	d0,d6			; descriptor
 	moveq	#0,d7			; free
 	move.w	d1,d5
@@ -58,18 +58,18 @@ ts_3ae00:
 	bra.s	.n
 .s:	cmp.w	#1,(a2)
 	bne.s	.n
-	bsr	aff_son			; (0x63e, placed by x)
+	bsr	disp_sound			; (0x63e, placed by x)
 	clr.l	8(a2)
 .n:	dbra	d5,.l
 .f:	move.w	d7,d0
-	SORTIE
+	LEAVE
 
 ; "Victory" (0x3b5c1), after the last wave : fireworks (TITLE.VGA block 0x11 in 9B1A, letters block 1
 ; in 9D60), 80 steps (0x6d7d) : from the first image on, one chance in 8 a spark is born at random in
 ; the view (A81A, A81C), colour 0-2 ; images : fireworks, "Victory" growing (size 500 to 100 by 10),
 ; view copied (0x53bb), shown.
 ts_victory:
-	ENTREE
+	ENTER
 	moveq	#0,d6			; free sparks of the last image (0 : none drawn yet)
 	bsr	ts_3ade0
 	poignee	#9,#$11,d0
@@ -80,7 +80,7 @@ ts_victory:
 	move.w	#1,$b0(a5)
 	moveq	#$50-1,d5
 .l:	moveq	#7,d0
-	bsr	m_hasard
+	bsr	m_random
 	tst.w	d0
 	bne.s	.i
 	tst.w	d6
@@ -114,23 +114,23 @@ ts_victory:
 	move.w	d0,d6
 	move.w	#TS_VICTORY,d0
 	move.w	d7,d1
-	bsr	aff_scaled_text
+	bsr	disp_scaled_text
 	move.l	#$53bb,d0
-	bsr	appel_affichage
+	bsr	call_display
 	bsr	m_image_cine
 .s:	cmp.w	#$64,d7
 	ble.s	.t
 	sub.w	#10,d7
 .t:	dbra	d5,.l
 	moveq	#0,d0			; (0x10612 : 9D60, 9B1A released, left as they are)
-	SORTIE
+	LEAVE
 
 ; "Game Over" (0x3b755), the player lost : letters (9D60), the player explodes (0x2e449(0) : debris 6600),
 ; view 4 (6624), C42A = 100 ; camera at the debris + its forward axis x -0x12C00, up axis copied,
 ; forward = that vector, reorthonormed, still ; 0x2988d, 0x2a893 ; 80 steps, from the 21st "Game Over"
 ; growing (size 700 to 100 by 10).
 ts_game_over:
-	ENTREE
+	ENTER
 	poignee	#9,#1,d0
 	move.l	d0,$9d60(a5)
 	moveq	#0,d0
@@ -140,23 +140,23 @@ ts_game_over:
 	move.w	d0,d4			; s
 	move.w	#4,$6624(a5)
 	move.w	#$64,$c42a(a5)
-	OV	O_AVANT,d4,a0,d0	; forward of the camera = forward of s x -0x12C00
-	lea	O_AVANT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
+	OV	O_FRONT,d4,a0,d0	; forward of the camera = forward of s x -0x12C00
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
 	move.l	a1,a0
 	move.l	#-$12c00,d0
-	bsr	v_fois
+	bsr	v_times
 	OV	O_POS,d4,a0,d0		; position = s + that vector
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
-	lea	O_AVANT+12*CAMERA_OBJET(a5),a0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a0
 	bsr	v_plus
-	OV	O_HAUT,d4,a0,d0
-	lea	O_HAUT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
-	moveq	#CAMERA_OBJET,d0
-	bsr	o_reorthonormer
-	lea	O_VIT+12*CAMERA_OBJET(a5),a0
+	OV	O_TOP,d4,a0,d0
+	lea	O_TOP+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	moveq	#CAMERA_OBJECT,d0
+	bsr	o_reorthonormalise
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
 	bsr	v_zero
 	bsr	F_2988d
 	bsr	F_2a893
@@ -170,9 +170,9 @@ ts_game_over:
 	ble.s	.c
 	move.w	#TS_GAME_OVER,d0
 	move.w	d7,d1
-	bsr	aff_scaled_text
+	bsr	disp_scaled_text
 .c:	move.l	#$53bb,d0
-	bsr	appel_affichage
+	bsr	call_display
 	bsr	m_image_cine
 .s:	cmp.w	#$64,d7
 	ble.s	.t
@@ -181,7 +181,7 @@ ts_game_over:
 	cmp.w	#$50,d5
 	blt.s	.l
 	moveq	#0,d0			; (0x10612 : 9D60 released, left as it is)
-	SORTIE
+	LEAVE
 
 ; --- high score table (9DB2) and the reset of a new campaign -------------------------------------------
 ; d0.w = k, d1.b = pilot, d2.l = score : entry k (0x40a69). Modifies a0.
@@ -292,7 +292,7 @@ ts_score_place:
 ts_40ba8:
 	movem.l	d2-d6,-(sp)
 	move.w	#$7d0,d0
-	bsr	m_hasard
+	bsr	m_random
 	ext.l	d0
 	add.l	#$2710,d0
 	move.l	d0,d6			; score
@@ -313,7 +313,7 @@ ts_40ba8:
 .u2:	cmp.w	d4,d3
 	blt.s	.u
 	move.w	#$5dc,d0
-	bsr	m_hasard
+	bsr	m_random
 	ext.l	d0
 	add.l	#$64,d0
 	sub.l	d0,d6
@@ -370,7 +370,7 @@ TS_CALLSIGN	equ	$3107
 ; current context -> a1, its font height -> d0.w. Modifies d1/a0/a2.
 ts_ctx_h:
 	bsr	tx_ctx
-	bra	tx_haut
+	bra	tx_top
 
 ; a0 = text (68030) -> d0.w = its width (0xd20d : widths added while under 320 ; stopped over it :
 ; the width of the next character taken off). Modifies d1/a0.
@@ -381,20 +381,20 @@ ts_text_width:
 	moveq	#0,d0
 	move.b	(a0)+,d0
 	beq.s	.f
-	bsr	tx_larg_car
+	bsr	tx_width_chr
 	add.w	d0,d1
 	bra.s	.l
 .o:	moveq	#0,d0
 	move.b	(a0),d0
 	beq.s	.f
-	bsr	tx_larg_car
+	bsr	tx_width_chr
 	sub.w	d0,d1
 .f:	move.w	d1,d0
 	rts
 
 ; a0 = text (68030) printed at the position of the current context. Modifies d0-d1/a0-a1.
 ts_print:
-	clr.w	txt_sortie
+	clr.w	txt_output
 	bra	txt_printf
 
 ; d0.w = descriptor (DGROUP), d1-d4.w = x0, y0, x1, y1 : its rectangle
@@ -444,7 +444,7 @@ ts_cursor:
 ts_rub:
 	movem.l	d0-d5/a0-a2,-(sp)
 	move.w	d1,d4
-	bsr	tx_larg_car
+	bsr	tx_width_chr
 	move.w	d0,d5			; width
 	bsr	ts_ctx_h		; a1 = context, d0 = height
 	move.w	d0,d3
@@ -468,7 +468,7 @@ ts_rub:
 	move.l	(sp)+,a1
 	move.w	#TS_WORK_DESC,d0
 	move.b	$b(a1),d1
-	bsr	m_remplir
+	bsr	m_fill
 	movem.l	(sp)+,d0-d5/a0-a2
 	rts
 
@@ -487,13 +487,13 @@ ts_uncursor:
 ; 9DA0 (buffer A8A6, font 1, colours 2E22 / 2E16) on it, current
 ts_41116:
 	move.w	#TS_AREA,d0
-	move.w	#C_ECRAN,d1
+	move.w	#C_SCREEN,d1
 	bsr	ts_copy_desc
 	move.l	$301e(a5),TS_AREA+4(a5)
 	move.l	$3022(a5),TS_AREA+8(a5)
 	move.w	#TS_AREA,d0
 	move.b	$2e16(a5),d1
-	bsr	m_remplir
+	bsr	m_fill
 	move.w	#$a8a6,TS_TEXT_CTX+$c(a5)
 	move.w	#$a8a6,TS_TEXT_CTX+$e(a5)
 	clr.b	$a8a6(a5)
@@ -508,12 +508,12 @@ ts_41116:
 	bne.s	.f
 	move.b	$2e16(a5),d1
 .f:	move.w	#TS_AREA,d0
-	bra	m_remplir
+	bra	m_fill
 
 ; field d0.w (DGROUP) emptied, then its editing started (0x40e8a) : the line cut to its place,
 ; filled with colour 2 (2E16 if FF), the text and the cursor
 ts_edit_start:
-	ENTREE
+	ENTER
 	move.w	d0,tsn_field
 	moveq	#0,d1
 	move.w	d0,d1
@@ -543,14 +543,14 @@ ts_edit_start:
 	bsr	tx_ctx
 	move.w	#TS_EDIT_DESC,d0
 	move.b	$b(a1),d1
-	bsr	m_remplir
+	bsr	m_fill
 	moveq	#0,d0
 	move.w	tsn_desc,d0
 	move.w	8(a5,d0.l),TS_EDIT_DESC+8(a5)
 	lea	tsn_buf,a0
 	bsr	ts_print
 	bsr	ts_cursor
-	SORTIE
+	LEAVE
 
 ; d0.w = prompt (DGROUP), d1.w = y, d2.w = field (DGROUP) : prompt at (x0 + 10, y), left aligned, then
 ; the field edited (0x410cf)
@@ -575,7 +575,7 @@ ts_field:
 ; the name entry started : area cleared, "CONGRATULATIONS!..." centred from its top + 2, last name
 ; field (13 characters, in [C240])
 ts_ne_start:
-	ENTREE
+	ENTER
 	bsr	ts_41116
 	bsr	tx_ctx
 	move.w	TS_AREA+4(a5),2(a1)
@@ -585,23 +585,23 @@ ts_ne_start:
 	move.b	#2,TS_TEXT_CTX+$10(a5)
 	move.w	#TS_CONGRATS,d0
 	bsr	ch_ds
-	bsr	txt_tampon
+	bsr	txt_buffer
 	move.w	#$30ab,d0		; "%P"
 	bsr	ch_ds
-	bsr	txt_tampon
+	bsr	txt_buffer
 	clr.w	tsn_which
 	move.w	TS_TEXT_CTX+4(a5),d1
 	addq.w	#2,d1
 	move.w	#TS_LAST_NAME,d0
 	move.w	$c240(a5),d2
 	bsr	ts_field
-	SORTIE
+	LEAVE
 
 ; d0.b = key (ASCII) : one key of the line editor (0x40e8a ; Enter : field written, the callsign field
 ; next ; Escape : field emptied, edited again ; Backspace ; characters : alphanumeric (C type table
 ; 8573), a space but not first, 13 at most) -> d0.w = 1 when both fields are done, else 0
 ts_ne_key:
-	ENTREE
+	ENTER
 	and.w	#$ff,d0
 	move.w	d0,d7
 	bsr	tx_ctx
@@ -650,7 +650,7 @@ ts_ne_key:
 	lea	tsn_buf,a0
 	move.w	tsn_len,d0
 	move.b	-1(a0,d0.w),d0
-	bsr	tx_larg_car
+	bsr	tx_width_chr
 	move.w	d0,d5
 	move.w	TS_EDIT_DESC+4(a5),d1
 	add.w	d4,d1
@@ -675,7 +675,7 @@ ts_ne_key:
 	bsr	tx_ctx
 	move.w	#TS_WORK_DESC,d0
 	move.b	$b(a1),d1
-	bsr	m_remplir
+	bsr	m_fill
 	bsr	tx_ctx
 	sub.w	d5,2(a1)
 	bsr	ts_cursor
@@ -706,9 +706,9 @@ ts_ne_key:
 	bsr	ts_print
 	bsr	ts_cursor
 .no:	moveq	#0,d0
-	SORTIE
+	LEAVE
 .done:	moveq	#1,d0
-	SORTIE
+	LEAVE
 
 ; --- high score screen (0x412d2) ------------------------------------------------------------------
 TS_TABLE_CTX	equ	$9DD0
@@ -738,10 +738,10 @@ ts_name:
 ; centred, even ; y 0x1D + 0xae23(0x4E), bottom at most 0x6D) ; table : context 9DD0 (font 1) on 9E02 =
 ; the screen cut to 301E (0x412d2 until its wait)
 ts_hs_start:
-	ENTREE
-	move.w	#C_ECRAN,d0
+	ENTER
+	move.w	#C_SCREEN,d0
 	moveq	#0,d1
-	bsr	m_remplir
+	bsr	m_fill
 	move.b	$9d64(a5),d1
 	ext.w	d1
 	poignee	d1,#0,d2
@@ -749,7 +749,7 @@ ts_hs_start:
 	moveq	#0,d0
 	moveq	#0,d1
 	moveq	#0,d3
-	move.w	#C_ECRAN,p_desc
+	move.w	#C_SCREEN,p_desc
 	clr.w	p_dclip
 	clr.w	p_x
 	clr.w	p_y
@@ -775,13 +775,13 @@ ts_hs_start:
 	addq.w	#2,d0
 	move.w	d0,TS_AREA+$a(a5)
 	move.w	#TS_STRIP,d0
-	move.w	#C_ECRAN,d1
+	move.w	#C_SCREEN,d1
 	bsr	ts_copy_desc
 	move.l	$301e(a5),TS_STRIP+4(a5)
 	move.l	$3022(a5),TS_STRIP+8(a5)
 	move.w	#TS_STRIP,d0
 	move.b	$2e16(a5),d1
-	bsr	m_remplir
+	bsr	m_fill
 	move.w	d6,d0
 	ext.l	d0
 	divs	#2,d0
@@ -808,12 +808,12 @@ ts_hs_start:
 	move.b	$2e16(a5),d2
 	bsr	F_74e5
 	move.w	#TS_TABLE_DESC,d0
-	move.w	#C_ECRAN,d1
+	move.w	#C_SCREEN,d1
 	bsr	ts_copy_desc
 	move.l	$301e(a5),TS_TABLE_DESC+4(a5)
 	move.l	$3022(a5),TS_TABLE_DESC+8(a5)
 	move.w	#$9df2,d0
-	move.w	#C_ECRAN,d1
+	move.w	#C_SCREEN,d1
 	bsr	ts_copy_desc
 	move.l	$301e(a5),$9df6(a5)
 	move.l	$3022(a5),$9dfa(a5)
@@ -824,18 +824,18 @@ ts_hs_start:
 	clr.b	$a8a6(a5)
 	addq.w	#3,d7
 	move.w	d7,tsh_line
-	SORTIE
+	LEAVE
 
 ; 0x408e8, shown part : the area filled with 2E16, the table drawn (title centred, the entries : number,
 ; name, score + "0")
 ts_hs_table:
-	ENTREE
+	ENTER
 	move.b	TS_TABLE_CTX+$b(a5),d1
 	cmp.b	#$ff,d1
 	bne.s	.c
 	move.b	$2e16(a5),d1
 .c:	move.w	#TS_TABLE_DESC,d0
-	bsr	m_remplir
+	bsr	m_fill
 	move.w	#TS_TABLE_CTX,TX_CTX(a5)
 	move.w	$301e(a5),TS_TABLE_CTX+2(a5)
 	move.w	$3020(a5),d0
@@ -846,7 +846,7 @@ ts_hs_table:
 	move.l	#2,(a1)
 	move.w	#$318e,d0		; "%JHIGH SCORES%P"
 	bsr	ch_ds
-	bsr	txt_tampon
+	bsr	txt_buffer
 	clr.b	TS_TABLE_CTX+$10(a5)
 	moveq	#0,d4			; k
 .k:	move.w	d4,d0
@@ -859,7 +859,7 @@ ts_hs_table:
 	clr.b	(a5,d0.l)
 	move.w	d4,d0
 	bsr	ts_score
-	bsr	aff_ld			; "%0ld" -> TS_SCORE_TEXT
+	bsr	disp_ld			; "%0ld" -> TS_SCORE_TEXT
 	lea	TS_SCORE_TEXT(a5),a1
 .s:	move.b	(a0)+,(a1)+
 	bne.s	.s
@@ -893,13 +893,13 @@ ts_hs_table:
 .n:	addq.w	#1,d4
 	cmp.w	#6,d4
 	blt	.k
-	SORTIE
+	LEAVE
 
 ; 0x40955, start : the area filled with 2E16, the strip from y 0x6D
 ts_hs_scroll_start:
 	move.w	#TS_TABLE_DESC,d0
 	move.b	$2e16(a5),d1
-	bsr	m_remplir
+	bsr	m_fill
 	bsr	ts_ctx_h
 	add.w	#$6d+2,d0
 	move.w	#$6d,TS_STRIP+6(a5)
@@ -909,7 +909,7 @@ ts_hs_scroll_start:
 ; a step (every 3 ticks) : the strip one line up, drawn cut to the area (its background over its
 ; last line) -> d0.w = 0 once it has left the area, else 1
 ts_hs_scroll_step:
-	ENTREE
+	ENTER
 	subq.w	#1,TS_STRIP+6(a5)
 	subq.w	#1,TS_STRIP+$a(a5)
 	lea	TS_STRIP+4(a5),a2
@@ -943,14 +943,14 @@ ts_hs_scroll_step:
 	bgt	.out
 	movem.w	d1-d4,-(sp)
 	move.w	#TS_WORK_DESC,d0
-	move.w	#C_ECRAN,d1
+	move.w	#C_SCREEN,d1
 	bsr	ts_copy_desc
 	movem.w	(sp)+,d1-d4
 	move.w	#TS_WORK_DESC,d0
 	bsr	ts_rect
 	move.w	#TS_WORK_DESC,d0
 	move.b	$2e16(a5),d1
-	bsr	m_remplir
+	bsr	m_fill
 	move.w	#TS_TEXT_CTX,TX_CTX(a5)
 	move.w	#TS_WORK_DESC,TS_TEXT_CTX(a5)
 	move.w	TS_STRIP+4(a5),TS_TEXT_CTX+2(a5)
@@ -961,9 +961,9 @@ ts_hs_scroll_step:
 	bsr	ts_print
 	move.w	#TS_AREA,TS_TEXT_CTX(a5)
 	moveq	#1,d0
-	SORTIE
+	LEAVE
 .out:	moveq	#0,d0
-	SORTIE
+	LEAVE
 
 	section	bss
 tsn_buf:	ds.b	16		; name entry : the edited text

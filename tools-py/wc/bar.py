@@ -316,7 +316,7 @@ def killboard_end(m, s):
     """After the key: the bar's scene filled with 2E16 (the screen here), the time kept ; the next
     step redraws everything."""
     if _has_screen(m):
-        P.tm_remplir(m, SCREEN, m.b(0x2E16) & 0xFF)
+        P.tm_fill(m, SCREEN, m.b(0x2E16) & 0xFF)
     s.kb_time = m.l(0x84B4) & 0xFFFFFFFF
     s.first = True
 
@@ -356,7 +356,7 @@ def talk_end(m, s):
     funerailles.etoiles_init(m, WINDOW, -1, 6)
     s.background = m.affichage_l(0x72DB, BAR_FILE, 0, 0)
     if _has_screen(m):
-        P.tm_remplir(m, SCREEN, m.b(0x2E16) & 0xFF)
+        P.tm_fill(m, SCREEN, m.b(0x2E16) & 0xFF)
     s.first = True
 
 
@@ -379,6 +379,6 @@ def finish(m, s):
     m.affichage(0x10612, s.background)
     m.affichage(0x7550, 0)
     if _has_screen(m):
-        P.tm_remplir(m, SCREEN, m.b(0x2E16) & 0xFF)
+        P.tm_fill(m, SCREEN, m.b(0x2E16) & 0xFF)
     m.affichage(0x7F11)
     m.affichage(0x3F7B4, 0x1E)

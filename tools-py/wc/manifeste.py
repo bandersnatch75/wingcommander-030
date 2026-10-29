@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Inventaire d'une copie du jeu (dossier "game" de GOG) : nom, taille, md5 de chaque fichier
+# Inventaire d'une copie du jeu (dossier "game" de GOG) : nom, size, md5 de chaque fichier
 # utile au jeu (executables, GAMEDAT ; pas les PDF ni la configuration de DOSBox).
 # Le manifeste (des noms et des empreintes, aucune donnee du jeu) est versionne : il sert a
 # reconnaitre une version connue du jeu fournie par le joueur.

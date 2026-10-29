@@ -7,7 +7,7 @@
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 DEBUT="${1:-600}"; FIN="${2:-1100}"; N="${3:-20}"; T="$(mktemp -d)"
-make -s build/data/images.bin build/data/vol_etat.bin build/data/mission.bin || exit 1
+make -s build/data/images.bin build/data/flight_state.bin build/data/mission.bin || exit 1
 # shellcheck disable=SC2086
 tools/bin/vasmm68k_mot -m68030 -Ftos -quiet -I src -I build/data -DAUTOTEST=1 -DPROFIL=1 $OPTS \
   -o emu/hd/PROFIL.PRG src/voljeu.s || exit 1

@@ -5,14 +5,14 @@
 ; -DECH_BPP=2 : sortie 16 bits ; -DBENCH=1 : mesure (16 bits, dans l'ecran, sans fichier) : tous
 ; les cas REPET fois, temps par cas sur la console.
 
-	ifnd	ECH_BPP
-ECH_BPP		equ	1
+	ifnd	SCL_BPP
+SCL_BPP		equ	1
 	endc
 	ifd	BENCH
-ECH_LIGNE	equ	640		; l'ecran 16 bits
+SCL_LINE	equ	640		; l'ecran 16 bits
 REPET		equ	20
 	else
-ECH_LIGNE	equ	320*ECH_BPP
+SCL_LINE	equ	320*SCL_BPP
 	endc
 
 	include	"falcon.i"
@@ -21,19 +21,19 @@ ECH_LIGNE	equ	320*ECH_BPP
 main:
 	lea	donnees,a0
 	lea	2(a0),a1
-	move.l	a1,ech_trig
+	move.l	a1,scl_trig
 	lea	palette,a1		; palette identite (16 bits : le mot = l'index)
-	move.l	a1,ech_palette
+	move.l	a1,scl_palette
 	moveq	#0,d0
 .pal:	move.w	d0,(a1)+
 	addq.w	#1,d0
 	cmp.w	#256,d0
 	bne.s	.pal
 	ifd	BENCH
-	move.l	a6,ech_cible
+	move.l	a6,scl_target
 	bra	mesure
 	else
-	move.l	#tampon,ech_cible
+	move.l	#tampon,scl_target
 	clr.w	-(sp)			; Fcreate("ECHT.BIN")
 	pea	nom
 	move.w	#$3c,-(sp)
@@ -46,24 +46,24 @@ main:
 .cas:	cmp.w	donnees,d7
 	beq.s	.ferme
 	lea	tampon,a0		; fond
-	ifeq	ECH_BPP-1
+	ifeq	SCL_BPP-1
 	move.l	#$ffffffff,d0
 	else
 	move.l	#$00ff00ff,d0
 	endc
-	move.w	#320*200*ECH_BPP/4-1,d1
+	move.w	#320*200*SCL_BPP/4-1,d1
 .f:	move.l	d0,(a0)+
 	dbra	d1,.f
 	move.w	d7,d0
 	move.w	d7,-(sp)
-	bsr	poser_cas
-	bsr	ech_dessiner
+	bsr	set_case
+	bsr	scl_draw
 	move.w	(sp)+,d7
-	move.l	#320*200*ECH_BPP,d0
+	move.l	#320*200*SCL_BPP,d0
 	lea	tampon,a0
 	bsr	ecrire
 	moveq	#2,d0
-	lea	ech_etat,a0
+	lea	scl_state,a0
 	bsr	ecrire
 	addq.w	#1,d7
 	bra.s	.cas
@@ -84,22 +84,22 @@ ecrire:	move.l	a0,-(sp)
 	endc
 
 ; d0.w = numero du cas -> variables d'echelle.i, a0 = image. Garde d7.
-poser_cas:
+set_case:
 	lea	donnees,a1		; (pas de "donnees+722" : mal calcule par vasm en sortie TOS)
 	lea	2+720(a1),a1
 	mulu	#24,d0
 	add.l	d0,a1
 	lea	donnees,a0
 	add.l	(a1)+,a0
-	move.w	(a1)+,ech_x
-	move.w	(a1)+,ech_y
-	move.w	(a1)+,ech_s
-	move.w	(a1)+,ech_angle
-	move.w	(a1)+,ech_drap
-	lea	ech_clip,a2
+	move.w	(a1)+,scl_x
+	move.w	(a1)+,scl_y
+	move.w	(a1)+,scl_s
+	move.w	(a1)+,scl_angle
+	move.w	(a1)+,scl_flags
+	lea	scl_clip,a2
 	move.l	(a1)+,(a2)+
 	move.l	(a1)+,(a2)+
-	move.w	(a1)+,ech_etat
+	move.w	(a1)+,scl_state
 	rts
 
 	ifd	BENCH
@@ -113,8 +113,8 @@ mesure:
 	beq.s	.s
 	move.w	d7,d0
 	movem.l	d5-d7,-(sp)
-	bsr	poser_cas
-	bsr	ech_dessiner
+	bsr	set_case
+	bsr	scl_draw
 	movem.l	(sp)+,d5-d7
 	addq.w	#1,d7
 	bra.s	.c
@@ -155,5 +155,5 @@ palette:	ds.w	256
 	ifd	BENCH
 texte:		ds.b	256
 	else
-tampon:		ds.b	320*200*ECH_BPP
+tampon:		ds.b	320*200*SCL_BPP
 	endc

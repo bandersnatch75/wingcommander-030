@@ -21,7 +21,7 @@ L, H = 0x104, 0x9C
 
 
 def tampon(ram, ds):
-    seg, table = struct.unpack_from("<HH", ram, ds * 16 + carte.TAMPON)
+    seg, table = struct.unpack_from("<HH", ram, ds * 16 + carte.BUFFER)
     lignes = [struct.unpack_from("<H", ram, ds * 16 + table + 2 * y)[0] for y in range(H)]
     return np.array([np.frombuffer(ram[seg * 16 + o:seg * 16 + o + L], np.uint8) for o in lignes])
 
@@ -35,7 +35,7 @@ def main():
     t0 = b.ticks
     vus = []
 
-    def copie(mu, adr, taille, _):
+    def copie(mu, adr, size, _):
         sp = b.r('ss') * 16 + b.r('sp')
         ip, cs = struct.unpack("<2H", mu.mem_read(sp, 4))
         if not vus and fichier(b, cs * 16 + ip) == 0x32C17:     # (recopie du plan : 0x32a62)
@@ -58,7 +58,7 @@ def main():
     m.t = verif_ia.test_vol.TABLES
     m.etat_rot = struct.unpack_from("<H", ram, seg_rot * 16 + 0x4AA)[0]
     import pilotes as P
-    P.tm_remplir(m, carte.TAMPON, 0xEE)          # (temoin : tout doit etre redessine)
+    P.tm_fill(m, carte.BUFFER, 0xEE)          # (temoin : tout doit etre redessine)
     carte.F_32a62(m, 0x12C4, 0)
     o, e = tampon(ram, ds), tampon(bytes(m.ram), ds)
     n = int((o != e).sum())

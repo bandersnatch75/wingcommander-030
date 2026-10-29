@@ -4,19 +4,19 @@
 #   +0 : 12 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor,
 #     textes radio, briefings, debriefings, eloges, pilotes du bar, conversations du bar (3) ;
 #   missions : nombre (mot), puis par mission : serie, numero (mots), 6 blocs (destination,
-#     taille : mots ; octets, pairs) = ce que 0x3601a copie de MODULE.000 dans le DGROUP ;
-#   cockpits : nombre, puis par cockpit : classe, destination (E464), taille (octets), mots :
+#     size : mots ; octets, pairs) = ce que 0x3601a copie de MODULE.000 dans le DGROUP ;
+#   cockpits : nombre, puis par cockpit : classe, destination (E464), size (octets), mots :
 #     table des vues (fichier classe + 0x11 : PCSHIP.V04, PCSHIP.V00 ; bloc 6) ; puis la capsule
 #     d'ejection (classe 0x108 : COCKPIT.VGA, bloc 8) ; la table des series de la campagne (cle 0x200 :
 #     CAMP.000 bloc 1, en DFCE, deja dans l'ordre du 68000) ;
-#   tailles : nombre, puis (fichier, bloc : mots ; taille : mot long) des images de la liste
+#   tailles : nombre, puis (fichier, bloc : mots ; size : mot long) des images de la liste
 #     2D22 (budget de 0x3e96f) ;
 #   decor : objets de decor des series (CAMP.000, bloc 0 : 13 x 4 x (image, lacet, tangage, roulis)) ;
 #   textes radio : COMMUNIC.DAT tel quel (14 parleurs x 11 textes de 80 octets : 0x3107a) ;
 #   briefings (missions de la campagne, briefing.py) : nombre, puis par mission : serie, numero,
-#     nombre de repliques, taille des chaines (octets) ; repliques (14 octets : scene, parleur, c, 0,
+#     nombre de repliques, size des chaines (octets) ; repliques (14 octets : scene, parleur, c, 0,
 #     duree en ticks de 60 Hz, decalages du texte, de la phonetique, de l'animation et de la condition
-#     : mots) ; chaines (0 a la fin de chacune, taille paire) ;
+#     : mots) ; chaines (0 a la fin de chacune, size paire) ;
 #   debriefings du commandant : meme format (BRIEFING.000, partie 2 ; conditions : briefing.condition) ;
 #   eloges des funerailles (BRIEFING.000 bloc 0, funerailles.listes) : meme format, "serie" 0 et
 #   "numero" i : la liste dont l'en-tete du bloc donne les decalages en 8 i et 8 i + 4.
@@ -24,7 +24,7 @@
 #   conversations of the bar (bar.talk): Shotglass, pilot 1, pilot 2 (BRIEFING.000 parts 4, 8, 6) :
 #   the briefings' format.
 # Les blocs sont dans l'ordre du 68000 (carte de l'etat, etat68.py), a leur place dans le DGROUP.
-# Usage : make_mission.py [SORTIE]
+# Usage : make_mission.py [LEAVE]
 import struct
 import sys
 from pathlib import Path

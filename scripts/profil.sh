@@ -8,7 +8,7 @@ source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 PAS="${1:-125}"; N="${2:-20}"; T="$(mktemp -d)"
 # shellcheck disable=SC2086
-tools/bin/vasmm68k_mot -m68030 -Ftos -quiet -I src -I build/data ${OPTS:--DMOTEUR=16 -DROT=1 -DSALE=1} \
+tools/bin/vasmm68k_mot -m68030 -Ftos -quiet -I src -I build/data ${OPTS:--DENGINE=16 -DROT=1 -DSALE=1} \
   -DPROFIL_PAS="$PAS" -o emu/hd/PROFIL.PRG src/proto.s || exit 1
 printf 'b VBL = 1000 :once :file %s/debut.ini\n' "$T" > "$T/init.ini"
 printf 'symbols prg\nprofile on\nb VBL = 2000 :once :file %s/fin.ini\n' "$T" > "$T/debut.ini"

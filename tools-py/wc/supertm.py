@@ -50,7 +50,7 @@ class Pilote:
         """etat : valeur a mettre dans cs:[0x4aa] avant l'appel (indicateur de pas secondaire de la
         rotation, garde d'un appel a l'autre par l'original) ; self.etat : sa valeur apres.
         couleur : entree d'effacement ; tm : adresse d'une entree de TM.DRV (pilote construit avec
-        rappel=0x2E) : image sans echelle (0xe86) ou effacement de son rectangle (0x17cc)."""
+        rappel=0x2E) : image without echelle (0xe86) ou effacement de son rectangle (0x17cc)."""
         mu = self.mu
         assert len(bloc_images) < 0x10000
         mu.mem_write(SEG_IMAGE * 16, bytes(bloc_images))

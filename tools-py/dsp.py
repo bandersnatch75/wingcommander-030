@@ -4,7 +4,7 @@ XBIOS Dsp_ExecProg (format "LodToBinary") : pour chaque bloc de mots consecutifs
 de memoire (0 = P, 1 = X, 2 = Y), 3 octets adresse, 3 octets nombre de mots, puis les mots
 (3 octets chacun, gros-boutiste).
 
-Ecrit aussi un fichier .i (DSP_<NOM>_MOTS : taille en mots, pour Dsp_ExecProg) et les symboles
+Ecrit aussi un fichier .i (DSP_<NOM>_MOTS : size en mots, pour Dsp_ExecProg) et les symboles
 exportes du source (lignes ";EXPORT nom") sous la forme DSP_<NOM>_<SYMBOLE> equ adresse, et
 DSP_<NOM>_FIN_P (adresse P qui suit le dernier mot).
 
@@ -13,7 +13,7 @@ par mot, trous a 0), pour Dsp_ExecBoot (DSP_<NOM>_BOOT_MOTS) : celle-ci remet le
 charger, alors que Dsp_ExecProg suppose le chargeur du TOS dans le DSP (bloque si un programme y
 tourne encore : relance apres un retour au bureau, 2026-10-24, comme beast-falcon). Source marque
 ";BOOT_RELOGE" (chargeur src/dsp_boot.a56) : sa partie haute (P >= 512, un bloc) est mise dans
-l'image a la suite de la partie basse, en chg_src ; P:0 l'y recopie.
+l'image a la suite de la partie basse, en ld_src ; P:0 l'y recopie.
 
 Usage : dsp.py source.a56 sortie.dsp
 """
@@ -66,8 +66,8 @@ def binaire(mots):
 def main():
     src, dst = sys.argv[1], sys.argv[2]
     mots, syms = assembler(src)
-    if "fin_int" in syms and syms["fin_int"] > 0x200:       # partie en P interne (512 mots)
-        sys.exit(f"{src} : fin_int = ${syms['fin_int']:x} : la partie interne depasse P:$1FF")
+    if "end_int" in syms and syms["end_int"] > 0x200:       # partie en P interne (512 mots)
+        sys.exit(f"{src} : end_int = ${syms['end_int']:x} : la partie interne depasse P:$1FF")
     data = binaire(mots)
     open(dst, "wb").write(data)
     nom = os.path.splitext(os.path.basename(dst))[0].upper()
@@ -81,9 +81,9 @@ def main():
         for a, v in bas:
             p[a] = v
         if haut and re.search(r"^;BOOT_RELOGE", texte, re.M):
-            if (len(p) != syms["chg_src"] or [a for a, _ in haut] != list(range(haut[0][0], haut[-1][0] + 1))
-                    or len(haut) != syms["chg_fin"] - syms["chg_debut"] or len(haut) != syms.get("CHG_N", len(haut))):
-                sys.exit(f"{src} : chargeur mal place (chg_src, chg_debut, chg_fin, CHG_N)")
+            if (len(p) != syms["ld_src"] or [a for a, _ in haut] != list(range(haut[0][0], haut[-1][0] + 1))
+                    or len(haut) != syms["ld_end"] - syms["ld_start"] or len(haut) != syms.get("LD_N", len(haut))):
+                sys.exit(f"{src} : chargeur mal place (ld_src, ld_start, ld_end, LD_N)")
             p += [v for _, v in haut]
         if not haut or re.search(r"^;BOOT_RELOGE", texte, re.M):
             boot = b"".join(v.to_bytes(3, "big") for v in p)

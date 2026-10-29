@@ -22,6 +22,6 @@ for ((n = 0; n < $(cat $LOTS/LOTS.TXT); n++)); do
   SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$HATARI" "${HATARI_OPTS[@]}" \
     --sound off --fast-forward on --natfeats on --run-vbls "${VBL:-400000}" \
     --auto "C:\\IAT.PRG" >/dev/null 2>&1
-  mv emu/hd/IAT.BIN $LOTS/SORTIE$n.BIN 2>/dev/null
+  mv emu/hd/IAT.BIN $LOTS/LEAVE$n.BIN 2>/dev/null
 done
 $PY tools-py/wc/test_ia68.py comparer

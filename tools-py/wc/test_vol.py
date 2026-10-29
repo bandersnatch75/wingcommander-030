@@ -111,7 +111,7 @@ def primitives(b, t, n, rnd):
         echelle = rnd.choice([300, 70000, 2**20, 2**24])
         return [rnd.randint(-echelle, echelle) for _ in range(3)]
 
-    def axe():
+    def axis():
         v = [rnd.randint(-256, 256) for _ in range(3)]
         return v
     for _ in range(n):
@@ -139,13 +139,13 @@ def primitives(b, t, n, rnd):
         note("vectoriel", vec(d, C) == vol.vectoriel(u, w), (u, w, vec(d, C), vol.vectoriel(u, w)))
         r, d = ap.appel(0x2754F, [A], lambda: ap.ecrire_vec(A, v))
         note("normaliser", vec(d, A) == vol.normaliser(t, v), (v, vec(d, A), vol.normaliser(t, v)))
-        u, w = axe(), axe()
+        u, w = axis(), axis()
         for off, lacet, nom in ((0x27641, False, "tangage"), (0x277CC, True, "lacet")):
             _, d = ap.appel(off, [g, A, B], lambda: (ap.ecrire_vec(A, u), ap.ecrire_vec(B, w)))
             m = vol.tourner(t, g, u, w, lacet)
             note(nom, (vec(d, A), vec(d, B)) == m, (g, u, w, vec(d, A), vec(d, B), m))
         # reorthonormalisation des axes de l'objet 60 (rendus ensuite)
-        dr, h, av = axe(), axe(), axe()
+        dr, h, av = axis(), axis(), axis()
         _, d = ap.appel(0x27C33, [60], lambda: (ap.ecrire_vec(0xAEB6 + 720, dr),
                                                ap.ecrire_vec(0xB1B6 + 720, h),
                                                ap.ecrire_vec(0xB4B6 + 720, av)))
@@ -226,9 +226,9 @@ def pas_reels(b, npas, graine=7):
         m = vol.rotations(t, o)
         ok = all(m[k] == apres[k] for k in ("droite", "haut", "avant", "tangage", "lacet", "roulis"))
         note("rotations", ok, (o["i"],))
-        for axe in ("tangage", "lacet", "roulis"):
-            if o[axe]:
-                note("rotations, dont " + axe, ok, (o["i"],))
+        for axis in ("tangage", "lacet", "roulis"):
+            if o[axis]:
+                note("rotations, dont " + axis, ok, (o["i"],))
 
     def mvt_retour(o, d):
         apres = lire_objet(d, o["i"])
@@ -312,7 +312,7 @@ def pas_reels(b, npas, graine=7):
 
     def entree(nom, lire, verifier, nargs, off):
         attendu = EXE[off:off + 8]
-        def f(mu, adresse, taille, _):
+        def f(mu, adresse, size, _):
             if bytes(mu.mem_read(adresse, 8)) != attendu:
                 stats.setdefault("(overlay remplace : appel ignore)", [0, 0, None])[0] += 1
                 return
@@ -323,20 +323,20 @@ def pas_reels(b, npas, graine=7):
                 hooks[ret] = mu.hook_add(UC_HOOK_CODE, retour, None, ret, ret)
         return f
 
-    def retour(mu, adresse, taille, _):
+    def retour(mu, adresse, size, _):
         if adresse in attente:
             verifier, e = attente.pop(adresse)
             verifier(e, dg())
 
     def souris(bouton):
         """Branche souris de 0x5aed : crans calcules (bp-6, di) depuis le curseur (bp-0x12,
-        bp-0x10) ; controle en 0x5d95 (sans bouton) / 0x5d2a (bouton : roulis)."""
-        def f(mu, adresse, taille, _):
+        bp-0x10) ; controle en 0x5d95 (without bouton) / 0x5d2a (bouton : roulis)."""
+        def f(mu, adresse, size, _):
             bp, ss = b.r('bp'), b.r('ss')
             w = lambda k: struct.unpack("<h", mu.mem_read(ss * 16 + ((bp + k) & 0xFFFF), 2))[0]
             d = dg()
             rect = struct.unpack_from("<4h", d, 0xA816)
-            m = vol.manche_souris(t, w(-0x12), w(-0x10), rect)
+            m = vol.stick_mouse(t, w(-0x12), w(-0x10), rect)
             got = (w(-6), struct.unpack("<h", struct.pack("<H", b.r('di')))[0])
             note("manche a la souris" + (" (bouton)" if bouton else ""), got == m,
                  (w(-0x12), w(-0x10), rect, got, m))

@@ -20,7 +20,7 @@ BAR_CLIP_B	equ	$FD50
 BAR_KILLBOARD	equ	3
 BAR_DOOR	equ	4
 BAR_TRAINSIM	equ	5
-POIGNEE_BAR	equ	$01050001	; RECROOM.VGA (file 5), block 0 ; + block
+HANDLE_BAR	equ	$01050001	; RECROOM.VGA (file 5), block 0 ; + block
 BAR_ORDER	equ	$1BBC		; the killboard's order : 9 pilots (8 : the player)
 
 	section	text
@@ -52,7 +52,7 @@ bar_set_zone:
 	rts
 
 ; d0-d3 (x0, y0, x1, y1) united with bar_u (0xd3cc) -> bar_u
-bar_unite:
+bar_union:
 	tst.w	bar_has_u
 	bne.s	.u
 	movem.w	d0-d3,bar_u
@@ -98,7 +98,7 @@ bar_image:
 ; window ; scripts ; status line (context 9900, font 0, 2E17 / FF) ; background ; mouse at (160,
 ; 100) ; rectangles redrawn each step (pilots ; Shotglass with the window).
 bar_start:
-	ENTREE
+	ENTER
 	moveq	#3,d0
 	moveq	#0,d1
 	bsr	F_ae23
@@ -124,8 +124,8 @@ bar_start:
 	ext.w	d1
 	add.w	d1,d1
 	add.w	d1,d0
-	move.l	donnees_mission+32,a0
-	add.l	#donnees_mission,a0
+	move.l	data_mission+32,a0
+	add.l	#data_mission,a0
 	move.b	(a0,d0.w),d1
 	ext.w	d1
 	move.w	d1,bar_pilot
@@ -147,7 +147,7 @@ bar_start:
 	addq.w	#3,d0
 	moveq	#0,d2
 	move.w	d0,d2
-	add.l	#POIGNEE_BAR,d2
+	add.l	#HANDLE_BAR,d2
 	move.w	d4,d0
 	lsl.w	#2,d0
 	lea	bar_img_b,a0
@@ -186,14 +186,14 @@ bar_start:
 	beq.s	.s2
 	move.w	#3,bar_seats
 .s2:	move.w	#BAR_SCENE,d0		; scene = the whole screen
-	move.w	#C_ECRAN,d1
+	move.w	#C_SCREEN,d1
 	bsr	ts_copy_desc
 	clr.w	BAR_SCENE+4(a5)
 	clr.w	BAR_SCENE+6(a5)
 	move.w	#$13f,BAR_SCENE+8(a5)
 	move.w	#$c7,BAR_SCENE+$a(a5)
 	move.w	#BAR_STATUS_DESC,d0
-	move.w	#C_ECRAN,d1
+	move.w	#C_SCREEN,d1
 	bsr	ts_copy_desc
 	moveq	#0,d0
 	bsr	f_3eeda
@@ -206,7 +206,7 @@ bar_start:
 	move.w	#BAR_WINDOW,d0
 	moveq	#-1,d1
 	moveq	#6,d2
-	bsr	fu_etoiles_init
+	bsr	fu_stars_init
 	move.w	#$1a97,bar_script	; scripts
 	move.w	bar_pilot,d0
 	add.w	d0,d0
@@ -232,7 +232,7 @@ bar_start:
 	moveq	#-1,d2
 	bsr	F_74e5
 	clr.w	$98f6(a5)
-	move.l	#POIGNEE_BAR,bar_background
+	move.l	#HANDLE_BAR,bar_background
 	move.w	#$a0,$84a4(a5)
 	move.w	#$64,$84a6(a5)
 	move.w	#$a0,$84ee(a5)
@@ -252,7 +252,7 @@ bar_start:
 	and.w	#$ff,d1
 	move.w	d4,d0
 	bsr	bar_rect_b
-	bsr	bar_unite
+	bsr	bar_union
 .r2:	subq.w	#1,d4
 	bne.s	.r
 	move.w	bar_has_u,bar_has_p
@@ -270,11 +270,11 @@ bar_start:
 	moveq	#$23,d1
 	move.w	#$92,d2
 	moveq	#$48,d3
-	bsr	bar_unite
+	bsr	bar_union
 	move.l	bar_u,bar_shotglass
 	move.l	bar_u+4,bar_shotglass+4
 	st	bar_first
-	SORTIE
+	LEAVE
 .talk:	dc.b	"Talk to ",0
 	even
 bar_pilot:	dc.w	-1,-1		; (in text : pc-relative ; written here)
@@ -310,7 +310,7 @@ bar_rect_b:
 ; window and him, his image ; a pilot : image 0, then his image) ; ended : Shotglass a gesture drawn,
 ; a pilot his own again ; then the status line.
 bar_step:
-	ENTREE
+	ENTER
 	tst.b	bar_first
 	beq.s	.f
 	moveq	#0,d0
@@ -398,7 +398,7 @@ bar_step:
 	move.w	#BAR_CLIP_A,d4
 	bsr	bar_image
 	bra.s	.n
-.sh:	bsr	fu_etoiles		; Shotglass : stars, background over the window and him, image
+.sh:	bsr	fu_stars		; Shotglass : stars, background over the window and him, image
 	move.w	#BAR_CLIP_B,d0
 	movem.w	bar_shotglass,d1-d4
 	bsr	bar_clip
@@ -419,7 +419,7 @@ bar_step:
 	blt	.k
 	sf	bar_first
 	bsr	bar_status
-	SORTIE
+	LEAVE
 .pclip:	move.w	#BAR_CLIP_A,d0
 	movem.w	bar_pilots,d1-d4
 	bra	bar_clip
@@ -451,7 +451,7 @@ zone_at_a0:
 ; 0x36875 : the background's strip of the status line, the text of the zone under the mouse (else
 ; " ") centred at y 0xBC (context 9900, "%X%Y%s%P") ; bar_cursor : the zone's value (cursor image)
 bar_status:
-	ENTREE
+	ENTER
 	move.w	#BAR_CLIP_A,d0
 	moveq	#0,d1
 	move.w	#$bb,d2
@@ -480,11 +480,11 @@ bar_status:
 	bne.s	.t
 	move.w	BAR_DEFAULT(a5),d1
 .t:	bsr	status_text
-	SORTIE
+	LEAVE
 
 ; d1.w = a text (DGROUP) : written on the status line, centred at y 0xBC (context 9900, "%X%Y%s%P")
 status_text:
-	ENTREE
+	ENTER
 	and.l	#$ffff,d1
 	lea	(a5,d1.l),a0		; text -> 9772 (0x40 bytes : the text, then zeros)
 	lea	$9772(a5),a1
@@ -504,8 +504,8 @@ status_text:
 	move.l	#$9772,(a1)+
 	move.w	#$1c18,d0		; "%X%Y%s%P"
 	bsr	ch_ds
-	bsr	txt_tampon
-	SORTIE
+	bsr	txt_buffer
+	LEAVE
 
 ; d0.w = x, d1.w = y : a click, Enter or Space (0x3693e : the first zone holding it) -> d0.w = 4 the
 ; door, 5 the TrainSim, 3 the killboard, 0-2 a conversation (Shotglass, a pilot, if there), else -1
@@ -540,9 +540,9 @@ bar_click:
 ; end : the stars' images (0x3ef82), screen filled with 2E16
 bar_finish:
 	bsr.s	bar_3ef82
-	move.w	#C_ECRAN,d0
+	move.w	#C_SCREEN,d0
 	move.b	$2e16(a5),d1
-	bra	m_remplir
+	bra	m_fill
 
 ; 0x3ef82 : the series' scenery (the stars' images 9F46, objects 2E08) released
 bar_3ef82:
@@ -571,13 +571,13 @@ bar_3ef82:
 ; and name in capitals, sorties and kills or "KIA" (a dead wingman : C260) ; font released, context
 ; back. -> d0.w = 1 shown (then a key, bar_killboard_end), 0 not.
 bar_killboard:
-	ENTREE
+	ENTER
 	move.l	$84b4(a5),d0
 	sub.l	bar_kb_time,d0
 	cmp.l	$84c0(a5),d0
 	bgt.s	.go
 	moveq	#0,d0
-	SORTIE
+	LEAVE
 .go:	moveq	#0,d6			; i
 .i:	move.w	d6,d7			; j
 .j:	move.w	BAR_ORDER(a5,d7.w*2),d0
@@ -600,27 +600,27 @@ bar_killboard:
 	move.w	$9558(a5),d0
 	move.l	(a5,d0.l),$1bb8(a5)
 	move.w	TX_CTX(a5),d5		; (context kept)
-	lea	LOCAUX(a5),a0
+	lea	LOCALS(a5),a0
 	move.w	#$a83c,(a0)
 	moveq	#3,d0
 	move.b	$2e17(a5),d1
 	moveq	#-1,d2
 	bsr	F_74e5
-	move.w	#$a8a6,LOCAUX+$c(a5)
+	move.w	#$a8a6,LOCALS+$c(a5)
 	moveq	#0,d0
 	moveq	#0,d1
-	move.l	#POIGNEE_BAR+2,d2
+	move.l	#HANDLE_BAR+2,d2
 	moveq	#0,d3
 	move.w	#$a83c,d4
 	bsr	bar_image
-	move.b	#2,LOCAUX+$10(a5)
-	move.w	#LOCAUX,TX_CTX(a5)
+	move.b	#2,LOCALS+$10(a5)
+	move.w	#LOCALS,TX_CTX(a5)
 	lea	txt_args,a1
 	clr.l	(a1)+
 	move.l	#$a,(a1)+
 	move.w	#$1cb4,d0		; "CARRIER - TIGER'S CLAW", centred
 	bsr	ch_ds
-	bsr	txt_tampon
+	bsr	txt_buffer
 	move.w	#$1cd1,d0		; "PILOT"
 	move.l	#$3c,d1
 	bsr	.head
@@ -681,7 +681,7 @@ bar_killboard:
 	blt	.p
 	move.w	d5,TX_CTX(a5)		; (font 3 released, 0x7550 : nothing here)
 	moveq	#1,d0
-	SORTIE
+	LEAVE
 .head:	lea	txt_args,a1		; d0.w = format, d1.l = x ; y 0x18
 	move.l	d1,(a1)+
 	move.l	#$18,(a1)+
@@ -700,9 +700,9 @@ bar_killboard:
 
 ; after the key : screen filled with 2E16, the time kept ; the next step redraws everything
 bar_killboard_end:
-	move.w	#C_ECRAN,d0
+	move.w	#C_SCREEN,d0
 	move.b	$2e16(a5),d1
-	bsr	m_remplir
+	bsr	m_fill
 	move.l	$84b4(a5),bar_kb_time
 	st	bar_first
 	rts
@@ -712,32 +712,32 @@ bar_killboard_end:
 ; subtitles (0x54aa) ; RECROOM.VGA block 1 (backgrounds of the close-ups) in [988C] ; [9770] = 2 ;
 ; db_m = its replies (mission.bin, parts 9-11 : Shotglass, pilot 1, pilot 2), played by debrief_un.
 bar_talk_start:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	bsr	bar_3ef82
 	bsr	db_542b
 	bsr	F_54aa
-	move.l	#POIGNEE_BAR+1,$988c(a5)
+	move.l	#HANDLE_BAR+1,$988c(a5)
 	move.w	#2,$9770(a5)
 	move.b	$c256(a5),d0
 	ext.w	d0
 	move.b	$c255(a5),d1
 	ext.w	d1
-	lea	donnees_mission+36,a0
+	lea	data_mission+36,a0
 	move.l	(a0,d4.w*4),d2
 	bsr	br_mission
 	move.l	a0,db_m
 	beq.s	.nm
 	moveq	#0,d0
-	SORTIE
+	LEAVE
 .nm:	NONMOD	210			; (no conversation for this mission : another campaign)
 
 ; after the replies (model : bar.talk_end) : 0x34b2e's end (subtitle, faces ; the close-ups' stars) ;
 ; the bar back : [988C] released, whole screen, the window and its stars (6, to the left),
 ; background, screen filled with 2E16 ; the next step redraws everything.
 bar_talk_end:
-	ENTREE
-	bsr	fu_eloge_fin
+	ENTER
+	bsr	fu_eulogy_end
 	cmp.w	#1,$165f(a5)
 	bne.s	.s
 	bsr	bar_3ef82
@@ -746,7 +746,7 @@ bar_talk_end:
 	clr.w	$9ea8(a5)
 	move.w	#$c7,$9eac(a5)
 	move.w	#BAR_SCENE,d0
-	move.w	#C_ECRAN,d1
+	move.w	#C_SCREEN,d1
 	bsr	ts_copy_desc
 	clr.w	BAR_SCENE+4(a5)
 	clr.w	BAR_SCENE+6(a5)
@@ -763,13 +763,13 @@ bar_talk_end:
 	move.w	#BAR_WINDOW,d0
 	moveq	#-1,d1
 	moveq	#6,d2
-	bsr	fu_etoiles_init
-	move.l	#POIGNEE_BAR,bar_background
-	move.w	#C_ECRAN,d0
+	bsr	fu_stars_init
+	move.l	#HANDLE_BAR,bar_background
+	move.w	#C_SCREEN,d0
 	move.b	$2e16(a5),d1
-	bsr	m_remplir
+	bsr	m_fill
 	st	bar_first
-	SORTIE
+	LEAVE
 
 	section	bss
 bar_img_b:	ds.l	3		; images of Shotglass and the two pilots (0 : none)

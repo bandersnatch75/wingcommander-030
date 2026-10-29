@@ -2,7 +2,7 @@
 # Dessin des objets dans la vue du cockpit (docs/analysis.md, "Dessin des objets du vol") : tri
 # (0x8818), effacement a l'ancienne place (0x8897), dessin (0x8939), sur les tableaux des objets du
 # DGROUP (memoire du modele : ia.Mem ; mots indexes par bx = 2 i, 64 objets). Les pilotes : echelle.py
-# (SUPERTM.DRV entrees 0 et 1 ; TM.DRV entrees 6 et 9 : images sans echelle).
+# (SUPERTM.DRV entrees 0 et 1 ; TM.DRV entrees 6 et 9 : images without echelle).
 #
 # La vue : descripteur A812 (segment du tampon, table des lignes, decoupe x0, y0, x1, y1 : 232 x 81
 # dans le TrainSim) ; ecran = tableau numpy de 320 x 200 dont le coin haut-gauche est celui du
@@ -76,7 +76,7 @@ def objets(m):
 
 def F_8897(m, ecran, images):
     """Efface chaque objet de la liste a la place de son dernier dessin (EX, EY), couleur de fond :
-    boite de SUPERTM (entree 1), ou rectangle de l'image sans echelle (types 2, 4 : TM entree 9)."""
+    boite de SUPERTM (entree 1), ou rectangle de l'image without echelle (types 2, 4 : TM entree 9)."""
     c, coul = decoupe(m), m.b(FOND) & 0xFF
     for bx in objets(m):
         t = w(m, TYPE + bx)
@@ -92,7 +92,7 @@ def F_8897(m, ecran, images):
 
 def F_8939(m, ecran, images, etat):
     """Dessine les objets de la liste (du plus loin au plus proche) au centre de la vue + (X, Y),
-    place gardee en EX, EY ; types 2, 4 : image sans echelle (TM entree 6). Rend l'etat."""
+    place gardee en EX, EY ; types 2, 4 : image without echelle (TM entree 6). Rend l'etat."""
     c = decoupe(m)
     for bx in objets(m):
         t = w(m, TYPE + bx)
@@ -128,9 +128,9 @@ def F_8897_pc(m):
         if w(m, X + bx) == 0x7D00 or t == 0:
             continue
         if t in (2, 4):
-            P.tm_effacer_image(m, DESC, m.w(EX + bx), m.w(EY + bx), m.l(IMG_DECOR), w(m, VUE + bx), coul)
+            P.tm_erase_image(m, DESC, m.w(EX + bx), m.w(EY + bx), m.l(IMG_DECOR), w(m, VUE + bx), coul)
         else:
-            P.su_effacer(m, DESC, m.w(EX + bx), m.w(EY + bx), m.l(IMG + 2 * bx), w(m, VUE + bx),
+            P.su_erase(m, DESC, m.w(EX + bx), m.w(EY + bx), m.l(IMG + 2 * bx), w(m, VUE + bx),
                          m.w(ANGLE + bx), w(m, ECH + bx), w(m, DRAP + bx), coul)
 
 
@@ -147,5 +147,5 @@ def F_8939_pc(m):
         if t in (2, 4):
             P.tm_image(m, DESC, x, y, m.l(IMG_DECOR), w(m, VUE + bx))
         else:
-            P.su_dessiner(m, DESC, x, y, m.l(IMG + 2 * bx), w(m, VUE + bx), m.w(ANGLE + bx),
+            P.su_draw(m, DESC, x, y, m.l(IMG + 2 * bx), w(m, VUE + bx), m.w(ANGLE + bx),
                           w(m, ECH + bx), w(m, DRAP + bx))

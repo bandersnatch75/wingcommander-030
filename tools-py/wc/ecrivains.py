@@ -3,7 +3,7 @@
 # point d'arret sur les ecritures dans des zones de DGROUP pendant N pas ; chaque instruction
 # fautive est retrouvee dans WC.EXE (residente : adresse ; overlay : recherche de ses octets) et
 # rattachee a sa fonction (premier 55 8B EC qui precede).
-# Usage : ecrivains.py SCRIPT [N] [ZONE...]   (ZONE = nom:debut:taille en hexa, DGROUP)
+# Usage : ecrivains.py SCRIPT [N] [ZONE...]   (ZONE = nom:debut:size en hexa, DGROUP)
 import struct
 import sys
 from collections import Counter, defaultdict
@@ -56,7 +56,7 @@ def main():
     ds = (b.base + banc.DGROUP) * 16
     vus = defaultdict(Counter)
 
-    def ecrit(mu, acces, adresse, taille, valeur, _):
+    def ecrit(mu, acces, adresse, size, valeur, _):
         a = adresse - ds
         for nom, (d, t) in zones.items():
             if d <= a < d + t:

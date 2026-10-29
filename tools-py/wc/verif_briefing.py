@@ -65,7 +65,7 @@ def main():
             print("  suite :", suite)
         meilleur = None
         cands = (i, i + 1) if suite is None else [suite[x] for x in (i, i + 1) if x < len(suite)]
-        for j in cands:                      # (la replique suivante, ou une sautee sans texte)
+        for j in cands:                      # (la replique suivante, ou une sautee without texte)
             if j >= len(reps) or reps[j][0] == briefing.FIN:
                 continue
             m = pc.MemPC(bytearray(ram), ds)

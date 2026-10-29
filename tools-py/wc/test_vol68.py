@@ -17,7 +17,7 @@ import etat68
 
 RACINE = Path(__file__).resolve().parents[2]
 CAS = RACINE / "build/data/volt.bin"
-SORTIE = RACINE / "emu/hd/VOLT.BIN"
+LEAVE = RACINE / "emu/hd/VOLT.BIN"
 EXE = (RACINE / "orig/gog/WC.EXE").read_bytes()
 TABLES = vol.Tables.depuis_exe(EXE)
 NOMS = {1: "fmul", 2: "fdiv", 3: "facteur", 4: "longueur", 5: "hasard", 6: "hypot",
@@ -72,14 +72,14 @@ def tirer(op, rnd):
             return grand()
         return rnd.randint(-(1 << rnd.randint(1, 30)), 1 << rnd.randint(1, 30))
 
-    def axe():                          # composante d'un vecteur de longueur 256
+    def axis():                          # composante d'un vecteur de longueur 256
         return rnd.randint(-300, 300)
     if op in (1, 2):
         return [pos(), pos() if op == 1 or rnd.random() < 0.9 else rnd.choice([1, -1, 255])]
     if op == 3:
         return [u32(pos()) if rnd.random() < 0.5 else rnd.randint(0, 0xFFFF), u32(pos())]
     if op in (4, 10):
-        return [pos(), pos(), pos()] if rnd.random() < 0.7 else [axe(), axe(), axe()]
+        return [pos(), pos(), pos()] if rnd.random() < 0.7 else [axis(), axis(), axis()]
     if op == 5:
         return [rnd.getrandbits(32), rnd.choice([0, 1, 2, 3, 99, 100, 7000, 0xFFFF,
                                                  rnd.randint(0, 0xFFFF)])]
@@ -90,7 +90,7 @@ def tirer(op, rnd):
     if op == 8:
         return [rnd.randint(-300, 300) if rnd.random() < 0.8 else pos()]
     if op in (9, 11):
-        return [pos() if rnd.random() < 0.5 else axe() for _ in range(6)]
+        return [pos() if rnd.random() < 0.5 else axis() for _ in range(6)]
     return []
 
 
@@ -115,7 +115,7 @@ def cas(n, graine):
 def comparer():
     data = CAS.read_bytes()
     n = struct.unpack_from(">H", data, 0x10000)[0]
-    sortie = SORTIE.read_bytes()
+    sortie = LEAVE.read_bytes()
     if len(sortie) != 16 * n:
         print(f"VOLT.BIN : {len(sortie)} octets, {16 * n} attendus")
         return 1

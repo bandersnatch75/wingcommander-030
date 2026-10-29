@@ -37,9 +37,9 @@ Wing Commander - vol du TrainSim avec le vrai cockpit (tests V de TESTS.TXT)
 Programmes autonomes (aucun autre fichier necessaire), Falcon 14 Mo, RGB/TV puis VGA.
 Ecran true color par defaut (VOLB8 : 8 bits).
 
-V7  VOLB.PRG : mesure (~30 s : 300 tours dessines, puis jusqu'a 300 sans image). Noter les
-    deux lignes MESURE (tour + conversion ; tour sans image) et les affichages, puis une
-    touche. Dernier releve (kit 2026-10-25 00:46) : 50,90 + 3,10 = 54,0 ms ; sans image 17,16.
+V7  VOLB.PRG : mesure (~30 s : 300 tours dessines, puis jusqu'a 300 without image). Noter les
+    deux lignes MESURE (tour + conversion ; tour without image) et les affichages, puis une
+    touche. Dernier releve (kit 2026-10-25 00:46) : 50,90 + 3,10 = 54,0 ms ; without image 17,16.
 V8  Les variantes, meme mesure que V7 (noter les deux lignes MESURE de chacune) :
     VOLBG.PRG : projection des objets calculee par le DSP (le 68030 envoie, le DSP calcule).
     VOLB.PRG : score et temps du TrainSim au-dessus du cockpit (defaut) ; VOLBV.PRG : dans la vue,

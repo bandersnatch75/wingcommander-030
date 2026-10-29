@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Conteneur des fichiers de Wing Commander (hypothese verifiee sur GAMEDAT, voir docs/analysis.md) :
-#   +0 : taille du fichier (32 bits petit-boutiste)
+#   +0 : size du fichier (32 bits petit-boutiste)
 #   +4 : table d'entrees de 32 bits : offset sur 24 bits + octet d'indicateurs ; la table s'arrete
 #        a l'offset de la premiere entree ; indicateurs 01 = bloc LZW (lzw.py), 02 = brut, FF = entree vide (meme offset que la
 #        suivante).
@@ -11,8 +11,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 from lzw import lzw
 
 def lire(d):
-    taille = int.from_bytes(d[:4], "little")
-    if taille != len(d):
+    size = int.from_bytes(d[:4], "little")
+    if size != len(d):
         return None
     ent, i = [], 4
     while True:

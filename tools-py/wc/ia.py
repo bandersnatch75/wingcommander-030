@@ -90,7 +90,7 @@ class Mem:
 
     def image(self):
         """Image d'une cinematique (pilote automatique : apres chaque 0x6ca0) ; sur le Falcon,
-        montree a sa cadence (crochet_image)."""
+        montree a sa cadence (hook_image)."""
 
     # tableaux par objet
     def o(self, base, i):
@@ -105,7 +105,7 @@ def pv(i):
 
 
 # --- primitives sur la memoire --------------------------------------------------------------
-def v_moins(m, a, b, out):               # 0x27038 : out = b - a
+def v_minus(m, a, b, out):               # 0x27038 : out = b - a
     va, vb = m.vec(a), m.vec(b)
     m.svec(out, [s32(vb[k] - va[k]) for k in range(3)])
 
@@ -115,7 +115,7 @@ def v_plus(m, a, b, out):                # 0x26faa : out = a + b
     m.svec(out, [s32(va[k] + vb[k]) for k in range(3)])
 
 
-def v_fois(m, a, s, out):                # 0x2707f : out = a x s (fmul)
+def v_times(m, a, s, out):                # 0x2707f : out = a x s (fmul)
     m.svec(out, [fmul(c, s) for c in m.vec(a)])
 
 
@@ -140,7 +140,7 @@ def v_neg(m, a):                         # 0x26f69
     m.svec(a, [s32(-c) for c in m.vec(a)])
 
 
-def en_mot(x):                           # 0x26d7c : 24.8 -> entier 16 bits sature
+def en_word(x):                           # 0x26d7c : 24.8 -> entier 16 bits sature
     x = s32(x)
     if x < -0x7FFF00:
         return -0x7FFF
@@ -184,7 +184,7 @@ def F_27de1(m, i, p):
     (entier) moins le rayon de i."""
     pt = m.vec(p) if isinstance(p, int) else p      # (adresse, ou vecteur)
     m.svec(VEC_TMP, [s32(b - a) for a, b in zip(m.vec(pv(i)), pt)])
-    return m16(en_mot(v_long(m, VEC_TMP)) - m.o(RAYON, i))
+    return m16(en_word(v_long(m, VEC_TMP)) - m.o(RAYON, i))
 
 
 def F_27e1d(m, i, j):
@@ -253,7 +253,7 @@ def F_44e62(m, i, j):
 # --- menaces (11E9) ---------------------------------------------------------------------------
 def F_44f12(m, i, s):
     """Delai (pas) avant que s passe a moins de R = rayons + 30 de i ; 0x7FFF trop loin
-    (> R + 1500), 0x7FBC sans vitesse relative, 25 / 0x7D00 si le point le plus proche au delai
+    (> R + 1500), 0x7FBC without vitesse relative, 25 / 0x7D00 si le point le plus proche au delai
     estime reste hors de R ; sinon recherche par dichotomie."""
     R = m16(m.o(RAYON, i) + m.o(RAYON, s) + 30)
     d = [s32(b - a) for a, b in zip(m.vec(pv(i)), m.vec(pv(s)))]
@@ -264,13 +264,13 @@ def F_44f12(m, i, s):
     W = s32(m.t.longueur(v))
     if W == 0:
         return 0x7FBC
-    T = en_mot(fdiv(L, W))
+    T = en_word(fdiv(L, W))
     if T >= 30:
         return T
 
     def proche(k):
         p = [s32(d[c] + fmul(v[c], s32(k << 8))) for c in range(3)]
-        return en_mot(s32(m.t.longueur(p)))
+        return en_word(s32(m.t.longueur(p)))
     dist = proche(T)
     if dist > R:
         return 25 if m16(R + R) >> 4 > dist else 0x7D00
@@ -341,7 +341,7 @@ def F_2d124(m, i, voulue):
 
 
 def F_2d1ed(m, i):
-    return en_mot(m.t.longueur(m.vec(VIT + 12 * i)))
+    return en_word(m.t.longueur(m.vec(VIT + 12 * i)))
 
 
 # --- vitesse voulue (11E9), virages ------------------------------------------------------------
@@ -726,7 +726,7 @@ def F_447f2(m, i, sit):
 
 
 def F_44596(m, i, sit):
-    """Manoeuvre d'un pilote sans table (pilote -1, equipe != 1) selon la situation."""
+    """Manoeuvre d'un pilote without table (pilote -1, equipe != 1) selon la situation."""
     neuf = 1 if hasard(m, 100) < 3 or m.o(MANOEUVRE, i) == -1 else 0
     if F_44541(m, i) == 2:
         return 0x15
@@ -836,11 +836,11 @@ def F_449d4(m, i):
     C942, 8 cible en etat 9, 0 sinon."""
     c = m.b(CIBLE + i)
     agr0 = m.b(AGRESSIVITE + i)
-    sit, sans = -1, 0
+    sit, without = -1, 0
     if F_45589(m, i):
         sit = 6
     elif F_451dd(m, c):
-        sans = 1
+        without = 1
     elif m.o(ETAT, c) == 9:
         sit = 8
     else:
@@ -861,7 +861,7 @@ def F_449d4(m, i):
     F_448ed(m, i, sit)
     if sit != -1:
         F_44859(m, i, sit)
-    if sit == -1 and sans:
+    if sit == -1 and without:
         if not F_45afa(m, i, 16000):
             F_457a6(m, i, -1)
         else:
@@ -1256,7 +1256,7 @@ def F_473f4(m, i, j):                    # manoeuvre 31 : tonneau (roulis 45) en
 
 def F_47280(m, i, j):
     """Manoeuvre 41 : virage au hasard, puis postcombustion ; relance du virage tant que j est
-    dans l'axe (cos > 95)."""
+    dans l'axis (cos > 95)."""
     n = m.b(0xBEA8 + i)
     if n == 0:
         F_43ed8(m, i, 10)
@@ -1326,7 +1326,7 @@ def F_27f90(m, i, j):                    # roulis pour aligner le haut de i sur 
 def F_44018(m, i, d, c):
     """Consigne vers c (mot long) : directement si l'ecart est couvert en d / vitesse pas a
     l'acceleration +0x1C ; sinon pas de 0x100 ou de cette acceleration."""
-    q = (d & 0xFFFF) // (maxi(en_mot(m.l(CONSIGNE + 4 * i)), 1) & 0xFFFF)
+    q = (d & 0xFFFF) // (maxi(en_word(m.l(CONSIGNE + 4 * i)), 1) & 0xFFFF)
     e = lmul(F_26bda(m, i), q)
     h = s32(e - abs(s32(c - m.l(CONSIGNE + 4 * i))))
     if h <= 0:
@@ -1347,7 +1347,7 @@ def _formation(m, i, p, j):              # 0x440ed : p est un vecteur
     F_27e41(m, i, p)
     if m.w(COS_I) < 0:
         F_2d124(m, i, 0)
-        if cdiv(m.w(DIST), maxi(en_mot(m.l(CONSIGNE + 4 * j)), 1)) > 0x31:
+        if cdiv(m.w(DIST), maxi(en_word(m.l(CONSIGNE + 4 * j)), 1)) > 0x31:
             drapeau = 1
     elif m.w(DIST) > 175 and F_45440(m, i):
         drapeau = 1
@@ -1476,7 +1476,7 @@ def F_46988(m, i, j):                    # manoeuvre 9 : etats 5 puis 3
 
 
 def F_46a25(m, i, j):
-    """Manoeuvre 10 (11 etapes) : se placer devant j (point a 2 x distance sur son axe), a sa
+    """Manoeuvre 10 (11 etapes) : se placer devant j (point a 2 x distance sur son axis), a sa
     vitesse ; manoeuvre 43 si loin ; tirs ; finit en manoeuvre 14."""
     di = 1
     n = m.b(0xBEA8 + i)
@@ -1933,7 +1933,7 @@ def F_286e6(m, s):
 def F_2b534(m, s):
     """Pas du script d'animation de s (mot +0x18 de la classe ; un pas tous les +0x22, compteur
     C28E, indice B976) : 0x9xxx saut (bruitage 0xD pour les classes 0x2B / 0x2C a l'ecran),
-    0xAxxx fin de l'objet (0x286e6) ; sinon bits 10-11 : taille C6D2 +- taille / 64 x (bits 0-5), sinon
+    0xAxxx fin de l'objet (0x286e6) ; sinon bits 10-11 : size C6D2 +- size / 64 x (bits 0-5), sinon
     image BB02 = bits 0-5 ; drapeaux B7CA = bits 6-7 / 4."""
     cl = m.o(CLASSE, s)
     script = m.w(_classe(cl) + 0x18) & 0xFFFF
@@ -2025,7 +2025,7 @@ def F_2c9c0(m, i, k):
 
 
 def F_24fad(m, t):
-    """Arme choisie du joueur (6632) : sans choix, la premiere de type t (t = -1 : aucun), sinon
+    """Arme choisie du joueur (6632) : without choix, la premiere de type t (t = -1 : aucun), sinon
     la premiere qui n'est pas un canon ; avec un choix, la suivante (en boucle) qui n'est ni un
     canon ni du meme type (octet +5 : 1 l'ancienne, 0 la nouvelle) ; affichage (0x221a9) si
     l'ecran est en mode 1."""
@@ -2069,7 +2069,7 @@ def F_24fad(m, t):
 
 
 def F_2244c(m, k):
-    """Arme k du joueur lancee : depart de l'arme au cockpit (8D9E type, 76D image (-1 sans
+    """Arme k du joueur lancee : depart de l'arme au cockpit (8D9E type, 76D image (-1 without
     cockpit : 769 | 76B = 0), 8CC2 / 8CC4 position : point d'accroche 6452 + 4 x accroche, + 8DE6
     / 8DE8 ; 76E = 3, 76F = 0), arme retiree (0x2c9c0), plus d'arme choisie (6632 = -1)."""
     a = _arme(0, k)
@@ -2090,7 +2090,7 @@ def F_2244c(m, k):
 
 def F_84b2(m, son, s, prio):
     """Bruitage son pour l'objet s : volume selon la distance a la camera (DGROUP:AC9E ; rien
-    sous 10), panoramique selon l'axe B192 (pour le pilote) ; le pilote (0xb343, hors modele) rend une poignee, rangee en
+    sous 10), panoramique selon l'axis B192 (pour le pilote) ; le pilote (0xb343, hors modele) rend une poignee, rangee en
     8A8C + 4 s (m.son)."""
     if m.w(0x772C) == 0 or m.w(0x654) == 0:
         return
@@ -2125,7 +2125,7 @@ def F_2f782(m, i, k, typ, delai):
 
 def F_2f228(m, i, k):
     """Tir de l'arme k de i : projectile cree (type 8 : canon, 11 : leurres, mines...) au point de
-    depart de l'arme, vitesse du tireur projetee sur son axe + vitesse propre ; rend son numero."""
+    depart de l'arme, vitesse du tireur projetee sur son axis + vitesse propre ; rend son numero."""
     a = _arme(i, k)
     typ = m.w(a + 1)
     cat = m.w(_classe(typ) + 2)
@@ -2244,7 +2244,7 @@ def F_2ea1d(m, i, t):
 
 def F_45c3f(m, i, f):
     """Tir sur la cible ; l'ailier designe (DGROUP:662C, pilote != 11) ne tire pas quand le
-    joueur est dans son axe (cos > 80)."""
+    joueur est dans son axis (cos > 80)."""
     if i == m.w(0x662C) and m.o(PILOTE, i) != 11:
         F_27ead(m, i, 0)
         if m.w(COS_I) > 80:
@@ -2549,7 +2549,7 @@ def F_2e67f(m, s, puissance):
         if v == s or m.o(TYPE, v) < 12:
             continue
         d = [s32(b - a) for a, b in zip(m.vec(pv(s)), m.vec(pv(v)))]
-        di = maxi(0, m16(en_mot(s32(m.t.longueur(d))) - m.o(RAYON, v)))
+        di = maxi(0, m16(en_word(s32(m.t.longueur(d))) - m.o(RAYON, v)))
         if di > 1000:
             continue
         if di > 750:
@@ -2768,7 +2768,7 @@ def _tourner(m, a, b, j, k):
 
 def _pousser_tourner(m, p, f, j):
     """0x28802 : impact au point p (vers le centre de j) de force f : vitesses de rotation +=
-    (p x f) / inertie (C9BA / rayon), bornees ; vitesse += f x (0x16a - |p| hors axe) / (masse
+    (p x f) / inertie (C9BA / rayon), bornees ; vitesse += f x (0x16a - |p| hors axis) / (masse
     C0BA x 0x16a) (composantes du repere de j ajoutees telles quelles a la vitesse)."""
     a, b = _dans_repere(m, f, j), _dans_repere(m, p, j)
     _tourner(m, a, b, j, fdiv(s32((m.o(0xC9BA, j) & 0xFFFF) << 8), s32(m.o(RAYON, j) << 8)))
@@ -2839,7 +2839,7 @@ def _degats(m, src, tgt, deg, d):
         if src == 0 or src == m.w(0x662C) or m.o(TYPE, src) != 12:
             if src != -1 and m.o(TYPE, src) >= 12 and m.w(0x662C) != -1:
                 raise NonModelise("variable non initialisee (0x2d349)")
-            return 0                     # (valeur non initialisee : sans effet sans ailier)
+            return 0                     # (valeur non initialisee : without effet without ailier)
         if m.o(EQUIPE, src) == 1:
             F_24410(m, src, 6)
         r = F_2e7c5(m, src, tgt)
@@ -2876,7 +2876,7 @@ def _voyants(m, i):                      # cote du joueur touche par i (voyants 
 def F_2b89d(m, i):
     """Collisions de i (type >= 8) : premier objet touche (0x28434) ; tir (type 8) sur un
     vaisseau : voyants du joueur, dernier attaquant (CA3C), compteur C942 + 4, poussee et couple,
-    degats (C17A - minuteur / 2) ; le tir devient un impact (classe 0x33, taille x 2, vitesse de
+    degats (C17A - minuteur / 2) ; le tir devient un impact (classe 0x33, size x 2, vitesse de
     l'objet touche). Missile, leurre, vaisseaux : voir plus bas ; type 9 (asteroide) : contre un
     autre, il eclate (asteroides.F_2b816)."""
     j = F_28434(m, i)
@@ -2920,9 +2920,9 @@ def F_2b89d(m, i):
         v_neg(m, COLLISION)
         _pousser_tourner(m, m.vec(COLLISION), f, j)
         _degats(m, i, j, deg, rel)
-    taille = m.o(0xC6D2, i)
+    size = m.o(0xC6D2, i)
     F_2cacc(m, i, 0x33, m.b(0xC30E + i))
-    m.so(0xC6D2, i, m16(taille << 1))
+    m.so(0xC6D2, i, m16(size << 1))
     m.svec(VIT + 12 * i, m.vec(VIT + 12 * j))
     if m.o(TYPE, j) == 9:                # (asteroide touche)
         import asteroides
@@ -2930,7 +2930,7 @@ def F_2b89d(m, i):
 
 
 # --- degats aux systemes (1135), cockpit (10C8) --------------------------------------------------
-PANNES = 0xD24C                          # octets : niveau de panne des systemes du joueur
+FAILURES = 0xD24C                          # octets : niveau de panne des systemes du joueur
 
 
 def F_2df6d(m, src, n):                  # n debris autour de src (classes DGROUP:D54)
@@ -3055,7 +3055,7 @@ def F_22029(m, i):                       # mode de l'ecran de i (BF32 + 8 i + 2 
 
 def F_222c0(m, sys):                     # panne visible : hasard(0..15) < niveau^2
     h = F_ae23(m, 0, 15) & 0xFFFF
-    n = m.b(PANNES + sys)
+    n = m.b(FAILURES + sys)
     return 1 if h < (m16(n * n) & 0xFFFF) else 0
 
 
@@ -3063,13 +3063,13 @@ def F_2238c(m, sys, plus, maxi_):
     """Panne du systeme sys du joueur : niveau (octet D24C + sys) + plus, borne a maxi_ ;
     affichage (voyants, message selon le mode de l'ecran : hors modele) ; rend le niveau."""
     sys, plus, maxi_ = _octet(sys), _octet(plus), _octet(maxi_)   # (octets empiles en mots)
-    m.sb(PANNES + sys, mini(m.b(PANNES + sys) + plus, maxi_))
+    m.sb(FAILURES + sys, mini(m.b(FAILURES + sys) + plus, maxi_))
     if F_222c0(m, sys) and sys == 3:
         m.affichage(0x222FA)
         m.affichage(0x222FA)
     if F_22029(m, 0) == 2 or F_22029(m, 0) == 1:
         m.affichage(0x2232D)
-    return m.b(PANNES + sys)
+    return m.b(FAILURES + sys)
 
 
 def F_2daa3(m, i):                       # boucliers maximaux (C988 / C98A) diminues
@@ -3266,7 +3266,7 @@ def F_2e30a(m, t, s):
 
 
 def F_2e36e(m, s):
-    """Boule de feu (classe 0x31) a la place de s, taille de s x la sienne / 256 ; rend son numero."""
+    """Boule de feu (classe 0x31) a la place de s, size de s x la sienne / 256 ; rend son numero."""
     t = m.o(0xC6D2, s) & 0xFFFF
     k = F_286b8(m)
     if k == -1:
@@ -3356,7 +3356,7 @@ def _borne_rapport(m, num, den):         # (num << 8) / den, borne a [0x40, 0x40
 
 
 def _collision_vaisseau(m, i, j, rel):
-    """0x2bbef : vaisseau i contre j. Type 9 ou missile sans tireur : fin de j (test sur
+    """0x2bbef : vaisseau i contre j. Type 9 ou missile without tireur : fin de j (test sur
     l'image) ; vaisseaux : une fois par contact (C078), j repousse hors des rayons, vitesses le
     long du choc echangees selon les masses (rapports bornes a [1/4, 4]), couples (0x28ae9) et
     degats (vitesse relative^2 / 2) des deux cotes ; type 13 : i recule et prend sa vitesse."""
@@ -3440,11 +3440,11 @@ def _fiche_vaisseau(m, s, rec):
     m.sb(0xCA3C + s, -1)
 
 
-def _tourner_objet(m, k, angle, axe):    # 0x27d1f / 0x27d50 / 0x27d81 : puis 0x27c33
+def _tourner_objet(m, k, angle, axis):    # 0x27d1f / 0x27d50 / 0x27d81 : puis 0x27c33
     d, h, a = (m.vec(x + 12 * k) for x in (DROITE, HAUT, AVANT))
-    if axe == "tangage":
+    if axis == "tangage":
         h, a = vol.tourner(m.t, angle, h, a)
-    elif axe == "lacet":
+    elif axis == "lacet":
         d, a = vol.tourner(m.t, angle, d, a, lacet=True)
     else:
         d, h = vol.tourner(m.t, angle, d, h)
@@ -3733,8 +3733,8 @@ def F_46337(m, i, c, mode):
 
 def _place_formation(m, c, off):         # 0x43fbe : place du chef + decalage + 3 x sa vitesse
     p = m.vec(pv(c))
-    for k, axe in ((2, AVANT), (1, HAUT), (0, DROITE)):
-        p = _decaler(m, p, m.vec(axe + 12 * c), m.w(off + 2 * k))
+    for k, axis in ((2, AVANT), (1, HAUT), (0, DROITE)):
+        p = _decaler(m, p, m.vec(axis + 12 * c), m.w(off + 2 * k))
     v = m.vec(VIT + 12 * c)
     return [s32(a + 3 * b) for a, b in zip(p, v)]
 
@@ -3783,7 +3783,7 @@ def F_44473(m, i):                       # mode 8 : tenir sa place dans la forma
 
 
 def F_424f2(m, i):
-    """Ordre 4 (escorte du chef C960) : sans chef, ordre 0 ; chef perdu, i le remplace ; mode
+    """Ordre 4 (escorte du chef C960) : without chef, ordre 0 ; chef perdu, i le remplace ; mode
     du chef (4, 6) repris ; puis selon le mode : -1 -> 8, 4 / 6 combat, 8 formation."""
     c = m.o(0xC960, i)
     if c == -1:
@@ -3959,7 +3959,7 @@ def F_42ea2(m, i, j):                    # rejoindre j ; a moins de 5000 : mode 
 
 
 def F_42ee7(m, i):
-    """Ordre 3 (attaque du vaisseau designe D3E6) : sans lui, ordre 0 ; tous les 10 pas, un
+    """Ordre 3 (attaque du vaisseau designe D3E6) : without lui, ordre 0 ; tous les 10 pas, un
     vaisseau qui le vise a moins de 6000 -> combat ; parfois loin de lui -> mode 1 ; puis selon le
     mode : -1 -> 5, 1 rejoindre (0x42ea2), 5 ennemi proche ou demi-vitesse et detour, 6 combat."""
     j = F_45353(m, m.o(0xD3E6, i))
@@ -4043,7 +4043,7 @@ def F_42d29(m, i, j):
 def F_313b8(m, k, f):
     """Formation predefinie (octet +0x28 de la fiche f) : place de k par rapport au chef de tete
     (table DGROUP:FE4, 0x30 octets par formation, 6 par place) dans C1FA + 6 k ; sauf chef joueur
-    (sans D92) : axes du chef, position au point de navigation + decalage, vitesse du chef."""
+    (without D92) : axes du chef, position au point de navigation + decalage, vitesse du chef."""
     if m.b(f + 0x28) == -1:
         return
     si, chef = f, k
@@ -4059,8 +4059,8 @@ def F_313b8(m, k, f):
     F_27bc4(m, chef, k)
     m.svec(pv(k), [s32(x + y) for x, y in zip(m.vec(_point(m.b(si + 8))), m.vec(si + 9))])
     p = m.vec(pv(k))
-    for n, axe in ((2, AVANT), (1, HAUT), (0, DROITE)):
-        p = _decaler(m, p, m.vec(axe + 12 * k), m.w(0xC1FA + 6 * k + 2 * n))
+    for n, axis in ((2, AVANT), (1, HAUT), (0, DROITE)):
+        p = _decaler(m, p, m.vec(axis + 12 * k), m.w(0xC1FA + 6 * k + 2 * n))
     m.svec(pv(k), p)
     m.sl(CONSIGNE + 4 * k, s32(m.w(si + 0x1C) << 8))
 
@@ -4134,7 +4134,7 @@ def _actionneur(m, i):                   # 0x2ceb6 (vol.actionneur)
 def F_6d95(m, i, f):
     """Distance de l'objet i au point de la vague f (+0x1f), entier sature (0x26d7c)."""
     v = [s32(b - a) for a, b in zip(m.vec(pv(i)), m.vec(f + 0x1F))]
-    return en_mot(m.t.longueur(v))
+    return en_word(m.t.longueur(v))
 
 
 def F_6dd3(m, i):
@@ -4257,7 +4257,7 @@ def _foncer(m, i):
 def F_435b0(m, i):
     """Leurre 0x1D : suit sa cible tant qu'elle est devant ; sinon cherche le vaisseau le plus
     proche (< 9 000) devant et qui lui tourne le dos, de preference d'etat de dessin 3, 2, 1 ;
-    sans cible, explose."""
+    without cible, explose."""
     if m.w(COS_I) >= 0 and m.b(CIBLE + i) != -1:
         _viser_et_foncer(m, i)
         return
@@ -4286,7 +4286,7 @@ def F_435b0(m, i):
 
 
 def F_436e0(m, i):
-    """Leurre 0x1E : actif (C364 = 4), choisit le vaisseau ennemi (ou sans octet BFD6) le plus
+    """Leurre 0x1E : actif (C364 = 4), choisit le vaisseau ennemi (ou without octet BFD6) le plus
     proche (< 9 000), puis le vise a pleine vitesse."""
     if m.o(0xC364, i) != 4:
         return
@@ -4309,7 +4309,7 @@ def F_436e0(m, i):
 
 
 def F_4334e(m, i):
-    """Decision d'un grand vaisseau (type 13) : sequenceur, puis l'ordre ; sans ordre (-1), rien
+    """Decision d'un grand vaisseau (type 13) : sequenceur, puis l'ordre ; without ordre (-1), rien
     sauf la classe 0x15 (non modelisee) ; les autres : non modelises."""
     if F_43e01(m, i):
         return
@@ -4419,7 +4419,7 @@ def F_2b06b(m):
                 F_2fc93(m, i)
 
 
-CAMERA_OBJET = 0x3D
+CAMERA_OBJECT = 0x3D
 
 
 # --- camera scriptee (overlay 0x4a3b0 ; ejection : script DGROUP:2544) ---------------------------
@@ -4427,8 +4427,8 @@ def F_4a6e5(m, script):
     """Debut d'un script de camera (3BCE = 1, 9E9E : mots du script) : camera immobile, axes du
     monde, premieres commandes ; distance de coupure C42A = 100."""
     m.sw(0x3BCE, 1)
-    m.svec(VIT + 12 * CAMERA_OBJET, [0, 0, 0])   # (0x26f4a)
-    F_27ae2(m, CAMERA_OBJET)
+    m.svec(VIT + 12 * CAMERA_OBJECT, [0, 0, 0])   # (0x26f4a)
+    F_27ae2(m, CAMERA_OBJECT)
     m.sw(0x9E9E, script)
     F_4a3b0(m)
     m.sw(0xC42A, 0x64)
@@ -4449,7 +4449,7 @@ def F_4a3b0(m):
             m.sw(0xBC08, m.w(p + 2))
             return
         m.sw(0x9E9E, p + 2)
-        k, t = CAMERA_OBJET, m.w(0x3BCC)
+        k, t = CAMERA_OBJECT, m.w(0x3BCC)
 
         def arg():
             q = m.w(0x9E9E) & 0xFFFF
@@ -4457,14 +4457,14 @@ def F_4a3b0(m):
             return m.w(q)
 
         def tourner(o):                  # lacet, tangage, roulis (0x27d50, 0x27d1f, 0x27d81)
-            for axe in ("lacet", "tangage", "roulis"):
-                _tourner_objet(m, o, arg(), axe)
+            for axis in ("lacet", "tangage", "roulis"):
+                _tourner_objet(m, o, arg(), axis)
         if op == 0:                      # position de la camera (entiers)
             m.svec(pv(k), [s32(arg() << 8) for _ in range(3)])
         elif op == 1:
             tourner(k)
         elif op == 2:                    # vitesse = avant x n
-            v_fois(m, AVANT + 12 * k, s32(arg() << 8), VIT + 12 * k)
+            v_times(m, AVANT + 12 * k, s32(arg() << 8), VIT + 12 * k)
         elif op == 3:
             mission.F_2a1a4(m, arg(), t)
         elif op == 9:                    # objet 63 aux axes de la camera, tourne ; vitesse de la
@@ -4506,13 +4506,13 @@ def F_2988d(m):                          # camera (objet 61) selon le mode de vu
         F_4a68d(m)
     vue = m.w(0x6624)
     if vue == 0:                         # cockpit : la camera est le joueur
-        F_27bc4(m, 0, CAMERA_OBJET)
-        m.svec(VIT + 12 * CAMERA_OBJET, m.vec(VIT))
-        m.svec(pv(CAMERA_OBJET), m.vec(pv(0)))
+        F_27bc4(m, 0, CAMERA_OBJECT)
+        m.svec(VIT + 12 * CAMERA_OBJECT, m.vec(VIT))
+        m.svec(pv(CAMERA_OBJECT), m.vec(pv(0)))
     elif vue == 4:
         _vue_poursuite(m)
     elif vue == 9:                       # mort du joueur : camera a sa place, vers l'arriere
-        k = CAMERA_OBJET
+        k = CAMERA_OBJECT
         F_27bc4(m, 0, k)
         v_neg(m, DROITE + 12 * k)
         v_neg(m, AVANT + 12 * k)
@@ -4520,11 +4520,11 @@ def F_2988d(m):                          # camera (objet 61) selon le mode de vu
         m.svec(pv(k), m.vec(POS))
     elif vue == 10:                      # (ejection) dans la capsule : camera = objet 6600
         t = m.b(0x6600)
-        F_27bc4(m, t, CAMERA_OBJET)
-        m.svec(VIT + 12 * CAMERA_OBJET, m.vec(VIT + 12 * t))
-        m.svec(pv(CAMERA_OBJET), m.vec(pv(t)))
+        F_27bc4(m, t, CAMERA_OBJECT)
+        m.svec(VIT + 12 * CAMERA_OBJECT, m.vec(VIT + 12 * t))
+        m.svec(pv(CAMERA_OBJECT), m.vec(pv(t)))
     elif vue == 11:                      # (ejection) vers l'objet 6600, a 600 au moins
-        k, t = CAMERA_OBJET, m.b(0x6600)
+        k, t = CAMERA_OBJECT, m.b(0x6600)
         d = [s32(b - a) for a, b in zip(m.vec(pv(k)), m.vec(pv(t)))]
         if s32(m.t.longueur(d)) < 0x25800:
             n = s32(m.t.longueur(d))     # (0x2754f : normalise, sauf s'il est nul)
@@ -4535,16 +4535,16 @@ def F_2988d(m):                          # camera (objet 61) selon le mode de vu
         F_27c33(m, k)
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(VIT + 12 * k))])
     elif vue == 15:                      # (appontage) la camera avance de sa vitesse, tourne
-        k = CAMERA_OBJET                 #  (rotations, 0x2b155), vers ses consignes (0x29800)
+        k = CAMERA_OBJECT                 #  (rotations, 0x2b155), vers ses consignes (0x29800)
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(VIT + 12 * k))])
         _rotations(m, k)
         _actionneur_camera(m)
     elif vue == 13:                      # (pilote perdu) la camera recule, nez sur le joueur
-        k = CAMERA_OBJET
+        k = CAMERA_OBJECT
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(VIT + 12 * k))])
         _orienter(m, k, m.vec(POS))      # (0x26c90(0))
     elif vue == 12:                      # pilote automatique : la camera glisse vers sa gauche
-        k = CAMERA_OBJET                 #  (10 par pas) et suit le joueur
+        k = CAMERA_OBJECT                 #  (10 par pas) et suit le joueur
         t = [fmul(c, -0xA00) for c in m.vec(DROITE + 12 * k)]
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), t)])
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(VIT + 12 * k))])
@@ -4567,7 +4567,7 @@ def _actionneur_camera(m):               # 0x29800 (vol.asservir sur les rotatio
 def _vue_poursuite(m):
     """Vue 4 (apres la mort du joueur) : la camera vise l'objet 6600 et glisse vers un point en
     arriere de lui (500 ou 700 le long de l'avant du joueur), roulis aligne sur le sien."""
-    k = CAMERA_OBJET
+    k = CAMERA_OBJECT
     t = m.b(0x6600)
     if m.o(TYPE, t) != 0:
         cam = m.vec(pv(k))
@@ -4610,29 +4610,29 @@ def F_5515(m):
 # --- commandes du joueur (03BE, 1135) -----------------------------------------------------------
 # Evenement du module d'entrees (8 mots) : classe (2 bouton, 3 touche, 5, 6 manette, 13 souris),
 # code (bouton, touche ; souris : ecart x), ecart y, temps (mot long), boutons, x, y.
-CLASSE_JOUEUR = 0xC242
-MANCHE_T, MANCHE_L, MANCHE_R = 0xC3AA, 0xC3AC, 0xC3AE
+CLASS_PLAYER = 0xC242
+STICK_T, STICK_L, STICK_R = 0xC3AA, 0xC3AC, 0xC3AE
 
 
 def F_5725(m):
     """Manche au clavier (vol.manche_clavier) ; pave 5 : curseur recentre (0xb87:6)."""
     o = {"touche": m.b(0x6609), "precedente": m.b(0x660A), "maj": m.clavier[2],
-         "manche_tangage": m.w(MANCHE_T), "manche_lacet": m.w(MANCHE_L),
-         "manche_roulis": m.w(MANCHE_R), "c6": m.w(0xC6)}
+         "manche_tangage": m.w(STICK_T), "manche_lacet": m.w(STICK_L),
+         "manche_roulis": m.w(STICK_R), "c6": m.w(0xC6)}
     if o["touche"] == 0x4C:
         m.entree("curseur")
     o = vol.manche_clavier(o)
-    m.sw(MANCHE_T, o["manche_tangage"])
-    m.sw(MANCHE_L, o["manche_lacet"])
-    m.sw(MANCHE_R, o["manche_roulis"])
+    m.sw(STICK_T, o["manche_tangage"])
+    m.sw(STICK_L, o["manche_lacet"])
+    m.sw(STICK_R, o["manche_roulis"])
     m.sw(0xC6, o["c6"])
     return o["rendu"]
 
 
 def F_5a2e(m):
     """Vitesses de rotation du joueur depuis le manche (vol.rotations_joueur)."""
-    o = {"classe": m.w(CLASSE_JOUEUR), "manche_tangage": m.w(MANCHE_T),
-         "manche_lacet": m.w(MANCHE_L), "manche_roulis": m.w(MANCHE_R), "etat": m.o(ETAT, 0),
+    o = {"classe": m.w(CLASS_PLAYER), "manche_tangage": m.w(STICK_T),
+         "manche_lacet": m.w(STICK_L), "manche_roulis": m.w(STICK_R), "etat": m.o(ETAT, 0),
          "bb8e": m.o(0xBB8E, 0), "tangage": m.w(0xBF42), "lacet": m.w(0xBD9A),
          "roulis": m.w(0xD1AC)}
     o = vol.rotations_joueur(m.t, o)
@@ -4705,27 +4705,27 @@ def _souris(m, ev, boutons0):            # 0x5aed, classe 13 : curseur -> manche
     rect = [m.w(0xA816 + 2 * k) for k in range(4)]
     m.sw(0x84EE, x)
     m.sw(0x84F0, y)
-    sx, sy = vol.manche_souris(m.t, x, y, rect)
+    sx, sy = vol.stick_mouse(m.t, x, y, rect)
     if roul:
         m.sw(0xCF, 1)
         m.sw(0xEF, sx)
-        m.sw(MANCHE_R, sx)
+        m.sw(STICK_R, sx)
         m.sw(0xF1, -sy)
         F_2fe2e(m, div16(m16(-sy), 2))
     elif m.w(0xCF) == 1:
         m.sw(0xCF, 0)
-        m.sw(MANCHE_R, 0)
+        m.sw(STICK_R, 0)
         m.sw(0xEF, 0)
-        m.sw(MANCHE_L, 0)
+        m.sw(STICK_L, 0)
         m.sw(0xF1, 0)
-        m.sw(MANCHE_T, 0)
+        m.sw(STICK_T, 0)
         m.entree("curseur")
     else:
-        m.sw(MANCHE_R, 0)
+        m.sw(STICK_R, 0)
         m.sw(0xEF, sx)
-        m.sw(MANCHE_L, sx)
+        m.sw(STICK_L, sx)
         m.sw(0xF1, sy)
-        m.sw(MANCHE_T, sy)
+        m.sw(STICK_T, sy)
 
 
 def _manette(m):                         # 0x5aed, classe 6 : manette (C9, CB axes ; CD boutons)
@@ -4743,15 +4743,15 @@ def _manette(m):                         # 0x5aed, classe 6 : manette (C9, CB ax
     if roul and m.o(ETAT, 0) == 1:
         roul = 0
     if roul:
-        m.sw(MANCHE_R, m.w(0xC9))
+        m.sw(STICK_R, m.w(0xC9))
         F_2fe2e(m, div16(m16(-m.w(0xCB)), 2))
     else:
-        if m.w(MANCHE_R) != 0 and m.b(0xED) == 0:
-            m.sw(MANCHE_R, 0)
+        if m.w(STICK_R) != 0 and m.b(0xED) == 0:
+            m.sw(STICK_R, 0)
             m.sw(0x89B6, -1)
         if m.w(0xC9) != m.w(0x89B6) or m.w(0xCB) != m.w(0x89B8):
-            m.sw(MANCHE_L, m.w(0xC9))
-            m.sw(MANCHE_T, m16(-m.w(0xCB)))
+            m.sw(STICK_L, m.w(0xC9))
+            m.sw(STICK_T, m16(-m.w(0xCB)))
     if m.w(0x80BC + 2 * m.w(0x76D6)) != 0:
         m.sb(0x6609, 0xF)
     if m.b(0x660A) == 0xF and m.w(0xCD) & 2:
@@ -4784,9 +4784,9 @@ def F_5aed(m):
     660A : celle du pas precedent) : souris (curseur relatif au centre de la vue ; bouton droit
     au debut du pas : roulis et consigne), boutons, keys (0x5725), manette."""
     m.sb(0x660A, m.b(0x6609))
-    m.sw(0xD19C, m.w(MANCHE_L))
-    m.sw(0xD19A, m.w(MANCHE_T))
-    m.sw(0xD19E, m.w(MANCHE_R))
+    m.sw(0xD19C, m.w(STICK_L))
+    m.sw(0xD19A, m.w(STICK_T))
+    m.sw(0xD19E, m.w(STICK_R))
     _, ev = m.entree("peek")
     m.sw(0x84DA, ev[5])
     boutons0 = ev[5]
@@ -4805,7 +4805,7 @@ def F_5aed(m):
         m.sb(0x6609, m.b(0x6609) | 0x80)
         if e6 == 0 and m.w(0xC6) == 0:
             m.sb(0xED, 0)
-            for a in (MANCHE_R, MANCHE_T, MANCHE_L):
+            for a in (STICK_R, STICK_T, STICK_L):
                 m.sw(a, 0)
     if e2 == 0:
         m.sb(0xEE, 0)
@@ -4845,7 +4845,7 @@ def F_6347(m):
     if m.w(0x6624) == 8:
         raise NonModelise("vue 8 (0x5fce)")
     if m.w(0x3077) == 0 and m.b(0x6609) in TOUCHES_CAMPAGNE:
-        k = m.b(0x6609)                      # (sans nouvel appui : rien, comme l'original)
+        k = m.b(0x6609)                      # (without nouvel appui : rien, comme l'original)
         if k == 0x12:                        # Ctrl E : ejection (0x64c0), si le siege (systeme 7,
             if si and ctrl and m.b(0xD253) != 4:   # D253) n'est pas detruit : tirage, 0 -> AE = 2
                 if F_ae23(m, m.b(0xD253), 0) == 0:
@@ -4930,8 +4930,8 @@ def F_20fb7(m, s, v):                    # consigne v (entier) et vitesse en con
 def F_26cfa(m, s_ref, x, y, z):
     """Point : position de s_ref + x droite + y haut + z avant (0x26cb5 : axes normalises)."""
     p = m.vec(pv(s_ref))
-    for axe, k in ((DROITE, x), (HAUT, y), (AVANT, z)):
-        p = _decaler(m, p, m.vec(axe + 12 * s_ref), k)
+    for axis, k in ((DROITE, x), (HAUT, y), (AVANT, z)):
+        p = _decaler(m, p, m.vec(axis + 12 * s_ref), k)
     return p
 
 
@@ -4980,7 +4980,7 @@ def F_210be(m):
     if not instruments.F_21c4e(m, 1):
         return
     rendre = 1
-    d = en_mot(m.t.longueur([s32(b - a) for a, b in zip(m.vec(0xD263 + 0x19 * m.b(0x660D)),
+    d = en_word(m.t.longueur([s32(b - a) for a, b in zip(m.vec(0xD263 + 0x19 * m.b(0x660D)),
                                                          m.vec(0x689B + 0x4D * m.w(0xC178)))]))
     if d < m16(m.w(0x68A7 + 0x4D * m.w(0xC178)) + 0x19):
         rendre = 0
@@ -5066,7 +5066,7 @@ def F_210be(m):
 
 
 # --- rendu minimal : projection (110B), temps du TrainSim (03BE) ----------------------------------
-CAMERA_HAUT = HAUT + 12 * CAMERA_OBJET    # B492
+CAMERA_TOP = HAUT + 12 * CAMERA_OBJECT    # B492
 OBJ63 = 0x3F                               # (objet de travail des vues)
 
 
@@ -5078,8 +5078,8 @@ def _vue_objet(m, i, v):                 # 0x29178 (type 3) : angle de l'objet v
     F_27ae2(m, OBJ63)
     _tourner_objet(m, OBJ63, m16(-az), "lacet")
     _tourner_objet(m, OBJ63, m16(-el), "tangage")
-    x = vol.normaliser(m.t, [vol.scalaire(m.vec(CAMERA_HAUT), m.vec(DROITE + 12 * OBJ63)),
-                             vol.scalaire(m.vec(CAMERA_HAUT), m.vec(HAUT + 12 * OBJ63)), 0])
+    x = vol.normaliser(m.t, [vol.scalaire(m.vec(CAMERA_TOP), m.vec(DROITE + 12 * OBJ63)),
+                             vol.scalaire(m.vec(CAMERA_TOP), m.vec(HAUT + 12 * OBJ63)), 0])
     a = F_8bcb(m, x[1])
     r = a - int(a / 360) * 360
     if x[0] >= 0:
@@ -5130,7 +5130,7 @@ def F_29246(m, i, v):
     B = vol.normaliser(m.t, B)
     C = vol.normaliser(m.t, C)
     w1 = _dans_repere(m, C, i)
-    w2 = _dans_repere(m, m.vec(CAMERA_HAUT), i)
+    w2 = _dans_repere(m, m.vec(CAMERA_TOP), i)
     L, a2, e2 = _spherique(m, w1)
     if L == 0:
         raise NonModelise("vue d'un vaisseau (0x29246)")
@@ -5205,7 +5205,7 @@ def F_28d7b(m):
         lim = s32(m.w(0xC42A) << 8)
         cache = lim > d or (t == 4 and d > 0x57800)
         if not cache:
-            c = _dans_repere(m, v, CAMERA_OBJET)
+            c = _dans_repere(m, v, CAMERA_OBJECT)
             m.svec(CAMERA + 12 * i, c)
             cache = lim > c[2] or fdiv(c[2], d) < 0x94
         if not cache:
@@ -5265,7 +5265,7 @@ def F_2a9a6(m):
 def _decor(m):
     import asteroides
     zone = m.w(0xC362) != 0
-    cam = CAMERA_OBJET
+    cam = CAMERA_OBJECT
     m.svec(0xB856, m.vec(0xBE1A))        # (point de reference de l'image precedente)
     base = [s32(a + b) for a, b in zip([fmul(c, 0xC800) for c in m.vec(AVANT + 12 * cam)],
                                        [fmul(c, 0x1400) for c in m.vec(VIT + 12 * cam)])]
@@ -5325,9 +5325,9 @@ def F_2a78b(m, s, p, d, r2, r1):
     """Objet de decor s (classe 0x3B) : p + d x avant + r2 x droite + r1 x haut de la camera
     (B792, B192, B492), + AC9E ; vitesse au hasard (+-2) ; angle au hasard."""
     F_2cacc(m, s, 0x3B, -1)
-    for axe, k in ((0xB792, s32(d << 8)), (0xB192, r2), (0xB492, r1)):
-        t = [fmul(c, k) for c in m.vec(axe)]
-        p = [s32(a + b) for a, b in zip(p, t)] if axe == 0xB792 else [s32(b + a) for a, b in zip(p, t)]
+    for axis, k in ((0xB792, s32(d << 8)), (0xB192, r2), (0xB492, r1)):
+        t = [fmul(c, k) for c in m.vec(axis)]
+        p = [s32(a + b) for a, b in zip(p, t)] if axis == 0xB792 else [s32(b + a) for a, b in zip(p, t)]
     m.svec(pv(s), [s32(a + b) for a, b in zip(p, m.vec(0xAC9E))])
     m.svec(VIT + 12 * s, _vecteur_hasard(m, 2))
     a = F_ae23(m, 3, 0)
@@ -5405,7 +5405,7 @@ def F_6ca0(m):
         m.affichage(0x8897)
 
 
-def tour_de_boucle(m):
+def loop_turn(m):
     """Un tour de la boucle du vol (0x6ec3) : commandes, pas, rendu ; cockpit (0x24bba, hors
     modele). Rend 0, ou la nouvelle valeur de AE (fin du vol)."""
     if F_6347(m) == -1:

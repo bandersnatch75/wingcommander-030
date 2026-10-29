@@ -2,10 +2,10 @@
 # Controle de l'etat de depart du Falcon (etat_depart.etat_falcon, frontieres a la maniere du
 # Falcon : frontieres.py) contre l'original : l'etape (TrainSim ou mission de la campagne) puis N
 # tours (entrees scriptees de test_ia68.py), joues par le modele depuis l'etat de la tete releve
-# sur l'original (verif_ia.py -p, ETAPE=f.pkl ; restes du jeu d'avant remis a 0, frontieres
+# sur l'original (verif_ia.py -p, STAGE=f.pkl ; restes du jeu d'avant remis a 0, frontieres
 # relevees rejouees) et depuis l'etat du Falcon ; a chaque tour, zones du DGROUP qui different
 # (attendu : pointeurs d'images, affichage, zones des interruptions et du module d'entrees).
-# Usage : controle_falcon.py ETAPE.pkl [TOURS [GRAINE]]
+# Usage : controle_falcon.py STAGE.pkl [TOURS [GRAINE]]
 import pickle
 import random
 import sys
@@ -25,7 +25,7 @@ HISTOIRE = [(0x9F5A, 0xA52B), (0xBB90, 0xBB98), (0x3F4A, 0x3F60)]
 
 
 class MemOrig(ia.Mem):
-    """Tours de boucle : sons et affichages sans effet, entrees scriptees."""
+    """Tours de boucle : sons et affichages without effet, entrees scriptees."""
     boucle = None
 
     def son(self):
@@ -65,12 +65,12 @@ def jouer(m, etape, tours, graine):
     if len(etape) > 5:
         mission.F_mission(m, *etape[5])
     else:
-        mission.F_etape_trainsim(m)
+        mission.F_stage_trainsim(m)
     etats = [bytes(m.d)]
     for clavier, peek, ets, evs in test_ia68.script_entrees(random.Random(graine), tours):
         m.boucle = [("clavier", clavier, None), ("peek", peek[0], peek)] + [
             ("etat", e, None) for e in ets] + [("poll", e[0], e) for e in evs]
-        fin = ia.tour_de_boucle(m)
+        fin = ia.loop_turn(m)
         etats.append(bytes(m.d))
         if fin:
             break

@@ -5,14 +5,14 @@
 
 	include	"falcon.i"
 
-HOTE_ISR	equ	$ffffa202	; port hote du DSP : bit 0 mot recu, bit 1 emetteur libre
-HOTE_DATA	equ	$ffffa204	; (mot long : octets 1-3 = le mot de 24 bits)
+HOST_ISR	equ	$ffffa202	; port hote du DSP : bit 0 mot recu, bit 1 emetteur libre
+HOST_DATA	equ	$ffffa204	; (mot long : octets 1-3 = le mot de 24 bits)
 
 main:
 	cmp.w	#60,cpu_type		; (vol.i : 64 bits sauf sur 68060)
-	slo	vol_rapide
+	slo	flight_fast
 	lea	etat,a5
-	bsr	vol_facteurs_prets
+	bsr	flight_factors_ready
 	clr.w	-(sp)			; Dsp_ExecBoot(chargeur) : DSP remis a zero, puis le binaire de
 	move.l	#DSP_CHARGEUR_BOOT_WORDS,-(sp) ;  geom.a56 par le port hote, et le type 3 (fin)
 	pea	chargeur
@@ -27,22 +27,22 @@ main:
 	move.b	(a0)+,d0
 	lsl.l	#8,d0
 	move.b	(a0)+,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	dbra	d1,.c
 	moveq	#3,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	moveq	#5,d0			; echo : le programme tourne ?
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	move.l	#$123456,d0
-	bsr	dsp_ecrire
-	bsr	dsp_lire
+	bsr	dsp_write
+	bsr	dsp_read
 	moveq	#4,d0			; tables des facteurs
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	lea	tables,a0
 	move.w	(a0)+,d1
 	subq.w	#1,d1
 .t:	move.l	(a0)+,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	dbra	d1,.t
 	; DSP : chaque lot
 	lea	cas,a4
@@ -51,14 +51,14 @@ main:
 	moveq	#1,d6			; operation
 .lot:	move.l	(a4)+,d7		; nombre
 	bne.s	.lot0
-	move.l	a4,proj_cas		; (puis le lot des projections)
+	move.l	a4,proj_case		; (puis le lot des projections)
 	bra	.m68
 .lot0:
 	bsr	tic
 	move.l	d0,(a2)
 	bra.s	.s2
 .s:	move.l	d6,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	move.l	(a4)+,d0
 	bsr	ecrire32
 	move.l	(a4)+,d0
@@ -68,12 +68,12 @@ main:
 	move.l	(a4),d0
 	bsr	ecrire32
 .s1:	addq.l	#4,a4
-	bsr	dsp_lire		; bits 24-31, puis 0-23
+	bsr	dsp_read		; bits 24-31, puis 0-23
 	move.l	d0,d2
 	lsl.l	#8,d2
 	lsl.l	#8,d2
 	lsl.l	#8,d2
-	bsr	dsp_lire
+	bsr	dsp_read
 	or.l	d2,d0
 	move.l	d0,(a3)+
 .s2:	subq.l	#1,d7
@@ -97,15 +97,15 @@ main:
 	cmp.w	#1,d6
 	bne.s	.u0
 	movem.l	(a4),d0-d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	bra.s	.u1
 .u0:	cmp.w	#2,d6
 	bne.s	.u00
 	movem.l	(a4),d0-d1
-	bsr	vol_fdiv
+	bsr	flight_fdiv
 	bra.s	.u1
 .u00:	move.l	a4,a0
-	bsr	vol_longueur
+	bsr	flight_length
 .u1:	movem.l	(sp)+,d6-d7/a2-a4
 	move.l	d0,(a3)+
 	lea	12(a4),a4
@@ -129,11 +129,11 @@ main:
 	move.l	d0,-(sp)
 	moveq	#20-1,d5
 .b1:	moveq	#6,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	move.l	#1000,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	move.l	d6,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	move.l	(a4),d0
 	bsr	ecrire32
 	move.l	4(a4),d0
@@ -142,8 +142,8 @@ main:
 	bne.s	.b2
 	move.l	8(a4),d0
 	bsr	ecrire32
-.b2:	bsr	dsp_lire
-	bsr	dsp_lire
+.b2:	bsr	dsp_read
+	bsr	dsp_read
 	dbra	d5,.b1
 	bsr	tic
 	sub.l	(sp)+,d0
@@ -156,17 +156,17 @@ main:
 	move.l	d0,-(sp)
 	move.w	#20000-1,d5
 .b3:	moveq	#5,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	moveq	#0,d0
-	bsr	dsp_ecrire
-	bsr	dsp_lire
+	bsr	dsp_write
+	bsr	dsp_read
 	dbra	d5,.b3
 	bsr	tic
 	sub.l	(sp)+,d0
 	move.l	d0,(a3)+
 	move.l	(sp)+,a3
 	bsr	projections
-	bsr	banc_proj
+	bsr	bench_proj
 	move.l	tics,(a3)+
 	move.l	tics+4,(a3)+
 	move.l	tics+8,(a3)+
@@ -177,7 +177,7 @@ main:
 	move.l	bancs+4,(a3)+
 	move.l	bancs+8,(a3)+
 	move.l	bancs+12,(a3)+
-	lea	sortie_p,a0		; projections : 12 mots par cas, puis les tics
+	lea	output_p,a0		; projections : 12 mots par cas, puis les tics
 	move.l	proj_n,d0
 	mulu.l	#12,d0
 	bra.s	.p2
@@ -211,33 +211,33 @@ main:
 ; projections (commande 7) : un objet par cas -> sortie_p (12 mots par cas), proj_tics
 projections:
 	move.l	a3,-(sp)
-	move.l	proj_cas,a4
+	move.l	proj_case,a4
 	move.l	(a4)+,d7
 	move.l	d7,proj_n
-	lea	sortie_p,a3
+	lea	output_p,a3
 	bsr	tic
 	move.l	d0,proj_tics
 	bra	.s2
 .s:	moveq	#7,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	moveq	#3+9-1,d5		; LIM, K, L16, camera
 .e:	move.l	(a4)+,d0
 	bsr	ecrire32
 	dbra	d5,.e
-	bsr	envoi_obj
+	bsr	send_obj
 	moveq	#-1,d0			; fin du tour
 	and.l	#$ffffff,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	move.l	a3,a1			; reponse : etat, puis selon ses bits
 	moveq	#12-1,d5
 .z:	clr.l	(a1)+
 	dbra	d5,.z
-	bsr	dsp_lire
+	bsr	dsp_read
 	move.l	d0,(a3)+
 	move.l	-24(a4),d6		; (type)
-	bsr	mots_rep
+	bsr	words_rep
 	bra.s	.l2
-.l:	bsr	dsp_lire
+.l:	bsr	dsp_read
 	move.l	d0,(a3)+
 .l2:	dbra	d3,.l
 	move.l	a1,a3
@@ -250,32 +250,32 @@ projections:
 	rts
 
 ; banc de la projection (commande 9) : les 50 premiers cas, 200 fois chacun sur le DSP
-banc_proj:
+bench_proj:
 	movem.l	d3-d7/a3-a4,-(sp)
-	move.l	proj_cas,a4
+	move.l	proj_case,a4
 	addq.l	#4,a4
 	bsr	tic
 	move.l	d0,bproj_tics
 	moveq	#50-1,d7
 .c:	moveq	#9,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	move.l	#200,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	moveq	#7,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	moveq	#3+9-1,d5
 .e:	move.l	(a4)+,d0
 	bsr	ecrire32
 	dbra	d5,.e
 	move.l	(a4),d6		; type
-	bsr	envoi_obj
+	bsr	send_obj
 	moveq	#-1,d0
 	and.l	#$ffffff,d0
-	bsr	dsp_ecrire
-	bsr	dsp_lire		; etat, puis selon ses bits
-	bsr	mots_rep
+	bsr	dsp_write
+	bsr	dsp_read		; etat, puis selon ses bits
+	bsr	words_rep
 	bra.s	.l2
-.l:	bsr	dsp_lire
+.l:	bsr	dsp_read
 .l2:	dbra	d3,.l
 	dbra	d7,.c
 	bsr	tic
@@ -285,20 +285,20 @@ banc_proj:
 	rts
 
 ; objet a4 (type, v (3), R = rayon << 8, taille) envoye au format empaquete ; a4 avance de 6 longs
-envoi_obj:
+send_obj:
 	movem.l	d1-d3,-(sp)
 	move.l	(a4)+,d0		; type << 16 | taille
 	swap	d0
 	clr.w	d0
 	move.w	18(a4),d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	movem.l	(a4)+,d1-d3		; 24 bits bas de v0, v1, v2, puis leurs octets hauts
 	move.l	d1,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	move.l	d2,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	move.l	d3,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	rol.l	#8,d1
 	rol.l	#8,d2
 	rol.l	#8,d3
@@ -308,15 +308,15 @@ envoi_obj:
 	move.b	d2,d0
 	lsl.l	#8,d0
 	move.b	d3,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	move.l	(a4)+,d0		; rayon (R >> 8)
 	asr.l	#8,d0
-	bsr	dsp_ecrire
+	bsr	dsp_write
 	addq.l	#4,a4			; (taille : deja envoyee)
 	movem.l	(sp)+,d1-d3
 	rts
 ; etat d0, type d6 -> d3 = mots de la reponse apres l'etat
-mots_rep:
+words_rep:
 	moveq	#0,d3
 	btst	#1,d0
 	beq.s	.a
@@ -339,18 +339,18 @@ ecrire32:
 	asr.l	#8,d0
 	asr.l	#8,d0
 	asr.l	#8,d0
-	bsr.s	dsp_ecrire
+	bsr.s	dsp_write
 	move.l	(sp)+,d0
 	and.l	#$ffffff,d0
-dsp_ecrire:
-	btst	#1,HOTE_ISR.w
-	beq.s	dsp_ecrire
-	move.l	d0,HOTE_DATA.w
+dsp_write:
+	btst	#1,HOST_ISR.w
+	beq.s	dsp_write
+	move.l	d0,HOST_DATA.w
 	rts
-dsp_lire:
-	btst	#0,HOTE_ISR.w
-	beq.s	dsp_lire
-	move.l	HOTE_DATA.w,d0
+dsp_read:
+	btst	#0,HOST_ISR.w
+	beq.s	dsp_read
+	move.l	HOST_DATA.w,d0
 	and.l	#$ffffff,d0
 	rts
 
@@ -372,10 +372,10 @@ cas:	incbin	"dspt.bin"	; (nom d'etiquette : avertissement de vasm sans effet)
 
 	section	bss
 tics:		ds.l	6
-proj_cas:	ds.l	1
+proj_case:	ds.l	1
 proj_n:		ds.l	1
 proj_tics:	ds.l	1
 bproj_tics:	ds.l	1
-sortie_p:	ds.l	12*20000
+output_p:	ds.l	12*20000
 bancs:		ds.l	4
 sortie:		ds.l	3*40000+8

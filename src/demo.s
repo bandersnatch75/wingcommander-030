@@ -22,22 +22,22 @@ SCR_SIZE	equ	320*200
 	include	"lzb.i"
 	include	"demo.i"		; (genere : DEMO_TAILLE, DEMO_PAL, DEMO_FOND...)
 
-CARRE		equ	32		; cote du carre (px)
+SQUARE		equ	32		; cote du carre (px)
 MAX_TICKS	equ	4		; ticks rattrapes au plus par image
 
 main:
 	bsr	install_ikbd
 	move.l	palette_addr,a0		; sauver la palette du systeme (rendue en sortie)
-	lea	pal_sauve,a1
+	lea	pal_saved,a1
 	move.w	#255,d0
 .ps:	move.l	(a0)+,(a1)+
 	dbra	d0,.ps
-	move.l	a6,ecran_avant		; deux ecrans : a6 (falcon.i) et un second, avec la meme
+	move.l	a6,screen_front		; deux ecrans : a6 (falcon.i) et un second, avec la meme
 	move.l	#SCR_SIZE,d0		;  marge VGA (image centree) ; TT : en memoire rapide
 	move.l	vga_margin,d1
 	bsr	alloc_margin_tt
 	beq	.memoire
-	move.l	d0,ecran_arriere
+	move.l	d0,screen_back
 	move.w	#3,-(sp)		; tampon des donnees : Mxalloc(taille, 3) = n'importe
 	move.l	#DEMO_SIZE,-(sp)	;  quelle memoire (memoire rapide si possible)
 	move.w	#$44,-(sp)
@@ -46,7 +46,7 @@ main:
 	tst.l	d0
 	beq	.memoire
 	move.l	d0,tampon
-	lea	nom_demo,a0
+	lea	name_demo,a0
 	move.l	tampon,a1
 	bsr	lzb_load
 	bmi	.fichier
@@ -58,9 +58,9 @@ main:
 .pp:	move.l	(a0)+,(a1)+
 	dbra	d0,.pp
 
-	move.w	#WIN_X0+(WIN_W-CARRE)/2,carre_x	; etat initial
-	move.w	#(200-CARRE)/2,carre_y
-	move.w	#DEMO_WHITE,carre_coul
+	move.w	#WIN_X0+(WIN_W-SQUARE)/2,square_x	; etat initial
+	move.w	#(200-SQUARE)/2,square_y
+	move.w	#DEMO_WHITE,square_col
 	bsr	clock50
 	move.l	d0,derniere
 
@@ -69,9 +69,9 @@ main:
 	addq.l	#1,images
 	cmp.l	#FREEZE,images
 	bls.s	.fg
-.fige:	bsr	vsync
+.freeze:	bsr	vsync
 	tst.b	keys+KEY_ESC
-	beq.s	.fige
+	beq.s	.freeze
 	bra	.fin
 .fg:	moveq	#1,d1
 	else
@@ -90,23 +90,23 @@ main:
 	dbra	d1,.tick
 	tst.w	quitter
 	bne.s	.fin
-.rendu:	move.l	ecran_arriere,a0	; rendu : l'etat, dans l'ecran cache
+.rendu:	move.l	screen_back,a0	; rendu : l'etat, dans l'ecran cache
 	bsr	dessiner
-	move.l	ecran_arriere,a0
+	move.l	screen_back,a0
 	bsr	show_screen		; affiche a la prochaine VBL
 	bsr	vsync
-	move.l	ecran_avant,d0		; les deux ecrans echangent leur role
-	move.l	ecran_arriere,ecran_avant
-	move.l	d0,ecran_arriere
+	move.l	screen_front,d0		; les deux ecrans echangent leur role
+	move.l	screen_back,screen_front
+	move.l	d0,screen_back
 	bra	.boucle
 
 .memoire:
-	move.l	#msg_memoire,exit_msg
+	move.l	#msg_memory,exit_msg
 	bra.s	.sortie
 .fichier:
-	move.l	#msg_fichier,exit_msg
+	move.l	#msg_file,exit_msg
 	bra.s	.sortie
-.fin:	lea	pal_sauve,a0		; rendre la palette du systeme
+.fin:	lea	pal_saved,a0		; rendre la palette du systeme
 	move.l	palette_addr,a1
 	move.w	#255,d0
 .pr:	move.l	(a0)+,(a1)+
@@ -141,7 +141,7 @@ logique:
 .cmd:	tst.b	keys+KEY_ESC
 	beq.s	.e
 	move.w	#1,quitter
-.e:	move.w	carre_x,d1		; 2 px par tick, dans la fenetre
+.e:	move.w	square_x,d1		; 2 px par tick, dans la fenetre
 	btst	#JOY_RIGHT,d0
 	beq.s	.g
 	addq.w	#2,d1
@@ -151,11 +151,11 @@ logique:
 .xl:	cmp.w	#WIN_X0,d1
 	bge.s	.x1
 	move.w	#WIN_X0,d1
-.x1:	cmp.w	#WIN_X0+WIN_W-CARRE,d1
+.x1:	cmp.w	#WIN_X0+WIN_W-SQUARE,d1
 	ble.s	.x2
-	move.w	#WIN_X0+WIN_W-CARRE,d1
-.x2:	move.w	d1,carre_x
-	move.w	carre_y,d1
+	move.w	#WIN_X0+WIN_W-SQUARE,d1
+.x2:	move.w	d1,square_x
+	move.w	square_y,d1
 	btst	#JOY_DOWN,d0
 	beq.s	.h
 	addq.w	#2,d1
@@ -165,10 +165,10 @@ logique:
 .yl:	tst.w	d1
 	bge.s	.y1
 	moveq	#0,d1
-.y1:	cmp.w	#200-CARRE,d1
+.y1:	cmp.w	#200-SQUARE,d1
 	ble.s	.y2
-	move.w	#200-CARRE,d1
-.y2:	move.w	d1,carre_y
+	move.w	#200-SQUARE,d1
+.y2:	move.w	d1,square_y
 	btst	#JOY_FIRE,d0		; feu : couleur suivante tous les 5 ticks (1-199)
 	beq.s	.f
 	move.l	tick,d1
@@ -176,12 +176,12 @@ logique:
 	swap	d1
 	tst.w	d1
 	bne.s	.f
-	move.w	carre_coul,d1
+	move.w	square_col,d1
 	addq.w	#8,d1
 	cmp.w	#200,d1
 	blo.s	.c
 	sub.w	#199,d1
-.c:	move.w	d1,carre_coul
+.c:	move.w	d1,square_col
 .f:	addq.l	#1,tick
 	movem.l	(sp)+,d0-d2
 	rts
@@ -199,11 +199,11 @@ dessiner:
 	lea	40(a1),a1
 	dbra	d0,.c
 	movem.l	(sp),d0-d7/a0-a4
-	move.w	carre_x,d0
-	move.w	carre_y,d1
-	move.w	#CARRE,d2
-	move.w	#CARRE,d3
-	move.w	carre_coul,d4
+	move.w	square_x,d0
+	move.w	square_y,d1
+	move.w	#SQUARE,d2
+	move.w	#SQUARE,d3
+	move.w	square_col,d4
 	bsr.s	rectangle
 	movem.l	(sp)+,d0-d7/a0-a4
 	rts
@@ -267,21 +267,21 @@ rectangle:
 	rts
 
 	section	data
-nom_demo:	dc.b	"DEMO.DAT",0
-msg_memoire:	dc.b	"Memoire insuffisante",13,10,0
-msg_fichier:	dc.b	"DEMO.DAT illisible (make, puis emu/hd/)",13,10,0
+name_demo:	dc.b	"DEMO.DAT",0
+msg_memory:	dc.b	"Memoire insuffisante",13,10,0
+msg_file:	dc.b	"DEMO.DAT illisible (make, puis emu/hd/)",13,10,0
 	even
 
 	section	bss
-ecran_avant:	ds.l	1		; affiche
-ecran_arriere:	ds.l	1		; en cours de dessin
+screen_front:	ds.l	1		; affiche
+screen_back:	ds.l	1		; en cours de dessin
 tampon:		ds.l	1		; donnees (DEMO.DAT decompresse)
 derniere:	ds.l	1		; horloge50 a l'image precedente
 images:		ds.l	1		; (FIGE)
 tick:		ds.l	1		; ticks de logique depuis le depart
 quitter:	ds.w	1
-carre_x:	ds.w	1		; etat produit par la logique, lu par le rendu
-carre_y:	ds.w	1
-carre_coul:	ds.w	1
+square_x:	ds.w	1		; etat produit par la logique, lu par le rendu
+square_y:	ds.w	1
+square_col:	ds.w	1
 rect_plans:	ds.w	8
-pal_sauve:	ds.l	256
+pal_saved:	ds.l	256

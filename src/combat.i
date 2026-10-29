@@ -15,9 +15,9 @@ ADR16	macro
 F_45c3f:
 	move.l	d4,-(sp)
 	move.w	d0,d4
-	cmp.w	G_AILIER(a5),d4
+	cmp.w	G_WINGMAN(a5),d4
 	bne	.t
-	OW	O_PILOTE,d4,d0
+	OW	O_PILOT,d4,d0
 	cmp.w	#11,d0
 	beq	.t
 	move.w	d4,d0
@@ -25,7 +25,7 @@ F_45c3f:
 	bsr	F_27ead
 	cmp.w	#80,G_COS_I(a5)
 	bgt	.f
-.t:	OB	O_CIBLE,d4,d1
+.t:	OB	O_TARGET,d4,d1
 	move.w	d4,d0
 	bsr	F_2ea1d
 .f:	move.l	(sp)+,d4
@@ -34,7 +34,7 @@ F_45c3f:
 ; (-1 : toute), ou -1 (0x2e960).
 F_2e960:
 	moveq	#0,d3
-.s:	cmp.b	O_TIREUR(a5,d3.w),d0
+.s:	cmp.b	O_SHOOTER(a5,d3.w),d0
 	bne	.n
 	move.w	d3,a0
 	add.w	a0,a0
@@ -42,7 +42,7 @@ F_2e960:
 	bne	.n
 	cmp.w	#-1,d2
 	beq	.o
-	cmp.b	O_CIBLE(a5,d3.w),d2
+	cmp.b	O_TARGET(a5,d3.w),d2
 	bne	.n
 .o:	move.w	d3,d0
 	ext.l	d0
@@ -53,7 +53,7 @@ F_2e960:
 	moveq	#-1,d0
 	rts
 ; a0 = a, a1 = b, a2 = sortie : b x (|a| . cos(a, b)) (0x27613 ; la sortie peut etre a ou b).
-p_projeter:
+p_project:
 	movem.l	d4/a3-a4,-(sp)
 	lea	-12(sp),sp
 	move.l	a0,a3
@@ -62,7 +62,7 @@ p_projeter:
 	move.l	d0,d4			; |a|
 	move.l	a3,a0
 	move.l	sp,a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	sp,a0
 	bsr	m_norm
 	move.l	a4,a0
@@ -73,22 +73,22 @@ p_projeter:
 	bsr	m_fmul			; r
 	move.l	a4,a0
 	move.l	a2,a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	a2,a0
-	bsr	v_fois
+	bsr	v_times
 	lea	12(sp),sp
 	movem.l	(sp)+,d4/a3-a4
 	rts
 ; d0.w = s, a0 = point : nez de s vers le point (0x26c3a : moities jusqu'a |c| <= 0xF00).
-p_orienter:
+p_orient:
 	movem.l	d4/a2,-(sp)
 	move.w	d0,d4
-	OV	O_AVANT,d4,a2,d0	; avant de s = point - position de s
+	OV	O_FRONT,d4,a2,d0	; avant de s = point - position de s
 	move.l	a2,a1
-	bsr	v_copie
+	bsr	v_copy
 	OV	O_POS,d4,a0,d0
 	move.l	a2,a1
-	bsr	v_moins
+	bsr	v_minus
 .m:	move.l	(a2),d0
 	asr.l	#1,d0
 	move.l	d0,(a2)
@@ -107,22 +107,22 @@ p_orienter:
 	bgt	.m
 	dbra	d3,.t
 	move.w	d4,d0
-	bsr	o_reorthonormer
+	bsr	o_reorthonormalise
 	movem.l	(sp)+,d4/a2
 	rts
 F_27ae2:				; d0.w = i : axes du monde, rotations nulles
 	move.w	d0,d1
 	add.w	d1,d1
-	clr.w	O_ROULIS(a5,d1.w)
-	clr.w	O_LACET(a5,d1.w)
-	clr.w	O_TANGAGE(a5,d1.w)
-	OV	O_DROITE,d0,a0,d1
+	clr.w	O_ROLL(a5,d1.w)
+	clr.w	O_YAW(a5,d1.w)
+	clr.w	O_PITCH(a5,d1.w)
+	OV	O_RIGHT,d0,a0,d1
 	bsr	v_zero
 	move.l	#256,(a0)
-	lea	O_HAUT-O_DROITE(a0),a0
+	lea	O_TOP-O_RIGHT(a0),a0
 	bsr	v_zero
 	move.l	#256,4(a0)
-	lea	O_AVANT-O_HAUT(a0),a0
+	lea	O_FRONT-O_TOP(a0),a0
 	bsr	v_zero
 	move.l	#256,8(a0)
 	rts
@@ -136,12 +136,12 @@ F_284c7:
 	OV	O_POS,d4,a1,d0
 	moveq	#0,d7			; x
 .x:	move.l	(a1,d7.w),d6
-	lea	O_DROITE-O_POS(a1),a0	; ax[k][x] : droite, haut, avant
+	lea	O_RIGHT-O_POS(a1),a0	; ax[k][x] : droite, haut, avant
 	moveq	#0,d5
 .k:	move.w	(a2,d5.w),d0
 	ext.l	d0
 	move.w	d5,d1
-	mulu.w	#(O_HAUT-O_DROITE)/2,d1
+	mulu.w	#(O_TOP-O_RIGHT)/2,d1
 	add.w	d7,d1
 	muls.l	(a0,d1.l),d0
 	add.l	d0,d6
@@ -162,7 +162,7 @@ F_28668:				; d0.w = n, d1.w = s, d2.w = i : s au point de depart n de i
 	OV	O_POS,d4,a0,d0
 	move.w	d5,d0
 	bsr	F_284c7
-	move.b	d5,O_TIREUR(a5,d4.w)
+	move.b	d5,O_SHOOTER(a5,d4.w)
 	movem.l	(sp)+,d4-d5
 	rts
 ; d0.w = s -> d0 = vitesse de la classe (+0x14, + un tiers si octet D1A2 > 8) (0x26ad0).
@@ -182,7 +182,7 @@ F_26ad0:
 	rts
 ; d0.w = s, d1.w = classe, d2.w = tireur : fiche de l'objet s d'apres sa classe (0x2cacc).
 F_2cacc:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	move.w	d1,d5
 	move.w	d2,d6
@@ -190,11 +190,11 @@ F_2cacc:
 	add.w	d7,d7			; (index mot de s)
 	cmp.w	#$3b,d5
 	bne	.a
-	move.w	#$3b,O_CLASSE(a5,d7.w)
+	move.w	#$3b,O_CLASS(a5,d7.w)
 	move.w	#4,O_TYPE(a5,d7.w)
 	bra	.f
 .a:	move.w	d5,d0
-	bsr	fiche_classe
+	bsr	record_class
 	tst.l	$67(a0)			; mot long +0x67 nul : classe voisine
 	bne	.b
 	lea	.rempl(pc),a1
@@ -205,9 +205,9 @@ F_2cacc:
 	bne	.r
 	move.w	d1,d5
 .b:	move.w	d5,d0
-	bsr	fiche_classe
+	bsr	record_class
 	move.l	a0,a2			; rec
-	move.w	d5,O_CLASSE(a5,d7.w)
+	move.w	d5,O_CLASS(a5,d7.w)
 	move.w	2(a2),O_TYPE(a5,d7.w)
 	move.l	$67(a2),d0
 	cmp.w	#$28,d5
@@ -216,24 +216,24 @@ F_2cacc:
 .c:	OLS	O_C754,d4,d0,d1
 	move.w	d4,d0
 	bsr	F_27ae2
-	move.w	4(a2),O_RAYON(a5,d7.w)
-	move.w	6(a2),O_MASSE(a5,d7.w)
-	move.w	8(a2),O_TAILLE(a5,d7.w)
-	move.w	$26(a2),O_INERTIE(a5,d7.w)
+	move.w	4(a2),O_RADIUS(a5,d7.w)
+	move.w	6(a2),O_MASS(a5,d7.w)
+	move.w	8(a2),O_SIZE(a5,d7.w)
+	move.w	$26(a2),O_INERTIA(a5,d7.w)
 	clr.w	O_C17A(a5,d7.w)
 	clr.w	O_B7CA(a5,d7.w)
 	clr.w	O_BEB2(a5,d7.w)
-	move.b	d6,O_TIREUR(a5,d4.w)
+	move.b	d6,O_SHOOTER(a5,d4.w)
 	move.b	#-1,O_C078(a5,d4.w)
 	cmp.w	#11,O_TYPE(a5,d7.w)
 	blt	.p
 	clr.w	O_IMAGE(a5,d7.w)
-	move.b	#-1,O_CIBLE(a5,d4.w)
+	move.b	#-1,O_TARGET(a5,d4.w)
 	cmp.w	#12,O_TYPE(a5,d7.w)
 	blt	.f
 	move.w	d4,d0
 	move.l	a2,a0
-	bsr	p_fiche_vaisseau
+	bsr	p_record_ship
 	bra	.f
 .p:	tst.w	$18(a2)
 	bne	.anim
@@ -243,24 +243,24 @@ F_2cacc:
 	clr.w	O_B976(a5,d7.w)
 	move.w	d4,d0
 	bsr	F_2b534
-.f:	SORTIE
+.f:	LEAVE
 .rempl:	dc.w	$23,$22,$25,$24,$27,$26,$2b,$29,$2c,$2f,$31,$30,$32,$30,0
 ; d0.w = s : fin de l'objet s (retire de l'ecran et des listes ; vaisseau remis a zero) (0x286e6).
 F_286e6:
 	cmp.w	#-1,d0
 	beq	.r
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	move.w	d4,d7
 	add.w	d7,d7
-	move.w	#SANS_ECRAN,O_ECRAN_X(a5,d7.w)
+	move.w	#NO_SCREEN,O_SCREEN_X(a5,d7.w)
 	clr.w	O_B862(a5,d7.w)
 	cmp.w	$7a6(a5),d4
 	bne	.a
 	move.w	#-1,$7a6(a5)
-.a:	cmp.w	G_AILIER(a5),d4
+.a:	cmp.w	G_WINGMAN(a5),d4
 	bne	.b
-	move.w	#-1,G_AILIER(a5)
+	move.w	#-1,G_WINGMAN(a5)
 .b:	lea	$6610(a5),a0
 	moveq	#20-1,d0
 .l:	cmp.b	(a0)+,d4
@@ -272,7 +272,7 @@ F_286e6:
 	cmp.w	#13,O_TYPE(a5,d7.w)	; (images du type 13 rendues : 0x70c4)
 	bne	.d
 	OLS	O_C754,d4,#0,d0
-.d:	move.w	#2,O_EQUIPE(a5,d7.w)
+.d:	move.w	#2,O_TEAM(a5,d7.w)
 	move.b	#-1,O_D1A2(a5,d4.w)
 	move.b	#-1,O_D236(a5,d4.w)
 	move.w	#-1,O_MANOEUVRE(a5,d7.w)
@@ -281,11 +281,11 @@ F_286e6:
 	move.w	#-1,O_BFE0(a5,d7.w)
 .t:	clr.w	O_TYPE(a5,d7.w)
 	OLS	O_C754,d4,#0,d0
-	SORTIE
+	LEAVE
 .r:	rts
 ; d0.w = s : pas du script d'animation de s (mot +0x18 de la classe) (0x2b534).
 F_2b534:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	move.w	d4,d7
 	add.w	d7,d7
@@ -308,9 +308,9 @@ F_2b534:
 	move.w	d0,O_B976(a5,d7.w)
 	bsr	.mot
 	move.w	d0,d6
-	cmp.w	#SANS_ECRAN,O_ECRAN_X(a5,d7.w)
+	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d7.w)
 	beq	.t
-	move.w	O_CLASSE(a5,d7.w),d0
+	move.w	O_CLASS(a5,d7.w),d0
 	cmp.w	#$2c,d0
 	beq	.son
 	cmp.w	#$2b,d0
@@ -334,25 +334,25 @@ F_2b534:
 	and.w	#$3f,d6
 	move.w	d6,O_IMAGE(a5,d7.w)
 	bra	.e
-.plus:	bsr	.taille
-	add.w	d0,O_TAILLE(a5,d7.w)
+.plus:	bsr	.size
+	add.w	d0,O_SIZE(a5,d7.w)
 	bra	.e
-.moins:	bsr	.taille
-	sub.w	d0,O_TAILLE(a5,d7.w)
+.moins:	bsr	.size
+	sub.w	d0,O_SIZE(a5,d7.w)
 .e:	move.w	d6,d0
 	and.w	#$c0,d0
 	lsr.w	#2,d0
 	move.w	d0,O_B7CA(a5,d7.w)
 	addq.w	#1,O_B976(a5,d7.w)
-.f:	SORTIE
+.f:	LEAVE
 .mot:	move.w	O_B976(a5,d7.w),d0	; d0 = mot du script a l'indice B976
 	add.w	d0,d0
 	add.w	d5,d0
 	ADR16	d0,d1
 	move.w	(a5,d1.l),d0
 	rts
-.taille:				; (taille >> 6) x (mot & 0x3F)
-	move.w	O_TAILLE(a5,d7.w),d0
+.size:				; (taille >> 6) x (mot & 0x3F)
+	move.w	O_SIZE(a5,d7.w),d0
 	lsr.w	#6,d0
 	move.w	d6,d1
 	and.w	#$3f,d1
@@ -367,7 +367,7 @@ F_2c8b0:
 	bsr	F_2cacc
 	OV	O_POS,d4,a0,d0
 	bsr	v_zero
-	OV	O_VIT,d4,a0,d0
+	OV	O_SPEED,d4,a0,d0
 	bsr	v_zero
 	move.w	d4,d0
 	move.l	(sp)+,d4
@@ -393,7 +393,7 @@ F_2c945:
 	move.w	d0,d1
 	move.w	d4,d0
 	bsr	F_2c8b0
-	OWS	O_EQUIPE,d4,#2,d0
+	OWS	O_TEAM,d4,#2,d0
 .f:	move.w	d4,d0
 	ext.l	d0
 	move.l	(sp)+,d4
@@ -406,7 +406,7 @@ F_2c918:
 	add.w	d2,d2
 	tst.w	O_TYPE(a5,d2.w)
 	bne	.n
-	move.w	#SANS_ECRAN,O_ECRAN_X(a5,d2.w)
+	move.w	#NO_SCREEN,O_SCREEN_X(a5,d2.w)
 	bra	.t
 .n:	addq.w	#1,d4
 	cmp.w	#61,d4
@@ -439,7 +439,7 @@ F_2c972:
 	moveq	#0,d4			; (nombre <= 0 : aucune)
 	bra	.n
 .k:	move.w	1(a2),d0
-	bsr	fiche_classe
+	bsr	record_class
 	cmp.w	2(a0),d5
 	bne	.s
 	tst.b	5(a2)
@@ -454,16 +454,16 @@ F_2c972:
 ; d0.w = i, d1.w = k : l'arme k est retiree de la liste de i ; joueur : nouvelle selection au
 ; cockpit si plus aucune arme de sa categorie n'est prete (0x2c9c0).
 F_2c9c0:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	move.w	d1,d5
 	muls.w	#$33,d0
-	lea	O_ARMES(a5,d0.l),a2	; b
+	lea	O_WEAPONS(a5,d0.l),a2	; b
 	move.w	d5,d0
 	muls.w	#5,d0
 	move.w	1(a2,d0.l),d0
 	move.w	d0,a3			; type
-	bsr	fiche_classe
+	bsr	record_class
 	move.w	2(a0),d6		; cat
 	move.b	(a2),d7
 	ext.w	d7			; n
@@ -501,7 +501,7 @@ F_2c9c0:
 	cmp.w	#8,d6
 	bne	.m
 	move.l	#$24f77,d0
-	bsr	appel_affichage
+	bsr	call_display
 	bra	.c
 .m:	move.w	#-1,$6632(a5)
 	move.w	a3,d0
@@ -511,16 +511,16 @@ F_2c9c0:
 	cmp.w	#1,d0
 	bne	.f
 	move.l	#$221a9,d0
-	bsr	appel_affichage
-.f:	SORTIE
+	bsr	call_display
+.f:	LEAVE
 ; d0.w = t : arme choisie du joueur (6632, 0x24fad) : sans choix, la premiere de type t (t = -1 :
 ; aucun), sinon la premiere qui n'est pas un canon ; avec un choix, la suivante (en boucle) qui
 ; n'est ni un canon ni du meme type (octet +5 : 1 l'ancienne, 0 la nouvelle) ; affichage 0x221a9
 ; si l'ecran est en mode 1.
 F_24fad:
-	ENTREE
+	ENTER
 	move.w	d0,d4			; t
-	lea	O_ARMES(a5),a2
+	lea	O_WEAPONS(a5),a2
 	move.b	(a2),d7
 	ext.w	d7			; n
 	move.b	$6633(a5),d6		; (octet bas du mot 6632)
@@ -530,7 +530,7 @@ F_24fad:
 	blt	.j
 	moveq	#0,d6
 .j:	cmp.w	#-1,$6632(a5)
-	bne	.suiv
+	bne	.next
 	cmp.w	#-1,d4
 	beq	.p2
 	moveq	#0,d6
@@ -553,7 +553,7 @@ F_24fad:
 	move.w	d6,d5
 	mulu.w	#5,d5
 	move.w	1(a2,d5.l),d0
-	bsr	fiche_classe
+	bsr	record_class
 	cmp.w	#8,2(a0)
 	beq	.n2
 	clr.b	5(a2,d5.l)
@@ -561,14 +561,14 @@ F_24fad:
 	bra	.fin
 .n2:	addq.w	#1,d6
 	bra	.l2
-.suiv:	move.w	d6,d4			; debut
+.next:	move.w	d6,d4			; debut
 .l3:	cmp.w	$6632(a5),d6
 	beq	.fin
 	move.w	d6,d5
 	mulu.w	#5,d5
 	move.w	1(a2,d5.l),d0
 	move.w	d0,a3			; type de j
-	bsr	fiche_classe
+	bsr	record_class
 	cmp.w	#8,2(a0)
 	beq	.n3
 	move.w	$6632(a5),d0
@@ -590,16 +590,16 @@ F_24fad:
 	cmp.w	#1,d0
 	bne	.f
 	move.l	#$221a9,d0
-	bsr	appel_affichage
-.f:	SORTIE
+	bsr	call_display
+.f:	LEAVE
 ; d0.w = k : arme k du joueur lancee (0x2244c) : depart de l'arme au cockpit (8D9E type, 76D image,
 ; -1 sans cockpit : 769 | 76B = 0 ; 8CC2 / 8CC4 position : point d'accroche 6452 + 4 x accroche,
 ; + 8DE6 / 8DE8 ; 76E = 3, 76F = 0), arme retiree (0x2c9c0), nouveau choix (0x24fad).
 F_2244c:
-	ENTREE
+	ENTER
 	move.w	d0,d5
 	mulu.w	#5,d0
-	lea	O_ARMES(a5,d0.l),a2
+	lea	O_WEAPONS(a5,d0.l),a2
 	move.w	1(a2),d4		; type
 	move.w	d4,$8d9e(a5)
 	move.b	d4,d0
@@ -628,7 +628,7 @@ F_2244c:
 	move.w	#-1,$6632(a5)
 	move.w	d4,d0
 	bsr	F_24fad
-	SORTIE
+	LEAVE
 F_22029:				; d0.w = i -> mode de l'ecran (BF32 + 8 i + 2 x octet D1A0)
 	move.b	O_D1A0(a5,d0.w),d1
 	ext.w	d1
@@ -645,17 +645,17 @@ F_84b2:
 	beq	.r
 	tst.w	$654(a5)
 	beq	.r
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	move.w	d1,d5
 	move.w	d2,d6
 	lea	-12(sp),sp
 	OV	O_POS,d5,a0,d0
 	move.l	sp,a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	$ac9e(a5),a0
 	move.l	sp,a1
-	bsr	v_moins
+	bsr	v_minus
 	move.l	sp,a0
 	bsr	m_long
 	lea	12(sp),sp
@@ -674,14 +674,14 @@ F_84b2:
 	move.w	d5,d1
 	move.w	d6,d2
 	move.w	d7,d3
-	bsr	appel_son
+	bsr	call_sound
 	OLS	$8a8c,d5,d0,d1
-.f:	SORTIE
+.f:	LEAVE
 .r:	rts
 ; d0.w = i, d1.w = k, d2.w = classe, d3.w = delai -> d0 = missile lance (objet libre 10-60, axes
 ; du tireur, point de depart de l'arme ; l'arme est retiree), ou -1 (0x2f782).
 F_2f782:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	ext.w	d1
 	move.w	d1,d5			; k (octet)
@@ -700,7 +700,7 @@ F_2f782:
 	move.w	d5,d1
 	muls.w	#5,d1
 	add.l	d1,d0
-	move.w	O_ARMES+3(a5,d0.l),d0
+	move.w	O_WEAPONS+3(a5,d0.l),d0
 	move.w	d7,d1
 	move.w	d4,d2
 	bsr	F_28668
@@ -718,10 +718,10 @@ F_2f782:
 	bsr	F_2c9c0
 	move.w	d7,d0
 .f:	ext.l	d0
-	SORTIE
+	LEAVE
 ; d0.w = i, d1.w = k -> d0 = projectile tire par l'arme k de i (0x2f228).
 F_2f228:
-	ENTREE_L 16
+	ENTER_L 16
 	move.w	d0,d4
 	move.w	d1,d5
 	move.w	d4,d0
@@ -729,10 +729,10 @@ F_2f228:
 	move.w	d5,d1
 	muls.w	#5,d1
 	add.l	d1,d0
-	lea	O_ARMES(a5,d0.l),a3	; a
+	lea	O_WEAPONS(a5,d0.l),a3	; a
 	move.w	1(a3),d6		; typ
 	move.w	d6,d0
-	bsr	fiche_classe
+	bsr	record_class
 	move.w	2(a0),d7		; cat
 	move.w	#10,-14(a6)		; vit
 	cmp.w	#$1b,d6
@@ -758,7 +758,7 @@ F_2f228:
 	cmp.w	#-1,d0
 	beq	.f
 	move.w	d6,d0
-	bsr	fiche_classe
+	bsr	record_class
 	move.l	a0,a4			; rec
 	move.w	d4,d0
 	move.w	-16(a6),d1
@@ -778,10 +778,10 @@ F_2f228:
 	move.w	d4,d2
 	bsr	F_28668
 	OWS	O_BB8E,-16(a6),$e(a4),d0	; (mot bas du mot long +0xC)
-	OV	O_VIT,d4,a0,d0		; vitesse du tireur projetee sur l'axe du projectile
-	OV	O_AVANT,-16(a6),a1,d0
-	OV	O_VIT,-16(a6),a2,d0
-	bsr	p_projeter
+	OV	O_SPEED,d4,a0,d0		; vitesse du tireur projetee sur l'axe du projectile
+	OV	O_FRONT,-16(a6),a1,d0
+	OV	O_SPEED,-16(a6),a2,d0
+	bsr	p_project
 	cmp.w	#8,d7
 	bne	.e
 	move.l	$c(a4),d0		; canon : nez vers le point a portee devant le tireur
@@ -794,26 +794,26 @@ F_2f228:
 	move.l	d0,-(sp)
 	lea	-12(a6),a1
 	OV	O_POS,d4,a0,d1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	(sp)+,d0
 	lea	-12(a6),a0
-	OV	O_AVANT,d4,a1,d1
-	bsr	v_ajout_fois
+	OV	O_FRONT,d4,a1,d1
+	bsr	v_add_times
 	move.w	-16(a6),d0
 	lea	-12(a6),a0
-	bsr	p_orienter
+	bsr	p_orient
 .e:	move.w	-14(a6),d0		; vitesse += avant x (vit << 8)
 	ext.l	d0
 	asl.l	#8,d0
-	OV	O_VIT,-16(a6),a0,d1
-	OV	O_AVANT,-16(a6),a1,d1
-	bsr	v_ajout_fois
+	OV	O_SPEED,-16(a6),a0,d1
+	OV	O_FRONT,-16(a6),a1,d1
+	bsr	v_add_times
 	cmp.w	#11,d7
 	bne	.tir
-	OV	O_VIT,-16(a6),a0,d1	; type 11 : + haut du tireur x 0xA00
-	OV	O_HAUT,d4,a1,d1
+	OV	O_SPEED,-16(a6),a0,d1	; type 11 : + haut du tireur x 0xA00
+	OV	O_TOP,d4,a1,d1
 	move.l	#$a00,d0
-	bsr	v_ajout_fois
+	bsr	v_add_times
 	move.w	d5,d0
 	tst.w	d4
 	bne	.ret
@@ -825,7 +825,7 @@ F_2f228:
 .ret0:	move.w	-16(a6),d5		; s (k n'est plus utile)
 	move.w	d5,d0
 	add.w	d0,d0
-	move.w	#-1,O_ETAT(a5,d0.w)
+	move.w	#-1,O_STATE(a5,d0.w)
 	move.w	#-1,O_MANOEUVRE(a5,d0.w)
 	move.w	#1,O_C364(a5,d0.w)
 	move.w	#5,O_BB8E(a5,d0.w)
@@ -834,22 +834,22 @@ F_2f228:
 	bne	.g
 	move.w	d5,d0			; guide : vise la position predite de la cible
 	bsr	F_2d1c9
-	move.b	O_CIBLE(a5,d4.w),O_CIBLE(a5,d5.w)
+	move.b	O_TARGET(a5,d4.w),O_TARGET(a5,d5.w)
 	OWS	O_BB8E,d5,#1,d0
 	move.w	d5,d0
 	bsr	F_26ad0
 	asl.l	#8,d0
-	OLS	O_CONSIGNE,d5,d0,d1
-	OB	O_CIBLE,d5,d3		; c
+	OLS	O_SETPOINT,d5,d0,d1
+	OB	O_TARGET,d5,d3		; c
 	cmp.w	#-1,d3
 	beq	.tir
 	move.w	d3,-14(a6)
 	OV	O_POS,d3,a0,d0
 	lea	-12(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	OV	O_POS,d4,a0,d0
 	lea	-12(a6),a1
-	bsr	v_moins
+	bsr	v_minus
 	lea	-12(a6),a0
 	bsr	m_long
 	move.l	d0,-(sp)
@@ -861,25 +861,25 @@ F_2f228:
 	move.l	d0,-(sp)
 	OV	O_POS,-14(a6),a0,d0
 	lea	-12(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	(sp)+,d0
 	lea	-12(a6),a0
-	OV	O_VIT,-14(a6),a1,d1
-	bsr	v_ajout_fois
+	OV	O_SPEED,-14(a6),a1,d1
+	bsr	v_add_times
 	move.w	d5,d0
 	lea	-12(a6),a0
-	bsr	p_orienter
+	bsr	p_orient
 	bra	.tir
 .g:	cmp.w	#$1d,d6
 	beq	.g1
 	cmp.w	#$1f,d6
 	bne	.g2
-.g1:	move.b	O_CIBLE(a5,d4.w),O_CIBLE(a5,d5.w)
+.g1:	move.b	O_TARGET(a5,d4.w),O_TARGET(a5,d5.w)
 	bra	.tir
 .g2:	cmp.w	#$1e,d6
 	bne	.tir
 	OWS	O_BB8E,d5,#$f,d0
-	move.b	#-1,O_CIBLE(a5,d5.w)
+	move.b	#-1,O_TARGET(a5,d5.w)
 .tir:	tst.w	d4			; delai avant le tir suivant
 	beq	.j
 	OWS	O_BB8E,d4,#$c,d0
@@ -905,38 +905,38 @@ F_2f228:
 	bsr	F_84b2
 .rend:	move.w	-16(a6),d0
 .f:	ext.l	d0
-	SORTIE_L
+	LEAVE_L
 ; d0.w = i, d1.w = s, a0 = vecteur, d2.w = k : vitesse de s le long du vecteur normalise (+ k),
 ; plus celle de i projetee (0x2e9a6).
-p_pousser:
+p_push:
 	movem.l	d4-d5/a2,-(sp)
 	lea	-24(sp),sp
 	move.w	d0,d4
 	move.w	d1,d5
 	move.w	d2,-(sp)
 	lea	2(sp),a1		; v normalise
-	bsr	v_copie
+	bsr	v_copy
 	lea	2(sp),a0
 	bsr	m_norm
-	OV	O_VIT,d4,a0,d0		; w = projection de la vitesse de i
+	OV	O_SPEED,d4,a0,d0		; w = projection de la vitesse de i
 	lea	2(sp),a1
 	lea	14(sp),a2
-	bsr	p_projeter
+	bsr	p_project
 	move.w	(sp)+,d0
 	ext.l	d0
 	asl.l	#8,d0
 	lea	12(sp),a0		; w + v x (k << 8)
 	move.l	sp,a1
-	bsr	v_ajout_fois
+	bsr	v_add_times
 	lea	12(sp),a0
-	OV	O_VIT,d5,a1,d0
-	bsr	v_copie
+	OV	O_SPEED,d5,a1,d0
+	bsr	v_copy
 	lea	24(sp),sp
 	movem.l	(sp)+,d4-d5/a2
 	rts
 ; d0.w = i, d1.w = t : tirs de i sur t (chaque arme a portee) (0x2ea1d).
 F_2ea1d:
-	ENTREE_L 16
+	ENTER_L 16
 	move.w	d0,d4
 	move.w	d1,d5
 	OW	O_BB8E,d4,d0
@@ -950,18 +950,18 @@ F_2ea1d:
 	move.w	G_DIST(a5),-4(a6)	; dist
 	move.w	G_COS_J(a5),d0		; rel = m16(ldiv(cos_j x consigne(t), 100) >> 8)
 	ext.l	d0
-	OL	O_CONSIGNE,d5,d1
+	OL	O_SETPOINT,d5,d1
 	muls.l	d1,d0
 	divs.l	#100,d0
 	asr.l	#8,d0
 	move.w	d0,-6(a6)
 	clr.w	-8(a6)			; autre
 	moveq	#19,d0
-	bsr	m_hasard
+	bsr	m_random
 	tst.w	d0
 	bne	.a
 	move.w	#7000,d0
-	bsr	m_hasard
+	bsr	m_random
 	cmp.w	-4(a6),d0
 	ble	.a
 	move.w	d4,d0
@@ -974,7 +974,7 @@ F_2ea1d:
 .a:	moveq	#0,d6			; k
 .k:	move.w	d4,d0
 	muls.w	#$33,d0
-	lea	O_ARMES(a5,d0.l),a2
+	lea	O_WEAPONS(a5,d0.l),a2
 	move.b	(a2),d0
 	ext.w	d0
 	cmp.w	d0,d6
@@ -984,7 +984,7 @@ F_2ea1d:
 	lea	(a2,d0.l),a3		; a
 	move.w	1(a3),d7		; typ
 	move.w	d7,d0
-	bsr	fiche_classe
+	bsr	record_class
 	move.l	a0,a4			; rec
 	move.w	$14(a4),d0		; portee
 	move.w	-6(a6),d1
@@ -1031,17 +1031,17 @@ F_2ea1d:
 	lea	-24(sp),sp		; v = pos(t) - pos(s)
 	OV	O_POS,d5,a0,d1
 	move.l	sp,a1
-	bsr	v_copie
+	bsr	v_copy
 	OV	O_POS,-10(a6),a0,d1
 	move.l	sp,a1
-	bsr	v_moins
+	bsr	v_minus
 	move.w	-10(a6),d0
 	bsr	F_2d1ed
 	move.w	d0,d2
 	move.w	d4,d0
 	move.w	-10(a6),d1
 	move.l	sp,a0
-	bsr	p_pousser
+	bsr	p_push
 	lea	24(sp),sp
 	bra	.n
 .cat11:	cmp.w	#11,d0
@@ -1076,7 +1076,7 @@ F_2ea1d:
 	clr.w	-8(a6)
 .n:	addq.w	#1,d6
 	bra	.k
-.f:	SORTIE_L
+.f:	LEAVE_L
 .seuils:
 	dc.w	$18,70,$19,80,$1a,85,$1b,10,0
 
@@ -1111,7 +1111,7 @@ F_8ee0:
 ; d0.w = i -> d0 = premier objet (0-60, type >= 8) a moins de la somme des rayons (moitie entre
 ; deux types 12) ; vecteur en C6B2 ; -1 sinon (0x28434).
 F_28434:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	lea	O_TYPE(a5),a3		; (types lus a la suite : objet suivant de type >= 8 en deux
 	moveq	#61-1,d7		;  instructions par objet ; d7 : objets restants - 1)
@@ -1128,8 +1128,8 @@ F_28434:
 	cmp.w	d4,d5
 	beq	.n
 	OV	O_POS,d5,a1,d0		; position de j (difference dans les registres ; G_COLLISION et
-	OW	O_RAYON,d5,d0		;  le rayon de F_8ee0 ecrits avant m_long et a la sortie, pour la
-	OW	O_RAYON,d4,d1		;  derniere paire : memes valeurs finales que l'original)
+	OW	O_RADIUS,d5,d0		;  le rayon de F_8ee0 ecrits avant m_long et a la sortie, pour la
+	OW	O_RADIUS,d4,d1		;  derniere paire : memes valeurs finales que l'original)
 	add.w	d1,d0
 	cmp.w	#12,d6
 	bne.s	.r
@@ -1168,7 +1168,7 @@ F_28434:
 	bsr	.ecrire
 	move.w	(sp)+,d0
 .g:	ext.l	d0
-	SORTIE
+	LEAVE
 ; G_COLLISION = position a1 - position a2, rayon a4 en $4170 (mots dans l'ordre du 68000, F_8ee0)
 .ecrire:
 	lea	G_COLLISION(a5),a0
@@ -1187,10 +1187,10 @@ F_28434:
 	move.w	d1,$4172(a5)
 	rts
 ; d0.w = i : cote du joueur touche par i (voyants A868-A886).
-p_voyants:
+p_lights:
 	movem.l	d4-d5,-(sp)
 	OV	G_CAMERA,d0,a0,d1
-	bsr	p_spherique
+	bsr	p_spherical
 	tst.l	d0			; vecteur nul : azimut et elevation non ecrits par
 	bne	.l			; l'original (variables non initialisees)
 	NONMOD	32
@@ -1225,7 +1225,7 @@ p_voyants:
 	rts
 ; d0.w = i : collisions de i (type >= 8) (0x2b89d).
 F_2b89d:
-	ENTREE_L 40
+	ENTER_L 40
 	move.w	d0,d4
 	bsr	F_28434
 	move.w	d0,d5			; j
@@ -1241,12 +1241,12 @@ F_2b89d:
 	beq	.f
 .b:	lea	G_COLLISION(a5),a0
 	bsr	m_norm
-	OV	O_VIT,d4,a0,d0		; rel = vitesse de i - vitesse de j, normalisee (-12)
+	OV	O_SPEED,d4,a0,d0		; rel = vitesse de i - vitesse de j, normalisee (-12)
 	lea	-12(a6),a1
-	bsr	v_copie
-	OV	O_VIT,d5,a0,d0
+	bsr	v_copy
+	OV	O_SPEED,d5,a0,d0
 	lea	-12(a6),a1
-	bsr	v_moins
+	bsr	v_minus
 	lea	-12(a6),a0
 	bsr	m_norm
 	OW	O_TYPE,d4,d6		; t
@@ -1259,8 +1259,8 @@ F_2b89d:
 	OW	O_TYPE,d5,d0
 	cmp.w	#9,d0
 	bne	.f
-	OW	O_ECRAN_X,d4,d0
-	cmp.w	#SANS_ECRAN,d0
+	OW	O_SCREEN_X,d4,d0
+	cmp.w	#NO_SCREEN,d0
 	bne.s	.t9
 	move.w	d4,d0
 	bsr	F_286e6
@@ -1279,16 +1279,16 @@ F_2b89d:
 	bne	.t12
 	move.w	d4,d0
 	move.w	d5,d1
-	bsr	p_collision_leurre
+	bsr	p_collision_decoy
 	bra	.f
 .t12:	cmp.w	#12,d6
 	blt	.tir
 	move.w	d4,d0
 	move.w	d5,d1
 	lea	-12(a6),a0
-	bsr	p_collision_vaisseau
+	bsr	p_collision_ship
 	bra	.f
-.tir:	OB	O_TIREUR,d4,d0		; type 8 : tir
+.tir:	OB	O_SHOOTER,d4,d0		; type 8 : tir
 	cmp.w	d5,d0
 	beq	.f
 	OW	O_TYPE,d5,d0
@@ -1297,64 +1297,64 @@ F_2b89d:
 	tst.w	d5
 	bne	.c
 	move.w	d4,d0
-	bsr	p_voyants
-.c:	move.b	O_TIREUR(a5,d4.w),O_CA3C(a5,d5.w)
+	bsr	p_lights
+.c:	move.b	O_SHOOTER(a5,d4.w),O_CA3C(a5,d5.w)
 	addq.b	#4,O_C942(a5,d5.w)
 	OW	O_BB8E,d4,d0		; deg = C17A - minuteur / 2
 	ext.l	d0
 	divs.w	#2,d0
 	OW	O_C17A,d4,d7
 	sub.w	d0,d7
-	OV	O_VIT,d4,a0,d0		; f = vitesse normalisee x (deg << 8) (-24)
+	OV	O_SPEED,d4,a0,d0		; f = vitesse normalisee x (deg << 8) (-24)
 	lea	-24(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	-24(a6),a0
 	bsr	m_norm
 	move.w	d7,d0
 	ext.l	d0
 	asl.l	#8,d0
 	lea	-24(a6),a0
-	bsr	v_fois
+	bsr	v_times
 	lea	G_COLLISION(a5),a0
 	bsr	v_neg
 	lea	G_COLLISION(a5),a0
 	lea	-24(a6),a1
 	move.w	d5,d0
-	bsr	p_pousser_tourner
+	bsr	p_push_rotate
 	move.w	d4,d0
 	move.w	d5,d1
 	move.w	d7,d2
 	lea	-12(a6),a0
-	bsr	p_degats
-.imp:	OW	O_TAILLE,d4,d7		; le tir devient un impact
-	OB	O_TIREUR,d4,d2
+	bsr	p_damage
+.imp:	OW	O_SIZE,d4,d7		; le tir devient un impact
+	OB	O_SHOOTER,d4,d2
 	move.w	d4,d0
 	moveq	#$33,d1
 	bsr	F_2cacc
 	add.w	d7,d7
-	OWS	O_TAILLE,d4,d7,d0
-	OV	O_VIT,d5,a0,d0
-	OV	O_VIT,d4,a1,d0
-	bsr	v_copie
+	OWS	O_SIZE,d4,d7,d0
+	OV	O_SPEED,d5,a0,d0
+	OV	O_SPEED,d4,a1,d0
+	bsr	v_copy
 	OW	O_TYPE,d5,d0
 	cmp.w	#9,d0
 	bne	.f
 	move.w	d5,d0			; (asteroide touche)
 	moveq	#3,d1
 	bsr	F_2b816
-.f:	SORTIE_L
+.f:	LEAVE_L
 ; d0.w = i, d1.w = j : missile i contre j (0x2bade).
 p_collision_missile:
 	movem.l	d4-d5,-(sp)
 	move.w	d0,d4
 	move.w	d1,d5
-	OB	O_TIREUR,d4,d0
+	OB	O_SHOOTER,d4,d0
 	cmp.w	d5,d0
 	beq	.f
 	tst.b	O_AE75(a5,d4.w)
 	bgt	.f
 	move.l	#$48610,d0		; (test sur l'image du pilote graphique : hors modele)
-	bsr	appel_affichage
+	bsr	call_display
 	tst.w	d0
 	bne	.e
 	tst.w	$6624(a5)
@@ -1370,40 +1370,40 @@ p_collision_missile:
 .f:	movem.l	(sp)+,d4-d5
 	rts
 ; d0.w = i, d1.w = j : leurre i contre j : poussee (vitesse x masse), puis explosion (0x2bb31).
-p_collision_leurre:
+p_collision_decoy:
 	movem.l	d4-d5,-(sp)
 	lea	-12(sp),sp
 	move.w	d0,d4
 	move.w	d1,d5
-	OB	O_TIREUR,d4,d0
+	OB	O_SHOOTER,d4,d0
 	cmp.w	d5,d0
 	bne	.a
 	tst.b	O_AE75(a5,d4.w)
 	bgt	.f
-.a:	OV	O_VIT,d4,a0,d0
+.a:	OV	O_SPEED,d4,a0,d0
 	move.l	sp,a1
-	bsr	v_copie
-	OW	O_MASSE,d4,d0
+	bsr	v_copy
+	OW	O_MASS,d4,d0
 	and.l	#$ffff,d0
 	lsl.l	#8,d0
 	move.l	sp,a0
-	bsr	v_fois
+	bsr	v_times
 	lea	G_COLLISION(a5),a0
 	bsr	v_neg
 	lea	G_COLLISION(a5),a0
 	move.l	sp,a1
 	move.w	d5,d0
-	bsr	p_pousser_tourner
+	bsr	p_push_rotate
 	move.w	d4,d0
 	move.w	d4,d1
 	bsr	F_2e7c5
-	OV	O_VIT,d4,a0,d0
+	OV	O_SPEED,d4,a0,d0
 	bsr	v_zero
 .f:	lea	12(sp),sp
 	movem.l	(sp)+,d4-d5
 	rts
 ; d0 = num, d1 = den -> d0 = (num << 8) / den, borne a [0x40, 0x400].
-borne_rapport:
+bound_ratio:
 	asl.l	#8,d0
 	divs.l	d1,d0
 	cmp.l	#$40,d0
@@ -1414,21 +1414,21 @@ borne_rapport:
 	move.l	#$400,d0
 .b:	rts
 ; d0.w = i, d1.w = j, a0 = vitesse relative normalisee : vaisseau i contre j (0x2bbef).
-p_collision_vaisseau:
-	ENTREE_L 108
+p_collision_ship:
+	ENTER_L 108
 	move.w	d0,d4
 	move.w	d1,d5
 	lea	-12(a6),a1		; rel
-	bsr	v_copie
+	bsr	v_copy
 	OW	O_TYPE,d5,d0
 	cmp.w	#9,d0
 	beq	.a1
 	cmp.w	#10,d0
 	bne	.b
-	cmp.b	#-1,O_TIREUR(a5,d5.w)
+	cmp.b	#-1,O_SHOOTER(a5,d5.w)
 	bne	.b
 .a1:	move.l	#$48610,d0
-	bsr	appel_affichage
+	bsr	call_display
 	tst.w	d0
 	bne	.b
 	tst.w	$6624(a5)
@@ -1455,12 +1455,12 @@ p_collision_vaisseau:
 	move.b	d5,O_C078(a5,d4.w)
 	lea	G_COLLISION(a5),a0	; c (-24)
 	lea	-24(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	-24(a6),a0
 	bsr	m_long
 	move.l	d0,d6			; L
-	OW	O_RAYON,d4,d0
-	OW	O_RAYON,d5,d1
+	OW	O_RADIUS,d4,d0
+	OW	O_RADIUS,d5,d1
 	add.w	d1,d0
 	ext.l	d0
 	asl.l	#8,d0			; R
@@ -1472,48 +1472,48 @@ p_collision_vaisseau:
 .q:	move.l	d0,d6			; q
 	OV	O_POS,d4,a0,d0		; position de j = position de i + c x q
 	OV	O_POS,d5,a1,d0
-	bsr	v_copie
+	bsr	v_copy
 	OV	O_POS,d5,a0,d0
 	lea	-24(a6),a1
 	move.l	d6,d0
-	bsr	v_ajout_fois
-	OV	O_VIT,d4,a0,d0		; A = projection de vi sur c (-36)
+	bsr	v_add_times
+	OV	O_SPEED,d4,a0,d0		; A = projection de vi sur c (-36)
 	lea	-24(a6),a1
 	lea	-36(a6),a2
-	bsr	p_projeter
-	OV	O_VIT,d4,a0,d0		; B = vi - A (-48)
+	bsr	p_project
+	OV	O_SPEED,d4,a0,d0		; B = vi - A (-48)
 	lea	-48(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	-36(a6),a0
 	lea	-48(a6),a1
-	bsr	v_moins
-	OV	O_VIT,d5,a0,d0		; Cj = projection de vj sur c (-60)
+	bsr	v_minus
+	OV	O_SPEED,d5,a0,d0		; Cj = projection de vj sur c (-60)
 	lea	-24(a6),a1
 	lea	-60(a6),a2
-	bsr	p_projeter
+	bsr	p_project
 	lea	-36(a6),a0		; D = A - Cj (-72)
 	lea	-72(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	-60(a6),a0
 	lea	-72(a6),a1
-	bsr	v_moins
+	bsr	v_minus
 	lea	-72(a6),a0		; deg = m16(m16(|D| >> 8)^2) >> 1
 	bsr	m_long
 	asr.l	#8,d0
 	muls.w	d0,d0
 	asr.w	#1,d0
 	move.w	d0,-74(a6)
-	OW	O_MASSE,d4,d0		; mi
+	OW	O_MASS,d4,d0		; mi
 	and.l	#$ffff,d0
 	move.l	d0,-78(a6)
-	OW	O_MASSE,d5,d1		; mj
+	OW	O_MASS,d5,d1		; mj
 	and.l	#$ffff,d1
 	move.l	d1,-82(a6)
 	add.l	d0,d1
 	move.l	d1,d7			; M
 	sub.l	-82(a6),d0
 	move.l	d7,d1
-	bsr	borne_rapport
+	bsr	bound_ratio
 	move.l	d0,d6			; q1
 	lea	-108(a6),a2		; t = D x q1 + Cj (-108)
 	bsr	.t
@@ -1525,7 +1525,7 @@ p_collision_vaisseau:
 	add.l	#$a00,d0
 	move.l	d0,-86(a6)
 	lea	-108(a6),a0		; vi += t
-	OV	O_VIT,d4,a1,d0
+	OV	O_SPEED,d4,a1,d0
 	bsr	v_plus
 	OW	O_TYPE,d4,d0
 	cmp.w	#12,d0
@@ -1536,36 +1536,36 @@ p_collision_vaisseau:
 	bsr	v_neg
 	move.l	-86(a6),d0
 	lea	-48(a6),a0
-	bsr	v_fois
+	bsr	v_times
 	lea	-24(a6),a0
 	lea	-48(a6),a1
 	move.w	d4,d0
-	bsr	p_couple_choc
+	bsr	p_torque_impact
 	lea	-12(a6),a0		; degats de j sur i, direction -rel
 	lea	-48(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	-48(a6),a0
 	bsr	v_neg
 	move.w	d5,d0
 	move.w	d4,d1
 	move.w	-74(a6),d2
 	lea	-48(a6),a0
-	bsr	p_degats
-.j:	OV	O_VIT,d5,a0,d0		; B2 = vj - Cj (-48)
+	bsr	p_damage
+.j:	OV	O_SPEED,d5,a0,d0		; B2 = vj - Cj (-48)
 	lea	-48(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	-60(a6),a0
 	lea	-48(a6),a1
-	bsr	v_moins
+	bsr	v_minus
 	move.l	-78(a6),d0		; q2 = rapport(mi + mi, M)
 	add.l	d0,d0
 	move.l	d7,d1
-	bsr	borne_rapport
+	bsr	bound_ratio
 	move.l	d0,d6
 	lea	-108(a6),a2
 	bsr	.t
 	lea	-108(a6),a0		; vj += t
-	OV	O_VIT,d5,a1,d0
+	OV	O_SPEED,d5,a1,d0
 	bsr	v_plus
 	OW	O_TYPE,d5,d0
 	cmp.w	#12,d0
@@ -1576,45 +1576,45 @@ p_collision_vaisseau:
 	bsr	v_neg
 	move.l	-86(a6),d0
 	lea	-48(a6),a0
-	bsr	v_fois
+	bsr	v_times
 	lea	G_COLLISION(a5),a0
 	bsr	v_neg
 	lea	G_COLLISION(a5),a0	; (copie : p_couple_choc lit le point puis la force)
 	lea	-24(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	-24(a6),a0
 	lea	-48(a6),a1
 	move.w	d5,d0
-	bsr	p_couple_choc
+	bsr	p_torque_impact
 	move.w	d4,d0
 	move.w	d5,d1
 	move.w	-74(a6),d2
 	lea	-12(a6),a0
-	bsr	p_degats
+	bsr	p_damage
 .k:	OW	O_TYPE,d5,d0
 	cmp.w	#13,d0
 	bne	.f
-	OV	O_VIT,d4,a0,d0		; type 13 : i recule et prend sa vitesse
+	OV	O_SPEED,d4,a0,d0		; type 13 : i recule et prend sa vitesse
 	OV	O_POS,d4,a1,d0
-	bsr	v_moins
-	OLS	O_CONSIGNE,d4,#0,d0
-	OV	O_VIT,d5,a0,d0
-	OV	O_VIT,d4,a1,d0
-	bsr	v_copie
-.f:	SORTIE_L
+	bsr	v_minus
+	OLS	O_SETPOINT,d4,#0,d0
+	OV	O_SPEED,d5,a0,d0
+	OV	O_SPEED,d4,a1,d0
+	bsr	v_copy
+.f:	LEAVE_L
 .t:	lea	-72(a6),a0		; a2 = D x q (d6) + Cj
 	move.l	a2,a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	d6,d0
 	move.l	a2,a0
-	bsr	v_fois
+	bsr	v_times
 	lea	-60(a6),a0
 	move.l	a2,a1
 	bra	v_plus
 ; d0.w = j, a0 = force, a1 = point (dans le repere de j), d1 = k : vitesses de rotation de j +=
 ; (point x force) / k, bornees a +-30.
-p_tourner:
-	ENTREE
+p_rotate:
+	ENTER
 	move.w	d0,d4
 	move.l	d1,d5			; k
 	move.l	a0,a2			; a
@@ -1647,13 +1647,13 @@ p_tourner:
 	bra	.ax
 .b:	move.w	d4,d1
 	add.w	d1,d1
-	lea	O_TANGAGE(a5,d1.w),a0	; bornees (0x28cc1)
+	lea	O_PITCH(a5,d1.w),a0	; bornees (0x28cc1)
 	bsr	.borne
-	lea	O_LACET(a5,d1.w),a0
+	lea	O_YAW(a5,d1.w),a0
 	bsr	.borne
-	lea	O_ROULIS(a5,d1.w),a0
+	lea	O_ROLL(a5,d1.w),a0
 	bsr	.borne
-	SORTIE
+	LEAVE
 .borne:	cmp.w	#30,(a0)
 	ble	.b1
 	move.w	#30,(a0)
@@ -1661,28 +1661,28 @@ p_tourner:
 	bge	.b2
 	move.w	#-30,(a0)
 .b2:	rts
-.axes:	dc.w	O_ROULIS,0,4,4,0	; roulis : b.x a.y - b.y a.x
-	dc.w	O_LACET,0,8,8,0		; lacet : b.x a.z - b.z a.x
-	dc.w	O_TANGAGE,8,4,4,8	; tangage : b.z a.y - b.y a.z
+.axes:	dc.w	O_ROLL,0,4,4,0	; roulis : b.x a.y - b.y a.x
+	dc.w	O_YAW,0,8,8,0		; lacet : b.x a.z - b.z a.x
+	dc.w	O_PITCH,8,4,4,8	; tangage : b.z a.y - b.y a.z
 	dc.w	0
 ; d0.w = j, a0 = point, a1 = force (monde) : couple du choc (0x28ae9) ; type 12 : 0x2cfd7.
-p_couple_choc:
-	ENTREE_L 24
+p_torque_impact:
+	ENTER_L 24
 	move.w	d0,d4
 	move.l	a0,a2
 	move.l	a1,a0			; force dans le repere de j
 	lea	-12(a6),a1
 	move.w	d4,d0
-	bsr	v_repere
+	bsr	v_frame
 	move.l	a2,a0			; point
 	lea	-24(a6),a1
 	move.w	d4,d0
-	bsr	v_repere
-	OW	O_INERTIE,d4,d0		; C9BA / (rayon x 0x123c)
+	bsr	v_frame
+	OW	O_INERTIA,d4,d0		; C9BA / (rayon x 0x123c)
 	and.l	#$ffff,d0
 	lsl.l	#8,d0
 	move.l	d0,d5
-	OW	O_RAYON,d4,d0
+	OW	O_RADIUS,d4,d0
 	ext.l	d0
 	asl.l	#8,d0
 	move.l	#$123c,d1
@@ -1694,31 +1694,31 @@ p_couple_choc:
 	move.w	d4,d0
 	lea	-12(a6),a0
 	lea	-24(a6),a1
-	bsr	p_tourner
+	bsr	p_rotate
 	OW	O_TYPE,d4,d0
 	cmp.w	#12,d0
 	bne	.f
 	move.w	d4,d0
 	bsr	F_2cfd7
-.f:	SORTIE_L
+.f:	LEAVE_L
 ; d0.w = j, a0 = point, a1 = force (monde) : impact (0x28802) : rotations += (point x force) /
 ; inertie ; vitesse += force x (0x16a - |point| hors axe) / (masse x 0x16a).
-p_pousser_tourner:
-	ENTREE_L 24
+p_push_rotate:
+	ENTER_L 24
 	move.w	d0,d4
 	move.l	a0,a2
 	move.l	a1,a0			; a : force dans le repere de j
 	lea	-12(a6),a1
 	move.w	d4,d0
-	bsr	v_repere
+	bsr	v_frame
 	move.l	a2,a0			; b : point
 	lea	-24(a6),a1
 	move.w	d4,d0
-	bsr	v_repere
-	OW	O_INERTIE,d4,d0
+	bsr	v_frame
+	OW	O_INERTIA,d4,d0
 	and.l	#$ffff,d0
 	lsl.l	#8,d0
-	OW	O_RAYON,d4,d1
+	OW	O_RADIUS,d4,d1
 	ext.l	d1
 	asl.l	#8,d1
 	bsr	m_fdiv
@@ -1726,14 +1726,14 @@ p_pousser_tourner:
 	move.w	d4,d0
 	lea	-12(a6),a0
 	lea	-24(a6),a1
-	bsr	p_tourner
-	OW	O_MASSE,d4,d1		; r1 = fmul(0x16a, masse << 8)
+	bsr	p_rotate
+	OW	O_MASS,d4,d1		; r1 = fmul(0x16a, masse << 8)
 	and.l	#$ffff,d1
 	lsl.l	#8,d1
 	move.l	#$16a,d0
 	bsr	m_fmul
 	move.l	d0,d7
-	OV	O_VIT,d4,a3,d0
+	OV	O_SPEED,d4,a3,d0
 	lea	.ax(pc),a4
 	moveq	#3-1,d6
 .c:	move.w	(a4)+,d0
@@ -1755,15 +1755,15 @@ p_pousser_tourner:
 	bne	.f
 	move.w	d4,d0
 	bsr	F_2cfd7
-.f:	SORTIE_L
+.f:	LEAVE_L
 .ax:	dc.w	4,8,0,0,8,4,0,4,8
 ; d0.w = i : choc ; si le pilote ne tient pas, etat 8 (ebranle) pour 5 a 11 pas (0x2cfd7).
 F_2cfd7:
 	tst.w	d0
 	beq	.r
-	ENTREE
+	ENTER
 	move.w	d0,d4
-	OW	O_ETAT,d4,d0
+	OW	O_STATE,d4,d0
 	cmp.w	#9,d0
 	beq	.f
 	move.w	d4,d0
@@ -1774,11 +1774,11 @@ F_2cfd7:
 	move.w	d4,d1
 	add.w	d1,d1
 	moveq	#0,d6
-	lea	O_TANGAGE(a5,d1.w),a0
+	lea	O_PITCH(a5,d1.w),a0
 	bsr	.abs
-	lea	O_LACET(a5,d1.w),a0
+	lea	O_YAW(a5,d1.w),a0
 	bsr	.abs
-	lea	O_ROULIS(a5,d1.w),a0
+	lea	O_ROLL(a5,d1.w),a0
 	bsr	.abs
 	move.w	d6,d1
 	ext.l	d1
@@ -1791,10 +1791,10 @@ F_2cfd7:
 	moveq	#8,d1
 	bsr	F_4588f
 	moveq	#6,d0
-	bsr	m_hasard
+	bsr	m_random
 	addq.w	#5,d0
 	OWS	O_BB8E,d4,d0,d1
-.f:	SORTIE
+.f:	LEAVE
 .r:	rts
 .abs:	move.w	(a0),d0
 	bpl	.a1
@@ -1805,13 +1805,13 @@ F_2cfd7:
 F_46036:
 	movem.l	d4-d5,-(sp)
 	move.w	d1,d5
-	bsr	o_tenue
+	bsr	o_hold
 	move.w	d0,d4
 	moveq	#8,d0
 	cmp.w	d5,d0
 	ble	.a
 	move.w	d5,d0
-.a:	bsr	m_hasard
+.a:	bsr	m_random
 	cmp.w	d0,d4
 	sgt	d0
 	and.l	#1,d0
@@ -1833,7 +1833,7 @@ F_286b8:				; -> d0 = premier objet libre parmi 10-60 (hors ecran), ou -1
 	add.w	d1,d1
 	tst.w	O_TYPE(a5,d1.w)
 	bne	.n
-	move.w	#SANS_ECRAN,O_ECRAN_X(a5,d1.w)
+	move.w	#NO_SCREEN,O_SCREEN_X(a5,d1.w)
 	rts
 .n:	addq.w	#1,d0
 	cmp.w	#61,d0
@@ -1843,7 +1843,7 @@ F_286b8:				; -> d0 = premier objet libre parmi 10-60 (hors ecran), ou -1
 F_2e647:				; d0.w = s -> tireur d'origine (en remontant C30E)
 .s:	cmp.w	#-1,d0
 	beq	.f
-	move.b	O_TIREUR(a5,d0.w),d1
+	move.b	O_SHOOTER(a5,d0.w),d1
 	ext.w	d1
 	cmp.w	d0,d1
 	beq	.f
@@ -1861,7 +1861,7 @@ F_2e008:				; plus d'ami en vol : vague suivante
 	add.w	d1,d1
 	cmp.w	#12,O_TYPE(a5,d1.w)
 	bne	.n
-	cmp.w	#1,O_EQUIPE(a5,d1.w)
+	cmp.w	#1,O_TEAM(a5,d1.w)
 	beq	.f
 .n:	addq.w	#1,d0
 	cmp.w	#10,d0
@@ -1870,7 +1870,7 @@ F_2e008:				; plus d'ami en vol : vague suivante
 .f:	rts
 ; d0.w = s, d1.w = puissance : souffle de l'explosion s sur les vaisseaux 0-9 (0x2e67f).
 F_2e67f:
-	ENTREE_L 12
+	ENTER_L 12
 	move.w	d0,d4
 	move.w	d1,d5
 	moveq	#0,d6			; v
@@ -1881,14 +1881,14 @@ F_2e67f:
 	blt	.n
 	OV	O_POS,d6,a0,d0		; d = pos(v) - pos(s)
 	lea	-12(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	OV	O_POS,d4,a0,d0
 	lea	-12(a6),a1
-	bsr	v_moins
+	bsr	v_minus
 	lea	-12(a6),a0
 	bsr	m_long
-	bsr	en_mot
-	OW	O_RAYON,d6,d1
+	bsr	en_word
+	OW	O_RADIUS,d6,d1
 	sub.w	d1,d0
 	bpl	.d
 	moveq	#0,d0			; di
@@ -1924,19 +1924,19 @@ F_2e67f:
 	lea	-12(sp),sp
 	lea	-12(a6),a0
 	move.l	sp,a1
-	bsr	v_copie
+	bsr	v_copy
 	move.w	d7,d0
 	ext.l	d0
 	asl.l	#8,d0
 	move.l	sp,a0
-	bsr	v_fois
-	OW	O_MASSE,d6,d0
+	bsr	v_times
+	OW	O_MASS,d6,d0
 	and.l	#$ffff,d0
 	lsl.l	#8,d0
 	move.l	sp,a0
 	bsr	v_div
 	move.l	sp,a0
-	OV	O_VIT,d6,a1,d0
+	OV	O_SPEED,d6,a1,d0
 	bsr	v_plus
 	lea	12(sp),sp
 	move.w	d4,d0
@@ -1947,43 +1947,43 @@ F_2e67f:
 	moveq	#100,d2
 .m:	move.w	d6,d1
 	lea	-12(a6),a0
-	bsr	p_degats
+	bsr	p_damage
 .n:	addq.w	#1,d6
 	cmp.w	#10,d6
 	blt	.v
-	SORTIE_L
+	LEAVE_L
 .interp:
 	dc.w	0,500,8,25
 ; d0.w = s -> d0 = s : debut de l'explosion d'un projectile (classe 0x30 ou 0x32, souffle,
 ; bruitage) ; vaisseaux : explosion 0x2e449 (0x2e449).
 F_2e449:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	move.w	d4,d7
 	add.w	d7,d7
 	cmp.w	#12,O_TYPE(a5,d7.w)
 	blt	.a
 	move.w	d4,d0
-	bsr	p_explosion_vaisseau
+	bsr	p_explosion_ship
 	bra	.f
 .a:	moveq	#$32,d1
-	cmp.w	#$1b,O_CLASSE(a5,d7.w)
+	cmp.w	#$1b,O_CLASS(a5,d7.w)
 	beq	.a1
 	cmp.w	#9,O_TYPE(a5,d7.w)
 	bne	.a2
 .a1:	moveq	#$30,d1
-.a2:	OB	O_TIREUR,d4,d2
+.a2:	OB	O_SHOOTER,d4,d2
 	move.w	d4,d0
 	bsr	F_2cacc
 	cmp.w	#9,O_TYPE(a5,d7.w)
 	bne	.b
-	move.w	#$380,O_TAILLE(a5,d7.w)
+	move.w	#$380,O_SIZE(a5,d7.w)
 .b:	move.w	d4,d0
 	bsr	fiche
 	move.w	$12(a0),d1
 	move.w	d4,d0
 	bsr	F_2e67f
-	cmp.w	#SANS_ECRAN,O_ECRAN_X(a5,d7.w)
+	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d7.w)
 	beq	.c
 	moveq	#4,d0
 	move.w	d4,d1
@@ -1991,10 +1991,10 @@ F_2e449:
 	bsr	F_84b2
 .c:	move.w	d4,d0
 .f:	ext.l	d0
-	SORTIE
+	LEAVE
 ; d0.w = src, d1.w = s -> d0 = 1 si s est detruit par src (0x2e7c5).
 F_2e7c5:
-	ENTREE
+	ENTER
 	move.w	d0,d4			; src
 	move.w	d1,d5			; s
 	move.w	d5,d7
@@ -2018,7 +2018,7 @@ F_2e7c5:
 	sub.w	#9,d0
 	moveq	#$20,d1
 	bsr	F_44d2b
-	move.b	#-25,O_AGR(a5,d5.w)
+	move.b	#-25,O_ENL(a5,d5.w)
 	move.w	d5,d0
 	moveq	#$15,d1
 	bsr	F_45841
@@ -2032,10 +2032,10 @@ F_2e7c5:
 	bsr	F_24410
 	bra	.non
 .h:	moveq	#1,d0
-	bsr	m_hasard
+	bsr	m_random
 	tst.w	d0
 	beq	.non
-.b:	cmp.w	#9,O_ETAT(a5,d7.w)
+.b:	cmp.w	#9,O_STATE(a5,d7.w)
 	bne	.c
 	cmp.w	#12,O_TYPE(a5,d7.w)
 	bge	.non
@@ -2062,15 +2062,15 @@ F_2e7c5:
 .oui:	moveq	#1,d0
 	bra	.f
 .non:	moveq	#0,d0
-.f:	SORTIE
+.f:	LEAVE
 ; d0.w = s : mort du vaisseau s : 7 debris animes et 8 eclats autour de lui (0x2e03b).
 F_2e03b:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	bsr	F_286e6
 	bsr	F_2e008
 	moveq	#3,d0
-	bsr	m_hasard
+	bsr	m_random
 	mulu.w	#$e,d0
 	move.w	d0,d6			; serie
 	moveq	#0,d7
@@ -2088,7 +2088,7 @@ F_2e03b:
 	OWS	O_BB8E,d5,#$28,d0
 	move.w	d4,d0
 	move.w	d5,d1
-	bsr	p_projeter_debris
+	bsr	p_project_debris
 	addq.w	#1,d7
 	cmp.w	#7,d7
 	blt	.dbr
@@ -2099,42 +2099,42 @@ F_2e03b:
 	beq	.f
 	move.w	d4,d0
 	move.w	d5,d1
-	bsr	p_projeter_debris
+	bsr	p_project_debris
 	moveq	#3,d0
-	bsr	m_hasard
+	bsr	m_random
 	add.w	#16,d0
 	move.w	d5,d1
 	add.w	d1,d1
 	move.w	d0,O_BEB2(a5,d1.w)
 	move.w	#4,O_TYPE(a5,d1.w)
-	move.w	#$3c,O_CLASSE(a5,d1.w)
+	move.w	#$3c,O_CLASS(a5,d1.w)
 	move.w	#$28,O_BB8E(a5,d1.w)
 	addq.w	#1,d7
 	cmp.w	#8,d7
 	blt	.e
-.f:	SORTIE
+.f:	LEAVE
 ; d0.w = s, d1.w = k : k autour de s, vitesse au hasard + celle de s / 2.
-p_projeter_debris:
+p_project_debris:
 	movem.l	d4-d5/a2,-(sp)
 	lea	-12(sp),sp
 	move.w	d0,d4
 	move.w	d1,d5
 	moveq	#50,d0
 	move.l	sp,a0
-	bsr	vecteur_hasard
+	bsr	vector_random
 	OV	O_POS,d4,a0,d0
 	OV	O_POS,d5,a1,d0
-	bsr	v_copie
+	bsr	v_copy
 	move.l	sp,a0
 	OV	O_POS,d5,a1,d0
 	bsr	v_plus
-	OV	O_VIT,d5,a2,d0
+	OV	O_SPEED,d5,a2,d0
 	moveq	#25,d0
 	move.l	a2,a0
-	bsr	vecteur_hasard
-	OV	O_VIT,d4,a0,d0
+	bsr	vector_random
+	OV	O_SPEED,d4,a0,d0
 	move.l	sp,a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	sp,a0
 	move.l	#$200,d0
 	bsr	v_div
@@ -2146,7 +2146,7 @@ p_projeter_debris:
 	rts
 ; Duree de vie, a chaque pas, des objets 0-60 selon leur type (minuteur BB8E) (0x2acf9).
 F_2acf9:
-	ENTREE
+	ENTER
 	moveq	#0,d4			; s
 .s:	move.w	d4,d7
 	add.w	d7,d7
@@ -2158,7 +2158,7 @@ F_2acf9:
 	beq	.n
 	cmp.w	#4,d0
 	bne	.t6
-	cmp.w	#$3c,O_CLASSE(a5,d7.w)
+	cmp.w	#$3c,O_CLASS(a5,d7.w)
 	bne	.n
 	move.w	d4,d0
 	bsr	F_2acd2
@@ -2169,12 +2169,12 @@ F_2acf9:
 	bsr	F_2acd2
 .t6b:	cmp.w	#-1,d0
 	bne	.n
-	cmp.w	#SANS_ECRAN,O_ECRAN_X(a5,d7.w)
+	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d7.w)
 	bne	.n
 	bra	.fin
 .t7:	cmp.w	#7,d0
 	bne	.t8
-	move.w	O_CLASSE(a5,d7.w),d0
+	move.w	O_CLASS(a5,d7.w),d0
 	cmp.w	#$1b,d0
 	beq	.fin
 	cmp.w	#$37,d0
@@ -2188,9 +2188,9 @@ F_2acf9:
 	bsr	F_2acd2
 	tst.w	d0
 	bne	.n
-	cmp.w	#$1b,O_CLASSE(a5,d7.w)
+	cmp.w	#$1b,O_CLASS(a5,d7.w)
 	bne	.fin
-	OB	O_TIREUR,d4,d0
+	OB	O_SHOOTER,d4,d0
 	move.w	d4,d1
 	bsr	F_2e7c5
 	bra	.n
@@ -2223,12 +2223,12 @@ F_2acf9:
 	move.w	d4,d0
 	bsr	fiche
 	move.w	$e(a0),O_BB8E(a5,d7.w)	; (mot bas du mot long +0xC)
-	cmp.w	#$1c,O_CLASSE(a5,d7.w)
+	cmp.w	#$1c,O_CLASS(a5,d7.w)
 	bne	.n
-	OV	O_VIT,d4,a0,d0
-	OV	O_AVANT,d4,a1,d0
+	OV	O_SPEED,d4,a0,d0
+	OV	O_FRONT,d4,a1,d0
 	move.l	a0,a2
-	bsr	p_projeter
+	bsr	p_project
 	bra	.n
 .t11c:	move.w	d4,d0
 	bsr	F_2acd2
@@ -2246,27 +2246,27 @@ F_2acf9:
 	ble	.v0
 	cmp.w	#1,O_MANOEUVRE(a5,d7.w)
 	bne	.v1
-	lsr.w	O_TAILLE(a5,d7.w)
-.v1:	cmp.w	#9,O_ETAT(a5,d7.w)
+	lsr.w	O_SIZE(a5,d7.w)
+.v1:	cmp.w	#9,O_STATE(a5,d7.w)
 	bne	.v8
 	cmp.w	#13,O_TYPE(a5,d7.w)
 	bne	.v8
 	NONMOD	40
 .v0:	tst.w	O_BB8E(a5,d7.w)
 	bne	.v8
-	cmp.w	#9,O_ETAT(a5,d7.w)
+	cmp.w	#9,O_STATE(a5,d7.w)
 	bne	.vm
-	cmp.w	#-1,G_AILIER(a5)
+	cmp.w	#-1,G_WINGMAN(a5)
 	beq	.vd
 	tst.b	O_CA3C(a5,d4.w)
 	bne	.vd
-	cmp.w	#1,O_EQUIPE(a5,d7.w)
+	cmp.w	#1,O_TEAM(a5,d7.w)
 	bne	.vd
 	moveq	#100,d0
-	bsr	m_hasard
+	bsr	m_random
 	cmp.w	#10,d0
 	bge	.vd
-	move.w	G_AILIER(a5),d0
+	move.w	G_WINGMAN(a5),d0
 	moveq	#6,d1
 	bsr	F_24410
 .vd:	move.w	d4,d0
@@ -2276,7 +2276,7 @@ F_2acf9:
 	bne	.vm1
 	cmp.w	#7,O_C364(a5,d7.w)
 	beq	.v8
-	OB	O_TIREUR,d4,d0
+	OB	O_SHOOTER,d4,d0
 	cmp.w	d4,d0
 	beq	.vm0
 	move.w	d4,d0
@@ -2292,14 +2292,14 @@ F_2acf9:
 	bra	.v8
 .vm1:	cmp.w	#1,d0
 	bne	.v8
-	cmp.w	#2,O_EQUIPE(a5,d7.w)
+	cmp.w	#2,O_TEAM(a5,d7.w)
 	beq	.v8
-	move.w	O_FICHE(a5,d7.w),d0
+	move.w	O_RECORD(a5,d7.w),d0
 	muls.w	#$2a,d0
 	move.b	#2,$6ea6(a5,d0.l)
 	move.w	d4,d0
 	bsr	F_286e6
-.v8:	cmp.w	#8,O_CLASSE(a5,d7.w)
+.v8:	cmp.w	#8,O_CLASS(a5,d7.w)
 	bne	.n
 	tst.w	$b8(a5)
 	beq	.n
@@ -2323,13 +2323,13 @@ F_2acf9:
 .n:	addq.w	#1,d4
 	cmp.w	#61,d4
 	blt	.s
-	SORTIE
+	LEAVE
 
 ; --- degats (1135) ---------------------------------------------------------------------------------
 ; d0.w = src, d1.w = tgt, d2.w = deg, a0 = direction (de tgt vers src, normalisee) -> d0 (0x2d349) :
 ; type 11 : compteur C17A ; vaisseaux : bouclier avant / arriere, blindage, puis systemes.
-p_degats:
-	ENTREE
+p_damage:
+	ENTER
 	move.w	d0,d4			; src
 	move.w	d1,d5			; tgt
 	move.w	d2,d6			; deg
@@ -2342,7 +2342,7 @@ p_degats:
 	beq	.zero
 .a:	tst.w	d6
 	beq	.zero
-	cmp.w	#9,O_ETAT(a5,d7.w)
+	cmp.w	#9,O_STATE(a5,d7.w)
 	beq	.zero
 	cmp.w	#11,O_TYPE(a5,d7.w)
 	blt	.zero
@@ -2366,9 +2366,9 @@ p_degats:
 	bsr	F_5537
 .b:	cmp.w	#-1,d4
 	beq	.c
-	cmp.w	G_AILIER(a5),d5
+	cmp.w	G_WINGMAN(a5),d5
 	bne	.c
-	tst.b	O_TIREUR(a5,d4.w)
+	tst.b	O_SHOOTER(a5,d4.w)
 	bne	.c
 	move.w	d5,d0			; l'ailier touche par le joueur
 	moveq	#10,d1
@@ -2382,7 +2382,7 @@ p_degats:
 	moveq	#1,d3
 .c1:	move.w	d3,-(sp)
 	move.l	a2,a0			; bouclier avant / arriere
-	OV	O_AVANT,d5,a1,d0
+	OV	O_FRONT,d5,a1,d0
 	bsr	m_scal
 	move.w	d5,d1
 	add.w	d1,d1
@@ -2417,10 +2417,10 @@ p_degats:
 .d0:	move.w	d5,d1
 	bsr	F_84b2
 .d1:	move.l	a2,a0			; blindage : avant / arriere, ou gauche / droite
-	OV	O_DROITE,d5,a1,d0
+	OV	O_RIGHT,d5,a1,d0
 	bsr	m_scal
 	move.l	a2,a0
-	OV	O_AVANT,d5,a1,d1
+	OV	O_FRONT,d5,a1,d1
 	movem.l	d0,-(sp)
 	bsr	m_scal
 	moveq	#0,d3			; (apres m_scal, qui detruit d3)
@@ -2449,25 +2449,25 @@ p_degats:
 	addq.l	#2,sp
 	bra	.zero
 .e:	clr.w	(a3)
-	cmp.w	#SANS_ECRAN,O_ECRAN_X(a5,d7.w)
+	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d7.w)
 	beq	.g
 	cmp.w	#13,O_TYPE(a5,d7.w)
 	beq	.g
 	moveq	#1,d0
-	bsr	m_hasard
+	bsr	m_random
 	tst.w	d0
 	bne	.g
 	move.w	d4,d0
 	moveq	#1,d1
 	bsr	F_2df6d
 .g:	moveq	#$63,d0			; une fois sur 100 : destruction directe
-	bsr	m_hasard
+	bsr	m_random
 	tst.w	d0
 	bne	.sys
 	addq.l	#2,sp
 	tst.w	d4
 	beq	.g1
-	cmp.w	G_AILIER(a5),d4
+	cmp.w	G_WINGMAN(a5),d4
 	beq	.g1
 	OW	O_TYPE,d4,d0
 	cmp.w	#12,d0
@@ -2477,10 +2477,10 @@ p_degats:
 	OW	O_TYPE,d4,d0
 	cmp.w	#12,d0
 	blt	.zero
-	cmp.w	#-1,G_AILIER(a5)
+	cmp.w	#-1,G_WINGMAN(a5)
 	beq	.zero
 	NONMOD	50
-.g3:	OW	O_EQUIPE,d4,d0
+.g3:	OW	O_TEAM,d4,d0
 	cmp.w	#1,d0
 	bne	.g4
 	move.w	d4,d0
@@ -2505,7 +2505,7 @@ p_degats:
 	bra	.f
 .zero:	moveq	#0,d0
 .f:	ext.l	d0
-	SORTIE
+	LEAVE
 F_5537:					; secousse de l'ecran du joueur
 	cmp.w	#3,$6624(a5)
 	bgt	.f
@@ -2513,7 +2513,7 @@ F_5537:					; secousse de l'ecran du joueur
 .f:	rts
 ; d0.w = src, d1.w = n : n debris autour de src (classes DGROUP:D54).
 F_2df6d:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	move.w	d1,d6
 	bra	.s
@@ -2522,7 +2522,7 @@ F_2df6d:
 	cmp.w	#-1,d5
 	beq	.f
 	moveq	#2,d0
-	bsr	m_hasard
+	bsr	m_random
 	add.w	d0,d0
 	move.w	$d54(a5,d0.w),d1
 	moveq	#-1,d2
@@ -2532,15 +2532,15 @@ F_2df6d:
 	OV	O_POS,d5,a2,d0
 	moveq	#10,d0
 	move.l	a2,a0
-	bsr	vecteur_hasard
+	bsr	vector_random
 	OV	O_POS,d4,a0,d0
 	move.l	a2,a1
 	bsr	v_plus
-	OV	O_VIT,d5,a0,d0
+	OV	O_SPEED,d5,a0,d0
 	moveq	#6,d0
-	bsr	vecteur_hasard
+	bsr	vector_random
 .s:	dbra	d6,.k
-.f:	SORTIE
+.f:	LEAVE
 ; d0.w = src, d1.w = tgt : messages radio d'une victoire (ailier).
 F_2d2b8:
 	movem.l	d4-d6,-(sp)
@@ -2549,32 +2549,32 @@ F_2d2b8:
 	OW	O_TYPE,d4,d0
 	cmp.w	#12,d0
 	blt	.f
-	move.w	G_AILIER(a5),d6		; a
-	OB	O_TIREUR,d4,d2		; tireur de src
+	move.w	G_WINGMAN(a5),d6		; a
+	OB	O_SHOOTER,d4,d2		; tireur de src
 	cmp.w	#-1,d6
 	beq	.b
 	cmp.w	d6,d2
 	bne	.b
 	cmp.w	d6,d4
 	beq	.b
-	OW	O_EQUIPE,d5,d0
+	OW	O_TEAM,d5,d0
 	cmp.w	#1,d0
 	bne	.b
 	moveq	#100,d0
-	bsr	m_hasard
+	bsr	m_random
 	cmp.w	#50,d0
 	bge	.f
-	OW	O_ETAT,d4,d0
+	OW	O_STATE,d4,d0
 	cmp.w	#9,d0
 	beq	.f
 	move.w	d6,d0
 	moveq	#5,d1
 	bsr	F_24410
 	bra	.f
-.b:	OW	O_EQUIPE,d2,d0
+.b:	OW	O_TEAM,d2,d0
 	cmp.w	#-1,d2			; (equipe de l'objet -1 : mot haut de l'energie du
 	bne	.b1			; vaisseau 9, mot long en ordre 68000)
-	move.w	O_ENERGIE+4*9(a5),d0
+	move.w	O_ENERGY+4*9(a5),d0
 .b1:	cmp.w	#1,d0
 	bne	.f
 	cmp.w	d6,d5
@@ -2589,7 +2589,7 @@ F_26b0d:
 	movem.l	d4-d5,-(sp)
 	move.w	d0,d4
 	OW	O_VMAX,d4,d5		; v0
-	OL	O_ENERGIE,d4,d0
+	OL	O_ENERGY,d4,d0
 	tst.l	d0
 	bgt	.a
 	moveq	#5,d0
@@ -2607,14 +2607,14 @@ F_26b0d:
 	beq	.f
 	move.w	d4,d0
 	moveq	#0,d1
-	bsr	o_consigne
+	bsr	o_setpoint
 .f:	movem.l	(sp)+,d4-d5
 	rts
 F_26b7d:				; d0.w = i, d1.w = v : energie - v
 	ext.l	d1
 	add.w	d0,d0
 	add.w	d0,d0
-	sub.l	d1,O_ENERGIE(a5,d0.w)
+	sub.l	d1,O_ENERGY(a5,d0.w)
 	rts
 F_26ba5:				; d0.w = i, d1.w = a, d2.w = b : degats moteur + a, bornes [0, b]
 	move.b	O_C3A0(a5,d0.w),d3
@@ -2651,7 +2651,7 @@ F_2d5f5:
 	tst.w	d4
 	beq	.r
 	moveq	#20,d0
-	bsr	m_hasard
+	bsr	m_random
 	add.w	#30,d0
 	OWS	O_BB8E,d4,d0,d1
 	move.w	d4,d0
@@ -2670,7 +2670,7 @@ F_2d78b:
 	move.w	d2,d1
 	move.w	d3,d2
 	bra	F_2db23
-.e:	ENTREE
+.e:	ENTER
 	move.w	d0,d4			; src
 	move.w	d1,d5			; tgt
 	move.w	d3,a4			; k
@@ -2712,7 +2712,7 @@ F_2d78b:
 	moveq	#4,d0
 	bra	.r
 .h:	moveq	#9,d0
-	bsr	m_hasard
+	bsr	m_random
 .r:	tst.w	d0
 	bne	.r1
 	move.w	d5,d0			; 0 : pilote blesse
@@ -2757,11 +2757,11 @@ F_2d78b:
 	bne	.l
 	move.w	d5,d0
 	muls.w	#$33,d0
-	move.b	O_ARMES(a5,d0.l),d0
+	move.b	O_WEAPONS(a5,d0.l),d0
 	ext.w	d0
 	ble	.l
 	subq.w	#1,d0
-	bsr	m_hasard
+	bsr	m_random
 	ext.w	d0			; (octet)
 	ext.w	d0
 	move.b	d0,d1
@@ -2791,10 +2791,10 @@ F_2d78b:
 	move.w	d5,d0
 	bsr	F_26b7d
 	moveq	#1,d0
-	bsr	m_hasard
+	bsr	m_random
 	tst.w	d0
 	bne	.det
-	OL	O_ENERGIE,d5,d0
+	OL	O_ENERGY,d5,d0
 	tst.l	d0
 	bmi	.det
 	bra	.l
@@ -2813,15 +2813,15 @@ F_2d78b:
 	bra	.f
 .zero:	moveq	#0,d0
 .f:	ext.l	d0
-	SORTIE
-PANNES	equ	$D24C			; octets : niveau de panne des systemes du joueur
+	LEAVE
+FAILURES	equ	$D24C			; octets : niveau de panne des systemes du joueur
 F_222c0:				; d0.w = systeme -> 1 si la panne est visible (hasard < niveau^2)
 	move.l	d4,-(sp)
 	move.w	d0,d4
 	moveq	#0,d0
 	moveq	#15,d1
 	bsr	F_ae23
-	move.b	PANNES(a5,d4.w),d1
+	move.b	FAILURES(a5,d4.w),d1
 	ext.w	d1
 	muls.w	d1,d1
 	cmp.w	d1,d0
@@ -2836,13 +2836,13 @@ F_2238c:
 	move.w	d0,d4
 	ext.w	d1
 	ext.w	d2
-	move.b	PANNES(a5,d4.w),d3
+	move.b	FAILURES(a5,d4.w),d3
 	ext.w	d3
 	add.w	d1,d3
 	cmp.w	d2,d3
 	ble	.a
 	move.w	d2,d3
-.a:	move.b	d3,PANNES(a5,d4.w)
+.a:	move.b	d3,FAILURES(a5,d4.w)
 	move.w	d4,d0
 	bsr	F_222c0
 	tst.w	d0
@@ -2850,9 +2850,9 @@ F_2238c:
 	cmp.w	#3,d4
 	bne	.b
 	move.l	#$222fa,d0
-	bsr	appel_affichage
+	bsr	call_display
 	move.l	#$222fa,d0
-	bsr	appel_affichage
+	bsr	call_display
 .b:	moveq	#0,d0
 	bsr	F_22029
 	cmp.w	#2,d0
@@ -2862,8 +2862,8 @@ F_2238c:
 	cmp.w	#1,d0
 	bne	.d
 .c:	move.l	#$2232d,d0
-	bsr	appel_affichage
-.d:	move.b	PANNES(a5,d4.w),d0
+	bsr	call_display
+.d:	move.b	FAILURES(a5,d4.w),d0
 	ext.w	d0
 	ext.l	d0
 	move.l	(sp)+,d4
@@ -2890,7 +2890,7 @@ F_2daa3:				; d0.w = i : boucliers maximaux diminues
 	rts
 ; d0.w = src, d1.w = deg, d2.w = k -> d0 : degats aux systemes du joueur (0x2db23).
 F_2db23:
-	ENTREE
+	ENTER
 	move.w	d0,d4			; src
 	move.w	d1,d6
 	move.w	d2,a4			; k
@@ -2919,21 +2919,21 @@ F_2db23:
 	bge	.z5
 	moveq	#1,d6			; si
 .z5:	moveq	#10,d0
-	bsr	m_hasard
+	bsr	m_random
 	move.b	d0,d7
 	ext.w	d7			; tirage
 	add.w	d6,O_C17A(a5)
 	cmp.w	#1,d6
 	ble	.l
 	moveq	#3,d0			; (choix de la voix)
-	bsr	m_hasard
+	bsr	m_random
 	move.l	#$247fe,d0
-	bsr	appel_affichage
+	bsr	call_display
 .l:	tst.w	d6
 	ble	.zero
 	subq.w	#1,d6
 	moveq	#9,d0
-	bsr	m_hasard
+	bsr	m_random
 	add.w	d0,d0
 	move.w	d5,d1
 	mulu.w	#$14,d1
@@ -2980,7 +2980,7 @@ F_2db23:
 	addq.w	#1,d6
 	bra	.l
 .r2a:	moveq	#3,d0
-	bsr	m_hasard
+	bsr	m_random
 	tst.w	d0
 	beq	.det
 	moveq	#1,d0
@@ -3015,8 +3015,8 @@ F_2db23:
 	bsr	F_2d5f5
 	subq.w	#1,d6
 	bra	.l
-.r4a:	move.w	O_CLASSE(a5),d0
-	bsr	fiche_classe
+.r4a:	move.w	O_CLASS(a5),d0
+	bsr	record_class
 	move.b	O_D22C(a5),d0
 	ext.w	d0
 	cmp.w	$10(a0),d0
@@ -3028,17 +3028,17 @@ F_2db23:
 	beq	.r5a
 	addq.w	#1,d6
 	bra	.l
-.r5a:	move.b	O_ARMES(a5),d0
+.r5a:	move.b	O_WEAPONS(a5),d0
 	ext.w	d0
 	ble	.l
 	subq.w	#1,d0
-	bsr	m_hasard
+	bsr	m_random
 	move.b	d0,d1
 	ext.w	d1
 	moveq	#0,d0
 	bsr	F_2c9c0
 	move.l	#$2232d,d0
-	bsr	appel_affichage
+	bsr	call_display
 	bra	.l
 .r6:	cmp.w	#6,d0
 	bne	.r7
@@ -3056,20 +3056,20 @@ F_2db23:
 	bra	.l
 .r7:	cmp.w	#7,d0
 	bne	.r8
-	move.w	O_CLASSE(a5),d0		; 7 : energie
-	bsr	fiche_classe
+	move.w	O_CLASS(a5),d0		; 7 : energie
+	bsr	record_class
 	move.l	$c(a0),d1
 	divs.l	#4,d1
 	moveq	#0,d0
 	bsr	F_26b7d
 	moveq	#1,d0
-	bsr	m_hasard
+	bsr	m_random
 	tst.w	d0
 	bne	.det
-	tst.l	O_ENERGIE(a5)
+	tst.l	O_ENERGY(a5)
 	bmi	.det
 	move.l	#$2232d,d0
-	bsr	appel_affichage
+	bsr	call_display
 	bra	.l
 .r8:	cmp.w	#8,d0
 	bne	.l
@@ -3098,7 +3098,7 @@ F_2db23:
 	bra	.f
 .zero:	moveq	#0,d0
 .f:	ext.l	d0
-	SORTIE
+	LEAVE
 
 ; --- destruction d'un vaisseau, victoire (1135, 10C8, 114B) --------------------------------------
 F_30447:				; d0.w = p : pilote p tue
@@ -3148,9 +3148,9 @@ F_2e213:
 .pts:	dc.w	7,10,15,15,25,25,50,75,25,25,25
 F_2e295:				; d0.w = t, d1.w = s
 	add.w	d1,d1
-	cmp.w	#1,O_EQUIPE(a5,d1.w)
+	cmp.w	#1,O_TEAM(a5,d1.w)
 	bne	.f
-	move.w	O_CLASSE(a5,d1.w),d2
+	move.w	O_CLASS(a5,d1.w),d2
 	sub.w	#9,d2
 	move.w	d0,d1			; (autres classes : registre si = t)
 	cmp.w	#12,d2
@@ -3172,7 +3172,7 @@ F_7fff:
 	move.w	d0,d4
 	move.w	d1,d5
 	add.w	d1,d1
-	move.w	O_EQUIPE(a5,d1.w),d0
+	move.w	O_TEAM(a5,d1.w),d0
 	cmp.w	#1,d0
 	bne	.b
 	moveq	#1,d0
@@ -3187,12 +3187,12 @@ F_7fff:
 	moveq	#0,d1
 	bsr	F_ae23
 	bra	.m
-.b:	cmp.w	G_AILIER(a5),d5
+.b:	cmp.w	G_WINGMAN(a5),d5
 	beq	.m
 	tst.w	d0
 	bne	.f
 .m:	move.l	#$7eeb,d0
-	bsr	appel_affichage
+	bsr	call_display
 .f:	movem.l	(sp)+,d4-d5
 .r:	rts
 ; d0.w = t, d1.w = s : victoire de t sur s (musique ; adversaires : radio, points, compteurs).
@@ -3202,7 +3202,7 @@ F_2e30a:
 	move.w	d1,d5
 	bsr	equipe
 	move.w	d0,d6
-	OW	O_EQUIPE,d5,d0
+	OW	O_TEAM,d5,d0
 	sub.w	d0,d6			; (0 : meme equipe)
 	move.w	d4,d0
 	move.w	d5,d1
@@ -3219,7 +3219,7 @@ F_2e30a:
 	bne	.a
 	addq.w	#1,$9e12(a5)
 	bra	.f
-.a:	cmp.w	G_AILIER(a5),d4
+.a:	cmp.w	G_WINGMAN(a5),d4
 	bne	.f
 	addq.w	#1,$9e16(a5)
 .f:	movem.l	(sp)+,d4-d6
@@ -3232,20 +3232,20 @@ equipe:	cmp.w	#10,d0
 	cmp.w	#15,d0
 	bge	.m
 	add.w	d0,d0
-	move.b	O_EQUIPE+1(a5,d0.w),-(sp)
+	move.b	O_TEAM+1(a5,d0.w),-(sp)
 	move.w	(sp)+,d1
-	move.b	O_EQUIPE(a5,d0.w),d1
+	move.b	O_TEAM(a5,d0.w),d1
 	move.w	d1,d0
 	ext.l	d0
 	rts
-.m:	OW	O_EQUIPE,d0,d0
+.m:	OW	O_TEAM,d0,d0
 	ext.l	d0
 	rts
 ; d0.w = s -> d0 = boule de feu (classe 0x31) a la place de s (0x2e36e).
 F_2e36e:
 	movem.l	d4-d6,-(sp)
 	move.w	d0,d4
-	OW	O_TAILLE,d4,d6		; t
+	OW	O_SIZE,d4,d6		; t
 	bsr	F_286b8
 	move.w	d0,d5			; k
 	cmp.w	#-1,d5
@@ -3262,26 +3262,26 @@ F_2e36e:
 	bsr	F_27bc4
 	OV	O_POS,d4,a0,d0
 	OV	O_POS,d5,a1,d0
-	bsr	v_copie
-	OV	O_VIT,d4,a0,d0
-	OV	O_VIT,d5,a1,d0
-	bsr	v_copie
-	move.b	d4,O_TIREUR(a5,d5.w)
-.b:	OB	O_TIREUR,d5,d2
+	bsr	v_copy
+	OV	O_SPEED,d4,a0,d0
+	OV	O_SPEED,d5,a1,d0
+	bsr	v_copy
+	move.b	d4,O_SHOOTER(a5,d5.w)
+.b:	OB	O_SHOOTER,d5,d2
 	move.w	d5,d0
 	moveq	#$31,d1
 	bsr	F_2cacc
-	OW	O_TAILLE,d5,d0
+	OW	O_SIZE,d5,d0
 	mulu.w	d6,d0
 	asr.l	#8,d0
-	OWS	O_TAILLE,d5,d0,d1
+	OWS	O_SIZE,d5,d0,d1
 	move.w	d5,d0
 	ext.l	d0
 	movem.l	(sp)+,d4-d6
 	rts
 ; d0.w = s -> d0 : explosion d'un vaisseau (types 12 et 13) (0x2e449).
-p_explosion_vaisseau:
-	ENTREE
+p_explosion_ship:
+	ENTER
 	move.w	d0,d4
 	move.w	d4,d7
 	add.w	d7,d7
@@ -3297,7 +3297,7 @@ p_explosion_vaisseau:
 	bne	.radio
 	cmp.w	#-1,d5
 	beq	.a1
-	cmp.w	O_GROUPE(a5,d7.w),d5
+	cmp.w	O_GROUP(a5,d7.w),d5
 	beq	.radio
 .a1:	bsr	pourcent
 	cmp.w	#3,d0
@@ -3311,7 +3311,7 @@ p_explosion_vaisseau:
 	cmp.w	#8,d0
 	beq	.c
 	bsr	F_30447
-.c:	cmp.w	G_AILIER(a5),d4
+.c:	cmp.w	G_WINGMAN(a5),d4
 	bne	.d
 	move.w	#1,$9e42(a5)
 	moveq	#0,d6
@@ -3324,12 +3324,12 @@ p_explosion_vaisseau:
 .c2:	addq.w	#1,d6
 	cmp.w	#10,d6
 	blt	.c1
-.c3:	move.w	#-1,G_AILIER(a5)
+.c3:	move.w	#-1,G_WINGMAN(a5)
 .d:	move.w	d4,d0
 	moveq	#9,d1
 	bsr	F_4588f
 	move.w	#8,O_BB8E(a5,d7.w)
-	move.w	O_FICHE(a5,d7.w),d0
+	move.w	O_RECORD(a5,d7.w),d0
 	muls.w	#$2a,d0
 	move.b	#3,$6ea6(a5,d0.l)
 	cmp.w	#13,O_TYPE(a5,d7.w)
@@ -3343,7 +3343,7 @@ p_explosion_vaisseau:
 	move.w	$12(a0),d1
 	move.w	d4,d0
 	bsr	F_2e67f
-	cmp.w	#SANS_ECRAN,O_ECRAN_X(a5,d7.w)
+	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d7.w)
 	beq	.f
 	moveq	#4,d0
 	move.w	d4,d1
@@ -3351,11 +3351,11 @@ p_explosion_vaisseau:
 	bsr	F_84b2
 .f:	move.w	d6,d0
 	ext.l	d0
-	SORTIE
+	LEAVE
 ; d0.w = s, a0 = fiche de sa classe : fin de 0x2cacc pour un vaisseau (boucliers, blindage,
 ; energie, degats a 0, vitesse maximale, pilote, armes ; joueur : armes selectionnees).
-p_fiche_vaisseau:
-	ENTREE
+p_record_ship:
+	ENTER
 	move.w	d0,d4
 	move.l	a0,a2
 	move.w	d4,d0
@@ -3365,7 +3365,7 @@ p_fiche_vaisseau:
 	move.w	$5d(a2),O_C430+2(a5,d0.w)
 	move.w	$5b(a2),$c988(a5,d0.w)
 	move.w	$5d(a2),$c988+2(a5,d0.w)
-	move.l	$c(a2),O_ENERGIE(a5,d0.w)
+	move.l	$c(a2),O_ENERGY(a5,d0.w)
 	add.w	d0,d0
 	move.w	$5f(a2),O_C85E(a5,d0.w)
 	move.w	$61(a2),O_C85E+2(a5,d0.w)
@@ -3378,7 +3378,7 @@ p_fiche_vaisseau:
 	move.b	#4,O_C8B8(a5,d4.w)
 	move.w	d4,d0
 	muls.w	#$33,d0
-	lea	O_ARMES(a5,d0.l),a3	; b
+	lea	O_WEAPONS(a5,d0.l),a3	; b
 	lea	$28(a2),a0
 	move.l	a3,a1
 	moveq	#$33-1,d0
@@ -3398,7 +3398,7 @@ p_fiche_vaisseau:
 	tst.b	5(a4)
 	bne	.kn
 	move.w	1(a4),d0
-	bsr	fiche_classe
+	bsr	record_class
 	cmp.w	#8,2(a0)
 	bne	.km
 	move.w	1(a4),$6630(a5)
@@ -3409,18 +3409,18 @@ p_fiche_vaisseau:
 	bpl	.k
 .e:	OWS	O_BE3A,d4,#100,d0
 	move.b	#-1,O_CA3C(a5,d4.w)
-	SORTIE
+	LEAVE
 
 ; --- creation d'un vaisseau, nouvelle vague (1135, 1150) ----------------------------------------
 ; d0.w = k, d1.w = angle, d2.w = axe (0 tangage, 1 lacet, 2 roulis) : objet tourne, axes
 ; reorthonormes (0x27d1f / 0x27d50 / 0x27d81, puis 0x27c33).
-p_tourner_objet:
-	ENTREE
+p_rotate_object:
+	ENTER
 	move.w	d0,d4
 	move.w	d1,d5
-	OV	O_DROITE,d4,a2,d0
-	lea	O_HAUT-O_DROITE(a2),a0
-	lea	O_AVANT-O_DROITE(a2),a1
+	OV	O_RIGHT,d4,a2,d0
+	lea	O_TOP-O_RIGHT(a2),a0
+	lea	O_FRONT-O_RIGHT(a2),a1
 	moveq	#0,d1
 	tst.w	d2
 	beq	.t
@@ -3429,13 +3429,13 @@ p_tourner_objet:
 	bne	.r
 	moveq	#1,d1			; lacet : droite, avant
 	bra	.t
-.r:	lea	O_HAUT-O_DROITE(a2),a1	; roulis : droite, haut
+.r:	lea	O_TOP-O_RIGHT(a2),a1	; roulis : droite, haut
 .t:	move.w	d5,d0
 	move.w	d4,-(sp)
-	bsr	vol_tourner		; (detruit d0-d7)
+	bsr	flight_rotate		; (detruit d0-d7)
 	move.w	(sp)+,d0
-	bsr	o_reorthonormer
-	SORTIE
+	bsr	o_reorthonormalise
+	LEAVE
 ; d0.w = n -> d0 = adresse du point de navigation n de la mission (DGROUP:689B, 0x4D octets).
 point_nav:
 	mulu.w	#$4d,d0
@@ -3443,7 +3443,7 @@ point_nav:
 	and.l	#$ffff,d0
 	rts
 ; d0.w = fiche p -> a0 = fiche de pilote (DGROUP:6E80, 0x2A octets) ; d0 = son adresse.
-fiche_pilote:
+record_pilot:
 	mulu.w	#$2a,d0
 	add.w	#$6e80,d0
 	and.l	#$ffff,d0
@@ -3455,19 +3455,19 @@ F_31763:
 	move.w	d0,d4
 	clr.b	O_C236(a5,d4.w)
 	bsr	F_44e3f
-	OWS	O_ETAT,d4,#-1,d0
-	OW	O_GROUPE,d4,d5		; di
+	OWS	O_STATE,d4,#-1,d0
+	OW	O_GROUP,d4,d5		; di
 	move.w	$c178(a5),d0
 	bsr	point_nav
 	lea	(a5,d0.l),a0
 	OV	O_ADC4,d4,a1,d0
-	bsr	v_copie
-	OW	O_ORDRE,d4,d0
+	bsr	v_copy
+	OW	O_ORDER,d4,d0
 	cmp.w	#1,d0
 	blt	.a
 	cmp.w	#4,d0
 	bgt	.a
-	OWS	O_GROUPE,d4,d5,d0
+	OWS	O_GROUP,d4,d5,d0
 	bra	.p
 .a:	cmp.w	#6,d0
 	bne	.b
@@ -3475,13 +3475,13 @@ F_31763:
 	bsr	point_nav
 	lea	(a5,d0.l),a0
 	OV	O_ADC4,d4,a1,d0
-	bsr	v_copie
+	bsr	v_copy
 	bra	.p
 .b:	cmp.w	#7,d0		; etape 7, manoeuvre 0 ; hors equipe 1 : comme 10
 	bne.s	.b10
 	OWS	O_C364,d4,#7,d0
 	OWS	O_MANOEUVRE,d4,#0,d0
-	OW	O_EQUIPE,d4,d0
+	OW	O_TEAM,d4,d0
 	cmp.w	#1,d0
 	beq	.p
 	bra.s	.b11
@@ -3493,19 +3493,19 @@ F_31763:
 	bra	.p
 .b8:	cmp.w	#8,d0		; vaisseau scripte : script a l'adresse du "pilote" (0x3e769)
 	bne	.p
-	OW	O_PILOTE,d4,d0
+	OW	O_PILOT,d4,d0
 	OWS	$c670,d4,d0,d1
-	OWS	O_PILOTE,d4,#2,d0
+	OWS	O_PILOT,d4,#2,d0
 	move.w	d4,d0
 	bsr	F_3e769
-.p:	OW	O_PILOTE,d4,d0
+.p:	OW	O_PILOT,d4,d0
 	moveq	#-1,d1
 	cmp.w	#4,d0
 	ble	.p1
 	move.w	d0,d1
 	subq.w	#5,d1
 .p1:	move.b	d1,O_D1A2(a5,d4.w)
-	clr.b	O_AGR(a5,d4.w)
+	clr.b	O_ENL(a5,d4.w)
 	movem.l	(sp)+,d4-d5
 	rts
 
@@ -3529,15 +3529,15 @@ F_3e769:
 .c1:	cmp.w	#1,d0
 	bne.s	.c2
 	move.w	(a2)+,d0
-	OWS	O_VISE_L,d4,d0,d1
+	OWS	O_AIMED_L,d4,d0,d1
 	move.w	(a2)+,d0
-	OWS	O_VISE_T,d4,d0,d1
+	OWS	O_AIMED_T,d4,d0,d1
 	move.w	(a2)+,d0
-	OWS	O_VISE_R,d4,d0,d1
+	OWS	O_AIMED_R,d4,d0,d1
 	move.w	(a2)+,d0
 	ext.l	d0
 	asl.l	#8,d0
-	OLS	O_CONSIGNE,d4,d0,d1
+	OLS	O_SETPOINT,d4,d0,d1
 	bra.s	.f
 .c2:	cmp.w	#2,d0
 	bne.s	.c3
@@ -3552,7 +3552,7 @@ F_3e769:
 	bra.s	.f
 .c4:	cmp.w	#4,d0
 	bne.s	.f
-	OWS	O_ETAT,d4,#1,d0
+	OWS	O_STATE,d4,#1,d0
 .f:	move.l	a2,d0
 	sub.l	a5,d0
 	OWS	$c670,d4,d0,d1
@@ -3560,7 +3560,7 @@ F_3e769:
 	rts
 ; d0.w = k, d1.w = p, d2.w = n : vaisseau k d'apres la fiche de pilote p, au point n (0x314aa).
 F_314aa:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	move.w	d1,d5
 	move.w	d4,d7
@@ -3578,17 +3578,17 @@ F_314aa:
 	clr.w	$c670(a5,d7.w)
 	clr.w	$b7b6(a5,d7.w)
 	move.b	#1,O_B84A(a5,d4.w)
-	move.w	d5,O_FICHE(a5,d7.w)
+	move.w	d5,O_RECORD(a5,d7.w)
 	move.b	d2,O_C16E(a5,d4.w)
 	move.w	d5,d0
-	bsr	fiche_pilote
+	bsr	record_pilot
 	move.l	a0,a3			; f
 	move.b	8(a3),d0		; position = point + decalage
 	ext.w	d0
 	bsr	point_nav
 	lea	(a5,d0.l),a0
 	OV	O_POS,d4,a1,d0
-	bsr	v_copie
+	bsr	v_copy
 	lea	9(a3),a0
 	OV	O_POS,d4,a1,d0
 	bsr	v_plus
@@ -3596,45 +3596,45 @@ F_314aa:
 	neg.w	d1
 	move.w	d4,d0
 	moveq	#1,d2
-	bsr	p_tourner_objet
+	bsr	p_rotate_object
 	move.w	$17(a3),d1
 	neg.w	d1
 	move.w	d4,d0
 	moveq	#0,d2
-	bsr	p_tourner_objet
+	bsr	p_rotate_object
 	move.w	$19(a3),d1
 	move.w	d4,d0
 	moveq	#2,d2
-	bsr	p_tourner_objet
-	move.w	2(a3),O_EQUIPE(a5,d7.w)
+	bsr	p_rotate_object
+	move.w	2(a3),O_TEAM(a5,d7.w)
 	move.w	$1c(a3),d0
 	ext.l	d0
 	asl.l	#8,d0
-	OLS	O_CONSIGNE,d4,d0,d1
-	move.w	$20(a3),O_PILOTE(a5,d7.w)
+	OLS	O_SETPOINT,d4,d0,d1
+	move.w	$20(a3),O_PILOT(a5,d7.w)
 	move.w	6(a3),d1
 	move.w	d4,d0
 	bsr	F_4573c
 	move.b	$29(a3),d0
 	ext.w	d0
-	move.w	d0,O_GROUPE(a5,d7.w)
+	move.w	d0,O_GROUP(a5,d7.w)
 	move.b	$27(a3),d0
 	ext.w	d0
 	bsr	F_45353
-	move.w	d0,O_CHEF(a5,d7.w)
+	move.w	d0,O_LEADER(a5,d7.w)
 	move.w	d4,d0
 	move.l	a3,a0
 	bsr	F_313b8
-	OV	O_VIT,d4,a0,d0
+	OV	O_SPEED,d4,a0,d0
 	bsr	v_zero
 	move.w	d4,d0
 	bsr	F_31763
-	SORTIE
+	LEAVE
 ; d0.w = k : duree des decisions (CA4C) et decalage (C9B0) du vaisseau k (0x3160b).
 F_3160b:
 	movem.l	d4-d5,-(sp)
 	move.w	d0,d4
-	OW	O_PILOTE,d4,d0
+	OW	O_PILOT,d4,d0
 	add.w	d0,d0
 	move.b	$10d4(a5,d0.w),O_CA4C(a5,d4.w)
 	move.b	#1,O_C9B0(a5,d4.w)
@@ -3664,7 +3664,7 @@ F_3160b:
 	rts
 F_30598:				; d0.w = k : ordre 7, vaisseau en attente (type 1)
 	add.w	d0,d0
-	cmp.w	#7,O_ORDRE(a5,d0.w)
+	cmp.w	#7,O_ORDER(a5,d0.w)
 	bne	.f
 	move.w	O_TYPE(a5,d0.w),O_BB8E(a5,d0.w)
 	move.w	#1,O_TYPE(a5,d0.w)
@@ -3707,13 +3707,13 @@ F_30538:				; d0.w = x -> 1 si le pilote x est disponible
 ; (0x49150) au point n + decalage de la fiche, rayon +0x1C + 3000, nombre +0x20 -> d0 = di (0x312dd :
 ; le numero de la fiche dans la vague, comme l'original).
 F_3166d:
-	ENTREE_L 12
+	ENTER_L 12
 	move.w	d0,d5			; p
 	move.w	d1,d6			; n
 	move.w	d2,d4			; di
 	cmp.w	#-1,d5
 	beq	.non
-	bsr	fiche_pilote
+	bsr	record_pilot
 	move.l	a0,a3			; f
 	move.w	(a3),d7			; typ
 	cmp.w	#$16,d7
@@ -3724,7 +3724,7 @@ F_3166d:
 	mulu	#$4d,d0
 	lea	$689b(a5,d0.l),a0
 	lea	-12(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	9(a3),a0
 	bsr	v_plus
 	move.w	d7,d0
@@ -3735,7 +3735,7 @@ F_3166d:
 	bsr	F_49150
 	move.w	d4,d0
 	ext.l	d0
-	SORTIE_L
+	LEAVE_L
 .a:	move.w	d5,d0
 	bsr	F_45353
 	cmp.w	#-1,d0
@@ -3775,10 +3775,10 @@ F_3166d:
 	bra	.f
 .non:	moveq	#-1,d0
 .f:	ext.l	d0
-	SORTIE_L
+	LEAVE_L
 ; d0.w = k, d1.w = dmin -> 1 si la place de k est libre (assez loin du joueur, rien a 2 rayons).
 F_3121b:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	move.w	d1,d6
 	moveq	#0,d1
@@ -3793,12 +3793,12 @@ F_3121b:
 	blt	.n
 	OV	O_POS,d5,a0,d0
 	lea	G_COLLISION(a5),a1
-	bsr	v_copie
+	bsr	v_copy
 	OV	O_POS,d4,a0,d0
 	lea	G_COLLISION(a5),a1
-	bsr	v_moins
-	OW	O_RAYON,d5,d0
-	OW	O_RAYON,d4,d1
+	bsr	v_minus
+	OW	O_RADIUS,d5,d0
+	OW	O_RADIUS,d4,d1
 	add.w	d1,d0
 	add.w	d0,d0
 	lea	G_COLLISION(a5),a0
@@ -3811,21 +3811,21 @@ F_3121b:
 	moveq	#1,d0
 	bra	.f
 .non:	moveq	#0,d0
-.f:	SORTIE
+.f:	LEAVE
 ; d0.w = k, d1.w = dmin, d2.w = dmax : placement au hasard autour du joueur (0x312a4).
 F_312a4:
 	cmp.w	#-1,d0
 	beq	.r
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	move.w	d1,d5
 	move.w	d2,d6
 	bra	.t
 .p:	move.w	d6,d0
-	bsr	m_hasard
+	bsr	m_random
 	OV	O_POS,d4,a2,d1
 	move.l	a2,a0
-	bsr	vecteur_hasard
+	bsr	vector_random
 	lea	O_POS(a5),a0
 	move.l	a2,a1
 	bsr	v_plus
@@ -3834,14 +3834,14 @@ F_312a4:
 	bsr	F_3121b
 	tst.w	d0
 	beq	.p
-	SORTIE
+	LEAVE
 .r:	rts
 ; d0 = adresse de la fiche de vague : debut d'une vague (affichage, escortes) (0x30dfc).
 F_30dfc:
 	movem.l	d4-d6,-(sp)
 	move.l	d0,d4			; f
 	move.l	#$5363,d0
-	bsr	appel_affichage
+	bsr	call_display
 	moveq	#0,d5			; types 13 : memoire des images rendue (0x30771)
 .t13:	move.w	d5,d1
 	add.w	d1,d1
@@ -3913,7 +3913,7 @@ F_30dfc:
 	cmp.w	#2,d5
 	blt	.e2
 	move.l	#$5386,d0
-	bsr	appel_affichage
+	bsr	call_display
 	movem.l	(sp)+,d4-d6
 	rts
 F_6b50:					; bonus de temps (mot long 9D9C)
@@ -3943,11 +3943,11 @@ F_6b9b:					; temps de la vague (9D96)
 ; Vague suivante : TrainSim (musique, temps) ; vaisseaux de la fiche de vague crees et places
 ; entre 5 000 et 10 000 du joueur (0x312dd).
 F_312dd:
-	ENTREE
+	ENTER
 	tst.w	G_TRAINSIM(a5)
 	beq	.a
 	move.l	#$7eeb,d0
-	bsr	appel_affichage
+	bsr	call_display
 	move.w	#$1e,d0
 	cmp.w	#-1,$660b(a5)
 	bne	.a0
@@ -4000,10 +4000,10 @@ F_312dd:
 	blt	.d
 	bra	.f
 .fin:	move.w	#-1,$660b(a5)
-.f:	SORTIE
+.f:	LEAVE
 ; d0.w = k, a0 = fiche de pilote f : formation predefinie (0x313b8).
 F_313b8:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	move.l	a0,a2			; f
 	cmp.b	#-1,$28(a2)
@@ -4018,7 +4018,7 @@ F_313b8:
 	bsr	F_45353
 	move.w	d0,d5
 	move.w	d6,d0
-	bsr	fiche_pilote
+	bsr	record_pilot
 	move.l	a0,a3
 	bra	.c
 .d:	move.l	a2,a0			; places dans la table FE4
@@ -4052,27 +4052,27 @@ F_313b8:
 	bsr	point_nav
 	lea	(a5,d0.l),a0
 	OV	O_POS,d4,a1,d0
-	bsr	v_copie
+	bsr	v_copy
 	lea	9(a3),a0
 	OV	O_POS,d4,a1,d0
 	bsr	v_plus
-	OV	O_AVANT,d4,a1,d0
+	OV	O_FRONT,d4,a1,d0
 	move.w	4(a4),d0
 	OV	O_POS,d4,a0,d1
-	bsr	v_decaler
-	OV	O_HAUT,d4,a1,d0
+	bsr	v_shift
+	OV	O_TOP,d4,a1,d0
 	move.w	2(a4),d0
 	OV	O_POS,d4,a0,d1
-	bsr	v_decaler
-	OV	O_DROITE,d4,a1,d0
+	bsr	v_shift
+	OV	O_RIGHT,d4,a1,d0
 	move.w	(a4),d0
 	OV	O_POS,d4,a0,d1
-	bsr	v_decaler
+	bsr	v_shift
 	move.w	$1c(a3),d0
 	ext.l	d0
 	asl.l	#8,d0
-	OLS	O_CONSIGNE,d4,d0,d1
-.f:	SORTIE
+	OLS	O_SETPOINT,d4,d0,d1
+.f:	LEAVE
 .place:					; a0 = fiche -> d0.w = FE4 + octet +0x28 x 0x30 + octet +0x1B x 6
 	move.b	$28(a0),d0
 	ext.w	d0
@@ -4113,7 +4113,7 @@ F_6e09:
 	dbra	d1,.d
 	move.l	sp,a0
 	bsr	m_long
-	bsr	en_mot
+	bsr	en_word
 	cmp.w	$2b(a5,d5.l),d0
 	blt	.t
 .n:	add.l	#$4d,d5
@@ -4135,13 +4135,13 @@ F_55be:
 	bne	.a
 	tst.w	G_TRAINSIM(a5)
 	bne	.a
-	move.w	G_PAS(a5),d0
+	move.w	G_STEP(a5),d0
 	and.w	#$1f,d0
 	bne	.a0
 	bsr	F_6e09
 .a0:	tst.w	$bff6(a5)
 	beq	.a
-	move.w	G_PAS(a5),d0
+	move.w	G_STEP(a5),d0
 	and.w	#$f,d0
 	bne	.a
 	bsr	F_49196
@@ -4153,7 +4153,7 @@ F_55be:
 	add.w	#$a868,d0
 	bsr	F_5549
 	move.l	#$7a46,d0
-	bsr	appel_affichage
+	bsr	call_display
 	addq.w	#1,d4
 	cmp.w	#6,d4
 	blt	.v
@@ -4164,18 +4164,18 @@ F_55be:
 .f:	move.l	(sp)+,d4
 	rts
 F_450da:
-	lea	O_MENACE(a5),a0
+	lea	O_THREAT(a5),a0
 	moveq	#10-1,d0
 .c:	move.w	#-1,(a0)+
 	dbra	d0,.c
 	rts
 ; d0.w = s : fumee d'un vaisseau endommage (0x2b67b, type 12).
-p_fumee:
-	ENTREE
+p_smoke:
+	ENTER
 	move.w	d0,d4
 	move.w	d4,d7
 	add.w	d7,d7
-	cmp.w	#SANS_ECRAN,O_ECRAN_X(a5,d7.w)
+	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d7.w)
 	beq	.f
 	move.w	$c752(a5),d0
 	and.w	#3,d0
@@ -4192,27 +4192,27 @@ p_fumee:
 	cmp.w	#-1,d5
 	beq	.f
 	OV	O_POS,d5,a2,d0		; position de k = position de s - avant x rayon
-	OV	O_AVANT,d4,a0,d0
+	OV	O_FRONT,d4,a0,d0
 	move.l	a2,a1
-	bsr	v_copie
-	OW	O_RAYON,d4,d0
+	bsr	v_copy
+	OW	O_RADIUS,d4,d0
 	ext.l	d0
 	asl.l	#8,d0
 	neg.l	d0
 	move.l	a2,a0
-	bsr	v_fois
+	bsr	v_times
 	OV	O_POS,d4,a0,d0
 	move.l	a2,a1
 	bsr	v_plus
 	lea	-12(sp),sp
 	moveq	#20,d0
 	move.l	sp,a0
-	bsr	vecteur_hasard
+	bsr	vector_random
 	move.l	sp,a0
 	move.l	a2,a1
 	bsr	v_plus
 	lea	12(sp),sp
-	OV	O_VIT,d5,a0,d0
+	OV	O_SPEED,d5,a0,d0
 	bsr	v_zero
 	moveq	#2,d0
 	moveq	#0,d1
@@ -4222,8 +4222,8 @@ p_fumee:
 	move.w	d5,d0
 	move.w	d4,d2
 	bsr	F_2cacc
-	OW	O_TAILLE,d4,d0
-	OWS	O_TAILLE,d5,d0,d1
+	OW	O_SIZE,d4,d0
+	OWS	O_SIZE,d5,d0,d1
 	moveq	#3,d0
 	moveq	#0,d1
 	bsr	F_ae23
@@ -4233,11 +4233,11 @@ p_fumee:
 	move.w	d4,d1
 	moveq	#-2,d2
 	bsr	F_84b2
-.f:	SORTIE
+.f:	LEAVE
 F_2b67b:				; d0.w = s : animation ou fumee
 	OW	O_TYPE,d0,d1
 	cmp.w	#12,d1
-	beq	p_fumee
+	beq	p_smoke
 	cmp.w	#5,d1
 	beq	F_2b534
 	cmp.w	#6,d1
@@ -4251,7 +4251,7 @@ F_2b67b:				; d0.w = s : animation ou fumee
 	rts
 ; d0.w = i : missile, explosion pres d'un vaisseau (0x43536).
 F_43536:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	OW	O_BB8E,d4,d0
 	cmp.w	#-1,d0
@@ -4273,7 +4273,7 @@ F_43536:
 	cmp.w	#$32,d6
 	bge	.n
 	moveq	#7,d0
-	bsr	m_hasard
+	bsr	m_random
 	tst.w	d0
 	bne	.n
 .x:	move.w	d4,d0
@@ -4283,7 +4283,7 @@ F_43536:
 .n:	addq.w	#1,d5
 	cmp.w	#10,d5
 	blt	.s
-.f:	SORTIE
+.f:	LEAVE
 F_2d245:				; tri des candidats (D240) par distance (BE58)
 	moveq	#0,d2
 	move.b	$6649(a5),d2
@@ -4313,7 +4313,7 @@ F_2d245:				; tri des candidats (D240) par distance (BE58)
 .in:	addq.w	#1,d0
 	bra	.i
 .f:	rts
-p_candidat:				; d0.w = s : candidat (distance G_DIST)
+p_candidate:				; d0.w = s : candidat (distance G_DIST)
 	move.b	$6649(a5),d1
 	ext.w	d1
 	move.b	d0,$d240(a5,d1.w)
@@ -4321,40 +4321,40 @@ p_candidat:				; d0.w = s : candidat (distance G_DIST)
 	move.w	G_DIST(a5),$be58(a5,d1.w)
 	addq.b	#1,$6649(a5)
 	rts
-p_viser_et_foncer:			; d0.w = i : viser G_VEC, vitesse de la classe + 10
+p_aim_and_rush:			; d0.w = i : viser G_VEC, vitesse de la classe + 10
 	move.l	d4,-(sp)
 	move.w	d0,d4
 	lea	-12(sp),sp
 	lea	G_VEC(a5),a0
 	move.l	sp,a1
-	bsr	v_copie
+	bsr	v_copy
 	move.w	d4,d0
 	moveq	#0,d1
 	move.l	sp,a0
-	bsr	p_viser_vec
+	bsr	p_aim_vec
 	lea	12(sp),sp
 	move.w	d4,d0
 	move.l	(sp)+,d4
-p_foncer:
+p_rush:
 	move.l	d0,-(sp)
 	bsr	F_26ad0
 	add.l	#10,d0
 	asl.l	#8,d0
 	move.l	(sp)+,d1
-	OLS	O_CONSIGNE,d1,d0,d2
+	OLS	O_SETPOINT,d1,d0,d2
 	rts
 ; d0.w = i : leurre 0x1D, suit sa cible ou en cherche une (0x435b0).
 F_435b0:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	tst.w	G_COS_I(a5)
 	blt	.a
-	cmp.b	#-1,O_CIBLE(a5,d4.w)
+	cmp.b	#-1,O_TARGET(a5,d4.w)
 	beq	.a
 	move.w	d4,d0
-	bsr	p_viser_et_foncer
+	bsr	p_aim_and_rush
 	bra	.f
-.a:	move.b	#-1,O_CIBLE(a5,d4.w)
+.a:	move.b	#-1,O_TARGET(a5,d4.w)
 	clr.b	$6649(a5)
 	moveq	#0,d5
 .s:	cmp.w	d4,d5
@@ -4372,7 +4372,7 @@ F_435b0:
 	tst.w	G_COS_J(a5)
 	bge	.n
 	move.w	d5,d0
-	bsr	p_candidat
+	bsr	p_candidate
 .n:	addq.w	#1,d5
 	cmp.w	#10,d5
 	blt	.s
@@ -4398,31 +4398,31 @@ F_435b0:
 	beq	.pc
 	addq.w	#1,d7
 	bra	.k
-.pc:	move.b	d0,O_CIBLE(a5,d4.w)
+.pc:	move.b	d0,O_TARGET(a5,d4.w)
 	moveq	#0,d6
 .pn:	subq.w	#1,d6
 	bra	.p
-.e:	cmp.b	#-1,O_CIBLE(a5,d4.w)
+.e:	cmp.b	#-1,O_TARGET(a5,d4.w)
 	bne	.f
 	move.w	d4,d0
 	move.w	d4,d1
 	bsr	F_2e7c5
-.f:	SORTIE
+.f:	LEAVE
 ; d0.w = i : leurre 0x1E, actif (C364 = 4) : choisit le vaisseau le plus proche puis le vise.
 F_436e0:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	OW	O_C364,d4,d0
 	cmp.w	#4,d0
 	bne	.f
-	cmp.b	#-1,O_CIBLE(a5,d4.w)
+	cmp.b	#-1,O_TARGET(a5,d4.w)
 	beq	.a
 	move.w	d4,d0
-	bsr	p_viser_et_foncer
+	bsr	p_aim_and_rush
 	bra	.f
 .a:	clr.b	$6649(a5)
-	OB	O_TIREUR,d4,d6
-	OW	O_EQUIPE,d6,d6		; equipe du tireur
+	OB	O_SHOOTER,d4,d6
+	OW	O_TEAM,d6,d6		; equipe du tireur
 	moveq	#0,d5
 .s:	cmp.w	d4,d5
 	beq	.n
@@ -4430,7 +4430,7 @@ F_436e0:
 	add.w	d0,d0
 	cmp.w	#12,O_TYPE(a5,d0.w)
 	blt	.n
-	cmp.w	O_EQUIPE(a5,d0.w),d6
+	cmp.w	O_TEAM(a5,d0.w),d6
 	bne	.d
 	cmp.b	#-1,O_BFD6(a5,d5.w)
 	bne	.n
@@ -4441,15 +4441,15 @@ F_436e0:
 	cmp.w	#9000,d0
 	bge	.n
 	move.w	d5,d0
-	bsr	p_candidat
+	bsr	p_candidate
 .n:	addq.w	#1,d5
 	cmp.w	#10,d5
 	blt	.s
 	bsr	F_2d245
 	tst.b	$6649(a5)
 	ble	.f
-	move.b	$d240(a5),O_CIBLE(a5,d4.w)
-.f:	SORTIE
+	move.b	$d240(a5),O_TARGET(a5,d4.w)
+.f:	LEAVE
 ; d0.w = i : decision de l'objet i selon son type (0x2c0d0).
 F_2c0d0:
 	cmp.w	#4,$ac(a5)
@@ -4474,7 +4474,7 @@ F_2c0d0:
 	bne	.r
 	move.l	d4,-(sp)		; leurres, tous les 4 pas (ou celui de 6626)
 	move.w	d0,d4
-	move.w	G_PAS(a5),d0
+	move.w	G_STEP(a5),d0
 	ext.l	d0
 	divs.w	#4,d0
 	swap	d0
@@ -4482,16 +4482,16 @@ F_2c0d0:
 	beq	.b
 	cmp.w	$6626(a5),d4
 	bne	.f
-.b:	OB	O_CIBLE,d4,d1
+.b:	OB	O_TARGET,d4,d1
 	cmp.w	#-1,d1
 	beq	.c
 	move.w	d4,d0
 	bsr	F_27ead
-.c:	OW	O_CLASSE,d4,d1
+.c:	OW	O_CLASS,d4,d1
 	move.w	d4,d0
 	cmp.w	#$1c,d1
 	bne	.c1
-	bsr	p_foncer
+	bsr	p_rush
 	bra	.f
 .c1:	cmp.w	#$1d,d1
 	bne	.c2
@@ -4503,7 +4503,7 @@ F_2c0d0:
 	bra	.f
 .c3:	cmp.w	#$1f,d1
 	bne	.f
-	bsr	p_viser_et_foncer
+	bsr	p_aim_and_rush
 .f:	move.l	(sp)+,d4
 .r:	rts
 .nm:	NONMOD	91
@@ -4552,7 +4552,7 @@ F_2fcbe:
 	ext.w	d0
 	ble	.a
 	addq.w	#1,d0			; n
-	move.w	G_PAS(a5),d1
+	move.w	G_STEP(a5),d1
 	ext.l	d1
 	divs.w	d0,d1
 	swap	d1
@@ -4577,7 +4577,7 @@ F_2fcbe:
 	bsr	fiche
 	move.w	$a(a0),d0		; p
 	move.l	(sp)+,a0
-	move.w	G_PAS(a5),d1
+	move.w	G_STEP(a5),d1
 	ext.l	d1
 	divs.w	d0,d1
 	swap	d1
@@ -4590,7 +4590,7 @@ F_2fcbe:
 .f:	movem.l	(sp)+,d4-d6
 	rts
 F_2fc93:				; d0.w = i : energie - 5 par pas si la consigne est positive
-	OL	O_CONSIGNE,d0,d1
+	OL	O_SETPOINT,d0,d1
 	tst.l	d1
 	ble	.f
 	moveq	#5,d1
@@ -4599,7 +4599,7 @@ F_2fc93:				; d0.w = i : energie - 5 par pas si la consigne est positive
 ; Les objets : premiere passe (animation, collisions, rotations, decision, actionneur, energie),
 ; seconde passe (vitesse et position, boucliers) (0x2b06b).
 F_2b06b:
-	ENTREE
+	ENTER
 	bsr	F_450da
 	moveq	#0,d4
 .p1:	move.w	d4,d7
@@ -4621,7 +4621,7 @@ F_2b06b:
 	bsr	o_rotations
 	cmp.w	#10,d4
 	bge	.b
-	cmp.w	#9,O_ETAT(a5,d7.w)
+	cmp.w	#9,O_STATE(a5,d7.w)
 	beq	.n1
 .b:	tst.w	d4
 	beq	.c
@@ -4634,7 +4634,7 @@ F_2b06b:
 	tst.w	d4
 	beq	.d
 	move.w	d4,d0
-	bsr	o_actionneur
+	bsr	o_actuator
 .d:	cmp.w	#12,O_TYPE(a5,d7.w)
 	bne	.n1
 	move.w	d4,d0
@@ -4648,7 +4648,7 @@ F_2b06b:
 	cmp.w	#3,O_TYPE(a5,d7.w)
 	ble	.n2
 	move.w	d4,d0
-	bsr	o_mouvement
+	bsr	o_motion
 	cmp.w	#12,O_TYPE(a5,d7.w)
 	blt	.n2
 	move.w	d4,d0
@@ -4658,8 +4658,8 @@ F_2b06b:
 .n2:	addq.w	#1,d4
 	cmp.w	#61,d4
 	blt	.p2
-	SORTIE
-CAMERA_OBJET	equ	$3d
+	LEAVE
+CAMERA_OBJECT	equ	$3d
 ; Camera (objet 61) selon le mode de vue (6624) (0x2988d).
 F_2988d:
 	cmp.w	#1,$3bce(a5)
@@ -4668,120 +4668,120 @@ F_2988d:
 .a:	move.w	$6624(a5),d0
 	bne	.b
 	moveq	#0,d0			; cockpit : la camera est le joueur
-	moveq	#CAMERA_OBJET,d1
+	moveq	#CAMERA_OBJECT,d1
 	bsr	F_27bc4
-	lea	O_VIT(a5),a0
-	lea	O_VIT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
+	lea	O_SPEED(a5),a0
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
 	lea	O_POS(a5),a0
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
-	bra	v_copie
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bra	v_copy
 .b:	cmp.w	#4,d0
-	beq	p_vue_poursuite
+	beq	p_view_chase
 	cmp.w	#9,d0
 	bne.s	.b12
 	moveq	#0,d0			; mort du joueur : camera a sa place, vers l'arriere
-	moveq	#CAMERA_OBJET,d1
+	moveq	#CAMERA_OBJECT,d1
 	bsr	F_27bc4
-	lea	O_DROITE+12*CAMERA_OBJET(a5),a0
+	lea	O_RIGHT+12*CAMERA_OBJECT(a5),a0
 	bsr	v_neg
-	lea	O_AVANT+12*CAMERA_OBJET(a5),a0
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a0
 	bsr	v_neg
-	lea	O_VIT(a5),a0
-	lea	O_VIT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
+	lea	O_SPEED(a5),a0
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
 	lea	O_POS(a5),a0
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
-	bra	v_copie
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bra	v_copy
 .b12:	cmp.w	#10,d0
-	beq	p_vue_capsule
+	beq	p_view_capsule
 	cmp.w	#11,d0
-	beq	p_vue_vers_capsule
+	beq	p_view_to_capsule
 	cmp.w	#15,d0
 	bne.s	.c13
-	lea	O_VIT+12*CAMERA_OBJET(a5),a0	; (appontage) la camera avance de sa vitesse,
-	lea	O_POS+12*CAMERA_OBJET(a5),a1	;  tourne (0x2b155), vers ses consignes (0x29800)
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0	; (appontage) la camera avance de sa vitesse,
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1	;  tourne (0x2b155), vers ses consignes (0x29800)
 	bsr	v_plus
-	moveq	#CAMERA_OBJET,d0
+	moveq	#CAMERA_OBJECT,d0
 	bsr	o_rotations
-	bra	p_actionneur_camera
+	bra	p_actuator_camera
 .c13:	cmp.w	#13,d0
 	bne.s	.c12
-	lea	O_VIT+12*CAMERA_OBJET(a5),a0	; (pilote perdu) la camera recule, nez sur le
-	lea	O_POS+12*CAMERA_OBJET(a5),a1	;  joueur
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0	; (pilote perdu) la camera recule, nez sur le
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1	;  joueur
 	bsr	v_plus
-	moveq	#CAMERA_OBJET,d0	; (0x26c90(0))
+	moveq	#CAMERA_OBJECT,d0	; (0x26c90(0))
 	lea	O_POS(a5),a0
-	bra	p_orienter
+	bra	p_orient
 .c12:	cmp.w	#12,d0
 	bne.s	.nm
-	lea	O_DROITE+12*CAMERA_OBJET(a5),a1	; pilote automatique : la camera glisse vers sa
-	lea	O_POS+12*CAMERA_OBJET(a5),a0	;  gauche (10 par pas) et suit le joueur
+	lea	O_RIGHT+12*CAMERA_OBJECT(a5),a1	; pilote automatique : la camera glisse vers sa
+	lea	O_POS+12*CAMERA_OBJECT(a5),a0	;  gauche (10 par pas) et suit le joueur
 	move.l	#-$a00,d0
-	bsr	v_ajout_fois
-	lea	O_VIT+12*CAMERA_OBJET(a5),a0
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	bsr	v_add_times
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
 	bsr	v_plus
-	moveq	#CAMERA_OBJET,d0	; (0x26c90)
+	moveq	#CAMERA_OBJECT,d0	; (0x26c90)
 	lea	O_POS(a5),a0
-	bra	p_orienter
+	bra	p_orient
 .nm:	NONMOD	94
 ; Vue 10 (ejection) : dans la capsule, la camera est l'objet 6600.
-p_vue_capsule:
+p_view_capsule:
 	move.l	d4,-(sp)
 	move.b	$6600(a5),d4
 	ext.w	d4
 	move.w	d4,d0
-	moveq	#CAMERA_OBJET,d1
+	moveq	#CAMERA_OBJECT,d1
 	bsr	F_27bc4
-	OV	O_VIT,d4,a0,d0
-	lea	O_VIT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
+	OV	O_SPEED,d4,a0,d0
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
 	OV	O_POS,d4,a0,d0
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
 	move.l	(sp)+,d4
 	rts
 ; Vue 11 (ejection) : vers l'objet 6600, ramenee a 600 de lui si elle est plus pres ; puis sa
 ; vitesse.
-p_vue_vers_capsule:
-	ENTREE_L 24
+p_view_to_capsule:
+	ENTER_L 24
 	move.b	$6600(a5),d4
 	ext.w	d4
 	OV	O_POS,d4,a0,d0		; d = pos(t) - camera (-12)
 	lea	-12(a6),a1
-	bsr	v_copie
-	lea	O_POS+12*CAMERA_OBJET(a5),a0
-	bsr	v_moins
+	bsr	v_copy
+	lea	O_POS+12*CAMERA_OBJECT(a5),a0
+	bsr	v_minus
 	lea	-12(a6),a0
 	bsr	m_long
 	cmp.l	#$25800,d0
 	bge	.l
 	lea	-12(a6),a0		; u = d normalise (0x2754f) x -600, + d
 	lea	-24(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	-24(a6),a0
 	movem.l	d1-d7,-(sp)
-	bsr	vol_normaliser
+	bsr	flight_normalise
 	movem.l	(sp)+,d1-d7
 	lea	-24(a6),a0
 	move.l	#-$25800,d0
-	bsr	v_fois
+	bsr	v_times
 	lea	-12(a6),a0
 	lea	-24(a6),a1
 	bsr	v_plus
 	lea	-24(a6),a0		; camera += u
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
 	bsr	v_plus
 .l:	lea	-12(a6),a0		; avant = d
-	lea	O_AVANT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
-	moveq	#CAMERA_OBJET,d0
-	bsr	o_reorthonormer
-	lea	O_VIT+12*CAMERA_OBJET(a5),a0
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	moveq	#CAMERA_OBJECT,d0
+	bsr	o_reorthonormalise
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
 	bsr	v_plus
-	SORTIE_L
+	LEAVE_L
 
 ; --- camera scriptee (overlay 0x4a3b0 ; ejection : script DGROUP:2544) ----------------------------
 ; d0.w = script : debut (0x4a6e5) : 3BCE = 1, camera immobile aux axes du monde, premieres
@@ -4789,9 +4789,9 @@ p_vue_vers_capsule:
 F_4a6e5:
 	move.w	#1,$3bce(a5)
 	move.w	d0,-(sp)
-	lea	O_VIT+12*CAMERA_OBJET(a5),a0	; (0x26f4a)
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0	; (0x26f4a)
 	bsr	v_zero
-	moveq	#CAMERA_OBJET,d0
+	moveq	#CAMERA_OBJECT,d0
 	bsr	F_27ae2
 	move.w	(sp)+,$9e9e(a5)
 	bsr	F_4a3b0
@@ -4827,7 +4827,7 @@ F_4a3b0:
 	bhi.s	.d
 	cmp.w	#$d,d0
 	beq.s	.d
-	bsr	cs_commande
+	bsr	cs_command
 .d:	moveq	#0,d4
 	move.w	$9e9e(a5),d4
 	cmp.w	#$d,(a5,d4.l)
@@ -4837,10 +4837,10 @@ F_4a3b0:
 ; Commande d0.w du script (ses arguments : cs_arg) : 0 position de la camera (entiers), 1 ses
 ; rotations (lacet, tangage, roulis), 2 vitesse = avant x n, 9 objet 63 aux axes de la camera,
 ; tourne, vitesse de la camera + son avant x n, 0xA / 0xB / 0xC vitesse / axes / position de 3BCC.
-cs_commande:
+cs_command:
 	tst.w	d0
 	bne.s	.c1
-	lea	O_POS+12*CAMERA_OBJET(a5),a0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a0
 	moveq	#3-1,d1
 .p:	move.w	d1,-(sp)
 	bsr	cs_arg
@@ -4851,46 +4851,46 @@ cs_commande:
 	rts
 .c1:	cmp.w	#1,d0
 	bne.s	.c2
-	moveq	#CAMERA_OBJET,d0
-	bra	cs_tourner
+	moveq	#CAMERA_OBJECT,d0
+	bra	cs_rotate
 .c2:	cmp.w	#2,d0
 	bne.s	.c9
 	bsr	cs_arg
 	lsl.l	#8,d0
-	lea	O_AVANT+12*CAMERA_OBJET(a5),a0
-	lea	O_VIT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a0
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
 	move.l	a1,a0
-	bra	v_fois
+	bra	v_times
 .c9:	cmp.w	#9,d0
 	bne.s	.ca
-	moveq	#CAMERA_OBJET,d0
+	moveq	#CAMERA_OBJECT,d0
 	moveq	#$3f,d1
 	bsr	F_27bc4
 	moveq	#$3f,d0
-	bsr	cs_tourner
+	bsr	cs_rotate
 	bsr	cs_arg
 	lsl.l	#8,d0
-	lea	O_VIT+12*CAMERA_OBJET(a5),a0
-	lea	O_AVANT+12*$3f(a5),a1
-	bra	v_ajout_fois
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
+	lea	O_FRONT+12*$3f(a5),a1
+	bra	v_add_times
 .ca:	cmp.w	#$a,d0
 	bne.s	.cb
 	move.w	$3bcc(a5),d0
-	OV	O_VIT,d0,a0,d1
-	lea	O_VIT+12*CAMERA_OBJET(a5),a1
-	bra	v_copie
+	OV	O_SPEED,d0,a0,d1
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a1
+	bra	v_copy
 .cb:	cmp.w	#$b,d0
 	bne.s	.cc
 	move.w	$3bcc(a5),d0
-	moveq	#CAMERA_OBJET,d1
+	moveq	#CAMERA_OBJECT,d1
 	bra	F_27bc4
 .cc:	cmp.w	#$c,d0
 	bne.s	.nm
 	move.w	$3bcc(a5),d0
 	OV	O_POS,d0,a0,d1
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
-	bra	v_copie
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bra	v_copy
 .nm:	NONMOD	201			; autre commande de la camera scriptee
 ; argument suivant du script -> d0.l (mot signe) ; garde a0-a1
 cs_arg:	moveq	#0,d1
@@ -4901,24 +4901,24 @@ cs_arg:	moveq	#0,d1
 	move.w	d1,$9e9e(a5)
 	rts
 ; d0.w = objet : tourne de lacet, tangage, roulis (arguments du script ; 0x27d50, 0x27d1f, 0x27d81)
-cs_tourner:
+cs_rotate:
 	move.l	d4,-(sp)
 	move.w	d0,d4
 	bsr	cs_arg
 	move.w	d0,d1
 	move.w	d4,d0
 	moveq	#1,d2
-	bsr	p_tourner_objet
+	bsr	p_rotate_object
 	bsr	cs_arg
 	move.w	d0,d1
 	move.w	d4,d0
 	moveq	#0,d2
-	bsr	p_tourner_objet
+	bsr	p_rotate_object
 	bsr	cs_arg
 	move.w	d0,d1
 	move.w	d4,d0
 	moveq	#2,d2
-	bsr	p_tourner_objet
+	bsr	p_rotate_object
 	move.l	(sp)+,d4
 	rts
 ; A chaque pas (0x2988d, 3BCE = 1 ; 0x4a68d) : 0xD, rotations de la camera finies -> suite ; 0xE :
@@ -4949,7 +4949,7 @@ F_4a68d:
 	move.w	d1,$9e9e(a5)
 	bra	F_4a3b0
 .f:	rts
-p_actionneur_camera:			; (0x29800 : vol_asservir sur les rotations de la camera)
+p_actuator_camera:			; (0x29800 : vol_asservir sur les rotations de la camera)
 	movem.l	d4-d7/a2,-(sp)
 	lea	.axes(pc),a2
 	moveq	#0,d7			; effort
@@ -4978,7 +4978,7 @@ p_actionneur_camera:			; (0x29800 : vol_asservir sur les rotations de la camera)
 	move.w	(a5,d6.l),d1
 	move.w	d7,d2
 	movem.l	d4-d7/a2,-(sp)
-	bsr	vol_asservir
+	bsr	flight_servo
 	movem.l	(sp)+,d4-d7/a2
 	move.w	d0,(a5,d5.l)
 	move.w	d1,(a5,d6.l)
@@ -4988,25 +4988,25 @@ p_actionneur_camera:			; (0x29800 : vol_asservir sur les rotations de la camera)
 .axes:	dc.w	$bfbc,$d24a,$6601,$be14,$ca3a,$6603,$d226,$ce98,$6605
 ; Vue 4 (apres la mort du joueur) : la camera vise l'objet 6600 et glisse vers un point en
 ; arriere de lui, roulis aligne sur le sien.
-p_vue_poursuite:
-	ENTREE_L 24
-	moveq	#CAMERA_OBJET,d4
+p_view_chase:
+	ENTER_L 24
+	moveq	#CAMERA_OBJECT,d4
 	move.b	$6600(a5),d5
 	ext.w	d5			; t
 	OW	O_TYPE,d5,d0
 	tst.w	d0
 	beq	.pos
-	lea	O_POS+12*CAMERA_OBJET(a5),a2	; cam
+	lea	O_POS+12*CAMERA_OBJECT(a5),a2	; cam
 	OV	O_POS,d5,a3,d0
 	move.l	a3,a0			; vers = pos(t) - cam (-12)
 	lea	-12(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	a2,a0
 	lea	-12(a6),a1
-	bsr	v_moins
-	lea	O_AVANT(a5),a0		; p = avant du joueur normalise x (recul << 8) + pos(t)
+	bsr	v_minus
+	lea	O_FRONT(a5),a0		; p = avant du joueur normalise x (recul << 8) + pos(t)
 	lea	-24(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	-24(a6),a0
 	bsr	m_norm
 	move.l	#-700<<8,d0
@@ -5014,13 +5014,13 @@ p_vue_poursuite:
 	beq	.r
 	move.l	#-500<<8,d0
 .r:	lea	-24(a6),a0
-	bsr	v_fois
+	bsr	v_times
 	move.l	a3,a0
 	lea	-24(a6),a1
 	bsr	v_plus
 	move.l	a2,a0			; d = p - cam
 	lea	-24(a6),a1
-	bsr	v_moins
+	bsr	v_minus
 	move.l	#25<<8,d0
 	tst.w	$c9d(a5)
 	beq	.l
@@ -5028,8 +5028,8 @@ p_vue_poursuite:
 .l:	lea	-24(a6),a0
 	bsr	v_div
 	lea	-24(a6),a0
-	lea	O_VIT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
 .m:	lea	-12(a6),a0		; moities jusqu'a |c| <= 0xF00
 	moveq	#3-1,d0
 .m1:	move.l	(a0),d1
@@ -5045,10 +5045,10 @@ p_vue_poursuite:
 	bgt	.m
 	dbra	d0,.m2
 	lea	-12(a6),a0
-	lea	O_AVANT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
 	move.w	d4,d0
-	bsr	o_reorthonormer
+	bsr	o_reorthonormalise
 	move.w	d4,d0
 	move.w	d5,d1
 	bsr	F_27f90
@@ -5059,18 +5059,18 @@ p_vue_poursuite:
 .a:	cmp.w	#4,d0
 	ble	.b
 	move.w	#4,$6605(a5)
-	bsr	p_actionneur_camera
+	bsr	p_actuator_camera
 	move.w	d4,d0
 	bsr	o_rotations
 	bra	.pos
 .b:	clr.w	$ce98(a5)
-	lea	O_HAUT(a5),a0
-	lea	O_HAUT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
-.pos:	lea	O_VIT+12*CAMERA_OBJET(a5),a0
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	lea	O_TOP(a5),a0
+	lea	O_TOP+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+.pos:	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
 	bsr	v_plus
-	SORTIE_L
+	LEAVE_L
 ; Un pas du vol : entretien, duree de vie, objets, camera, son (hors modele), compteur (0x5515).
 F_5515:
 	bsr	F_55be
@@ -5078,6 +5078,6 @@ F_5515:
 	bsr	F_2b06b
 	bsr	F_2988d
 	move.l	#$8247,d0
-	bsr	appel_affichage
-	addq.w	#1,G_PAS(a5)
+	bsr	call_display
+	addq.w	#1,G_STEP(a5)
 	rts

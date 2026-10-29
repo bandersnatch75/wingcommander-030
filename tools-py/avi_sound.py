@@ -23,20 +23,20 @@ def lire(avi):
         nonlocal fmt
         i = deb
         while i + 8 <= fin:
-            cid, taille = d[i:i + 4], struct.unpack("<I", d[i + 4:i + 8])[0]
+            cid, size = d[i:i + 4], struct.unpack("<I", d[i + 4:i + 8])[0]
             if cid in (b"RIFF", b"LIST"):
-                if taille == 0 or i + 8 + taille > fin:  # AVI non finalise (Hatari arrete net)
-                    taille = fin - i - 8
-                parcourir(i + 12, i + 8 + taille)
-            elif cid == b"strf" and taille in (16, 18, 20):
+                if size == 0 or i + 8 + size > fin:  # AVI non finalise (Hatari arrete net)
+                    size = fin - i - 8
+                parcourir(i + 12, i + 8 + size)
+            elif cid == b"strf" and size in (16, 18, 20):
                 tag, can, taux = struct.unpack("<HHI", d[i + 8:i + 16])
                 bits = struct.unpack("<H", d[i + 22:i + 24])[0]
                 if tag == 1:  # PCM
                     fmt = (can, taux, bits)
-            elif cid[2:] == b"wb" and i + 8 + taille <= fin:
-                son.extend(d[i + 8:i + 8 + taille])
-            i += 8 + taille
-            if taille & 1 and not valide(d[i:i + 4]):  # (Hatari n'aligne pas les blocs impairs)
+            elif cid[2:] == b"wb" and i + 8 + size <= fin:
+                son.extend(d[i + 8:i + 8 + size])
+            i += 8 + size
+            if size & 1 and not valide(d[i:i + 4]):  # (Hatari n'aligne pas les blocs impairs)
                 i += 1
 
     parcourir(0, len(d))

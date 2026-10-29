@@ -17,7 +17,7 @@ import ia
 import verif_ia
 
 RACINE = Path(__file__).resolve().parents[2]
-SORTIE = RACINE / "build/data/etats_combat.npz"
+LEAVE = RACINE / "build/data/etats_combat.npz"
 
 
 def partie(nom, x, y, par_partie, pas_max, choc, graine):
@@ -69,9 +69,9 @@ def main():
             for g in range(2):
                 etats += partie(nom, x, y, par_partie, 240 if choc else pas_max, choc,
                                 17 + 4 * k + 2 * choc + g)
-    SORTIE.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(SORTIE, dgroup=np.array(etats))
-    print(f"{len(etats)} etats -> {SORTIE.relative_to(RACINE)}")
+    LEAVE.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(LEAVE, dgroup=np.array(etats))
+    print(f"{len(etats)} etats -> {LEAVE.relative_to(RACINE)}")
 
 
 if __name__ == "__main__":

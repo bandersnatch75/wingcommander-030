@@ -37,16 +37,16 @@ build/lzb: tools-c/lzb.c
 # Donnees tirees de la copie GOG (orig/gog) : build/data/proto.bin, inclus (jamais diffuse).
 ECH_SRC := src/echelle.i src/echelle_agr.i src/echelle_dec.i src/echelle_droit.i
 PROTO_DEPS := src/proto.s src/falcon.i src/ikbd.i build/data/proto.i build/data/c2p8.i
-build/tests/PROTO8.PRG: OPTS := -DMOTEUR=8 $(PROTO_OPTS)
-build/tests/PROTO16.PRG: OPTS := -DMOTEUR=16 $(PROTO_OPTS)
-build/tests/PROTO816.PRG: OPTS := -DMOTEUR=816 $(PROTO_OPTS)
-build/tests/PROTO8B.PRG: OPTS := -DMOTEUR=8 -DBENCH=1
-build/tests/PROT816B.PRG: OPTS := -DMOTEUR=816 -DBENCH=1
-build/tests/PROTO16B.PRG: OPTS := -DMOTEUR=16 -DBENCH=1
-build/tests/PROT16R.PRG: OPTS := -DMOTEUR=16 -DROT=1 $(PROTO_OPTS)
-build/tests/PROT16RB.PRG: OPTS := -DMOTEUR=16 -DROT=1 -DBENCH=1
-build/tests/PROT16S.PRG: OPTS := -DMOTEUR=16 -DROT=1 -DSALE=1 $(PROTO_OPTS)
-build/tests/PROT16SB.PRG: OPTS := -DMOTEUR=16 -DROT=1 -DSALE=1 -DBENCH=1
+build/tests/PROTO8.PRG: OPTS := -DENGINE=8 $(PROTO_OPTS)
+build/tests/PROTO16.PRG: OPTS := -DENGINE=16 $(PROTO_OPTS)
+build/tests/PROTO816.PRG: OPTS := -DENGINE=816 $(PROTO_OPTS)
+build/tests/PROTO8B.PRG: OPTS := -DENGINE=8 -DBENCH=1
+build/tests/PROT816B.PRG: OPTS := -DENGINE=816 -DBENCH=1
+build/tests/PROTO16B.PRG: OPTS := -DENGINE=16 -DBENCH=1
+build/tests/PROT16R.PRG: OPTS := -DENGINE=16 -DROT=1 $(PROTO_OPTS)
+build/tests/PROT16RB.PRG: OPTS := -DENGINE=16 -DROT=1 -DBENCH=1
+build/tests/PROT16S.PRG: OPTS := -DENGINE=16 -DROT=1 -DSALE=1 $(PROTO_OPTS)
+build/tests/PROT16SB.PRG: OPTS := -DENGINE=16 -DROT=1 -DSALE=1 -DBENCH=1
 build/tests/PROTO8.PRG build/tests/PROTO16.PRG build/tests/PROTO816.PRG build/tests/PROTO8B.PRG build/tests/PROTO16B.PRG build/tests/PROT816B.PRG build/tests/PROT16R.PRG build/tests/PROT16RB.PRG build/tests/PROT16S.PRG build/tests/PROT16SB.PRG: $(PROTO_DEPS) $(ECH_SRC)
 	@mkdir -p $(@D) emu/hd
 	$(VASM) $(VFLAGS) $(OPTS) -o $@ $<
@@ -58,9 +58,9 @@ build/data/proto.i: tools-py/make_proto.py tools-py/wc/images.py tools-py/wc/con
 # GOG (build/data/echt.bin, jamais diffuse) ; ECHT16 : sortie 16 bits ; ECHB : mesure.
 ECHT_DEPS := src/echt.s $(ECH_SRC) src/falcon.i build/data/echt.bin
 build/tests/ECHT.PRG: $(ECHT_DEPS)
-build/tests/ECHT16.PRG: OPTS := -DECH_BPP=2
+build/tests/ECHT16.PRG: OPTS := -DSCL_BPP=2
 build/tests/ECHT16.PRG: $(ECHT_DEPS)
-build/tests/ECHB.PRG: OPTS := -DECH_BPP=2 -DBENCH=1
+build/tests/ECHB.PRG: OPTS := -DSCL_BPP=2 -DBENCH=1
 build/tests/ECHB.PRG: $(ECHT_DEPS)
 build/data/echt.bin:
 	$(PY) tools-py/wc/test_echelle.py cas $(ECHT_N) $(ECHT_GRAINE)
@@ -97,7 +97,7 @@ build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/etat68.py tools-
 # Boucle du vol (25 pas/s, commandes, rendu minimal) depuis un etat capture (VOL_ETAT : numero) ;
 # VOLA : commandes simulees (captures)
 VOL_DEPS := src/voljeu.s src/vol.i src/ia.i src/combat.i src/boucle.i src/mission.i src/asteroides.i src/entrees.i \
-	src/ikbd.i src/falcon.i build/data/vol_etat.bin build/data/mission.bin $(ECH_SRC) src/pilotes.i \
+	src/ikbd.i src/falcon.i build/data/flight_state.bin build/data/mission.bin $(ECH_SRC) src/pilotes.i \
 	src/texte.i src/cockpit.i src/instruments.i src/depart.i src/carte.i src/briefing.i src/autopilote.i src/mort.i src/ejection.i src/appontage.i src/debriefing.i src/fin_mission.i src/funerailles.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/radio.i src/afficher.i build/data/images.bin \
 	build/data/c2p8.i
 build/tests/VOL.PRG: $(VOL_DEPS)
@@ -152,7 +152,7 @@ build/tests/VOLBV.PRG: $(VOL_DEPS)
 build/tests/BORDT.PRG: src/bordt.s src/falcon.i
 build/data/images.bin: tools-py/wc/make_images.py tools-py/wc/etat68.py
 	$(PY) tools-py/wc/make_images.py
-build/data/vol_etat.bin: tools-py/wc/make_vol.py tools-py/wc/etat68.py tools-py/wc/etat_depart.py
+build/data/flight_state.bin: tools-py/wc/make_vol.py tools-py/wc/etat68.py tools-py/wc/etat_depart.py
 	$(PY) tools-py/wc/make_vol.py $(VOL_ETAT)
 build/data/iat.bin: | build/data/etats_combat.npz
 	$(PY) tools-py/wc/test_ia68.py cas 1

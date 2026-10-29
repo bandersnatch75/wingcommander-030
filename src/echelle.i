@@ -29,8 +29,8 @@
 ; trace decoupe general (ech_ligne_dec, variables en memoire).
 
 ; ecrire le pixel d'index \1 (octet, bits hauts nuls) en (a2)
-ECH_PIX	macro
-	ifeq	ECH_BPP-1
+SCL_PIX	macro
+	ifeq	SCL_BPP-1
 	move.b	\1,(a2)
 	else
 	move.w	(a3,\1.w*2),(a2)
@@ -40,29 +40,29 @@ ECH_PIX	macro
 ; agrandissement tourne (echelle_agr.i, echelle_dec.i) : couleur du pixel courant (index d0.w) dans
 ; a6 (16 bits), ou rangee a l'octet (a3) = ea_col (8 bits : a3 ne sert pas a la palette) ; ecritures
 ; en (a4) ; second ajout de x a l'adresse (16 bits : 2 octets par pixel).
-ECH_COUL6	macro
-	ifeq	ECH_BPP-1
+SCL_COUL6	macro
+	ifeq	SCL_BPP-1
 	move.b	d0,(a3)
 	else
 	move.w	(a3,d0.w*2),a6
 	endc
 	endm
-ECH_ECRP	macro
-	ifeq	ECH_BPP-1
+SCL_ECRP	macro
+	ifeq	SCL_BPP-1
 	move.b	(a3),(a4)+
 	else
 	move.w	a6,(a4)+
 	endc
 	endm
-ECH_ECR	macro
-	ifeq	ECH_BPP-1
+SCL_SCR	macro
+	ifeq	SCL_BPP-1
 	move.b	(a3),(a4)
 	else
 	move.w	a6,(a4)
 	endc
 	endm
-ECH_X2	macro
-	ifeq	ECH_BPP-2
+SCL_X2	macro
+	ifeq	SCL_BPP-2
 	add.l	\1,a2
 	endc
 	endm
@@ -71,22 +71,22 @@ ECH_X2	macro
 
 ; Point d'entree : comme l'entree 0x15e9 de SUPERTM.DRV (echelle < $100 : rot_reduite ; sinon
 ; rot_agrandie, 16 bits ; angles 0, 90, 180, 270 : rot_droit).
-ech_dessiner:
-	clr.w	ech_manque
+scl_draw:
+	clr.w	scl_missing
 	moveq	#0,d0
-	move.w	ech_angle,d0
+	move.w	scl_angle,d0
 	divu	#90,d0
 	swap	d0
 	tst.w	d0
-	beq	rot_droit		; 0, 90, 180, 270
-	cmp.w	#$100,ech_s
-	bhs	rot_agrandie
-	bra	rot_reduite
+	beq	rot_straight		; 0, 90, 180, 270
+	cmp.w	#$100,scl_s
+	bhs	rot_enlarged
+	bra	rot_reduced
 
 ; Boite (d0, d1) - (d2, d3) contre ech_clip : Z = 0 si entierement dehors (rien a dessiner) ;
 ; sinon Z = 1, d4 = 1 si elle deborde, ech_boite / ech_nboite (boite limitee au rectangle).
-ech_boite_rect:
-	lea	ech_clip,a1
+scl_box_rect:
+	lea	scl_clip,a1
 	cmp.w	4(a1),d0
 	bgt.s	.dehors
 	cmp.w	(a1),d2
@@ -105,7 +105,7 @@ ech_boite_rect:
 	cmp.w	6(a1),d3
 	bgt.s	.dec
 	moveq	#0,d4
-.dec:	lea	ech_boite,a2
+.dec:	lea	scl_box,a2
 	cmp.w	(a1),d0
 	bge.s	.b0
 	move.w	(a1),d0
@@ -122,7 +122,7 @@ ech_boite_rect:
 	ble.s	.b3
 	move.w	6(a1),d3
 .b3:	move.w	d3,(a2)
-	move.w	#1,ech_nboite
+	move.w	#1,scl_nboite
 	cmp.w	d0,d0			; Z = 1
 	rts
 .dehors:
@@ -132,11 +132,11 @@ ech_boite_rect:
 ; Mode "boite seule" (ech_seule <> 0, SUPERTM entrees 1 et 2) : boite (d0, d1) - (d2, d3) non
 ; decoupee -> ech_brute, ech_nboite = 0 si elle est entierement hors du rectangle, 1 sinon ; rien
 ; n'est dessine.
-ech_brute_rend:
-	lea	ech_brute,a1
+scl_raw_restore:
+	lea	scl_raw,a1
 	movem.w	d0-d3,(a1)
-	clr.w	ech_nboite
-	lea	ech_clip,a1
+	clr.w	scl_nboite
+	lea	scl_clip,a1
 	cmp.w	4(a1),d0
 	bgt.s	.f
 	cmp.w	(a1),d2
@@ -145,14 +145,14 @@ ech_brute_rend:
 	bgt.s	.f
 	cmp.w	2(a1),d3
 	blt.s	.f
-	move.w	#1,ech_nboite
+	move.w	#1,scl_nboite
 .f:	rts
 
 ; ech_angle, ech_drap -> d0 = angle (0-179 : demi-tour = deux miroirs), d1 = gestionnaire
 ; (quadrant 91-179 : +4, + drapeaux / $10).
-ech_gestionnaire:
-	move.w	ech_angle,d0
-	move.w	ech_drap,d1
+scl_handler:
+	move.w	scl_angle,d0
+	move.w	scl_flags,d1
 	and.w	#$30,d1
 	cmp.w	#180,d0
 	blt.s	.a
@@ -164,20 +164,20 @@ ech_gestionnaire:
 	addq.w	#4,d1
 .q1:	rts
 
-rot_reduite:
-	clr.w	ech_nboite
+rot_reduced:
+	clr.w	scl_nboite
 	move.l	a0,ev_img
-	bsr	ech_gestionnaire
+	bsr	scl_handler
 	move.w	d1,ev_h
-	mulu	#ECH_GEST_T,d1
-	lea	ech_gest,a5
+	mulu	#SCL_GEST_T,d1
+	lea	scl_gest,a5
 	add.l	d1,a5			; a5 = description du gestionnaire
-	move.l	ech_trig,a1
+	move.l	scl_trig,a1
 	moveq	#0,d1
 	move.b	(a1,d0.w),d1		; |cos|
 	moveq	#0,d2
 	move.b	360(a1,d0.w),d2		; |sin|
-	move.w	ech_s,d3
+	move.w	scl_s,d3
 	mulu	d3,d1
 	lsr.w	#8,d1			; cl = cos'
 	mulu	d3,d2
@@ -219,14 +219,14 @@ rot_reduite:
 	move.w	d3,d1
 	mulu	d2,d1
 	add.l	d1,d0
-	bsr	ech_plafond
+	bsr	scl_ceiling
 	move.w	d0,ev_hb
 	move.w	ev_hn,d0		; lb = plafond(hn x ch + wn x cl)
 	mulu	ev_ch,d0
 	move.w	ev_wn,d1
 	mulu	ev_cl,d1
 	add.l	d1,d0
-	bsr	ech_plafond
+	bsr	scl_ceiling
 	move.w	d0,ev_lb
 	; coin de depart : bx = x +- tch +- gcl, bp = y +- tcl +- gch (signes de la table)
 	move.b	(a5)+,d0
@@ -235,7 +235,7 @@ rot_reduite:
 	move.b	(a5)+,d0
 	ext.w	d0
 	muls	d0,d6
-	move.w	ech_x,d0
+	move.w	scl_x,d0
 	add.w	d4,d0
 	add.w	d6,d0
 	move.w	d0,ev_bx
@@ -245,7 +245,7 @@ rot_reduite:
 	move.b	(a5)+,d1
 	ext.w	d1
 	muls	d1,d7
-	move.w	ech_y,d1
+	move.w	scl_y,d1
 	add.w	d5,d1
 	add.w	d7,d1
 	move.w	d1,ev_bp
@@ -283,9 +283,9 @@ rot_reduite:
 	bra.s	.by2
 .by:	add.w	ev_hb,d3
 .by2:	; (d0, d1) - (d2, d3) : rejet si hors du rectangle, decoupe s'il deborde
-	tst.w	ech_seule
-	bne	ech_brute_rend
-	lea	ech_clip,a1
+	tst.w	scl_single
+	bne	scl_raw_restore
+	lea	scl_clip,a1
 	cmp.w	4(a1),d0
 	bgt	.fin
 	cmp.w	(a1),d2
@@ -305,7 +305,7 @@ rot_reduite:
 	bgt.s	.dec
 	moveq	#0,d4
 .dec:	move.w	d4,ev_dec
-	lea	ech_boite,a2		; boite de l'image, limitee au rectangle (tous les pixels ecrits
+	lea	scl_box,a2		; boite de l'image, limitee au rectangle (tous les pixels ecrits
 	cmp.w	(a1),d0			; y sont : rectangles sales du rendu)
 	bge.s	.b0
 	move.w	(a1),d0
@@ -322,7 +322,7 @@ rot_reduite:
 	ble.s	.b3
 	move.w	6(a1),d3
 .b3:	move.w	d3,(a2)
-	move.w	#1,ech_nboite
+	move.w	#1,scl_nboite
 	; pas d'une ligne de l'image (rx, ry), mode de l'indicateur, sens du trace (sx, sy)
 	move.b	(a5)+,d0
 	ext.w	d0
@@ -336,12 +336,12 @@ rot_reduite:
 	move.b	(a5)+,d0
 	ext.w	d0
 	move.w	d0,ev_sx
-	muls	#ECH_BPP,d0
+	muls	#SCL_BPP,d0
 	move.l	d0,ev_pasx
 	move.b	(a5)+,d0
 	ext.w	d0
 	move.w	d0,ev_sy
-	muls	#ECH_LIGNE,d0
+	muls	#SCL_LINE,d0
 	move.l	d0,ev_pasy
 	; registres des lignes de l'image (ECH_RANGS)
 	move.l	ev_img,a0
@@ -359,23 +359,23 @@ rot_reduite:
 	moveq	#0,d4			; dh
 	move.w	ev_bx,d6
 	move.w	ev_bp,d7
-	move.w	ech_etat,a0
-	ifeq	ECH_BPP-2
-	move.l	ech_palette,a3
+	move.w	scl_state,a0
+	ifeq	SCL_BPP-2
+	move.l	scl_palette,a3
 	endc
 	move.l	ev_pasx,a4
 	move.l	ev_pasy,a5
 	move.w	ev_h,d0			; version : gestionnaire x 2 + (cos' < sin', signe)
 	add.w	d0,d0
 	sub.w	ev_cllt,d0		; (ev_cllt : 0 ou -1)
-	lea	ech_versions,a1
+	lea	scl_versions,a1
 	move.l	(a1,d0.w*4),a1
 	jmp	(a1)
 .fin:	rts
 
 ; d0.l (16 bits utiles) -> d0.w = plafond de l'original : octet haut, + 1 si octet bas non nul
 ; (sur 8 bits), + 1. Modifie d3.
-ech_plafond:
+scl_ceiling:
 	move.w	d0,d3
 	lsr.w	#8,d0
 	tst.b	d3
@@ -387,11 +387,11 @@ ech_plafond:
 
 ; Segment avec decoupe (bord franchi ou possible), trace general : d5 = X, d6 = Y, d3 = fx,
 ; d4 = fy, d7 = n, a1 = pixels ; ev_e = indicateur ; variables ev_*. Modifie d0-d7, a0-a5.
-ech_ligne_dec:
+scl_line_dec:
 	clr.w	ev_cpt
 	clr.w	ev_retro
 	; --- decoupe : entree par le cote de depart de chaque axe, puis compteurs de sortie ---
-	lea	ech_clip,a0
+	lea	scl_clip,a0
 	moveq	#0,d2			; cotes franchis : 1 gauche, 2 haut, 4 droite, 8 bas
 	tst.w	ev_sx
 	bmi.s	.xm
@@ -410,7 +410,7 @@ ech_ligne_dec:
 	moveq	#4,d1
 .xent:	or.w	d1,d2
 	move.w	ev_cl,d1
-	bsr	ech_saut		; d0 = k pixels sautes
+	bsr	scl_skip		; d0 = k pixels sautes
 	add.l	d0,a1
 	ext.l	d7
 	sub.l	d0,d7
@@ -449,7 +449,7 @@ ech_ligne_dec:
 .yent:	or.w	d1,d2
 	exg	d3,d4			; (ech_saut lit la fraction dans d3)
 	move.w	ev_ch,d1
-	bsr	ech_saut
+	bsr	scl_skip
 	exg	d3,d4
 	add.l	d0,a1
 	ext.l	d7
@@ -560,7 +560,7 @@ ech_ligne_dec:
 .s2:	addq.w	#8,d0
 .s3:	and.w	d2,d0			; d0 = sortie
 	cmp.w	#2,ev_e
-	bne.s	.sans_e
+	bne.s	.no_e
 	moveq	#8,d1			; indicateur : cote d'entree de l'axe qui bouge d'abord
 	tst.w	ev_sy
 	bmi.s	.ent
@@ -569,7 +569,7 @@ ech_ligne_dec:
 	bpl.s	.ent
 	moveq	#4,d1
 .ent:	and.w	d2,d1
-	beq.s	.sans_e
+	beq.s	.no_e
 	move.w	#1,ev_cpt		; entree : rebouchage du coin, sauf au bord
 	tst.w	ev_sy
 	bmi.s	.r2
@@ -586,22 +586,22 @@ ech_ligne_dec:
 .r4:	ext.w	d0
 	move.w	d0,ev_retro
 	bra.s	.trace
-.sans_e:
+.no_e:
 	tst.w	d0
 	beq.s	.trace
 	move.w	#1,ev_cpt
 	; --- trace ---
 .trace:	and.w	#$ff,d7			; n & $ff
 	beq	.ret
-	move.l	ech_cible,a2
+	move.l	scl_target,a2
 	move.w	d6,d0
-	muls	#ECH_LIGNE,d0
+	muls	#SCL_LINE,d0
 	add.l	d0,a2
 	move.w	d5,d0
 	ext.l	d0
-	ifeq	ECH_BPP-2
+	ifeq	SCL_BPP-2
 	add.l	d0,d0
-	move.l	ech_palette,a3
+	move.l	scl_palette,a3
 	endc
 	add.l	d0,a2
 	move.l	ev_pasx,a4
@@ -626,14 +626,14 @@ ech_ligne_dec:
 .rbx:	sub.l	a4,d1			; (X - sx, Y)
 .rbw:	exg	d1,a2
 	move.b	(a0),d0
-	ECH_PIX	d0
+	SCL_PIX	d0
 	exg	d1,a2
 	bra.s	.premier
 .rb1:	sub.w	ev_ch,d2
 	bpl.s	.rb
 .premier:
 	move.b	(a1),d0			; premier pixel
-	ECH_PIX	d0
+	SCL_PIX	d0
 	ifd	ECH_PROFIL		; (mesure : sans les boucles de pixels)
 	rts
 	endc
@@ -647,20 +647,20 @@ ech_ligne_dec:
 	tst.w	ev_cpt
 	bne.s	.avec
 	cmp.w	#2,ev_e
-	bne	ech_bA
+	bne	scl_bA
 	tst.w	ev_sy
-	bpl	ech_bB
-	bra	ech_bC
+	bpl	scl_bB
+	bra	scl_bC
 .avec:	cmp.w	#2,ev_e
-	bne	ech_bAc
+	bne	scl_bAc
 	tst.w	ev_sy
-	bpl	ech_bBc
-	bra	ech_bCc
+	bpl	scl_bBc
+	bra	scl_bCc
 .ret:	rts
 
 ; d0.w = distance d (> 0) au bord, d3.w = fraction, d1.w = pas -> d0.l = k = plafond((d x 256 -
 ; fraction) / max(pas, 1)). Modifie d1.
-ech_saut:
+scl_skip:
 	ext.l	d0
 	lsl.l	#8,d0
 	sub.l	d3,d0			; (d3 : fraction, bits hauts nuls)
@@ -677,7 +677,7 @@ ech_saut:
 ; restantes). \1 : 0 = sans indicateur, 1 = indicateur avec pas en x d'abord (sy = +1 : le
 ; pixel precedent aussi en (X + sx, Y)), 2 = en y d'abord (sy = -1 : en (X, Y + sy)) ;
 ; \2 : compteurs de sortie (trace decoupe).
-ECH_BOUCLE	macro
+SCL_LOOP	macro
 .l\@:	add.b	d1,d3			; fx += cos'
 	bcs.s	.x\@
 	add.b	d2,d4			; fy += sin'
@@ -694,7 +694,7 @@ ECH_BOUCLE	macro
 	endc
 	add.l	a5,a2
 	move.b	(a1),d0
-	ECH_PIX	d0
+	SCL_PIX	d0
 	dbra	d7,.l\@
 	rts
 .x\@:
@@ -708,7 +708,7 @@ ECH_BOUCLE	macro
 	bcc.s	.w\@
 	ifeq	\1-1
 	move.b	(a1),d0			; pixel precedent en (X + sx, Y)
-	ECH_PIX	d0
+	SCL_PIX	d0
 	endc
 	ifne	\2
 	swap	d6
@@ -728,7 +728,7 @@ ECH_BOUCLE	macro
 	endc
 	add.l	a5,a2			; Y += sy
 	move.b	(a1),d0			; pixel precedent en (X, Y + sy)
-	ECH_PIX	d0
+	SCL_PIX	d0
 .c\@:
 	ifne	\2
 	subq.w	#1,d6
@@ -738,30 +738,30 @@ ECH_BOUCLE	macro
 	endc
 .w\@:	addq.l	#1,a1
 	move.b	(a1),d0
-	ECH_PIX	d0
+	SCL_PIX	d0
 	dbra	d7,.l\@
 .f\@:	rts
 	endm
 
-ech_bA:	ECH_BOUCLE	0,0
-ech_bB:	ECH_BOUCLE	1,0
-ech_bC:	ECH_BOUCLE	2,0
-ech_bAc:	ECH_BOUCLE	0,1
-ech_bBc:	ECH_BOUCLE	1,1
-ech_bCc:	ECH_BOUCLE	2,1
+scl_bA:	SCL_LOOP	0,0
+scl_bB:	SCL_LOOP	1,0
+scl_bC:	SCL_LOOP	2,0
+scl_bAc:	SCL_LOOP	0,1
+scl_bBc:	SCL_LOOP	1,1
+scl_bCc:	SCL_LOOP	2,1
 
 ; Lignes de l'image, une version par gestionnaire (\1 rx, \2 ry, \3 mode : 0 comparaison,
 ; 1 anticipe, \4 : cos' < sin' (signe), \5 sx, \6 sy : constantes de l'assemblage).
 ; Registres : a6 segment courant, d1 = cos', d2 = sin', d3.b = dl, d4.b = dh, d5 = r, d6 = bx,
 ; d7 = bp, a0 = indicateur ; a3 palette, a4 / a5 pas de x / y (gardes par les boucles de pixels).
-ECH_RANGS	macro
+SCL_ROWS	macro
 .rang\@:
 	move.w	(a6),d0			; segments de la ligne r (dans l'ordre des lignes)
 	beq	.pas\@
 	cmp.w	4(a6),d5
 	blt	.pas\@			; segment d'une ligne suivante
 	bgt	.saute\@
-	ECH_SEG	\5,\6
+	SCL_SEG	\5,\6
 	move.w	(a6),d0
 .saute\@:
 	addq.w	#1,d0
@@ -822,12 +822,12 @@ ECH_RANGS	macro
 	move.w	d0,a0
 	bra	.rang\@
 .fini\@:
-	move.w	a0,ech_etat
+	move.w	a0,scl_state
 	rts
 	endm
 
 ; Un segment (a6 : n, x, y, pixels) dans le sens (\1 sx, \2 sy), registres d'ECH_RANGS (gardes).
-ECH_SEG	macro
+SCL_SEG	macro
 	movem.l	d3-d4/d6-d7,-(sp)
 	lea	6(a6),a1		; pixels
 	move.w	2(a6),d0
@@ -856,40 +856,40 @@ ECH_SEG	macro
 	bne.s	.dec\@
 .dedans\@:
 	move.w	d7,d0
-	muls	#ECH_LIGNE,d0
-	move.l	ech_cible,a2
+	muls	#SCL_LINE,d0
+	move.l	scl_target,a2
 	add.l	d0,a2
 	add.w	d6,a2
-	ifeq	ECH_BPP-2
+	ifeq	SCL_BPP-2
 	add.w	d6,a2
 	endc
 	move.w	(a6),d7
 	moveq	#0,d0
 	move.b	(a1),d0			; premier pixel
-	ECH_PIX	d0
+	SCL_PIX	d0
 	ifnd	ECH_PROFIL
 	subq.w	#2,d7			; n - 1 pas
 	bmi.s	.f\@
 	cmp.w	#2,a0
 	beq.s	.e2\@
-	bsr	ech_bA
+	bsr	scl_bA
 	bra.s	.f\@
 .e2\@:
 	ifgt	\2
-	bsr	ech_bB
+	bsr	scl_bB
 	else
-	bsr	ech_bC
+	bsr	scl_bC
 	endc
 	endc
 	bra.s	.f\@
-.dec\@:	bsr	ech_dedans		; segment entier dans le rectangle : comme sans decoupe
+.dec\@:	bsr	scl_inside		; segment entier dans le rectangle : comme sans decoupe
 	beq.s	.dedans\@
 	move.w	a0,ev_e
 	movem.l	d1-d2/d5/a0/a3-a5,-(sp)
 	move.w	d6,d5
 	move.w	d7,d6
 	move.w	(a6),d7
-	bsr	ech_ligne_dec
+	bsr	scl_line_dec
 	movem.l	(sp)+,d1-d2/d5/a0/a3-a5
 .f\@:	movem.l	(sp)+,d3-d4/d6-d7
 	endm
@@ -897,9 +897,9 @@ ECH_SEG	macro
 ; Image qui deborde : le segment (d6 = X, d7 = Y, d3 = fx, d4 = fy, a6) est-il entier dans le
 ; rectangle, debut et fin (exactement comme le trace decoupe le calcule) ? Z = 1 : oui (le trace
 ; decoupe n'y franchirait aucun bord, et ferait le trace simple). Modifie d0, a2.
-ech_dedans:
+scl_inside:
 	move.l	d5,-(sp)
-	lea	ech_clip,a2
+	lea	scl_clip,a2
 	move.w	(a6),d0
 	and.w	#$ff,d0
 	mulu	d1,d0
@@ -946,33 +946,33 @@ ech_dedans:
 	rts
 
 ; les 16 versions (gestionnaire 0 a 7, puis cos' < sin')
-ech_v0:		ECH_RANGS	-1,1,0,0,1,1
-ech_v0l:	ECH_RANGS	-1,1,0,1,1,1
-ech_v1:		ECH_RANGS	-1,1,0,0,-1,-1
-ech_v1l:	ECH_RANGS	-1,1,0,1,-1,-1
-ech_v2:		ECH_RANGS	1,-1,1,0,1,1
-ech_v2l:	ECH_RANGS	1,-1,1,1,1,1
-ech_v3:		ECH_RANGS	1,-1,1,0,-1,-1
-ech_v3l:	ECH_RANGS	1,-1,1,1,-1,-1
-ech_v4:		ECH_RANGS	-1,-1,1,0,-1,1
-ech_v4l:	ECH_RANGS	-1,-1,1,1,-1,1
-ech_v5:		ECH_RANGS	-1,-1,1,0,1,-1
-ech_v5l:	ECH_RANGS	-1,-1,1,1,1,-1
-ech_v6:		ECH_RANGS	1,1,0,0,-1,1
-ech_v6l:	ECH_RANGS	1,1,0,1,-1,1
-ech_v7:		ECH_RANGS	1,1,0,0,1,-1
-ech_v7l:	ECH_RANGS	1,1,0,1,1,-1
+scl_v0:		SCL_ROWS	-1,1,0,0,1,1
+scl_v0l:	SCL_ROWS	-1,1,0,1,1,1
+scl_v1:		SCL_ROWS	-1,1,0,0,-1,-1
+scl_v1l:	SCL_ROWS	-1,1,0,1,-1,-1
+scl_v2:		SCL_ROWS	1,-1,1,0,1,1
+scl_v2l:	SCL_ROWS	1,-1,1,1,1,1
+scl_v3:		SCL_ROWS	1,-1,1,0,-1,-1
+scl_v3l:	SCL_ROWS	1,-1,1,1,-1,-1
+scl_v4:		SCL_ROWS	-1,-1,1,0,-1,1
+scl_v4l:	SCL_ROWS	-1,-1,1,1,-1,1
+scl_v5:		SCL_ROWS	-1,-1,1,0,1,-1
+scl_v5l:	SCL_ROWS	-1,-1,1,1,1,-1
+scl_v6:		SCL_ROWS	1,1,0,0,-1,1
+scl_v6l:	SCL_ROWS	1,1,0,1,-1,1
+scl_v7:		SCL_ROWS	1,1,0,0,1,-1
+scl_v7l:	SCL_ROWS	1,1,0,1,1,-1
 
 	section	data
-ech_versions:
-	dc.l	ech_v0,ech_v0l,ech_v1,ech_v1l,ech_v2,ech_v2l,ech_v3,ech_v3l
-	dc.l	ech_v4,ech_v4l,ech_v5,ech_v5l,ech_v6,ech_v6l,ech_v7,ech_v7l
+scl_versions:
+	dc.l	scl_v0,scl_v0l,scl_v1,scl_v1l,scl_v2,scl_v2l,scl_v3,scl_v3l
+	dc.l	scl_v4,scl_v4l,scl_v5,scl_v5l,scl_v6,scl_v6l,scl_v7,scl_v7l
 ; Gestionnaires (quadrant 1-89 : 0 a 3, 91-179 : 4 a 7 ; puis drapeaux / $10) : signes de tch,
 ; gcl (bx), tcl, gch (bp) ; boite : decalage sur x (1) / y (0), son signe, P (0 : hn, 1 : wn),
 ; Q (0 : cos', 1 : sin'), sens en x et en y ; pas d'une ligne rx, ry ; mode de l'indicateur
 ; (0 : comparaison, 1 : anticipe) ; sens du trace sx, sy.
-ECH_GEST_T	equ	15
-ech_gest:
+SCL_GEST_T	equ	15
+scl_gest:
 	dc.b	1,-1,-1,-1,	1,-1,0,1,	1,1,	-1,1,0,	1,1	; 0x9f8
 	dc.b	1,1,-1,1,	0,-1,1,1,	-1,1,	-1,1,0,	-1,-1	; 0xa76
 	dc.b	-1,-1,1,-1,	0,-1,0,0,	1,1,	1,-1,1,	1,1	; 0xaf6
@@ -984,22 +984,22 @@ ech_gest:
 	even
 
 	section	bss
-ech_vars:				; (base des variables : adressage d16(a5))
-ech_x:		ds.w	1
-ech_y:		ds.w	1
-ech_s:		ds.w	1
-ech_angle:	ds.w	1
-ech_drap:	ds.w	1
-ech_clip:	ds.w	4
-ech_etat:	ds.w	1
-ech_cible:	ds.l	1
-ech_trig:	ds.l	1
-ech_palette:	ds.l	1
-ech_seule:	ds.w	1		; boite seule (ech_brute_rend)
-ech_brute:	ds.w	4		; boite non decoupee
-ech_nboite:	ds.w	1
-ech_manque:	ds.w	1
-ech_boite:	ds.w	4
+scl_vars:				; (base des variables : adressage d16(a5))
+scl_x:		ds.w	1
+scl_y:		ds.w	1
+scl_s:		ds.w	1
+scl_angle:	ds.w	1
+scl_flags:	ds.w	1
+scl_clip:	ds.w	4
+scl_state:	ds.w	1
+scl_target:	ds.l	1
+scl_trig:	ds.l	1
+scl_palette:	ds.l	1
+scl_single:	ds.w	1		; boite seule (ech_brute_rend)
+scl_raw:	ds.w	4		; boite non decoupee
+scl_nboite:	ds.w	1
+scl_missing:	ds.w	1
+scl_box:	ds.w	4
 ev_img:		ds.l	1
 ev_pasx:	ds.l	1
 ev_pasy:	ds.l	1

@@ -56,7 +56,7 @@ def draw(m, shown):
     """Screen cleared (2E16), buttons drawn at their entries."""
     if not _has_screen(m):
         return
-    P.tm_remplir(m, SCREEN, m.b(0x2E16) & 0xFF)
+    P.tm_fill(m, SCREEN, m.b(0x2E16) & 0xFF)
     for k, image in enumerate(shown):
         e = BUTTONS + 10 * k + 2
         P.tm_image(m, SCREEN, m.w(e), m.w(e + 2), _block(m), image)
@@ -129,7 +129,7 @@ def secret_message(m):
     the context A890 (font 0, colours 2E17 / 2E16) ; then a key (60 ticks at least: 0xee36)."""
     if not _has_screen(m):
         return
-    P.tm_remplir(m, WHOLE, m.b(0x2E16) & 0xFF)
+    P.tm_fill(m, WHOLE, m.b(0x2E16) & 0xFF)
     cockpit.F_74e5(m, 0xA890, 0, m.b(0x2E17) & 0xFF, m.b(0x2E16) & 0xFF)
     T.F_d83e(m, 0x1E, 0)                 # (0xd872 before: the top left of its area, replaced)
     m.sb(0xA8A0, 2)
@@ -140,7 +140,7 @@ def secret_message(m):
 def redraw(m, shown):
     """After the message: screen cleared, buttons redrawn."""
     if _has_screen(m):
-        P.tm_remplir(m, WHOLE, m.b(0x2E16) & 0xFF)
+        P.tm_fill(m, WHOLE, m.b(0x2E16) & 0xFF)
         for k, image in enumerate(shown):
             e = BUTTONS + 10 * k + 2
             P.tm_image(m, SCREEN, m.w(e), m.w(e + 2), _block(m), image)
@@ -152,7 +152,7 @@ def finish(m):
     m.affichage(0x10612, _block(m))
     m.affichage(0xEE9B, 1, m.b(0x2E16) & 0xFF, SCREEN)
     if _has_screen(m):
-        P.tm_remplir(m, SCREEN, m.b(0x2E16) & 0xFF)
+        P.tm_fill(m, SCREEN, m.b(0x2E16) & 0xFF)
     m.affichage(0xCC00)
 
 

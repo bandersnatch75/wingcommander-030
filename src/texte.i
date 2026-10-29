@@ -12,7 +12,7 @@
 ; txt_sortie = 0 l'ecran (caracteres), 1 le tampon du contexte (0x109b2).
 
 TX_CTX		equ	$80CC
-TX_LARG		equ	$80DE		; mot ajoute a x pour le test du bord droit (0xd91e)
+TX_WIDTH		equ	$80DE		; mot ajoute a x pour le test du bord droit (0xd91e)
 
 	section	text
 
@@ -22,18 +22,18 @@ tx_ctx:
 	move.w	TX_CTX(a5),d0
 	lea	(a5,d0.l),a1
 	move.l	6(a1),d0
-	cmp.l	tx_pol_cle,d0		; (meme police que la fois precedente : adresse gardee)
+	cmp.l	tx_pol_key,d0		; (meme police que la fois precedente : adresse gardee)
 	bne.s	.c
-	move.l	tx_pol_adr,a2
+	move.l	tx_pol_addr,a2
 	rts
-.c:	move.l	d0,tx_pol_cle
-	bsr	loin_adr
+.c:	move.l	d0,tx_pol_key
+	bsr	far_addr
 	move.l	a0,a2
-	move.l	a0,tx_pol_adr
+	move.l	a0,tx_pol_addr
 	rts
 
 ; hauteur de la police a2 -> d0.w
-tx_haut:
+tx_top:
 	moveq	#0,d0
 	move.b	1(a2),d0
 	lsl.w	#8,d0
@@ -50,7 +50,7 @@ tx_desc:
 	rts
 
 ; 0xd948 : x = x0 du descripteur
-tx_retour:
+tx_return:
 	move.l	a1,-(sp)
 	moveq	#0,d0
 	move.w	TX_CTX(a5),d0
@@ -61,11 +61,11 @@ tx_retour:
 	rts
 
 ; 0xd955 : x = x0 ; y += hauteur (bas de la zone atteint : defilement, non modelise)
-tx_ligne:
+tx_line:
 	movem.l	d2/a1-a2,-(sp)
-	bsr	tx_retour
+	bsr	tx_return
 	bsr	tx_ctx
-	bsr	tx_haut
+	bsr	tx_top
 	add.w	4(a1),d0
 	bsr	tx_desc
 	cmp.w	$a(a0),d0
@@ -77,32 +77,32 @@ tx_ligne:
 	NONMOD	63
 
 ; 0xd8f2 : caractere d0.b (13 : retour, 10 : ligne suivante). Garde d2-d7/a2-a6.
-tx_car:
+tx_chr:
 	and.w	#$ff,d0
 	cmp.w	#13,d0
-	beq	tx_retour
+	beq	tx_return
 	cmp.w	#10,d0
-	beq	tx_ligne
+	beq	tx_line
 	movem.l	d2/d4-d7/a2-a4,-(sp)
 	move.w	d0,d7			; caractere
 .r:	moveq	#0,d0			; (tx_ctx sur place quand la police est la meme)
 	move.w	TX_CTX(a5),d0
 	lea	(a5,d0.l),a1
 	move.l	6(a1),d0
-	cmp.l	tx_pol_cle,d0
+	cmp.l	tx_pol_key,d0
 	bne.s	.rc
-	move.l	tx_pol_adr,a2
+	move.l	tx_pol_addr,a2
 	bra.s	.rk
 .rc:	bsr	tx_ctx
 .rk:	moveq	#0,d0			; (tx_desc)
 	move.w	(a1),d0
 	lea	(a5,d0.l),a0
 	move.w	2(a1),d0
-	add.w	TX_LARG(a5),d0
+	add.w	TX_WIDTH(a5),d0
 	subq.w	#1,d0
 	cmp.w	8(a0),d0
 	ble.s	.ok
-	bsr	tx_ligne
+	bsr	tx_line
 	bra.s	.r
 .ok:	moveq	#0,d0			; (tx_haut)
 	move.b	1(a2),d0
@@ -123,7 +123,7 @@ tx_car:
 	move.b	4(a2,d7.w),d4		; largeur
 	subq.w	#1,d6			; (hauteur - 1)
 	bmi	.x
-	tst.b	s_genre		; zone du caractere a marquer : lignes y a y + h - 1, colonnes
+	tst.b	s_kind		; zone du caractere a marquer : lignes y a y + h - 1, colonnes
 	beq.s	.mf			; x a x + largeur - 1 (afficher.i, recopie de la vue) ; reunie
 	move.w	d5,d1			; a la marque en attente si memes lignes et colonnes contigues
 	add.w	d6,d1			; (txm_vider)
@@ -153,7 +153,7 @@ tx_car:
 	ble.s	.mf
 	move.w	d0,txm_x1
 	bra.s	.mf
-.mv:	bsr	txm_vider
+.mv:	bsr	txm_clear
 .mn:	move.w	d5,txm_y0
 	move.w	d1,txm_y1
 	move.w	d2,txm_x0
@@ -167,8 +167,8 @@ tx_car:
 	bne.s	.gc
 	move.l	txg_dert,a3
 	bra.s	.gp
-.gc:	lea	txg_jeux,a4
-	moveq	#TXG_JEUX-1,d1
+.gc:	lea	txg_sets,a4
+	moveq	#TXG_SETS-1,d1
 .gj:	cmp.l	(a4),a2
 	bne.s	.gn
 	cmp.w	4(a4),d0
@@ -177,7 +177,7 @@ tx_car:
 	dbra	d1,.gj
 	bra.s	.gl
 .gt:	move.l	a4,d1
-	sub.l	#txg_jeux,d1
+	sub.l	#txg_sets,d1
 	lsl.l	#7,d1
 	lea	txg_ptrs,a3
 	add.l	d1,a3
@@ -188,7 +188,7 @@ tx_car:
 	beq.s	.gl
 	move.l	d1,a3
 	bra.s	.gd
-.gl:	bsr	tx_glyphe		; -> a3 : glyphe compile (points opaques, ligne par ligne)
+.gl:	bsr	tx_glyph		; -> a3 : glyphe compile (points opaques, ligne par ligne)
 .gd:
 	moveq	#0,d0
 	move.l	s_table,a0
@@ -224,25 +224,25 @@ tx_car:
 ; 1 et 2 de la police remplacees, $FF transparent), comme 0x4925 : memes points par construction.
 ; TXG_JEUX jeux (police, couleurs) gardes, remplaces tour a tour ; reserve TXG_RESERVE octets (tout
 ; efface quand elle est pleine).
-TXG_JEUX	equ	4
+TXG_SETS	equ	4
 TXG_RESERVE	equ	32768
 
 ; a1 = contexte, a2 = police, d7.w = caractere, d4.w = largeur, d6.w = hauteur - 1 -> a3 = glyphe
 ; compile. Garde les autres registres.
-tx_glyphe:
+tx_glyph:
 	movem.l	d0-d7/a0-a2/a4,-(sp)
 .deb:	move.w	$a(a1),d0		; couleurs du contexte
-	lea	txg_jeux,a4
-	moveq	#TXG_JEUX-1,d1
+	lea	txg_sets,a4
+	moveq	#TXG_SETS-1,d1
 .j:	cmp.l	(a4),a2
 	bne.s	.jn
 	cmp.w	4(a4),d0
 	beq.s	.jt
 .jn:	addq.l	#8,a4
 	dbra	d1,.j
-	bsr	txg_nouveau		; -> a4 : jeu (police, couleurs) neuf
+	bsr	txg_new		; -> a4 : jeu (police, couleurs) neuf
 .jt:	move.l	a4,d1			; jeu k : pointeurs txg_ptrs + 1024 k, table txg_tables + 256 k
-	sub.l	#txg_jeux,d1
+	sub.l	#txg_sets,d1
 	move.l	d1,d2
 	lsl.l	#7,d1
 	lsl.l	#5,d2
@@ -250,7 +250,7 @@ tx_glyphe:
 	add.l	d1,a3
 	move.l	(a3,d7.w*4),d3
 	bne	.ok
-	move.l	txg_libre,a0		; compiler : place pour (1 + largeur) x hauteur mots au plus
+	move.l	txg_free,a0		; compiler : place pour (1 + largeur) x hauteur mots au plus
 	move.w	d4,d1
 	addq.w	#1,d1
 	move.w	d6,d0
@@ -260,7 +260,7 @@ tx_glyphe:
 	add.l	a0,d1
 	cmp.l	#txg_reserve+TXG_RESERVE,d1
 	bls.s	.place
-	bsr	txg_vider		; (reserve pleine : tout recommence)
+	bsr	txg_clear		; (reserve pleine : tout recommence)
 	bra	.deb
 .place:	move.l	a0,(a3,d7.w*4)
 	move.l	a0,d3
@@ -294,22 +294,22 @@ tx_glyphe:
 	blo.s	.c
 	move.w	d2,(a2)
 	dbra	d6,.l
-	move.l	a0,txg_libre
+	move.l	a0,txg_free
 .ok:	move.l	d3,txg_res
 	movem.l	(sp)+,d0-d7/a0-a2/a4
 	move.l	txg_res,a3
 	rts
 
 ; nouveau jeu (police a2, couleurs du contexte a1) a la place suivante -> a4. Detruit d0-d1/a0.
-txg_nouveau:
+txg_new:
 	moveq	#0,d0
-	move.w	txg_tour,d0
-	addq.w	#1,txg_tour
-	and.w	#TXG_JEUX-1,txg_tour
+	move.w	txg_turn,d0
+	addq.w	#1,txg_turn
+	and.w	#TXG_SETS-1,txg_turn
 	clr.l	txg_derp		; (jeu remplace)
 	move.l	d0,d1
 	lsl.l	#3,d0
-	lea	txg_jeux,a4
+	lea	txg_sets,a4
 	add.l	d0,a4
 	move.l	a2,(a4)
 	move.w	$a(a1),4(a4)
@@ -323,7 +323,7 @@ txg_nouveau:
 	lea	txg_tables,a0		; police remplacees par celles du contexte
 	add.l	d1,a0
 	move.l	a0,-(sp)
-	lea	aff_recol,a3
+	lea	disp_recol,a3
 	moveq	#64-1,d0
 .t:	move.l	(a3)+,(a0)+
 	dbra	d0,.t
@@ -345,20 +345,20 @@ txg_nouveau:
 .f:	rts
 
 ; tous les jeux et la reserve effaces (init_affichage, reserve pleine). Garde les registres.
-txg_vider:
+txg_clear:
 	movem.l	d0/a0,-(sp)
-	lea	txg_jeux,a0
-	moveq	#TXG_JEUX*2-1,d0
+	lea	txg_sets,a0
+	moveq	#TXG_SETS*2-1,d0
 .z:	clr.l	(a0)+
 	dbra	d0,.z
-	move.l	#txg_reserve,txg_libre
-	clr.w	txg_tour
+	move.l	#txg_reserve,txg_free
+	clr.w	txg_turn
 	clr.l	txg_derp
 	movem.l	(sp)+,d0/a0
 	rts
 
 ; caractere d0.b ajoute au tampon du contexte (0xd8bc). Garde les registres sauf d0.
-tx_tampon:
+tx_buffer:
 	movem.l	d1/a0-a1,-(sp)
 	moveq	#0,d1
 	move.w	TX_CTX(a5),d1
@@ -373,19 +373,19 @@ tx_tampon:
 	rts
 
 ; sortie d'un caractere d0.b selon txt_sortie
-tx_sortie:
-	tst.w	txt_sortie
-	bne	tx_tampon
-	bra	tx_car
+tx_output:
+	tst.w	txt_output
+	bne	tx_buffer
+	bra	tx_chr
 
 ; chaine d'octets a0 (0 a la fin) vers la sortie
-tx_chaine:
+tx_string:
 	move.l	a0,-(sp)
 .c:	move.l	(sp),a0
 	move.b	(a0),d0
 	beq.s	.f
 	addq.l	#1,(sp)
-	bsr	tx_sortie
+	bsr	tx_output
 	bra.s	.c
 .f:	addq.l	#4,sp
 	rts
@@ -399,7 +399,7 @@ tx_arg:
 
 ; d0.l = valeur, d1.w = 1 : signee -> chaine decimale dans txt_nombre, a0 = son debut
 tx_dec:
-	lea	txt_nombre+16,a0
+	lea	txt_number+16,a0
 	clr.b	-(a0)
 	moveq	#0,d2
 	tst.w	d1
@@ -420,7 +420,7 @@ tx_dec:
 
 ; d0.w -> chaine hexadecimale (majuscules) dans txt_nombre, a0
 tx_hex:
-	lea	txt_nombre+16,a0
+	lea	txt_number+16,a0
 	clr.b	-(a0)
 	and.l	#$ffff,d0
 .h:	move.w	d0,d1
@@ -440,7 +440,7 @@ txt_printf:
 	beq	.f
 	cmp.b	#'%',d0
 	beq.s	.pc
-	bsr	tx_sortie
+	bsr	tx_output
 	bra.s	.c
 .pc:	move.b	(a3)+,d3		; code
 	moveq	#0,d0
@@ -459,7 +459,7 @@ txt_printf:
 .cc:	cmp.b	#'c',d3
 	bne.s	.d
 	bsr	tx_arg
-	bsr	tx_sortie
+	bsr	tx_output
 	bra.s	.c
 .d:	cmp.b	#'d',d3
 	bne.s	.u
@@ -473,7 +473,7 @@ txt_printf:
 	and.l	#$ffff,d0
 	moveq	#0,d1
 .nb:	bsr	tx_dec
-.ch:	bsr	tx_chaine
+.ch:	bsr	tx_string
 	bra.s	.c
 .x:	cmp.b	#'x',d3
 	bne.s	.s
@@ -530,36 +530,36 @@ txt_printf:
 	bsr	tx_arg
 	swap	d0
 	move.w	d2,d0
-	bsr	loin_adr
+	bsr	far_addr
 	bra	.ch
 .p:	cmp.b	#'P',d3
 	bne.s	.autre
 	move.w	#SEG_DS,d0
 	swap	d0
 	move.w	$c(a4),d0
-	bsr	txt_paragraphe
+	bsr	txt_paragraph
 	bra	.c
 .autre:	move.b	d3,d0
-	bsr	tx_sortie
+	bsr	tx_output
 	bra	.c
 .f:	movem.l	(sp)+,d2-d7/a2-a4
 	rts
 
 ; 0x109b2 : comme txt_printf, vers le tampon du contexte (+$C, fin en +$E)
-txt_tampon:
+txt_buffer:
 	movem.l	d0/a1,-(sp)
 	moveq	#0,d0
 	move.w	TX_CTX(a5),d0
 	lea	(a5,d0.l),a1
 	move.w	$c(a1),$e(a1)
 	movem.l	(sp)+,d0/a1
-	move.w	#1,txt_sortie
+	move.w	#1,txt_output
 	bsr	txt_printf
-	clr.w	txt_sortie
+	clr.w	txt_output
 	rts
 
 ; largeur du caractere d0.b de la police du contexte -> d0.w
-tx_larg_car:
+tx_width_chr:
 	movem.l	d1/a0-a2,-(sp)
 	move.w	d0,-(sp)
 	bsr	tx_ctx
@@ -574,13 +574,13 @@ tx_larg_car:
 ; gauche, 1 droite, 2 centre, autre : non modelise. Variables de l'original (DGROUP) : 80E2
 ; (chaine), 80E6 (position), 80E8 / 80EA (ligne), 80EC / 80EE (x0, x1), 80F0 (alignement), 80F3
 ; (place), 80F5 (largeur).
-txt_paragraphe:
+txt_paragraph:
 	movem.l	d2-d7/a2-a4,-(sp)
 	move.w	d0,$80E2(a5)		; (deux mots du PC : decalage, segment)
 	swap	d0
 	move.w	d0,$80E4(a5)
 	swap	d0
-	bsr	loin_adr
+	bsr	far_addr
 	move.l	a0,a3			; chaine (octets)
 	clr.w	$80E6(a5)
 	moveq	#0,d0
@@ -618,7 +618,7 @@ txt_paragraphe:
 	bne.s	.w2
 	move.w	d6,$80EA(a5)
 .w2:	addq.w	#1,d6
-	bsr	tx_larg_car
+	bsr	tx_width_chr
 	add.w	d0,d5
 	cmp.w	$80EE(a5),d5
 	blo.s	.w
@@ -635,7 +635,7 @@ txt_paragraphe:
 .lg:	cmp.w	$80EA(a5),d6
 	bhs.s	.lg2
 	move.b	(a3,d6.l),d0
-	bsr	tx_larg_car
+	bsr	tx_width_chr
 	add.w	d0,d5
 	addq.w	#1,d6
 	bra.s	.lg
@@ -676,7 +676,7 @@ txt_paragraphe:
 	bhs.s	.tf
 	move.b	(a3,d6.l),d0
 	beq.s	.tf
-	bsr	tx_car
+	bsr	tx_chr
 	addq.w	#1,d6
 	bra.s	.tr
 .tf:	moveq	#0,d6
@@ -686,7 +686,7 @@ txt_paragraphe:
 	beq.s	.f
 	cmp.b	#10,d0
 	beq	.ligne
-	bsr	tx_ligne
+	bsr	tx_line
 .sp:	moveq	#0,d6
 	move.w	$80E6(a5),d6
 	cmp.b	#' ',(a3,d6.l)
@@ -715,7 +715,7 @@ txt_7597:
 	swap	d0
 	move.w	#SEG_DS,d0
 	swap	d0
-	bsr	txt_paragraphe
+	bsr	txt_paragraph
 	move.b	(sp)+,$10(a4)
 	move.w	(sp)+,$c(a4)
 	movem.l	(sp)+,d2-d7/a2-a4
@@ -740,24 +740,24 @@ txt_itoa:
 	section	bss
 txt_args:	ds.l	16
 txt_parg:	ds.l	1
-txt_sortie:	ds.w	1
-txt_nombre:	ds.b	16
+txt_output:	ds.w	1
+txt_number:	ds.b	16
 tx_table:	ds.b	256
-tx_cle_p:	ds.l	1		; police et couleurs de tx_table
-tx_cle_c:	ds.w	1
-txg_jeux:	ds.l	TXG_JEUX*2	; (police.l, couleurs.w, copie.w) par jeu
+tx_key_p:	ds.l	1		; police et couleurs de tx_table
+tx_key_c:	ds.w	1
+txg_sets:	ds.l	TXG_SETS*2	; (police.l, couleurs.w, copie.w) par jeu
 txg_derp:	ds.l	1		; dernier jeu trouve par tx_car : police (0 : aucun),
 txg_dert:	ds.l	1		;  ses pointeurs, ses couleurs
 txg_derc:	ds.w	1
-txg_ptrs:	ds.l	TXG_JEUX*256	; glyphe compile de chaque caractere (0 : pas encore)
-txg_tables:	ds.b	TXG_JEUX*256	; table de recoloriage de chaque jeu
-txg_libre:	ds.l	1
+txg_ptrs:	ds.l	TXG_SETS*256	; glyphe compile de chaque caractere (0 : pas encore)
+txg_tables:	ds.b	TXG_SETS*256	; table de recoloriage de chaque jeu
+txg_free:	ds.l	1
 txg_res:	ds.l	1
-txg_tour:	ds.w	1
+txg_turn:	ds.w	1
 txg_reserve:	ds.b	TXG_RESERVE
 	even
-tx_pol_cle:	ds.l	1		; police (pointeur lointain) et son adresse (tx_ctx)
-tx_pol_adr:	ds.l	1
-aff_recol:	ds.b	256		; recoloriage des caracteres (TM.DRV cs:0x4819)
+tx_pol_key:	ds.l	1		; police (pointeur lointain) et son adresse (tx_ctx)
+tx_pol_addr:	ds.l	1
+disp_recol:	ds.b	256		; recoloriage des caracteres (TM.DRV cs:0x4819)
 	even
 	section	text

@@ -5,10 +5,10 @@
 # les frontieres sont faites a la maniere du Falcon :
 # - images et polices : poignees (fichier | 0x100, bloc + 1) ; le bloc est lu dans la copie du
 #   joueur (mission.bloc) et range hors du premier Mo ;
-# - tampon de la vue : segment fixe VUE_SEG, table des lignes dans le DGROUP (comme 0xdc35) ;
+# - tampon de la vue : segment fixe VIEW_SEG, table des lignes dans le DGROUP (comme 0xdc35) ;
 #   ecran VGA en A000 (descripteurs 9EA2, A83C : 320 x 200, table des lignes TABLE_VGA) ;
 # - tas : allocations fixes (table des vues du cockpit, tampons de sauvegarde) ;
-# - sons, musique, textes des communications : sans effet.
+# - sons, musique, textes des communications : without effet.
 # Reference du port 68030 (meme etat, memes entrees -> meme DGROUP, meme ecran en index).
 # Usage : monde.py [ADVERSAIRE] [TOURS] [-i DOSSIER] : images PNG de l'ecran (ADVERSAIRE : 0 a 3,
 # ou c : premiere mission de la campagne).
@@ -33,16 +33,16 @@ import vol  # noqa: E402
 import vue  # noqa: E402
 
 RACINE = Path(__file__).resolve().parents[2]
-DS = 0x1231                  # segment du DGROUP : celui de WC.EXE sans relogement (pointeurs lointains du DGROUP)
-VUE_SEG = 0x9000             # tampon de la vue (232 x 81, lignes de PAS_VUE octets)
+DS = 0x1231                  # segment du DGROUP : celui de WC.EXE without relogement (pointeurs lointains du DGROUP)
+VIEW_SEG = 0x9000             # tampon de la vue (232 x 81, lignes de PAS_VUE octets)
 PAS_VUE = 320                # (comme l'ecran : memes pilotes 68030 pour les deux tampons)
-TABLE_VUE = 0xFE70           # table des lignes de la vue (DGROUP, hors du tas proche : la table
+TABLE_VIEW = 0xFE70           # table des lignes de la vue (DGROUP, hors du tas proche : la table
                              # des vues du Hornet occupe E464-F2DC ; jusqu'a 200 lignes : vue 9
                              # de la mort, plein ecran)
 TM_SEG = 0x3DD4              # pilote TM.DRV (table de recoloriage des caracteres)
 TABLE_VGA = 0x830C           # table des lignes de l'ecran (DGROUP, 200 mots)
-TAS_PROCHE = 0xE464          # allocations dans le DGROUP (table des vues, sauvegardes)
-TAS_LOIN = 0x8000            # segments des tampons lointains (sauvegardes du cockpit)
+HEAP_NEAR = 0xE464          # allocations dans le DGROUP (table des vues, sauvegardes)
+HEAP_FAR = 0x8000            # segments des tampons lointains (sauvegardes du cockpit)
 HORS = 0x100000              # blocs des poignees, au-dela du premier Mo
 TAILLE_BLOCS = 0x800000
 
@@ -55,8 +55,8 @@ class Monde(frontieres.Falcon, pc.MemPC):
         self.blocs = {}                       # poignee -> adresse dans self.ram
         self.etat_rot = 0
         self.dac = palette()
-        self.proche = TAS_PROCHE
-        self.loin = TAS_LOIN
+        self.proche = HEAP_NEAR
+        self.loin = HEAP_FAR
         self.musiques = []
 
     # --- poignees ------------------------------------------------------------------------------
@@ -100,7 +100,7 @@ class Monde(frontieres.Falcon, pc.MemPC):
         if off == 0x10612:                    # memoire rendue
             return 0
         if off == 0x3118D:
-            textes_radio(self)
+            texts_radio(self)
             return 0
         if off == 0x70C4:                     # pointeur rendu et mis a zero
             self.sl(args[0], 0)
@@ -119,13 +119,13 @@ class Monde(frontieres.Falcon, pc.MemPC):
             desc, coul = args[0], args[1]
             x0, y0, x1, y1 = (self.w(desc + 4 + 2 * k) for k in range(4))
             larg = x1 - x0 + 1
-            self.sw(desc, VUE_SEG)
-            self.sw(desc + 2, TABLE_VUE)
+            self.sw(desc, VIEW_SEG)
+            self.sw(desc + 2, TABLE_VIEW)
             self.sw(desc + 0xC, 0)
-            self.sw(desc + 0xE, VUE_SEG)
+            self.sw(desc + 0xE, VIEW_SEG)
             for y in range(y1 + 1):
-                self.sw(TABLE_VUE + 2 * y, PAS_VUE * y)
-                a = VUE_SEG * 16 + PAS_VUE * y
+                self.sw(TABLE_VIEW + 2 * y, PAS_VUE * y)
+                a = VIEW_SEG * 16 + PAS_VUE * y
                 self.ram[a:a + larg] = bytes([coul & 0xFF]) * larg
             return 1
         if off == 0xE101:                     # tampon de la vue rendu
@@ -138,7 +138,7 @@ class Monde(frontieres.Falcon, pc.MemPC):
         if d is not None:
             self.d[a:a + len(d)] = d
         self.proche = (a + n + 3) & ~1
-        assert self.proche < TABLE_VUE, "tas proche plein"
+        assert self.proche < TABLE_VIEW, "tas proche plein"
         return a
 
     def son(self):
@@ -159,7 +159,7 @@ class Monde(frontieres.Falcon, pc.MemPC):
         return v, ev
 
     def affichage(self, off, *args):
-        if getattr(self, "sauter", False):        # tour sans image (VOL.PRG : rattrapage)
+        if getattr(self, "sauter", False):        # tour without image (VOL.PRG : rattrapage)
             if off == 0x24BBA:                   # instruments : ce qui change l'etat du jeu
                 instruments.F_24bba_logique(self, self.si_6e29)
                 return 0
@@ -178,7 +178,7 @@ def _542b(m):
     """0x542b : ecran efface (2E16), decoupe de l'ecran lignes 24 a 151 ; scene (9ED6) : l'ecran a
     partir de la ligne 24, 320 x 128."""
     import briefing
-    P.tm_remplir(m, 0xA83C, m.b(0x2E16) & 0xFF)
+    P.tm_fill(m, 0xA83C, m.b(0x2E16) & 0xFF)
     m.sw(0x9EA8, 0x18)
     m.sw(0x9EAC, 0x97)
     for k, v in enumerate((0xA000, briefing.TABLE_SCENE, 0, 0, 319, 127, 0, 0xA000)):
@@ -216,10 +216,10 @@ def charger_textes(m, p):
         m.ram[x:x + len(t)] = t
 
 
-def textes_radio(m):
+def texts_radio(m):
     """0x3118d (preparation de la mission) : textes radio des pilotes nommes des 32 fiches (classe
     6EA0 - 5 : 0-7, et au-dela de 8 : parleur - 1 et drapeaux du pilote 0x44dc4), puis des parleurs
-    13 et 12 (Kilrathi, Confederation). Visages (0x258f4) : non charges (comme l'original sans
+    13 et 12 (Kilrathi, Confederation). Visages (0x258f4) : non charges (comme l'original without
     memoire paginee : AE0 = 0)."""
     for di in range(32):
         si = s16(m.w(0x6EA0 + 0x2A * di) - 5)
@@ -245,7 +245,7 @@ def palette():
     return [v >> 2 for v in d[k:k + 768]]
 
 
-def init_ecran(m):
+def init_screen(m):
     """Ecran VGA (pose par le jeu au demarrage) : descripteur 9EA2 (A000, table des lignes, 0, 0,
     319, 199) ; pilote TM.DRV en TM_SEG (sa table de recoloriage des caracteres, [7A4C]) ; contextes
     de texte (0x3fd1b)."""
@@ -283,11 +283,11 @@ def _83f6(m, *a):
         m.sw(x, 0)
 
 
-def _get_ready(m, e):                        # (0x3b4ee : echelle 0xc800 / taille)
+def _get_ready(m, e):                        # (0x3b4ee : echelle 0xc800 / size)
     cockpit.F_3e516(m, 0x2514, m.w(0x3BE4), m.w(0x3BE6), e)
 
 
-# Tour sans image (rattrapage de VOL.PRG quand le dessin ne tient pas dans le temps d'un tour) :
+# Tour without image (rattrapage de VOL.PRG quand le dessin ne tient pas dans le temps d'un tour) :
 # affichages qui ne font que dessiner, sautes ; 0x24bba et 0x23c9e reduits a ce qu'ils changent
 # de l'etat du jeu (Monde.affichage). Verifie : 1 000 tours, 4 adversaires, une image sur 2, 3 ou
 # 4 : etat du jeu identique a celui des tours tous dessines.
@@ -296,8 +296,8 @@ SAUTES = {0x8818, 0x8939, 0x6BAE, 0x23DCC, 0x53BB, 0x23DE7, 0x7A76, 0x8897}
 AFFICHAGES = {
     0x3F068: lambda m, c: cockpit.F_3f068(m, c),
     0x3EA73: lambda m, v: instruments.F_3ea73(m, v),
-    0x5415: lambda m: P.tm_remplir(m, 0xA812, m.b(0x2E25) & 0xFF),
-    0x7A5E: lambda m: P.tm_remplir(m, 0xA812, m.b(0x2E25) & 0xFF),
+    0x5415: lambda m: P.tm_fill(m, 0xA812, m.b(0x2E25) & 0xFF),
+    0x7A5E: lambda m: P.tm_fill(m, 0xA812, m.b(0x2E25) & 0xFF),
     0x8818: lambda m: vue.F_8818(m),
     0x8939: lambda m: vue.F_8939_pc(m),
     0x8897: lambda m: vue.F_8897_pc(m),
@@ -364,7 +364,7 @@ def depart(m, adv):
     if adv is None:
         mission.F_mission(m, *CAMPAGNE)
     else:
-        mission.F_etape_trainsim(m)
+        mission.F_stage_trainsim(m)
 
 
 def main():
@@ -379,7 +379,7 @@ def main():
     tours = int(a[1]) if len(a) > 1 else 100
     exe = (RACINE / "orig/gog/WC.EXE").read_bytes()
     m = Monde(etat_depart.etat_falcon(exe, adv), vol.Tables.depuis_exe(exe))
-    init_ecran(m)
+    init_screen(m)
     m.si_6e29 = m.w(0x8501) & 0xFFFF
     depart(m, adv)
     import random
@@ -387,7 +387,7 @@ def main():
     script = test_ia68.script_entrees(random.Random(1), tours)
     for t in range(tours):
         m.tour(script[t])
-        r = ia.tour_de_boucle(m)
+        r = ia.loop_turn(m)
         if dossier and t % 10 == 0:
             ecran(m).resize((640, 400)).save(dossier / f"tour_{t:04d}.png")
         if r:

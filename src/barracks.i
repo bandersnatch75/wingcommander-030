@@ -21,7 +21,7 @@ BR_QUIT		equ	9
 
 ; image d3.w of the barracks' block at (d0.w, d1.w) into the scene
 br_image:
-	move.l	#POIGNEE_BAR+$c,d2
+	move.l	#HANDLE_BAR+$c,d2
 	move.w	#BAR_SCENE,d4
 	bra	bar_image
 
@@ -30,16 +30,16 @@ br_image:
 ; countdown 20, splash ended (0x31), lamp on ; texts of the empty slots ; the scene (0x38429 :
 ; background, each slot's light 0xA, its picture and light 9 when used) ; mouse at (160, 100).
 barracks_start:
-	ENTREE
+	ENTER
 	move.w	#BAR_SCENE,d0		; scene = the whole screen
-	move.w	#C_ECRAN,d1
+	move.w	#C_SCREEN,d1
 	bsr	ts_copy_desc
 	clr.w	BAR_SCENE+4(a5)
 	clr.w	BAR_SCENE+6(a5)
 	move.w	#$13f,BAR_SCENE+8(a5)
 	move.w	#$c7,BAR_SCENE+$a(a5)
 	move.w	#BAR_STATUS_DESC,d0
-	move.w	#C_ECRAN,d1
+	move.w	#C_SCREEN,d1
 	bsr	ts_copy_desc
 	moveq	#0,d0
 	bsr	f_3eeda
@@ -121,7 +121,7 @@ barracks_start:
 	move.w	#$64,$84a6(a5)
 	move.w	#$a0,$84ee(a5)
 	move.w	#$64,$84f0(a5)
-	SORTIE
+	LEAVE
 
 ; 0x389f0, every 2 ticks of 60 Hz : the lights' panel (0x19), the tap's wall (0x24) ; t = [84B4] / 3 ;
 ; each slot's light (used : its counter, + 1 when t / 4 changes, back to 0 every period ; image 0x18 -
@@ -130,7 +130,7 @@ barracks_start:
 ; (0x1B + y / 40) and the tap (0x23) ; the splash (0x25-0x30) ; the lamp (0x31 on, 0x1A off) ; the
 ; status line.
 barracks_step:
-	ENTREE
+	ENTER
 	move.w	#$93,d0
 	move.w	#$a7,d1
 	moveq	#$19,d3
@@ -198,7 +198,7 @@ barracks_step:
 	move.w	#-99,br_drop_y
 	move.w	#$25,br_splash
 	move.w	#$14,br_wait
-	bsr	aff_son			; (sound 0x62e)
+	bsr	disp_sound			; (sound 0x62e)
 .dr:	move.w	br_drop_y,d1
 	cmp.w	#-99,d1
 	beq.s	.sp
@@ -250,12 +250,12 @@ barracks_step:
 	moveq	#0,d1
 	bsr	br_image
 	bsr	barracks_status
-	SORTIE
+	LEAVE
 
 ; the text of the zone under the mouse (0x7038 : [98FC], else " ") ; when it changes, the background of
 ; the status line (image 0x32) ; the text (0x36875) ; bar_cursor : the zone's value (cursor image)
 barracks_status:
-	ENTREE
+	ENTER
 	move.w	$84ee(a5),d0
 	move.w	$84f0(a5),d1
 	lea	BR_ZONES(a5),a0
@@ -280,7 +280,7 @@ barracks_status:
 	bsr	br_image
 .s:	move.w	d7,d1
 	bsr	status_text
-	SORTIE
+	LEAVE
 
 ; d0.w = x, d1.w = y : a click, Enter or Space (0x3693e : the first zone holding it) -> d0.w =
 ; BR_MISSION ("Mission Hangar", with a game : [300C]), BR_BACK ("Return to the Bar", likewise), BR_QUIT

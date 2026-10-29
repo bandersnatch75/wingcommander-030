@@ -4,23 +4,23 @@
 ; navigation (symbole du type : table 1118), noms places sans chevauchement, panneau de textes.
 ; A inclure apres instruments.i (nav_22848) et mission.i.
 
-CT_TAMPON	equ	$9ED6		; descripteur du plan
-CT_NOMS		equ	$9692		; contexte des noms (police 2)
-CT_PANNEAU	equ	$96A4		; contexte du panneau (police 1)
-CT_BOITES	equ	$95F2		; rectangles occupes (x0, y0, x1, y1)
+CT_BUFFER	equ	$9ED6		; descripteur du plan
+CT_NAMES		equ	$9692		; contexte des noms (police 2)
+CT_PANEL	equ	$96A4		; contexte du panneau (police 1)
+CT_BOXES	equ	$95F2		; rectangles occupes (x0, y0, x1, y1)
 CT_NN		equ	$96B6		; noms (x, y, couleur, texte)
-CT_NB_BOITES	equ	$1182
-CT_NB_NOMS	equ	$1180
-CT_ECHELLE	equ	$1116
+CT_NB_BOXES	equ	$1182
+CT_NB_NAMES	equ	$1180
+CT_SCALE	equ	$1116
 CT_CX		equ	$95C6
 CT_CY		equ	$95C8
 
 	section	text
 
 ; 0x319c3 : d0.w = x, d1.w = y du plan -> tampon : x / e + 0x4B, 0x43 - y / e (centre 95C6 / 95C8)
-carte_319c3:
+map_319c3:
 	move.w	d2,-(sp)
-	move.w	CT_ECHELLE(a5),d2
+	move.w	CT_SCALE(a5),d2
 	sub.w	CT_CX(a5),d0
 	ext.l	d0
 	divs	d2,d0
@@ -34,17 +34,17 @@ carte_319c3:
 	rts
 
 ; 0x319f2 : d0.l = x, d1.l = z -> d0.w = (x / 100) >> 8, d1.w = (z / 100) >> 8 ; a l'echelle si 1114
-carte_319f2:
+map_319f2:
 	divs.l	#100,d0
 	asr.l	#8,d0
 	divs.l	#100,d1
 	asr.l	#8,d1
 	tst.w	$1114(a5)
-	bne.s	carte_319c3
+	bne.s	map_319c3
 	rts
 
 ; 0x31a4b : etendue (95EE, 95EA, 95F0, 95EC) etendue au point d0.w, d1.w
-carte_etendre:
+map_extend:
 	cmp.w	$95EE(a5),d0
 	bge.s	.a
 	move.w	d0,$95EE(a5)
@@ -61,8 +61,8 @@ carte_etendre:
 
 ; 0x31ac5 : etendue des points et du joueur, centre et echelle du plan (150 x 135, marge de 50 % ;
 ; 100 si nulle) ; points de vaisseau a la position du vaisseau en vol
-carte_31ac5:
-	ENTREE
+map_31ac5:
+	ENTER
 	clr.w	$1114(a5)
 	move.w	$D256(a5),d0
 	move.w	d0,$95EE(a5)
@@ -88,19 +88,19 @@ carte_31ac5:
 	beq.s	.x
 	OV	O_POS,d0,a0,d1
 	lea	$D263(a5,d6.l),a1
-	bsr	v_copie
+	bsr	v_copy
 .x:	move.l	$D263(a5,d6.l),d0
 	move.l	$D26B(a5,d6.l),d1
-	bsr	carte_319f2
+	bsr	map_319f2
 	move.w	d0,$D256(a5,d6.l)
 	move.w	d1,$D258(a5,d6.l)
-	bsr	carte_etendre
+	bsr	map_extend
 	addq.w	#1,d4
 	bra	.l
 .p:	move.l	O_POS(a5),d0
 	move.l	O_POS+8(a5),d1
-	bsr	carte_319f2
-	bsr	carte_etendre
+	bsr	map_319f2
+	bsr	map_extend
 	move.w	$95EA(a5),d2
 	sub.w	$95EE(a5),d2		; dx
 	move.w	$95EC(a5),d3
@@ -133,13 +133,13 @@ carte_31ac5:
 .m:	tst.w	d0
 	bne.s	.e
 	moveq	#$64,d0
-.e:	move.w	d0,CT_ECHELLE(a5)
+.e:	move.w	d0,CT_SCALE(a5)
 	move.w	#1,$1114(a5)
-	SORTIE
+	LEAVE
 
 ; 0x31e2c : d0.w x, d1.w y, d2.w l, d3.w h -> d0 = 1 si dans le plan (x, y > 0, x + l < 0x96,
 ; y + h < 0x87). Garde d1-d3.
-carte_31e2c:
+map_31e2c:
 	tst.w	d0
 	ble.s	.n
 	tst.w	d1
@@ -158,16 +158,16 @@ carte_31e2c:
 
 ; 0x31e5a : d0.w x, d1.w y, d2.w l, d3.w h -> d0 = 1 si place libre (dans le plan, aucun point d'un
 ; rectangle occupe)
-carte_31e5a:
-	ENTREE
+map_31e5a:
+	ENTER
 	movem.w	d0-d3,-(sp)
-	bsr	carte_31e2c
+	bsr	map_31e2c
 	movem.w	(sp)+,d4-d7		; x, y, l, h
 	cmp.w	#1,d0
 	bne.s	.f
 	moveq	#0,d3			; boite k
-	lea	CT_BOITES(a5),a2
-.k:	cmp.w	CT_NB_BOITES(a5),d3
+	lea	CT_BOXES(a5),a2
+.k:	cmp.w	CT_NB_BOXES(a5),d3
 	bge.s	.o
 	move.w	d4,d1			; xx
 .x:	move.w	d4,d0
@@ -197,14 +197,14 @@ carte_31e5a:
 	addq.l	#8,a2
 	bra.s	.k
 .o:	moveq	#1,d0
-.f:	SORTIE
+.f:	LEAVE
 
 ; 0x31eec : d0.w x, d1.w y, d2.w l, d3.w h : rectangle occupe ajoute. Modifie a0.
-carte_31eec:
+map_31eec:
 	move.l	d4,-(sp)
-	move.w	CT_NB_BOITES(a5),d4
+	move.w	CT_NB_BOXES(a5),d4
 	lsl.w	#3,d4
-	lea	CT_BOITES(a5,d4.w),a0
+	lea	CT_BOXES(a5,d4.w),a0
 	move.w	d0,(a0)
 	move.w	d1,2(a0)
 	move.w	d0,d4
@@ -213,20 +213,20 @@ carte_31eec:
 	move.w	d1,d4
 	add.w	d3,d4
 	move.w	d4,6(a0)
-	addq.w	#1,CT_NB_BOITES(a5)
+	addq.w	#1,CT_NB_BOXES(a5)
 	move.l	(sp)+,d4
 	rts
 
 ; 0x31f4a : d0.w x, d1.w y, d2.w l, d3.w force -> d0 = 1 : nom en (x, y) (place libre, ou dans le plan
 ; si force) ; position gardee dans le nom en cours
-carte_31f4a:
+map_31f4a:
 	movem.l	d4-d7,-(sp)
 	move.w	d0,d4
 	move.w	d1,d5
 	move.w	d2,d6
 	move.w	d3,d7
 	moveq	#6,d3
-	bsr	carte_31e5a
+	bsr	map_31e5a
 	tst.w	d0
 	bne.s	.o
 	tst.w	d7
@@ -235,10 +235,10 @@ carte_31f4a:
 	move.w	d5,d1
 	move.w	d6,d2
 	moveq	#6,d3
-	bsr	carte_31e2c
+	bsr	map_31e2c
 	tst.w	d0
 	beq.s	.f
-.o:	move.w	CT_NB_NOMS(a5),d0
+.o:	move.w	CT_NB_NAMES(a5),d0
 	lsl.w	#3,d0
 	lea	CT_NN(a5,d0.w),a0
 	move.w	d4,(a0)
@@ -249,8 +249,8 @@ carte_31f4a:
 
 ; 0x31fae : d0.w x, d1.w y, d2.w couleur, d3.w texte (DGROUP) : nom pres de (x, y) (a droite, dessous,
 ; a gauche, dessous aligne, dessus, de plus en plus loin ; 12 essais, au dernier meme occupe)
-carte_31fae:
-	ENTREE
+map_31fae:
+	ENTER
 	move.w	d0,d4			; x
 	move.w	d1,d5			; y
 	moveq	#0,d0
@@ -262,7 +262,7 @@ carte_31fae:
 	bne.s	.n
 	lsl.w	#2,d6
 	addq.w	#2,d6			; l = longueur x 4 + 2
-	move.w	CT_NB_NOMS(a5),d0
+	move.w	CT_NB_NAMES(a5),d0
 	lsl.w	#3,d0
 	lea	CT_NN(a5,d0.w),a2
 	move.w	d2,4(a2)
@@ -280,7 +280,7 @@ carte_31fae:
 	move.w	d5,d1
 	move.w	d6,d2
 	moveq	#0,d3
-	bsr	carte_31f4a
+	bsr	map_31f4a
 	tst.w	d0
 	bne	.ok
 	move.w	d6,d0			; dessous, centre
@@ -292,7 +292,7 @@ carte_31fae:
 	addq.w	#5,d1
 	move.w	d6,d2
 	move.w	a3,d3
-	bsr	carte_31f4a
+	bsr	map_31f4a
 	tst.w	d0
 	bne.s	.ok
 	move.w	d4,d0			; a gauche
@@ -302,7 +302,7 @@ carte_31fae:
 	move.w	d5,d1
 	move.w	d6,d2
 	move.w	a3,d3
-	bsr	carte_31f4a
+	bsr	map_31f4a
 	tst.w	d0
 	bne.s	.ok
 	move.w	d4,d0			; dessous
@@ -311,7 +311,7 @@ carte_31fae:
 	addq.w	#5,d1
 	move.w	d6,d2
 	move.w	a3,d3
-	bsr	carte_31f4a
+	bsr	map_31f4a
 	tst.w	d0
 	bne.s	.ok
 	move.w	d6,d0			; dessus, centre
@@ -323,7 +323,7 @@ carte_31fae:
 	sub.w	d7,d1
 	move.w	d6,d2
 	move.w	a3,d3
-	bsr	carte_31f4a
+	bsr	map_31f4a
 	tst.w	d0
 	bne.s	.ok
 	cmp.w	#$C,d7
@@ -332,16 +332,16 @@ carte_31fae:
 	move.w	2(a2),d1
 	move.w	d6,d2
 	moveq	#6,d3
-	bsr	carte_31eec
-	addq.w	#1,CT_NB_NOMS(a5)
-	SORTIE
+	bsr	map_31eec
+	addq.w	#1,CT_NB_NAMES(a5)
+	LEAVE
 
 ; 0x321ca : noms dessines ("%X%Y%F%s", contexte courant)
-carte_321ca:
+map_321ca:
 	movem.l	d4/a2,-(sp)
 	moveq	#0,d4
 	lea	CT_NN(a5),a2
-.l:	cmp.w	CT_NB_NOMS(a5),d4
+.l:	cmp.w	CT_NB_NAMES(a5),d4
 	bge.s	.f
 	lea	txt_args,a1
 	moveq	#3-1,d1
@@ -361,7 +361,7 @@ carte_321ca:
 	rts
 
 ; --- symboles : d0.w x, d1.w y, d2.w r, d3.w couleur ; rectangle occupe ajoute si r < 5 ----------
-carte_occuper:
+map_occupy:
 	cmp.w	#5,d2
 	bge.s	.f
 	movem.w	d0-d3,-(sp)
@@ -370,20 +370,20 @@ carte_occuper:
 	add.w	d2,d2
 	addq.w	#1,d2
 	move.w	d2,d3
-	bsr	carte_31eec
+	bsr	map_31eec
 	movem.w	(sp)+,d0-d3
 .f:	rts
 
-carte_param:				; p_desc = [9692], p_coul = d3
-	move.w	CT_NOMS(a5),p_desc
+map_param:				; p_desc = [9692], p_coul = d3
+	move.w	CT_NAMES(a5),p_desc
 	clr.w	p_dclip
-	move.w	d3,p_coul
+	move.w	d3,p_col
 	rts
 
 ; 0x32219 : cercle (ellipse r x r 7 / 8, entree 19)
-carte_cercle:
+map_circle:
 	movem.w	d0-d3,-(sp)
-	bsr	carte_param
+	bsr	map_param
 	move.w	d0,p_x
 	move.w	d1,p_y
 	move.w	d2,p_x2
@@ -393,13 +393,13 @@ carte_cercle:
 	move.w	d0,p_y2
 	bsr	tm_ellipse
 	movem.w	(sp)+,d0-d3
-	bra.s	carte_occuper
+	bra.s	map_occupy
 
 ; 0x322c9 : carre (4 points si r = 0, contour sinon)
-carte_carre:
+map_square:
 	move.l	d4,-(sp)
 	movem.w	d0-d3,-(sp)
-	bsr	carte_param
+	bsr	map_param
 	tst.w	d2
 	bne.s	.c
 	move.w	d0,p_x
@@ -425,24 +425,24 @@ carte_carre:
 	move.w	d1,d4
 	add.w	d2,d4
 	move.w	d4,p_y2
-	bsr	tm_cadre
+	bsr	tm_frame
 .f:	movem.w	(sp)+,d0-d3
 	move.l	(sp)+,d4
-	bra	carte_occuper
+	bra	map_occupy
 
 ; segment (d4.w, d5.w) - (d6.w, d7.w) (p_desc, p_coul poses)
-carte_seg:
+map_seg:
 	move.w	d4,p_x
 	move.w	d5,p_y
 	move.w	d6,p_x2
 	move.w	d7,p_y2
-	bra	tm_ligne
+	bra	tm_line
 
 ; 0x323e5 : triangle, pointe en haut
-carte_triangle:
+map_triangle:
 	movem.l	d4-d7,-(sp)
 	movem.w	d0-d3,-(sp)
-	bsr	carte_param
+	bsr	map_param
 	move.w	d0,d4			; (x, y - r) - (x + r, y + r)
 	move.w	d1,d5
 	sub.w	d2,d5
@@ -450,7 +450,7 @@ carte_triangle:
 	add.w	d2,d6
 	move.w	d1,d7
 	add.w	d2,d7
-	bsr	carte_seg
+	bsr	map_seg
 	movem.w	(sp),d0-d3
 	move.w	d0,d4			; (x + r, y + r) - (x - r, y + r)
 	add.w	d2,d4
@@ -459,7 +459,7 @@ carte_triangle:
 	move.w	d0,d6
 	sub.w	d2,d6
 	move.w	d5,d7
-	bsr	carte_seg
+	bsr	map_seg
 	movem.w	(sp),d0-d3
 	move.w	d0,d4			; (x - r, y + r) - (x, y - r)
 	sub.w	d2,d4
@@ -468,16 +468,16 @@ carte_triangle:
 	move.w	d0,d6
 	move.w	d1,d7
 	sub.w	d2,d7
-	bsr	carte_seg
+	bsr	map_seg
 	movem.w	(sp)+,d0-d3
 	movem.l	(sp)+,d4-d7
-	bra	carte_occuper
+	bra	map_occupy
 
 ; 0x3242f : croix (deux diagonales)
-carte_croix:
+map_cross:
 	movem.l	d4-d7,-(sp)
 	movem.w	d0-d3,-(sp)
-	bsr	carte_param
+	bsr	map_param
 	move.w	d0,d4
 	sub.w	d2,d4
 	move.w	d1,d5
@@ -486,7 +486,7 @@ carte_croix:
 	add.w	d2,d6
 	move.w	d1,d7
 	add.w	d2,d7
-	bsr	carte_seg
+	bsr	map_seg
 	movem.w	(sp),d0-d3
 	move.w	d0,d4
 	sub.w	d2,d4
@@ -496,24 +496,24 @@ carte_croix:
 	add.w	d2,d6
 	move.w	d1,d7
 	sub.w	d2,d7
-	bsr	carte_seg
+	bsr	map_seg
 	movem.w	(sp)+,d0-d3
 	movem.l	(sp)+,d4-d7
-	bra	carte_occuper
+	bra	map_occupy
 
 ; 0x2357e / 0x324af : decoupe du plan (d0.w x0, d1.w y0, d2.w x1, d3.w y1)
-carte_324af:
-	movem.w	d0-d3,CT_TAMPON+4(a5)
+map_324af:
+	movem.w	d0-d3,CT_BUFFER+4(a5)
 	rts
 
 ; 0x324cc : zone d'une vague : a0 = point de la vague, a1 = decalage du pilote (vecteurs), d0.w =
 ; rayon, d1.w = couleur, d2.w = nom : cercle de rayon r / (100 x echelle) en a + b, nom
-carte_zone:
-	ENTREE
+map_zone:
+	ENTER
 	move.w	d1,d6			; couleur
 	move.w	d2,d7			; nom
 	ext.l	d0
-	move.w	CT_ECHELLE(a5),d1
+	move.w	CT_SCALE(a5),d1
 	muls	#100,d1
 	divs.l	d1,d0
 	move.w	d0,d5			; r
@@ -521,29 +521,29 @@ carte_zone:
 	add.l	(a1),d0
 	move.l	8(a0),d1
 	add.l	8(a1),d1
-	bsr	carte_319f2
+	bsr	map_319f2
 	move.w	d0,d3
 	move.w	d1,d4
 	move.w	d5,d2
 	move.w	d3,d0
 	move.w	d4,d1
 	move.w	d6,d3
-	bsr	carte_cercle
+	bsr	map_circle
 	move.w	d6,d2
 	move.w	d7,d3
-	bsr	carte_31fae
-	SORTIE
+	bsr	map_31fae
+	LEAVE
 
 ; 0x3259c : plan (sans le joueur : briefing) : cadre et etoiles, noms (police 2), zones des vagues,
 ; points de navigation (symbole du type ; vaisseau perdu, point vu (2) ou a sauter : non), noms
-carte_3259c:
-	ENTREE
+map_3259c:
+	ENTER
 	moveq	#1,d0
 	moveq	#1,d1
 	move.w	#$99,d2
 	move.w	#$8A,d3
-	bsr	carte_324af
-	move.w	#CT_TAMPON,p_desc
+	bsr	map_324af
+	move.w	#CT_BUFFER,p_desc
 	clr.w	p_dclip
 	move.w	#1,p_x
 	move.w	#1,p_y
@@ -554,18 +554,18 @@ carte_3259c:
 	moveq	#2,d1
 	move.w	#$98,d2
 	move.w	#$89,d3
-	bsr	carte_324af
-	move.w	#CT_TAMPON,CT_NOMS(a5)
-	move.w	#$A8A6,CT_NOMS+$C(a5)
-	move.w	#CT_NOMS,d0
+	bsr	map_324af
+	move.w	#CT_BUFFER,CT_NAMES(a5)
+	move.w	#$A8A6,CT_NAMES+$C(a5)
+	move.w	#CT_NAMES,d0
 	moveq	#2,d1
 	move.b	$2E1C(a5),d2
 	moveq	#-1,d3
 	bsr	ctx_74e5
-	clr.b	CT_NOMS+$10(a5)
-	clr.w	CT_NB_NOMS(a5)
-	clr.w	CT_NB_BOITES(a5)
-	bsr	carte_31ac5
+	clr.b	CT_NAMES+$10(a5)
+	clr.w	CT_NB_NAMES(a5)
+	clr.w	CT_NB_BOXES(a5)
+	bsr	map_31ac5
 	lea	$687C(a5),a2		; vagues : zones (asteroides 0x16, mines 0x17)
 .v:	tst.b	$1E(a2)
 	beq.s	.vf
@@ -590,7 +590,7 @@ carte_3259c:
 	move.w	$1C(a3),d0
 	lea	$1F(a2),a0
 	lea	9(a3),a1
-	bsr	carte_zone
+	bsr	map_zone
 .kn:	addq.w	#1,d4
 	cmp.w	#10,d4
 	blt.s	.k
@@ -616,7 +616,7 @@ carte_3259c:
 	bne	.nn
 .n1:	move.w	$D256(a5,d6.l),d0
 	move.w	$D258(a5,d6.l),d1
-	bsr	carte_319c3
+	bsr	map_319c3
 	move.w	d0,d5			; x
 	move.w	d1,d7			; y
 	move.w	d4,d0
@@ -628,7 +628,7 @@ carte_3259c:
 	lea	$1118(a5,d0.l),a3	; symbole du type
 	btst	#0,$D25E(a5,d6.l)	; (0x22789 : pas encore vu : point)
 	bne.s	.s
-	move.w	#CT_TAMPON,p_desc
+	move.w	#CT_BUFFER,p_desc
 	clr.w	p_dclip
 	move.w	d5,p_x
 	move.w	d7,p_y
@@ -636,7 +636,7 @@ carte_3259c:
 	move.w	4(a3),d0
 	moveq	#0,d1
 	move.b	(a5,d0.l),d1
-	move.w	d1,p_coul
+	move.w	d1,p_col
 	bsr	tm_point
 .s:	moveq	#0,d0
 	move.w	6(a3),d0
@@ -648,19 +648,19 @@ carte_3259c:
 	move.w	(a3),a0
 	cmp.w	#1,a0
 	bne.s	.s2
-	bsr	carte_carre
+	bsr	map_square
 	bra.s	.sf
 .s2:	cmp.w	#2,a0
 	bne.s	.s3
-	bsr	carte_cercle
+	bsr	map_circle
 	bra.s	.sf
 .s3:	cmp.w	#3,a0
 	bne.s	.s4
-	bsr	carte_triangle
+	bsr	map_triangle
 	bra.s	.sf
 .s4:	cmp.w	#4,a0
 	bne.s	.sf
-	bsr	carte_croix
+	bsr	map_cross
 .sf:	moveq	#0,d2			; couleur du nom (2E19 : point choisi)
 	move.b	$2E19(a5),d2
 	move.b	$660D(a5),d0
@@ -672,7 +672,7 @@ carte_3259c:
 	move.b	(a5,d0.l),d2
 .c:	move.w	d4,d0
 	add.w	d0,d0
-	move.w	CT_NB_NOMS(a5),$95CA(a5,d0.w)
+	move.w	CT_NB_NAMES(a5),$95CA(a5,d0.w)
 	move.b	$D25D(a5,d6.l),d1	; (0x320ef : nom une fois par vaisseau)
 	ext.w	d1
 	cmp.w	#-1,d1
@@ -693,20 +693,20 @@ carte_3259c:
 	move.w	(sp)+,d2
 	move.w	d5,d0
 	move.w	d7,d1
-	bsr	carte_31fae
+	bsr	map_31fae
 .nn:	addq.w	#1,d4
 	bra	.n
-.nf:	bsr	carte_321ca
+.nf:	bsr	map_321ca
 	moveq	#0,d0
 	moveq	#0,d1
 	move.w	#$103,d2
 	move.w	#$9B,d3
-	bsr	carte_324af
-	SORTIE
+	bsr	map_324af
+	LEAVE
 
 ; panneau : d0.w alignement, d1.w couleur, d2.w format (DGROUP), arguments dans txt_args : printf
 ; dans le tampon du contexte puis paragraphe (0x31940)
-carte_texte:
+map_text:
 	moveq	#0,d3
 	move.w	TX_CTX(a5),d3
 	lea	(a5,d3.l),a1
@@ -714,68 +714,68 @@ carte_texte:
 	move.b	d0,$10(a1)
 	move.w	d2,d0
 	bsr	ch_ds
-	bsr	txt_tampon
+	bsr	txt_buffer
 	moveq	#0,d3
 	move.w	TX_CTX(a5),d3
 	move.w	#SEG_DS,d0
 	swap	d0
 	move.w	$c(a5,d3.l),d0
-	bra	txt_paragraphe
+	bra	txt_paragraph
 
 ; 0x32a62 : d0.w = titre : plan complet (sans le joueur) : fond 2E16, panneau a droite (decoupe
 ; 0x9B-0x103, police 1 : titre, secteur, systeme, aile, ordre, notes du point choisi), plan
-carte_32a62:
-	ENTREE
+map_32a62:
+	ENTER
 	move.w	d0,d7
-	move.w	#CT_TAMPON,p_desc
+	move.w	#CT_BUFFER,p_desc
 	clr.w	p_dclip
 	moveq	#0,d0
 	move.b	$2E16(a5),d0
-	move.w	d0,p_coul
-	bsr	tm_remplir
+	move.w	d0,p_col
+	bsr	tm_fill
 	move.w	#$9B,d0
 	moveq	#2,d1
 	move.w	#$103,d2
 	move.w	#$9B,d3
-	bsr	carte_324af
-	move.w	#CT_TAMPON,CT_PANNEAU(a5)
-	move.w	#$A8A6,CT_PANNEAU+$C(a5)
-	move.w	#CT_PANNEAU,d0
+	bsr	map_324af
+	move.w	#CT_BUFFER,CT_PANEL(a5)
+	move.w	#$A8A6,CT_PANEL+$C(a5)
+	move.w	#CT_PANEL,d0
 	moveq	#1,d1
 	move.b	$2E1C(a5),d2
 	move.b	$2E16(a5),d3
 	bsr	ctx_74e5
-	clr.b	CT_PANNEAU+$10(a5)
-	clr.w	CT_PANNEAU+2(a5)
-	clr.w	CT_PANNEAU+4(a5)
+	clr.b	CT_PANEL+$10(a5)
+	clr.w	CT_PANEL+2(a5)
+	clr.w	CT_PANEL+4(a5)
 	moveq	#0,d6
 	move.b	$2E22(a5),d6		; couleur
 	moveq	#0,d0
 	move.w	d6,d1
 	move.w	#$1250,d2
-	bsr	carte_texte
+	bsr	map_text
 	moveq	#0,d0
 	move.w	d7,d0
 	move.l	d0,txt_args
 	moveq	#2,d0
 	move.w	d6,d1
 	move.w	#$1252,d2
-	bsr	carte_texte
+	bsr	map_text
 	move.l	#$1184,txt_args
 	moveq	#0,d0
 	move.w	d6,d1
 	move.w	#$1257,d2
-	bsr	carte_texte
+	bsr	map_text
 	move.l	#$9574,txt_args
 	moveq	#0,d0
 	move.w	d6,d1
 	move.w	#$1263,d2
-	bsr	carte_texte
+	bsr	map_text
 	move.l	#$959C,txt_args
 	moveq	#2,d0
 	move.w	d6,d1
 	move.w	#$1270,d2
-	bsr	carte_texte
+	bsr	map_text
 	move.w	$9560(a5),d0		; ordre du joueur (table 1192)
 	mulu	#$2A,d0
 	move.w	$6E86(a5,d0.l),d0
@@ -786,11 +786,11 @@ carte_32a62:
 	moveq	#2,d0
 	move.w	d6,d1
 	move.w	#$1278,d2
-	bsr	carte_texte
+	bsr	map_text
 	moveq	#2,d0
 	move.w	d6,d1
 	move.w	#$1280,d2
-	bsr	carte_texte
+	bsr	map_text
 	move.b	$660D(a5),d0		; (0x32a29 : note du point choisi, sans le '?' de tete)
 	ext.w	d0
 	muls	#$19,d0
@@ -803,6 +803,6 @@ carte_32a62:
 	moveq	#0,d0
 	move.w	d6,d1
 	move.w	#$1288,d2
-	bsr	carte_texte
-	bsr	carte_3259c
-	SORTIE
+	bsr	map_text
+	bsr	map_3259c
+	LEAVE

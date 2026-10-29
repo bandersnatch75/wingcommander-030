@@ -27,7 +27,7 @@ F_30771:
 F_30cea:
 	move.l	d4,-(sp)
 	move.l	#$5363,d0
-	bsr	appel_affichage
+	bsr	call_display
 	bsr	F_30771
 	moveq	#0,d4
 .s:	move.w	d4,d0
@@ -40,7 +40,7 @@ F_30cea:
 	cmp.w	#3,d4
 	blt.s	.s
 	move.l	#$5386,d0
-	bsr	appel_affichage
+	bsr	call_display
 	move.l	(sp)+,d4
 	rts
 
@@ -48,7 +48,7 @@ F_30cea:
 F_30d29:
 	move.l	d4,-(sp)
 	move.l	#$5363,d0
-	bsr	appel_affichage
+	bsr	call_display
 	bsr	F_30771
 	moveq	#0,d4
 .s:	move.w	d4,d0
@@ -84,7 +84,7 @@ F_3f459:
 	beq	.f
 	clr.w	$2e10(a5)
 	move.l	#$5363,d0
-	bsr	appel_affichage
+	bsr	call_display
 	clr.w	$9eb2(a5)
 	move.b	$bff4(a5),d0
 	add.b	#$11,d0
@@ -120,7 +120,7 @@ F_3f459:
 .f:	rts
 
 ; image d2.l / d3.w en (d0.w, d1.w) dans la vue (A812).
-m_image_vue:
+m_image_view:
 	move.w	#$a812,p_desc
 	clr.w	p_dclip
 	move.w	d0,p_x
@@ -130,16 +130,16 @@ m_image_vue:
 	bra	tm_image
 
 ; tampon d0.w rempli de la couleur (octet) d1.
-m_remplir:
+m_fill:
 	move.w	d0,p_desc
 	clr.w	p_dclip
 	and.w	#$ff,d1
-	move.w	d1,p_coul
-	bra	tm_remplir
+	move.w	d1,p_col
+	bra	tm_fill
 
 ; image de la cinematique montree (crochet_image).
 m_image_cine:
-	move.l	crochet_image,d0
+	move.l	hook_image,d0
 	beq.s	.f
 	move.l	d0,a0
 	jmp	(a0)
@@ -147,20 +147,20 @@ m_image_cine:
 
 ; Mort du joueur (0x3b300).
 F_3b300:
-	ENTREE
+	ENTER
 	move.w	#1,$ac(a5)
-	sf	aff_sauter		; (images de la cinematique toutes dessinees)
+	sf	disp_skip		; (images de la cinematique toutes dessinees)
 	bsr	F_30cea
 	bsr	F_3f459
 	move.l	#$7f11,d0		; (musique, sons : sans effet ici)
-	bsr	appel_affichage
+	bsr	call_display
 	move.l	#$7eeb,d0
-	bsr	appel_affichage
+	bsr	call_display
 	poignee	#2,#0,d6		; explosion
 	move.b	$9d64(a5),d1
 	ext.w	d1
 	poignee	d1,#3,d7		; cockpit brise
-	bsr	aff_son
+	bsr	disp_sound
 	moveq	#9,d0
 	moveq	#0,d1
 	bsr	F_2a1bd
@@ -170,27 +170,27 @@ F_3b300:
 	bne.s	.i
 	move.w	#$a812,d0
 	move.b	$2e17(a5),d1
-	bsr	m_remplir
+	bsr	m_fill
 	bra.s	.e
 .i:	bsr	F_6d7d
 	moveq	#0,d0
 	moveq	#0,d1
 	move.l	d7,d2
 	moveq	#0,d3
-	bsr	m_image_vue
+	bsr	m_image_view
 .e:	move.w	#$a0,d0
 	move.w	#$c7,d1
 	move.l	d6,d2
 	move.w	d4,d3
-	bsr	m_image_vue
+	bsr	m_image_view
 	move.l	#$53bb,d0
-	bsr	appel_affichage
+	bsr	call_display
 	bsr	m_image_cine
 	addq.w	#1,d4
 	cmp.w	#8,d4
 	blt.s	.l1
 	move.l	#$5363,d0
-	bsr	appel_affichage
+	bsr	call_display
 	bsr	F_30d29
 	moveq	#4,d0
 	moveq	#0,d1
@@ -201,7 +201,7 @@ F_3b300:
 	tst.w	d0
 	beq.s	.n
 	move.l	#$53bb,d0
-	bsr	appel_affichage
+	bsr	call_display
 .n:	cmp.w	#2,d4
 	bne.s	.m
 	moveq	#0,d0
@@ -213,41 +213,41 @@ F_3b300:
 	bsr	F_30cea
 	clr.w	$9ea8(a5)
 	move.w	#$c7,$9eac(a5)
-	move.l	crochet_fondu,d1	; (0xee9b : fondu a la couleur 2E16 ; affichage seul ; palette
+	move.l	hook_fade,d1	; (0xee9b : fondu a la couleur 2E16 ; affichage seul ; palette
 	beq.s	.fd			;  rendue a la fin : 0xcc00)
 	move.l	d1,a0
 	moveq	#0,d0
 	move.b	$2e16(a5),d0
 	jsr	(a0)
-.fd:	move.w	#C_ECRAN,d0
+.fd:	move.w	#C_SCREEN,d0
 	move.b	$2e16(a5),d1
-	bsr	m_remplir
-	tst.l	crochet_fondu		; palette rendue (0xcc00)
+	bsr	m_fill
+	tst.l	hook_fade		; palette rendue (0xcc00)
 	beq.s	.r
-	bsr	fondu_rendre
+	bsr	fade_restore
 .r:	moveq	#0,d0			; (logique : -1 serait une branche non modelisee)
-	SORTIE
+	LEAVE
 
-FD_SENS	equ	768*2			; (tableaux de fd_cur)
+FD_DIR	equ	768*2			; (tableaux de fd_cur)
 FD_D	equ	768*4
 FD_ERR	equ	768*6
 
 ; Fondu 0xee9b (modele : mission.fondu). d0.b = couleur cible : couleurs presentes a l'ecran
 ; (0xefd6, par ordre croissant), composantes du DAC menees ensemble vers celles de la cible (0xf039 :
 ; Bresenham, ecarts |d|, plus grand M, erreurs M / 2) ; M pas a faire. Modifie d0-d7/a0-a4.
-fondu_debut:
+fade_start:
 	move.l	d0,d6			; (cible)
-	lea	aff_dac,a0		; (palette gardee : fondu_rendre)
-	lea	fd_sauve,a1
+	lea	disp_dac,a0		; (palette gardee : fondu_rendre)
+	lea	fd_saved,a1
 	move.w	#768/4-1,d1
 .s:	move.l	(a0)+,(a1)+
 	dbra	d1,.s
-	lea	fd_marques,a0
+	lea	fd_marks,a0
 	moveq	#256/4-1,d1
 .z:	clr.l	(a0)+
 	dbra	d1,.z
-	lea	fd_marques,a0
-	move.l	aff_ecran,a1
+	lea	fd_marks,a0
+	move.l	disp_screen,a1
 	move.w	#64000/2-1,d1
 	moveq	#0,d0
 .m:	move.b	(a1)+,d0
@@ -255,7 +255,7 @@ fondu_debut:
 	move.b	(a1)+,d0
 	st	(a0,d0.w)
 	dbra	d1,.m
-	lea	aff_dac,a2
+	lea	disp_dac,a2
 	and.w	#$ff,d6
 	move.w	d6,d0
 	mulu	#3,d0
@@ -277,11 +277,11 @@ fondu_debut:
 	move.b	(a3,d2.w),d4
 	move.w	d3,(a4)+		; (fd_cur)
 	sub.w	d4,d3
-	move.w	#-1,FD_SENS-2(a4)
+	move.w	#-1,FD_DIR-2(a4)
 	tst.w	d3
 	bge.s	.p
 	neg.w	d3
-	move.w	#1,FD_SENS-2(a4)
+	move.w	#1,FD_DIR-2(a4)
 .p:	move.w	d3,FD_D-2(a4)
 	cmp.w	d5,d3
 	ble.s	.q
@@ -306,7 +306,7 @@ fondu_debut:
 
 ; Un pas du fondu -> d0 = 0 (Z) quand il est fini ; sinon composantes avancees, aff_dac ecrit
 ; (couleurs presentes), aff_dac_change. Modifie d0-d4/a0-a4.
-fondu_pas:
+fade_step:
 	tst.w	fd_cpt
 	bne.s	.s
 	moveq	#0,d0
@@ -314,7 +314,7 @@ fondu_pas:
 .s:	subq.w	#1,fd_cpt
 	lea	fd_cur,a0
 	lea	FD_D(a0),a1
-	lea	FD_SENS(a0),a2
+	lea	FD_DIR(a0),a2
 	lea	FD_ERR(a0),a3
 	move.w	fd_max,d2
 	move.w	fd_n,d1
@@ -332,7 +332,7 @@ fondu_pas:
 .c2:	dbra	d1,.c
 	lea	fd_idx,a0		; composantes -> aff_dac
 	lea	fd_cur,a1
-	lea	aff_dac,a2
+	lea	disp_dac,a2
 	move.w	fd_n,d1
 	bra.s	.w2
 .w:	moveq	#0,d0
@@ -346,28 +346,28 @@ fondu_pas:
 	subq.w	#3,d1
 .w2:	tst.w	d1
 	bgt.s	.w
-	move.w	#1,aff_dac_change
+	move.w	#1,disp_dac_change
 	moveq	#1,d0
 	rts
 
 ; Palette d'avant le fondu rendue (0xcc00 : palette rendue de son ombre 7AA2).
-fondu_rendre:
-	lea	fd_sauve,a0
-	lea	aff_dac,a1
+fade_restore:
+	lea	fd_saved,a0
+	lea	disp_dac,a1
 	move.w	#768/4-1,d0
 .c:	move.l	(a0)+,(a1)+
 	dbra	d0,.c
-	move.w	#1,aff_dac_change
+	move.w	#1,disp_dac_change
 	rts
 
 	section	bss
-fd_sauve:	ds.b	768
-crochet_fondu:	ds.l	1		; fondu de l'ecran (VOL.PRG : voljeu.s) : d0 = couleur cible
+fd_saved:	ds.b	768
+hook_fade:	ds.l	1		; fondu de l'ecran (VOL.PRG : voljeu.s) : d0 = couleur cible
 fd_n:		ds.w	1		; composantes (3 par couleur presente)
 fd_max:		ds.w	1		; M
 fd_cpt:		ds.w	1		; pas restants
 fd_cur:		ds.w	768*4		; composantes en cours, puis (FD_SENS) +1 / -1, (FD_D) |d|,
 					;  (FD_ERR) erreurs
 fd_idx:		ds.b	256		; couleurs presentes
-fd_marques:	ds.b	256
+fd_marks:	ds.b	256
 	section	text

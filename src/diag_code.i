@@ -8,7 +8,7 @@
 ; a1 = texte (0 a la fin), d0.l = valeur -> une ligne de VOLDIAG.TXT. Preserve les registres.
 diag_note:
 	movem.l	d0-d7/a0-a6,-(sp)
-	lea	diag_ligne,a0
+	lea	diag_line,a0
 .c:	move.b	(a1)+,(a0)+
 	bne.s	.c
 	move.b	#' ',-1(a0)
@@ -21,16 +21,16 @@ diag_note:
 	move.b	#13,(a0)+
 	move.b	#10,(a0)+
 	move.l	a0,d6
-	sub.l	#diag_ligne,d6
+	sub.l	#diag_line,d6
 	move.w	#1,-(sp)		; Fopen(nom, ecriture)
-	pea	diag_nom
+	pea	diag_name
 	move.w	#$3d,-(sp)
 	trap	#1
 	addq.l	#8,sp
 	tst.l	d0
 	bpl.s	.o
 	clr.w	-(sp)			; absent : Fcreate
-	pea	diag_nom
+	pea	diag_name
 	move.w	#$3c,-(sp)
 	trap	#1
 	addq.l	#8,sp
@@ -43,7 +43,7 @@ diag_note:
 	move.w	#$42,-(sp)
 	trap	#1
 	lea	10(sp),sp
-	pea	diag_ligne		; Fwrite
+	pea	diag_line		; Fwrite
 	move.l	d6,-(sp)
 	move.w	d7,-(sp)
 	move.w	#$40,-(sp)
@@ -58,10 +58,10 @@ diag_note:
 .chiffres:	dc.b	"0123456789ABCDEF"
 
 ; VOLDIAG.TXT vide. Preserve les registres.
-diag_vider:
+diag_clear:
 	movem.l	d0-d2/a0-a2,-(sp)
 	clr.w	-(sp)			; Fcreate (tronque)
-	pea	diag_nom
+	pea	diag_name
 	move.w	#$3c,-(sp)
 	trap	#1
 	addq.l	#8,sp
@@ -85,7 +85,7 @@ diag_videl:
 	rts
 
 ; a0 = debut, d1.l = octets (multiple de 4) -> d0.l = somme des mots longs. Garde les registres.
-diag_somme:
+diag_sum:
 	movem.l	d1/a0,-(sp)
 	moveq	#0,d0
 	lsr.l	#2,d1
@@ -97,29 +97,29 @@ diag_somme:
 	rts
 
 ; Pieges des vecteurs 2-8 (superviseur). diag_pile : pile a l'entree de main.
-pieges_poser:
+traps_set:
 	movem.l	d0/a0-a2,-(sp)
 	lea	8.w,a0
-	lea	pieges_anciens,a1
+	lea	traps_old,a1
 	lea	pieges,a2
 	moveq	#7-1,d0
 .p:	move.l	(a0),(a1)+
 	move.l	a2,(a0)+
 	addq.l	#4,a2			; (chaque entree : bsr.s + nop = 4 octets)
 	dbra	d0,.p
-	move.w	#1,pieges_actifs
+	move.w	#1,traps_active
 	movem.l	(sp)+,d0/a0-a2
 	rts
-pieges_rendre:
+traps_restore:
 	movem.l	d0/a0-a1,-(sp)
-	tst.w	pieges_actifs
+	tst.w	traps_active
 	beq.s	.f
 	lea	8.w,a0
-	lea	pieges_anciens,a1
+	lea	traps_old,a1
 	moveq	#7-1,d0
 .r:	move.l	(a1)+,(a0)+
 	dbra	d0,.r
-	clr.w	pieges_actifs
+	clr.w	traps_active
 .f:	movem.l	(sp)+,d0/a0-a1
 	rts
 pieges:
@@ -143,8 +143,8 @@ piege:					; (sp) = retour du bsr (-> numero), puis la trame d'exception
 	cmp.w	#$a,d0
 	blo.s	.a
 	move.l	$10(sp),d4
-.a:	move.l	diag_pile,sp
-	bsr	pieges_rendre
+.a:	move.l	diag_stack,sp
+	bsr	traps_restore
 	move.w	#$2300,sr
 	NOTE	"EXCEPTION",d1
 	sub.l	#start,d3
@@ -157,13 +157,13 @@ piege:					; (sp) = retour du bsr (-> numero), puis la trame d'exception
 	rts				; (retour de main : falcon.i rend la video)
 
 	section	data
-diag_nom:	dc.b	"VOLDIAG.TXT",0
+diag_name:	dc.b	"VOLDIAG.TXT",0
 msg_exception:	dc.b	"Exception : voir VOLDIAG.TXT",13,10,0
 	even
 	section	bss
-diag_ligne:	ds.b	128
-diag_pile:	ds.l	1
-pieges_anciens:	ds.l	7
-pieges_actifs:	ds.w	1
+diag_line:	ds.b	128
+diag_stack:	ds.l	1
+traps_old:	ds.l	7
+traps_active:	ds.w	1
 	section	text
 	endc

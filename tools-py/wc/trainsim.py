@@ -121,7 +121,7 @@ def game_over(m):
     s = s - 256 if s > 127 else s
     m.sw(0x6624, 4)
     m.sw(0xC42A, 0x64)
-    cam = ia.CAMERA_OBJET
+    cam = ia.CAMERA_OBJECT
     d = [ia.fmul(c, -0x12C00) for c in m.vec(ia.AVANT + 12 * s)]   # (a local of 0x3b755)
     m.svec(ia.pv(cam), [s32(a + b) for a, b in zip(m.vec(ia.pv(s)), d)])
     m.svec(ia.HAUT + 12 * cam, m.vec(ia.HAUT + 12 * s))
@@ -268,7 +268,7 @@ def _text_width(m, s):
 
 def _fill(m, desc, colour):
     if _has_screen(m):
-        P.tm_remplir(m, desc, colour & 0xFF)
+        P.tm_fill(m, desc, colour & 0xFF)
 
 
 def _desc_rect(m, d, x0, y0, x1, y1):
@@ -444,7 +444,7 @@ def hs_start(m):
     0x6D); table: context 9DD0 (font 1) on 9E02, "HIGH SCORES" centred at the top, the 6 entries
     (number, name, score "%0ld" + "0")."""
     if _has_screen(m):
-        P.tm_remplir(m, SCREEN_DESC, 0)
+        P.tm_fill(m, SCREEN_DESC, 0)
     m.hs_cockpit = m.affichage_l(0x72DB, m.b(0x9D64), 0, 0)
     if _has_screen(m):
         P.tm_image(m, SCREEN_DESC, 0, 0, m.hs_cockpit, 0)
@@ -529,7 +529,7 @@ def hs_scroll_step(m):
         d = 0xFD50
         m.d[d:d + 0x10] = m.d[0x9EA2:0x9EB2]
         _desc_rect(m, d, max(sx0, x0), max(sy0, y0), min(sx1, x1), min(sy1, y1))
-        P.tm_remplir(m, d, m.b(0x2E16) & 0xFF)
+        P.tm_fill(m, d, m.b(0x2E16) & 0xFF)
         T.F_d820(m, TEXT_CTX)
         m.sw(TEXT_CTX, d)
         T.F_d83e(m, sy0 + 1, sx0)

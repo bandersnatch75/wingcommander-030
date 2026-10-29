@@ -2,7 +2,7 @@
 # Plan de navigation (overlay 0x31940 de WC.EXE) : celui du briefing (scene 4 : 0x32c84 -> 0x32a62),
 # le meme qu'en vol (carte). Tampon 9ED6 (260 x 156) : cadre et etoiles (COCKPIT.VGA bloc 2), zones
 # d'asteroides et de mines des vagues, points de navigation (symbole selon le type, table 1118), le
-# joueur, noms places sans chevauchement (0x31fae), panneau de textes a droite. Modele verifie au
+# joueur, noms places without chevauchement (0x31fae), panneau de textes a droite. Modele verifie au
 # pixel pres contre l'original : verif_carte.py. docs/analysis.md, "Plan de navigation".
 import sys
 from pathlib import Path
@@ -13,7 +13,7 @@ import mission  # noqa: E402
 import pilotes as P  # noqa: E402
 import texte as T  # noqa: E402
 
-TAMPON = 0x9ED6                  # descripteur du tampon du plan
+BUFFER = 0x9ED6                  # descripteur du tampon du plan
 CTX_NOMS, CTX_PANNEAU = 0x9692, 0x96A4   # contextes de texte : noms (police 2), panneau (police 1)
 BOITES, NOMS = 0x95F2, 0x96B6    # rectangles occupes (x0, y0, x1, y1) ; noms (x, y, couleur, texte)
 N_BOITES, N_NOMS = 0x1182, 0x1180
@@ -32,7 +32,7 @@ def div(a, b):                   # idiv (troncature vers 0)
 
 
 def _texte(m, fmt, *args):
-    """0x31940 (sans les deux premiers arguments) : printf dans le tampon du contexte, puis paragraphe."""
+    """0x31940 (without les deux premiers arguments) : printf dans le tampon du contexte, puis paragraphe."""
     c = T.ctx(m)
     m.sw(c + 0xE, m.w(c + 0xC))
     T._ecrire(m, fmt, args, T._sortie_tampon(m))
@@ -203,24 +203,24 @@ def F_322c9(m, x, y, r, coul, oui):
         for xx, yy in ((x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)):
             P.tm_point(m, d, xx, yy, coul)
     else:
-        P.tm_cadre(m, d, s16(x - r), s16(y - r), s16(x + r), s16(y + r), coul)
+        P.tm_frame(m, d, s16(x - r), s16(y - r), s16(x + r), s16(y + r), coul)
     _occuper(m, x, y, r, oui)
 
 
 def F_323e5(m, x, y, r, coul, oui):
     """Triangle (pointe en haut)."""
     d = m.w(CTX_NOMS) & 0xFFFF
-    P.tm_ligne(m, d, x, s16(y - r), s16(x + r), s16(y + r), coul)
-    P.tm_ligne(m, d, s16(x + r), s16(y + r), s16(x - r), s16(y + r), coul)
-    P.tm_ligne(m, d, s16(x - r), s16(y + r), x, s16(y - r), coul)
+    P.tm_line(m, d, x, s16(y - r), s16(x + r), s16(y + r), coul)
+    P.tm_line(m, d, s16(x + r), s16(y + r), s16(x - r), s16(y + r), coul)
+    P.tm_line(m, d, s16(x - r), s16(y + r), x, s16(y - r), coul)
     _occuper(m, x, y, r, oui)
 
 
 def F_3242f(m, x, y, r, coul, oui):
     """Croix (deux diagonales)."""
     d = m.w(CTX_NOMS) & 0xFFFF
-    P.tm_ligne(m, d, s16(x - r), s16(y - r), s16(x + r), s16(y + r), coul)
-    P.tm_ligne(m, d, s16(x - r), s16(y + r), s16(x + r), s16(y - r), coul)
+    P.tm_line(m, d, s16(x - r), s16(y - r), s16(x + r), s16(y + r), coul)
+    P.tm_line(m, d, s16(x - r), s16(y + r), s16(x + r), s16(y - r), coul)
     _occuper(m, x, y, r, oui)
 
 
@@ -230,7 +230,7 @@ SYMBOLES = {1: F_322c9, 2: F_32219, 3: F_323e5, 4: F_3242f}
 def F_324af(m, x0, y0, x1, y1):
     """Decoupe du tampon (0x2357e)."""
     for k, v in enumerate((x0, y0, x1, y1)):
-        m.sw(TAMPON + 4 + 2 * k, v)
+        m.sw(BUFFER + 4 + 2 * k, v)
 
 
 def F_324cc(m, a, b, r, c1, c2, s):
@@ -257,9 +257,9 @@ def F_3259c(m, joueur):
     sauter : non), le joueur (s'il est demande), les noms."""
     import cockpit
     F_324af(m, 1, 1, 0x99, 0x8A)
-    P.tm_image(m, TAMPON, 1, 1, m.l(0x117C), 0)
+    P.tm_image(m, BUFFER, 1, 1, m.l(0x117C), 0)
     F_324af(m, 2, 2, 0x98, 0x89)
-    m.sw(CTX_NOMS, TAMPON)
+    m.sw(CTX_NOMS, BUFFER)
     m.sw(CTX_NOMS + 0xC, 0xA8A6)
     cockpit.F_74e5(m, CTX_NOMS, 2, m.b(0x2E1C) & 0xFF, 0xFF)
     m.sb(CTX_NOMS + 0x10, 0)
@@ -292,7 +292,7 @@ def F_3259c(m, joueur):
             continue
         si = 0x1118 + 0xA * m.w(0xD25B + r)
         if not _drap(m, n, 1):
-            P.tm_point(m, TAMPON, x, y, m.b(m.w(si + 4) & 0xFFFF) & 0xFF)
+            P.tm_point(m, BUFFER, x, y, m.b(m.w(si + 4) & 0xFFFF) & 0xFF)
         forme = m.w(si)
         if forme in SYMBOLES:
             SYMBOLES[forme](m, x, y, m.w(si + 2), m.b(m.w(si + 6) & 0xFFFF) & 0xFF, 1)
@@ -313,7 +313,7 @@ def _drap(m, n, bit):
 
 
 def F_32a29(m, n):
-    """Note du point n (texte D261 ; '?' en tete : sans lui)."""
+    """Note du point n (texte D261 ; '?' en tete : without lui)."""
     p = m.w(0xD261 + 0x19 * n) & 0xFFFF
     return p + 1 if m.d[p] == 0x3F else p
 
@@ -322,9 +322,9 @@ def F_32a62(m, titre, joueur):
     """Plan complet au tampon : fond 2E16, panneau a droite (decoupe 0x9B-0x103 ; police 1 : titre,
     secteur, systeme, aile, ordre, notes du point choisi), plan (0x3259c)."""
     import cockpit
-    P.tm_remplir(m, TAMPON, m.b(0x2E16) & 0xFF)
+    P.tm_fill(m, BUFFER, m.b(0x2E16) & 0xFF)
     F_324af(m, 0x9B, 2, 0x103, 0x9B)
-    m.sw(CTX_PANNEAU, TAMPON)
+    m.sw(CTX_PANNEAU, BUFFER)
     m.sw(CTX_PANNEAU + 0xC, 0xA8A6)
     cockpit.F_74e5(m, CTX_PANNEAU, 1, m.b(0x2E1C) & 0xFF, m.b(0x2E16) & 0xFF)
     m.sb(CTX_PANNEAU + 0x10, 0)

@@ -10,16 +10,16 @@
 
 	include	"falcon.i"
 
-TAMPON	equ	$100000			; sortie ecrite par morceaux
+BUFFER	equ	$100000			; sortie ecrite par morceaux
 	ifd	CAS_PAR_CAS
-SEUIL	equ	0			; (mise au point : ecrite apres chaque cas)
+THRESHOLD	equ	0			; (mise au point : ecrite apres chaque cas)
 	else
-SEUIL	equ	TAMPON-$20000
+THRESHOLD	equ	BUFFER-$20000
 	endc
 
 main:
 	cmp.w	#60,cpu_type		; (multiplication et division 64 bits sauf sur 68060 : vol.i)
-	slo	vol_rapide
+	slo	flight_fast
 	move.l	a6,-(sp)
 	clr.w	-(sp)			; Fcreate("IAT.BIN")
 	pea	nom
@@ -37,15 +37,15 @@ main:
 	add.l	d1,a0
 	move.l	(a0)+,nombre
 	move.l	a0,pcas
-	move.l	#-1,num_cas
-	move.l	#sortie,pos_sortie
-	move.l	#c_son,crochet_son
-	move.l	#c_affichage,crochet_affichage
-	move.l	#c_entree,crochet_entree
+	move.l	#-1,num_case
+	move.l	#sortie,pos_output
+	move.l	#c_sound,hook_sound
+	move.l	#c_display,hook_display
+	move.l	#c_entry,hook_entry
 .cas:	tst.l	nombre
 	beq	.tout
 	subq.l	#1,nombre
-	addq.l	#1,num_cas
+	addq.l	#1,num_case
 	move.l	pcas,a4
 	move.w	(a4)+,op
 	move.w	(a4)+,snap
@@ -59,7 +59,7 @@ main:
 	lea	4(a4,d0.l),a0
 	move.l	a0,script
 	add.l	d1,a0
-	move.l	a0,script_fin
+	move.l	a0,script_end
 	move.l	etats,a0		; copie de l'etat -> origine
 	moveq	#0,d1
 	move.w	snap,d1
@@ -79,7 +79,7 @@ main:
 	move.b	(a4)+,(a1,d1.l)
 	addq.l	#1,a4
 .cs:	dbra	d6,.cor
-	move.l	script_fin,pcas
+	move.l	script_end,pcas
 	lea	origine,a0		; origine -> travail
 	lea	travail,a1
 	move.w	#$10000/16-1,d1
@@ -93,12 +93,12 @@ main:
 	clr.w	nm_code
 	clr.l	valeur
 	lea	travail,a5
-	tst.b	fac_pret		; (table des facteurs, une fois : vol.i)
+	tst.b	fac_ready		; (table des facteurs, une fois : vol.i)
 	bne.s	.fp
-	bsr	vol_facteurs_prets
+	bsr	flight_factors_ready
 .fp:
 	move.l	sp,nm_sp
-	move.l	#.apres,nm_retour
+	move.l	#.apres,nm_return
 	move.w	op,d0
 	add.w	d0,d0
 	move.w	.ops(pc,d0.w),d0
@@ -116,7 +116,7 @@ main:
 	trap	#1
 	addq.l	#4,sp
 	ifd	ARRET_HATARI
-	pea	nf_nom			; Hatari arrete (NatFeats NF_SHUTDOWN, --natfeats on)
+	pea	nf_name			; Hatari arrete (NatFeats NF_SHUTDOWN, --natfeats on)
 	bsr	nf_id
 	addq.l	#4,sp
 	tst.l	d0
@@ -129,12 +129,12 @@ main:
 .fin:	move.l	(sp)+,a6
 	rts
 
-.ops:	dc.w	op_rien-.ops, op_objets-.ops, op_duree-.ops, op_decision-.ops
-	dc.w	op_collisions-.ops, op_animation-.ops, op_manoeuvre-.ops, op_tirs-.ops
-	dc.w	op_tir-.ops, op_degats-.ops, op_destruction-.ops, op_vague-.ops, op_pilote-.ops
-	dc.w	op_situation-.ops, op_menace-.ops, op_missile-.ops, op_explosion-.ops
-	dc.w	op_debris-.ops, op_pas-.ops, op_fiche-.ops, op_radio-.ops, op_continu-.ops
-	dc.w	op_boucle-.ops, op_etape-.ops, op_mission-.ops
+.ops:	dc.w	op_nothing-.ops, op_objects-.ops, op_duration-.ops, op_decision-.ops
+	dc.w	op_collisions-.ops, op_animation-.ops, op_manoeuvre-.ops, op_shots-.ops
+	dc.w	op_shot-.ops, op_damage-.ops, op_destruction-.ops, op_wave-.ops, op_pilot-.ops
+	dc.w	op_situation-.ops, op_threat-.ops, op_missile-.ops, op_explosion-.ops
+	dc.w	op_debris-.ops, op_step-.ops, op_record-.ops, op_radio-.ops, op_continuous-.ops
+	dc.w	op_loop-.ops, op_stage-.ops, op_mission-.ops
 
 	ifd	ARRET_HATARI
 nf_id:	dc.w	$7300
@@ -142,7 +142,7 @@ nf_id:	dc.w	$7300
 nf_call:
 	dc.w	$7301
 	rts
-nf_nom:	dc.b	"NF_SHUTDOWN",0
+nf_name:	dc.b	"NF_SHUTDOWN",0
 	even
 	endc
 
@@ -150,7 +150,7 @@ nf_nom:	dc.b	"NF_SHUTDOWN",0
 ; l'origine (qui devient l'etat courant) ; sortie ecrite si le tampon est presque plein.
 enregistrer:
 	movem.l	d2-d7/a2-a4,-(sp)
-	move.l	pos_sortie,a2
+	move.l	pos_output,a2
 	move.w	nm_code,(a2)+
 	move.l	valeur,(a2)+
 	move.w	naff,d0
@@ -179,9 +179,9 @@ enregistrer:
 	addq.l	#1,d5
 	bra.s	.cmps
 .cmpf:	move.l	d5,(a3)
-	move.l	a2,pos_sortie
+	move.l	a2,pos_output
 	sub.l	#sortie,a2
-	cmp.l	#SEUIL,a2
+	cmp.l	#THRESHOLD,a2
 	blt.s	.f
 	bsr	ecrire
 .f:	clr.w	naff
@@ -193,36 +193,36 @@ enregistrer:
 ; sortie -> fichier
 ecrire:
 	pea	sortie			; Fwrite
-	move.l	pos_sortie,d0
+	move.l	pos_output,d0
 	sub.l	#sortie,d0
 	move.l	d0,-(sp)
 	move.w	fichier,-(sp)
 	move.w	#$40,-(sp)
 	trap	#1
 	lea	12(sp),sp
-	move.l	#sortie,pos_sortie
+	move.l	#sortie,pos_output
 	rts
 
 ; Crochets : son (poignee 1, 2, 3...), affichage (offset journalise ; rend 0, 1, 0, 1...).
-c_son:	addq.w	#1,nsons
+c_sound:	addq.w	#1,nsons
 	moveq	#0,d0
 	move.w	nsons,d0
 	rts
-c_affichage:				; (rend la parite de l'appel + numero du cas)
+c_display:				; (rend la parite de l'appel + numero du cas)
 	moveq	#0,d1
 	move.w	naff,d1
 	lea	journal,a0
 	move.l	d0,(a0,d1.l*4)
 	addq.w	#1,naff
-	add.w	num_cas+2,d1
+	add.w	num_case+2,d1
 	moveq	#1,d0
 	and.w	d1,d0
 	rts
 
 ; Module d'entrees (op 22) : lu dans le script du cas ; d8d et curseur : journalises.
-c_entree:
+c_entry:
 	move.l	script,a1
-	cmp.w	#ENT_CLAVIER,d0
+	cmp.w	#ENT_KEYBOARD,d0
 	bne	.p
 	move.l	(a1)+,(a0)		; Ctrl, Alt, Maj
 	moveq	#0,d0
@@ -237,7 +237,7 @@ c_entree:
 	move.l	(a1)+,(a0)+
 	move.w	-16(a1),d0		; classe
 	bra	.f
-.e:	cmp.w	#ENT_ETAT,d0
+.e:	cmp.w	#ENT_STATE,d0
 	bne	.j
 	move.w	(a1)+,d0
 	bra	.f
@@ -256,11 +256,11 @@ c_entree:
 	rts
 
 ; Operations : d0-d3 = arguments 0 a 3, a0 -> arguments 3 a 5 (vecteur) ; valeur rendue : d0.
-op_rien:
+op_nothing:
 	rts
-op_objets:
+op_objects:
 	bra	F_2b06b
-op_duree:
+op_duration:
 	bra	F_2acf9
 op_decision:
 	bra	F_2c0d0
@@ -270,23 +270,23 @@ op_animation:
 	bra	F_2b67b
 op_manoeuvre:
 	bra	F_477e8
-op_tirs:
+op_shots:
 	bra	F_2ea1d
-op_tir:	bsr	F_2f228
+op_shot:	bsr	F_2f228
 	bra	rendu
-op_degats:
-	bsr	p_degats
+op_damage:
+	bsr	p_damage
 	bra	rendu
 op_destruction:
 	bsr	F_2e7c5
 	bra	rendu
-op_vague:
+op_wave:
 	bra	F_312dd
-op_pilote:
+op_pilot:
 	bra	F_4310f
 op_situation:
 	bra	F_449d4
-op_menace:
+op_threat:
 	bsr	F_43e01
 	bra	rendu
 op_missile:
@@ -297,27 +297,27 @@ op_explosion:
 	bra	rendu
 op_debris:
 	bra	F_2e03b
-op_pas:	bra	F_5515
-op_fiche:
+op_step:	bra	F_5515
+op_record:
 	bra	F_2cacc
 op_radio:
 	bra	F_2d2b8
-op_boucle:				; d0 = nombre de tours de boucle, chacun enregistre
-	move.l	d0,pas_n
-.p:	subq.l	#1,pas_n
+op_loop:				; d0 = nombre de tours de boucle, chacun enregistre
+	move.l	d0,step_n
+.p:	subq.l	#1,step_n
 	bmi.s	.f
-	bsr	tour_de_boucle
+	bsr	loop_turn
 	move.l	d0,valeur
 	bsr	enregistrer
 	bra.s	.p
 .f:	rts
-op_etape:				; d0 = 1 + nombre de tours : etape du TrainSim, puis
+op_stage:				; d0 = 1 + nombre de tours : etape du TrainSim, puis
 	subq.l	#1,d0			; tours de boucle, chacun enregistre
 	move.l	d0,-(sp)
-	bsr	F_etape_trainsim
+	bsr	F_stage_trainsim
 	bsr	enregistrer
 	move.l	(sp)+,d0
-	bra	op_boucle
+	bra	op_loop
 op_mission:				; d0 = 1 + nombre de tours, d2, d3 = serie, numero :
 	subq.l	#1,d0			; mission de la campagne, puis tours de boucle
 	move.l	d0,-(sp)
@@ -326,10 +326,10 @@ op_mission:				; d0 = 1 + nombre de tours, d2, d3 = serie, numero :
 	bsr	F_mission
 	bsr	enregistrer
 	move.l	(sp)+,d0
-	bra	op_boucle
-op_continu:				; d0 = nombre de pas complets, chacun enregistre
-	move.l	d0,pas_n
-.p:	subq.l	#1,pas_n
+	bra	op_loop
+op_continuous:				; d0 = nombre de pas complets, chacun enregistre
+	move.l	d0,step_n
+.p:	subq.l	#1,step_n
 	bmi.s	.f
 	bsr	F_5515
 	bsr	enregistrer
@@ -351,7 +351,7 @@ nom:	dc.b	"IAT.BIN",0
 donnees:
 	incbin	"iat.bin"
 	even
-donnees_mission:
+data_mission:
 	incbin	"mission.bin"
 
 	section	bss
@@ -359,13 +359,13 @@ op:		ds.w	1
 snap:		ds.w	1
 args:		ds.l	6
 nombre:		ds.l	1
-num_cas:	ds.l	1
-pas_n:		ds.l	1
+num_case:	ds.l	1
+step_n:		ds.l	1
 script:		ds.l	1		; entrees scriptees du cas (op 22)
-script_fin:	ds.l	1
+script_end:	ds.l	1
 etats:		ds.l	1
 pcas:		ds.l	1
-pos_sortie:	ds.l	1
+pos_output:	ds.l	1
 fichier:	ds.w	1
 valeur:		ds.l	1
 nsons:		ds.w	1
@@ -373,4 +373,4 @@ naff:		ds.w	1
 journal:	ds.l	256
 origine:	ds.b	$10000
 travail:	ds.b	$10000
-sortie:		ds.b	TAMPON
+sortie:		ds.b	BUFFER

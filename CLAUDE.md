@@ -73,8 +73,8 @@ francais.
   d'ensemble de l'etape du TrainSim jusqu'au premier tour, ~15 s ; **`-s tools-py/wc/scripts/campagne.txt
   [-p]`** : premiere mission de la campagne (Enyo 1, serie 1 mission 0 : briefing, decollage, vol ;
   ~4 min pour 400 pas ; avec `-p` : preparation, lancement `0x3c0bb` et debut de la boucle
-  compares a `mission.F_mission`, le vol se verifie sans `-p`) ; `ETAPE=f.pkl` : etat de la
-  tete de l'etape et frontieres sauves). **`etat_depart.py ETAPE.pkl... [-n TOURS]`** : octets de
+  compares a `mission.F_mission`, le vol se verifie sans `-p`) ; `STAGE=f.pkl` : etat de la
+  tete de l'etape et frontieres sauves). **`etat_depart.py STAGE.pkl... [-n TOURS]`** : octets de
   l'etat de depart lus avant ecriture par l'etape et la boucle, compares a WC.EXE ;
   `etat_depart.etat_initial(exe, adversaire, graines)` : etat de la tete de l'etape construit
   depuis WC.EXE (docs/decisions.md, etape B).
@@ -101,7 +101,7 @@ francais.
   lignes marquees : true color (defaut) ou 8 bits en plans par `c2p8.i` avec `-DECRAN8`
   (`VOLB8.PRG`) ; images, polices et tables : `make_images.py` ->
   `build/data/images.bin`) ; `-DSANS_AFFICHAGE` : rendu minimal des objets projetes ; part de la tete d'une etape du TrainSim construite depuis WC.EXE
-  (`make_vol.py`, `make VOL_ETAT="capture n" -B build/data/vol_etat.bin` : un etat capture),
+  (`make_vol.py`, `make VOL_ETAT="capture n" -B build/data/flight_state.bin` : un etat capture),
   demarre sur le menu du titre (`src/title_menu.i`, boucle `title_menu` : "Start Vega Campaign" ->
   nouvelle campagne, `new_campaign` : TrainSim impose, Game Over, nom, scores (`src/trainsim.i`), puis
   le bar (`src/bar.i`, `bar_play` ; `BAR=1 aff68.py`) : la porte -> la chambree (`src/barracks.i`,
@@ -135,25 +135,25 @@ francais.
   600`, message de fin vers VBL 1250) ; `VOLB.PRG` (`-DBENCH=1` : 300 tours d'affilee, temps du tour
   et de la conversion, puis des tours sans image, puis de chaque affichage : `scripts/bench.sh VOLB.PRG 6000` ;
   budget 40 ms). Images sautees : quand plusieurs tours sont dus, tous sauf le dernier passent sans image
-  (`aff_sauter`, `cockpit.i` ; `monde.py` : `m.sauter`) ; `-DIMAGE_SUR=n` : une image tous les n tours
+  (`disp_skip`, `cockpit.i` ; `monde.py` : `m.sauter`) ; `-DIMAGE_SUR=n` : une image tous les n tours
   (test) ; `SAUT=n tools-py/wc/aff68.py ...` : verification ; `-DVERIF_TC` (VOL) : image true color comparee
-  a l'ecran en index a chaque image, pixels faux dans le message de fin ; `vol_rapide` (mis par le
+  a l'ecran en index a chaque image, pixels faux dans le message de fin ; `flight_fast` (mis par le
   programme sauf sur 68060 ; `RAPIDE=0` dans aff68) : `mulu.l` / `divu.l` 64 bits dans vol.i et ia.i (`fm_r`) ;
-  `vol_facteurs_prets` (a appeler au lancement, a5 = etat) : table des facteurs de vol_facteur ;
+  `flight_factors_ready` (a appeler au lancement, a5 = etat) : table des facteurs de vol_facteur ;
   **`CACHE=1 tools-py/wc/memprof68.py [ADV [TOURS [SAUT]]]`** : cout par routine et par affichage
   (Unicorn, cache de donnees du 68030 simule sur 8 placements ; 12,4 cycles par mot + 4,9 par
   instruction, ajuste sur le vrai 030 ; `SOUS=r1,r2` : sous-routines, `MANQUES=n` : conflits de cache) ;
   le profil de Hatari sous-estime.
   Score du TrainSim (toutes les versions de VOL, depuis le 2026-10-28) : sur le mur au-dessus de la vue,
-  seules les fins changees refaites (`SCORE_ECRAN`, pose par voljeu.s) ; `-DSCORE_VUE` : dans la vue comme
+  seules les fins changees refaites (`SCORE_SCREEN`, pose par voljeu.s) ; `-DSCORE_VUE` : dans la vue comme
   l'original (`VOLBV.PRG` : mesure) ; aff68 / memprof68 assemblent sans (rendu de reference compare au
-  modele) : `DEFS=SCORE_ECRAN` pour la variante.
+  modele) : `DEFS=SCORE_SCREEN` pour la variante.
   Projection sur le DSP (`-DDSP_GEOM`, `src/geom.a56` charge par `src/chargeur.a56`, docs/dsp_geometrie.md) :
   `VOLG.PRG`, `VOLAG.PRG`, `VOLBG.PRG` ; `scripts/geom_test.sh [N]` (DSPT.PRG : calculs et projection du DSP
   contre le modele, temps), `scripts/geom_bout.sh` (sommes du DGROUP par tour, avec / sans DSP, `-DSOMME_ETAT`),
   `DEFS=DSP_GEOM aff68.py` (port hote emule par le modele). a56 : `jclr #n,x:adr` en adresse courte.
   Relance (DSP par Dsp_ExecBoot, commande 8 d'arret en sortie) : `RELVOLG.PRG` (deux fois `VOLRG.PRG`,
-  `-DSANS_ATTENTE`). P interne du DSP : routines chaudes avant `fin_int` (< $200, verifie par dsp.py).
+  `-DSANS_ATTENTE`). P interne du DSP : routines chaudes avant `end_int` (< $200, verifie par dsp.py).
   `scripts/profil_vol.sh [DEBUT [FIN [N]]]` : profileur de Hatari en vol (`-DPROFIL`).
   **Affichage 68030 contre le monde du Falcon en Python** : `tools-py/wc/aff68.py [ADVERSAIRE
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 tours : DGROUP, ecran, vue, tas,
@@ -170,7 +170,7 @@ francais.
   `zmbv.py FICHIER.avi [-p DOSSIER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
   image PNG par seconde) : mesure de la cadence de l'original.
 - Prototype du moteur (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`
-  (`-DMOTEUR=8|16|816`, interactifs), `PROTO8B` / `PROTO16B` / `PROT816B` (`-DBENCH=1` :
+  (`-DENGINE=8|16|816`, interactifs), `PROTO8B` / `PROTO16B` / `PROT816B` (`-DBENCH=1` :
   `scripts/bench.sh PROTO16B.PRG 4000`) ; `make PROTO_OPTS=-DFREEZE=n -B build/tests/PROTO16.PRG`
   puis `scripts/shot.sh PROTO16.PRG 450` et `tools-py/proto_ref.py n capture.png 16` (rendu de
   reference, 0 pixel d'ecart attendu) ; `tools-py/proto_orig.py n...` : la reference comparee a la scene
@@ -184,10 +184,10 @@ francais.
   **Profiler avec lui avant d'optimiser** : le cache d'instructions de 256 octets decide souvent.
   Prototype, mesures sans le TOS a la VBL : `-DSANS_DISQUETTE=1` (`flock`), `-DVBL_NU=1` (VBL
   reduite aux compteurs ; ecran plus change par le TOS : mesures seulement) : ~0,5 ms par image.
-- Rotation et mise a l'echelle sur le 68030 : `src/echelle.i` (`ech_dessiner` : tous les cas de
-  SUPERTM ; `rot_reduite` ; `echelle_agr.i` + `echelle_dec.i` : agrandissement tourne et ses traces
-  decoupes, 16 bits ; `echelle_droit.i` : 0/90/180/270 ; `ECH_BPP` 1 ou 2 ; `-DECH_PROFIL=1` : sans
-  les boucles de pixels de la reduction). Prototype : `-DANGLE0=1` (angle 0 par `rot_droit`).
+- Rotation et mise a l'echelle sur le 68030 : `src/echelle.i` (`scl_draw` : tous les cas de
+  SUPERTM ; `rot_reduced` ; `echelle_agr.i` + `echelle_dec.i` : agrandissement tourne et ses traces
+  decoupes, 16 bits ; `echelle_droit.i` : 0/90/180/270 ; `SCL_BPP` 1 ou 2 ; `-DECH_PROFIL=1` : sans
+  les boucles de pixels de la reduction). Prototype : `-DANGLE0=1` (angle 0 par `rot_straight`).
   **Verification : `scripts/echelle_test.sh [N [GRAINE]]`** (Hatari : `ECHT.PRG`, `BPP=2` :
   `ECHT16.PRG` ; cas tires par `tools-py/wc/test_echelle.py`, compares a `echelle.py`, 0 ecart
   attendu ; `S="SMIN SMAX [1]"` : plage d'echelles, angles droits) ; rapide, sur l'hote :

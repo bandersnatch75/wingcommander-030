@@ -9,8 +9,8 @@ A_ZONES		equ	$CDF6
 A_NZONES	equ	$BFF6
 A_ZONE		equ	$C362
 A_PLACES	equ	$6610		; 20 octets : objets du champ (-1 : libre)
-A_VITESSE	equ	$39A2		; vitesse du joueur (0x2d1ed)
-A_NOMBRE	equ	$39A4		; objets du champ
+A_SPEED	equ	$39A2		; vitesse du joueur (0x2d1ed)
+A_NUMBER	equ	$39A4		; objets du champ
 A_O3F		equ	$3F		; objet de calcul (place d'un nouvel objet)
 
 	section	text
@@ -35,11 +35,11 @@ F_49150:
 ; d0.w = s : objet du champ rendu (0x4879a).
 F_4879a:
 	bsr	F_286e6
-	move.w	A_NOMBRE(a5),d0
+	move.w	A_NUMBER(a5),d0
 	subq.w	#1,d0
 	bpl.s	.p
 	moveq	#0,d0
-.p:	move.w	d0,A_NOMBRE(a5)
+.p:	move.w	d0,A_NUMBER(a5)
 	rts
 
 ; zone quittee : objets du champ rendus (0x487be).
@@ -60,7 +60,7 @@ F_487be:
 ; -> d0 = |0x19 - vitesse| x 2 (0x487e5).
 F_487e5:
 	moveq	#$19,d0
-	sub.w	A_VITESSE(a5),d0
+	sub.w	A_SPEED(a5),d0
 	bpl.s	.p
 	neg.w	d0
 .p:	add.w	d0,d0
@@ -69,7 +69,7 @@ F_487e5:
 ; -> d0 = min(0x14, hasard(7) + 10) (0x487f8).
 F_487f8:
 	moveq	#7,d0
-	bsr	m_hasard
+	bsr	m_random
 	add.w	#$a,d0
 	cmp.w	#$14,d0
 	ble.s	.f
@@ -79,40 +79,40 @@ F_487f8:
 ; d0.w = s, d1.w = retourner : axes de s permutes au hasard (une chance sur deux dans chaque sens),
 ; avant retourne une fois sur deux si demande (0x48818).
 F_48818:
-	ENTREE_L 12
+	ENTER_L 12
 	move.w	d0,d4
 	move.w	d1,d5
-	OV	O_DROITE,d4,a2,d0
-	OV	O_HAUT,d4,a3,d0
-	OV	O_AVANT,d4,a4,d0
+	OV	O_RIGHT,d4,a2,d0
+	OV	O_TOP,d4,a3,d0
+	OV	O_FRONT,d4,a4,d0
 	bsr	pourcent
 	cmp.w	#$32,d0
 	bge.s	.b
 	move.l	a2,a0			; d' = a, a' = h, h' = d
 	lea	-12(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	a4,a0
 	move.l	a2,a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	a3,a0
 	move.l	a4,a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	-12(a6),a0
 	move.l	a3,a1
-	bsr	v_copie
+	bsr	v_copy
 	bra.s	.r
 .b:	move.l	a3,a0			; h' = a, a' = d, d' = h
 	lea	-12(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	a4,a0
 	move.l	a3,a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	a2,a0
 	move.l	a4,a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	-12(a6),a0
 	move.l	a2,a1
-	bsr	v_copie
+	bsr	v_copy
 .r:	tst.w	d5
 	beq.s	.f
 	bsr	pourcent
@@ -120,7 +120,7 @@ F_48818:
 	bge.s	.f
 	move.l	a4,a0
 	bsr	v_neg
-.f:	SORTIE_L
+.f:	LEAVE_L
 
 ; a0 = mot : ramene a un multiple de d0.w (reste signe) (0x48964).
 F_48964:
@@ -132,7 +132,7 @@ F_48964:
 	rts
 
 ; a0 = centre, a1 = point, d0.w = r -> d0 = 1 si le point est a moins de r du centre (0x2840a).
-a_dans:
+a_in:
 	move.w	d0,-(sp)
 	move.l	a1,d1
 	lea	a_tmp,a1
@@ -141,7 +141,7 @@ a_dans:
 	move.l	4(a0),4(a1)
 	move.l	8(a0),8(a1)
 	move.l	d1,a0
-	bsr	v_moins
+	bsr	v_minus
 	lea	a_tmp,a0
 	move.w	(sp)+,d0
 	bra	F_8ee0
@@ -151,13 +151,13 @@ F_48c7b:
 	move.w	$e(a0),d0
 	add.w	#$10cc,d0
 	addq.l	#2,a0
-	bra.s	a_dans
+	bra.s	a_in
 
 ; d0.w = s, a0 = point, d1.w = devant : nouvel objet s du champ en a0 (0x4897a) : asteroide (classe
 ; 0x22-0x26 au hasard) ou mine (0x21). devant : cap vers la position future du joueur, vitesse pour
 ; l'y rencontrer ; sinon cap vers le centre de la zone, axes au hasard, recule d'au plus 1000 x avant.
 F_4897a:
-	ENTREE_L 12
+	ENTER_L 12
 	move.w	d0,d4
 	move.w	d1,d6			; devant
 	move.l	a0,a3
@@ -166,7 +166,7 @@ F_4897a:
 	cmp.w	#$16,(a5,d0.l)
 	bne.s	.c
 	moveq	#5,d0
-	bsr	m_hasard
+	bsr	m_random
 	add.w	#$22,d0
 	move.w	d0,d5
 .c:	move.w	d4,d0
@@ -175,13 +175,13 @@ F_4897a:
 	bsr	F_2cacc
 	OV	O_POS,d4,a1,d0
 	move.l	a3,a0
-	bsr	v_copie
+	bsr	v_copy
 	cmp.w	#$21,d5
 	bne.s	.a
 	moveq	#0,d6			; mine : cap sur le joueur, axes au hasard
 	move.w	d4,d0
 	lea	O_POS(a5),a0
-	bsr	p_orienter
+	bsr	p_orient
 	move.w	d4,d0
 	moveq	#1,d1
 	bsr	F_48818
@@ -190,7 +190,7 @@ F_4897a:
 .a:	tst.w	d6
 	beq	.z
 	moveq	#$f,d0			; devant le joueur
-	bsr	m_hasard
+	bsr	m_random
 	move.w	d0,d3
 	move.b	$bff4(a5),d1
 	ext.w	d1
@@ -202,7 +202,7 @@ F_4897a:
 .a1:	add.w	d3,d0
 	move.w	d0,d7			; n
 	bsr	F_487e5
-	bsr	m_hasard
+	bsr	m_random
 	sub.w	d0,d7
 	moveq	#7,d0
 	tst.w	$660e(a5)
@@ -211,30 +211,30 @@ F_4897a:
 .a2:	cmp.w	d0,d7
 	bge.s	.a3
 	move.w	d0,d7
-.a3:	lea	O_VIT(a5),a0		; p = position future du joueur
+.a3:	lea	O_SPEED(a5),a0		; p = position future du joueur
 	lea	-12(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	a1,a0
 	move.w	d7,d0
 	ext.l	d0
 	lsl.l	#8,d0
-	bsr	v_fois
+	bsr	v_times
 	lea	O_POS(a5),a0
 	lea	-12(a6),a1
 	bsr	v_plus
 	move.w	d4,d0
 	lea	-12(a6),a0
-	bsr	p_orienter
+	bsr	p_orient
 	OV	O_POS,d4,a0,d0		; distance de p a s (0x27db2)
 	lea	a_tmp,a1
 	move.l	(a0),(a1)
 	move.l	4(a0),4(a1)
 	move.l	8(a0),8(a1)
 	lea	-12(a6),a0
-	bsr	v_moins
+	bsr	v_minus
 	lea	a_tmp,a0
 	bsr	m_long
-	bsr	en_mot
+	bsr	en_word
 	move.w	d0,a4			; d
 	bsr	c_rand			; q = max(3, n - rand x 5 / 0x8000)
 	mulu	#5,d0
@@ -253,7 +253,7 @@ F_4897a:
 .z:	move.w	A_ZONE(a5),d0		; vers le centre de la zone
 	lea	2(a5,d0.l),a0
 	move.w	d4,d0
-	bsr	p_orienter
+	bsr	p_orient
 	move.w	d4,d0
 	moveq	#1,d1
 	bsr	F_48818
@@ -263,33 +263,33 @@ F_4897a:
 	blt.s	.v
 	bsr	F_487f8
 	move.w	d0,d7
-.v:	bsr	a_ennemi_16000		; (ennemi a moins de 16 000 : immobile)
+.v:	bsr	a_enemy_16000		; (ennemi a moins de 16 000 : immobile)
 	beq.s	.v1
 	moveq	#0,d7
-.v1:	OV	O_AVANT,d4,a0,d0	; vitesse = avant x di
-	OV	O_VIT,d4,a1,d0
-	bsr	v_copie
+.v1:	OV	O_FRONT,d4,a0,d0	; vitesse = avant x di
+	OV	O_SPEED,d4,a1,d0
+	bsr	v_copy
 	move.l	a1,a0
 	move.w	d7,d0
 	ext.l	d0
 	lsl.l	#8,d0
-	bsr	v_fois
+	bsr	v_times
 	tst.w	d6
 	bne.s	.m
 	move.w	#$3e8,d0		; recule : position - avant x (hasard(1000) << 8, 16 bits)
-	bsr	m_hasard
+	bsr	m_random
 	lsl.w	#8,d0
 	ext.l	d0
 	move.l	d0,d7
-	OV	O_AVANT,d4,a0,d0
+	OV	O_FRONT,d4,a0,d0
 	lea	-12(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	a1,a0
 	move.l	d7,d0
-	bsr	v_fois
+	bsr	v_times
 	lea	-12(a6),a0
 	OV	O_POS,d4,a1,d0
-	bsr	v_moins
+	bsr	v_minus
 .m:	cmp.w	#$21,d5
 	bne.s	.f
 	OV	O_POS,d4,a2,d0		; mine : mots bas des coordonnees multiples de 200
@@ -301,24 +301,24 @@ F_4897a:
 	dbra	d7,.m1
 .f:	clr.b	$ae75(a5,d4.w)
 	OWS	O_BB8E,d4,#0,d0
-	addq.w	#1,A_NOMBRE(a5)
-	SORTIE_L
+	addq.w	#1,A_NUMBER(a5)
+	LEAVE_L
 
 ; -> Z = 0 (d0 = 1) si un ennemi (vaisseau de l'equipe 1) est a moins de 16 000 du joueur
 ; (0x21bfa (0, 16 000)).
-a_ennemi_16000:
+a_enemy_16000:
 	move.l	d4,-(sp)
 	moveq	#0,d4
 .s:	move.w	d4,d0
 	add.w	d0,d0
 	cmp.w	#$c,O_TYPE(a5,d0.w)
 	blt.s	.n
-	cmp.w	#1,O_EQUIPE(a5,d0.w)
+	cmp.w	#1,O_TEAM(a5,d0.w)
 	bne.s	.n
 	lea	O_POS(a5),a0
 	OV	O_POS,d4,a1,d0
 	move.w	#$3e80,d0
-	bsr	a_dans
+	bsr	a_in
 	tst.w	d0
 	bne.s	.f
 .n:	addq.w	#1,d4
@@ -333,13 +333,13 @@ a_ennemi_16000:
 ; ses axes, tournes au hasard et selon ses vitesses de rotation), a 0xBEA ; hors de 3000 de lui et dans
 ; la zone ; devant : cone de la classe du joueur (39AA) ou cadre 5-20, au hasard -> rencontre.
 F_48cb9:
-	ENTREE
+	ENTER
 	moveq	#0,d0
 	moveq	#A_O3F,d1
 	bsr	F_27bc4
 	lea	O_POS(a5),a0
 	lea	O_POS+12*A_O3F(a5),a1
-	bsr	v_copie
+	bsr	v_copy
 	moveq	#$14,d0
 	bsr	F_44de3
 	move.w	d0,d4			; si
@@ -396,26 +396,26 @@ F_48cb9:
 	bsr	F_46435
 	add.w	d0,d5
 	move.w	d5,d0			; lacet (0x277cc), puis tangage (0x27641)
-	lea	O_DROITE+12*A_O3F(a5),a0
-	lea	O_AVANT+12*A_O3F(a5),a1
+	lea	O_RIGHT+12*A_O3F(a5),a0
+	lea	O_FRONT+12*A_O3F(a5),a1
 	moveq	#1,d1
-	bsr	m_tourner
+	bsr	m_rotate
 	move.w	d4,d0
-	lea	O_HAUT+12*A_O3F(a5),a0
-	lea	O_AVANT+12*A_O3F(a5),a1
+	lea	O_TOP+12*A_O3F(a5),a0
+	lea	O_FRONT+12*A_O3F(a5),a1
 	moveq	#0,d1
-	bsr	m_tourner
+	bsr	m_rotate
 	lea	O_POS+12*A_O3F(a5),a0	; point a 0xBEA devant
 	lea	a_point,a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	a1,a0
-	lea	O_AVANT+12*A_O3F(a5),a1
+	lea	O_FRONT+12*A_O3F(a5),a1
 	move.w	#$bea,d0
-	bsr	v_decaler
+	bsr	v_shift
 	lea	O_POS(a5),a0		; hors de 3000 du joueur
 	lea	a_point,a1
 	move.w	#$bb8,d0
-	bsr	a_dans
+	bsr	a_in
 	tst.w	d0
 	bne.s	.non
 	move.w	A_ZONE(a5),d0		; dans la zone
@@ -423,14 +423,14 @@ F_48cb9:
 	move.w	$e(a0),d0
 	addq.l	#2,a0
 	lea	a_point,a1
-	bsr	a_dans
+	bsr	a_in
 	tst.w	d0
 	beq.s	.non
 	moveq	#1,d0
 	bra.s	.f
 .non:	moveq	#0,d0
 .f:	move.w	d6,d1
-	SORTIE
+	LEAVE
 .borne:	dc.w	-15,15,-150,150
 
 ; -> d0 = nouvel objet du champ, -1 sinon (0x48ed8).
@@ -457,40 +457,40 @@ F_48ea0:
 	OV	O_POS,d0,a1,d1
 	add.w	d0,d0
 	move.w	#$10cc,d1
-	cmp.w	#SANS_ECRAN,O_ECRAN_X(a5,d0.w)
+	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d0.w)
 	bne.s	.r
 	move.l	a1,-(sp)
-	move.w	A_VITESSE(a5),d2	; (0x48e80)
+	move.w	A_SPEED(a5),d2	; (0x48e80)
 	lea	.borne(pc),a0
 	bsr	F_46435
 	move.w	d0,d1
 	move.l	(sp)+,a1
 .r:	move.w	d1,d0
 	lea	O_POS(a5),a0
-	bra	a_dans
+	bra	a_in
 .borne:	dc.w	0,$14,$10cc,$c1c
 
 ; d0.w = s : mine, cap sur la position future du joueur, accelere (0x48f3e).
 F_48f3e:
-	ENTREE_L 12
+	ENTER_L 12
 	move.w	d0,d4
-	lea	O_VIT(a5),a0
+	lea	O_SPEED(a5),a0
 	lea	-12(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	move.l	a1,a0
 	move.l	#$1400,d0
-	bsr	v_fois
+	bsr	v_times
 	lea	O_POS(a5),a0
 	lea	-12(a6),a1
 	bsr	v_plus
 	move.w	d4,d0
 	lea	-12(a6),a0
-	bsr	p_orienter
-	OV	O_VIT,d4,a0,d0
-	OV	O_AVANT,d4,a1,d0
+	bsr	p_orient
+	OV	O_SPEED,d4,a0,d0
+	OV	O_FRONT,d4,a1,d0
 	move.l	#$1400,d0
-	bsr	v_ajout_fois
-	SORTIE_L
+	bsr	v_add_times
+	LEAVE_L
 
 ; d0.w = s, d1.w = place k (0x48fcb) : une fois toutes les 20 images (C752), rendu s'il est trop
 ; loin ; mine a l'ecran assez grosse (B862 > 1500) et lente : cap sur le joueur.
@@ -512,9 +512,9 @@ F_48fcb:
 	bra.s	.f
 .m:	move.w	d4,d5
 	add.w	d5,d5
-	cmp.w	#$21,O_CLASSE(a5,d5.w)
+	cmp.w	#$21,O_CLASS(a5,d5.w)
 	bne.s	.f
-	cmp.w	#SANS_ECRAN,O_ECRAN_X(a5,d5.w)
+	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d5.w)
 	beq.s	.f
 	cmp.w	#$5dc,O_B862(a5,d5.w)
 	bls.s	.f
@@ -537,7 +537,7 @@ F_490b7:
 	NONMOD	144			; champ d'asteroides, 660E (0x49033)
 .v:	moveq	#0,d0
 	bsr	F_2d1ed
-	move.w	d0,A_VITESSE(a5)
+	move.w	d0,A_SPEED(a5)
 	moveq	#0,d4
 .p:	move.b	A_PLACES(a5,d4.w),d0
 	ext.w	d0
@@ -553,8 +553,8 @@ F_490b7:
 	cmp.w	#-1,d5
 	beq.s	.f
 	move.w	#$d7,d0
-	bsr	m_hasard
-	move.w	A_VITESSE(a5),d1
+	bsr	m_random
+	move.w	A_SPEED(a5),d1
 	add.w	#$1e,d1
 	cmp.w	d1,d0
 	bge.s	.f
@@ -623,10 +623,10 @@ F_48f22:
 ; j dans la direction (demi rayon), cap tourne au hasard (lacet puis tangage, +-20), vitesse de j +
 ; 0 a 5.
 F_4868f:
-	ENTREE_L 12
+	ENTER_L 12
 	move.w	d0,d4
 	lea	-12(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	bsr	F_286b8
 	move.w	d0,d5
 	cmp.w	#-1,d0
@@ -636,38 +636,38 @@ F_4868f:
 	move.w	d4,d2
 	bsr	F_2cacc
 	OWS	O_BB8E,d5,#$28,d0
-	move.b	d4,O_TIREUR(a5,d5.w)
+	move.b	d4,O_SHOOTER(a5,d5.w)
 	lea	-12(a6),a0		; v = direction de longueur rayon(j) / 2 (0x283ee)
 	move.w	d4,d0
 	add.w	d0,d0
-	move.w	O_RAYON(a5,d0.w),d6
+	move.w	O_RADIUS(a5,d0.w),d6
 	asr.w	#1,d6
-	bsr	a_longueur
+	bsr	a_length
 	OV	O_POS,d4,a0,d0
 	OV	O_POS,d5,a1,d0
-	bsr	v_copie
+	bsr	v_copy
 	lea	-12(a6),a0
 	bsr	v_plus
 	lea	-12(a6),a0
-	OV	O_AVANT,d5,a1,d0
-	bsr	v_copie
+	OV	O_FRONT,d5,a1,d0
+	bsr	v_copy
 	move.w	d5,d0
-	bsr	o_reorthonormer
+	bsr	o_reorthonormalise
 	moveq	#$14,d0
 	bsr	F_44de3
 	move.w	d0,d1
 	move.w	d5,d0
 	moveq	#1,d2			; lacet
-	bsr	p_tourner_objet
+	bsr	p_rotate_object
 	moveq	#$14,d0
 	bsr	F_44de3
 	move.w	d0,d1
 	move.w	d5,d0
 	moveq	#0,d2			; tangage
-	bsr	p_tourner_objet
-	OV	O_AVANT,d5,a0,d0
-	OV	O_VIT,d5,a1,d0
-	bsr	v_copie
+	bsr	p_rotate_object
+	OV	O_FRONT,d5,a0,d0
+	OV	O_SPEED,d5,a1,d0
+	bsr	v_copy
 	move.w	d4,d0
 	bsr	F_2d1ed
 	move.w	d0,d6
@@ -675,19 +675,19 @@ F_4868f:
 	moveq	#0,d1
 	bsr	F_ae23
 	add.w	d0,d6
-	OV	O_VIT,d5,a0,d0
-	bsr	a_longueur
-.f:	SORTIE_L
+	OV	O_SPEED,d5,a0,d0
+	bsr	a_length
+.f:	LEAVE_L
 
 ; a0 = vecteur, d6.w = n : ramene a la longueur n (0x283ee : normalise, puis x n). Garde a0.
-a_longueur:
+a_length:
 	movem.l	d1-d7/a0,-(sp)
-	bsr	vol_normaliser
+	bsr	flight_normalise
 	movem.l	(sp)+,d1-d7/a0
 	move.w	d6,d0
 	ext.l	d0
 	lsl.l	#8,d0
-	bra	v_fois
+	bra	v_times
 
 ; d0.w = j, d1.w = n : asteroide j touche (0x2b816) : une chance sur n, il eclate en 2 ou 3 eclats
 ; (vitesse de j) et explose ; sinon une chance sur 8, un eclat (le long du choc C6B2).
@@ -696,16 +696,16 @@ F_2b816:
 	move.w	d0,d4
 	move.w	d1,d0
 	subq.w	#1,d0
-	bsr	m_hasard
+	bsr	m_random
 	tst.w	d0
 	bne.s	.u
 	moveq	#1,d0
-	bsr	m_hasard
+	bsr	m_random
 	addq.w	#2,d0
 	move.w	d0,d5
 	bra.s	.t
 .e:	move.w	d4,d0
-	OV	O_VIT,d4,a0,d1
+	OV	O_SPEED,d4,a0,d1
 	bsr	F_4868f
 .t:	dbra	d5,.e
 	moveq	#-1,d0
@@ -713,7 +713,7 @@ F_2b816:
 	bsr	F_2e7c5
 	bra.s	.f
 .u:	moveq	#7,d0
-	bsr	m_hasard
+	bsr	m_random
 	tst.w	d0
 	bne.s	.f
 	move.w	d4,d0

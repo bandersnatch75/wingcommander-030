@@ -21,7 +21,7 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 CAS = RACINE / "build/data/dspt.bin"
 TAB = RACINE / "build/data/geom_tab.bin"
-SORTIE = RACINE / "emu/hd/DSPT.BIN"
+LEAVE = RACINE / "emu/hd/DSPT.BIN"
 OPS = {1: "fmul", 2: "fdiv", 3: "longueur"}
 
 
@@ -45,13 +45,13 @@ def facteur_q(t, q):
         k = m(0x4008 + 2 * c)
         e = (q - k) & 0xFFFF
         if q < k:
-            suiv = t.octet(0x3F54 + 2 * c)
+            next = t.octet(0x3F54 + 2 * c)
             e = (-e) & 0xFFFF
         else:
-            suiv = t.octet(0x3F55 + 2 * c)
+            next = t.octet(0x3F55 + 2 * c)
         if e < meilleur:
             meilleur, meilleur_noeud = e, c
-        c = suiv
+        c = next
     return m(0x40BC + 2 * meilleur_noeud)
 
 
@@ -140,7 +140,7 @@ def entree_objet(typ, v, R, ta):
 
 
 def cas_projection(rnd):
-    """LIM, K, L16, camera (9), type, v (3), R, taille."""
+    """LIM, K, L16, camera (9), type, v (3), R, size."""
     s32 = vol.s32
     l2 = rnd.choice([160, 159, 100])
     lim = s32(rnd.choice([64, 128, 256, rnd.randint(-100, 2000)]) << 8)
@@ -189,7 +189,7 @@ def comparer():
         p += 4
         lots.append((op, [list(struct.unpack_from(">3l", d, p + 12 * k)) for k in range(n)]))
         p += 12 * n
-    s = SORTIE.read_bytes()
+    s = LEAVE.read_bytes()
     total = sum(len(c) for _, c in lots)
     dsp = struct.unpack_from(f">{total}L", s, 0)
     m68 = struct.unpack_from(f">{total}L", s, 4 * total)

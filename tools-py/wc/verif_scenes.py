@@ -30,7 +30,7 @@ TEMOIN = 0xEE
 
 class MemOrig(pc.MemPC):
     """Memoire de l'original : chargement d'un bloc = le bloc deja en memoire (cherche par son
-    contenu), memoire rendue sans effet."""
+    contenu), memoire rendue without effet."""
 
     def frontiere(self, off, *args):
         if off == 0x72DB:
@@ -59,7 +59,7 @@ def main():
     t0 = b.ticks
     vus, poses, courante = [], {}, [None]
 
-    def copie(mu, adr, taille, _):
+    def copie(mu, adr, size, _):
         ss, bp = b.r('ss'), b.r('bp')
         f = None
         for _ in range(6):
@@ -97,7 +97,7 @@ def main():
         m = MemOrig(bytearray(ram), ds)
         m.t = verif_ia.test_vol.TABLES
         m.etat_rot = struct.unpack_from("<H", ram, seg_rot * 16 + 0x4AA)[0]
-        P.tm_remplir(m, 0x9ED6, TEMOIN)
+        P.tm_fill(m, 0x9ED6, TEMOIN)
         if s == 20:
             s += m.w(0x165B)
         briefing.scene(m, 0x9ED6, s)

@@ -10,24 +10,24 @@
 ; cockpit.i (LOCAUX, CHIFFRES) et ia.i (m_hasard).
 
 BR_Y		equ	160		; haut du sous-titre
-BR_FIN		equ	254		; scene de fin
+BR_END		equ	254		; scene de fin
 BR_SCENE	equ	$9ED6		; tampon de la scene (Falcon : l'ecran a partir de la ligne 24)
 BR_PLAN		equ	4		; scene du plan de navigation (carte.i)
-POIGNEE_CADRE	equ	$01080003	; COCKPIT.VGA (fichier 8) bloc 2 : cadre du plan
-POIGNEE_BRIEF	equ	$01040001	; poignee du bloc 0 de BRIEFING.VGA (fichier 4) ; + bloc
-POIGNEE_VISAGE	equ	$01060001	; TALKING.VGA (fichier 6)
+HANDLE_FRAME	equ	$01080003	; COCKPIT.VGA (fichier 8) bloc 2 : cadre du plan
+HANDLE_BRIEF	equ	$01040001	; poignee du bloc 0 de BRIEFING.VGA (fichier 4) ; + bloc
+HANDLE_FACE	equ	$01060001	; TALKING.VGA (fichier 6)
 
 	section	text
 
 ; d0.w = serie, d1.w = numero -> a0 = briefing de la mission (0 : aucun). Modifie d2-d3.
 brief_mission:
-	move.l	donnees_mission+20,d2
+	move.l	data_mission+20,d2
 	bra.s	br_mission
 ; d0.w = serie, d1.w = numero -> a0 = debriefing du commandant (meme format). Modifie d2-d3.
 debrief_mission:
-	move.l	donnees_mission+24,d2
+	move.l	data_mission+24,d2
 br_mission:
-	lea	donnees_mission,a0
+	lea	data_mission,a0
 	add.l	d2,a0
 	move.w	(a0)+,d2		; nombre de missions
 	bra.s	.t
@@ -44,7 +44,7 @@ br_mission:
 .f:	rts
 
 ; a0 = briefing, d0.w = k -> a1 = replique k, a2 = son texte, a0 = ses chaines. Modifie d1.
-brief_replique:
+brief_reply:
 	move.w	d0,d1
 	mulu	#14,d1
 	lea	8(a0,d1.l),a1
@@ -58,11 +58,11 @@ brief_replique:
 
 ; ecran efface (noir) avant la premiere replique ; tampon de la scene = l'ecran a partir de la ligne 24
 ; (l'original : tampon hors ecran recopie en y = 24) ; images de la salle
-brief_debut:
-	move.w	#C_ECRAN,p_desc
+brief_start:
+	move.w	#C_SCREEN,p_desc
 	clr.w	p_dclip
-	clr.w	p_coul
-	bsr	tm_remplir
+	clr.w	p_col
+	bsr	tm_fill
 	lea	BR_SCENE(a5),a0
 	lea	.desc(pc),a1
 	moveq	#8-1,d0
@@ -84,25 +84,25 @@ brief_debut:
 	moveq	#5,d0
 .c:	tst.l	(a0)			; a0 = pointeur, d0 = bloc de BRIEFING.VGA : charge s'il est nul
 	bne.s	.cf
-	add.l	#POIGNEE_BRIEF,d0
+	add.l	#HANDLE_BRIEF,d0
 	move.l	d0,(a0)
 .cf:	rts
 .desc:	dc.w	$A000,TABLE_VGA+48,0,0,319,127,0,$A000
 
 ; a0 = briefing, d0.w = k : replique k prete a etre jouee (brief_pas ; scene de la precedente : -1
 ; pour la premiere)
-brief_jouer:
+brief_play:
 	movem.l	d4/a3,-(sp)
 	move.l	a0,a3
 	move.w	d0,d4
 	moveq	#-1,d1			; (scene precedente : celle de la derniere replique jouee ; les
 	tst.w	d0			;  conditions du debriefing sautent des repliques)
 	beq.s	.p
-	move.w	br_dern,d1
-.p:	move.w	d1,br_prec
+	move.w	br_last_scene,d1
+.p:	move.w	d1,br_prev
 	move.l	a3,a0
 	move.w	d4,d0
-	bsr	brief_replique
+	bsr	brief_reply
 	move.l	a1,br_rep
 	move.l	a2,br_txt
 	moveq	#0,d0
@@ -124,9 +124,9 @@ brief_jouer:
 	and.w	d0,d1			;  precedente continue ; 255 : suite d'un gros plan)
 	cmp.w	#$3b,d1
 	bls.s	.sc
-	move.w	br_prec,d1
+	move.w	br_prev,d1
 .sc:	move.w	d1,br_scene
-	move.w	d1,br_dern
+	move.w	d1,br_last_scene
 	move.b	1(a1),d0		; couleur du parleur en 9886 (0xff : celle du precedent)
 	cmp.b	#$ff,d0
 	beq.s	.cp
@@ -137,33 +137,33 @@ brief_jouer:
 	move.w	4(a1),d0
 	mulu	#7,d0			; (pas de 70 Hz)
 	divu	#6,d0
-	move.w	d0,br_duree
+	move.w	d0,br_duration
 	clr.w	br_phase
 	movem.l	(sp)+,d4/a3
 	rts
 
 ; fin de la scene 4 : ecran rempli de 2E16 des lignes 4 a 151 (descripteur LOCAUX + $12)
-brief_fin_plan:
-	lea	C_ECRAN(a5),a0
-	lea	LOCAUX+$12(a5),a1
+brief_end_plan:
+	lea	C_SCREEN(a5),a0
+	lea	LOCALS+$12(a5),a1
 	moveq	#16-1,d0
 .c:	move.b	(a0)+,(a1)+
 	dbra	d0,.c
-	lea	LOCAUX+$12(a5),a0
+	lea	LOCALS+$12(a5),a0
 	clr.w	4(a0)
 	move.w	#4,6(a0)
 	move.w	#319,8(a0)
 	move.w	#$97,$a(a0)
-	move.w	#LOCAUX+$12,p_desc
+	move.w	#LOCALS+$12,p_desc
 	clr.w	p_dclip
 	moveq	#0,d0
 	move.b	$2E16(a5),d0
-	move.w	d0,p_coul
-	bra	tm_remplir
+	move.w	d0,p_col
+	bra	tm_fill
 
 ; d0.w = serie, d1.w = numero : avant le briefing (comme l'original a son debut), donnees de la
 ; mission (0x3601a) et points de navigation (0x31c3e), que le plan montre
-brief_preparer:
+brief_prepare:
 	bsr	F_3601a
 	bra	F_31c3e
 
@@ -173,21 +173,21 @@ brief_preparer:
 brief_plan:
 	movem.l	d4,-(sp)
 	move.b	$2E16(a5),d0
-	bsr	brief_remplir
+	bsr	brief_fill
 	move.b	$1659+1(a5),$660D(a5)
 	lea	BR_SCENE(a5),a0
 	lea	brief_desc,a1
 	moveq	#16-1,d0
 .s:	move.b	(a0)+,(a1)+
 	dbra	d0,.s
-	move.l	#POIGNEE_CADRE,$117C(a5)
+	move.l	#HANDLE_FRAME,$117C(a5)
 	lea	BR_SCENE(a5),a0
 	lea	.desc(pc),a1
 	moveq	#8-1,d0
 .d:	move.w	(a1)+,(a0)+
 	dbra	d0,.d
 	move.b	$2E16(a5),d0
-	bsr	brief_remplir
+	bsr	brief_fill
 	moveq	#0,d4			; (0x22b25 : positions des points de vaisseau)
 .p:	move.b	NAV_N(a5),d0
 	ext.w	d0
@@ -198,7 +198,7 @@ brief_plan:
 	addq.w	#1,d4
 	bra.s	.p
 .c:	move.w	#$12C4,d0		; "Briefing Nav Map"
-	bsr	carte_32a62
+	bsr	map_32a62
 	clr.l	$9EBC(a5)
 	lea	brief_desc,a0
 	lea	BR_SCENE(a5),a1
@@ -211,7 +211,7 @@ brief_plan:
 
 ; a1 = replique, a2 = texte, d0.w = scene de la precedente (-1 au debut) : 1659 = 3e octet (sauf
 ; FE), scene redessinee si elle change (le plan : a chaque replique), sous-titre
-brief_replique_jouer:
+brief_reply_play:
 	movem.l	a1-a2,-(sp)
 	move.b	2(a1),d1
 	cmp.b	#$FE,d1
@@ -225,7 +225,7 @@ brief_replique_jouer:
 	cmp.w	#BR_PLAN,d1
 	beq.s	.c1
 	movem.l	d0-d1,-(sp)
-	bsr	brief_fin_plan
+	bsr	brief_end_plan
 	movem.l	(sp)+,d0-d1
 .c1:	cmp.w	#BR_PLAN,d1
 	bne.s	.c2
@@ -236,7 +236,7 @@ brief_replique_jouer:
 	move.w	d1,d0
 	bsr	brief_scene
 .t:	movem.l	(sp)+,a1-a2
-	bra	brief_sous_titre
+	bra	brief_subtitle
 
 ; --- scenes (premiere image ; modele : briefing.py, verif_scenes.py) -----------------------------
 
@@ -251,18 +251,18 @@ brief_image:
 	bra	tm_image
 
 ; tampon de la scene rempli de la couleur (octet) d0. Modifie d0-d1/a0-a1.
-brief_remplir:
+brief_fill:
 	move.w	#BR_SCENE,p_desc
 	clr.w	p_dclip
 	and.w	#$ff,d0
-	move.w	d0,p_coul
-	bra	tm_remplir
+	move.w	d0,p_col
+	bra	tm_fill
 
 ; 0x35151 : d0.w = pilote p du public, d1.w = trame f, d2.w = v : tete (SUPERTM, image [1379]
 ; (+ v si v < [137A]), angle 14E8 + 0x18 p + 2 f, echelle [1376], decalages 1428 / 1488 + 0xC p + f)
 ; puis corps (image f, sans angle) ; rien si absent (1378 = 0)
-brief_pilote:
-	ENTREE
+brief_pilot:
+	ENTER
 	move.w	d1,d5			; f
 	move.w	d0,d4
 	lsl.w	#4,d0
@@ -296,9 +296,9 @@ brief_pilote:
 	clr.w	p_dclip
 	move.l	$9872(a5),p_img
 	move.w	d7,p_idx
-	move.w	8(a2),p_ech
-	clr.w	p_drap
-	bsr	su_dessiner
+	move.w	8(a2),p_scl
+	clr.w	p_flags
+	bsr	su_draw
 	move.w	(a2),p_x
 	move.w	2(a2),d0
 	add.w	#$A,d0
@@ -306,15 +306,15 @@ brief_pilote:
 	move.l	$987E(a5),p_img
 	move.w	d5,p_idx
 	clr.w	p_angle
-	move.w	8(a2),p_ech
-	clr.w	p_drap
-	bsr	su_dessiner
-.f:	SORTIE
+	move.w	8(a2),p_scl
+	clr.w	p_flags
+	bsr	su_draw
+.f:	LEAVE
 
 ; salle : d0.w = image de l'ecran mural, d1.w = trame si >= 0 : v du public lu dans sa table
 ; ([137B] + si), -1 : v = 0 (0x33c57, 0x33da0, 0x33e5e)
-brief_salle:
-	ENTREE
+brief_room:
+	ENTER
 	move.w	d0,d6
 	move.w	d1,d7
 	lea	$987E(a5),a0		; (public rendu par une scene du commandant : recharge)
@@ -351,25 +351,25 @@ brief_salle:
 	ext.w	d2
 .v:	move.w	d4,d0
 	moveq	#0,d1
-	bsr	brief_pilote
+	bsr	brief_pilot
 	addq.w	#1,d4
 	cmp.w	#8,d4
 	blt.s	.p
-	SORTIE
+	LEAVE
 .c:	tst.l	(a0)
 	bne.s	.cf
-	add.l	#POIGNEE_BRIEF,d0
+	add.l	#HANDLE_BRIEF,d0
 	move.l	d0,(a0)
 .cf:	rts
 
 ; commandant devant l'ecran (0x35061, 0x34037) : d0.w = son image (bloc 2 de BRIEFING.VGA)
-brief_commandant:
+brief_commander:
 	move.l	d4,-(sp)
 	move.w	d0,d4
 	clr.l	$9888(a5)		; (images rendues)
 	clr.l	$987E(a5)
 	clr.l	$9872(a5)
-	move.l	#POIGNEE_BRIEF+2,$9888(a5)
+	move.l	#HANDLE_BRIEF+2,$9888(a5)
 	move.w	#-$60,d0
 	moveq	#0,d1
 	move.l	$988C(a5),d2
@@ -396,7 +396,7 @@ brief_commandant:
 ; gros plan du parleur d0.w (0x357c2, 0x35b0c(-1, -1)) : fond [165D] (selon 1659), visage (TALKING.VGA
 ; bloc si, image 0), avant-plans [9AE0] (1659 = 5, 6) ; zoom (1659 = 2, 8), effet ou accessoire : non
 ; modelises
-brief_visage:
+brief_face:
 	movem.l	d4-d5,-(sp)
 	move.w	d0,d4			; si
 	move.w	$1659(a5),d5		; c
@@ -407,7 +407,7 @@ brief_visage:
 	moveq	#-1,d0
 	cmp.w	#13,d5
 	bhi.s	.f0
-	move.b	.fonds(pc,d5.w),d0
+	move.b	.bgs(pc,d5.w),d0
 	ext.w	d0
 .f0:	move.w	d0,$165D(a5)
 	bra.s	.f1
@@ -428,7 +428,7 @@ brief_visage:
 	move.w	#$9D46,d0
 .s8:	moveq	#-1,d1
 	moveq	#$10,d2
-	bsr	fu_etoiles_init
+	bsr	fu_stars_init
 	move.w	#1,$165F(a5)
 .f1:
 	cmp.w	$165B(a5),d4
@@ -438,12 +438,12 @@ brief_visage:
 	bne.s	.l2
 	moveq	#0,d0
 	move.w	d4,d0
-	add.l	#POIGNEE_VISAGE,d0
+	add.l	#HANDLE_FACE,d0
 	move.l	d0,$9888(a5)
 .l2:	move.w	d4,$165B(a5)
 	tst.l	$9890(a5)
 	bne.s	.l3
-	move.l	#POIGNEE_VISAGE+$B,$9890(a5)
+	move.l	#HANDLE_FACE+$B,$9890(a5)
 .l3:	move.w	d4,d0
 	lsl.w	#3,d0
 	lea	$12EA(a5,d0.w),a0
@@ -454,26 +454,26 @@ brief_visage:
 	movem.l	(sp)+,d4-d5
 	moveq	#-1,d0
 	moveq	#-1,d1
-	bra	brief_visage_image
-.fonds:	dc.b	4,5,-1,1,2,-1,-1,-1,-1,2,0,1,0,1
+	bra	brief_face_image
+.bgs:	dc.b	4,5,-1,1,2,-1,-1,-1,-1,2,0,1,0,1
 
 ; 0x35b0c : d0.w = bouche, d1.w = yeux : image d'un gros plan : fond (selon [9770] et [165D]), visage
 ; [9888] image 0, yeux (image yeux + 0xB en (98A4, 98A6)) et bouche (image bouche + 1 en (98A0,
 ; 98A2)) si > -1, accessory ([9890] image max(165B, 1), 1661), avant-plans [9AE0] (1659 = 5 : image
 ; 10 ; 6 : 10 et 11) ; stars first when 165F (0x3b07b)
-brief_visage_image:
+brief_face_image:
 	movem.l	d4-d7,-(sp)
 	move.w	d0,d6
 	move.w	d1,d7
 	move.w	$1659(a5),d5
 	cmp.w	#1,$165F(a5)
 	bne.s	.e
-	bsr	fu_etoiles
+	bsr	fu_stars
 .e:	move.w	$9770(a5),d0
 	cmp.w	#3,d0
 	bne.s	.t1
-	move.b	C_FOND(a5),d0
-	bsr	brief_remplir
+	move.b	C_BG(a5),d0
+	bsr	brief_fill
 	bra.s	.v
 .t1:	cmp.w	#5,d0
 	bhi.s	.t2
@@ -486,7 +486,7 @@ brief_visage_image:
 	bsr	brief_image
 	bra.s	.v
 .t2:	move.b	$2E16(a5),d0
-	bsr	brief_remplir
+	bsr	brief_fill
 .v:	moveq	#0,d0
 	moveq	#0,d1
 	move.l	$9888(a5),d2
@@ -543,8 +543,8 @@ brief_visage_image:
 ; d0.w = serie, d1.w = numero : avant les repliques : donnees de la mission (0x3601a), scene et contexte
 ; des sous-titres (0x542b, 0x54aa ; A98E rempli de 2E16), salle (BRIEFING.VGA bloc 6 en [988C]),
 ; repliques du debriefing (db_m). (Musique : sans effet ici.)
-debrief_debut:
-	ENTREE
+debrief_start:
+	ENTER
 	move.w	d0,d4
 	move.w	d1,d5
 	bsr	F_3601a
@@ -554,25 +554,25 @@ debrief_debut:
 	clr.w	p_dclip
 	moveq	#0,d0
 	move.b	$2e16(a5),d0
-	move.w	d0,p_coul
-	bsr	tm_remplir
+	move.w	d0,p_col
+	bsr	tm_fill
 	move.w	#$a82a,TX_CTX(a5)
-	move.l	#POIGNEE_BRIEF+6,$988C(a5)
+	move.l	#HANDLE_BRIEF+6,$988C(a5)
 	move.w	d4,d0
 	move.w	d5,d1
 	bsr	debrief_mission
 	move.l	a0,db_m
-	SORTIE
+	LEAVE
 
 ; d0.w = k -> d0.w = replique jouee (conditions : brief_condition, sauts sans jouer), -1 a la fin ;
 ; la replique est prete (brief_jouer).
-debrief_replique:
-	ENTREE
+debrief_reply:
+	ENTER
 	move.w	d0,d4
 .l:	move.l	db_m,a0
 	move.w	d4,d0
-	bsr	brief_replique
-	cmp.b	#BR_FIN,(a1)
+	bsr	brief_reply
+	cmp.b	#BR_END,(a1)
 	beq.s	.fin
 	moveq	#0,d0
 	move.w	12(a1),d0		; condition
@@ -588,14 +588,14 @@ debrief_replique:
 	bra.s	.l
 .j:	move.l	db_m,a0
 	move.w	d4,d0
-	bsr	brief_jouer
+	bsr	brief_play
 	move.w	d4,d0
-	SORTIE
+	LEAVE
 .fin:	moveq	#-1,d0
-	SORTIE
+	LEAVE
 
 ; apres les repliques : salle rendue, scene rendue, decoupe de l'ecran entier (0x5490).
-debrief_fin:
+debrief_end:
 	clr.l	$988C(a5)
 	clr.w	$9ed6(a5)
 	clr.w	$9ea8(a5)
@@ -623,7 +623,7 @@ brief_condition:
 	move.w	d0,d5			; a
 	bsr	.nb
 	move.w	d0,d6			; n
-	bsr	.deux_v
+	bsr	.two_v
 	tst.w	d0
 	bne	.vrai
 	bra.s	.op
@@ -672,7 +672,7 @@ brief_condition:
 .nr:	rts
 
 ; d4 = operation, d5 = a -> d0.w = 1 vrai, 0 faux
-.deux_v:
+.two_v:
 	cmp.w	#2,d4
 	bne.s	.d3
 	cmp.w	$c27e(a5),d5
@@ -900,7 +900,7 @@ brief_condition:
 ; 0x3422f : salle du debriefing (BRIEFING.VGA bloc 6, [988C]) : fond (images 2, 3 en x [164F]),
 ; plans (4, 5 en [1651] ; 8 en [1657] ; 7 en [1653]), l'ailier de la serie (D90 : image D90 + 9, et 6,
 ; en [1655]) s'il est vivant (C260).
-brief_salle_debrief:
+brief_room_debrief:
 	movem.l	d4,-(sp)
 	move.l	$988C(a5),d2
 	move.w	$164F(a5),d0
@@ -965,65 +965,65 @@ brief_scene:
 	cmp.w	#30,d0
 	bgt.s	.nm
 	sub.w	#20,d0
-	bra	brief_visage
+	bra	brief_face
 .s:	tst.w	d0
 	bne.s	.s1
 	moveq	#0,d0
 	moveq	#0,d1
-	bra	brief_salle
+	bra	brief_room
 .s1:	cmp.w	#1,d0
 	bne.s	.s5
 	moveq	#$15,d0
 	moveq	#-1,d1
-	bra	brief_salle
+	bra	brief_room
 .s5:	cmp.w	#5,d0
 	bne.s	.s2
 	moveq	#0,d0
 	moveq	#-1,d1
-	bra	brief_salle
+	bra	brief_room
 .s2:	cmp.w	#2,d0
 	bne.s	.s3
 	moveq	#0,d0
-	bsr	brief_commandant
+	bsr	brief_commander
 	clr.l	$9888(a5)		; (rendu apres l'image : 0x35061)
 	rts
 .s3:	cmp.w	#3,d0
 	bne.s	.nm
 	move.b	$15FA(a5),d0
 	ext.w	d0
-	bra	brief_commandant
+	bra	brief_commander
 .nm:	NONMOD	139			; (scene du briefing)
 
 ; a1 = replique, a2 = texte : zone du sous-titre (y 160 a 199) effacee, texte centre (police 0,
 ; couleur du parleur [2E34 + 2 p]) ; contexte et descripteur dans LOCAUX (copies de 9EE6 et 9EA2)
-brief_sous_titre:
-	ENTREE
+brief_subtitle:
+	ENTER
 	move.l	a1,a3
 	move.l	a2,a4
-	lea	C_ECRAN(a5),a0
-	lea	LOCAUX+$12(a5),a1
+	lea	C_SCREEN(a5),a0
+	lea	LOCALS+$12(a5),a1
 	moveq	#16-1,d0
 .c1:	move.b	(a0)+,(a1)+
 	dbra	d0,.c1
-	lea	LOCAUX+$12(a5),a0
+	lea	LOCALS+$12(a5),a0
 	clr.w	4(a0)
 	move.w	#BR_Y,6(a0)
 	move.w	#319,8(a0)
 	move.w	#199,$a(a0)
-	move.w	#LOCAUX+$12,p_desc
+	move.w	#LOCALS+$12,p_desc
 	clr.w	p_dclip
-	clr.w	p_coul
-	bsr	tm_remplir
+	clr.w	p_col
+	bsr	tm_fill
 	lea	$9EE6(a5),a0
-	lea	LOCAUX(a5),a1
+	lea	LOCALS(a5),a1
 	moveq	#17-1,d0
 .c2:	move.b	(a0)+,(a1)+
 	dbra	d0,.c2
-	move.w	#LOCAUX+$12,LOCAUX(a5)
+	move.w	#LOCALS+$12,LOCALS(a5)
 	tst.l	$9EB4(a5)		; police 0 (poignee : fichier 0, bloc 0), gardee en 9EB4
 	bne.s	.p
 	move.l	#$01000001,$9EB4(a5)
-.p:	move.l	$9EB4(a5),LOCAUX+6(a5)
+.p:	move.l	$9EB4(a5),LOCALS+6(a5)
 	moveq	#0,d0
 	move.b	1(a3),d0		; parleur (0xff : couleur du precedent, 9886)
 	cmp.b	#$ff,d0
@@ -1032,24 +1032,24 @@ brief_sous_titre:
 	bra.s	.pd
 .pc:	add.w	d0,d0
 	move.w	$2E34(a5,d0.w),d0
-.pd:	move.b	d0,LOCAUX+$a(a5)
+.pd:	move.b	d0,LOCALS+$a(a5)
 	move.l	a4,a0
 	bsr	brief_codes
-	move.w	#CHIFFRES,d0
-	move.w	#LOCAUX,d1
+	move.w	#DIGITS,d0
+	move.w	#LOCALS,d1
 	moveq	#0,d2
 	move.w	#BR_Y,d3
 	moveq	#2,d4
 	bsr	txt_7597
-	SORTIE
+	LEAVE
 
 ; 0x355e4 : a0 = texte (adresse) -> CHIFFRES, codes remplaces : $C indicatif du joueur ([C240] + 0xE),
 ; $N / $P son nom, $R son grade (17BE ; '.' double evite), $S serie (9574), $T heure ([9556] : %02d:%02d
 ; des octets heure, minutes), $D date ([9558] : %03d.%03d de l'annee puis du jour), $E (12E8, 12E6),
 ; $K / $L (9E12, 9E16 : %d) ; A, W : non modelises ; autre : rien
 brief_codes:
-	ENTREE
-	lea	CHIFFRES(a5),a1
+	ENTER
+	lea	DIGITS(a5),a1
 	moveq	#0,d7
 	move.w	$C240(a5),d7		; fiche du joueur
 .l:	move.b	(a0)+,d0
@@ -1147,7 +1147,7 @@ brief_codes:
 	beq.s	.nm
 	bra	.l
 .fin:	clr.b	(a1)
-	SORTIE
+	LEAVE
 .cat:	move.b	(a2)+,(a1)+		; a2 ajoute en a1 (a1 : sur le 0 final)
 	bne.s	.cat
 	subq.l	#1,a1
@@ -1159,7 +1159,7 @@ brief_codes:
 brief_dec:
 	movem.l	d2-d3/a2,-(sp)
 	ext.l	d0
-	lea	brief_chiffres+8,a2
+	lea	brief_digits+8,a2
 	moveq	#0,d2			; signe
 	tst.l	d0
 	bpl.s	.p
@@ -1196,15 +1196,15 @@ brief_dec:
 ; --- animations (modele : briefing.jouer ; verif_anim.py) ----------------------------------------
 
 BR_IMAGE	equ	2		; brief_pas : image a montrer
-BR_PAS		equ	1		; pas sans image
+BR_STEP		equ	1		; pas sans image
 BR_LMAX		equ	128		; elements d'une liste (phonetique, animation : 67 au plus)
 
 ; Un pas de la replique preparee par brief_jouer (l'original : un retour de balayage du VGA, 70 Hz)
 ; -> d0 = BR_IMAGE, BR_PAS, ou 0 (replique finie). Premier pas : 1659, fin du plan, scene preparee si
 ; elle change (gros plans, commandant, salle : image montree), sous-titre ; puis l'animation de la
 ; scene ; enfin l'attente de la duree (0x7adb).
-brief_pas:
-	ENTREE
+brief_step:
+	ENTER
 	move.w	br_phase,d0
 	beq.s	.debut
 	cmp.w	#1,d0
@@ -1212,7 +1212,7 @@ brief_pas:
 	cmp.w	#2,d0
 	beq	.att
 	moveq	#0,d0
-	SORTIE
+	LEAVE
 .debut:	move.l	br_rep,a1
 	move.b	2(a1),d1
 	cmp.b	#$FE,d1
@@ -1220,12 +1220,12 @@ brief_pas:
 	ext.w	d1
 	move.w	d1,$1659(a5)
 .c:	move.w	br_scene,d1
-	move.w	br_prec,d0
+	move.w	br_prev,d0
 	cmp.w	#BR_PLAN,d0		; (on quitte le plan : lignes 4 a 151 effacees, 0x3633b)
 	bne.s	.c1
 	cmp.w	#BR_PLAN,d1
 	beq.s	.c1
-	bsr	brief_fin_plan
+	bsr	brief_end_plan
 .c1:	move.w	br_scene,d1
 	cmp.w	#17,d1			; (funerailles : ceremonie)
 	beq	.s17d
@@ -1235,7 +1235,7 @@ brief_pas:
 	bsr	.st
 	bsr	.attente
 	bra	.image
-.c2:	cmp.w	br_prec,d1		; (changement : gros plans, commandant, salle : image montree)
+.c2:	cmp.w	br_prev,d1		; (changement : gros plans, commandant, salle : image montree)
 	beq.s	.c4
 	cmp.w	#1,d1
 	beq.s	.c3
@@ -1256,11 +1256,11 @@ brief_pas:
 
 .st:	move.l	br_rep,a1		; sous-titre
 	move.l	br_txt,a2
-	bra	brief_sous_titre
+	bra	brief_subtitle
 
 .init:	move.w	#1,br_phase		; debut de l'animation de la scene
 	clr.w	br_n
-	clr.w	br_itere
+	clr.w	br_iterated
 	move.w	#-1,br_mint
 	move.w	br_scene,d0
 	cmp.w	#20,d0			; (close-ups : B0 = 1, 0x3595f)
@@ -1296,11 +1296,11 @@ brief_pas:
 	clr.w	br_vc
 	move.b	$15FA(a5),d0
 	and.w	#$ff,d0
-	bra	brief_commandant
+	bra	brief_commander
 .i5:	cmp.w	#5,d0
 	bne.s	.iv
 	lea	$15A8(a5),a0
-	lea	br_debout,a1
+	lea	br_standing,a1
 	moveq	#8-1,d0
 .id:	move.b	(a0)+,(a1)+
 	dbra	d0,.id
@@ -1323,7 +1323,7 @@ brief_pas:
 .if:	rts
 
 .attente:			; attente de la duree (pas de 70 Hz)
-	move.w	br_duree,br_n
+	move.w	br_duration,br_n
 	move.w	#2,br_phase
 	rts
 
@@ -1359,20 +1359,20 @@ brief_pas:
 	bsr	.attente
 	bra	.att
 .s0i:	move.w	d0,d1
-	bsr	brief_salle
+	bsr	brief_room
 	addq.w	#1,br_n
 	bra	.image
 
 .s2:	lea	br_ph,a0		; 0x36424 (2) : gestes du commandant (bloc 3)
-	bsr	br_finie
+	bsr	br_done
 	bne.s	.s2i
-	tst.w	br_itere		; (fin lue : minuterie echue, sortie sans attente)
+	tst.w	br_iterated		; (fin lue : minuterie echue, sortie sans attente)
 	beq.s	.s2a
-	tst.w	br_duree
+	tst.w	br_duration
 	beq	.fin
 .s2a:	bsr	.attente
 	bra	.att
-.s2i:	st	br_itere
+.s2i:	st	br_iterated
 	lea	br_ph,a0
 	bsr	br_lpas
 	move.w	br_ph+8,d3
@@ -1399,24 +1399,24 @@ brief_pas:
 	moveq	#0,d1
 .s10p:	sub.w	d1,(a5,d0.w)
 	dbra	d5,.s10l
-	bsr	brief_salle_debrief
+	bsr	brief_room_debrief
 	addq.w	#1,br_n
 	bra	.image
 .s10t:	dc.w	$164F,0,$1651,1,$1657,2,$1655,3,$1653,3
 
 .s11:	lea	br_ph,a0		; 0x36424 (11) : gestes du commandant dans la salle du debriefing
-	bsr	br_finie
+	bsr	br_done
 	bne.s	.s11i
-	tst.w	br_itere
+	tst.w	br_iterated
 	beq.s	.s11a
-	tst.w	br_duree
+	tst.w	br_duration
 	beq	.fin
 .s11a:	bsr	.attente
 	bra	.att
-.s11i:	st	br_itere
+.s11i:	st	br_iterated
 	lea	br_ph,a0
 	bsr	br_lpas
-	bsr	brief_salle_debrief
+	bsr	brief_room_debrief
 	move.w	br_ph+8,d3
 	bmi	.image
 	add.w	#$11,d3
@@ -1434,7 +1434,7 @@ brief_pas:
 	bsr	brief_codes
 	move.w	#$a98e,d0
 	move.b	$2e16(a5),d1
-	bsr	m_remplir
+	bsr	m_fill
 	move.w	#$a82a,TX_CTX(a5)	; (contexte des scenes : les autres sous-titres, LOCAUX)
 	lea	txt_args,a1
 	clr.l	(a1)+
@@ -1442,12 +1442,12 @@ brief_pas:
 	moveq	#0,d0
 	move.b	$9886+1(a5),d0
 	move.l	d0,(a1)+
-	move.l	#CHIFFRES,(a1)+
+	move.l	#DIGITS,(a1)+
 	move.w	#$246a,d0
 	bsr	ch_ds
-	bsr	txt_tampon
+	bsr	txt_buffer
 	move.w	#1,$b0(a5)
-	move.w	br_duree,br_n
+	move.w	br_duration,br_n
 	move.w	#1,br_phase
 .s17:	tst.w	br_n			; une image de la ceremonie (F_3a15e) par pas, jusqu'a la fin de
 	beq	.fin			; la duree
@@ -1455,8 +1455,8 @@ brief_pas:
 	bsr	F_3a15e
 	tst.w	d0
 	bne	.image
-	moveq	#BR_PAS,d0
-	SORTIE
+	moveq	#BR_STEP,d0
+	LEAVE
 
 .s3:	move.w	br_n,d4			; 0x34037 : travelling (32 trames)
 	beq	.s3d
@@ -1521,11 +1521,11 @@ brief_pas:
 .s5i:	lea	$987E(a5),a0		; (public rendu par une scene du commandant : recharge)
 	tst.l	(a0)
 	bne.s	.s5r
-	move.l	#POIGNEE_BRIEF+4,(a0)
+	move.l	#HANDLE_BRIEF+4,(a0)
 .s5r:	lea	$9872(a5),a0
 	tst.l	(a0)
 	bne.s	.s5f
-	move.l	#POIGNEE_BRIEF+5,(a0)
+	move.l	#HANDLE_BRIEF+5,(a0)
 .s5f:	moveq	#0,d0
 	moveq	#0,d1
 	move.l	$988C(a5),d2
@@ -1542,11 +1542,11 @@ brief_pas:
 	moveq	#$16,d3
 	bsr	brief_image
 	moveq	#0,d4			; p
-	lea	br_debout,a3
+	lea	br_standing,a3
 .s5p:	tst.b	(a3,d4.w)
 	bne.s	.s5d
 	moveq	#5,d0
-	bsr	m_hasard
+	bsr	m_random
 	tst.w	d0
 	bne.s	.s5d
 	move.b	#1,(a3,d4.w)
@@ -1558,7 +1558,7 @@ brief_pas:
 	move.w	d4,d0
 	move.w	d5,d1
 	moveq	#0,d2
-	bsr	brief_pilote
+	bsr	brief_pilot
 	cmp.b	#1,(a3,d4.w)
 	bne.s	.s5s
 	cmp.w	#$B,d5
@@ -1570,33 +1570,33 @@ brief_pas:
 	addq.w	#1,br_n
 	bra	.image
 
-.sv:	tst.w	br_itere		; 0x3595f : gros plan, bouche et yeux
+.sv:	tst.w	br_iterated		; 0x3595f : gros plan, bouche et yeux
 	beq.s	.sv1
 	move.w	br_mint,d0		; (apres l'image : minuterie 0x260:6)
 	bmi.s	.sv1
 	beq	.fin
 	subq.w	#1,br_mint
 .sv1:	lea	br_ph,a0
-	bsr	br_finie
+	bsr	br_done
 	bne.s	.svi
 	lea	br_an,a0
-	bsr	br_finie
+	bsr	br_done
 	bne.s	.svi
 	tst.w	br_mint			; (listes finies : minuterie partie, fin)
 	bpl	.fin
 	moveq	#-1,d0
 	moveq	#-1,d1
-	bsr	brief_visage_image
+	bsr	brief_face_image
 	bsr	.attente
 	bra	.image
-.svi:	st	br_itere
+.svi:	st	br_iterated
 	lea	br_ph,a0
 	bsr	br_lpas
 	tst.w	d0
 	beq.s	.sv2
 	tst.w	br_mint
 	bpl.s	.sv2
-	move.w	br_duree,br_mint
+	move.w	br_duration,br_mint
 .sv2:	lea	br_an,a0
 	bsr	br_lpas
 	cmp.w	#$A,br_an+8
@@ -1607,25 +1607,25 @@ brief_pas:
 	move.w	$B2(a5),$B0(a5)
 	move.w	br_ph+8,d0
 	move.w	br_an+8,d1
-	bsr	brief_visage_image
+	bsr	brief_face_image
 	bra.s	.image
-.svp:	moveq	#BR_PAS,d0
-	SORTIE
+.svp:	moveq	#BR_STEP,d0
+	LEAVE
 
 .att:	tst.w	br_n			; attente
 	beq.s	.fin
 	subq.w	#1,br_n
-	moveq	#BR_PAS,d0
-	SORTIE
+	moveq	#BR_STEP,d0
+	LEAVE
 .fin:	tst.w	br_post
 	beq.s	.fin2
 	clr.w	br_post
 	clr.l	$9888(a5)		; (commandant rendu)
 .fin2:	move.w	#3,br_phase
 	moveq	#0,d0
-	SORTIE
+	LEAVE
 .image:	moveq	#BR_IMAGE,d0
-	SORTIE
+	LEAVE
 
 ; Listes (0x3553e, 0x354a0) : elements de 2 mots (valeur, nombre de pas), fin : -1 ; lecture : br_ph,
 ; br_an (adresse de la liste, decalage de l'element courant, compteur, valeur courante).
@@ -1719,7 +1719,7 @@ br_lanim:
 	rts
 
 ; a0 = lecture : element courant = la fin (-1) ? -> Z = 1 si oui. Modifie d0/a1.
-br_finie:
+br_done:
 	move.l	(a0),a1
 	move.w	4(a0),d0
 	cmp.w	#-1,(a1,d0.w)
@@ -1755,7 +1755,7 @@ br_lpas:
 	rts
 
 	section	bss
-brief_chiffres:	ds.b	8
+brief_digits:	ds.b	8
 brief_desc:	ds.b	16		; (descripteur de la scene garde pendant le plan)
 	even
 br_rep:		ds.l	1		; replique en cours (brief_jouer)
@@ -1763,13 +1763,13 @@ br_txt:		ds.l	1		; son texte, sa phonetique, son animation
 br_phon:	ds.l	1
 br_anim:	ds.l	1
 br_scene:	ds.w	1
-br_prec:	ds.w	1		; scene de la precedente (-1 : premiere)
-br_dern:	ds.w	1		; scene de la derniere replique jouee (brief_jouer)
+br_prev:	ds.w	1		; scene de la precedente (-1 : premiere)
+br_last_scene:	ds.w	1		; scene de la derniere replique jouee (brief_jouer)
 db_m:		ds.l	1		; repliques du debriefing (debrief_debut)
-br_duree:	ds.w	1		; duree en pas de 70 Hz
+br_duration:	ds.w	1		; duree en pas de 70 Hz
 br_phase:	ds.w	1		; 0 debut, 1 animation, 2 attente, 3 finie
 br_n:		ds.w	1		; trame, ou pas d'attente restants
-br_itere:	ds.w	1		; (gestes, gros plans : au moins un pas fait)
+br_iterated:	ds.w	1		; (gestes, gros plans : au moins un pas fait)
 br_mint:	ds.w	1		; minuterie des gros plans (pas ; -1 : pas partie)
 br_post:	ds.w	1		; (1 : commandant rendu a la fin)
 br_x0:		ds.w	1		; travelling (0x34037)
@@ -1781,7 +1781,7 @@ br_va:		ds.w	1
 br_vc:		ds.w	1
 br_ph:		ds.w	5		; lectures : liste (l), element (decalage), compteur, valeur
 br_an:		ds.w	5
-br_debout:	ds.b	8		; (scene 5 : pilote qui se leve)
+br_standing:	ds.b	8		; (scene 5 : pilote qui se leve)
 br_lph:		ds.l	BR_LMAX
 br_lan:		ds.l	BR_LMAX
 	section	text

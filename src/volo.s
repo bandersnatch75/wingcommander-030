@@ -7,11 +7,11 @@
 
 	include	"falcon.i"
 
-SANS	equ	$7fff
+NO	equ	$7fff
 
 main:
 	cmp.w	#60,cpu_type		; (multiplication et division 64 bits sauf sur 68060 : vol.i)
-	slo	vol_rapide
+	slo	flight_fast
 	lea	donnees,a0
 	move.w	(a0)+,d0
 	move.l	a0,etats
@@ -22,7 +22,7 @@ main:
 	move.w	(a0)+,nombre
 	move.l	a0,pcas
 	lea	sortie,a3
-	move.l	a3,pos_sortie
+	move.l	a3,pos_output
 	move.w	nombre,d7
 	bra	.suite
 .cas:	move.w	d7,compte
@@ -44,16 +44,16 @@ main:
 	move.l	(a0)+,(a1)+
 	dbra	d1,.cp
 	lea	travail,a5
-	tst.b	fac_pret		; (table des facteurs, une fois : vol.i)
+	tst.b	fac_ready		; (table des facteurs, une fois : vol.i)
 	bne.s	.fp
-	bsr	vol_facteurs_prets
+	bsr	flight_factors_ready
 .fp:
 	move.w	objet,d1
 	add.w	d1,d1
-	cmp.w	#SANS,force_e
+	cmp.w	#NO,force_e
 	beq.s	.m
 	move.w	force_e,$CA56(a5,d1.w)
-.m:	cmp.w	#SANS,force_m
+.m:	cmp.w	#NO,force_m
 	beq.s	.go
 	move.w	force_m,$C68A(a5,d1.w)
 .go:	move.w	op,d0
@@ -61,7 +61,7 @@ main:
 	move.w	.ops(pc,d0.w),d0
 	jsr	.ops(pc,d0.w)
 	lea	travail,a5		; zones -> sortie
-	move.l	pos_sortie,a1
+	move.l	pos_output,a1
 	move.l	a1,a2
 	lea	zones(pc),a3
 .z:	move.l	(a3)+,d0		; adresse
@@ -76,7 +76,7 @@ main:
 	dbra	d2,.zc
 	bra.s	.z
 .zf:	lea	128(a2),a2
-	move.l	a2,pos_sortie
+	move.l	a2,pos_output
 	move.w	compte,d7
 .suite:	dbra	d7,.cas
 	clr.w	-(sp)			; Fcreate("VOLO.BIN")
@@ -88,7 +88,7 @@ main:
 	bmi.s	.fin
 	move.w	d0,d7
 	pea	sortie			; Fwrite
-	move.l	pos_sortie,d0
+	move.l	pos_output,d0
 	sub.l	#sortie,d0
 	move.l	d0,-(sp)
 	move.w	d7,-(sp)
@@ -101,42 +101,42 @@ main:
 	addq.l	#4,sp
 .fin:	rts
 
-.ops:	dc.w	op_rien-.ops, op_rot-.ops, op_mvt-.ops, op_act-.ops, op_cons-.ops, op_versc-.ops
+.ops:	dc.w	op_nothing-.ops, op_rot-.ops, op_mvt-.ops, op_act-.ops, op_cons-.ops, op_versc-.ops
 	dc.w	op_pc-.ops, op_rotr-.ops, op_mvt364-.ops
 
-op_rien:
+op_nothing:
 	rts
 op_rot:	move.w	objet,d0
-	bra	vol_rotations
+	bra	flight_rotations
 op_mvt:	move.w	objet,d0
-	bra	vol_mouvement
+	bra	flight_motion
 op_act:	move.w	objet,d0
-	bra	vol_actionneur
+	bra	flight_actuator
 op_cons:
 	move.w	objet,d0
-	bsr	vol_objet
+	bsr	flight_object
 	move.l	arg,d0
-	bra	vol_consigne
+	bra	flight_setpoint
 op_versc:
 	move.w	objet,d0
-	bsr	vol_objet
+	bsr	flight_object
 	move.l	arg,d0
-	bra	vol_consigne_vers
+	bra	flight_setpoint_to
 op_pc:	move.w	objet,d0
 	move.w	arg+2,d1
-	bra	vol_postcombustion
+	bra	flight_afterburner
 op_rotr:				; roulis force a arg, puis rotations
 	move.w	objet,d0
 	add.w	d0,d0
 	move.w	arg+2,$D1AC(a5,d0.w)
 	move.w	objet,d0
-	bra	vol_rotations
+	bra	flight_rotations
 op_mvt364:				; C364 force a arg, puis mouvement
 	move.w	objet,d0
 	add.w	d0,d0
 	move.w	arg+2,$C364(a5,d0.w)
 	move.w	objet,d0
-	bra	vol_mouvement
+	bra	flight_motion
 
 ; zones ecrites : adresse (mot long), pas par objet, octets (memes zones : test_objet68.py)
 zones:	dc.l	$A9C2
@@ -200,6 +200,6 @@ compte:		ds.w	1
 nombre:		ds.w	1
 etats:		ds.l	1
 pcas:		ds.l	1
-pos_sortie:	ds.l	1
+pos_output:	ds.l	1
 travail:	ds.b	$10000
 sortie:		ds.b	128*12000

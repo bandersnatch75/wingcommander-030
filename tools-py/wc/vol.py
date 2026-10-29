@@ -138,14 +138,14 @@ class Tables:
             k = self.mot(0x4008 + 2 * c)
             e = (q - k) & 0xFFFF
             if q < k:
-                suiv = self.octet(0x3F54 + 2 * c)
+                next = self.octet(0x3F54 + 2 * c)
                 e = (-e) & 0xFFFF
             else:
-                suiv = self.octet(0x3F55 + 2 * c)
+                next = self.octet(0x3F55 + 2 * c)
             if e < meilleur:
                 meilleur = e
                 meilleur_noeud = c
-            c = suiv
+            c = next
         return self.mot(0x40BC + 2 * meilleur_noeud)
 
     def longueur(self, v):
@@ -321,7 +321,7 @@ def rotations_joueur(t, o):
     return o
 
 
-# touche (code du PC) -> axes du manche : (axe, +1 / -1) ; pave 7 9 1 3 : deux touches
+# touche (code du PC) -> axes du manche : (axis, +1 / -1) ; pave 7 9 1 3 : deux touches
 _DIAG = {0x47: (0x48, 0x4B), 0x49: (0x48, 0x4D), 0x4F: (0x50, 0x4B), 0x51: (0x50, 0x4D)}
 _AXES = {0x48: ("manche_tangage", 1), 0x50: ("manche_tangage", -1),
          0x4D: ("manche_lacet", 1), 0x4B: ("manche_lacet", -1),
@@ -331,8 +331,8 @@ _AXES = {0x48: ("manche_tangage", 1), 0x50: ("manche_tangage", -1),
 
 def manche_clavier(o):
     """0x5725 : manche au clavier. o : dict(touche (DGROUP:6609, octet signe), precedente
-    (DGROUP:660A), maj (une touche Maj enfoncee), manche_*) -> dict (manche_*, c6 = 0 si un axe
-    a bouge, rendu : 1 - nombre de keys inconnues). Un axe : sens oppose -> 0 ; Maj -> +-9 ;
+    (DGROUP:660A), maj (une touche Maj enfoncee), manche_*) -> dict (manche_*, c6 = 0 si un axis
+    a bouge, rendu : 1 - nombre de keys inconnues). Un axis : sens oppose -> 0 ; Maj -> +-9 ;
     sous 9 : +1 ; a 9 : +1 si la touche precedente est relachee (bit 7), sinon -1 (de meme en
     negatif). Pave 5 : manche au centre (et curseur recentre)."""
     o = dict(o)
@@ -346,9 +346,9 @@ def manche_clavier(o):
         if c not in _AXES:
             rendu -= 1
             continue
-        axe, sens = _AXES[c]
+        axis, sens = _AXES[c]
         o["c6"] = 0
-        v = o[axe] * sens
+        v = o[axis] * sens
         if v < 0:
             v = 0
         else:
@@ -360,12 +360,12 @@ def manche_clavier(o):
                 v += 1
             else:
                 v -= 1
-        o[axe] = v * sens
+        o[axis] = v * sens
     o["rendu"] = rendu
     return o
 
 
-def manche_souris(t, x, y, rect, roulis=False):
+def stick_mouse(t, x, y, rect, roulis=False):
     """Branche souris de 0x5aed : position (x, y) du curseur -> crans du manche. Ecart au
     centre de la vue (rect = x0, y0, x1, y1 : DGROUP:A816..A81C ; x : + 1), crans par les seuils
     DGROUP:00D1 (x) et 00DD (y) (premier seuil plus grand que l'ecart), +-8 a 4 pixels des
@@ -436,7 +436,7 @@ def postcombustion(t, o, n=8):
 def asservir(vitesse, vise, effort, vmax):
     """0x2cdd0 : rapproche la vitesse de rotation de l'angle restant vise (degres, ramene dans
     -180..180) d'au plus pas = max(1, |vitesse - vise| x vmax / effort) (produit tronque a 16
-    bits, division vers 0), puis l'angle restant diminue de la vitesse sans changer de signe.
+    bits, division vers 0), puis l'angle restant diminue de la vitesse without changer de signe.
     Effort nul : seul l'angle restant change. Rend (vitesse, vise)."""
     if effort != 0:
         if vise > 180:
@@ -457,7 +457,7 @@ def asservir(vitesse, vise, effort, vmax):
 
 def actionneur(t, o):
     """0x2ceb6 (vaisseaux 1 a 9, type >= 11, apres la decision) : effort = somme des |vitesse
-    - angle restant| des trois axes, puis asservissement de chaque axe (tangage : angle restant
+    - angle restant| des trois axes, puis asservissement de chaque axis (tangage : angle restant
     DGROUP:C6BE + 2 i, maximum +0x22 de la classe ; lacet : C378, +0x20 ; roulis : B8E2, +0x24).
     Etat 8 non modelise. o : dict(classe, tangage, lacet, roulis, vise_tangage, vise_lacet,
     vise_roulis) -> dict."""
@@ -466,8 +466,8 @@ def actionneur(t, o):
     mx = lambda k: struct.unpack_from("<h", t.d, rec + k)[0]
     effort = m16(abs(m16(o["tangage"] - o["vise_tangage"])) + abs(m16(o["lacet"] - o["vise_lacet"]))
                  + abs(m16(o["roulis"] - o["vise_roulis"])))
-    for axe, k in (("tangage", 0x22), ("lacet", 0x20), ("roulis", 0x24)):
-        o[axe], o["vise_" + axe] = asservir(o[axe], o["vise_" + axe], effort, mx(k))
+    for axis, k in (("tangage", 0x22), ("lacet", 0x20), ("roulis", 0x24)):
+        o[axis], o["vise_" + axis] = asservir(o[axis], o["vise_" + axis], effort, mx(k))
     return o
 
 

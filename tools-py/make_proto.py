@@ -30,7 +30,7 @@ import echelle
 from test_echelle import image_preparee
 
 G = Path(__file__).resolve().parents[1] / "orig/gog/GAMEDAT"
-SORTIE = Path(sys.argv[1] if len(sys.argv) > 1 else "build/data")
+LEAVE = Path(sys.argv[1] if len(sys.argv) > 1 else "build/data")
 BANDE_Y0, BANDE_Y1 = 10, 114            # lignes des vitres du cockpit avant (PCSHIP.V00, bloc 0)
 VAISSEAUX = ["SHIP.V07", "SHIP.V04", "SHIP.V05", "SHIP.V06", "SHIP.V08", "SHIP.V15"]
 VUES = 37
@@ -71,7 +71,7 @@ def image_segments(im, gx, gy):
 
 
 def main():
-    SORTIE.mkdir(parents=True, exist_ok=True)
+    LEAVE.mkdir(parents=True, exist_ok=True)
     pal = [tuple(int(c) for c in p) for p in palette_ilbm(G / "GAME.PAL")]
     pal8 = b"".join((((r & 0xFC) << 24) | ((g & 0xFC) << 16) | (b & 0xFC)).to_bytes(4, "big")
                     for r, g, b in pal)
@@ -195,8 +195,8 @@ def main():
     consts += [f"P_TAILLE\tequ\t{len(donnees)}", f"BANDE_Y0\tequ\t{BANDE_Y0}",
                f"BANDE_Y1\tequ\t{BANDE_Y1}", f"NV\t\tequ\t{len(VAISSEAUX)}", f"PAS\t\tequ\t{PAS}",
                f"NETOILES\tequ\t{n_etoiles}", f"PIRE_R\t\tequ\t{pire_r}"]
-    (SORTIE / "proto.bin").write_bytes(donnees)
-    (SORTIE / "proto.i").write_text("; proto.i - genere par tools-py/make_proto.py\n" +
+    (LEAVE / "proto.bin").write_bytes(donnees)
+    (LEAVE / "proto.i").write_text("; proto.i - genere par tools-py/make_proto.py\n" +
                                     "\n".join(consts) + "\n")
     print(f"proto.bin : {len(donnees)} octets ; {len(images)} images, plus grande "
           f"{max(t[1] for t in tailles)}x{max(t[0] for t in tailles)} ; cockpit : {nseg} segments "

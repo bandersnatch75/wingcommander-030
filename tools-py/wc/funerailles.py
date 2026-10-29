@@ -56,7 +56,7 @@ def etoiles(m):
     h = m16(y1 - y0)
     img = m.l(0x9F46)
     if hasattr(m, "ram"):
-        P.tm_remplir(m, d, m.b(0x2E25) & 0xFF)
+        P.tm_fill(m, d, m.b(0x2E25) & 0xFF)
     for di in range(m.w(0x9D44)):
         a = FIXES + 6 * di
         _image(m, d, m.w(a), m.w(a + 2), img, m.w(a + 4))
@@ -90,7 +90,7 @@ def _image(m, d, x, y, img, i):          # (banc : pas d'ecran)
 
 def _su(m, d, x, y, img, i, ech):
     if hasattr(m, "ram"):
-        P.su_dessiner(m, d, x, y, img, i, 0, ech, 0)
+        P.su_draw(m, d, x, y, img, i, 0, ech, 0)
 
 
 def F_3a15e(m):
@@ -158,7 +158,7 @@ def _texte(m, adr, *args):               # 0x109b2 dans le contexte des sous-tit
 
 def _remplir(m, desc, coul):
     if hasattr(m, "ram"):
-        P.tm_remplir(m, desc, m.b(coul) & 0xFF)
+        P.tm_fill(m, desc, m.b(coul) & 0xFF)
 
 
 def _images(m, n):
@@ -204,7 +204,7 @@ def debut(m, p):
 
 
 def eloge_debut(m):
-    """0x34b2e (mode 3) avant les repliques : [9770] = 3 (fonds des gros plans : 2E25), aucun parleur
+    """0x34b2e (mode 3) avant les repliques : [9770] = 3 (bgs des gros plans : 2E25), aucun parleur
     (9886 : couleur du premier)."""
     m.sw(0x9770, 3)
 
@@ -212,7 +212,7 @@ def eloge_debut(m):
 def eloge_fin(m):
     """0x34b2e apres les repliques : sous-titre efface (A98E rempli de 2E16), visage et yeux rendus
     (0x34af1 : 9890, 9888) ; contexte de texte des scenes (A82A ; Falcon : celui des sous-titres des
-    repliques, LOCAUX, avant)."""
+    repliques, LOCALS, avant)."""
     _remplir(m, 0xA98E, 0x2E16)
     T.F_d820(m, 0xA82A)
     for a in (0x9890, 0x9888):
@@ -307,7 +307,7 @@ def salves(m, p):
     while True:
         if F_3a15e(m):
             m.image()
-        m.sw(0x9AA8, m.w(0x9AA8) - 1)    # (la baie et les images 7 et 6 suivent sans condition)
+        m.sw(0x9AA8, m.w(0x9AA8) - 1)    # (la baie et les images 7 et 6 suivent without condition)
         if m.w(0x9AA8) % 2 == 0:
             m.sw(0x9AAA, m.w(0x9AAA) - 1)
         m.sw(0x9AB2, m.w(0x9AB2) + 1)

@@ -26,7 +26,7 @@ import test_vol
 RACINE = Path(__file__).resolve().parents[2]
 ETATS = [RACINE / "build/data/etats_combat.npz", RACINE / "build/data/etats_reels.npz"]
 CAS = RACINE / "build/data/iat.bin"
-SORTIE = RACINE / "emu/hd/IAT.BIN"
+LEAVE = RACINE / "emu/hd/IAT.BIN"
 TABLES = test_vol.TABLES
 
 
@@ -35,7 +35,7 @@ class MemT(ia.Mem):
     """Memoire du modele : acces releves (carte), sons et affichages simules comme dans IAT.PRG.
     Pas releves : les lectures de _lire_objet et les ecritures qui ne changent rien (le modele,
     comme l'original, relit puis reecrit etat, minuteur, energie... de tous les objets jusqu'a
-    60 : au-dela de 10, ces tableaux recouvrent leurs voisins ; sans effet, quel que soit l'ordre
+    60 : au-dela de 10, ces tableaux recouvrent leurs voisins ; without effet, quel que soit l'ordre
     des octets, tant que la valeur ne change pas)."""
 
     def __init__(self, d, num=0):
@@ -167,9 +167,9 @@ OPS = {
                                              #  a[0] - 1 tours)
     24: ("mission de la campagne 0x40514", None),   # (idem : mission (a[2], a[3]), puis tours)
 }
-CONTINU, BOUCLE, ETAPE, MISSION = 21, 22, 23, 24
-PARTIES = (CONTINU, BOUCLE, ETAPE, MISSION)     # (parties entieres, comparees pas a pas)
-SCRIPTEES = (BOUCLE, ETAPE, MISSION)            # (entrees scriptees)
+CONTINU, BOUCLE, STAGE, MISSION = 21, 22, 23, 24
+PARTIES = (CONTINU, BOUCLE, STAGE, MISSION)     # (parties entieres, comparees pas a pas)
+SCRIPTEES = (BOUCLE, STAGE, MISSION)            # (entrees scriptees)
 TOURS = int(__import__("os").environ.get("TOURS", "300"))
 TOUCHES_VOL = [0x48, 0x50, 0x4B, 0x4D, 0x34, 0x33, 0x52, 0x53, 0x4C, 0x47, 0x49, 0x4F, 0x51, 0x39,
                0x0F, 0x37, 0x0C, 0x0D, 0x4A, 0x4E, 0x0E, 0x11, 0x14, 0x22, 0x1C]
@@ -262,7 +262,7 @@ def etats_campagne(exe):
                 out.append(bytes(m.d))
             m.boucle = [("clavier", clavier, None), ("peek", peek[0], peek)] + [
                 ("etat", e, None) for e in ets] + [("poll", e[0], e) for e in evs]
-            if ia.tour_de_boucle(m):
+            if ia.loop_turn(m):
                 break
     return out
 
@@ -284,7 +284,7 @@ CHAMPS_VAIS = ([(a, 12) for a in etat68.VECTEURS + (0xADC4, 0xCA6A)]
 
 
 class MemF(ia.Mem):
-    """Memoire des forcages : sons et affichages sans effet."""
+    """Memoire des forcages : sons et affichages without effet."""
 
     def son(self):
         return 0
@@ -381,8 +381,8 @@ def lister_cas(etats, rnd, ops):
                 liste.append((MISSION, s, [], [TOURS + 1, rnd.getrandbits(16), a, b, 0, 0]))
             continue
         if s >= n0:                              # (tete d'une etape : l'etape seulement)
-            if ETAPE in ops:
-                liste.append((ETAPE, s, [], [TOURS + 1, rnd.getrandbits(16), 0, 0, 0, 0]))
+            if STAGE in ops:
+                liste.append((STAGE, s, [], [TOURS + 1, rnd.getrandbits(16), 0, 0, 0, 0]))
             continue
         types = [mot(d, ia.TYPE + 2 * i) for i in range(61)]
         vaisseaux = [i for i in range(10) if types[i] >= 12]
@@ -561,7 +561,7 @@ def variantes(s, types, rnd, ajouter, hasard):
                 g.append((f_creer, (k, rnd.choice([0x18, 0x22, 0x21]), 1, tgt, 50)))
             vv = [rnd.randint(-256, 256) for _ in range(3)]
             ajouter(9, s, [src, tgt, rnd.choice([30, 90, 200, 600, 2000])] + vv, g)
-    # destruction, victoire, explosion sans place libre
+    # destruction, victoire, explosion without place libre
     f = [hasard(), (sw, (0x65A, 1)), (sw, (0x3077, 0)), (so, (ia.EQUIPE, i, 1)),
          (f_loin, (i, 20000))]
     ajouter(10, s, [0, i], f)
@@ -595,7 +595,7 @@ def variantes(s, types, rnd, ajouter, hasard):
         if man in (39, 40, 2, 25, 42) and rnd.random() < 0.5:
             f.append((sb, (ia.CIBLE + i, -1)))
         ajouter(6, s, [i], f)
-    # situations d'un pilote sans table (equipe 0 ou 2, pas de pilote nomme)
+    # situations d'un pilote without table (equipe 0 ou 2, pas de pilote nomme)
     for _ in range(4):
         f = [hasard(), (f_pilote, (i, rnd.randint(0, 4))), (so, (ia.EQUIPE, i, rnd.choice([0, 2]))),
              (sb, (ia.AGRESSIVITE + i, rnd.randint(-5, 40))),
@@ -629,7 +629,7 @@ def variantes(s, types, rnd, ajouter, hasard):
              (f_pilote, (i, rnd.randint(0, 4))), (sl, (ia.CONSIGNE + 4 * v, 0x5000)),
              (sb, (0xC942 + i, 0))]
         ajouter(13, s, [i], f)
-        # ami du joueur (equipe 1) sans cible, un ennemi en vol (0x43e60, 0x45cb9)
+        # ami du joueur (equipe 1) without cible, un ennemi en vol (0x43e60, 0x45cb9)
         for _ in range(2):
             f = [hasard(), (f_cloner, (i, v, rnd.choice([3000, 12000]))), (so, (ia.EQUIPE, v, 2)),
                  (so, (ia.EQUIPE, i, 1)), (so, (ia.EQUIPE, 0, 1)), (sb, (ia.CIBLE + i, -1)),
@@ -665,7 +665,7 @@ def variantes(s, types, rnd, ajouter, hasard):
         ajouter(4, s, [k], f)
         f = [hasard(), (f_creer, (k, 0x21, 0, 1, 20)), (so, (0xBB8E, k, 5))]
         ajouter(3, s, [k], f)
-    # arme 0x1B (tir pousse, 0x2e9a6), tir du joueur sans place libre
+    # arme 0x1B (tir pousse, 0x2e9a6), tir du joueur without place libre
     f = [hasard(), (sw, (0xC473 + 0x33 * i, 0x1B)), (so, (0xBB8E, i, 0)), (sb, (0xC477 + 0x33 * i, 0))]
     ajouter(7, s, [i, 0], f)
     ajouter(8, s, [i, 0], f)
@@ -750,7 +750,7 @@ class TropLong(Exception):
 
 def jouable(etats, c):
     """Le modele joue-t-il le cas jusqu'au bout (2 s au plus, pas d'erreur autre qu'une branche
-    non modelisee) ? Sinon le cas est ecarte (etat force impossible : boucle sans fin du
+    non modelisee) ? Sinon le cas est ecarte (etat force impossible : boucle without fin du
     placement d'une vague, vecteur de la camera nul...)."""
     import signal
 
@@ -788,7 +788,7 @@ def cas(graine, ops):
     if len(liste) != n0:
         print(f"{n0 - len(liste)} cas ecartes (le modele ne les joue pas)")
     images = {}
-    lots, lot, taille = [], None, 0
+    lots, lot, size = [], None, 0
     for op, s, forcages, args in liste:
         if s not in images:
             images[s] = etat68.convertir(etats[s])
@@ -797,17 +797,17 @@ def cas(graine, ops):
             im = etat68.convertir(appliquer(etats[s], forcages))
             diff = [a for a in range(0x10000) if im[a] != images[s][a]]
             corr = b"".join(struct.pack(">HBB", a, im[a], 0) for a in diff)
-        if lot is None or (s not in lot[0] and taille + 0x10000 + len(corr) > TAILLE_LOT):
-            lot, taille = ([], []), 6
+        if lot is None or (s not in lot[0] and size + 0x10000 + len(corr) > TAILLE_LOT):
+            lot, size = ([], []), 6
             lots.append(lot)
         if s not in lot[0]:
             lot[0].append(s)
-            taille += 0x10000
+            size += 0x10000
         script = coder_script(script_entrees(random.Random(args[1]), args[0])) if op in SCRIPTEES \
             else b""
         lot[1].append(struct.pack(">HH6iH", op, lot[0].index(s), *[ia.s32(x) for x in args],
                                   len(corr) // 4) + corr + struct.pack(">I", len(script)) + script)
-        taille += 34 + len(corr) + len(script)
+        size += 34 + len(corr) + len(script)
     LOTS.mkdir(parents=True, exist_ok=True)
     for f in LOTS.glob("*"):
         f.unlink()
@@ -845,9 +845,9 @@ def lire_sortie(fichier):
 
 def carte_tailles():
     t = {}
-    for a, n, taille in etat68.carte():
+    for a, n, size in etat68.carte():
         for k in range(n):
-            t[(a + taille * k) & 0xFFFF] = taille
+            t[(a + size * k) & 0xFFFF] = size
     return t
 
 
@@ -861,7 +861,7 @@ ALIAS = {(etat68.CLASSES + etat68.TCLASSE * k + 0xC, 2) for k in range(etat68.NC
     (0xC472 + 0x33 * i + 0x37, 1) for i in range(9)} | {
     # equipe des objets 10-14 (octets des etapes BEA8-BEB1, lus a part : combat.i, equipe)
     (0xBE94 + 2 * i, 2) for i in range(10, 15)} | {
-    # etat des objets 10-60 (dans les places en formation, CA6A) : lu avant le type, sans effet
+    # etat des objets 10-60 (dans les places en formation, CA6A) : lu avant le type, without effet
     # sur le resultat (0x2d349 : objets de type < 11 ; 0x2e7c5 : type < 12)
     (0xCA56 + 2 * i, 2) for i in range(10, 61)} | {
     # pointeur d'images 769 (mot long ecrit par 0x3f068, lu en deux mots par 0x2244c)
@@ -936,13 +936,13 @@ def continu(m, image, sortie, r, npas, stats, exemples, ident, op=CONTINU):
         m.journal, m.nsons = [], 0
         nm = None
         try:
-            if op == ETAPE and k == 0:
-                mission.F_etape_trainsim(m)
+            if op == STAGE and k == 0:
+                mission.F_stage_trainsim(m)
             elif op == MISSION and k == 0:
                 mission.F_mission(m, ident[1][2], ident[1][3])
             elif op in SCRIPTEES:
-                m.tour(script[k - (op in (ETAPE, MISSION))])
-                if ia.tour_de_boucle(m) != val and not faux:
+                m.tour(script[k - (op in (STAGE, MISSION))])
+                if ia.loop_turn(m) != val and not faux:
                     faux.append(("valeur", k, val))
             else:
                 ia.F_5515(m)
@@ -992,7 +992,7 @@ def comparer():
         k = 2 + 0x10000 * len(ets)
         n = struct.unpack_from(">I", data, k)[0]
         k += 4
-        sortie = lire_sortie(LOTS / f"SORTIE{lot}.BIN")
+        sortie = lire_sortie(LOTS / f"LEAVE{lot}.BIN")
         r = 0                            # enregistrement suivant
         for c in range(n):
             if r >= len(sortie):
@@ -1060,9 +1060,9 @@ def comparer():
     for x in exemples:
         print("  ex.", x)
     if manquants:
-        print(f"  carte : {len(manquants)} champs absents ou de taille differente :")
+        print(f"  carte : {len(manquants)} champs absents ou de size differente :")
         for (a, t), op in sorted(manquants.items())[:None if os.environ.get("TOUT") else 40]:
-            print(f"    {nom_adresse(a)} taille {t} (carte : {tailles.get(a)}) op {op}")
+            print(f"    {nom_adresse(a)} size {t} (carte : {tailles.get(a)}) op {op}")
     if conflits:
         print(f"  carte : {len(conflits)} octets lus dans un mot de la carte :")
         for a, op in sorted(conflits.items())[:20]:

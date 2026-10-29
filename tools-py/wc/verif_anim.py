@@ -67,7 +67,7 @@ def main():
     avant = [None]             # (the bar : memory when the stars' init, 0x3af36, starts)
     b.jouer("\n".join(script[:-1] if talk is not None else script))
     if talk is not None:                 # (0xae23's first call from 0x3af36 : its return address)
-        def init(mu, adr, taille, _):
+        def init(mu, adr, size, _):
             dg = (b.base + banc.DGROUP) * 16
             if avant[0] is not None or struct.unpack("<H", mu.mem_read(dg + 0x9770, 2))[0] != 2:
                 return                   # (the bar's own stars : not this one)
@@ -88,7 +88,7 @@ def main():
     der = [None]               # memoire de la derniere recopie
     premiere = []              # pointeur de la replique 0 (13 octets par replique)
 
-    def copie(mu, adr, taille, _):
+    def copie(mu, adr, size, _):
         ss, bp = b.r('ss'), b.r('bp')
         sp = b.r('ss') * 16 + b.r('sp')
         args = struct.unpack("<4H", mu.mem_read(sp + 4, 8))

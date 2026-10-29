@@ -21,7 +21,7 @@ O_ROLE		equ	$C94C		; (the pilot's role : 0x26787, 0x26695)
 
 ; --- mode stacks of the screens ------------------------------------------------------------------
 ; d0.w = i -> a0 = the mode's word at its depth. Modifies d1.
-rd_mode_adr:
+rd_mode_addr:
 	moveq	#0,d1
 	move.b	$D1A0(a5,d0.w),d1
 	ext.w	d1
@@ -37,7 +37,7 @@ rd_erase:
 	movem.l	d0/a0,-(sp)
 	mulu	#$f,d0
 	lea	$8D20(a5,d0.l),a0
-	bsr	aff_21aa4
+	bsr	disp_21aa4
 	movem.l	(sp)+,d0/a0
 	rts
 
@@ -49,7 +49,7 @@ rd_push:
 	bsr	rd_erase
 	addq.b	#1,$D1A0(a5,d4.w)
 	move.w	d4,d0
-	bsr	rd_mode_adr
+	bsr	rd_mode_addr
 	move.w	d5,(a0)
 	movem.l	(sp)+,d4-d5
 	rts
@@ -101,7 +101,7 @@ rd_24c6d:
 	bsr	F_222c0
 	tst.w	d0
 	bne	.nm
-	bsr	aff_son			; (sound 0x5de)
+	bsr	disp_sound			; (sound 0x5de)
 	moveq	#1,d0
 	bsr	F_22029
 	cmp.w	#4,d0
@@ -111,7 +111,7 @@ rd_24c6d:
 	moveq	#1,d0
 	bsr	rd_221a9
 	bsr	rd_25e36
-	bra	ecrans_24a1f
+	bra	screens_24a1f
 .f:	rts
 .nm:	NONMOD	220			; (radio or screen damaged : 0x222fa)
 
@@ -219,7 +219,7 @@ rd_class_name:
 ; the wingman (his name, 1), an enemy fighter ("ENEMY TARGET", 2), a friend (the carrier, or a
 ; fighter with an enemy near : its class, 3) ; "Never mind" (0)
 rd_menu_recipient:
-	ENTREE
+	ENTER
 	move.w	RD_VALID(a5),d0
 	bsr	rd_clear
 	move.w	#$C00,d0
@@ -232,14 +232,14 @@ rd_menu_recipient:
 	bne.s	.w
 	move.w	d4,d0
 	bsr	rd_recipient
-	SORTIE
+	LEAVE
 .w:	bsr	rd_no_target
 	beq.s	.ww
 	cmp.w	d5,d4
 	bne.s	.m
 .ww:	move.w	d5,d0
 	bsr	rd_recipient
-	SORTIE
+	LEAVE
 .m:	move.b	$D1A2(a5,d5.w),d0
 	ext.w	d0
 	bsr	rd_pilot_name
@@ -249,7 +249,7 @@ rd_menu_recipient:
 	beq.s	.n
 	move.w	d4,d6
 	add.w	d6,d6
-	cmp.w	#1,O_EQUIPE(a5,d6.w)
+	cmp.w	#1,O_TEAM(a5,d6.w)
 	bne.s	.f0
 	cmp.w	#$C,O_TYPE(a5,d6.w)
 	bne.s	.f0
@@ -257,7 +257,7 @@ rd_menu_recipient:
 	moveq	#2,d1
 	bsr	rd_add
 	bra.s	.n
-.f0:	tst.w	O_EQUIPE(a5,d6.w)
+.f0:	tst.w	O_TEAM(a5,d6.w)
 	bne.s	.n
 	cmp.w	#$C,O_TYPE(a5,d6.w)
 	bne.s	.f1
@@ -266,7 +266,7 @@ rd_menu_recipient:
 	bsr	F_45afa
 	tst.w	d0
 	bne.s	.f2
-.f1:	cmp.w	#8,O_CLASSE(a5,d6.w)
+.f1:	cmp.w	#8,O_CLASS(a5,d6.w)
 	bne.s	.n
 .f2:	move.w	d4,d0
 	bsr	rd_class_name
@@ -274,11 +274,11 @@ rd_menu_recipient:
 	bsr	rd_add
 .n:	moveq	#0,d0
 	bsr	rd_add_msg
-	SORTIE
+	LEAVE
 
 ; 0x25bdc : the messages possible to the recipient, then the title "To: <name>"
 rd_menu_message:
-	ENTREE
+	ENTER
 	move.w	RD_VALID(a5),d0
 	bsr	rd_clear
 	move.b	RD_RECIPIENT(a5),d4
@@ -312,10 +312,10 @@ rd_menu_message:
 	beq.s	.a5
 	moveq	#11,d0
 .a5:	bsr	rd_add_msg
-.t:	move.w	O_EQUIPE(a5,d6.w),d0
-	cmp.w	O_EQUIPE(a5),d0
+.t:	move.w	O_TEAM(a5,d6.w),d0
+	cmp.w	O_TEAM(a5),d0
 	bne.s	.r
-	cmp.w	#8,O_CLASSE(a5,d6.w)
+	cmp.w	#8,O_CLASS(a5,d6.w)
 	bne.s	.t1
 	tst.b	$C9C(a5)
 	bne.s	.t1
@@ -326,7 +326,7 @@ rd_menu_message:
 	move.b	$C284(a5),d0
 	ext.w	d0
 	add.w	d0,d0
-	cmp.w	#1,O_EQUIPE(a5,d0.w)
+	cmp.w	#1,O_TEAM(a5,d0.w)
 	bne.s	.t2
 	moveq	#1,d0
 	bsr	rd_add_msg
@@ -345,7 +345,7 @@ rd_menu_message:
 	bne.s	.e
 	moveq	#3,d0
 	bsr	rd_add_msg
-.e:	cmp.w	#1,O_EQUIPE(a5,d6.w)
+.e:	cmp.w	#1,O_TEAM(a5,d6.w)
 	bne.s	.c
 	moveq	#4,d0
 	bsr	rd_add_msg
@@ -379,7 +379,7 @@ rd_menu_message:
 	move.w	#RD_TITLE_BUF,d0
 	move.w	#$C4E,d1		; "CHOOSE"
 	bsr	rd_title
-.f:	SORTIE
+.f:	LEAVE
 .cat:	and.l	#$ffff,d0		; (string d0.w of the DGROUP appended at a1)
 	lea	(a5,d0.l),a0
 .k:	move.b	(a0)+,(a1)+
@@ -429,14 +429,14 @@ rd_25dfc:
 ; 0x25e36 : the menu (mode 4 new) : opened if not ; drawn : screen cleared, title, options "\n%d %s",
 ; image 0x19 of [A822] ; ADA = 1
 rd_25e36:
-	ENTREE
+	ENTER
 	bsr	rd_open
 	bne.s	.d
 	bsr	rd_25dfc
 	bsr	rd_open
 	beq	.f
 .d:	moveq	#1,d0
-	bsr	ecran_2211a
+	bsr	screen_2211a
 	move.w	RD_TITLE(a5),d0
 	move.w	#$9F24,d1
 	move.w	$9F4E(a5),d2
@@ -470,14 +470,14 @@ rd_25e36:
 	move.w	#$19,p_idx
 	bsr	tm_image
 	move.w	#1,RD_VALID(a5)
-.f:	SORTIE
+.f:	LEAVE
 
 ; d0.w = n : option n chosen (0x25ed8) : sound 0x5de ; state 1 : 0 closes, 1 the wingman, else the
 ; target ; state 2 : closed, the message sent (0x267f7)
 rd_25ed8:
-	ENTREE
+	ENTER
 	move.w	d0,d4
-	bsr	aff_son
+	bsr	disp_sound
 	move.b	RD_VALUES(a5,d4.w),d5
 	ext.w	d5			; v
 	move.b	RD_STATE(a5),d0
@@ -492,7 +492,7 @@ rd_25ed8:
 	ext.w	d0
 .r:	bsr	rd_recipient
 	bsr	rd_25dc4
-	SORTIE
+	LEAVE
 .s2:	cmp.b	#2,d0
 	bne.s	.cl
 	bsr	rd_close
@@ -501,9 +501,9 @@ rd_25ed8:
 	ext.w	d1
 	move.w	d5,d2
 	bsr	rd_267f7
-	SORTIE
+	LEAVE
 .cl:	bsr	rd_close
-	SORTIE
+	LEAVE
 
 ; --- the messages (0x267f7) ----------------------------------------------------------------------
 ; d0.w = j, d1.w = 1 "yes" / 0 "no" : the reply (0x26678 : 0x24410(j, 0 yes / 1 no))
@@ -514,7 +514,7 @@ rd_reply:
 ; d0.w = j -> d0.w = 1 if busy (order 5) (0x26660). Modifies d1.
 rd_busy:
 	add.w	d0,d0
-	cmp.w	#5,O_ORDRE(a5,d0.w)
+	cmp.w	#5,O_ORDER(a5,d0.w)
 	seq	d0
 	and.w	#1,d0
 	rts
@@ -550,7 +550,7 @@ rd_can_rtb:
 	bne	.nm
 	move.w	d4,d0
 	add.w	d0,d0
-	cmp.w	#8,O_ORDRE(a5,d0.w)
+	cmp.w	#8,O_ORDER(a5,d0.w)
 	seq	d0
 	and.w	#1,d0
 	bra	.f
@@ -581,11 +581,11 @@ rd_engaged:
 ; target, 2 help me, 3 return to base, 4-6 taunts, 7 break and attack, 8 keep formation, 9 form on my
 ; wing, 10 / 11 radio silence, 12 request landing (not done)
 rd_267f7:
-	ENTREE
+	ENTER
 	move.w	d0,d6			; sender
 	move.w	d1,d4			; j
 	move.w	d2,d5			; msg
-	move.b	O_CIBLE(a5,d6.w),d7
+	move.b	O_TARGET(a5,d6.w),d7
 	ext.w	d7			; t : the sender's target
 	move.w	d4,d3
 	add.w	d3,d3			; (j x 2)
@@ -596,8 +596,8 @@ rd_267f7:
 	beq	.no
 	move.w	d7,d0
 	add.w	d0,d0
-	move.w	O_EQUIPE(a5,d0.w),d0
-	cmp.w	O_EQUIPE(a5,d3.w),d0
+	move.w	O_TEAM(a5,d0.w),d0
+	cmp.w	O_TEAM(a5,d3.w),d0
 	beq	.no
 	move.w	d4,d0
 	bsr	rd_busy
@@ -610,11 +610,11 @@ rd_267f7:
 .yes:	move.w	d4,d0
 	moveq	#1,d1
 	bsr	rd_reply
-	SORTIE
+	LEAVE
 .no:	move.w	d4,d0
 	moveq	#0,d1
 	bsr	rd_reply
-	SORTIE
+	LEAVE
 .m2:	cmp.w	#2,d5
 	bne.s	.m3
 	bsr	F_42250			; 2 : help me : an enemy fighter targeting the sender
@@ -623,12 +623,12 @@ rd_267f7:
 	add.w	d0,d0
 	cmp.w	#$C,O_TYPE(a5,d0.w)
 	blt.s	.hn
-	cmp.w	#9,O_ETAT(a5,d0.w)
+	cmp.w	#9,O_STATE(a5,d0.w)
 	beq.s	.hn
-	move.w	O_EQUIPE(a5,d0.w),d1
-	cmp.w	O_EQUIPE(a5,d3.w),d1
+	move.w	O_TEAM(a5,d0.w),d1
+	cmp.w	O_TEAM(a5,d3.w),d1
 	beq.s	.hn
-	move.b	O_CIBLE(a5,d7.w),d1
+	move.b	O_TARGET(a5,d7.w),d1
 	ext.w	d1
 	cmp.w	d6,d1
 	bne.s	.hn
@@ -644,7 +644,7 @@ rd_267f7:
 	move.w	d4,d1
 	moveq	#9,d2
 	bsr	rd_267f7
-	SORTIE
+	LEAVE
 .m3:	cmp.w	#3,d5
 	bne.s	.m4
 	move.w	d4,d0			; 3 : return to base
@@ -672,7 +672,7 @@ rd_267f7:
 	move.w	d5,d1
 	subq.w	#2,d1
 	bsr	F_24410
-.ta:	move.b	O_CIBLE(a5,d4.w),d0	; then it attacks the sender (not busy)
+.ta:	move.b	O_TARGET(a5,d4.w),d0	; then it attacks the sender (not busy)
 	ext.w	d0
 	cmp.w	d6,d0
 	beq	.f
@@ -684,7 +684,7 @@ rd_267f7:
 	move.w	d6,d1
 	moveq	#6,d2
 	bsr	F_46337
-.f:	SORTIE
+.f:	LEAVE
 .m7:	bne.s	.m8
 	bsr	F_42250			; 7 : break and attack
 	cmp.w	#8,O_MODE(a5,d3.w)
@@ -731,27 +731,27 @@ rd_267f7:
 	cmp.w	#10,d5
 	seq	RD_SILENCE(a5)
 	and.b	#1,RD_SILENCE(a5)
-	SORTIE
+	LEAVE
 .nm:	NONMOD	223			; (request landing : 0x26470)
 
 ; d0.w = j -> d0.w = 1 if an enemy fighter (not in state 9, another team) targets j from behind
 ; (0x4546b) : CA4A = it ; else CA4A = -1, 0 (0x4549b)
 F_4549b:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	moveq	#0,d5
 .l:	move.w	d5,d0
 	add.w	d0,d0
 	cmp.w	#$C,O_TYPE(a5,d0.w)
 	blt.s	.n
-	cmp.w	#9,O_ETAT(a5,d0.w)
+	cmp.w	#9,O_STATE(a5,d0.w)
 	beq.s	.n
-	move.w	O_EQUIPE(a5,d0.w),d1
+	move.w	O_TEAM(a5,d0.w),d1
 	move.w	d4,d2
 	add.w	d2,d2
-	cmp.w	O_EQUIPE(a5,d2.w),d1
+	cmp.w	O_TEAM(a5,d2.w),d1
 	beq.s	.n
-	move.b	O_CIBLE(a5,d5.w),d0
+	move.b	O_TARGET(a5,d5.w),d0
 	ext.w	d0
 	cmp.w	d4,d0
 	bne.s	.n
@@ -762,10 +762,10 @@ F_4549b:
 	beq.s	.n
 	move.w	d5,G_CA4A(a5)
 	moveq	#1,d0
-	SORTIE
+	LEAVE
 .n:	addq.w	#1,d5
 	cmp.w	#10,d5
 	blt.s	.l
 	move.w	#-1,G_CA4A(a5)
 	moveq	#0,d0
-	SORTIE
+	LEAVE

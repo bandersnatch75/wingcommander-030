@@ -668,7 +668,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
 - **Enchainement** (fonction des missions, segment `03BE`, `0x503b..0x5344` : analyse d'une liste
   de commandes en `DGROUP:89C6`, `0x17ad` = atoi) : TrainSim -> **`0x305c7(a, b)`** (preparation :
   `0x4a0:0x43`, `0x4f8:0x25`, `0x4f8:0x39` -> `9D88`, `5D57` = `5CE8`, **`0x30627`** (vagues :
-  `0x2cacc` fiches, `0x314aa` placement, `0x307f9`...), `0x4f8:0x4d(classe C242, 4 sans a)`), puis
+  `0x2cacc` fiches, `0x314aa` placement, `0x307f9`...), `0x4f8:0x4d(classe C242, 4 without a)`), puis
   la boucle **`0x6e29([C0])`** : `B0` = 1, curseur, `0x3f6f7`, `0x30e9f(pilote)` (`[C0]` = -1 :
   pilote de la fiche `9560`), `0x2a1bd(0, 0)` (vues de la camera), `0x27bc4(0, 0x3E)`, `0xb87:6`
   (souris au centre), `C6` = `AE` = 0, puis les tours `0x6ec3`. Avant le premier tour compte,
@@ -680,7 +680,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   `0x419ee`) joue 4 etapes (`[3079]` = 0 a 3) ; chacune (`0x41adb`) : `3077` = 1, `0x6b9b` (temps),
   **`0x305c7(0, [3079])`**, **`0x3b4ee`** (lancement : bloc 1 du fichier 9, `AC` = 1, vue 0 imposee
   `0x2a1a4`, jusqu'a 40 pas `0x6d7d` = `0x5515` + rendu `0x6b06`, le nom de la mission
-  grossissant : `0xc800 / taille`, taille de 400 a 100 par pas de 10 ; une touche l'arrete),
+  grossissant : `0xc800 / size`, taille de 400 a 100 par pas de 10 ; une touche l'arrete),
   `0x221a9` (0, 1), puis la boucle **`0x6e29([307B])`** dont le debut joue `0x3f6f7`,
   **`0x30e9f(vague)`** (vaisseaux 1-9 liberes, `0x487be`, `0x30dfc`, vaisseaux de la vague
   `0x3166d`, etat des vagues suivantes, positions des points de navigation `0x22b25`, ailier
@@ -891,7 +891,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   realloue (260 x 156, `0xdc35`), recopie a l'ecran en y = 4 (`[7A5A]`, entree 10). Panneau a droite
   (decoupe 0x9B-0x103 ; police 1, contexte `96A4`, `0x31940` = printf dans le tampon du contexte +
   paragraphe) : titre, "Sector: %s" (`1184`), "System: %s" (`9574`), aile (`959C`), ordre (`1192 + 2
-  [6E86 + 0x2A [9560]]`), "Notes", note du point choisi (`D261`, sans le `?` de tete). Plan (`0x3259c`)
+  [6E86 + 0x2A [9560]]`), "Notes", note du point choisi (`D261`, without le `?` de tete). Plan (`0x3259c`)
   : cadre et etoiles (image 0 de COCKPIT.VGA bloc 2, `[117C]`, en (1, 1)), contexte des noms `9692`
   (police 2) ; etendue des points et du joueur, centre `95C6` / `95C8`, echelle `1116` (150 x 135
   avec une marge de 50 %, `0x31ac5` ; positions des points de vaisseau prises sur le vaisseau en vol) ;
@@ -1453,7 +1453,7 @@ Lu dans le code, a modeliser par morceaux (meme methode : `ia.py`, `verif_ia.py`
   compteurs `9E12` (joueur) / `9E16` (ailier). Explosion (`0x2e449`, types 12) : radio 7
   (pilote nomme, chef du groupe, ou 3 %), mort d'un pilote (`0x30447` : equipier, ou pilote
   nomme `0x44d53`), perte de l'ailier (`9E42`), etat 9, minuteur 8, groupe (`6EA6 + 0x2A x
-  C974`) = 3, boule de feu (`0x2e36e` : classe 0x31 a la place, taille x taille / 256), souffle
+  C974`) = 3, boule de feu (`0x2e36e` : classe 0x31 a la place, size x size / 256), souffle
   (`0x2e67f` : au-dela de 1 point, poussee force / masse `0x287b1` et degats, au plus 100, du
   tireur d'origine), bruitage 4. **Radio** (`0x24410`, modelisee) : numero du message range dans
   l'octet `D236 + i` (dit ensuite par le cockpit) pour les vaisseaux 0-9 a pilote nomme, de

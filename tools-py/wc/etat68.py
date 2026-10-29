@@ -16,7 +16,7 @@ NOBJ = 64                   # tableaux par objet
 NVAIS = 10                  # tableaux des vaisseaux seulement (objets 0-9)
 RACINE = Path(__file__).resolve().parents[2]
 
-# (adresse, nombre, taille en octets)
+# (adresse, nombre, size en octets)
 TABLES = (
     (0x3C92, 91, 2),          # cosinus
     (0x3D48, 257, 2),         # arc cosinus
@@ -133,7 +133,7 @@ GLOBALES = (
     # Secret Missions installed (9A8A)
     (0x2797, 16, 2), (0x27D1, 1, 2), (0x84A4, 2, 2), (0x9A8A, 1, 2),
     # new campaign (trainsim.py): high score scores (longs at odd addresses), 9DCC; text area 300E and
-    # its rectangle 301E, strip / table / screen descriptors, work descriptors (FD40, FD50 : after the cockpit's locals and LOCAUX_RADIO); sparks of
+    # its rectangle 301E, strip / table / screen descriptors, work descriptors (FD40, FD50 : after the cockpit's locals and LOCALS_RADIO); sparks of
     # the fireworks (frame, x, y, colour, sound handle), their images 9B1A
     (0x9DCC, 1, 4), (0x300E, 8, 2), (0x301E, 4, 2), (0x9DE2, 8, 2), (0x9DF2, 8, 2), (0x9E02, 8, 2),
     (0xFD40, 8, 2), (0xFD50, 8, 2), (0x9B1A, 1, 4), (0x3039, 6, 2),   # (names of pilots 9-14: 3027 + 2 id)
@@ -188,7 +188,7 @@ GLOBALES = (
 ) + tuple((0x9DB3 + 5 * k, 1, 4) for k in range(6)      # (scores of the high score table)
 ) + tuple(e for k in range(30) for e in ((0x9B1E + 12 * k, 4, 2), (0x9B26 + 12 * k, 1, 4))   # (sparks)
 ) + tuple(e for c in (0x9EC4, 0x9EE6, 0x9F02, 0x9F24, 0xA890, 0xFC00, 0x9692, 0x96A4, 0x9DA0, 0x9DD0, 0x9900)  # contextes de texte (FC00 :
-          for e in ((c, 3, 2), (c + 6, 1, 4), (c + 0xC, 2, 2))      # locaux de 0x235b0, cockpit.LOCAUX)
+          for e in ((c, 3, 2), (c + 6, 1, 4), (c + 0xC, 2, 2))      # locaux de 0x235b0, cockpit.LOCALS)
 ) + ((0xFC12, 8, 2),                                                 # (et son cadre)
 ) + tuple((0x443C + 0x80 * c + 0x10 * g, 6, 2) for c in range(5) for g in range(8)   # jauges
 ) + tuple((a, 1, 2) for a in (
@@ -239,7 +239,7 @@ MIRRORS = ((0x17C8, 0xC240, 0x44), (0x180C, 0x9912, 0x156))
 
 
 def construire(d):
-    """Carte (adresse, nombre, taille) sans chevauchement, depuis le segment initial d : les
+    """Carte (adresse, nombre, size) without chevauchement, depuis le segment initial d : les
     premiers champs l'emportent (variables, tableaux, scripts, puis fiches)."""
     pris, carte_ = set(), []
 
@@ -257,7 +257,7 @@ def construire(d):
             ajouter(a - dst + src, k, t)
     for a in scripts(d):
         ajouter(a, 1, 2)
-    for base, nb, taille, mots, longs in (
+    for base, nb, size, mots, longs in (
             (CLASSES, NCLASSES, TCLASSE, CLASSE_MOTS, CLASSE_LONGS),
             (PILOTES, NPILOTES, TPILOTE, PILOTE_MOTS, PILOTE_LONGS),
             (VAGUES, NVAGUES, TVAGUE, VAGUE_MOTS, VAGUE_LONGS),
@@ -266,9 +266,9 @@ def construire(d):
             (0xD256, 16, 0x19, (0, 2, 5, 9, 0xB), (0xD, 0x11, 0x15))):   # points de navigation
         for k in range(nb):
             for c in mots:
-                ajouter(base + taille * k + c, 1, 2)
+                ajouter(base + size * k + c, 1, 2)
             for c in longs:
-                ajouter(base + taille * k + c, 1, 4)
+                ajouter(base + size * k + c, 1, 4)
     return tuple(carte_)
 
 

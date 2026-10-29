@@ -31,7 +31,7 @@ def _toile(m, desc, clip=None):
 
 
 # --- SUPERTM.DRV --------------------------------------------------------------------------------
-def su_dessiner(m, desc, x, y, img, index, angle, ech, drap):
+def su_draw(m, desc, x, y, img, index, angle, ech, drap):
     """Entree 0 (0x15e9) : image mise a l'echelle et tournee ; m.etat_rot : cs:[0x4aa]."""
     if (img >> 16) & 0xFFFF == 0:       # (segment nul : pas d'image, comme TM.DRV)
         return
@@ -41,7 +41,7 @@ def su_dessiner(m, desc, x, y, img, index, angle, ech, drap):
     rendre()
 
 
-def su_effacer(m, desc, x, y, img, index, angle, ech, drap, couleur):
+def su_erase(m, desc, x, y, img, index, angle, ech, drap, couleur):
     """Entree 1 (0x1532) : boite englobante du dessin remplie de couleur."""
     if (img >> 16) & 0xFFFF == 0:
         return
@@ -51,7 +51,7 @@ def su_effacer(m, desc, x, y, img, index, angle, ech, drap, couleur):
     rendre()
 
 
-def su_recopier(m, src, dst, entree):
+def su_copy(m, src, dst, entree):
     """Entree 3 (0x7454) : recopie la vue (descripteur src) a l'ecran (dst) par segments : entree de
     la table des vues du cockpit (entree + 4 : origine x, + 6 : origine y de la vue a l'ecran ; puis
     (x, y, longueur) en coordonnees de l'ecran, fin -1)."""
@@ -68,26 +68,26 @@ def su_recopier(m, src, dst, entree):
 
 # --- TM.DRV -------------------------------------------------------------------------------------
 def tm_image(m, desc, x, y, img, index, clip=None):
-    """Entree 6 (0xe86) : image sans echelle (meme regle que SUPERTM a l'echelle 1) ; pointeur
+    """Entree 6 (0xe86) : image without echelle (meme regle que SUPERTM a l'echelle 1) ; pointeur
     de segment nul (bloc non charge) : rien."""
     if (img >> 16) & 0xFFFF == 0:
         return
     from images import collection
     if (index & 0xFFFF) >= len(collection(m.collection(img))):
-        return                           # (image beyond the block: nothing, as image_adr, pilotes.i)
+        return                           # (image beyond the block: nothing, as image_addr, pilotes.i)
     s, t, rendre = _toile(m, desc, clip)
     echelle.dessiner(t, m.collection(img), index & 0xFFFF, x, y, 0x100, 0, 0, s.clip)
     rendre()
 
 
-def tm_effacer_image(m, desc, x, y, img, index, couleur):
+def tm_erase_image(m, desc, x, y, img, index, couleur):
     """Entree 9 (0x17cc) : rectangle des etendues de l'image, decoupe, rempli de couleur."""
     s, t, rendre = _toile(m, desc)
     echelle.effacer_tm(t, m.collection(img), index & 0xFFFF, x, y, s.clip, couleur & 0xFF)
     rendre()
 
 
-def tm_remplir(m, desc, couleur, clip=None):
+def tm_fill(m, desc, couleur, clip=None):
     """Entree 11 (0x192f) : toute la decoupe remplie de couleur."""
     s = Surface(m, desc, clip)
     x0, y0, x1, y1 = s.clip
@@ -96,7 +96,7 @@ def tm_remplir(m, desc, couleur, clip=None):
         m.ram[a:a + x1 - x0 + 1] = bytes([couleur & 0xFF]) * (x1 - x0 + 1)
 
 
-def tm_copie(m, src, dst):
+def tm_copy(m, src, dst):
     """Entree 10 ([7A5A]) : la decoupe de src recopiee dans dst a partir de l'origine de sa
     decoupe (dst + 4, + 6 ; vue plein ecran : y = 24, scene du briefing), decoupee a dst."""
     a, b = Surface(m, src), Surface(m, dst)
@@ -110,7 +110,7 @@ def tm_copie(m, src, dst):
         m.ram[d:d + n] = m.ram[o:o + n]
 
 
-def tm_lire_point(m, desc, x, y):
+def tm_read_point(m, desc, x, y):
     """Entree 13 (0x37b4) : 0xFF00 + couleur du point, ou 0xFFFF hors de la decoupe."""
     s = Surface(m, desc)
     x0, y0, x1, y1 = s.clip
@@ -149,7 +149,7 @@ def tm_rectangle(m, desc, xa, ya, xb, yb, couleur):
             break
 
 
-def su_boite(m, desc, x, y, img, index, angle, ech, drap, rect):
+def su_box(m, desc, x, y, img, index, angle, ech, drap, rect):
     """Entree 2 (0x14ec) : boite englobante du dessin (0x708, non decoupee) rangee en rect (4 mots :
     x0, y0, x1, y1) ; 0 si elle est hors de la decoupe (rect inchange)."""
     s = Surface(m, desc)
@@ -163,7 +163,7 @@ def su_boite(m, desc, x, y, img, index, angle, ech, drap, rect):
 
 
 def _rect_image(m, s, x, y, img, index):
-    """Rectangle de l'image sans echelle decoupe (comme 0x14a0 / 0x1636 / 0x17cc) : (x0, y0 de
+    """Rectangle de l'image without echelle decoupe (comme 0x14a0 / 0x1636 / 0x17cc) : (x0, y0 de
     l'image, xs, ys, largeur et hauteur copiees, largeur de l'image) ou None."""
     from images import collection, mot
     bloc = m.collection(img)
@@ -197,8 +197,8 @@ def _rect_image(m, s, x, y, img, index):
     return x0, y0, xs, ys, w_, h_, W
 
 
-def tm_sauver(m, desc, bufp, x, y, img, index, restituer=False):
-    """Entree 7 (0x14a0) : le rectangle de l'image (sans echelle, decoupe) copie de l'ecran dans le
+def tm_save(m, desc, bufp, x, y, img, index, restituer=False):
+    """Entree 7 (0x14a0) : le rectangle de l'image (without echelle, decoupe) copie de l'ecran dans le
     tampon bufp (pointeur lointain ; lignes de la largeur de l'image) ; entree 8 (0x1636,
     restituer) : l'inverse."""
     buf, bufseg = bufp & 0xFFFF, (bufp >> 16) & 0xFFFF
@@ -218,7 +218,7 @@ def tm_sauver(m, desc, bufp, x, y, img, index, restituer=False):
 
 
 def tm_restituer(m, desc, bufp, x, y, img, index):
-    tm_sauver(m, desc, bufp, x, y, img, index, restituer=True)
+    tm_save(m, desc, bufp, x, y, img, index, restituer=True)
 
 
 def _s16(v):
@@ -226,7 +226,7 @@ def _s16(v):
     return v - 0x10000 if v & 0x8000 else v
 
 
-def tm_cadre(m, desc, xa, ya, xb, yb, couleur):
+def tm_frame(m, desc, xa, ya, xb, yb, couleur):
     """Entree 18 (0x3896) : contour d'un rectangle (lignes du haut et du bas decoupees en x, cotes
     entre les deux) ; y compares doubles (16 bits, comme l'original)."""
     s = Surface(m, desc)
@@ -260,7 +260,7 @@ def tm_cadre(m, desc, xa, ya, xb, yb, couleur):
             m.ram[s.adr(xb, y)] = c
 
 
-def tm_ligne(m, desc, xa, ya, xb, yb, couleur):
+def tm_line(m, desc, xa, ya, xb, yb, couleur):
     """Entree 14 (0x3a12) : segment ; horizontal et vertical decoupes ; oblique entierement dans la
     decoupe : pas de Bresenham de l'original (0x3c32) ; oblique a decouper : hors modele."""
     import ia
@@ -327,7 +327,7 @@ def tm_ellipse(m, desc, xc, yc, rx, ry, couleur):
     a chaque pas, les 4 points symetriques, chacun s'il est dans la decoupe ; rayon nul : segment
     (xc - rx, yc - ry) - (xc + rx, yc + ry) (entree 14)."""
     if rx == 0 or ry == 0:
-        tm_ligne(m, desc, xc - rx, yc - ry, xc + rx, yc + ry, couleur)
+        tm_line(m, desc, xc - rx, yc - ry, xc + rx, yc + ry, couleur)
         return
     s = Surface(m, desc)
     x0, y0, x1, y1 = s.clip

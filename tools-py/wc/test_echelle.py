@@ -31,7 +31,7 @@ def mots(*v):
 
 
 def image_preparee(bloc, o):
-    """Format prepare (echelle.i) : segments dans l'ordre des lignes, sans RLE."""
+    """Format prepare (echelle.i) : segments dans l'ordre des lignes, without RLE."""
     segs = echelle.lignes(bloc, o)
     ys = [y for y, _, _ in segs]
     assert ys == sorted(ys), "segments hors de l'ordre des lignes"
@@ -63,7 +63,7 @@ def tirer(n, graine, smin=2, smax=256, droits=0):
         c = dict(bloc=j, index=idx, s=int(rng.integers(smin, smax)), angle=a,
                  drap=int(rng.choice([0, 0x10, 0x20, 0x30])), etat=int(rng.choice([0, 2])))
         r = rng.random()
-        if r < 0.3:                             # sans decoupe (plein ecran)
+        if r < 0.3:                             # without decoupe (plein ecran)
             c["clip"] = [0, 0, L - 1, H - 1]
             c["x"], c["y"] = int(rng.integers(40, 280)), int(rng.integers(30, 170))
         else:                                   # rectangle quelconque, position pres d'un bord
@@ -111,13 +111,13 @@ def comparer(bpp=1):
     cas = json.loads((DATA / "echt_cas.json").read_text())
     bls = images()
     brut = (RACINE / "emu/hd/ECHT.BIN").read_bytes()
-    taille = L * H * bpp + 2
-    if len(brut) != taille * len(cas):
-        print(f"ECHT.BIN : {len(brut)} octets, {taille * len(cas)} attendus (programme interrompu ?)")
+    size = L * H * bpp + 2
+    if len(brut) != size * len(cas):
+        print(f"ECHT.BIN : {len(brut)} octets, {size * len(cas)} attendus (programme interrompu ?)")
     faux = 0
-    n = min(len(cas), len(brut) // taille)
+    n = min(len(cas), len(brut) // size)
     for k in range(n):
-        bloc = brut[k * taille:(k + 1) * taille]
+        bloc = brut[k * size:(k + 1) * size]
         if bpp == 1:
             moi = np.frombuffer(bloc[:-2], np.uint8).reshape(H, L)
         else:

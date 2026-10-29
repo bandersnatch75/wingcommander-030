@@ -106,7 +106,7 @@ remove_ikbd:
 .fin:	rts
 
 ; Souris relative en plus des evenements du joystick 1 (a appeler apres installer_ikbd)
-activer_souris:
+enable_mouse:
 	pea	ikbd_cmd_mouse		; Ikbdws : $08
 	clr.w	-(sp)
 	move.w	#25,-(sp)
@@ -204,7 +204,7 @@ ikbd_byte:
 	ext.w	d0
 	tst.b	ikbd_left
 	beq.s	.dy
-	add.w	d0,souris_dx		; (premier octet)
+	add.w	d0,mouse_dx		; (premier octet)
 	move.b	ikbd_type,d1
 	moveq	#0,d0
 	lsr.b	#1,d1			; droit
@@ -213,9 +213,9 @@ ikbd_byte:
 .b1:	lsr.b	#1,d1			; gauche
 	bcc.s	.b2
 	addq.b	#1,d0
-.b2:	move.b	d0,souris_boutons
+.b2:	move.b	d0,mouse_buttons
 	rts
-.dy:	add.w	d0,souris_dy
+.dy:	add.w	d0,mouse_dy
 	rts
 .touche:
 	moveq	#0,d1
@@ -317,9 +317,9 @@ pad:		ds.b	1		; joypad du port A, au format de joy1 (lire_pad)
 pad_buttons:	ds.b	1
 	even
 pad_keys:	ds.w	1
-souris_dx:	ds.w	1		; deplacements cumules de la souris (remis a zero par le jeu)
-souris_dy:	ds.w	1
-souris_boutons:	ds.b	1		; bit 0 gauche, bit 1 droit
+mouse_dx:	ds.w	1		; deplacements cumules de la souris (remis a zero par le jeu)
+mouse_dy:	ds.w	1
+mouse_buttons:	ds.b	1		; bit 0 gauche, bit 1 droit
 ikbd_left:	ds.b	1
 ikbd_type:	ds.b	1
 	even

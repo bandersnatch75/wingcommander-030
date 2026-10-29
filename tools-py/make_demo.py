@@ -3,7 +3,7 @@
 
 Ecrit build/data/demo.bin (palette 256 couleurs du Videl + fond 320x200 en 8 plans entrelaces),
 le compresse (build/lzb) dans emu/hd/DEMO.DAT et ecrit build/data/demo.i : les constantes
-partagees Python / assembleur (decalages, taille du tampon), jamais recopiees a la main.
+partagees Python / assembleur (decalages, size du tampon), jamais recopiees a la main.
 
 Usage : make_demo.py   (appele par le Makefile)
 """
@@ -57,11 +57,11 @@ def main():
     d = open(dat, "rb").read()
     magie, u, ecart = struct.unpack(">4sLL", d[:12])
     assert magie == b"LZB1" and u == len(pal) + len(fond)
-    taille = max(u, ecart + len(d) - 12)
-    taille = (taille + 15) & ~15
+    size = max(u, ecart + len(d) - 12)
+    size = (size + 15) & ~15
     with open(os.path.join(DATA, "demo.i"), "w") as f:
         f.write("; genere par tools-py/make_demo.py : ne pas modifier\n")
-        f.write(f"DEMO_SIZE\tequ\t{taille}\t\t; tampon (decompression sur place)\n")
+        f.write(f"DEMO_SIZE\tequ\t{size}\t\t; tampon (decompression sur place)\n")
         f.write(f"DEMO_PAL\tequ\t0\t\t; palette (256 mots longs du Videl)\n")
         f.write(f"DEMO_BG\tequ\t{len(pal)}\t\t; fond 320x200, 8 plans\n")
         f.write("DEMO_WHITE\tequ\t255\n")

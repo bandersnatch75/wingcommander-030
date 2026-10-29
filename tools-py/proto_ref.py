@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Rendu de reference du prototype (src/proto.s) : regle exacte de mise a l'echelle de l'original
-# (SUPERTM.DRV, sans rotation), a partir de
+# (SUPERTM.DRV, without rotation), a partir de
 # build/data/proto.bin : image d'index du pas n ; compare a une capture de Hatari (ecran double en
 # 640x400 : un pixel sur deux), couleurs a la precision du mode (8 bits : 6 bits par composante ;
 # 16 bits : RGB565). Usage : proto_ref.py PAS capture.png [8|16]

@@ -14,19 +14,19 @@
 
 T_COS		equ	$3C92		; 91 mots : cos 0..90 degres (256 = 1)
 T_ACOS		equ	$3D48		; 257 mots : arc cosinus de 0 a 1 (8.8), degres
-T_LIENS		equ	$3F54		; octets : fils gauche / droit des noeuds (2 par noeud)
-T_RACINE	equ	$3F4A		; somme 64 bits de vol_hypot (laissee a 0)
-T_RACINE_N	equ	$3F52		; nombre d'appels de vol_hypot
-T_CLES		equ	$4008		; mots : cles des noeuds
+T_LINKS		equ	$3F54		; octets : fils gauche / droit des noeuds (2 par noeud)
+T_ROOT	equ	$3F4A		; somme 64 bits de vol_hypot (laissee a 0)
+T_ROOT_N	equ	$3F52		; nombre d'appels de vol_hypot
+T_KEYS		equ	$4008		; mots : cles des noeuds
 T_CLE0		equ	$4060		; cle du noeud de depart (0x2A)
-T_FACTEURS	equ	$40BC		; mots : facteurs (8.8) des noeuds
+T_FACTORS	equ	$40BC		; mots : facteurs (8.8) des noeuds
 T_FACTEUR0	equ	$416E		; facteur quand A = 0
-E_HASARD	equ	$3BD0		; mot long : etat du registre a decalage (haut, bas)
+E_RANDOM	equ	$3BD0		; mot long : etat du registre a decalage (haut, bas)
 
 ; d0 = a, d1 = b (24.8) -> d0 = (|a| x |b|) >> 8 (32 bits gardes), signe remis (0x8a7a).
-vol_fmul:
-	tst.b	vol_rapide
-	bne	vol_fmul_r
+flight_fmul:
+	tst.b	flight_fast
+	bne	flight_fmul_r
 	move.l	d0,d4
 	eor.l	d1,d4			; bit 31 : signes differents
 	tst.l	d0
@@ -67,10 +67,10 @@ vol_fmul:
 
 ; d0 = a, d1 = b -> d0 = (|a| x 256) / |b|, signe remis (0x89ec : division longue de l'original,
 ; zeros de tete sautes, 32 tours puis 8, le reste garde 32 bits).
-vol_fdiv:
-	tst.b	vol_rapide
-	bne	vol_fdiv_r
-vol_fdiv_l:
+flight_fdiv:
+	tst.b	flight_fast
+	bne	flight_fdiv_r
+flight_fdiv_l:
 	move.l	d0,d4
 	eor.l	d1,d4
 	tst.l	d0
@@ -110,7 +110,7 @@ vol_fdiv_l:
 .f:	rts
 
 ; vol_fmul par muls.l 64 bits (68030 / 68040) : produit d5:d0, bits 8 a 39.
-vol_fmul_r:
+flight_fmul_r:
 	muls.l	d1,d5:d0		; (produit signe 64 bits : FM_SOMME, ia.i)
 	bpl.s	.p
 	add.l	#255,d0
@@ -123,9 +123,9 @@ vol_fmul_r:
 ; vol_fdiv par divs.l 64 bits (68030 / 68040) : (a << 8) / b tronque vers zero = signe x
 ; (|a| << 8) / |b| de l'original ; b nul ou quotient hors de 32 bits signes : la division de
 ; l'original (vol_fdiv_l), avec les arguments d'origine.
-vol_fdiv_r:
+flight_fdiv_r:
 	tst.l	d1
-	beq	vol_fdiv_l
+	beq	flight_fdiv_l
 	movem.l	d0-d1,-(sp)
 	move.l	d0,d3			; dividende 64 bits d3:d0 = a << 8 (signe etendu)
 	moveq	#24,d4
@@ -136,11 +136,11 @@ vol_fdiv_r:
 	addq.l	#8,sp
 	rts
 .v:	movem.l	(sp)+,d0-d1
-	bra	vol_fdiv_l
+	bra	flight_fdiv_l
 
 ; d0 = A, d1 = B (non signes) -> d0.w = facteur (8.8) tel que hyp(A, B) ~ A x f >> 8 (0x8d72) :
 ; rapport B / A en 8.8 (division 16 bits), puis le plus proche des cles de l'arbre.
-vol_facteur:
+flight_factor:
 	moveq	#8,d2			; cl
 	move.l	d0,d3
 	clr.w	d3
@@ -160,7 +160,7 @@ vol_facteur:
 .rcl:	lsr.l	d2,d0
 	bra.s	.div
 .a16:	tst.l	d0
-	beq	vol_facteur_f0
+	beq	flight_factor_f0
 	move.l	d1,d3
 	clr.w	d3
 	tst.l	d3
@@ -174,17 +174,17 @@ vol_facteur:
 	sub.w	d3,d2
 	bra.s	.rcl
 .div:	tst.l	d0
-	beq	vol_facteur_f0
+	beq	flight_factor_f0
 	and.l	#$ffff,d1
 	divu.w	d0,d1			; q = B / A (A < 2^16, B < 2^16)
-	tst.b	fac_pret		; (table des 65 536 quotients : vol_facteurs_prets)
-	beq.s	fac_arbre
+	tst.b	fac_ready		; (table des 65 536 quotients : vol_facteurs_prets)
+	beq.s	fac_tree
 	moveq	#0,d0
 	move.w	d1,d0
 	move.w	(fac_table,d0.l*2),d0
 	rts
 ; d1.w = q -> d0.l = facteur du noeud le plus proche (arbre de l'original). Detruit d2-d6.
-fac_arbre:
+fac_tree:
 	moveq	#$2a,d5			; meilleur noeud
 	move.w	T_CLE0(a5),d3
 	move.w	d1,d6
@@ -192,24 +192,24 @@ fac_arbre:
 	cmp.w	d3,d1
 	bcc.s	.d1
 	neg.w	d6
-	move.b	T_LIENS+$54(a5),d0	; fils gauche
+	move.b	T_LINKS+$54(a5),d0	; fils gauche
 	bra.s	.d2
-.d1:	move.b	T_LIENS+$55(a5),d0	; fils droit
+.d1:	move.b	T_LINKS+$55(a5),d0	; fils droit
 .d2:	move.w	d6,d4			; meilleur ecart
 .arbre:	cmp.b	#$ff,d0
 	beq.s	.fin
 	and.w	#$ff,d0
 	move.w	d0,d2
 	add.w	d2,d2
-	move.w	T_CLES(a5,d2.w),d3
+	move.w	T_KEYS(a5,d2.w),d3
 	move.w	d1,d6
 	sub.w	d3,d6
 	cmp.w	d3,d1
 	bcc.s	.a1
 	neg.w	d6
-	move.b	T_LIENS(a5,d2.w),d3
+	move.b	T_LINKS(a5,d2.w),d3
 	bra.s	.a2
-.a1:	move.b	T_LIENS+1(a5,d2.w),d3
+.a1:	move.b	T_LINKS+1(a5,d2.w),d3
 .a2:	cmp.w	d4,d6
 	bcc.s	.a3
 	move.w	d6,d4
@@ -218,27 +218,27 @@ fac_arbre:
 	bra.s	.arbre
 .fin:	add.w	d5,d5
 	moveq	#0,d0
-	move.w	T_FACTEURS(a5,d5.w),d0
+	move.w	T_FACTORS(a5,d5.w),d0
 	rts
 
 ; Table des facteurs pour les 65 536 quotients (fac_arbre de chacun), une fois au lancement (tables
 ; de l'arbre dans a5) : vol_facteur n'y fait plus qu'une lecture. Meme resultat par construction.
-vol_facteurs_prets:
+flight_factors_ready:
 	movem.l	d0-d7/a0,-(sp)
 	lea	fac_table,a0
 	moveq	#0,d7			; (fac_arbre detruit d2-d6)
 .q:	move.w	d7,d1
 	move.l	a0,-(sp)
-	bsr	fac_arbre
+	bsr	fac_tree
 	move.l	(sp)+,a0
 	move.w	d0,(a0)+
 	addq.l	#1,d7
 	cmp.l	#$10000,d7
 	blo.s	.q
-	st	fac_pret
+	st	fac_ready
 	movem.l	(sp)+,d0-d7/a0
 	rts
-vol_facteur_f0:
+flight_factor_f0:
 	moveq	#0,d0
 	move.w	T_FACTEUR0(a5),d0
 	rts
@@ -256,9 +256,9 @@ mul32x16_8:
 
 ; a0 -> vecteur (3 mots longs) ; d0 = longueur approchee (0x8e41) : hypotenuses successives
 ; depuis la plus grande composante (x max : z puis y ; y max : x puis z ; z max : x puis y).
-vol_longueur:
-	tst.b	fac_pret		; (table des facteurs : vol_longueur_r, qui garde plus de
-	bne	vol_longueur_r		;  registres que celle-ci)
+flight_length:
+	tst.b	fac_ready		; (table des facteurs : vol_longueur_r, qui garde plus de
+	bne	flight_length_r		;  registres que celle-ci)
 	movem.l	d7/a1,-(sp)
 	move.l	(a0),d0
 	bpl.s	.x
@@ -286,13 +286,13 @@ vol_longueur:
 .yxz:	exg	d0,d1			; (y, x, z)
 .ordre:	move.l	d2,-(sp)		; b2
 	move.l	d0,d7			; m
-	bsr	vol_facteur		; facteur(m, b1)
+	bsr	flight_factor		; facteur(m, b1)
 	move.w	d0,d1
 	move.l	d7,d0
 	bsr	mul32x16_8		; h
 	move.l	d0,d7
 	move.l	(sp)+,d1
-	bsr	vol_facteur		; facteur(h, b2)
+	bsr	flight_factor		; facteur(h, b2)
 	move.w	d0,d1
 	move.l	d7,d0
 	bsr	mul32x16_8
@@ -313,7 +313,7 @@ MUL16_8	macro				; d0 x d1.w >> 8 -> d0 (comme mul32x16_8) ; detruit d2
 	endm
 ; vol_facteur sur place, table des facteurs prete (fac_pret) : d0 = A, d1 = B -> d0.l = facteur ;
 ; detruit d1-d3 (memes etapes que vol_facteur).
-FACTEUR_R	macro
+FACTOR_R	macro
 	moveq	#8,d2
 	move.l	d0,d3
 	clr.w	d3
@@ -358,7 +358,7 @@ FACTEUR_R	macro
 	move.w	T_FACTEUR0(a5),d0
 .x\@:
 	endm
-vol_longueur_r:
+flight_length_r:
 	move.l	a1,-(sp)
 	move.l	(a0),d0
 	bpl.s	.rx
@@ -387,13 +387,13 @@ vol_longueur_r:
 .ordre:	move.l	a0,-(sp)
 	move.l	d2,a0			; b2
 	move.l	d0,a1			; m
-	FACTEUR_R			; facteur(m, b1)
+	FACTOR_R			; facteur(m, b1)
 	move.w	d0,d1
 	move.l	a1,d0
 	MUL16_8				; h
 	move.l	d0,a1
 	move.l	a0,d1
-	FACTEUR_R			; facteur(h, b2)
+	FACTOR_R			; facteur(h, b2)
 	move.w	d0,d1
 	move.l	a1,d0
 	MUL16_8
@@ -402,48 +402,48 @@ vol_longueur_r:
 	rts
 
 ; a0, a1 -> vecteurs ; d0 = somme des fmul des composantes (0x273f4). Detruit d1-d7.
-vol_scalaire:
+flight_dot:
 	move.l	(a0),d0
 	move.l	(a1),d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	move.l	d0,d7
 	move.l	4(a0),d0
 	move.l	4(a1),d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	add.l	d0,d7
 	move.l	8(a0),d0
 	move.l	8(a1),d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	add.l	d7,d0
 	rts
 
 ; a0 = a, a1 = b, a2 = sortie (peut etre a ou b) : a x b (0x2748e). Detruit d0-d7.
-vol_vectoriel:
+flight_cross:
 	move.l	4(a0),d0		; x = a.y b.z - a.z b.y
 	move.l	8(a1),d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	move.l	d0,d7
 	move.l	8(a0),d0
 	move.l	4(a1),d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	sub.l	d0,d7
 	move.l	d7,-(sp)
 	move.l	8(a0),d0		; y = a.z b.x - a.x b.z
 	move.l	(a1),d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	move.l	d0,d7
 	move.l	(a0),d0
 	move.l	8(a1),d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	sub.l	d0,d7
 	move.l	d7,-(sp)
 	move.l	(a0),d0			; z = a.x b.y - a.y b.x
 	move.l	4(a1),d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	move.l	d0,d7
 	move.l	4(a0),d0
 	move.l	(a1),d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	sub.l	d0,d7
 	move.l	d7,8(a2)
 	move.l	(sp)+,4(a2)
@@ -452,8 +452,8 @@ vol_vectoriel:
 
 ; a0 -> vecteur normalise sur place (longueur 256, 0x2754f) ; d0 = 0 si nul (inchange), 1
 ; sinon. Detruit d1-d7.
-vol_normaliser:
-	bsr	vol_longueur
+flight_normalise:
+	bsr	flight_length
 	tst.l	d0
 	beq.s	.nul
 	move.l	d0,d7
@@ -462,7 +462,7 @@ vol_normaliser:
 .c:	move.l	(a0),d0
 	move.l	d7,d1
 	move.l	d6,-(sp)
-	bsr	vol_fdiv
+	bsr	flight_fdiv
 	move.l	(sp)+,d6
 	move.l	d0,(a0)+
 	dbra	d6,.c
@@ -471,7 +471,7 @@ vol_normaliser:
 .nul:	rts
 
 ; d0.w = n (non signe) -> d0.w = nombre de 0 a n (0x86b6 : registre a decalage, E_HASARD).
-vol_hasard:
+flight_random:
 	and.l	#$ffff,d0
 	beq.s	.f
 	moveq	#0,d1			; bits de n
@@ -482,7 +482,7 @@ vol_hasard:
 	moveq	#-1,d3
 	lsl.l	d1,d3
 	not.l	d3			; masque
-	move.l	E_HASARD(a5),d4
+	move.l	E_RANDOM(a5),d4
 .tir:	move.w	d1,d2
 	subq.w	#1,d2
 .dec:	lsl.l	#1,d4
@@ -494,13 +494,13 @@ vol_hasard:
 	and.l	d3,d2
 	cmp.w	d0,d2
 	bhi.s	.tir
-	move.l	d4,E_HASARD(a5)
+	move.l	d4,E_RANDOM(a5)
 	move.l	d2,d0
 .f:	rts
 
 ; d0 = a, d1 = b (24.8) -> d0 = racine entiere de a^2 + b^2 (0x8cd1 : somme 64 bits, racine par
 ; paires de bits, reste garde 32 bits comme l'original) ; T_RACINE laissee a 0, T_RACINE_N + 1.
-vol_hypot:
+flight_hypot:
 	movem.l	d7/a0,-(sp)
 	bsr.s	.carre			; d0 -> d3:d2 = d0^2
 	move.l	d2,d6
@@ -509,9 +509,9 @@ vol_hypot:
 	bsr.s	.carre
 	add.l	d6,d2
 	addx.l	d7,d3			; somme : d3:d2
-	clr.l	T_RACINE(a5)
-	clr.l	T_RACINE+4(a5)
-	addq.w	#1,T_RACINE_N(a5)
+	clr.l	T_ROOT(a5)
+	clr.l	T_ROOT+4(a5)
+	addq.w	#1,T_ROOT_N(a5)
 	moveq	#0,d0			; racine
 	moveq	#0,d1			; reste (32 bits)
 	moveq	#32-1,d4
@@ -577,26 +577,26 @@ vol_hypot:
 	rts
 
 ; d0.w = angle (degres, -360..359) -> d0.w = cosinus (256 = 1) (0x8b45) ; vol_sin : sinus (0x8ae9).
-vol_cos:
+flight_cos:
 	ext.l	d0
 	bpl.s	.p
 	add.w	#360,d0
 .p:	cmp.w	#90,d0
 	bge.s	.q2
-	bra.s	vol_table
+	bra.s	flight_table
 .q2:	cmp.w	#180,d0
 	bge.s	.q3
 	neg.w	d0
 	add.w	#180,d0
-	bra.s	vol_table_neg
+	bra.s	flight_table_neg
 .q3:	cmp.w	#270,d0
 	bge.s	.q4
 	sub.w	#180,d0
-	bra.s	vol_table_neg
+	bra.s	flight_table_neg
 .q4:	neg.w	d0
 	add.w	#360,d0
-	bra.s	vol_table
-vol_sin:
+	bra.s	flight_table
+flight_sin:
 	ext.l	d0
 	bpl.s	.p
 	add.w	#360,d0
@@ -604,24 +604,24 @@ vol_sin:
 	bge.s	.q2
 	neg.w	d0
 	add.w	#90,d0
-	bra.s	vol_table
+	bra.s	flight_table
 .q2:	cmp.w	#180,d0
 	bge.s	.q3
 	sub.w	#90,d0
-	bra.s	vol_table
+	bra.s	flight_table
 .q3:	cmp.w	#270,d0
 	bge.s	.q4
 	neg.w	d0
 	add.w	#270,d0
-	bra.s	vol_table_neg
+	bra.s	flight_table_neg
 .q4:	sub.w	#270,d0
-vol_table_neg:
+flight_table_neg:
 	add.w	d0,d0
 	move.w	T_COS(a5,d0.w),d0
 	neg.w	d0
 	ext.l	d0
 	rts
-vol_table:
+flight_table:
 	add.w	d0,d0
 	move.w	T_COS(a5,d0.w),d0
 	ext.l	d0
@@ -629,7 +629,7 @@ vol_table:
 
 ; d0 = x (24.8 ; mot bas utilise) -> d0.w = arc cosinus (degres, 0x8bcb) ; vol_asin : arc sinus
 ; (0x8ba1). |x| > 1 : |x| rendu tel quel.
-vol_acos:
+flight_acos:
 	moveq	#0,d1
 	tst.w	d0
 	bpl.s	.p
@@ -645,7 +645,7 @@ vol_acos:
 	add.w	#180,d0
 .f:	ext.l	d0
 	rts
-vol_asin:
+flight_asin:
 	moveq	#0,d1
 	tst.w	d0
 	bpl.s	.p
@@ -667,53 +667,53 @@ vol_asin:
 ; --- un objet : rotations, mouvement, actionneur, consigne, postcombustion -----------------------
 ; Tableaux par objet (i de 0 a 61 ; 61 : la camera) aux adresses de l'original.
 O_POS		equ	$A9C2		; vecteurs (3 mots longs)
-O_VIT		equ	$CAE2
-O_DROITE	equ	$AEB6
-O_HAUT		equ	$B1B6
-O_AVANT		equ	$B4B6
+O_SPEED		equ	$CAE2
+O_RIGHT	equ	$AEB6
+O_TOP		equ	$B1B6
+O_FRONT		equ	$B4B6
 O_TYPE		equ	$BD1A		; mots
-O_ETAT		equ	$CA56
+O_STATE		equ	$CA56
 O_C364		equ	$C364
-O_CLASSE	equ	$BFF8
-O_MINUTEUR	equ	$C68A
-O_VISE_T	equ	$C6BE
-O_VISE_L	equ	$C378
-O_VISE_R	equ	$B8E2
-O_TANGAGE	equ	$BF42
-O_LACET		equ	$BD9A
-O_ROULIS	equ	$D1AC
-O_DRAPEAUX	equ	$C38C
+O_CLASS	equ	$BFF8
+O_TIMER	equ	$C68A
+O_AIMED_T	equ	$C6BE
+O_AIMED_L	equ	$C378
+O_AIMED_R	equ	$B8E2
+O_PITCH	equ	$BF42
+O_YAW		equ	$BD9A
+O_ROLL	equ	$D1AC
+O_FLAGS	equ	$C38C
 O_VMAX		equ	$AE60
 O_BB8E		equ	$BB8E
-O_PILOTE	equ	$C94C
-O_ENERGIE	equ	$BE6C		; mots longs
-O_CONSIGNE	equ	$B9F6
+O_PILOT	equ	$C94C
+O_ENERGY	equ	$BE6C		; mots longs
+O_SETPOINT	equ	$B9F6
 O_C458		equ	$C458		; octets
 O_D1A2		equ	$D1A2
 CLASSES		equ	$49DC		; fiches des classes, 0x6F octets
-G_SON_PC	equ	$9152		; poignee du son de la postcombustion (mot long)
+G_SOUND_PC	equ	$9152		; poignee du son de la postcombustion (mot long)
 G_ACC		equ	$BB82		; pas d'acceleration du joueur (vecteur)
 
 ; d0.w = objet -> vo_i, et pointeurs vo_pos, vo_vit, vo_droite, vo_haut, vo_avant ; a4 = fiche
 ; de la classe. Detruit d0, d1.
-vol_objet:
+flight_object:
 	move.w	d0,vo_i
 	move.w	d0,d1
 	mulu.w	#12,d1
 	lea	O_POS(a5,d1.l),a4
 	move.l	a4,vo_pos
-	lea	O_VIT(a5,d1.l),a4
-	move.l	a4,vo_vit
-	lea	O_DROITE(a5,d1.l),a4
-	move.l	a4,vo_droite
-	lea	O_HAUT(a5,d1.l),a4
-	move.l	a4,vo_haut
-	lea	O_AVANT(a5,d1.l),a4
-	move.l	a4,vo_avant
-vol_fiche:				; a4 = fiche de la classe de vo_i
+	lea	O_SPEED(a5,d1.l),a4
+	move.l	a4,vo_speed
+	lea	O_RIGHT(a5,d1.l),a4
+	move.l	a4,vo_right
+	lea	O_TOP(a5,d1.l),a4
+	move.l	a4,vo_top
+	lea	O_FRONT(a5,d1.l),a4
+	move.l	a4,vo_front
+flight_record:				; a4 = fiche de la classe de vo_i
 	move.w	vo_i,d0
 	add.w	d0,d0
-	move.w	O_CLASSE(a5,d0.w),d0
+	move.w	O_CLASS(a5,d0.w),d0
 	mulu.w	#$6f,d0
 	lea	CLASSES(a5,d0.l),a4
 	rts
@@ -731,31 +731,31 @@ IL	macro
 
 ; d0.w = angle, a0 = vecteur a, a1 = vecteur b, d1.w = 0 (tangage, roulis) ou 1 (lacet) :
 ; a, b tournes (0x27641 / 0x277cc / 0x27957). Detruit d0-d7.
-vol_tourner:
-	move.w	d1,vt_lacet
+flight_rotate:
+	move.w	d1,vt_yaw
 	move.w	d0,-(sp)
-	bsr	vol_cos
+	bsr	flight_cos
 	move.l	d0,vt_c
 	move.w	(sp)+,d0
-	bsr	vol_sin
+	bsr	flight_sin
 	move.l	d0,vt_s
 	moveq	#0,d7			; (composante ; vol_fmul garde d7)
 .k:	move.l	(a0,d7.w),d0		; a.c
 	move.l	vt_c,d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	move.l	d0,vt_ac
 	move.l	(a1,d7.w),d0		; b.s
 	move.l	vt_s,d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	move.l	d0,vt_bs
 	move.l	(a1,d7.w),d0		; b.c
 	move.l	vt_c,d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	move.l	d0,vt_bc
 	move.l	(a0,d7.w),d0		; a.s
 	move.l	vt_s,d1
-	bsr	vol_fmul
-	tst.w	vt_lacet
+	bsr	flight_fmul
+	tst.w	vt_yaw
 	bne.s	.lacet
 	move.l	vt_ac,d1		; a = a.c - b.s ; b = a.s + b.c
 	sub.l	vt_bs,d1
@@ -774,34 +774,34 @@ vol_tourner:
 	rts
 
 ; Axes de l'objet courant reorthonormes (0x27c33). Detruit d0-d7, a0-a2.
-vol_reorthonormer:
-	move.l	vo_haut,a0		; droite = haut x avant
-	move.l	vo_avant,a1
-	move.l	vo_droite,a2
-	bsr	vol_vectoriel
-	move.l	vo_avant,a0		; haut = avant x droite
-	move.l	vo_droite,a1
-	move.l	vo_haut,a2
-	bsr	vol_vectoriel
-	move.l	vo_droite,a0
-	bsr	vol_normaliser
-	move.l	vo_haut,a0
-	bsr	vol_normaliser
-	move.l	vo_avant,a0
-	bra	vol_normaliser
+flight_reorthonormalise:
+	move.l	vo_top,a0		; droite = haut x avant
+	move.l	vo_front,a1
+	move.l	vo_right,a2
+	bsr	flight_cross
+	move.l	vo_front,a0		; haut = avant x droite
+	move.l	vo_right,a1
+	move.l	vo_top,a2
+	bsr	flight_cross
+	move.l	vo_right,a0
+	bsr	flight_normalise
+	move.l	vo_top,a0
+	bsr	flight_normalise
+	move.l	vo_front,a0
+	bra	flight_normalise
 
 ; d0.w = objet : rotations de tangage, lacet, roulis appliquees si non nulles, chacune ramenee de
 ; 1 vers 0 (0x2b155).
-vol_rotations:
-	bsr	vol_objet
+flight_rotations:
+	bsr	flight_object
 	lea	rot_axes(pc),a3
-.axe:	moveq	#0,d2
+.axis:	moveq	#0,d2
 	move.w	(a3)+,d2		; tableau de la vitesse
 	beq.s	.fin
 	IW	d3
 	add.w	d3,d2			; (adresse >= 0x8000 : index long)
 	move.w	(a5,d2.l),d0
-	beq.s	.suiv
+	beq.s	.next
 	move.l	d2,-(sp)
 	move.w	(a3)+,d3
 	move.l	(a3)+,a0
@@ -810,8 +810,8 @@ vol_rotations:
 	move.l	(a1),a1			; vecteur b
 	move.w	d3,d1
 	move.l	a3,-(sp)
-	bsr	vol_tourner
-	bsr	vol_reorthonormer
+	bsr	flight_rotate
+	bsr	flight_reorthonormalise
 	move.l	(sp)+,a3
 	move.l	(sp)+,d2
 	move.w	(a5,d2.l),d0		; ramenee de 1 vers 0
@@ -820,22 +820,22 @@ vol_rotations:
 	bra.s	.ecr
 .pos:	subq.w	#1,d0
 .ecr:	move.w	d0,(a5,d2.l)
-	bra.s	.axe
-.suiv:	lea	10(a3),a3
-	bra.s	.axe
+	bra.s	.axis
+.next:	lea	10(a3),a3
+	bra.s	.axis
 .fin:	rts
 rot_axes:
-	dc.w	O_TANGAGE,0
-	dc.l	vo_haut,vo_avant
-	dc.w	O_LACET,1
-	dc.l	vo_droite,vo_avant
-	dc.w	O_ROULIS,0
-	dc.l	vo_droite,vo_haut
+	dc.w	O_PITCH,0
+	dc.l	vo_top,vo_front
+	dc.w	O_YAW,1
+	dc.l	vo_right,vo_front
+	dc.w	O_ROLL,0
+	dc.l	vo_right,vo_top
 	dc.w	0
 
 ; Objet courant : d0 = acceleration de la classe (+0x1C), + un tiers pour les objets 0-9 dont
 ; l'octet D1A2 depasse 8 (0x26bda). Detruit d1.
-vol_acceleration:
+flight_acceleration:
 	move.l	$1c(a4),d0
 	move.w	vo_i,d1
 	cmp.w	#10,d1
@@ -848,9 +848,9 @@ vol_acceleration:
 .f:	rts
 
 ; d0 = delta : consigne += delta, bornee par la vitesse maximale << 8 puis par 0 (0x2d09b).
-vol_consigne:
+flight_setpoint:
 	IL	d1
-	add.l	O_CONSIGNE(a5,d1.w),d0
+	add.l	O_SETPOINT(a5,d1.w),d0
 	IW	d2
 	move.w	O_VMAX(a5,d2.w),d2
 	ext.l	d2
@@ -861,17 +861,17 @@ vol_consigne:
 .m:	tst.l	d0
 	bpl.s	.p
 	moveq	#0,d0
-.p:	move.l	d0,O_CONSIGNE(a5,d1.w)
+.p:	move.l	d0,O_SETPOINT(a5,d1.w)
 	rts
 
 ; d0 = vitesse voulue : consigne vers elle d'au plus l'acceleration (x 2 si drapeau 1) (0x2d124).
-vol_consigne_vers:
+flight_setpoint_to:
 	IL	d1
-	sub.l	O_CONSIGNE(a5,d1.w),d0	; d
+	sub.l	O_SETPOINT(a5,d1.w),d0	; d
 	move.l	d0,-(sp)
-	bsr	vol_acceleration	; a
+	bsr	flight_acceleration	; a
 	IW	d1
-	btst	#0,O_DRAPEAUX+1(a5,d1.w)
+	btst	#0,O_FLAGS+1(a5,d1.w)
 	beq.s	.d
 	add.l	d0,d0
 .d:	move.l	(sp)+,d1
@@ -890,34 +890,34 @@ vol_consigne_vers:
 	bpl.s	.sg
 	neg.l	d0
 .sg:	move.l	d2,d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	move.l	d0,d1
 .ok:	move.l	d1,d0
-	bra	vol_consigne
+	bra	flight_setpoint
 
 ; d0.w = etat s : 0x4588f (etat < 7 ou < s -> s ; 8 avec drapeau 1 -> -1).
-vol_etat:
+flight_state:
 	IW	d1
-	move.w	O_ETAT(a5,d1.w),d2
+	move.w	O_STATE(a5,d1.w),d2
 	cmp.w	#7,d2
 	blt.s	.e
 	cmp.w	d0,d2
 	bge.s	.v
-.e:	move.w	d0,O_ETAT(a5,d1.w)
-.v:	cmp.w	#8,O_ETAT(a5,d1.w)
+.e:	move.w	d0,O_STATE(a5,d1.w)
+.v:	cmp.w	#8,O_STATE(a5,d1.w)
 	bne.s	.f
-	btst	#0,O_DRAPEAUX+1(a5,d1.w)
+	btst	#0,O_FLAGS+1(a5,d1.w)
 	beq.s	.f
-	move.w	#-1,O_ETAT(a5,d1.w)
+	move.w	#-1,O_STATE(a5,d1.w)
 .f:	rts
 
 ; d0.w = objet, d1.w = n : postcombustion (0x2f80d) : si |vitesse| < 5 x vitesse de la classe
 ; (+0x14, + un tiers si octet D1A2 > 8), etat 1 et minuteur n (0 si l'etat n'est pas 1).
-vol_postcombustion:
+flight_afterburner:
 	move.w	d1,-(sp)
-	bsr	vol_objet
-	move.l	vo_vit,a0
-	bsr	vol_longueur
+	bsr	flight_object
+	move.l	vo_speed,a0
+	bsr	flight_length
 	move.l	d0,d7			; |vitesse|
 	move.w	$14(a4),d0
 	move.w	vo_i,d1
@@ -940,61 +940,61 @@ vol_postcombustion:
 	bcc.s	.f
 	move.w	d1,-(sp)
 	moveq	#1,d0
-	bsr	vol_etat
+	bsr	flight_state
 	move.w	(sp)+,d1
 	IW	d2
-	cmp.w	#1,O_ETAT(a5,d2.w)
+	cmp.w	#1,O_STATE(a5,d2.w)
 	beq.s	.m
 	moveq	#0,d1
-.m:	move.w	d1,O_MINUTEUR(a5,d2.w)
+.m:	move.w	d1,O_TIMER(a5,d2.w)
 .f:	rts
 
 ; d0.w = objet : vitesse puis position (0x2b1e0) : etats 5 (derive) et 6 (freinage) ; vaisseaux
 ; (type >= 11, etat < 5, C364 != 1) : vitesse visee (postcombustion, etat 3, consigne), pas
 ; d'acceleration borne ; pour tout objet, position += vitesse.
-vol_mouvement:
-	bsr	vol_objet
+flight_motion:
+	bsr	flight_object
 	IW	d0
 	cmp.w	#11,O_TYPE(a5,d0.w)
 	blt	.pos
-	move.w	O_ETAT(a5,d0.w),d1
+	move.w	O_STATE(a5,d0.w),d1
 	cmp.w	#5,d1
 	bne.s	.e6
 	move.w	vo_i,d1			; etat 5 : derive, fin une fois sur 10
 	clr.b	O_C458(a5,d1.w)
 	moveq	#100,d0
-	bsr	vol_hasard
+	bsr	flight_random
 	cmp.w	#10,d0
 	bge.s	.vais
 	moveq	#-1,d0
-	bsr	vol_etat
+	bsr	flight_state
 	bra.s	.vais
 .e6:	cmp.w	#6,d1
 	bne.s	.vais
 	moveq	#0,d0			; etat 6 : freinage
-	bsr	vol_consigne_vers
-	move.l	vo_vit,a0
-	bsr	vol_normaliser
+	bsr	flight_setpoint_to
+	move.l	vo_speed,a0
+	bsr	flight_normalise
 	IL	d1
-	move.l	O_CONSIGNE(a5,d1.w),vm_k
-	move.l	vo_vit,a0
+	move.l	O_SETPOINT(a5,d1.w),vm_k
+	move.l	vo_speed,a0
 	moveq	#3-1,d7
 .f6:	move.l	(a0),d0
 	move.l	vm_k,d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	move.l	d0,(a0)+
 	dbra	d7,.f6
 	tst.l	vm_k
 	bne.s	.vais
 	moveq	#-1,d0
-	bsr	vol_etat
+	bsr	flight_state
 .vais:	IW	d0			; vaisseau en vol ?
 	clr.l	vm_acc
 	clr.l	vm_acc+4
 	clr.l	vm_acc+8
 	cmp.w	#11,O_TYPE(a5,d0.w)
 	blt	.pos
-	move.w	O_ETAT(a5,d0.w),d1
+	move.w	O_STATE(a5,d0.w),d1
 	move.w	d1,vm_etat0
 	cmp.w	#5,d1
 	bge	.pos
@@ -1004,9 +1004,9 @@ vol_mouvement:
 	beq.s	.e13
 	cmp.w	#3,d1
 	bne.s	.cons
-.e13:	subq.w	#1,O_MINUTEUR(a5,d0.w)
+.e13:	subq.w	#1,O_TIMER(a5,d0.w)
 	bne.s	.e13b
-	move.w	#-1,O_ETAT(a5,d0.w)
+	move.w	#-1,O_STATE(a5,d0.w)
 	bra.s	.cons
 .e13b:	IL	d2
 	cmp.w	#1,d1
@@ -1016,44 +1016,44 @@ vol_mouvement:
 	add.w	#$28,d1
 	ext.l	d1
 	lsl.l	#8,d1
-	sub.l	#200,O_ENERGIE(a5,d2.w)
+	sub.l	#200,O_ENERGY(a5,d2.w)
 	move.w	vo_i,d3
 	move.b	#3,O_C458(a5,d3.w)
 	bra.s	.visee
-.e3:	sub.l	#140,O_ENERGIE(a5,d2.w)
+.e3:	sub.l	#140,O_ENERGY(a5,d2.w)
 	clr.l	vm_d			; visee nulle
 	clr.l	vm_d+4
 	clr.l	vm_d+8
 	bra.s	.ecart
 .cons:	IL	d2
-	move.l	O_CONSIGNE(a5,d2.w),d1
+	move.l	O_SETPOINT(a5,d2.w),d1
 .visee:	move.l	d1,vm_k
-	move.l	vo_avant,a0
+	move.l	vo_front,a0
 	lea	vm_d,a1
 	moveq	#3-1,d7
 .v:	move.l	(a0)+,d0
 	move.l	vm_k,d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	move.l	d0,(a1)+
 	dbra	d7,.v
 .ecart:	lea	vm_d,a0			; d = visee - vitesse
-	move.l	vo_vit,a1
+	move.l	vo_speed,a1
 	moveq	#3-1,d6
 .e:	move.l	(a1)+,d0
 	sub.l	d0,(a0)+
 	dbra	d6,.e
 	lea	vm_d,a0
-	bsr	vol_longueur
+	bsr	flight_length
 	move.l	d0,vm_n
 	ble	.ajout			; (|d| <= 0, signe)
-	bsr	vol_acceleration
+	bsr	flight_acceleration
 	IW	d1
-	btst	#0,O_DRAPEAUX+1(a5,d1.w)
+	btst	#0,O_FLAGS+1(a5,d1.w)
 	beq.s	.a1
 	cmp.l	#$500,d0
 	bge.s	.a1
 	move.l	#$500,d0
-.a1:	move.w	O_ETAT(a5,d1.w),d2
+.a1:	move.w	O_STATE(a5,d1.w),d2
 	cmp.w	#1,d2
 	beq.s	.a2
 	cmp.w	#3,d2
@@ -1061,17 +1061,17 @@ vol_mouvement:
 .a2:	add.l	d0,d0
 .a3:	move.l	d0,vm_a
 	lea	vm_d,a0			; cos = (d . avant) / |d|
-	move.l	vo_avant,a1
-	bsr	vol_scalaire
+	move.l	vo_front,a1
+	bsr	flight_dot
 	move.l	vm_n,d1
-	bsr	vol_fdiv
+	bsr	flight_fdiv
 	add.l	#$200,d0
 	move.l	d0,d1
 	move.l	vm_a,d0
-	bsr	vol_fmul
+	bsr	flight_fmul
 	lsr.l	#1,d0
 	move.l	vm_n,d1
-	bsr	vol_fdiv
+	bsr	flight_fdiv
 	cmp.l	#$100,d0
 	ble.s	.r
 	move.l	#$100,d0
@@ -1081,16 +1081,16 @@ vol_mouvement:
 	moveq	#3-1,d7
 .acc:	move.l	(a0)+,d0
 	move.l	vm_k,d1
-	bsr	vol_fmul
+	bsr	flight_fmul
 	move.l	d0,(a1)+
 	dbra	d7,.acc
 	IW	d1
-	cmp.w	#1,O_ETAT(a5,d1.w)
+	cmp.w	#1,O_STATE(a5,d1.w)
 	beq.s	.ajout
 	move.w	vo_i,d1
 	move.b	#2,O_C458(a5,d1.w)
 .ajout:	lea	vm_acc,a0		; vitesse += acc
-	move.l	vo_vit,a1
+	move.l	vo_speed,a1
 	moveq	#3-1,d6
 .aj:	move.l	(a0)+,d0
 	add.l	d0,(a1)+
@@ -1098,9 +1098,9 @@ vol_mouvement:
 	cmp.w	#1,vm_etat0		; fin de la postcombustion : son arrete
 	bne.s	.joueur
 	IW	d1
-	cmp.w	#-1,O_ETAT(a5,d1.w)
+	cmp.w	#-1,O_STATE(a5,d1.w)
 	bne.s	.joueur
-	clr.l	G_SON_PC(a5)
+	clr.l	G_SOUND_PC(a5)
 .joueur:
 	tst.w	vo_i			; joueur : pas d'acceleration garde
 	bne.s	.pos
@@ -1109,7 +1109,7 @@ vol_mouvement:
 .pos:	IW	d0			; position += vitesse (type > 3)
 	cmp.w	#3,O_TYPE(a5,d0.w)
 	ble.s	.f
-	move.l	vo_vit,a0
+	move.l	vo_speed,a0
 	move.l	vo_pos,a1
 	moveq	#3-1,d6
 .p:	move.l	(a0)+,d0
@@ -1118,7 +1118,7 @@ vol_mouvement:
 .f:	rts
 
 ; d0.w = vitesse, d1.w = angle vise, d2.w = effort, d3.w = maximum -> d0.w, d1.w (0x2cdd0).
-vol_asservir:
+flight_servo:
 	tst.w	d2
 	beq	.vise
 	cmp.w	#180,d1
@@ -1188,26 +1188,26 @@ vol_asservir:
 
 ; d0.w = objet : actionneur de l'IA (0x2ceb6) : etat 8 (ebranle) ; sinon effort = somme des
 ; |vitesse - angle vise|, chaque axe asservi (maxima de la classe +0x22, +0x20, +0x24).
-vol_actionneur:
-	bsr	vol_objet
+flight_actuator:
+	bsr	flight_object
 	IW	d0
-	cmp.w	#8,O_ETAT(a5,d0.w)
+	cmp.w	#8,O_STATE(a5,d0.w)
 	bne.s	.act
-	btst	#0,O_DRAPEAUX+1(a5,d0.w)
+	btst	#0,O_FLAGS+1(a5,d0.w)
 	beq.s	.ebr
 	moveq	#-1,d0
-	bsr	vol_etat
+	bsr	flight_state
 	bra.s	.act
 .ebr:	cmp.w	#-1,O_BB8E(a5,d0.w)
 	bne.s	.f
 	moveq	#7,d0			; 0x46036 : tenue du pilote > hasard(min(8, 7))
-	bsr	vol_hasard
+	bsr	flight_random
 	move.w	d0,d2
-	bsr	vol_tenue
+	bsr	flight_hold
 	cmp.w	d2,d0
 	ble.s	.f
 	IW	d0
-	move.w	#-1,O_ETAT(a5,d0.w)
+	move.w	#-1,O_STATE(a5,d0.w)
 .f:	rts
 .act:	IW	d3			; effort
 	moveq	#0,d2
@@ -1242,22 +1242,22 @@ vol_actionneur:
 	move.w	4(a3),d3
 	move.w	(a4,d3.w),d3
 	movem.l	d6-d7/a3,-(sp)
-	bsr	vol_asservir
+	bsr	flight_servo
 	movem.l	(sp)+,d6-d7/a3
 	move.w	d0,(a5,d6.l)
 	move.w	d1,(a5,d7.l)
 	addq.l	#6,a3
 	bra.s	.ax
 act_axes:
-	dc.w	O_TANGAGE,O_VISE_T,$22
-	dc.w	O_LACET,O_VISE_L,$20
-	dc.w	O_ROULIS,O_VISE_R,$24
+	dc.w	O_PITCH,O_AIMED_T,$22
+	dc.w	O_YAW,O_AIMED_L,$20
+	dc.w	O_ROLL,O_AIMED_R,$24
 	dc.w	0
 
 ; Objet courant : d0.w = tenue du pilote face aux chocs (0x45fcd). Garde d2.
-vol_tenue:
+flight_hold:
 	IW	d0
-	move.w	O_PILOTE(a5,d0.w),d0
+	move.w	O_PILOT(a5,d0.w),d0
 	cmp.w	#4,d0
 	bgt.s	.a
 	cmp.w	#2,d0
@@ -1278,23 +1278,23 @@ vol_tenue:
 .f:	rts
 
 	section	bss
-vol_rapide:	ds.b	1		; 1 : mulu.l / divu.l 64 bits (68030, 68040 ; pas le 68060)
-fac_pret:	ds.b	1		; 1 : fac_table remplie (vol_facteurs_prets)
+flight_fast:	ds.b	1		; 1 : mulu.l / divu.l 64 bits (68030, 68040 ; pas le 68060)
+fac_ready:	ds.b	1		; 1 : fac_table remplie (vol_facteurs_prets)
 	even
 fac_table:	ds.w	$10000		; facteur de chaque quotient (vol_facteur)
 	even
 vo_i:		ds.w	1
 vo_pos:		ds.l	1
-vo_vit:		ds.l	1
-vo_droite:	ds.l	1
-vo_haut:	ds.l	1
-vo_avant:	ds.l	1
+vo_speed:		ds.l	1
+vo_right:	ds.l	1
+vo_top:	ds.l	1
+vo_front:	ds.l	1
 vt_c:		ds.l	1
 vt_s:		ds.l	1
 vt_ac:		ds.l	1
 vt_bs:		ds.l	1
 vt_bc:		ds.l	1
-vt_lacet:	ds.w	1
+vt_yaw:	ds.w	1
 vm_d:		ds.l	3
 vm_acc:		ds.l	3
 vm_n:		ds.l	1

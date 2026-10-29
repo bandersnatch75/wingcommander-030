@@ -55,8 +55,8 @@ f_3e96f:
 	move.w	(a2),d0
 	tst.l	(a5,d0.l)
 	bne	.n
-	move.l	donnees_mission+8,d1	; (tailles)
-	lea	donnees_mission,a3
+	move.l	data_mission+8,d1	; (tailles)
+	lea	data_mission,a3
 	add.l	d1,a3
 	move.w	(a3)+,d1
 	bra	.ts
@@ -97,8 +97,8 @@ f_3eeda:
 	bmi	.f
 	and.l	#$ffff,d0
 	lsl.l	#5,d0			; (4 entrees de 8 octets par serie)
-	move.l	donnees_mission+12,d4
-	add.l	#donnees_mission,d4
+	move.l	data_mission+12,d4
+	add.l	#data_mission,d4
 	add.l	d0,d4			; entree
 	moveq	#0,d5			; si
 .e:	moveq	#-1,d6			; objet
@@ -134,21 +134,21 @@ f_3ede9:
 	move.w	2(a2),d1
 	neg.w	d1
 	moveq	#1,d2			; lacet (0x27d50)
-	bsr	p_tourner_objet
+	bsr	p_rotate_object
 	moveq	#$3f,d0
 	move.w	4(a2),d1
 	neg.w	d1
 	moveq	#0,d2			; tangage (0x27d1f)
-	bsr	p_tourner_objet
+	bsr	p_rotate_object
 	moveq	#$3f,d0
 	move.w	6(a2),d1
 	moveq	#2,d2			; roulis (0x27d81)
-	bsr	p_tourner_objet
+	bsr	p_rotate_object
 	move.w	(a2),d0			; image
 	addq.w	#1,d0
 	poignee	#$c,d0,d1
 	OLS	O_C754,d4,d1,d0
-	lea	O_AVANT+12*$3f(a5),a2
+	lea	O_FRONT+12*$3f(a5),a2
 	OV	O_POS,d4,a3,d0
 	moveq	#3-1,d0
 .p:	move.w	d0,-(sp)
@@ -160,7 +160,7 @@ f_3ede9:
 	dbra	d0,.p
 	OWS	O_BEB2,d4,#0,d0
 	OWS	O_IMAGE,d4,#0,d0
-	OWS	O_CLASSE,d4,#0,d0
+	OWS	O_CLASS,d4,#0,d0
 	OWS	$b8f6,d4,#$ff,d0
 	movem.l	(sp)+,d4/a2-a3
 	rts
@@ -229,8 +229,8 @@ f_307f9:
 .a17:	OW	O_TYPE,d6,d0
 	cmp.w	#9,d0
 	bne.s	.a18
-	OW	O_CLASSE,d6,d0
-	bsr	fiche_classe
+	OW	O_CLASS,d6,d0
+	bsr	record_class
 	OLS	$c754,d6,$67(a0),d0
 .a18:	addq.w	#1,d6
 	cmp.w	#$3d,d6
@@ -239,7 +239,7 @@ f_307f9:
 .a:	cmp.w	#$17,d4
 	beq	.f
 	move.w	d4,d0
-	bsr	fiche_classe
+	bsr	record_class
 	move.l	a0,a3
 	move.w	2(a3),d0
 	cmp.w	#$b,d0
@@ -253,7 +253,7 @@ f_307f9:
 	move.l	d0,9(a2)
 	move.l	d0,$6b(a3)
 	moveq	#1,d6
-.o:	OW	O_CLASSE,d6,d0
+.o:	OW	O_CLASS,d6,d0
 	cmp.w	d4,d0
 	bne	.on
 	OLS	$c754,d6,#0,d0
@@ -276,7 +276,7 @@ f_307f9:
 .c:	OW	O_TYPE,d6,d0
 	cmp.w	#$b,d0
 	blt	.cn
-	OW	O_CLASSE,d6,d0
+	OW	O_CLASS,d6,d0
 	cmp.w	d4,d0
 	bne	.cn
 	OLS	$c754,d6,1(a2),d0
@@ -304,12 +304,12 @@ f_30afb:
 	cmp.w	#$39,d4
 	bhi	.hors			; (non signe : negatif aussi)
 	move.w	d4,d0
-	bsr	fiche_classe
+	bsr	record_class
 	move.l	a0,a3
 	cmp.w	#$d,2(a3)
 	bne.s	.c
 	moveq	#1,d6			; (0x307ab)
-.v:	OW	O_CLASSE,d6,d0
+.v:	OW	O_CLASS,d6,d0
 	cmp.w	d4,d0
 	bne.s	.vn
 	OLS	$c754,d6,#0,d0
@@ -333,7 +333,7 @@ f_30afb:
 	clr.l	(a5,d1.l)
 	dbra	d0,.c16
 	moveq	#10,d6
-.c17:	OW	O_CLASSE,d6,d0
+.c17:	OW	O_CLASS,d6,d0
 	cmp.w	#$28,d0
 	bne.s	.c18
 	move.w	d6,d0
@@ -358,7 +358,7 @@ f_30afb:
 .o:	OW	O_TYPE,d6,d0
 	cmp.w	#$b,d0
 	blt.s	.on
-	OW	O_CLASSE,d6,d0
+	OW	O_CLASS,d6,d0
 	cmp.w	d4,d0
 	bne.s	.on
 	OLS	$c754,d6,#0,d0
@@ -402,7 +402,7 @@ f_3f068:
 	ext.w	d1
 	bsr	f_3e8f0
 	move.w	d4,d0			; table des vues du cockpit de la classe
-	bsr	vues_cockpit
+	bsr	views_cockpit
 	moveq	#0,d0
 	move.w	(a0)+,d0		; destination
 	move.w	d0,$9eb2(a5)
@@ -449,9 +449,9 @@ f_3f068:
 
 ; d0.w = classe -> a0 = table des vues de son cockpit dans les donnees (destination, taille,
 ; octets) ; non modelise si elle n'y est pas.
-vues_cockpit:
-	move.l	donnees_mission+4,d1
-	lea	donnees_mission,a0
+views_cockpit:
+	move.l	data_mission+4,d1
+	lea	data_mission,a0
 	add.l	d1,a0
 	move.w	(a0)+,d1
 	bra	.ts
@@ -543,8 +543,8 @@ f_3ea73:
 ; missions, pris dans les donnees (deja dans l'ordre du 68000 ; missions reperees par a, b).
 F_3601a:
 	move.l	d4,-(sp)
-	move.l	donnees_mission,d2
-	lea	donnees_mission,a0
+	move.l	data_mission,d2
+	lea	data_mission,a0
 	add.l	d2,a0
 	move.w	(a0)+,d2		; nombre de missions
 	bra	.ms
@@ -659,7 +659,7 @@ F_46068:
 	rts
 
 ; d0.w = n (0x19 n en D256) : x, y de la carte (position / 100 / 256) (0x319f2).
-p_carte:
+p_map:
 	move.w	d0,d1
 	mulu.w	#$19,d1
 	lea	$d256(a5,d1.l),a0
@@ -679,7 +679,7 @@ p_carte:
 ; Points de navigation de la mission (fiches de 0x40 octets en 9156, fin -1) -> table de 0x19
 ; octets en D256 ; points selectionnables en C462 (0x31c3e).
 F_31c3e:
-	ENTREE_L 12
+	ENTER_L 12
 	clr.w	$1114(a5)
 	clr.b	NAV_N(a5)
 	moveq	#0,d6			; si
@@ -704,7 +704,7 @@ F_31c3e:
 	mulu.w	#$4d,d0
 	lea	$689b(a5,d0.l),a0
 	lea	-12(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	move.w	2(a5,d4.l),d7
 	mulu.w	#$4d,d7
 	add.w	#$687c,d7
@@ -713,14 +713,14 @@ F_31c3e:
 	mulu.w	#$2a,d0
 	lea	$6e80(a5,d0.l),a3
 	move.w	(a3),d0
-	bsr	fiche_classe
+	bsr	record_class
 	move.w	(a0),d7
 	move.b	8(a3),d0
 	ext.w	d0
 	mulu.w	#$4d,d0
 	lea	$689b(a5,d0.l),a0
 	lea	-12(a6),a1
-	bsr	v_copie
+	bsr	v_copy
 	lea	9(a3),a0
 	bsr	v_plus
 .s:	move.b	NAV_N(a5),$c462(a5,d6.w)
@@ -732,10 +732,10 @@ F_31c3e:
 	move.w	d0,$d261(a2)
 	lea	-12(a6),a0
 	lea	$d263(a2),a1
-	bsr	v_copie
+	bsr	v_copy
 	move.b	NAV_N(a5),d0
 	ext.w	d0
-	bsr	p_carte
+	bsr	p_map
 	move.w	d7,$d25f(a2)
 	addq.b	#1,NAV_N(a5)
 	add.l	#$40,d4
@@ -756,7 +756,7 @@ F_31c3e:
 	bne	.f
 	addq.b	#1,$c684(a5)
 	bra	.ch
-.f:	SORTIE_L
+.f:	LEAVE_L
 
 ; d0.w = n -> d0 = 1 si le point de navigation n est a sauter : nom ([D25F], [D261]) commencant
 ; par '.', vaisseau de pilote nomme, ou vaisseau de type 7 present quand le dernier point de la
@@ -851,7 +851,7 @@ F_229d5:
 ; vers le point, dans son repere, >> 8 ; rend d0 = longueur, d1 = azimut, d2 = elevation (0x230d2 ;
 ; f : point du radar 0x22ed7, fait par l'appelant : instruments.i).
 F_230d2:
-	ENTREE_L 24
+	ENTER_L 24
 	move.b	$660d(a5),d4
 	ext.w	d4
 	move.w	d4,d0
@@ -869,18 +869,18 @@ F_230d2:
 	moveq	#0,d0
 	lea	-24(a6),a0
 	lea	-12(a6),a1
-	bsr	v_repere
+	bsr	v_frame
 	lea	-12(a6),a0
-	bsr	p_spherique
+	bsr	p_spherical
 	move.l	d0,d3
 	asr.l	#8,d3
 	move.l	d3,$c686(a5)
-	SORTIE_L
+	LEAVE_L
 
 ; Vaisseaux de la mission (0x30627) : le joueur (fiche 9560), les fiches 9562.. disponibles et
 ; hors des vagues ; points de navigation ; 8CF4.
 F_30627:
-	ENTREE
+	ENTER
 	clr.w	$c27e(a5)
 	clr.w	$9d94(a5)
 	clr.w	$9e16(a5)
@@ -958,11 +958,11 @@ F_30627:
 .h1:	move.w	d0,$8cf4(a5)
 	clr.b	$c9c(a5)
 	clr.w	$6641(a5)
-	SORTIE
+	LEAVE
 
 ; d0.w = a, d1.w = b : preparation de la mission b de la serie a (0x305c7).
 F_305c7:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	move.w	d1,d5
 	bsr	F_3601a
@@ -978,12 +978,12 @@ F_305c7:
 	tst.w	d4
 	beq	.c
 	move.w	$c242(a5),d0
-.c:	ifd	AFFICHAGE
-	bsr	aff_3f068		; (cockpit dessine : depart.i)
+.c:	ifd	DISPLAY
+	bsr	disp_3f068		; (cockpit dessine : depart.i)
 	else
 	bsr	f_3f068
 	endc
-	SORTIE
+	LEAVE
 
 ; --- debut de la boucle du vol (0x6e29) ----------------------------------------------------------
 F_3f6f7:
@@ -1014,7 +1014,7 @@ F_460dc:
 	beq	.a
 	OV	O_POS,d0,a0,d1
 	move.l	a2,a1
-	bsr	v_copie
+	bsr	v_copy
 	moveq	#1,d0
 	bra	.f
 .a:	move.w	d4,d0
@@ -1028,7 +1028,7 @@ F_460dc:
 	mulu.w	#$4d,d0
 	lea	$689b(a5,d0.l),a0
 	move.l	a2,a1
-	bsr	v_copie
+	bsr	v_copy
 	move.w	d4,d0
 	mulu.w	#$2a,d0
 	lea	$6e89(a5,d0.l),a0
@@ -1076,7 +1076,7 @@ F_304a9:				; ailier : ordre 8 (vole avec le joueur)
 
 ; d0.w = v : debut de la vague v (0x30e9f).
 F_30e9f:
-	ENTREE
+	ENTER
 	move.w	d0,d4
 	move.w	d4,$c178(a5)
 	move.w	d4,d0
@@ -1108,8 +1108,8 @@ F_30e9f:
 	lsl.w	#2,d0
 	add.w	#$c754,d0
 	bsr	f_70c4
-.c:	OW	O_ECRAN_X,d5,d0
-	cmp.w	#SANS_ECRAN,d0
+.c:	OW	O_SCREEN_X,d5,d0
+	cmp.w	#NO_SCREEN,d0
 	beq	.d
 	moveq	#-1,d0
 	move.w	d5,d1
@@ -1161,7 +1161,7 @@ F_30e9f:
 	blt	.n
 	bsr	F_304a9
 	clr.b	$c9c(a5)
-	SORTIE
+	LEAVE
 
 ; d0.w = v, d1.w = objet : vue v sur l'objet (0x2a1bd).
 F_2a1bd:
@@ -1193,14 +1193,14 @@ F_2a1bd:
 	moveq	#10,d0
 	cmp.w	#-1,d5
 	beq	.r
-	OW	O_RAYON,d5,d1
+	OW	O_RADIUS,d5,d1
 	cmp.w	d0,d1
 	ble	.r
 	move.w	d1,d0
 .r:	move.w	d0,$c42a(a5)
 	cmp.w	#3,d4
 	bls	.v
-	ifd	AFFICHAGE
+	ifd	DISPLAY
 	cmp.w	#12,d4
 	beq	.v12
 	cmp.w	#9,d4
@@ -1217,44 +1217,44 @@ F_2a1bd:
 	beq	.v13
 	endc
 	NONMOD	131			; autre vue (0x2a1bd)
-	ifd	AFFICHAGE
+	ifd	DISPLAY
 .v4:	moveq	#4,d0			; poursuite (mort du joueur) : plein ecran ; camera a 1 200
-	bsr	aff_3ea73		;  derriere l'objet 6600, ses axes, immobile
+	bsr	disp_3ea73		;  derriere l'objet 6600, ses axes, immobile
 	tst.w	$3bce(a5)
 	bne	.c2
 	move.b	$6600(a5),d0
 	ext.w	d0
-	OV	O_AVANT,d0,a0,d1
-	lea	O_AVANT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
+	OV	O_FRONT,d0,a0,d1
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
 	move.l	a1,a0
 	move.l	#-$4b000,d0
-	bsr	v_fois
+	bsr	v_times
 	move.b	$6600(a5),d0
 	ext.w	d0
 	OV	O_POS,d0,a0,d1
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
-	lea	O_AVANT+12*CAMERA_OBJET(a5),a0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a0
 	bsr	v_plus
 	move.b	$6600(a5),d0
 	ext.w	d0
-	OV	O_HAUT,d0,a0,d1
-	lea	O_HAUT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
-	moveq	#CAMERA_OBJET,d0
-	bsr	o_reorthonormer
-	lea	O_VIT+12*CAMERA_OBJET(a5),a0
+	OV	O_TOP,d0,a0,d1
+	lea	O_TOP+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	moveq	#CAMERA_OBJECT,d0
+	bsr	o_reorthonormalise
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
 	bsr	v_zero
 	bra	.c2
 .v9:	moveq	#6,d0			; (mort du joueur) plein ecran 320 x 200
-	bsr	aff_3ea73
+	bsr	disp_3ea73
 	bra	.c2
 .v10:	moveq	#7,d0			; (ejection) dans la capsule
-	bsr	aff_3ea73
+	bsr	disp_3ea73
 	bra	.c2
 .v11:	moveq	#4,d0			; (ejection) vers la capsule ; rotations de la camera nulles
-	bsr	aff_3ea73
+	bsr	disp_3ea73
 	clr.w	$ce98(a5)
 	clr.w	$ca3a(a5)
 	clr.w	$d24a(a5)
@@ -1264,57 +1264,57 @@ F_2a1bd:
 	move.w	d0,$6601(a5)
 	bra	.c2
 .v13:	moveq	#4,d0			; (pilote perdu) joueur et 662C immobiles ; camera aux axes
-	bsr	aff_3ea73		;  de 6600, vers le chef de la vague du joueur (0x45353),
-	lea	O_VIT(a5),a0		;  10 dessous et 400 derriere elle, reculant de 35 par pas
+	bsr	disp_3ea73		;  de 6600, vers le chef de la vague du joueur (0x45353),
+	lea	O_SPEED(a5),a0		;  10 dessous et 400 derriere elle, reculant de 35 par pas
 	bsr	v_zero
 	move.w	$662c(a5),d0
 	cmp.w	#-1,d0
 	beq.s	.v13a
-	OV	O_VIT,d0,a0,d1
+	OV	O_SPEED,d0,a0,d1
 	bsr	v_zero
 .v13a:	move.b	$6600(a5),d0
 	ext.w	d0
-	moveq	#CAMERA_OBJET,d1
+	moveq	#CAMERA_OBJECT,d1
 	bsr	F_27bc4
 	move.w	$8cf4(a5),d0
 	bsr	F_45353
 	OV	O_POS,d0,a0,d1		; (0x26c90)
-	moveq	#CAMERA_OBJET,d0
-	bsr	p_orienter
-	moveq	#CAMERA_OBJET,d0
+	moveq	#CAMERA_OBJECT,d0
+	bsr	p_orient
+	moveq	#CAMERA_OBJECT,d0
 	moveq	#0,d1
 	moveq	#-10,d2
 	move.w	#-400,d3
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
 	bsr	F_26cfa
-	lea	O_AVANT+12*CAMERA_OBJET(a5),a0
-	lea	O_VIT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a0
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
 	move.l	a1,a0
 	move.l	#-$2300,d0
-	bsr	v_fois
+	bsr	v_times
 	bra	.c2
 .v12:	moveq	#4,d0			; (pilote automatique) plein ecran, camera devant le joueur
-	bsr	aff_3ea73		;  (500 a droite, 2000 devant), immobile, sur lui
+	bsr	disp_3ea73		;  (500 a droite, 2000 devant), immobile, sur lui
 	moveq	#0,d0
-	moveq	#CAMERA_OBJET,d1
+	moveq	#CAMERA_OBJECT,d1
 	bsr	F_27bc4
 	moveq	#0,d0
 	move.w	#$1f4,d1
 	moveq	#0,d2
 	move.w	#$7d0,d3
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
 	bsr	F_26cfa
-	lea	O_VIT+12*CAMERA_OBJET(a5),a0
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
 	bsr	v_zero
-	moveq	#CAMERA_OBJET,d0	; (0x26c90)
+	moveq	#CAMERA_OBJECT,d0	; (0x26c90)
 	lea	O_POS(a5),a0
-	bsr	p_orienter
+	bsr	p_orient
 	bra.s	.c2
 	endc
 .v:	move.w	d4,d0
-	ifd	AFFICHAGE
-	bsr	aff_3ea73		; (cockpit a l'ecran : depart.i)
+	ifd	DISPLAY
+	bsr	disp_3ea73		; (cockpit a l'ecran : depart.i)
 	else
 	bsr	f_3ea73
 	endc
@@ -1338,52 +1338,52 @@ F_6d7d:					; pas, ecran recopie (B0 <= 1), rendu -> d0
 	cmp.w	#1,$b0(a5)
 	bgt	.r
 	move.l	#$5415,d0
-	bsr	appel_affichage
+	bsr	call_display
 .r:	bra	F_6b06
 
 ; Lancement (0x3b4ee) : 40 pas (0x6d7d), le nom de la mission grossissant (0x3e516, 0x53bb :
 ; affichage) ; en trois temps pour qu'un programme puisse montrer chaque pas : F_3b4ee_debut,
 ; F_3b4ee_pas (40 fois), F_3b4ee_fin.
-LANCEMENT_PAS	equ	$28
+LAUNCH_STEP	equ	$28
 F_3b4ee:
 	move.l	d4,-(sp)
-	bsr	F_3b4ee_debut
-	moveq	#LANCEMENT_PAS-1,d4
-.l:	bsr	F_3b4ee_pas
+	bsr	F_3b4ee_start
+	moveq	#LAUNCH_STEP-1,d4
+.l:	bsr	F_3b4ee_step
 	dbra	d4,.l
 	move.l	(sp)+,d4
-	bra	F_3b4ee_fin
-F_3b4ee_debut:
+	bra	F_3b4ee_end
+F_3b4ee_start:
 	poignee	#9,#1,d0
 	move.l	d0,$9d60(a5)
 	move.w	#1,$ac(a5)
 	moveq	#0,d0
 	moveq	#0,d1
 	bsr	F_2a1a4
-	move.w	#$190,lancement_taille
+	move.w	#$190,launch_size
 	move.w	#1,$b0(a5)
 	rts
-F_3b4ee_pas:
+F_3b4ee_step:
 	bsr	F_6d7d
 	tst.w	d0
 	beq	.s
 	move.l	#$3e516,d0
-	bsr	appel_affichage
+	bsr	call_display
 	move.l	#$53bb,d0
-	bsr	appel_affichage
-.s:	cmp.w	#$64,lancement_taille
+	bsr	call_display
+.s:	cmp.w	#$64,launch_size
 	ble	.f
-	sub.w	#10,lancement_taille
+	sub.w	#10,launch_size
 .f:	rts
-F_3b4ee_fin:
+F_3b4ee_end:
 	move.l	#$5415,d0
-	bsr	appel_affichage
+	bsr	call_display
 	clr.w	$ac(a5)
 	move.l	#$83f6,d0
-	bra	appel_affichage
+	bra	call_display
 
 ; d0.w = di : debut de la boucle du vol (0x6e29, avant le premier tour).
-F_debut_boucle:
+F_loop_start:
 	move.l	d4,-(sp)
 	move.w	d0,d4
 	move.w	#1,$b0(a5)
@@ -1403,7 +1403,7 @@ F_debut_boucle:
 	moveq	#0,d0
 	moveq	#$3e,d1
 	bsr	F_27bc4
-	bsr	curseur_centre
+	bsr	cursor_center
 	clr.w	$c6(a5)
 	clr.w	$ae(a5)
 	move.l	(sp)+,d4
@@ -1412,20 +1412,20 @@ F_debut_boucle:
 ; Lancement d'une mission de la campagne (0x3c0bb) : musique, vue du cockpit imposee, son, 25 pas
 ; (0x6d7d) avec le tube de lancement (0x3c000, 0x53bb, 0x24bba : affichage) ; AC = 1 pendant le
 ; lancement (une touche l'arrete : non modelise).
-LANCEMENT_C	equ	$19
+LAUNCH_C	equ	$19
 F_3c0bb:
 	move.l	d4,-(sp)
-	bsr	F_3c0bb_debut
-	moveq	#LANCEMENT_C-1,d4
-.l:	bsr	F_3c0bb_pas
+	bsr	F_3c0bb_start
+	moveq	#LAUNCH_C-1,d4
+.l:	bsr	F_3c0bb_step
 	dbra	d4,.l
 	move.l	(sp)+,d4
-	bra	F_3c0bb_fin
+	bra	F_3c0bb_end
 ; (en trois temps, pour qu'un programme puisse montrer chaque pas : F_3c0bb_debut, F_3c0bb_pas
 ; 25 fois, F_3c0bb_fin)
-F_3c0bb_debut:
+F_3c0bb_start:
 	move.l	#$7eeb,d0
-	bsr	appel_affichage
+	bsr	call_display
 	poignee	#1,#7,d0
 	move.l	d0,$9d58(a5)
 	move.w	#1,$ac(a5)
@@ -1438,14 +1438,14 @@ F_3c0bb_debut:
 	moveq	#0,d1
 	moveq	#$7f,d2
 	moveq	#$40,d3
-	bsr	appel_son
+	bsr	call_sound
 .s:	move.w	#1,$b0(a5)
 	move.l	$25ba(a5),tube_v	; (copie locale des 4 mots de 25BA ; pas qui croit)
 	move.l	$25be(a5),tube_v+4
-	move.w	#1,tube_pas
+	move.w	#1,tube_step
 	clr.w	tube_k
 	rts
-F_3c0bb_pas:
+F_3c0bb_step:
 	move.l	a2,-(sp)
 	bsr	F_6d7d
 	tst.w	d0
@@ -1455,31 +1455,31 @@ F_3c0bb_pas:
 .t:	move.w	d0,-(sp)
 	move.w	(a2),tube_n		; (tube a la distance tube_n : aff_3c000, cockpit.i)
 	move.l	#$3c000,d0
-	bsr	appel_affichage
-	move.w	tube_pas,d0
+	bsr	call_display
+	move.w	tube_step,d0
 	sub.w	d0,(a2)+
 	move.w	(sp)+,d0
 	dbra	d0,.t
 	move.l	#$53bb,d0
-	bsr	appel_affichage
+	bsr	call_display
 	move.l	#$24bba,d0
-	bsr	appel_affichage
+	bsr	call_display
 .n:	move.w	tube_k,d0
 	ext.l	d0
 	divs	#5,d0
 	swap	d0
 	tst.w	d0
 	bne.s	.p
-	addq.w	#1,tube_pas
+	addq.w	#1,tube_step
 .p:	addq.w	#1,tube_k
 	move.l	(sp)+,a2
 	rts
-F_3c0bb_fin:
+F_3c0bb_end:
 	move.l	#$5415,d0
-	bsr	appel_affichage
+	bsr	call_display
 	clr.w	$ac(a5)
 	move.l	#$83f6,d0
-	bra	appel_affichage
+	bra	call_display
 
 ; d0.w = a, d1.w = b : mission b de la serie a de la campagne (0x40514 : a = C256, b = C255) :
 ; preparation, lancement, debut de la boucle (0x6e29(-1)) ; en trois temps aussi : F_mission_debut
@@ -1487,12 +1487,12 @@ F_3c0bb_fin:
 ; d0.w = serie, d1.w = mission : etat de la campagne avant la mission (l'original : chargement de la
 ; partie) : table des series (mission.bin, cle $200 : CAMP.000 bloc 1) en DFCE (9A88), C256, C255.
 ; Garde d0-d1.
-campagne_etat:
+campaign_state:
 	movem.l	d0-d2/a0-a1,-(sp)
 	move.b	d0,$c256(a5)
 	move.b	d1,$c255(a5)
 	move.w	#$200,d0
-	bsr	vues_cockpit
+	bsr	views_cockpit
 	moveq	#0,d0
 	move.w	(a0)+,d0		; destination
 	move.w	d0,$9a88(a5)
@@ -1505,37 +1505,37 @@ campagne_etat:
 	rts
 
 F_mission:
-	bsr	campagne_etat
+	bsr	campaign_state
 	bsr	F_305c7
 	bsr	F_3c0bb
 	moveq	#-1,d0
-	bra	F_debut_boucle
-F_mission_debut:
-	bsr	campagne_etat
+	bra	F_loop_start
+F_mission_start:
+	bsr	campaign_state
 	bsr	F_305c7
-	bra	F_3c0bb_debut
-F_mission_fin:
-	bsr	F_3c0bb_fin
+	bra	F_3c0bb_start
+F_mission_end:
+	bsr	F_3c0bb_end
 	moveq	#-1,d0
-	bra	F_debut_boucle
+	bra	F_loop_start
 
 ; Une etape du TrainSim (0x41adb), jusqu'au premier tour de la boucle ; en trois temps aussi :
 ; F_etape_debut (preparation, debut du lancement), F_3b4ee_pas (40 fois), F_etape_fin.
-F_etape_trainsim:
+F_stage_trainsim:
 	move.l	d4,-(sp)
-	bsr	F_etape_debut
-	moveq	#LANCEMENT_PAS-1,d4
-.l:	bsr	F_3b4ee_pas
+	bsr	F_stage_start
+	moveq	#LAUNCH_STEP-1,d4
+.l:	bsr	F_3b4ee_step
 	dbra	d4,.l
 	move.l	(sp)+,d4
-	bra	F_etape_fin
-F_etape_debut:
+	bra	F_stage_end
+F_stage_start:
 	move.w	#1,$3077(a5)
 	bsr	F_6b9b
 	moveq	#0,d0
 	move.w	$3079(a5),d1
 	bsr	F_305c7
-	bra	F_3b4ee_debut
+	bra	F_3b4ee_start
 ; New campaign ([3004], after the launch of the stage) : time 100, D22C = byte [49EC + 0x6F [BFF8]] + 1,
 ; D24E = 4, C430 = C988 = C432 = C98A = 0, next wave forced (660B = 2, 0x312dd), time 25.
 ts_forced_wave:
@@ -1556,22 +1556,22 @@ ts_forced_wave:
 	move.w	#$19,$9d96(a5)
 	rts
 
-F_etape_fin:
-	bsr	F_3b4ee_fin
+F_stage_end:
+	bsr	F_3b4ee_end
 	tst.w	$3004(a5)
 	beq	.a
 	bsr	ts_forced_wave		; (nouvelle campagne : vague imposee, trainsim.i)
 .a:	move.l	#$221a9,d0
-	bsr	appel_affichage
+	bsr	call_display
 	move.l	#$221a9,d0
-	bsr	appel_affichage
+	bsr	call_display
 	move.w	$307b(a5),d0
-	bra	F_debut_boucle
+	bra	F_loop_start
 
 	section	bss
-lancement_taille: ds.w	1		; taille du nom de la mission (400 a 100)
+launch_size: ds.w	1		; taille du nom de la mission (400 a 100)
 tube_v:		ds.w	4		; lancement de la campagne : distances du tube (0x3c0bb)
-tube_pas:	ds.w	1
+tube_step:	ds.w	1
 tube_k:		ds.w	1		; (numero du pas du lancement)
 tube_n:		ds.w	1		; (distance passee a l'affichage du tube : aff_3c000)
 	section	text

@@ -9,7 +9,7 @@
 # Garder des captures CIBLEES pour un changement local ; la serie complete pour un changement
 # qui touche tout le rendu.
 source "$(dirname "$0")/hatari-common.sh"
-OUT="${1:-$ROOT/shots/fige}"; mkdir -p "$OUT"
+OUT="${1:-$ROOT/shots/freeze}"; mkdir -p "$OUT"
 SRC="${SRC:-$ROOT/src}"
 MAIN_SRC="${MAIN_SRC:-demo.s}"
 make -C "$ROOT" -s || exit 1

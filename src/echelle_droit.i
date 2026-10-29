@@ -10,11 +10,11 @@
 
 	section	text
 
-rot_droit:
-	clr.w	ech_nboite
+rot_straight:
+	clr.w	scl_nboite
 	move.l	a0,ev_img
-	move.w	ech_angle,d0
-	move.w	ech_drap,d1
+	move.w	scl_angle,d0
+	move.w	scl_flags,d1
 	and.w	#$30,d1
 	cmp.w	#180,d0
 	blo.s	.a
@@ -31,12 +31,12 @@ rot_droit:
 	move.w	d4,dr_H
 	add.w	d5,dr_H
 	addq.w	#1,dr_H			; hauteur = haut + bas + 1
-	clr.w	dr_quart
+	clr.w	dr_quarter
 	tst.w	d0
 	bne	.q90
 	; 0 degre : colonnes en x (gauche / droite, miroir $10), lignes en y (haut / bas, $20)
 	clr.w	dr_tr
-	move.w	ech_x,d0
+	move.w	scl_x,d0
 	move.w	d3,d1			; (avant : gauche, arriere : droite)
 	moveq	#$10,d7
 	and.w	dr_f,d7
@@ -45,9 +45,9 @@ rot_droit:
 .x0:	move.w	dr_W,d6
 	lea	dr_tx,a1
 	movem.l	d2-d5,-(sp)
-	bsr	dr_axe
+	bsr	dr_axis
 	movem.l	(sp)+,d2-d5
-	move.w	ech_y,d0
+	move.w	scl_y,d0
 	move.w	d4,d1
 	moveq	#$20,d7
 	and.w	dr_f,d7
@@ -55,16 +55,16 @@ rot_droit:
 	move.w	d5,d1
 .y0:	move.w	dr_H,d6
 	lea	dr_ty,a1
-	bsr	dr_axe
+	bsr	dr_axis
 	bra	.tables
 .q90:	move.w	#1,dr_tr		; 90 degres : lignes de l'image en x, colonnes en y
 	move.w	dr_f,d0
 	lsr.w	#2,d0			; (drapeaux / $10 x 4 : entree des tables de 4 octets)
-	cmp.w	#$100,ech_s
+	cmp.w	#$100,scl_s
 	bhs	.q90a
 	lea	dr_qreduc,a2		; reduction : _Q_REDUC (ex, mx, ey, my)
 	add.w	d0,a2
-	move.w	ech_x,d0		; x : (haut, bas) ou (bas, haut), miroir
+	move.w	scl_x,d0		; x : (haut, bas) ou (bas, haut), miroir
 	move.w	d4,d1
 	tst.b	(a2)
 	beq.s	.r1
@@ -80,9 +80,9 @@ rot_droit:
 .r2:	move.w	dr_H,d6
 	lea	dr_tx,a1
 	movem.l	d2-d5/a2,-(sp)
-	bsr	dr_axe
+	bsr	dr_axis
 	movem.l	(sp)+,d2-d5/a2
-	move.w	ech_y,d0		; y : (gauche, droite) ou (droite, gauche), miroir
+	move.w	scl_y,d0		; y : (gauche, droite) ou (droite, gauche), miroir
 	move.w	d3,d1
 	tst.b	2(a2)
 	beq.s	.r3
@@ -97,11 +97,11 @@ rot_droit:
 	move.w	dr_e2,d1
 .r4:	move.w	dr_W,d6
 	lea	dr_ty,a1
-	bsr	dr_axe
+	bsr	dr_axis
 	bra	.tables
 .q90a:	lea	dr_qagr,a2		; agrandissement : _Q_AGR (ex, rx, ey, ry)
 	add.w	d0,a2
-	move.w	ech_x,d0		; x : (haut, bas)[ex] + 1, recul rx
+	move.w	scl_x,d0		; x : (haut, bas)[ex] + 1, recul rx
 	move.w	d4,d1
 	tst.b	(a2)
 	beq.s	.g1
@@ -114,22 +114,22 @@ rot_droit:
 	movem.l	d2-d5/a2,-(sp)
 	bsr	dr_axe90
 	movem.l	(sp)+,d2-d5/a2
-	move.w	ech_y,d0		; y : (gauche, droite)[ey], recul ry
+	move.w	scl_y,d0		; y : (gauche, droite)[ey], recul ry
 	move.w	d3,d1
 	tst.b	2(a2)
 	beq.s	.g2
 	move.w	d2,d1
 .g2:	move.w	d1,d5
-	mulu	ech_s,d5
+	mulu	scl_s,d5
 	and.w	#$ff,d5
 	move.w	d5,dr_acc		; fraction de depart (pour le cas deborde)
 	move.w	dr_W,d6
 	moveq	#0,d7
 	move.b	3(a2),d7
-	move.w	d7,dr_recul
+	move.w	d7,dr_back
 	lea	dr_ty,a1
 	bsr	dr_axe90
-	move.w	#1,dr_quart
+	move.w	#1,dr_quarter
 	; boite (intervalles monotones : premiers et derniers) ; rejet ; tables limitees au rectangle
 .tables:
 	lea	dr_tx,a1
@@ -138,7 +138,7 @@ rot_droit:
 	tst.w	d0
 	beq.s	.t1
 	move.w	dr_H,d6
-.t1:	bsr	dr_bornes
+.t1:	bsr	dr_bounds
 	move.w	d0,dr_bx0
 	move.w	d1,dr_bx1
 	lea	dr_ty,a1
@@ -146,42 +146,42 @@ rot_droit:
 	tst.w	dr_tr
 	beq.s	.t2
 	move.w	dr_W,d6
-.t2:	bsr	dr_bornes
+.t2:	bsr	dr_bounds
 	move.w	d0,d2
 	move.w	d1,d3
 	move.w	dr_bx0,d0
 	move.w	dr_bx1,d1
 	exg	d1,d2			; (d0, d1) - (d2, d3)
-	bsr	ech_boite_rect
+	bsr	scl_box_rect
 	bne	.fin
-	tst.w	dr_quart		; 90 degres agrandi : deborde ?
+	tst.w	dr_quarter		; 90 degres agrandi : deborde ?
 	beq.s	.tr
-	move.w	d4,dr_quart
+	move.w	d4,dr_quarter
 .tr:	lea	dr_tx,a1
 	lea	dr_txc,a2
 	move.w	dr_W,d6
 	tst.w	dr_tr
 	beq.s	.t3
 	move.w	dr_H,d6
-.t3:	move.w	ech_clip,d0
-	move.w	ech_clip+4,d1
+.t3:	move.w	scl_clip,d0
+	move.w	scl_clip+4,d1
 	addq.w	#1,d1
-	bsr	dr_limiter
+	bsr	dr_clamp
 	lea	dr_ty,a1
 	lea	dr_tyc,a2
 	move.w	dr_H,d6
 	tst.w	dr_tr
 	beq.s	.t4
 	move.w	dr_W,d6
-.t4:	move.w	ech_clip+2,d0
-	move.w	ech_clip+6,d1
+.t4:	move.w	scl_clip+2,d0
+	move.w	scl_clip+6,d1
 	addq.w	#1,d1
-	bsr	dr_limiter
+	bsr	dr_clamp
 	; segments
 	move.l	ev_img,a0
 	lea	8(a0),a6
-	ifeq	ECH_BPP-2
-	move.l	ech_palette,a3
+	ifeq	SCL_BPP-2
+	move.l	scl_palette,a3
 	endc
 .seg:	move.w	(a6),d7			; n
 	beq	.fin
@@ -194,13 +194,13 @@ rot_droit:
 	tst.w	dr_tr
 	bne.s	.t90
 	bsr	dr_seg0
-	bra.s	.suiv
-.t90:	tst.w	dr_quart
+	bra.s	.next
+.t90:	tst.w	dr_quarter
 	beq.s	.t90n
 	bsr	dr_seg90d
-	bra.s	.suiv
+	bra.s	.next
 .t90n:	bsr	dr_seg90
-.suiv:	move.w	(a6),d0
+.next:	move.w	(a6),d0
 	addq.w	#1,d0
 	and.w	#-2,d0
 	lea	6(a6,d0.w),a6
@@ -211,9 +211,9 @@ rot_droit:
 ; d6 = n, d7 <> 0 : miroir, a1 = table (n paires de mots a, b). P = E x s ; depart d0 - (P >> 8),
 ; fraction -P & $ff ; indice i : [(i x s + acc) >> 8, ((i + 1) x s + acc) >> 8[ ; miroir : depuis
 ; la borne rb = depart + ((n x s + acc) >> 8) + 1 (reduction) ou - 1 (agrandissement), a l'envers.
-dr_axe:
+dr_axis:
 	moveq	#0,d3
-	move.w	ech_s,d3
+	move.w	scl_s,d3
 	ext.l	d1
 	muls	d3,d1			; P
 	move.l	d1,d2
@@ -269,7 +269,7 @@ dr_axe:
 ; (i x s + acc) >> 8 ; [d + A(i), d + A(i+1)[, ou en recul [S - A(i+1), S - A(i)[, S = d + A(n).
 dr_axe90:
 	moveq	#0,d3
-	move.w	ech_s,d3
+	move.w	scl_s,d3
 	ext.l	d1
 	muls	d3,d1
 	move.l	d1,d2
@@ -309,7 +309,7 @@ dr_axe90:
 .f:	rts
 
 ; table a1 (d6 paires) -> d0 = min des a, d1 = max des b - 1 (premiere et derniere paires)
-dr_bornes:
+dr_bounds:
 	move.w	(a1),d0
 	move.w	2(a1),d1
 	subq.w	#1,d6
@@ -326,7 +326,7 @@ dr_bornes:
 	rts
 
 ; table a1 (d6 paires) -> a2 : intervalles limites a [d0, d1[ (vides : a >= b)
-dr_limiter:
+dr_clamp:
 	subq.w	#1,d6
 	bmi.s	.f
 .l:	move.w	(a1)+,d2
@@ -344,12 +344,12 @@ dr_limiter:
 
 ; remplir [d2, d3[ de la ligne d'ecran d4 avec la couleur d5 (index ; 16 bits : par la palette).
 ; Modifie d2, d3, a4.
-DR_LIGNE	macro
+DR_LINE	macro
 	move.w	d4,d3
-	muls	#ECH_LIGNE,d3
-	move.l	ech_cible,a4
+	muls	#SCL_LINE,d3
+	move.l	scl_target,a4
 	add.l	d3,a4
-	ifeq	ECH_BPP-2
+	ifeq	SCL_BPP-2
 	add.w	d2,a4
 	endc
 	add.w	d2,a4
@@ -369,8 +369,8 @@ dr_seg0:
 	add.w	d1,a5			; intervalles des colonnes du segment
 	subq.w	#1,d7
 .y:	move.w	d4,d3			; ligne d4
-	muls	#ECH_LIGNE,d3
-	move.l	ech_cible,a2
+	muls	#SCL_LINE,d3
+	move.l	scl_target,a2
 	add.l	d3,a2
 	move.l	a5,a0
 	move.l	a1,a6
@@ -381,7 +381,7 @@ dr_seg0:
 	move.w	(a0)+,d3		; xb
 	sub.w	d2,d3
 	ble.s	.v
-	ifeq	ECH_BPP-2
+	ifeq	SCL_BPP-2
 	add.w	d2,d2
 	move.w	(a3,d5.w*2),d5
 	lea	(a2,d2.w),a4
@@ -418,7 +418,7 @@ dr_seg90:
 	subq.w	#1,d7
 .p:	moveq	#0,d5
 	move.b	(a1)+,d5
-	ifeq	ECH_BPP-2
+	ifeq	SCL_BPP-2
 	move.w	(a3,d5.w*2),d5
 	endc
 	move.w	(a5)+,d4		; ya
@@ -432,11 +432,11 @@ dr_rect:
 	cmp.w	d6,d4
 	bge.s	.f
 	move.w	d4,d0
-	muls	#ECH_LIGNE,d0
-	move.l	ech_cible,a2
+	muls	#SCL_LINE,d0
+	move.l	scl_target,a2
 	add.l	d0,a2
 	move.w	dr_xa,d0
-	ifeq	ECH_BPP-2
+	ifeq	SCL_BPP-2
 	add.w	d0,d0
 	endc
 	add.w	d0,a2
@@ -444,13 +444,13 @@ dr_rect:
 	move.w	dr_nx,d0
 	subq.w	#1,d0
 .w:
-	ifeq	ECH_BPP-2
+	ifeq	SCL_BPP-2
 	move.w	d5,(a4)+
 	else
 	move.b	d5,(a4)+
 	endc
 	dbra	d0,.w
-	lea	ECH_LIGNE(a2),a2
+	lea	SCL_LINE(a2),a2
 	addq.w	#1,d4
 	cmp.w	d6,d4
 	blt.s	.y
@@ -471,16 +471,16 @@ dr_seg90d:
 	move.w	d1,dr_c0
 	move.w	d7,dr_n
 	move.l	a1,dr_px
-	lea	ech_clip,a0
+	lea	scl_clip,a0
 	move.w	2(a0),d2		; proche, loin = y0, y1 (ou -y1, -y0 en recul)
 	move.w	6(a0),d3
-	tst.w	dr_recul
+	tst.w	dr_back
 	beq.s	.pl
 	exg	d2,d3
 	neg.w	d2
 	neg.w	d3
-.pl:	move.w	d2,dr_proche
-	move.w	d3,dr_loin
+.pl:	move.w	d2,dr_near
+	move.w	d3,dr_far
 	moveq	#0,d0			; st(0) et st(n)
 	bsr	dr_st
 	move.w	d0,dr_y0
@@ -488,24 +488,24 @@ dr_seg90d:
 	bsr	dr_st
 	move.w	d0,dr_stn
 	move.w	dr_y0,d0
-	cmp.w	dr_loin,d0
+	cmp.w	dr_far,d0
 	bgt	.f
 	move.w	dr_stn,d0
-	cmp.w	dr_proche,d0
+	cmp.w	dr_near,d0
 	blt	.f
 	move.w	dr_c0,d0		; cl = (c0 x s + acc) & $ff
-	mulu	ech_s,d0
+	mulu	scl_s,d0
 	add.w	dr_acc,d0
 	and.l	#$ff,d0
 	move.l	d0,dr_cl
 	moveq	#0,d6
-	move.w	ech_s,d6		; (s)
+	move.w	scl_s,d6		; (s)
 	move.w	dr_n,dr_k		; k = n, pas de pixel coupe
 	clr.w	dr_part
 	move.w	dr_stn,d0
-	cmp.w	dr_loin,d0
+	cmp.w	dr_far,d0
 	ble.s	.k
-	move.w	dr_loin,d0		; k, reste = ((loin + 1 - y0) x 256 - cl) / s
+	move.w	dr_far,d0		; k, reste = ((loin + 1 - y0) x 256 - cl) / s
 	addq.w	#1,d0
 	sub.w	dr_y0,d0
 	ext.l	d0
@@ -519,9 +519,9 @@ dr_seg90d:
 	move.w	d1,dr_part
 .k:	clr.w	dr_q			; q = ((proche - y0) x 256 - cl) / s si y0 < proche
 	move.w	dr_y0,d0
-	cmp.w	dr_proche,d0
+	cmp.w	dr_near,d0
 	bge.s	.q
-	move.w	dr_proche,d0
+	move.w	dr_near,d0
 	sub.w	dr_y0,d0
 	ext.l	d0
 	lsl.l	#8,d0
@@ -542,7 +542,7 @@ dr_seg90d:
 	add.w	d1,a5
 .p:	moveq	#0,d5
 	move.b	(a1)+,d5
-	ifeq	ECH_BPP-2
+	ifeq	SCL_BPP-2
 	move.w	(a3,d5.w*2),d5
 	endc
 	move.w	(a5)+,d4
@@ -554,26 +554,26 @@ dr_seg90d:
 	beq.s	.f
 	move.w	dr_k,d0
 	bsr	dr_st
-	move.w	dr_loin,d1		; nb = ((loin + 1 - st(k)) & $ff) ou 256
+	move.w	dr_far,d1		; nb = ((loin + 1 - st(k)) & $ff) ou 256
 	addq.w	#1,d1
 	sub.w	d0,d1
 	and.w	#$ff,d1
 	bne.s	.nb
 	move.w	#256,d1
 .nb:	move.w	dr_y0,d4		; t0 = max(y0, proche)
-	cmp.w	dr_proche,d4
+	cmp.w	dr_near,d4
 	bge.s	.t0
-	move.w	dr_proche,d4
+	move.w	dr_near,d4
 .t0:	move.l	dr_px,a1		; valeur : pixel q
 	add.w	dr_q,a1
 	moveq	#0,d5
 	move.b	(a1),d5
-	ifeq	ECH_BPP-2
+	ifeq	SCL_BPP-2
 	move.w	(a3,d5.w*2),d5
 	endc
 	subq.w	#1,d1
 .t:	move.w	d4,d0			; y = t, ou -t en recul ; dans l'ecran seulement
-	tst.w	dr_recul
+	tst.w	dr_back
 	beq.s	.t1
 	neg.w	d0
 .t1:	cmp.w	#200,d0
@@ -597,7 +597,7 @@ dr_st:
 	subq.w	#1,d1
 	lsl.w	#2,d1
 	lea	dr_ty,a0
-	tst.w	dr_recul
+	tst.w	dr_back
 	bne.s	.rn
 	move.w	2(a0,d1.w),d0		; b
 	rts
@@ -607,7 +607,7 @@ dr_st:
 .j:	add.w	d0,d1
 	lsl.w	#2,d1
 	lea	dr_ty,a0
-	tst.w	dr_recul
+	tst.w	dr_back
 	bne.s	.rj
 	move.w	(a0,d1.w),d0		; a
 	rts
@@ -632,18 +632,18 @@ dr_f:		ds.w	1
 dr_W:		ds.w	1
 dr_H:		ds.w	1
 dr_tr:		ds.w	1
-dr_quart:	ds.w	1
+dr_quarter:	ds.w	1
 dr_e2:		ds.w	1
 dr_acc:		ds.w	1
-dr_recul:	ds.w	1
+dr_back:	ds.w	1
 dr_bx0:		ds.w	1
 dr_bx1:		ds.w	1
 dr_xa:		ds.w	1
 dr_nx:		ds.w	1
 dr_c0:		ds.w	1
 dr_n:		ds.w	1
-dr_proche:	ds.w	1
-dr_loin:	ds.w	1
+dr_near:	ds.w	1
+dr_far:	ds.w	1
 dr_y0:		ds.w	1
 dr_stn:		ds.w	1
 dr_k:		ds.w	1

@@ -174,7 +174,7 @@ FONCTIONS = {
 }
 # hors modele, ecritures relevees puis rejouees : texte, voyants, voix, selection d'arme du cockpit,
 # musique (0x7eeb)
-AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
+DISPLAY = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
              0x21AA4, 0x21BAC,    # (radio : a screen's message removed, the menu's prompt)
              # rendu et cockpit (dessin, poussiere 0x2a9a6, flammes des moteurs 0x2f8ea / 0x2fab7)
              0x24C6D, 0x23AA2, 0x2F8EA, 0x2FAB7, 0x8818, 0x8939, 0x23C9E, 0x221E2,
@@ -187,7 +187,7 @@ AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
              # mort du joueur : memoire du tas proche, police, tampons, sons, palette
              0x4A10, 0x7550, 0xE101, 0x7F11, 0x7CC4, 0xEE9B, 0xCC00,
              # ejection : sons de la carte (0x3f764 / 0x3f7b4), fichier de la table des vues
-             # (0x76e1, taille 0x113e1, malloc 0x4adf, lecture 0x71f0), musique (0xc942, 0x7f2e)
+             # (0x76e1, size 0x113e1, malloc 0x4adf, lecture 0x71f0), musique (0xc942, 0x7f2e)
              0x3F764, 0x3F7B4, 0x76E1, 0x113E1, 0x4ADF, 0x71F0, 0xC942, 0x7F2E,
              0x3E665,             # (pilote perdu : texte)
              0xB4CE, 0x8494,      # (appontage : son modifie, arrete)
@@ -234,7 +234,7 @@ def adresse(b, off):
     if off < 0x20BC0:
         return b.base * 16 + off - 0x1200
     for o in OVS:
-        if o["fichier"] <= off < o["fichier"] + o["taille"]:
+        if o["fichier"] <= off < o["fichier"] + o["size"]:
             if o["fichier"] not in _CHARGES and o["fichier"] in _LUS:
                 _CHARGES[o["fichier"]] = _LUS[o["fichier"]]
             if o["fichier"] not in _CHARGES:
@@ -355,7 +355,7 @@ def main():
         if 0x9A in attendu[:5]:
             attendu = attendu[:attendu.index(0x9A) + 3]
 
-        def f(mu, adr, taille, _):
+        def f(mu, adr, size, _):
             if bytes(mu.mem_read(adr, len(attendu))) != attendu:
                 return
             purger()
@@ -370,7 +370,7 @@ def main():
                 hooks["aff", ret] = mu.hook_add(UC_HOOK_CODE, aff_retour, None, ret, ret)
         return f
 
-    def aff_retour(mu, adr, taille, _):       # (retf ou retf n)
+    def aff_retour(mu, adr, size, _):       # (retf ou retf n)
         if adr not in attente_aff or not 4 <= ((b.r('sp') - attente_aff[adr][2]) & 0xFFFF) <= 16:
             return
         off, avant, sp = attente_aff.pop(adr)
@@ -379,7 +379,7 @@ def main():
         affs.append((off, [(x, apres[x]) for x in range(lim) if avant[x] != apres[x]], b.r('ax'),
                      b.r('dx')))
 
-    def son_entree(mu, adr, taille, _):
+    def son_entree(mu, adr, size, _):
         if attente_aff or avant_site or attente_son:   # (son joue par l'affichage, ou par un
             return                                     # autre son : dans son releve)
         sp = b.r('sp')
@@ -389,7 +389,7 @@ def main():
         if ("son", ret) not in hooks:
             hooks["son", ret] = mu.hook_add(UC_HOOK_CODE, son_retour, None, ret, ret)
 
-    def son_retour(mu, adr, taille, _):
+    def son_retour(mu, adr, size, _):
         cle = (adr, b.r('sp'))
         if cle in attente_son:
             attente_son.discard(cle)
@@ -398,7 +398,7 @@ def main():
     def ent_entree(off):
         genre, iptr = ENTREES[off]
 
-        def f(mu, adr, taille, _):
+        def f(mu, adr, size, _):
             if attente_ent or attente_aff or avant_site:   # (appele par une autre frontiere)
                 return
             sp = b.r('sp')
@@ -410,7 +410,7 @@ def main():
                 hooks["ent", ret] = mu.hook_add(UC_HOOK_CODE, ent_retour, None, ret, ret)
         return f
 
-    def ent_retour(mu, adr, taille, _):
+    def ent_retour(mu, adr, size, _):
         if adr not in attente_ent or not 4 <= ((b.r('sp') - attente_ent[adr][2]) & 0xFFFF) <= 16:
             return
         genre, avant, sp, ptr = attente_ent.pop(adr)
@@ -429,7 +429,7 @@ def main():
         if 0x9A in attendu[:5]:              # (appel lointain : segment reloge en memoire)
             attendu = attendu[:attendu.index(0x9A) + 3]
 
-        def f(mu, adr, taille, _):
+        def f(mu, adr, size, _):
             if bytes(mu.mem_read(adr, len(attendu))) != attendu:
                 return
             sp = b.r('sp')
@@ -465,7 +465,7 @@ def main():
                 hooks[ret] = mu.hook_add(UC_HOOK_CODE, retour, None, ret, ret)
         return f
 
-    def retour(mu, adr, taille, _):
+    def retour(mu, adr, size, _):
         cle = (adr, b.r('sp'))
         if cle not in attente or not attente[cle]:
             return
@@ -525,7 +525,7 @@ def main():
 
     def accrocher_affichage():           # (overlays charges en cours de partie : 10F0)
         _CHARGES.clear()
-        for off in AFFICHAGE:
+        for off in DISPLAY:
             if glob[0] and off >= 0x20BC0:
                 continue
             try:
@@ -540,12 +540,12 @@ def main():
     site_pas = {}
 
     def site_avant(off, apres):
-        def f(mu, adr, taille, _):
+        def f(mu, adr, size, _):
             avant_site[apres] = (off, bytes(mu.mem_read(ds, 0x10000)), b.r('sp'))
             site_pas[apres] = b.pas
         return f
 
-    def site_apres(mu, adr, taille, _):
+    def site_apres(mu, adr, size, _):
         for cle, (off, avant, sp) in list(avant_site.items()):
             try:
                 a_ = adresse(b, cle)
@@ -595,7 +595,7 @@ def main():
         # reconnues a chaque instruction (debut de 6 octets, puis le controle de chaque crochet).
         glob[0] = True
         signes = {}
-        for off, crochet in [(o, entree) for o in choix] + [(o, aff_entree) for o in AFFICHAGE]:
+        for off, crochet in [(o, entree) for o in choix] + [(o, aff_entree) for o in DISPLAY]:
             if off < 0x20BC0:
                 continue
             masque = _masque(off)
@@ -604,17 +604,17 @@ def main():
 
         pile_min = [0x10000]             # (sp le plus bas pendant l'etape : pile exclue)
 
-        def partout(mu, adr, taille, _):
+        def partout(mu, adr, size, _):
             # retours (adresse de retour corrigee si l'overlay a bouge : pile seule)
             sp = b.r('sp')
             if sp < pile_min[0]:
                 pile_min[0] = sp
             for (ret, s), v in list(attente.items()):
                 if v and s == sp:
-                    retour(mu, ret, taille, _)
+                    retour(mu, ret, size, _)
             for ret, (o_, av_, s0) in list(attente_aff.items()):
                 if 4 <= ((sp - s0) & 0xFFFF) <= 16:
-                    aff_retour(mu, ret, taille, _)
+                    aff_retour(mu, ret, size, _)
             if mu.mem_read(adr, 1)[0] != 0x55:
                 return
             for off, sig, masque, f in signes.get(bytes(mu.mem_read(adr, 6)), ()):
@@ -622,17 +622,17 @@ def main():
                     continue
                 lu = mu.mem_read(adr, 24)
                 if all(lu[k] == sig[k] for k in range(24) if masque[k]):
-                    f(mu, adr, taille, _)
+                    f(mu, adr, size, _)
         h_glob = [None]
         if not fichier:
             h_glob[0] = b.mu.hook_add(UC_HOOK_CODE, partout)
-        # Etape entiere (mission.F_etape_trainsim) : DGROUP a la tete de l'etape (0x41adb,
+        # Etape entiere (mission.F_stage_trainsim) : DGROUP a la tete de l'etape (0x41adb,
         # overlay 11C4) et au premier tour de la boucle (0x6ec4), frontieres rejouees.
         etape = {}
         sig_e = EXE[0x41ADB:0x41ADB + 24]
         msq_e = _masque(0x41ADB)
 
-        def tete(mu, adr, taille, _):
+        def tete(mu, adr, size, _):
             if etape or mu.mem_read(adr, 1)[0] != sig_e[0]:
                 return
             lu = mu.mem_read(adr, 24)
@@ -645,7 +645,7 @@ def main():
         sig_p = EXE[0x305C7:0x305C7 + 24]
         msq_p = _masque(0x305C7)
 
-        def tete_campagne(mu, adr, taille, _):
+        def tete_campagne(mu, adr, size, _):
             if etape or mu.mem_read(adr, 1)[0] != sig_p[0]:
                 return
             lu = mu.mem_read(adr, 24)
@@ -670,7 +670,7 @@ def main():
             b.clic(*ENNEMIS[ennemi])
         tour = [False]                   # (jusqu'au premier tour de la boucle : 0x6ec4)
         a_tour = b.base * 16 + 0x6EC4 - 0x1200
-        def au_tour(mu, adr, taille, _):
+        def au_tour(mu, adr, size, _):
             if not tour[0]:
                 tour[0] = True
                 etape["apres"] = bytes(mu.mem_read(ds, 0x10000))
@@ -682,9 +682,9 @@ def main():
         if "avant" in etape:
             avant, n0, a0, e0, sp0 = etape["avant"]
             apres = etape["apres"]
-            if __import__("os").environ.get("ETAPE"):    # (etat de tete et frontieres : analyse)
+            if __import__("os").environ.get("STAGE"):    # (etat de tete et frontieres : analyse)
                 import pickle
-                with open(__import__("os").environ["ETAPE"], "wb") as f:
+                with open(__import__("os").environ["STAGE"], "wb") as f:
                     pickle.dump((avant, apres, sons[n0:], affs[a0:], entrees[e0:])
                                 + ((etape["mission"],) if fichier else ()), f)
             m = ia.Mem(avant, test_vol.TABLES)
@@ -695,7 +695,7 @@ def main():
                     mission.F_mission(m, *etape["mission"])
                 else:
                     nom = "etape du TrainSim (0x41adb -> premier tour)"
-                    mission.F_etape_trainsim(m)
+                    mission.F_stage_trainsim(m)
                 lim = pile_min[0] - 0x20       # (pile reellement utilisee exclue)
                 diff = [x for x in range(lim) if m.d[x] != apres[x]
                         and not any(d <= x < f for d, f in HORS)]
@@ -717,12 +717,12 @@ def main():
         accrocher_sites()
     if partout_g:                        # (overlays charges puis deplaces : leurs entrees reconnues
         sigs = {}                        #  a chaque instruction, par leurs premiers octets ; aussi
-        for off, crochet in [(o, entree) for o in choix] + [(o, aff_entree) for o in AFFICHAGE]:
+        for off, crochet in [(o, entree) for o in choix] + [(o, aff_entree) for o in DISPLAY]:
             if off >= 0x20BC0:           #  les affichages)
                 sigs.setdefault(EXE[off:off + 6], []).append((off, EXE[off:off + 24], _masque(off),
                                                               crochet(off)))
 
-        def partout2(mu, adr, taille, _):
+        def partout2(mu, adr, size, _):
             if mu.mem_read(adr, 1)[0] != 0x55:
                 return
             for off, sig, masque, f in sigs.get(bytes(mu.mem_read(adr, 6)), ()):
@@ -730,7 +730,7 @@ def main():
                     continue
                 lu = mu.mem_read(adr, 24)
                 if all(lu[k] == sig[k] for k in range(24) if masque[k]):
-                    f(mu, adr, taille, _)
+                    f(mu, adr, size, _)
         b.mu.hook_add(UC_HOOK_CODE, partout2)
     p0, t0 = b.pas, b.ticks
     keys = ["haut", "bas", "gauche", "droite", "+", "-", "tab"]

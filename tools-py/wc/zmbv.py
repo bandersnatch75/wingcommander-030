@@ -17,14 +17,14 @@ def chunks_video(d):
     i = d.index(b"movi") + 4
     out = []
     while i + 8 <= len(d):
-        cid, taille = d[i:i + 4], struct.unpack("<I", d[i + 4:i + 8])[0]
+        cid, size = d[i:i + 4], struct.unpack("<I", d[i + 4:i + 8])[0]
         if cid == b"LIST":
             i += 12; continue
         if cid == b"idx1":
             break
         if cid[2:] == b"dc":
-            out.append(d[i + 8:i + 8 + taille])
-        i += 8 + taille + (taille & 1)
+            out.append(d[i + 8:i + 8 + size])
+        i += 8 + size + (size & 1)
     return out, us
 
 def decoder(trames, l=320, h=200):

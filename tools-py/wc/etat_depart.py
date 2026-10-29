@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # Champs de l'etat de depart dont dependent la preparation d'une etape du TrainSim et la boucle du
-# vol : le modele (mission.F_etape_trainsim, puis N tours de ia.tour_de_boucle avec des entrees
+# vol : le modele (mission.F_stage_trainsim, puis N tours de ia.loop_turn avec des entrees
 # scriptees) joue depuis l'etat de la tete de l'etape releve sur l'original (verif_ia.py -p, avec
-# ETAPE=fichier.pkl : etat, frontieres) ; une memoire suivie note chaque octet lu avant d'avoir ete
+# STAGE=fichier.pkl : etat, frontieres) ; une memoire suivie note chaque octet lu avant d'avoir ete
 # ecrit (lectures de l'etat de depart). Compare ensuite au segment des donnees de WC.EXE tel que
 # charge (banc) : un champ egal se reconstruit depuis le fichier du joueur, un champ different a
 # ete ecrit avant l'etape (menus, campagne, vol du debut de campagne).
-# Usage : etat_depart.py ETAPE.pkl... [-n TOURS] [-o resultat.pkl]
+# Usage : etat_depart.py STAGE.pkl... [-n TOURS] [-o resultat.pkl]
 import pickle
 import struct
 import random
@@ -100,7 +100,7 @@ class MemSuivie(ia.Mem):
         self._ecrire(a, 12)
         super().svec(a, v)
 
-    # tours de boucle : sons et affichages sans effet, entrees scriptees (comme test_ia68.py)
+    # tours de boucle : sons et affichages without effet, entrees scriptees (comme test_ia68.py)
     def son(self):
         return 0 if self.boucle is not None else super().son()
 
@@ -123,7 +123,7 @@ def etape_jouer(m, etape):
     if len(etape) > 5:
         mission.F_mission(m, *etape[5])
     else:
-        mission.F_etape_trainsim(m)
+        mission.F_stage_trainsim(m)
 
 
 def lectures(etape, tours, graine):
@@ -138,7 +138,7 @@ def lectures(etape, tours, graine):
         m.boucle = [("clavier", clavier, None), ("peek", peek[0], peek)] + [
             ("etat", e, None) for e in etats] + [("poll", e[0], e) for e in evs]
         try:
-            if ia.tour_de_boucle(m):
+            if ia.loop_turn(m):
                 break
         except ia.NonModelise:
             break
@@ -212,7 +212,7 @@ def jouer(etape, depart, tours, graine):
         m.boucle = [("clavier", clavier, None), ("peek", peek[0], peek)] + [
             ("etat", e, None) for e in etats_c] + [("poll", e[0], e) for e in evs]
         try:
-            fin = ia.tour_de_boucle(m)
+            fin = ia.loop_turn(m)
         except ia.NonModelise as e:
             return etats, str(e)
         etats.append(bytes(m.d))
@@ -240,7 +240,7 @@ def essai(etape, charge, oter, tours=400, graine=1):
     return None, len(ref)
 
 
-# Etat de la tete d'une etape du TrainSim, construit sans l'original en marche (mesure :
+# Etat de la tete d'une etape du TrainSim, construit without l'original en marche (mesure :
 # docs/decisions.md 2026-10-24, etape B) : le DGROUP de WC.EXE (zone non initialisee a 0), plus
 # les champs ci-dessous. Tout le reste de ce que la preparation et la boucle lisent avant de
 # l'ecrire est egal au fichier, ou ne depend que de ce qui a ete joue avant (vecteurs de vue de
@@ -306,7 +306,7 @@ NOM_PILOTE, INDICATIF, GRADE = b"Blair", b"Maverick", 0
 DATE_FICHIER = 0x17FC                    # debut de la campagne : jour 110, an 2654, 6 h 00 (fichier,
                                          # recopie en C274 au demarrage ; [9556] / [9558] : heure, date)
 PILOTES_FICHIER = 0x180C                 # fiches de depart des 8 pilotes (TANAKA / SPIRIT...) dans le
-                                         # DGROUP du fichier : recopiees en 9912 (98CA : leurs adresses)
+                                         # DGROUP du fichier : recopiees en 9912 (98CA : leurs addresses)
 
 
 def fiche_joueur(d, nom=NOM_PILOTE, indicatif=INDICATIF, grade=GRADE):

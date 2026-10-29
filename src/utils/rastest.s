@@ -21,11 +21,11 @@
 ; quand le defilement fin n'est pas nul (Hatari : sinon l'image part en biais ; vrai Videl ?).
 ; Tests 1-3 : barre en bas = temps processeur laisse libre (longueur totale = sans interruption).
 
-	ifnd	TEST_DEPART		; -DTEST_DEPART=n : test affiche au lancement (captures)
-TEST_DEPART	equ	1
+	ifnd	TEST_DEPARTURE		; -DTEST_DEPART=n : test affiche au lancement (captures)
+TEST_DEPARTURE	equ	1
 	endc
-	ifnd	COMPENSE		; -DCOMPENSE=1 : compensation active au lancement (touche C)
-COMPENSE	equ	0
+	ifnd	COMPENSATE		; -DCOMPENSE=1 : compensation active au lancement (touche C)
+COMPENSATE	equ	0
 	endc
 VSETMODE_MODE	equ	$23		; 8 bits, 320 x 200 (comme le jeu)
 SCR_SIZE	equ	320*200
@@ -40,10 +40,10 @@ VEC_VBL		equ	$70
 PALETTE		equ	$ffff9800
 VWRAP		equ	$ffff8210
 HSCROLL		equ	$ffff8264
-LARGE		equ	640		; image des tests 4-6 : 640 px, 640 octets par ligne
-H_BANDE		equ	25
-NB_BANDES	equ	8
-BARRE_Y		equ	192		; barre du temps libre : lignes 192-199
+WIDE		equ	640		; image des tests 4-6 : 640 px, 640 octets par ligne
+H_STRIP		equ	25
+NB_STRIPS	equ	8
+BAR_Y		equ	192		; barre du temps libre : lignes 192-199
 
 	include	"falcon.i"
 
@@ -54,10 +54,10 @@ main:
 	rts
 .falcon:
 	move.l	a6,ecran
-	move.l	#LARGE*200,d0		; image large des tests 4-6 (ST-RAM : lue par le Videl)
+	move.l	#WIDE*200,d0		; image large des tests 4-6 (ST-RAM : lue par le Videl)
 	bsr	alloc_stram
 	bne.s	.ok
-	move.l	#t_memoire,exit_msg
+	move.l	#t_memory,exit_msg
 	rts
 .ok:	move.l	d0,large
 	moveq	#1,d0			; en VGA, le Timer B compte deux fois plus de lignes
@@ -66,7 +66,7 @@ main:
 	moveq	#2,d0
 .r:	move.w	d0,facteur
 	lea	PALETTE,a0		; etat a rendre
-	lea	pal_sauve,a1
+	lea	pal_saved,a1
 	move.w	#255,d0
 .ps:	move.l	(a0)+,(a1)+
 	dbra	d0,.ps
@@ -78,10 +78,10 @@ main:
 	move.b	IERA.w,old_iera
 	move.b	IMRA.w,old_imra
 	bsr	tables
-	bsr	motif_large
+	bsr	pattern_wide
 	move.w	#$2700,sr
 	clr.b	TBCR.w
-	move.l	#tb_rien,VEC_TIMERB.w
+	move.l	#tb_nothing,VEC_TIMERB.w
 	move.l	#vbl,VEC_VBL.w
 	bset	#0,IERA.w
 	bset	#0,IMRA.w
@@ -89,19 +89,19 @@ main:
 	clr.w	test			; reference du temps libre : sans Timer B, 25 images
 	bsr	preparer
 	moveq	#25,d7
-.ref:	bsr	compter_image
+.ref:	bsr	count_image
 	cmp.l	reference,d0
 	bls.s	.rn
 	move.l	d0,reference
 .rn:	subq.w	#1,d7
 	bne.s	.ref
-	move.w	#TEST_DEPART,test
-	if	COMPENSE
+	move.w	#TEST_DEPARTURE,test
+	if	COMPENSATE
 	st	compense
 	endif
 	bsr	preparer
 .boucle:
-	bsr	compter_image
+	bsr	count_image
 	bsr	barre
 	bsr	key_pressed
 	beq.s	.boucle
@@ -138,7 +138,7 @@ main:
 	move.w	old_vwrap,VWRAP
 	move.w	old_hscroll,HSCROLL
 	move.w	#$2300,sr
-	lea	pal_sauve,a0
+	lea	pal_saved,a0
 	lea	PALETTE,a1
 	move.w	#255,d0
 .pr:	move.l	(a0)+,(a1)+
@@ -146,7 +146,7 @@ main:
 	rts
 
 ; Compter les tours de boucle jusqu'a la VBL suivante -> d0.l (temps libre de l'image)
-compter_image:
+count_image:
 	move.w	trame,d1
 .s:	cmp.w	trame,d1		; d'une VBL a la suivante : une image entiere
 	beq.s	.s
@@ -171,13 +171,13 @@ preparer:
 	move.l	.ecr(pc,d0.w*4),a0
 	jsr	(a0)
 	rts
-.vbl:	dc.l	v_rien,v_bande,v_ligne,v_seize,v_adr,v_fin,v_temoin
-.tb:	dc.l	tb_rien,tb_bande,tb_ligne,tb_seize,tb_adr,tb_fin,tb_rien
-.ecr:	dc.l	e_moities,e_moities,e_moities,e_seize,e_large,e_large,e_large
+.vbl:	dc.l	v_nothing,v_strip,v_line,v_sixteen,v_addr,v_end,v_witness
+.tb:	dc.l	tb_nothing,tb_strip,tb_line,tb_sixteen,tb_addr,tb_end,tb_nothing
+.ecr:	dc.l	e_halves,e_halves,e_halves,e_sixteen,e_wide,e_wide,e_wide
 
 ; ecran 320 : moitie gauche couleur 1 (plan 0), moitie droite couleur 2 (plan 1)
-e_moities:
-	bsr	ecran_normal
+e_halves:
+	bsr	screen_normal
 	move.l	ecran,a0
 	move.w	#200-1,d1
 .l:	moveq	#0,d0			; groupe
@@ -200,8 +200,8 @@ e_moities:
 	bra	numero
 
 ; ecran 320 : 16 bandes verticales de 16 px, couleurs 1 a 16 (groupes 2 a 17)
-e_seize:
-	bsr	ecran_normal
+e_sixteen:
+	bsr	screen_normal
 	move.l	ecran,a0
 	move.w	#200-1,d1
 .l:	moveq	#0,d0
@@ -229,13 +229,13 @@ e_seize:
 	bra	numero
 
 ; image large (tests 4-6)
-e_large:
-	move.w	#LARGE/2,VWRAP		; ligne en memoire : 640 octets
+e_wide:
+	move.w	#WIDE/2,VWRAP		; ligne en memoire : 640 octets
 	move.l	large,a0
 	bra	numero
 
 ; ecran 320 normal : adresse de base, VWRAP, defilement fin
-ecran_normal:
+screen_normal:
 	move.w	#$2700,sr
 	move.w	#320/2,VWRAP
 	clr.w	HSCROLL
@@ -284,7 +284,7 @@ numero:
 	dbra	d0,.cl
 .pal:
 	lea	PALETTE,a1
-	lea	pal_normale,a0
+	lea	pal_normal,a0
 	move.w	#255,d0
 .pl:	move.l	(a0)+,(a1)+
 	dbra	d0,.pl
@@ -305,8 +305,8 @@ barre:
 	bls.s	.b
 	move.l	#288,d0
 .b:	move.l	ecran,a0
-	add.l	#BARRE_Y*320+16,a0
-	moveq	#200-BARRE_Y-1,d3
+	add.l	#BAR_Y*320+16,a0
+	moveq	#200-BAR_Y-1,d3
 .y:	move.l	a0,a1
 	move.w	d0,d1			; pixels restants
 	moveq	#18-1,d2
@@ -348,19 +348,19 @@ relancer:
 	move.b	#8,TBCR.w
 	rts
 
-v_rien:
+v_nothing:
 	clr.b	TBCR.w
 	rts
-tb_rien:
+tb_nothing:
 	bclr	#0,ISRA.w
 	rte
 
-v_bande:
-	move.l	coul_bandes,PALETTE+4
-	move.l	#coul_bandes+4,tb_ptr
-	moveq	#H_BANDE,d0
+v_strip:
+	move.l	col_strips,PALETTE+4
+	move.l	#col_strips+4,tb_ptr
+	moveq	#H_STRIP,d0
 	bra.s	relancer
-tb_bande:
+tb_strip:
 	move.l	a0,-(sp)
 	move.l	tb_ptr,a0
 	move.l	(a0)+,PALETTE+4
@@ -369,12 +369,12 @@ tb_bande:
 	bclr	#0,ISRA.w
 	rte
 
-v_ligne:
-	move.l	coul_lignes,PALETTE+4
-	move.l	#coul_lignes+4,tb_ptr
+v_line:
+	move.l	col_lines,PALETTE+4
+	move.l	#col_lines+4,tb_ptr
 	moveq	#1,d0
 	bra.s	relancer
-tb_ligne:
+tb_line:
 	move.l	a0,-(sp)
 	move.l	tb_ptr,a0
 	move.l	(a0)+,PALETTE+4
@@ -383,8 +383,8 @@ tb_ligne:
 	bclr	#0,ISRA.w
 	rte
 
-v_seize:
-	lea	coul_seize,a0
+v_sixteen:
+	lea	col_sixteen,a0
 	movem.l	(a0)+,d0-d3		; (VBL : 4 registres sauves seulement)
 	movem.l	d0-d3,PALETTE+4
 	movem.l	(a0)+,d0-d3
@@ -396,7 +396,7 @@ v_seize:
 	move.l	a0,tb_ptr
 	moveq	#1,d0
 	bra	relancer
-tb_seize:
+tb_sixteen:
 	movem.l	d0-d7/a0,-(sp)
 	move.l	tb_ptr,a0
 	movem.l	(a0)+,d0-d7
@@ -409,13 +409,13 @@ tb_seize:
 	rte
 
 ; tests 4-5 : decalage de la bande b = (b + 1) x trame px (modulo 320) ; test 4 : arrondi a 16 px
-v_adr:
+v_addr:
 	moveq	#0,d3			; sans defilement fin
-	bra.s	v_bandes
-v_fin:
+	bra.s	v_strips
+v_end:
 	moveq	#1,d3
-v_bandes:
-	lea	adresses,a0
+v_strips:
+	lea	addresses,a0
 	moveq	#0,d2			; bande
 .b:	move.w	d2,d0			; px = (bande + 1) x trame mod 320
 	addq.w	#1,d0
@@ -435,24 +435,24 @@ v_bandes:
 	bsr	vwrap_pour
 	move.w	d1,(a0)+
 	addq.w	#1,d2
-	cmp.w	#NB_BANDES,d2
+	cmp.w	#NB_STRIPS,d2
 	bne.s	.b
-	lea	adresses,a0		; + debut de chaque bande (bande x H_BANDE lignes)
+	lea	addresses,a0		; + debut de chaque bande (bande x H_BANDE lignes)
 	moveq	#0,d0
-	moveq	#NB_BANDES-1,d2
+	moveq	#NB_STRIPS-1,d2
 .d:	add.l	d0,(a0)
 	addq.l	#8,a0
-	add.l	#H_BANDE*LARGE,d0
+	add.l	#H_STRIP*WIDE,d0
 	dbra	d2,.d
 	move.l	-8(a0),(a0)+		; sentinelle (interruption apres la derniere ligne)
 	move.l	-8(a0),(a0)+
-	lea	adresses,a0		; bande 0 : adresse de base, defilement fin, largeur
+	lea	addresses,a0		; bande 0 : adresse de base, defilement fin, largeur
 	move.l	(a0)+,d0
 	bsr	base_video
 	move.w	(a0)+,HSCROLL
 	move.w	(a0)+,VWRAP
 	move.l	a0,tb_ptr
-	moveq	#H_BANDE,d0
+	moveq	#H_STRIP,d0
 	bra	relancer
 
 ; d1.w = defilement fin -> d1.w = VWRAP de l'image large (compense : un groupe de 16 px de moins
@@ -462,13 +462,13 @@ vwrap_pour:
 	beq.s	.n
 	tst.w	compense
 	beq.s	.n
-	move.w	#LARGE/2-8,d1
+	move.w	#WIDE/2-8,d1
 	rts
-.n:	move.w	#LARGE/2,d1
+.n:	move.w	#WIDE/2,d1
 	rts
 
-tb_adr:
-tb_fin:
+tb_addr:
+tb_end:
 	movem.l	d0/a0,-(sp)
 	move.l	tb_ptr,a0
 	move.l	(a0)+,d0
@@ -486,7 +486,7 @@ tb_fin:
 	rte
 
 ; test 6 : toute l'image a trame px (modulo 320), au pixel, a la VBL
-v_temoin:
+v_witness:
 	clr.b	TBCR.w
 	moveq	#0,d0
 	move.w	trame,d0
@@ -508,7 +508,7 @@ v_temoin:
 
 ; tables de couleurs (format Videl : R en bits 31-26, V en 23-18, B en 7-2)
 tables:
-	lea	coul_lignes,a0		; test 2 : degrade bleu -> rouge -> jaune sur 200 lignes
+	lea	col_lines,a0		; test 2 : degrade bleu -> rouge -> jaune sur 200 lignes
 	moveq	#0,d1			; t (ligne)
 .l:	move.w	d1,d0			; rouge = 63 t / 199 ; bleu = 63 - rouge
 	mulu	#63,d0
@@ -536,7 +536,7 @@ tables:
 	cmp.w	#200,d1
 	bne.s	.l
 	move.l	-4(a0),(a0)+		; (sentinelle)
-	lea	coul_seize,a0		; test 3 : 16 couleurs x 201 lignes : couleur k de la ligne
+	lea	col_sixteen,a0		; test 3 : 16 couleurs x 201 lignes : couleur k de la ligne
 	moveq	#0,d1			;  y = gris (y + 12 k) mod 64
 .s:	moveq	#0,d3
 .k:	move.w	d3,d0
@@ -562,7 +562,7 @@ tables:
 
 ; image large : bandes verticales de 16 px, couleurs 1 a 16 (motif de 256 px), repere blanc
 ; (couleur 255, 2 px) au debut de chaque groupe de 64 px ; lignes de BARRE_Y a la fin : noires
-motif_large:
+pattern_wide:
 	move.l	large,a0
 	move.w	#200-1,d1
 .l:	moveq	#0,d0			; groupe 0..39
@@ -585,25 +585,25 @@ motif_large:
 	cmp.w	#8,d3
 	bne.s	.p
 	addq.w	#1,d0
-	cmp.w	#LARGE/16,d0
+	cmp.w	#WIDE/16,d0
 	bne.s	.g
 	dbra	d1,.l
 	rts
 
 	section	data
 ; palette de base : 0 noir, 1 rouge, 2 magenta (temoin), 1-16 arc-en-ciel (tests 3-6), 255 blanc
-pal_normale:
+pal_normal:
 	dc.l	$00000000,$fc000000,$fc0000fc,$fcfc0000,$80fc0000,$00fc0000,$00fc0080,$00fc00fc
 	dc.l	$0080fc00,$000000fc,$800000fc,$fc0000fc,$fc000080,$fc800000,$80800080,$c0c000c0
 	dc.l	$40400040
 	dcb.l	255-17,$00000000
 	dc.l	$fcfc00fc
 touches_test:	dc.b	$02,$03,$04,$05,$06,$07,$6d,$6e,$6f,$6a,$6b,$6c	; 1-6, pave 1-6
-coul_bandes:	dc.l	$fc000000,$fc800000,$fcfc0000,$00fc0000	; rouge, orange, jaune, vert
+col_strips:	dc.l	$fc000000,$fc800000,$fcfc0000,$00fc0000	; rouge, orange, jaune, vert
 		dc.l	$00fc00fc,$000000fc,$fcfc00fc,$80800080	; cyan, bleu, blanc, gris
 		dc.l	$80800080
 t_tt:		dc.b	"RASTEST : Falcon seulement",13,10,0
-t_memoire:	dc.b	"RASTEST : pas assez de memoire",13,10,0
+t_memory:	dc.b	"RASTEST : pas assez de memoire",13,10,0
 	even
 
 	section	bss
@@ -613,10 +613,10 @@ vbl_test:	ds.l	1
 tb_ptr:		ds.l	1
 libre:		ds.l	1		; tours de boucle de la derniere image
 reference:	ds.l	1		; idem sans Timer B (le plus grand)
-adresses:	ds.b	8*(NB_BANDES+1)	; par bande : adresse, defilement fin, VWRAP
-coul_lignes:	ds.l	201
-coul_seize:	ds.l	16*201
-pal_sauve:	ds.l	256
+addresses:	ds.b	8*(NB_STRIPS+1)	; par bande : adresse, defilement fin, VWRAP
+col_lines:	ds.l	201
+col_sixteen:	ds.l	16*201
+pal_saved:	ds.l	256
 old_timerb:	ds.l	1
 old_vbl:	ds.l	1
 trame:		ds.w	1

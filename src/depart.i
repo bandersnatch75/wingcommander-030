@@ -12,22 +12,22 @@ TM_SEG		equ	$3DD4		; ([7A4C] : segment du pilote TM.DRV, comme monde.py)
 
 ; --- frontieres -----------------------------------------------------------------------------------
 ; tas proche : d0.w = octets -> d0.w = adresse dans le DGROUP
-alloc_proche:
-	move.w	aff_proche,d1
+alloc_near:
+	move.w	disp_near,d1
 	addq.w	#3,d0
 	add.w	d1,d0
 	and.w	#-2,d0
-	move.w	d0,aff_proche
+	move.w	d0,disp_near
 	move.w	d1,d0
 	rts
 
 ; tas lointain : d0.w = octets -> d0.l = pointeur lointain (segment : 0)
-alloc_loin:
-	move.w	aff_loin,d1
+alloc_far:
+	move.w	disp_far,d1
 	add.w	#15,d0
 	lsr.w	#4,d0
 	add.w	d1,d0
-	move.w	d0,aff_loin
+	move.w	d0,disp_far
 	move.w	d1,d0
 	swap	d0
 	clr.w	d0
@@ -35,28 +35,28 @@ alloc_loin:
 
 ; 0xdc35 : tampon de la vue (descripteur A812, decoupe deja posee) : segment VUE_SEG, table des
 ; lignes TABLE_VUE (PAS octets par ligne), rempli du fond
-alloc_vue:
-	lea	C_VUE(a5),a0
-	move.w	#VUE_SEG,(a0)
-	move.w	#TABLE_VUE,2(a0)
+alloc_view:
+	lea	C_VIEW(a5),a0
+	move.w	#VIEW_SEG,(a0)
+	move.w	#TABLE_VIEW,2(a0)
 	clr.w	$c(a0)
-	move.w	#VUE_SEG,$e(a0)
+	move.w	#VIEW_SEG,$e(a0)
 	move.w	$a(a0),d1		; y1
 	moveq	#0,d0
-	lea	TABLE_VUE(a5),a1
+	lea	TABLE_VIEW(a5),a1
 .t:	move.w	d0,(a1)+
 	add.w	#PAS,d0
 	dbra	d1,.t
-	move.w	#C_VUE,p_desc
+	move.w	#C_VIEW,p_desc
 	clr.w	p_dclip
-	bsr	coul_fond
-	bra	tm_remplir
+	bsr	col_bg
+	bra	tm_fill
 
 ; taille de la sauvegarde de l'image d0.w du bloc d1.l (0xd2c2) -> d0.l
-taille_image:
+size_image:
 	move.l	d2,-(sp)
 	exg	d0,d1
-	bsr	image_adr		; (d1 = indice)
+	bsr	image_addr		; (d1 = indice)
 	beq.s	.nm
 	move.w	(a0),d0			; largeur = droite + gauche + 1, + 3 sous 12
 	add.w	2(a0),d0
@@ -95,13 +95,13 @@ ctx_74e5:
 
 ; 0x3fd1b : contextes du demarrage (A890 : ecran entier ; 9EE6 : textes de la vue), ecran efface
 init_3fd1b:
-	move.w	#C_ECRAN,p_desc
+	move.w	#C_SCREEN,p_desc
 	clr.w	p_dclip
 	moveq	#0,d0
 	move.b	$2E16(a5),d0
-	move.w	d0,p_coul
-	bsr	tm_remplir
-	lea	C_ECRAN(a5),a0
+	move.w	d0,p_col
+	bsr	tm_fill
+	lea	C_SCREEN(a5),a0
 	lea	$A83C(a5),a1
 	moveq	#4-1,d0
 .c:	move.l	(a0)+,(a1)+
@@ -113,7 +113,7 @@ init_3fd1b:
 	move.b	$2E1C(a5),d2
 	move.b	$2E16(a5),d3
 	bsr	ctx_74e5
-	move.w	#C_VUE,$9EE6(a5)
+	move.w	#C_VIEW,$9EE6(a5)
 	move.w	#$A8A6,$9EF2(a5)
 	move.b	#2,$9EF6(a5)
 	move.w	#$9EE6,d0
@@ -128,20 +128,20 @@ init_e3cb:
 	movem.l	d4-d5,-(sp)
 	poignee	#14,#0,d0
 	move.l	d0,$84F7(a5)
-	bsr	loin_adr
+	bsr	far_addr
 	move.l	(a0),d4			; nombre d'images
 	moveq	#0,d5			; plus grande taille
 .i:	subq.l	#1,d4
 	bmi.s	.a
 	move.w	d4,d0
 	move.l	$84F7(a5),d1
-	bsr	taille_image
+	bsr	size_image
 	cmp.l	d5,d0
 	bls.s	.i
 	move.l	d0,d5
 	bra.s	.i
 .a:	move.w	d5,d0
-	bsr	alloc_loin
+	bsr	alloc_far
 	move.l	d0,$84FD(a5)
 	move.w	#1,$84FB(a5)
 	movem.l	(sp)+,d4-d5
@@ -149,16 +149,16 @@ init_e3cb:
 
 ; Ecran du jeu au demarrage (monde.init_ecran) : descripteur 9EA2 (ecran 320 x 200, table des
 ; lignes TABLE_VGA), [7A4C], contextes de texte, curseur ; tas proche et lointain.
-init_ecran:
-	move.w	#TAS_PROCHE,aff_proche
-	move.w	#TAS_LOIN,aff_loin
+init_screen:
+	move.w	#HEAP_NEAR,disp_near
+	move.w	#HEAP_FAR,disp_far
 	lea	TABLE_VGA(a5),a0
 	moveq	#0,d0
 	move.w	#200-1,d1
 .t:	move.w	d0,(a0)+
 	add.w	#PAS,d0
 	dbra	d1,.t
-	lea	C_ECRAN(a5),a0
+	lea	C_SCREEN(a5),a0
 	move.w	#$A000,(a0)+
 	move.w	#TABLE_VGA,(a0)+
 	clr.l	(a0)+
@@ -171,8 +171,8 @@ init_ecran:
 
 ; --- chargement du cockpit (0x3f068) --------------------------------------------------------------
 ; 0x3efc2 : ecrans de gauche (9F36, contexte 9F02, mode 1) et de droite (9F4A, 9F24, mode 3 / 5)
-ecrans_3efc2:
-	lea	C_ECRAN(a5),a0
+screens_3efc2:
+	lea	C_SCREEN(a5),a0
 	lea	$9F4A(a5),a1
 	moveq	#4-1,d0
 .c:	move.l	(a0)+,(a1)+
@@ -211,12 +211,12 @@ ecrans_3efc2:
 
 ; plus grande taille de sauvegarde des images d0.w (premiere) a d1.w (derniere) du bloc d2.l ;
 ; a0 : table des indices (0 : suite d0..d1) -> d0.l
-max_tailles:
+max_sizes:
 	rts
 
 ; 0x3f068 : cockpit de la classe d0.w
-aff_3f068:
-	ENTREE
+disp_3f068:
+	ENTER
 	move.w	d0,d4
 	cmp.w	#1,$2E10(a5)
 	bne.s	.a
@@ -233,42 +233,42 @@ aff_3f068:
 	bsr	F_21aea
 	moveq	#7-1,d0			; (0x21ccb)
 .z:	clr.b	$8CA8(a5,d0.w)
-	clr.b	I_DRAP(a5,d0.w)
+	clr.b	I_FLAGS(a5,d0.w)
 	dbra	d0,.z
 	tst.w	$8D96(a5)		; (0x5363)
 	bgt	.nm1
-	tst.w	C_VUE(a5)
+	tst.w	C_VIEW(a5)
 	beq.s	.b
-	clr.w	C_VUE(a5)		; (0xe101)
+	clr.w	C_VIEW(a5)		; (0xe101)
 .b:	move.w	#$2DD0,d0		; images du cockpit
 	move.b	$9D64(a5),d1
 	ext.w	d1
 	bsr	f_3e8f0
 	move.w	d4,d0			; table des vues (bloc 6) dans le tas proche (0x724c)
-	bsr	vues_cockpit
+	bsr	views_cockpit
 	move.l	a0,a2
 	addq.l	#2,a2			; (destination prevue : E464)
 	move.w	(a2)+,d5		; taille
 	move.w	d5,d0
-	bsr	alloc_proche
+	bsr	alloc_near
 	move.w	d0,$9EB2(a5)
 	and.l	#$ffff,d0
 	lea	(a5,d0.l),a1
 	bra.s	.cs
 .cp:	move.b	(a2)+,(a1)+
 .cs:	dbra	d5,.cp
-	lea	C_ECRAN(a5),a0		; A854 = 9EA2
+	lea	C_SCREEN(a5),a0		; A854 = 9EA2
 	lea	$A854(a5),a1
 	moveq	#4-1,d0
 .r:	move.l	(a0)+,(a1)+
 	dbra	d0,.r
-	bsr	ecrans_3efc2
+	bsr	screens_3efc2
 	move.w	#$9EC4,d0
 	moveq	#2,d1
 	move.b	$2E1C(a5),d2
 	move.b	$2E16(a5),d3
 	bsr	ctx_74e5
-	move.w	#C_ECRAN,$9EC4(a5)
+	move.w	#C_SCREEN,$9EC4(a5)
 	move.w	#$9EC4,TX_CTX(a5)
 	move.b	$BFF4(a5),d5
 	ext.w	d5
@@ -283,7 +283,7 @@ aff_3f068:
 	move.w	(a0),2(a1)		; (0xd83e : x, y)
 	move.w	2(a0),4(a1)
 	move.w	#$9EC4,d1
-	bsr	champ_21838
+	bsr	field_21838
 	bra.s	.ch
 .ch2:	move.b	$BFF4(a5),d0		; points d'accroche
 	ext.w	d0
@@ -303,8 +303,8 @@ aff_3f068:
 	bsr	f_3e8f0
 	moveq	#2,d0			; tampon du point de navigation (tas proche)
 	move.l	$A84C(a5),d1
-	bsr	taille_image
-	bsr	alloc_proche
+	bsr	size_image
+	bsr	alloc_near
 	move.w	#SEG_DS,$8CBE(a5)
 	move.w	d0,$8CC0(a5)
 	clr.l	$769(a5)		; armes : tampon de l'image qui part (769, 76B : mots)
@@ -326,7 +326,7 @@ aff_3f068:
 	add.w	d0,d0
 	addq.w	#1,d0
 	move.l	$A864(a5),d1
-	bsr	taille_image
+	bsr	size_image
 	cmp.w	d6,d0
 	ble.s	.wn
 	move.w	d0,d6
@@ -335,7 +335,7 @@ aff_3f068:
 .w2:	tst.w	d6
 	beq.s	.x
 	move.w	d6,d0
-	bsr	alloc_loin
+	bsr	alloc_far
 	swap	d0
 	move.l	d0,$769(a5)
 .x:	clr.l	$75F(a5)		; curseur des messages
@@ -345,7 +345,7 @@ aff_3f068:
 	moveq	#0,d7
 .y1:	move.w	d7,d0
 	move.l	$763(a5),d1
-	bsr	taille_image
+	bsr	size_image
 	cmp.w	d6,d0
 	ble.s	.y2
 	move.w	d0,d6
@@ -355,14 +355,14 @@ aff_3f068:
 	tst.w	d6
 	beq.s	.y
 	move.w	d6,d0
-	bsr	alloc_loin
+	bsr	alloc_far
 	move.l	d0,$75F(a5)
 .y:	clr.l	$926(a5)
 	moveq	#0,d6
 	moveq	#0,d7
 .z1:	move.w	d7,d0
 	move.l	$A864(a5),d1
-	bsr	taille_image
+	bsr	size_image
 	cmp.w	d6,d0
 	ble.s	.z2
 	move.w	d0,d6
@@ -372,14 +372,14 @@ aff_3f068:
 	tst.w	d6
 	beq.s	.z3
 	move.w	d6,d0
-	bsr	alloc_loin
+	bsr	alloc_far
 	move.l	d0,$926(a5)
 .z3:	moveq	#20,d0			; (0x22ff2)
 .p:	clr.w	I_PX(a5,d0.w)
 	subq.w	#2,d0
 	bgt.s	.p
 	move.w	#-1,$77B(a5)
-	bsr	textes_radio		; (0x3118d)
+	bsr	texts_radio		; (0x3118d)
 	clr.b	$ADE(a5)
 	move.w	#8,$767(a5)
 	clr.b	$AE0(a5)
@@ -388,7 +388,7 @@ aff_3f068:
 	cmp.l	#$59D8,$9D88(a5)
 	ble.s	.f
 .ae:	move.b	#1,$AE0(a5)
-.f:	SORTIE
+.f:	LEAVE
 .nm1:	NONMOD	102			; (0x26004)
 .nm2:	NONMOD	103
 .champs:	dc.w	4,$46BC,5,$46D0,2,$46E4,3,$46F8,-1
@@ -396,8 +396,8 @@ aff_3f068:
 ; 0x3118d (preparation de la mission) : textes radio des pilotes nommes des 32 fiches (classe 6EA0 - 5 :
 ; 0-7, et au-dela de 8 : parleur - 1 et drapeaux du pilote 0x44dc4), puis des parleurs 13 et 12
 ; (Kilrathi, Confederation) ; visages non charges (comme l'original sans memoire paginee : AE0 = 0)
-textes_radio:
-	ENTREE
+texts_radio:
+	ENTER
 	moveq	#0,d4
 .l:	move.w	d4,d0
 	mulu	#$2A,d0
@@ -408,11 +408,11 @@ textes_radio:
 	beq.s	.n
 	bgt.s	.g
 	move.w	d5,d0
-	bsr.s	textes_parleur
+	bsr.s	texts_speaker
 	bra.s	.n
 .g:	move.w	d5,d0
 	subq.w	#1,d0
-	bsr.s	textes_parleur
+	bsr.s	texts_speaker
 	move.w	d5,d0			; (0x44dc4)
 	sub.w	#9,d0
 	moveq	#$1A,d1
@@ -425,21 +425,21 @@ textes_radio:
 	cmp.w	#32,d4
 	blt.s	.l
 	moveq	#$D,d0
-	bsr.s	textes_parleur
+	bsr.s	texts_speaker
 	moveq	#$C,d0
-	bsr.s	textes_parleur
-	SORTIE
+	bsr.s	texts_speaker
+	LEAVE
 
 ; 0x3107a : d0.w = p : les 11 textes radio du parleur p (COMMUNIC.DAT, dans mission.bin : 80 octets
 ; par texte, 11 par parleur), chacun dans le tas lointain (sa longueur + 1), pointeurs en 8ED6 + 0x2C p
 ; + 4 k ; un parleur deja charge : textes recopies a la meme place (l'original les rend et les
 ; realloue)
-textes_parleur:
-	ENTREE
+texts_speaker:
+	ENTER
 	move.w	d0,d4
 	moveq	#0,d5			; k
-.l:	move.l	donnees_mission+16,d0
-	lea	donnees_mission,a2
+.l:	move.l	data_mission+16,d0
+	lea	data_mission,a2
 	add.l	d0,a2
 	move.w	d4,d0
 	mulu	#$370,d0
@@ -464,10 +464,10 @@ textes_parleur:
 	bne.s	.h
 	move.w	d6,d0
 	addq.w	#1,d0
-	bsr	alloc_loin
+	bsr	alloc_far
 	move.l	d0,(a3)
 .h:	move.l	(a3),d0
-	bsr	loin_adr
+	bsr	far_addr
 	move.w	d6,d0
 	bra.s	.c1
 .c:	move.b	(a2)+,(a0)+
@@ -476,11 +476,11 @@ textes_parleur:
 	addq.w	#1,d5
 	cmp.w	#11,d5
 	blt.s	.l
-	SORTIE
+	LEAVE
 
 ; --- cockpit a l'ecran (0x3ea73) -------------------------------------------------------------------
 ; 0x3e9f7 : couleurs des voyants (B9 a BE) et du fond de la vue depuis 2E00 (DAC)
-couleurs_3e9f7:
+colours_3e9f7:
 	lea	$2E00(a5),a0
 	lea	$A868(a5),a1
 	moveq	#6-1,d1
@@ -495,21 +495,21 @@ couleurs_3e9f7:
 	move.w	#$B9,d0
 	lea	$A868(a5),a0
 	moveq	#6-1,d1
-.d:	bsr	dac_mot
+.d:	bsr	dac_word
 	addq.l	#6,a0
 	addq.w	#1,d0
 	dbra	d1,.d
 	moveq	#0,d0
-	move.b	C_FOND(a5),d0
+	move.b	C_BG(a5),d0
 	lea	$9EFC(a5),a0
-	bra	dac_mot
+	bra	dac_word
 
 ; registre d0.w du DAC <- octets bas des mots (a0), 2(a0), 4(a0)
-dac_mot:
+dac_word:
 	move.l	a1,-(sp)
 	move.w	d0,-(sp)
 	mulu	#3,d0
-	lea	aff_dac,a1
+	lea	disp_dac,a1
 	add.l	d0,a1
 	move.b	1(a0),d0
 	and.b	#$3f,d0
@@ -520,13 +520,13 @@ dac_mot:
 	move.b	5(a0),d0
 	and.b	#$3f,d0
 	move.b	d0,(a1)
-	move.w	#1,aff_dac_change
+	move.w	#1,disp_dac_change
 	move.w	(sp)+,d0
 	move.l	(sp)+,a1
 	rts
 
 ; 0x245c7 : quatre voyants fixes (bloc 4 du fichier du cockpit)
-voyants_245c7:
+lights_245c7:
 	movem.l	d4-d5,-(sp)
 	tst.l	$75B(a5)
 	bne.s	.a
@@ -545,7 +545,7 @@ voyants_245c7:
 	move.w	d4,d0
 	lsl.w	#2,d0
 	add.w	d5,d0
-	move.w	#C_ECRAN,p_desc
+	move.w	#C_SCREEN,p_desc
 	clr.w	p_dclip
 	move.l	$75B(a5),p_img
 	move.w	$7BA(a5,d0.w),d2
@@ -560,34 +560,34 @@ voyants_245c7:
 	rts
 
 ; 0x5386 : tampon de la vue alloue (0xdc35), s'il n'existe pas
-vue_5386:
+view_5386:
 	tst.w	$C2(a5)
 	beq.s	.f
-	tst.w	C_VUE(a5)
+	tst.w	C_VIEW(a5)
 	bne.s	.f
-	bra	alloc_vue
+	bra	alloc_view
 .f:	rts
 
 ; 0x3ea73 : vue d0.w du cockpit (0 au debut de l'etape)
-aff_3ea73:
-	ENTREE
+disp_3ea73:
+	ENTER
 	move.w	d0,d4
 	tst.w	$8D96(a5)		; (message radio en cours : arrete, 0x26004)
 	ble.s	.r0
 	bsr	radio_26004
 .r0:	cmp.b	$3BEE(a5),d4
 	bne.s	.a
-	tst.w	C_VUE(a5)
+	tst.w	C_VIEW(a5)
 	beq	.v
-	bsr	aff_remplir_vue
+	bsr	disp_fill_view
 	bra	.f
-.v:	bsr	vue_5386
+.v:	bsr	view_5386
 	bra	.f
-.a:	tst.w	C_VUE(a5)		; (0x5363)
+.a:	tst.w	C_VIEW(a5)		; (0x5363)
 	beq.s	.b
-	clr.w	C_VUE(a5)
-.b:	lea	C_ECRAN(a5),a0		; 9EA2 sauve, decoupe de l'ecran entier
-	lea	ea_sauve,a1
+	clr.w	C_VIEW(a5)
+.b:	lea	C_SCREEN(a5),a0		; 9EA2 sauve, decoupe de l'ecran entier
+	lea	ea_saved,a1
 	moveq	#4-1,d0
 .s:	move.l	(a0)+,(a1)+
 	dbra	d0,.s
@@ -598,15 +598,15 @@ aff_3ea73:
 	clr.w	p_dclip
 	moveq	#0,d0
 	move.b	$2E16(a5),d0
-	move.w	d0,p_coul
-	bsr	tm_remplir
+	move.w	d0,p_col
+	bsr	tm_fill
 	move.b	d4,$3BEE(a5)
 	move.b	$BFF4(a5),d0
 	add.b	#$11,d0
 	move.b	d0,$9D64(a5)
 	tst.w	d4
 	bne	.v4
-	move.w	#C_ECRAN,p_desc
+	move.w	#C_SCREEN,p_desc
 	move.l	$9D66(a5),d0
 	bne.s	.c
 	move.b	$9D64(a5),d1
@@ -617,15 +617,15 @@ aff_3ea73:
 	moveq	#0,d1
 	moveq	#0,d2
 	bsr	image_en
-	bsr	couleurs_3e9f7
-	bsr	voyants_245c7
+	bsr	colours_3e9f7
+	bsr	lights_245c7
 	moveq	#7-1,d0			; (0x21ccb)
 .z:	clr.b	$8CA8(a5,d0.w)
-	clr.b	I_DRAP(a5,d0.w)
+	clr.b	I_FLAGS(a5,d0.w)
 	dbra	d0,.z
 	clr.w	$CA46(a5)
 	clr.w	$CA48(a5)
-	bsr	ecrans_24a1f
+	bsr	screens_24a1f
 	bsr	radar_23013
 	tst.l	$A88C(a5)
 	bne	.nm3
@@ -639,20 +639,20 @@ aff_3ea73:
 	move.w	$3BE2(a5),d0
 	subq.w	#1,d0
 	move.w	d0,$A81C(a5)
-	bsr	vue_5386
-	lea	ea_sauve,a0
-	lea	C_ECRAN(a5),a1
+	bsr	view_5386
+	lea	ea_saved,a0
+	lea	C_SCREEN(a5),a1
 	moveq	#4-1,d0
 .r:	move.l	(a0)+,(a1)+
 	dbra	d0,.r
-.f:	SORTIE
+.f:	LEAVE
 .v4:	moveq	#5,d5			; plein ecran : 6 (mort) 320 x 200, geometrie 5
 	cmp.w	#6,d4
 	beq.s	.v4g
 	cmp.w	#7,d4			; 7 (capsule d'ejection) : COCKPIT.VGA bloc 7 (ou 9D7A),
 	bne.s	.v4a			;  geometrie 0 de la table de la capsule (9EB2)
 	moveq	#0,d5
-	move.w	#C_ECRAN,p_desc
+	move.w	#C_SCREEN,p_desc
 	move.l	$9D7A(a5),d0
 	bne.s	.v4c
 	poignee	#8,#7,d0
@@ -662,7 +662,7 @@ aff_3ea73:
 	moveq	#4,d5
 	cmp.w	#1,$2E06(a5)
 	bne.s	.v4g
-	move.w	#C_ECRAN,p_desc
+	move.w	#C_SCREEN,p_desc
 	move.l	$9D76(a5),d0
 	bne.s	.v4c
 	poignee	#8,#6,d0
@@ -681,9 +681,9 @@ aff_3ea73:
 	move.w	$3BE2(a5),d0
 	subq.w	#1,d0
 	move.w	d0,$A81C(a5)
-	bsr	vue_5386
-	lea	ea_sauve,a0
-	lea	C_ECRAN(a5),a1
+	bsr	view_5386
+	lea	ea_saved,a0
+	lea	C_SCREEN(a5),a1
 	moveq	#4-1,d0
 .r4:	move.l	(a0)+,(a1)+
 	dbra	d0,.r4
@@ -694,9 +694,9 @@ aff_3ea73:
 ; --- mot du PC a une adresse quelconque (carte) -------------------------------------------------
 ; d0.w = adresse dans le DGROUP -> d0.w = mot petit-boutiste du PC qui y est (les champs de la
 ; carte sont en ordre 68000 : aff_carte donne, pour chaque octet du PC, sa place dans a5)
-pc_mot:
+pc_word:
 	movem.l	d1/a0,-(sp)
-	move.l	aff_carte,a0
+	move.l	disp_map,a0
 	and.l	#$ffff,d0
 	move.w	d0,d1
 	addq.w	#1,d1
@@ -713,16 +713,16 @@ pc_mot:
 
 ; aff_carte (64 K mots) depuis la carte d'images.bin (fichier $FFFF, bloc 2 : (adresse, nombre,
 ; taille) en mots, fin 0)
-init_carte:
-	move.l	aff_carte,a0
+init_map:
+	move.l	disp_map,a0
 	moveq	#0,d0
 .i:	move.w	d0,(a0)+
 	addq.l	#1,d0
 	cmp.l	#$10000,d0
 	blo.s	.i
 	move.l	#$FFFF0003,d0		; (poignee : fichier $FFFF, bloc 2)
-	bsr	images_bloc
-	move.l	aff_carte,a1
+	bsr	images_block
+	move.l	disp_map,a1
 .e:	move.w	(a0)+,d0		; adresse
 	beq.s	.f
 	move.w	(a0)+,d1		; nombre
@@ -751,10 +751,10 @@ init_carte:
 .f:	rts
 
 ; d0.l = ($FFFF << 16) + bloc + 1 : entree speciale d'images.bin -> a0 (sans le cache des poignees)
-images_bloc:
+images_block:
 	move.l	d0,d1
 	subq.w	#1,d1
-	move.l	aff_images,a0
+	move.l	disp_images,a0
 	move.w	(a0)+,d2
 	subq.w	#1,d2
 .e:	cmp.w	#$FFFF,(a0)
@@ -765,55 +765,55 @@ images_bloc:
 	dbra	d2,.e
 	NONMOD	107
 .ok:	move.l	8(a0),d0
-	move.l	aff_images,a0
+	move.l	disp_images,a0
 	add.l	d0,a0
 	rts
 
 ; Affichage pret : images.bin en aff_images, tampons aff_ecran / aff_vue / aff_tas, aff_carte
 ; (128 Ko) ; table de recoloriage, palette de depart, trigonometrie de SUPERTM, carte.
-init_affichage:
+init_display:
 	movem.l	d2-d4/a2,-(sp)
 	move.l	#$FFFF0001,d0		; recoloriage des caracteres
-	bsr	images_bloc
-	lea	aff_recol,a1
+	bsr	images_block
+	lea	disp_recol,a1
 	move.w	#256-1,d0
 .r:	move.b	(a0)+,(a1)+
 	dbra	d0,.r
 	move.l	#$FFFF0002,d0		; palette (768 octets)
-	bsr	images_bloc
-	lea	aff_dac,a1
+	bsr	images_block
+	lea	disp_dac,a1
 	move.w	#768-1,d0
 .p:	move.b	(a0)+,(a1)+
 	dbra	d0,.p
-	move.w	#1,aff_dac_change
+	move.w	#1,disp_dac_change
 	move.l	#$FFFF0004,d0		; |cos|, |sin| de SUPERTM (2 x 360 octets)
-	bsr	images_bloc
-	move.l	a0,ech_trig
-	bsr	init_carte
-	clr.l	aff_derp
-	clr.w	ech_etat
-	clr.l	tx_cle_p
-	clr.l	tx_pol_cle
-	bsr	txg_vider
+	bsr	images_block
+	move.l	a0,scl_trig
+	bsr	init_map
+	clr.l	disp_derp
+	clr.w	scl_state
+	clr.l	tx_key_p
+	clr.l	tx_pol_key
+	bsr	txg_clear
 	clr.w	sf_desc
 	sf	txm_n
-	bsr	jg_vider
-	ifd	SCORE_ECRAN
+	bsr	jg_clear
+	ifd	SCORE_SCREEN
 	sf	sc_ok
 	endc
-	bsr	vz_effacer_tout
-	bsr	ec_effacer
-	bsr	aff_hache_init
-	bsr	poignees_init
+	bsr	vz_erase_all
+	bsr	ec_erase
+	bsr	disp_hash_init
+	bsr	handles_init
 	movem.l	(sp)+,d2-d4/a2
 	rts
 
 	section	bss
-aff_proche:	ds.w	1
-aff_loin:	ds.w	1
-ea_sauve:	ds.l	4
-aff_carte:	ds.l	1		; table de 64 K mots
-aff_dac:	ds.b	768		; registres du DAC (6 bits)
-aff_dac_change:	ds.w	1
+disp_near:	ds.w	1
+disp_far:	ds.w	1
+ea_saved:	ds.l	4
+disp_map:	ds.l	1		; table de 64 K mots
+disp_dac:	ds.b	768		; registres du DAC (6 bits)
+disp_dac_change:	ds.w	1
 	even
 	section	text

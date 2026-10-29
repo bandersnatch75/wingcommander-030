@@ -89,7 +89,7 @@ def main():
         msq = verif_ia._masque(off_, 16)
         attendu = verif_ia.EXE[off_:off_ + 16]
 
-        def f(mu_, adr, taille, _):
+        def f(mu_, adr, size, _):
             if off_ >= 0x20BC0 and verifier_code:   # (overlay deplace : autre code ici ?)
                 vu = bytes(mu.mem_read(adr, 16))
                 if any(k and vu[j] != attendu[j] for j, k in enumerate(msq)):
@@ -108,7 +108,7 @@ def main():
                 crochets["s", sortie] = mu.hook_add(UC_HOOK_CODE, sortie_, None, sortie, sortie)
         return f
 
-    def sortie_(mu_, adr, taille, _):
+    def sortie_(mu_, adr, size, _):
         if adr not in attente:
             return
         nom, ram0, args, sp, ss, n0, regs, f0, dac0 = attente[adr]
@@ -120,7 +120,7 @@ def main():
     def comparer(nom, ram0, args, sp, ss, n0, regs, f0, dac0):
         """Le site rejoue par le modele ; l'horloge 84B4 (ticks de 60 Hz, interruption) qui a change
         pendant le site : rejoue avec chacune de ses valeurs (le modele la lit a un moment de son
-        choix), le premier sans ecart retenu."""
+        choix), le premier without ecart retenu."""
         ram1 = bytes(mu.mem_read(0, 0x100000))
         h0 = struct.unpack_from("<I", ram0, ds * 16 + 0x84B4)[0]
         h1 = struct.unpack_from("<I", ram1, ds * 16 + 0x84B4)[0]
@@ -156,12 +156,12 @@ def main():
         ecarts = [x for x in range(ds * 16, ds * 16 + 0x10000)
                   if r[x] != ram1[x] and x - ds * 16 not in BRUIT and not bas <= x < haut]
         # pointeurs vers des variables locales (contexte de texte 80CC, texte en cours 80E2 : 0x235b0) :
-        # pile de l'original, zone LOCAUX du modele
+        # pile de l'original, zone LOCALS du modele
         for a in (0x80CC, 0x80E2):
             vo = struct.unpack_from("<H", ram1, ds * 16 + a)[0]
             vm = struct.unpack_from("<H", r, ds * 16 + a)[0]
             if vo != vm and bas <= ds * 16 + vo < haut + 0x100 \
-                    and cockpit.LOCAUX <= vm < cockpit.LOCAUX + 0x200:
+                    and cockpit.LOCALS <= vm < cockpit.LOCALS + 0x200:
                 ecarts = [x for x in ecarts if x - ds * 16 not in (a, a + 1)]
         v = np.frombuffer(ram1, np.uint8)
         mo = np.frombuffer(bytes(r), np.uint8)
@@ -203,7 +203,7 @@ def main():
     poses = set()
     sons, att_son = [], set()               # poignees rendues par le pilote du son (0xb343)
 
-    def son_entree(mu_, adr, taille, _):
+    def son_entree(mu_, adr, size, _):
         sp = b.r('sp')
         ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
         ret = cs * 16 + ip
@@ -211,14 +211,14 @@ def main():
         if ("son", ret) not in crochets:
             crochets["son", ret] = mu.hook_add(UC_HOOK_CODE, son_retour, None, ret, ret)
 
-    def son_retour(mu_, adr, taille, _):
+    def son_retour(mu_, adr, size, _):
         if (adr, b.r('sp')) in att_son:
             att_son.discard((adr, b.r('sp')))
             sons.append(ia.s32((b.r('dx') << 16) | b.r('ax')))
     fronts, att_fr = [], {}                 # frontieres rejouees : (off, ecritures, dx:ax)
 
     def fr_entree(off):
-        def f(mu_, adr, taille, _):
+        def f(mu_, adr, size, _):
             if att_fr:                      # (appelee par une autre frontiere : dans son releve)
                 return
             sp = b.r('sp')
@@ -229,7 +229,7 @@ def main():
                                                            cs * 16 + ip)
         return f
 
-    def fr_retour(mu_, adr, taille, _):
+    def fr_retour(mu_, adr, size, _):
         if adr not in att_fr or not 4 <= ((b.r('sp') - att_fr[adr][2]) & 0xFFFF) <= 0x20:
             return                          # (retf ou retf n)
         off, avant, _ = att_fr.pop(adr)
@@ -250,10 +250,10 @@ def main():
         g = fr_entree(off)
         attendu, msq = verif_ia.EXE[off:off + 16], verif_ia._masque(off, 16)
 
-        def f(mu_, adr, taille, x):
+        def f(mu_, adr, size, x):
             vu = bytes(mu.mem_read(adr, 16))
             if not any(k and vu[j] != attendu[j] for j, k in enumerate(msq)):
-                g(mu_, adr, taille, x)
+                g(mu_, adr, size, x)
         return f
     fr_poses = set()
 
@@ -308,7 +308,7 @@ def main():
                 signes.setdefault(verif_ia.EXE[off:off + 6], []).append(
                     (verif_ia.EXE[off:off + 24], verif_ia._masque(off), f))
 
-        def partout(mu_, adr, taille, x):
+        def partout(mu_, adr, size, x):
             sp_ = b.r('sp')                 # retours (adresse corrigee si l'overlay a bouge : pile)
             for cle, v in list(attente.items()):
                 if v[0] in fonctions_ovl and 4 <= ((sp_ - v[3]) & 0xFFFF) <= 0x20:
@@ -316,13 +316,13 @@ def main():
                     comparer(*v)
             for cle, (o_, av_, s0) in list(att_fr.items()):
                 if 4 <= ((sp_ - s0) & 0xFFFF) <= 0x20:
-                    fr_retour(mu_, cle, taille, x)
+                    fr_retour(mu_, cle, size, x)
             if mu_.mem_read(adr, 1)[0] != 0x55:
                 return
             for sig, masque, f in signes.get(bytes(mu_.mem_read(adr, 6)), ()):
                 lu = mu_.mem_read(adr, 24)
                 if all(lu[k] == sig[k] for k in range(24) if masque[k]):
-                    f(mu_, adr, taille, x)
+                    f(mu_, adr, size, x)
         if fichier:                      # (campagne : crochets partout apres le briefing)
             b.clic(300, 50)
             while b.ticks < verif_ia.PREP_CAMPAGNE:

@@ -9,37 +9,37 @@
 ; Image pour Dsp_ExecBoot : tools-py/dsp.py (marque BOOT_RELOGE : la partie haute est mise a la
 ; suite de la partie basse, en chg_src).
 ;BOOT_RELOGE
-;EXPORT chg_debut
+;EXPORT ld_start
 
 PBC	equ	$ffe0
 HSR	equ	$ffe9		; bit 0 : mot recu
 HRX	equ	$ffeb
-CHG	equ	$7f00		; (memoire externe, hors du programme a charger)
-CHG_N	equ	24		; mots du corps (chg_fin-chg_debut, verifie par dsp.py)
+LD	equ	$7f00		; (memoire externe, hors du programme a charger)
+LD_N	equ	24		; mots du corps (chg_fin-chg_debut, verifie par dsp.py)
 
 	org	p:0
-	move	#chg_src,r0
-	move	#CHG,r1
-	do	#CHG_N,chg_cop
+	move	#ld_src,r0
+	move	#LD,r1
+	do	#LD_N,ld_cop
 	movem	p:(r0)+,x0
 	movem	x0,p:(r1)+
-chg_cop	jmp	CHG
-chg_src
+ld_cop	jmp	LD
+ld_src
 
-	org	p:CHG
-chg_debut	movep	#1,x:PBC	; port hote
-chg_bloc	jclr	#0,x:HSR,chg_bloc
+	org	p:LD
+ld_start	movep	#1,x:PBC	; port hote
+ld_block	jclr	#0,x:HSR,ld_block
 	movep	x:HRX,b		; type (0 = P ; 3 = fin)
 	move	#>3,x0
 	cmp	x0,b
 	jeq	0
-chg_adr	jclr	#0,x:HSR,chg_adr
+ld_addr	jclr	#0,x:HSR,ld_addr
 	movep	x:HRX,r0
-chg_nb	jclr	#0,x:HSR,chg_nb
+ld_nb	jclr	#0,x:HSR,ld_nb
 	movep	x:HRX,x1
-	do	x1,chg_mots
-chg_mot	jclr	#0,x:HSR,chg_mot
+	do	x1,ld_words
+ld_word	jclr	#0,x:HSR,ld_word
 	movep	x:HRX,p:(r0)+
 	nop
-chg_mots	jmp	chg_bloc
-chg_fin
+ld_words	jmp	ld_block
+ld_end

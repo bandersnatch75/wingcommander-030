@@ -10,10 +10,10 @@
 #
 # Aiguillage de l'original : angle >= 180 -> angle - 180 et drapeaux ^ 0x30 (demi-tour = deux
 # miroirs) ; drapeaux 0x10 = miroir horizontal, 0x20 = vertical ; s < 0x100 : reduction (un pixel
-# ecrit par retenue d'un accumulateur 8 bits), sinon agrandissement ; s = 0x100 sans angle ni
+# ecrit par retenue d'un accumulateur 8 bits), sinon agrandissement ; s = 0x100 without angle ni
 # drapeau : copie directe (meme resultat que la regle).
 #
-# Effacement (entree 1, 0x1532) : boite englobante de 0x708 (boite()) remplie ; TM.DRV (images sans
+# Effacement (entree 1, 0x1532) : boite englobante de 0x708 (boite()) remplie ; TM.DRV (images without
 # echelle de la poussiere et des objets lointains) : entree 6 = dessiner() a s = 0x100, entree 9 =
 # effacer_tm() (verifier_effacements : 0 ecart).
 #
@@ -44,8 +44,8 @@ def tables_trigo():
 
 # --- axes (angles 0 et 90) -------------------------------------------------------------------
 
-def axe(p, e_avant, e_arriere, n, s, miroir):
-    """Intervalles d'ecran [a, b[ des indices 0..n-1 d'un axe a 0 degre (reduction et agrandissement ;
+def axis(p, e_avant, e_arriere, n, s, miroir):
+    """Intervalles d'ecran [a, b[ des indices 0..n-1 d'un axis a 0 degre (reduction et agrandissement ;
     miroir : part de l'etendue opposee, ecrit depuis la borne, +1 en reduction, -1 en agrandissement)."""
     E = e_arriere if miroir else e_avant
     P = E * s
@@ -186,7 +186,7 @@ def _rotation_reduite(ecran, bloc, o, x, y, s, angle, f, clip, etat, boite_seule
       +- haut*cos' +- gauche*sin' (y), produits tronques un a un, signes propres a chacune ; boite
       englobante et rejet (etat inchange) ;
     - lignes de l'image : a la retenue de dl += sin', x avance de rx ; a celle de dh += cos', y de
-      ry ; ligne sautee sans retenue ; indicateur de pas secondaire (cs:[0x4aa]) : "cmp" =
+      ry ; ligne sautee without retenue ; indicateur de pas secondaire (cs:[0x4aa]) : "cmp" =
       comparaison SIGNEE des octets cos' et sin' (cmp cl,ch / jl), "anticipe" = laquelle des deux
       retenues suivantes vient d'abord ;
     - dans une ligne : _ligne_tournee (sens sx, sy).
@@ -329,9 +329,9 @@ def _ligne_tournee(ecran, px, c0, bx, bp, cl, ch, sx, sy, e, decoupe, clip):
     Avec l'indicateur (e = 2), le pixel precedent est aussi ecrit au coin d'un pas diagonal : pas en
     x d'abord si sy = +1, en y d'abord si sy = -1.
     Decoupe (cotes : 1 gauche, 2 haut, 4 droite, 8 bas) : entree par le cote de depart de chaque
-    axe : saut de k pixels, k = plafond((d*256 - fraction) / max(pas, 1)) ; sortie par le cote
+    axis : saut de k pixels, k = plafond((d*256 - fraction) / max(pas, 1)) ; sortie par le cote
     d'arrivee : compteurs de colonnes / lignes restantes qui arretent la ligne ; avec l'indicateur,
-    entree par le cote de l'axe qui bouge d'abord : on remonte les pixels sautes pour reboucher le
+    entree par le cote de l'axis qui bouge d'abord : on remonte les pixels sautes pour reboucher le
     coin d'entree (sauf au bord : Y = haut pour sy = +1 ; X = gauche (+,-) ; X >= droite (-,-))."""
     p, q = (c0 & 0xFF) * cl, (c0 & 0xFF) * ch
     X, fx, Y, fy = bx + sx * (p >> 8), p & 0xFF, bp + sy * (q >> 8), q & 0xFF
@@ -347,7 +347,7 @@ def _ligne_tournee(ecran, px, c0, bx, bp, cl, ch, sx, sy, e, decoupe, clip):
         def saut(d, f_, div):
             num = (d << 8) - f_
             return num // div + (1 if num % div else 0)
-        # axe x
+        # axis x
         if sx > 0:
             if X > cx1:
                 return
@@ -365,7 +365,7 @@ def _ligne_tournee(ecran, px, c0, bx, bp, cl, ch, sx, sy, e, decoupe, clip):
                 return
             a, b = (k & 0xFF) * cl + fx, (k & 0xFF) * ch + fy
             X, fx, Y, fy = X + sx * (a >> 8), a & 0xFF, Y + sy * (b >> 8), b & 0xFF
-        # axe y
+        # axis y
         if sy > 0:
             if Y > cy1:
                 return
@@ -502,7 +502,7 @@ def _ligne_tournee(ecran, px, c0, bx, bp, cl, ch, sx, sy, e, decoupe, clip):
 # (|cos| < |sin| brut) ou colonnes verticales vers le haut (sinon), dont la longueur et le depart
 # avancent par les octets bruts |cos| et |sin| (pas mis a l'echelle). Transcription au niveau des
 # registres : retenues, emprunts, sauts signes (jg, jle) et une valeur de registre heritee (octet
-# haut de x dans 0x4172) compris. Verifie sur ~440 cas (16 gestionnaires) sans decoupe.
+# haut de x dans 0x4172) compris. Verifie sur ~440 cas (16 gestionnaires) without decoupe.
 # Boite hors du rectangle : traces decoupes (agrandi_decoupe.py), qui ne sont pas "le trace
 # entier restreint au rectangle" (entree par un bord le long de la ligne, arrets propres).
 
@@ -812,15 +812,15 @@ def dessiner(ecran, bloc, index, x, y, s, angle=0, drapeaux=0, clip=(0, 0, L - 1
     if a == 0 or a == 90:
         im = image(bloc, o)[0]
         if a == 0:
-            px = axe(x, ga, dr, im.shape[1], s, bool(f & 0x10))
-            py = axe(y, ha, ba, im.shape[0], s, bool(f & 0x20))
+            px = axis(x, ga, dr, im.shape[1], s, bool(f & 0x10))
+            py = axis(y, ha, ba, im.shape[0], s, bool(f & 0x20))
             _remplir(ecran, im, px, py, clip, False)
         elif s < 0x100:
             ex, mx, ey, my = _Q_REDUC[f]
             A, B = (ha, ba) if ex == 0 else (ba, ha)
             C, D = (ga, dr) if ey == 0 else (dr, ga)
-            px = axe(x, A, B, im.shape[0], s, bool(mx))
-            py = axe(y, C, D, im.shape[1], s, bool(my))
+            px = axis(x, A, B, im.shape[0], s, bool(mx))
+            py = axis(y, C, D, im.shape[1], s, bool(my))
             _remplir(ecran, im, px, py, clip, True)
         else:
             ex, rx, ey, ry = _Q_AGR[f]
@@ -940,8 +940,8 @@ def effacer(ecran, bloc, index, x, y, s, angle=0, drapeaux=0, clip=(0, 0, L - 1,
 
 
 def effacer_tm(ecran, bloc, index, x, y, clip=(0, 0, L - 1, H - 1), couleur=0):
-    """Comme l'entree 9 de TM.DRV (0x17cc) : rectangle de l'image sans echelle (etendues de son
-    en-tete autour du point chaud), decoupe, rempli de couleur. (L'image sans echelle, entree 6,
+    """Comme l'entree 9 de TM.DRV (0x17cc) : rectangle de l'image without echelle (etendues de son
+    en-tete autour du point chaud), decoupe, rempli de couleur. (L'image without echelle, entree 6,
     0xe86 : dessiner() avec s = 0x100, angle 0, drapeaux 0.)"""
     o = collection(bloc)[index]
     dr, ga, ha, ba = (mot(bloc, o + 2 * k, True) for k in range(4))
@@ -1038,7 +1038,7 @@ def verifier_effacements(n=100, graine=1):
             e = np.zeros((H, L), np.uint8)
             moi(e)
             faux[j] += bool((ref != e).any())
-    print(f"effacements et images sans echelle : {n} cas, ecarts : SUPERTM 1 {faux[0]}, "
+    print(f"effacements et images without echelle : {n} cas, ecarts : SUPERTM 1 {faux[0]}, "
           f"TM 6 {faux[1]}, TM 9 {faux[2]}")
     return faux
 

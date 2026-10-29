@@ -13,10 +13,10 @@
 F_3f63c:
 	tst.w	$2e12(a5)
 	beq	.f
-	ENTREE
+	ENTER
 	clr.w	$2e12(a5)
 	move.l	#$5363,d0
-	bsr	appel_affichage
+	bsr	call_display
 	clr.w	$c2(a5)
 	clr.l	$9f46(a5)		; (0x3ef82 : 0x70c4)
 	moveq	#0,d4
@@ -58,7 +58,7 @@ F_3f63c:
 	move.l	d0,$5c79(a5)
 	move.l	d0,$5c0a(a5)
 	move.l	$5ce8(a5),$5d57(a5)
-	SORTIE
+	LEAVE
 .f:	rts
 
 ; d0.w = p, d1.w = n, d2.w = k : fiche du pilote p (98CA + 2 p) : missions + n, victoires + k (0x40120).
@@ -75,7 +75,7 @@ F_40120:
 ; 0-7 : celui de la mission (662C, D1A2) une mission et 9E16 victoires, les autres vivants (C260) :
 ; tirage 0 a 2 missions (0 : rien), victoires 0 a 9E12.
 F_40143:
-	ENTREE
+	ENTER
 	moveq	#0,d6
 	move.w	$c240(a5),d6		; fiche du joueur
 	lea	(a5,d6.l),a2
@@ -159,11 +159,11 @@ F_40143:
 .a4:	addq.w	#1,d7
 	cmp.w	#8,d7
 	blt.s	.al
-	SORTIE
+	LEAVE
 
 ; 0x406e0 : serie et mission suivantes gardees, celles de la mission (fm_a, fm_b) remises ; sans
 ; ejection (2FFE), promotion (0x406fa) -> d0 = 1 : le debriefing du commandant suit, 0 sinon.
-fm_avant_debrief:
+fm_before_debrief:
 	move.b	$c256(a5),fm_ns
 	move.b	$c255(a5),fm_nm
 	move.b	fm_a,$c256(a5)
@@ -171,7 +171,7 @@ fm_avant_debrief:
 	moveq	#0,d0
 	tst.w	$2ffe(a5)
 	bne.s	.f
-	ENTREE
+	ENTER
 	moveq	#5,d0			; (tirage 0 a 5 ; C27C + tirage > 7 : promotion possible)
 	moveq	#0,d1
 	bsr	F_ae23
@@ -200,12 +200,12 @@ fm_avant_debrief:
 .p4:	moveq	#1,d0
 .p5:	move.w	d0,$2ffa(a5)
 .p:	moveq	#1,d0
-	SORTIE
+	LEAVE
 .f:	rts
 
 ; d0.w = debriefing joue : promu (2FFC) -> grade + 1. (Puis les scenes qui suivent, la serie et la
 ; mission de celle qui vient de finir : funerailles d'un ailier... ; enfin fm_suivante.)
-fm_apres_debrief:
+fm_after_debrief:
 	tst.w	d0
 	beq.s	.r
 	tst.w	$2ffc(a5)
@@ -216,13 +216,13 @@ fm_apres_debrief:
 .r:	rts
 
 ; 0x4082a : serie et mission suivantes remises.
-fm_suivante:
+fm_next:
 	move.b	fm_ns,$c256(a5)
 	move.b	fm_nm,$c255(a5)
 	rts
 
 ; -> a0 = fiche de la mission courante (9A88 + 0x5A (serie - 1) + 0x14 mission + 0xA)
-fm_fiche:
+fm_record:
 	move.b	$c256(a5),d0
 	ext.w	d0
 	subq.w	#1,d0
@@ -241,7 +241,7 @@ fm_fiche:
 ; objectifs remplis (0x402af : 0x227ac, D25E + 0x19 i, bit 1).
 fm_points:
 	movem.l	d2-d4,-(sp)
-	bsr	fm_fiche
+	bsr	fm_record
 	moveq	#0,d0
 	moveq	#0,d1
 	moveq	#0,d2			; i
@@ -264,7 +264,7 @@ fm_points:
 ; seuil, +5 cinematique 3008, +6/+7 si atteint, +8/+9 sinon ; 300A), series faites (C258, C257),
 ; changement de chasseur (3000, 2FFA) ; medaille (3006) : seuil de la mission (+2), 9D94.
 F_40301:
-	ENTREE
+	ENTER
 	moveq	#0,d0
 	move.w	$9558(a5),d0
 	move.l	(a5,d0.l),$12e6(a5)	; (date : deux mots)
@@ -275,7 +275,7 @@ F_40301:
 	add.w	$9a88(a5),d0
 	and.l	#$ffff,d0
 	lea	(a5,d0.l),a2
-	bsr	fm_fiche
+	bsr	fm_record
 	move.l	a0,a3			; fiche de la mission
 	bsr	fm_points
 	cmp.w	d0,d1
@@ -343,7 +343,7 @@ F_40301:
 	move.w	$9558(a5),d0
 	move.l	(a5,d0.l),$12e6(a5)
 	move.w	(a3),$3006(a5)
-.f:	SORTIE
+.f:	LEAVE
 
 	section	bss
 fm_a:	ds.b	1			; serie et mission jouees (avant 0x40301)

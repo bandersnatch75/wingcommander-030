@@ -9,7 +9,7 @@ Fusion (A, B, s, masque) : t = ((A >> s) ^ B) & masque ; B ^= t ; A ^= t << s. C
 est la seule (recherche exhaustive) qui garde l'ordre des pixels ; le plan p est alors dans le
 registre PLAN_DE.index(p). Les 8 valeurs occupent les 8 registres de donnees : une est garee dans
 a6, d7 sert de temporaire. Outil de mesure (src/bancmem.s), pas utilise par le jeu.
-Usage : c2p_gen.py SORTIE.i"""
+Usage : c2p_gen.py LEAVE.i"""
 import random
 import sys
 

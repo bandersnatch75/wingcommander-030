@@ -422,7 +422,7 @@ lda	move	x:(r0)+,a		; x:(r0) -> a
 ldb	move	x:(r0)+,b		; x:(r0) -> b
 	move	x:(r0)-,b0
 	rts
-fin_int				; (doit rester sous $200 : verifie par dsp.py)
+end_int				; (doit rester sous $200 : verifie par dsp.py)
 
 	org	p:$200		; P externe : le reste
 debut	movep	#0,x:BCR
@@ -474,24 +474,24 @@ boucle	jsr	lire1
 	jeq	c_echo
 	move	#>6,x0
 	cmp	x0,a
-	jeq	c_banc
+	jeq	c_bench
 	move	#>7,x0
 	cmp	x0,a
-	jeq	c_tour
+	jeq	c_turn
 	move	#>8,x0
 	cmp	x0,a
-	jeq	c_arret
+	jeq	c_stop
 	move	#>9,x0
 	cmp	x0,a
 	jeq	c_bproj
 	jmp	boucle
 
-c_arret	ori	#3,mr			; interruptions masquees, port hote sans interruption
+c_stop	ori	#3,mr			; interruptions masquees, port hote sans interruption
 	bclr	#0,x:HCR
 	bclr	#1,x:HCR
 c_ar1	jmp	c_ar1
 
-c_banc	jsr	lire1			; R
+c_bench	jsr	lire1			; R
 	move	a1,x:BR
 	jsr	lire1			; operation
 	move	a1,x:BOP
@@ -672,7 +672,7 @@ fdc2	sub	x,a
 	jmp	fdc2
 fdc3	clr	a
 	move	b1,a0
-	jmp	fd_signe
+	jmp	fd_sign
 fd_bits	move	x:NH,b			; 40 tours : reste a, N (puis quotient) b, D x
 	move	x:NL,b0
 	rep	#16
@@ -696,7 +696,7 @@ fdb_f
 	tfr	b,a
 	move	#>$ff,x0
 	and	x0,a
-	jmp	fd_signe
+	jmp	fd_sign
 fd_zero	clr	a			; b = 0 : 2^(bits(|x|) + 8) - 1 (division de l'original)
 	move	#0,y1
 	move	#>1,y0
@@ -707,14 +707,14 @@ fdz1	tst	b
 	add	y,a
 	jmp	fdz1
 fdz2	tst	a
-	jeq	fd_signe
+	jeq	fd_sign
 	do	#8,fdz3
 	asl	a
 	add	y,a
 fdz3
 	move	#>$ff,x0
 	and	x0,a
-fd_signe	jclr	#0,x:SGN,fd_f
+fd_sign	jclr	#0,x:SGN,fd_f
 	neg	a
 fd_f	rts
 
@@ -796,7 +796,7 @@ lirev	jsr	lire32			; valeur recue -> x:(r0) ; r0 += 2
 	rts
 
 ; --- un tour de projection (F_28d7b, boucle.i)
-c_tour	move	#PLIM,r0
+c_turn	move	#PLIM,r0
 	jsr	lirev
 	jsr	lirev			; PK
 	jsr	lirev			; PL16
@@ -807,12 +807,12 @@ ct_c
 ct_o	jsr	lire1			; type (-1 : fin)
 	tst	a
 	jlt	boucle
-	jsr	lire_obj
+	jsr	read_obj
 	jsr	projeter
 	jmp	ct_o
 ; objet (format empaquete) : a1 = type << 16 | taille ; puis les 24 bits bas de v0, v1, v2, leurs
 ; octets hauts (v0 : bits 16-23, v1 : 8-15, v2 : 0-7), le rayon (16 bits signes)
-lire_obj	move	a1,x:PTA
+read_obj	move	a1,x:PTA
 	rep	#16
 	asr	a
 	move	a1,x:PT			; type
@@ -864,7 +864,7 @@ c_bproj	jsr	lire1			; R
 	jsr	lirev
 	nop
 cbp1	jsr	lire1
-	jsr	lire_obj
+	jsr	read_obj
 	jsr	lire1			; (-1)
 	move	#>1,x0
 	move	x0,x:BQ
@@ -906,7 +906,7 @@ projeter
 	move	#PD,r0
 	jsr	ldb
 	sub	b,a
-	jgt	pr_fin
+	jgt	pr_end
 	move	x:PT,a			; eclat (4) et d > $57800 : cache
 	move	#>4,x0
 	cmp	x0,a
@@ -916,7 +916,7 @@ projeter
 	move	#0,x1
 	move	#>$57800,x0
 	sub	x,a
-	jgt	pr_fin
+	jgt	pr_end
 pr1	move	#PCAM,r1		; repere de la camera : G[k] = somme fmul(v[j], axe k [j])
 	move	#PG,r5
 	do	#3,pr_g
@@ -962,7 +962,7 @@ pr_g
 	move	#PG+4,r0
 	jsr	ldb
 	sub	b,a
-	jgt	pr_fin
+	jgt	pr_end
 	move	#PG+4,r0		; fdiv(G.z, d) < $94 : cache
 	jsr	ldb
 	move	#PD,r0
@@ -974,7 +974,7 @@ pr_g
 	move	#0,x1
 	move	#>$94,x0
 	sub	x,a
-	jlt	pr_fin
+	jlt	pr_end
 	move	#PD,r0			; A2 = d, ou R + 1 si R >= d
 	jsr	lda
 	move	#PA2,r0
@@ -1035,7 +1035,7 @@ pr_s1	move	b1,x:PS
 	bset	#2,x:PE
 	move	#>4,x0			; <= 4 : cache
 	cmp	x0,b
-	jle	pr_fin
+	jle	pr_end
 pr_p	move	#PA2,r0			; visible : profondeur, x, y
 	jsr	lda
 	rep	#8
@@ -1079,7 +1079,7 @@ pr_p	move	#PA2,r0			; visible : profondeur, x, y
 	move	x:PT,a			; eclat : fmul(fdiv(LIM, A2), $900) >> 8
 	move	#>4,x0
 	cmp	x0,a
-	jne	pr_fin
+	jne	pr_end
 	move	#PLIM,r0
 	jsr	ldb
 	move	#PA2,r0
@@ -1098,7 +1098,7 @@ pr_p	move	#PA2,r0			; visible : profondeur, x, y
 	rep	#8
 	asr	a
 	move	a0,x:PQ
-pr_fin	move	x:BQ,a			; (banc : pas de reponse)
+pr_end	move	x:BQ,a			; (banc : pas de reponse)
 	tst	a
 	jne	po3
 	move	x:PS,a			; reponse : etat | echelle << 8

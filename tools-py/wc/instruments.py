@@ -17,7 +17,7 @@ from cockpit import (ECRAN, EQUIPE, X_ECR, F_215d3, F_221c4, octet, s8, s16, son
 TYPE, PROF, CLASSE = 0xBD1A, 0xB862, 0xBFF8
 ETAT = 0xCA56                       # 9 : detruit
 DRAPEAUX = 0x8D8E                   # clignotants / voyants (octets), 8CA8 : dernier etat dessine
-TAMPON = 0x9772                     # chaine de travail (nombres)
+BUFFER = 0x9772                     # chaine de travail (nombres)
 
 
 def div(a, b):
@@ -34,7 +34,7 @@ def cls(m):
     return 0x49DC + 0x6F * m.w(CLASSE)
 
 
-def itoa(m, v, dest=TAMPON):
+def itoa(m, v, dest=BUFFER):
     """0x32b1 (base 10, signe) : chaine en dest ; rend dest."""
     s = b"%d" % s16(v)
     m.d[dest:dest + len(s) + 1] = s + b"\0"
@@ -310,7 +310,7 @@ def musique(m, n, mode, arg):
 def F_215e6(m, desc, x0, y0, x1, y1, coul):
     """Rectangle rempli (TM 11 sur une copie du descripteur), s'il n'est pas vide."""
     if x0 <= x1 and y0 <= y1:
-        P.tm_remplir(m, desc, coul, clip=(x0, y0, x1, y1))
+        P.tm_fill(m, desc, coul, clip=(x0, y0, x1, y1))
 
 
 def F_21889(m, champ, chaine):
@@ -415,7 +415,7 @@ def F_231de(m):
         if ia.s32(L) >= 0xEA6000:
             continue
         F_22ed7(m, i, az, el)
-        m.sw(SOUS + 2 * i, P.tm_lire_point(m, ECRAN, m.w(0x8CBA), m.w(0x8CBC)))
+        m.sw(SOUS + 2 * i, P.tm_read_point(m, ECRAN, m.w(0x8CBA), m.w(0x8CBC)))
         if i != m.w(0x77B):
             P.tm_point(m, ECRAN, m.w(0x8CBA), m.w(0x8CBC), col)
     if ia.F_22029(m, 1) == 5:            # point de navigation choisi : image 2 de [A84C]
@@ -424,7 +424,7 @@ def F_231de(m):
         if L == 0:
             raise ia.NonModelise("point de navigation sur la camera (0x230d2)")
         F_22ed7(m, 0xA, az, el)
-        P.tm_sauver(m, ECRAN, m.l(0x8CBE), m.w(0x8CBA), m.w(0x8CBC), m.l(0xA84C), 2)
+        P.tm_save(m, ECRAN, m.l(0x8CBE), m.w(0x8CBA), m.w(0x8CBC), m.l(0xA84C), 2)
         P.tm_image(m, ECRAN, m.w(0x8CBA), m.w(0x8CBC), m.l(0xA84C), 2)
     c = m.w(0x77B)
     if c != -1:
@@ -439,7 +439,7 @@ def F_2211a(m, i):
     """Ecran i efface (couleur 2E16 ; mode 0 : cadre, hors modele) ; mode retenu en CA46 + 2 i."""
     if ia.F_22029(m, i) == 0:
         raise ia.NonModelise("ecran du cockpit eteint (0x23f12)")
-    P.tm_remplir(m, 0x9F4A if i == 1 else 0x9F36, octet(m, 0x2E16))
+    P.tm_fill(m, 0x9F4A if i == 1 else 0x9F36, octet(m, 0x2E16))
     m.sw(0xCA46 + 2 * i, ia.F_22029(m, i))
 
 
@@ -514,14 +514,14 @@ def F_2575d(m):
     if m.w(X_ECR + 2 * si) != -0x7FFF:
         d = m.w(PROF + 2 * si) & 0xFFFF
         if d > 0x7530:
-            strcpy(m, TAMPON, 0xAC5)
+            strcpy(m, BUFFER, 0xAC5)
         else:
             itoa(m, d)
-            n = len(T.chaine_proche(m, TAMPON))
-            strcpy(m, TAMPON + n, 0xACD)
+            n = len(T.chaine_proche(m, BUFFER))
+            strcpy(m, BUFFER + n, 0xACD)
     else:
-        strcpy(m, TAMPON, 0xAD0)
-    F_21889(m, 1, TAMPON)
+        strcpy(m, BUFFER, 0xAD0)
+    F_21889(m, 1, BUFFER)
     if m.w(0x6638) == 0:
         if m.w(0x663F) == 1:
             m.sw(0x663F, 0)
@@ -592,8 +592,8 @@ def F_227e5(m):
     c = ia.s32(m.l(0xC686))
     if c > 0:
         t = b"%d km" % c
-        m.d[TAMPON:TAMPON + len(t) + 1] = t + b"\0"
-        F_21889(m, 0, TAMPON)
+        m.d[BUFFER:BUFFER + len(t) + 1] = t + b"\0"
+        F_21889(m, 0, BUFFER)
     else:
         F_21889(m, 0, 0x86D)
     m.sl(0x775, m.l(0xC686))
@@ -646,7 +646,7 @@ def F_2472c(m):
     if m.w(0x767) == 3:
         raise ia.NonModelise("curseur des messages (0x24660)")
     if F_215d3(m) and m.l(0x763) != 0 and m.l(0x75F) != 0:
-        P.tm_sauver(m, ECRAN, m.l(0x75F), m.w(0x8D3E), m.w(0x8D40),
+        P.tm_save(m, ECRAN, m.l(0x75F), m.w(0x8D3E), m.w(0x8D40),
                     m.l(0x763), m.w(0x767))
         P.tm_image(m, ECRAN, m.w(0x8D3E), m.w(0x8D40), m.l(0x763), m.w(0x767))
         m.sb(0x712, 0xFF)
@@ -700,7 +700,7 @@ def F_224e6(m):
     m.sw(0x8CC4, m.w(0x8CC4) + (d if m.w(0x8D9E) == 0x21 else -d))
     m.sb(0x76E, m.b(0x76E) + 1)
     if voir:
-        P.tm_sauver(m, 0x9F36, m.l(0x769), m.w(0x8CC2), m.w(0x8CC4),
+        P.tm_save(m, 0x9F36, m.l(0x769), m.w(0x8CC2), m.w(0x8CC4),
                     m.l(0xA864), s8(m.b(0x76D)))
         P.tm_image(m, 0x9F36, m.w(0x8CC2), m.w(0x8CC4), m.l(0xA864), s8(m.b(0x76D)))
     m.sb(0x76F, voir)
@@ -756,7 +756,7 @@ def F_22b9c(m):
 
 
 def F_22a5f(m):
-    """Point suivant de la liste (C684 + 1) ; apres trois tours de liste sans point valable :
+    """Point suivant de la liste (C684 + 1) ; apres trois tours de liste without point valable :
     retour au premier (C684 = 0, 660D = C462). Rend 1 si un point a ete trouve."""
     import mission
     si = 0
@@ -827,7 +827,7 @@ def F_22d87(m, n):
     if _nav_drap(m, n, 4) and _nav_drap(m, n, 1) and m.b(0x660D) != n:
         return
     v = [ia.s32(b - a) for a, b in zip(m.vec(ia.pv(0)), m.vec(0xD263 + 0x19 * n))]
-    d = ia.en_mot(m.t.longueur(v))
+    d = ia.en_word(m.t.longueur(v))
     F_22d18(m, n, d, j)
     if mission.F_22fc2(m, n):
         if j != -1:
@@ -837,11 +837,11 @@ def F_22d87(m, n):
 
 
 def F_24bba_logique(m, si=0):
-    """Tour sans image (VOL.PRG : rattrapage) : de 0x24bba, ce qui change l'etat du jeu seulement :
+    """Tour without image (VOL.PRG : rattrapage) : de 0x24bba, ce qui change l'etat du jeu seulement :
     cible (0x240b1), pannes (0x2deda), points de navigation (0x22d87), et en vue du cockpit :
     alarme, distance du radar (0x230d2), suivi du point choisi (mode 5 de l'ecran de droite deja
     affiche : 0x22d87), voyant AUTO (0x21c4e), communications (0x2449b) ; fin de mission (0x249ea).
-    (Un changement de mode de l'ecran de droite pendant un tour sans image n'est vu qu'au tour
+    (Un changement de mode de l'ecran de droite pendant un tour without image n'est vu qu'au tour
     dessine suivant.)"""
     F_240b1(m)
     F_2deda(m, si)
@@ -902,7 +902,7 @@ def F_225d3(m):
     F_2211a(m, 0)
     T.F_7597(m, 0x9F02, m.w(0x9F3A), m.w(0x9F3C), 0x83F, 2)
     y = s16(m.w(0x9F3C) + 5)
-    P.tm_ligne(m, 0x9F36, s16(m.w(0x9F3A) + 2), y, s16(m.w(0x9F3E) - 2), y, octet(m, 0x2E1C))
+    P.tm_line(m, 0x9F36, s16(m.w(0x9F3A) + 2), y, s16(m.w(0x9F3E) - 2), y, octet(m, 0x2E1C))
     a = 0x770 if m.w(0x6632) == -1 else m.w(0x49DC + 0x6F * m.w(si))
     c = m.w(0x6630)
     b = 0x770 if c == -1 else (0x84E if c == 0x80 else m.w(0x49DC + 0x6F * c))
@@ -967,7 +967,7 @@ def F_3ea73(m, v):
         cockpit.F_26004(m)
     if octet(m, 0x3BEE) == v:
         if m.w(0xA812) != 0:
-            P.tm_remplir(m, 0xA812, octet(m, 0x2E25))
+            P.tm_fill(m, 0xA812, octet(m, 0x2E25))
         else:
             F_5386(m)
         return
@@ -976,7 +976,7 @@ def F_3ea73(m, v):
     sauve = bytes(m.d[0x9EA2:0x9EB2])
     for k, val in enumerate((0, 0, 0x13F, 0xC7)):
         m.sw(0x9EA6 + 2 * k, val)
-    P.tm_remplir(m, 0xA83C, octet(m, 0x2E16))
+    P.tm_fill(m, 0xA83C, octet(m, 0x2E16))
     m.sb(0x3BEE, v)
     m.sb(0x9D64, m.b(0xBFF4) + 0x11)
     if v in (4, 6, 7):                       # plein ecran (4 : 320 x 128 en y = 24, cadre 2E06 ;

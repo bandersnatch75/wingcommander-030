@@ -20,8 +20,8 @@ import test_vol
 RACINE = Path(__file__).resolve().parents[2]
 ETATS = RACINE / "build/data/etats_reels.npz"
 CAS = RACINE / "build/data/volo.bin"
-SORTIE = RACINE / "emu/hd/VOLO.BIN"
-SANS = 0x7FFF
+LEAVE = RACINE / "emu/hd/VOLO.BIN"
+NO = 0x7FFF
 NOMS = {1: "rotations", 2: "mouvement", 3: "actionneur", 4: "consigne", 5: "consigne vers",
         6: "postcombustion", 7: "rotations, roulis force", 8: "mouvement, C364 force"}
 # zones comparees (memes que src/volo.s) : adresse, pas par objet, octets
@@ -80,21 +80,21 @@ def lister_cas(etats, rnd):
         for i in range(61):
             t = mot(d, ia.TYPE + 2 * i)
             if t >= 8:
-                liste.append((1, s, i, SANS, SANS, 0))
-                liste.append((7, s, i, SANS, SANS, rnd.choice([1, -1, 5, -30, 30, rnd.randint(-30, 30)])))
+                liste.append((1, s, i, NO, NO, 0))
+                liste.append((7, s, i, NO, NO, rnd.choice([1, -1, 5, -30, 30, rnd.randint(-30, 30)])))
             if t > 3:
-                liste.append((2, s, i, SANS, SANS, 0))
+                liste.append((2, s, i, NO, NO, 0))
             if i < 10 and t >= 11:
                 if i:
-                    liste.append((3, s, i, SANS, SANS, 0))
-                    liste.append((3, s, i, 8, SANS, 0))
-                for e, mn in ((1, rnd.choice([1, 2, 5])), (3, rnd.choice([1, 4])), (5, SANS),
-                              (6, SANS), (-1, SANS)):
+                    liste.append((3, s, i, NO, NO, 0))
+                    liste.append((3, s, i, 8, NO, 0))
+                for e, mn in ((1, rnd.choice([1, 2, 5])), (3, rnd.choice([1, 4])), (5, NO),
+                              (6, NO), (-1, NO)):
                     liste.append((2, s, i, e, mn, 0))
-                liste.append((4, s, i, SANS, SANS, rnd.choice([256, -256, -2, rnd.randint(-5000, 5000)])))
-                liste.append((5, s, i, SANS, SANS, rnd.choice([0, 0x500, rnd.randint(0, 0x3000)])))
-                liste.append((6, s, i, rnd.choice([SANS, -1, 1, 8]), SANS, rnd.choice([2, 5, 8, 10, 40])))
-                liste.append((8, s, i, rnd.choice([SANS, 1, 3]), SANS, rnd.choice([1, 0, 4])))
+                liste.append((4, s, i, NO, NO, rnd.choice([256, -256, -2, rnd.randint(-5000, 5000)])))
+                liste.append((5, s, i, NO, NO, rnd.choice([0, 0x500, rnd.randint(0, 0x3000)])))
+                liste.append((6, s, i, rnd.choice([NO, -1, 1, 8]), NO, rnd.choice([2, 5, 8, 10, 40])))
+                liste.append((8, s, i, rnd.choice([NO, 1, 3]), NO, rnd.choice([1, 0, 4])))
     return liste
 
 
@@ -113,9 +113,9 @@ def cas(graine):
 
 def modele(d, op, i, e, mn, a):
     m = ia.Mem(d, test_vol.TABLES)
-    if e != SANS:
+    if e != NO:
         m.so(ia.ETAT, i, e)
-    if mn != SANS:
+    if mn != NO:
         m.so(ia.MINUTEUR, i, mn)
     if op == 1:
         ia._rotations(m, i)
@@ -147,7 +147,7 @@ def comparer():
     data = CAS.read_bytes()
     k = 2 + 0x10000 * len(etats)
     n = struct.unpack_from(">H", data, k)[0]
-    sortie = SORTIE.read_bytes()
+    sortie = LEAVE.read_bytes()
     if len(sortie) != 128 * n:
         print(f"VOLO.BIN : {len(sortie)} octets, {128 * n} attendus")
         return 1
@@ -156,7 +156,7 @@ def comparer():
         op, s, i, e, mn, a = struct.unpack_from(">5hi", data, k + 2 + 14 * c)
         obtenu = sortie[128 * c:128 * c + TAILLE]
         att = modele(bytes(etats[s]), op, i, e, mn, a)
-        cle = (op, e != SANS or mn != SANS)
+        cle = (op, e != NO or mn != NO)
         st = stats.setdefault(cle, [0, 0])
         st[0] += 1
         if obtenu != att:

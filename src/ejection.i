@@ -12,14 +12,14 @@
 
 ; Ejection (0x3b960).
 F_3b960:
-	ENTREE
-	sf	aff_sauter		; (images de la cinematique toutes dessinees)
+	ENTER
+	sf	disp_skip		; (images de la cinematique toutes dessinees)
 	bsr	F_30cea
 	bsr	F_3f459
 	move.l	#$3f764,d0		; (sons de la carte, musique : sans effet ici)
-	bsr	appel_affichage
+	bsr	call_display
 	move.l	#$7eeb,d0
-	bsr	appel_affichage
+	bsr	call_display
 	moveq	#9,d0
 	moveq	#0,d1
 	bsr	F_2a1bd
@@ -27,9 +27,9 @@ F_3b960:
 	ext.w	d1
 	poignee	d1,#3,d6		; cockpit sans verriere
 	poignee	#2,#1,d7		; pilote
-	bsr	aff_son
+	bsr	disp_sound
 	move.w	#$c7,d5			; y
-	move.w	#4,ej_pas
+	move.w	#4,ej_step
 	move.w	#1,$b0(a5)
 	moveq	#0,d4
 .a:	bsr	F_6d7d
@@ -39,7 +39,7 @@ F_3b960:
 	moveq	#0,d1
 	move.l	d6,d2
 	moveq	#0,d3
-	bsr	m_image_vue
+	bsr	m_image_view
 	moveq	#4,d0			; k = min(pas, 4)
 	cmp.w	d0,d4
 	bge.s	.k
@@ -50,7 +50,7 @@ F_3b960:
 	move.w	#$a0,d0
 	move.w	d5,d1
 	move.l	d7,d2
-	bsr	m_image_vue
+	bsr	m_image_view
 	move.w	(sp)+,d0
 	move.w	$253a(a5,d0.w),d3
 	cmp.w	#-1,d3
@@ -58,41 +58,41 @@ F_3b960:
 	move.w	#$a0,d0
 	move.w	d5,d1
 	move.l	d7,d2
-	bsr	m_image_vue
+	bsr	m_image_view
 .c5:	move.w	#$a0,d0
 	move.w	d5,d1
 	addq.w	#1,d1
 	move.l	d7,d2
 	moveq	#5,d3
-	bsr	m_image_vue
+	bsr	m_image_view
 	move.l	#$53bb,d0
-	bsr	appel_affichage
+	bsr	call_display
 .a2:	cmp.w	#1,d4
 	ble.s	.a3
-	sub.w	ej_pas,d5		; monte de plus en plus vite (20 au plus)
-	move.w	ej_pas,d0
+	sub.w	ej_step,d5		; monte de plus en plus vite (20 au plus)
+	move.w	ej_step,d0
 	addq.w	#4,d0
 	cmp.w	#$14,d0
 	ble.s	.a4
 	moveq	#$14,d0
-.a4:	move.w	d0,ej_pas
+.a4:	move.w	d0,ej_step
 .a3:	bsr	m_image_cine
 	addq.w	#1,d4
 	cmp.w	#10,d4
 	blt	.a
 	move.l	#$10612,d0		; (blocs rendus : sans effet ici)
-	bsr	appel_affichage
+	bsr	call_display
 	move.l	#$10612,d0
-	bsr	appel_affichage
+	bsr	call_display
 	move.l	#$5363,d0
-	bsr	appel_affichage
+	bsr	call_display
 	move.w	#$108,d0		; table des vues de la capsule dans le tas proche
-	bsr	vues_cockpit		;  (0x76e1, 0x113e1, 0x4adf, 0x71f0)
+	bsr	views_cockpit		;  (0x76e1, 0x113e1, 0x4adf, 0x71f0)
 	move.l	a0,a2
 	addq.l	#2,a2
 	move.w	(a2)+,d5		; taille
 	move.w	d5,d0
-	bsr	alloc_proche
+	bsr	alloc_near
 	move.w	d0,$9eb2(a5)
 	and.l	#$ffff,d0
 	lea	(a5,d0.l),a1
@@ -114,15 +114,15 @@ F_3b960:
 	bsr	F_27bc4
 	lea	O_POS(a5),a0
 	OV	O_POS,d4,a1,d0
-	bsr	v_copie
-	OV	O_HAUT,d4,a0,d0		; vitesse = haut x -5 + vitesse du joueur
-	OV	O_VIT,d4,a1,d0
-	bsr	v_copie
+	bsr	v_copy
+	OV	O_TOP,d4,a0,d0		; vitesse = haut x -5 + vitesse du joueur
+	OV	O_SPEED,d4,a1,d0
+	bsr	v_copy
 	move.l	a1,a0
 	move.l	#-$500,d0
-	bsr	v_fois
-	lea	O_VIT(a5),a0
-	OV	O_VIT,d4,a1,d0
+	bsr	v_times
+	lea	O_SPEED(a5),a0
+	OV	O_SPEED,d4,a1,d0
 	bsr	v_plus
 	moveq	#10,d0
 	move.w	d4,d1
@@ -131,7 +131,7 @@ F_3b960:
 	ext.w	d1
 	poignee	d1,#0,d6		; cockpit de la capsule
 	poignee	d1,#5,d7
-	bsr	aff_son
+	bsr	disp_sound
 	moveq	#$28,d5			; y
 	move.w	#1,$b0(a5)
 	moveq	#10-1,d4
@@ -142,98 +142,98 @@ F_3b960:
 	move.w	d5,d1
 	move.l	d6,d2
 	moveq	#0,d3
-	bsr	m_image_vue
+	bsr	m_image_view
 	moveq	#0,d0
 	move.w	d5,d1
 	subq.w	#1,d1
 	move.l	d7,d2
 	moveq	#0,d3
-	bsr	m_image_vue
+	bsr	m_image_view
 	move.l	#$53bb,d0
-	bsr	appel_affichage
-.b2:	add.w	ej_pas,d5
+	bsr	call_display
+.b2:	add.w	ej_step,d5
 	bsr	m_image_cine
 	dbra	d4,.b
 	move.l	#$10612,d0
-	bsr	appel_affichage
+	bsr	call_display
 	move.l	#$10612,d0
-	bsr	appel_affichage
+	bsr	call_display
 	bsr	F_30d29
 	move.w	$6628(a5),d4
-	lea	O_HAUT(a5),a0		; camera : avant = haut du joueur, droite = sa droite,
-	lea	O_AVANT+12*CAMERA_OBJET(a5),a1	;  haut = -son avant ; 600 sous la capsule
-	bsr	v_copie
-	lea	O_DROITE(a5),a0
-	lea	O_DROITE+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
-	lea	O_AVANT(a5),a0
-	lea	O_HAUT+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
+	lea	O_TOP(a5),a0		; camera : avant = haut du joueur, droite = sa droite,
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a1	;  haut = -son avant ; 600 sous la capsule
+	bsr	v_copy
+	lea	O_RIGHT(a5),a0
+	lea	O_RIGHT+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	lea	O_FRONT(a5),a0
+	lea	O_TOP+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
 	move.l	a1,a0
 	bsr	v_neg
-	OV	O_HAUT,d4,a0,d0
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
-	bsr	v_copie
+	OV	O_TOP,d4,a0,d0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
 	move.l	a1,a0
 	move.l	#-$25800,d0
-	bsr	v_fois
+	bsr	v_times
 	OV	O_POS,d4,a0,d0
-	lea	O_POS+12*CAMERA_OBJET(a5),a1
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
 	bsr	v_plus
 	move.w	d4,$3bcc(a5)
 	move.w	#$2544,d0
 	bsr	F_4a6e5
 	move.w	#1,$b0(a5)
 	move.l	#$c942,d0
-	bsr	appel_affichage
+	bsr	call_display
 	moveq	#0,d4
 .d:	move.w	$6628(a5),d0		; la capsule tourne
 	moveq	#4,d1
 	moveq	#0,d2
-	bsr	p_tourner_objet
+	bsr	p_rotate_object
 	bsr	F_6d7d
 	tst.w	d0
 	beq.s	.d2
 	move.l	#$53bb,d0
-	bsr	appel_affichage
+	bsr	call_display
 .d2:	cmp.w	#10,d4
 	bne.s	.d3
 	moveq	#0,d0			; le chasseur abandonne explose
 	bsr	F_2e449
-	bsr	aff_son
+	bsr	disp_sound
 .d3:	addq.w	#1,d4
 	bsr	m_image_cine
 	cmp.w	#$c8,d4
 	bgt.s	.fin
 	move.l	#$7f2e,d0		; (fin de la musique : jamais ici)
-	bsr	appel_affichage
+	bsr	call_display
 	tst.w	d0
 	beq.s	.d
 .fin:	clr.w	$3bce(a5)
 	clr.w	$9eb2(a5)		; (table des vues de la capsule rendue, 0x4a10)
-	bsr	ej_fondu
+	bsr	ej_fade
 	bsr	F_30cea
 	move.l	#$7f11,d0
-	bsr	appel_affichage
+	bsr	call_display
 	move.l	#$3f7b4,d0
-	bsr	appel_affichage
+	bsr	call_display
 	moveq	#0,d0			; (logique : -1 serait une branche non modelisee)
-	SORTIE
+	LEAVE
 
 ; Ecran passe en fondu a la couleur 2E16 (0xee9b ; affichage seul), rempli, palette rendue (0xcc00).
-ej_fondu:
-	move.l	crochet_fondu,d1
+ej_fade:
+	move.l	hook_fade,d1
 	beq.s	.fd
 	move.l	d1,a0
 	moveq	#0,d0
 	move.b	$2e16(a5),d0
 	jsr	(a0)
-.fd:	move.w	#C_ECRAN,d0
+.fd:	move.w	#C_SCREEN,d0
 	move.b	$2e16(a5),d1
-	bsr	m_remplir
-	tst.l	crochet_fondu
+	bsr	m_fill
+	tst.l	hook_fade
 	beq.s	.r
-	bsr	fondu_rendre
+	bsr	fade_restore
 .r:	rts
 
 ; Apres l'ejection (campagne, 0x249ea) : vague du joueur dans l'etat 3 et pas d'ennemi a moins de
@@ -257,8 +257,8 @@ F_249ea:
 ; s'eloigne du joueur immobile) ; 400 pas, avec a partir du 160e le texte [255A], du 300e le texte
 ; 0x25B1 (0x3e665 : ej_texte) ; fondu a la couleur 2E16, ecran rempli.
 F_3be82:
-	ENTREE
-	sf	aff_sauter
+	ENTER
+	sf	disp_skip
 	move.w	#1,$ac(a5)
 	bsr	F_3f459
 	moveq	#$d,d0
@@ -280,9 +280,9 @@ F_3be82:
 	move.w	$255a(a5),d0
 	lea	(a5,d0.l),a0
 .t2:	move.w	#$a812,d1
-	bsr	ej_texte
+	bsr	ej_text
 .e:	move.l	#$53bb,d0
-	bsr	appel_affichage
+	bsr	call_display
 .n:	bsr	m_image_cine
 	addq.w	#1,d4
 	cmp.w	#$190,d4
@@ -291,15 +291,15 @@ F_3be82:
 	clr.l	$9d60(a5)		; (0x70c4)
 	clr.w	$9ea8(a5)
 	move.w	#$c7,$9eac(a5)
-	bsr	ej_fondu
+	bsr	ej_fade
 	moveq	#0,d0
-	SORTIE
+	LEAVE
 
 ; a0 = chaine, d1.w = tampon (A812 : la vue ; 9ED6 : la scene des funerailles) : texte centre
 ; (0x3e665) : lignes de 16 centrees dans 320 x 128, lettres du bloc [9D60] sans echelle (image =
 ; lettre - 'A' ; '.' 0x3A, ',' 0x3B ; pas = etendue droite + 2 ; espace 6 ; autres caracteres sautes).
-ej_texte:
-	ENTREE
+ej_text:
+	ENTER
 	move.w	d1,ej_desc
 	move.l	a0,a2
 	moveq	#1,d5			; lignes
@@ -315,7 +315,7 @@ ej_texte:
 	ext.l	d5
 	divs	#2,d5
 	move.l	a2,a0
-	bsr	ej_largeur
+	bsr	ej_width
 	move.w	#$140,d4		; x = (320 - largeur) >> 1
 	sub.w	d0,d4
 	asr.w	#1,d4
@@ -323,7 +323,7 @@ ej_texte:
 	move.b	(a2)+,d0
 	beq.s	.f
 	move.w	d0,d7
-	bsr	ej_lettre
+	bsr	ej_letter
 	bmi.s	.o
 	move.w	d0,d6
 	move.w	d4,d0
@@ -337,7 +337,7 @@ ej_texte:
 	move.w	d6,p_idx
 	bsr	tm_image
 	move.w	d6,d0
-	bsr	ej_droite
+	bsr	ej_right
 	add.w	d0,d4
 	addq.w	#2,d4
 	bra.s	.l
@@ -348,15 +348,15 @@ ej_texte:
 .n:	cmp.b	#10,d7
 	bne.s	.l
 	move.l	a2,a0
-	bsr	ej_largeur
+	bsr	ej_width
 	move.w	#$140,d4
 	sub.w	d0,d4
 	asr.w	#1,d4
 	add.w	#$10,d5
 	bra.s	.l
-.f:	SORTIE
+.f:	LEAVE
 ; a0 = chaine -> d0.w = largeur de sa premiere ligne (0x3e5e6)
-ej_largeur:
+ej_width:
 	movem.l	d6-d7/a2,-(sp)
 	move.l	a0,a2
 	moveq	#0,d6
@@ -366,9 +366,9 @@ ej_largeur:
 	cmp.b	#10,d0
 	beq.s	.f
 	move.w	d0,d7
-	bsr	ej_lettre
+	bsr	ej_letter
 	bmi.s	.e
-	bsr	ej_droite
+	bsr	ej_right
 	add.w	d0,d6
 	addq.w	#2,d6
 	bra.s	.l
@@ -380,7 +380,7 @@ ej_largeur:
 	movem.l	(sp)+,d6-d7/a2
 	rts
 ; d0.w = caractere -> d0.w = son image (A..z, '.', ','), ou -1 (N = 1)
-ej_lettre:
+ej_letter:
 	cmp.w	#$41,d0
 	blo.s	.p
 	cmp.w	#$7a,d0
@@ -398,7 +398,7 @@ ej_lettre:
 .n:	moveq	#-1,d0
 	rts
 ; d0.w = image du bloc [9D60] -> d0.w = son etendue droite (0xd565 : 0xd306, x1 en (0, 0))
-ej_droite:
+ej_right:
 	movem.l	d2-d5,-(sp)
 	move.l	$9d60(a5),p_img
 	move.w	d0,p_idx
@@ -412,6 +412,6 @@ ej_droite:
 	rts
 
 	section	bss
-ej_pas:	ds.w	1			; pas de la montee du pilote, puis de la descente du cockpit
+ej_step:	ds.w	1			; pas de la montee du pilote, puis de la descente du cockpit
 ej_desc:	ds.w	1			; tampon du texte centre (ej_texte)
 	section	text

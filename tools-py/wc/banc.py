@@ -76,7 +76,7 @@ class Banc:
                 if f:                                              #  GAMEDAT retires (SAVEGAME.WLD)
                     (self.disque / "GAMEDAT" / f).unlink()
             if "BANC_CFG" in os.environ:                           # BANC_CFG="v a904" : WINGCMDR.CFG
-                (self.disque / "WINGCMDR.CFG").write_text(os.environ["BANC_CFG"])   # (sans z : pas de
+                (self.disque / "WINGCMDR.CFG").write_text(os.environ["BANC_CFG"])   # (without z : pas de
                                                                                     #  Secret Missions)
         else:
             self.disque = Path(disque)
@@ -104,7 +104,7 @@ class Banc:
         self.keys = []           # file int 16h : (scan << 8) | ascii
         self.fichiers = {}          # handle -> [chemin, contenu (bytearray), position, ecrit]
         self.dta = (0, 0x80)
-        self.cwd = ""               # dossier courant (relatif au disque, sans C:)
+        self.cwd = ""               # dossier courant (relatif au disque, without C:)
         self.blocs = {}             # segment -> paragraphes (allocations DOS)
         self.fini = None
         self.prevues = []           # (tick, code de touche) : appuis et relachements a injecter
@@ -120,7 +120,7 @@ class Banc:
         self.pas = 0                # pas du vol (appels de la mise a jour)
         self.au_pas = []            # fonctions appelees a chaque pas (banc) avant la mise a jour
         self.au_tick = []           # fonctions appelees a la fin de chaque tick (banc)
-        self.apres_lecture = []     # f(banc, chemin, position, adresse lineaire, taille) apres
+        self.apres_lecture = []     # f(banc, chemin, position, adresse lineaire, size) apres
                                     # chaque lecture DOS (overlays charges : verif_ia.py)
         a = self.base * 16 + MAJ_VOL
         mu.hook_add(UC_HOOK_CODE, self._pas, None, a, a)
@@ -163,8 +163,8 @@ class Banc:
         (sig, dern, pages, nrel, entete, minalloc, maxalloc, ss, sp, _, ip, cs, trel) = \
             struct.unpack("<13H", d[:26])
         assert sig == 0x5A4D
-        taille = pages * 512 - (512 - dern if dern else 0) - entete * 16
-        image = d[entete * 16: entete * 16 + taille]
+        size = pages * 512 - (512 - dern if dern else 0) - entete * 16
+        image = d[entete * 16: entete * 16 + size]
         base = SEG_PSP + 0x10
         self.mu.mem_write(base * 16, image)
         for k in range(nrel):
@@ -210,7 +210,7 @@ class Banc:
         """Instruction int n : toujours par la table des vecteurs (comme le processeur)."""
         self.vers(n, self.r('ip'))
 
-    def _bios(self, mu, adresse, taille, _):
+    def _bios(self, mu, adresse, size, _):
         """Execution arrivee en F000:4n (vecteur initial, appele par int ou par un gestionnaire
         du programme qui chaine l'ancien vecteur) : service n en Python, puis retour comme DOS /
         BIOS (ip, cs depiles, drapeaux courants gardes sauf IF repris de l'appelant)."""
@@ -263,7 +263,7 @@ class Banc:
         self.mu.mem_write(0x46C, struct.pack("<I", t))
 
     # --- ports ---------------------------------------------------------------------------------
-    def _in(self, mu, port, taille, _):
+    def _in(self, mu, port, size, _):
         if port == 0x3DA:                       # retour de balayage : alterne
             self.dac_r ^= 0x09
             return self.dac_r
@@ -291,7 +291,7 @@ class Banc:
         self.inconnu(f"in {port:x}")
         return 0xFF
 
-    def _out(self, mu, port, taille, valeur, _):
+    def _out(self, mu, port, size, valeur, _):
         if port == 0x3C8:
             self.dac_i = (valeur & 0xFF) * 3
         elif port == 0x3C7:
@@ -410,7 +410,7 @@ class Banc:
         self.souris[2] = bouton
         self.souris_n[0][bouton - 1] += 1
 
-    def _pas(self, mu, adresse, taille, _):
+    def _pas(self, mu, adresse, size, _):
         self.pas += 1
         for f in self.au_pas:
             f(self)
@@ -725,7 +725,7 @@ class Banc:
         self.prevues.sort()
 
     def jouer(self, script):
-        """Script : lignes 'TICK touche NOM [DUREE]', 'TICK texte MOT', 'TICK clic X Y',
+        """Script : lignes 'TICK touche NOM [DURATION]', 'TICK texte MOT', 'TICK clic X Y',
         'TICK souris X Y', 'TICK image FICHIER' (tick absolu ; '+N' : relatif a la ligne
         precedente ; une commande longue decale les suivantes), '#' : commentaire."""
         t = 0

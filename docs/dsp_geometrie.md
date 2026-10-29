@@ -9,7 +9,7 @@ plutot ~4 ms), a chaque tour (25 par seconde, deux tours par image sur 030).
 ## Ce que fait la projection, par objet (~23 par tour dans le banc)
 
 Position moins camera (68030), puis : longueur `d` (`m_long`) ; rejet si trop pres ; repere de la
-camera (`v_repere` : 3 produits scalaires, 9 produits 24.8 tronques chacun) ecrit dans
+camera (`v_frame` : 3 produits scalaires, 9 produits 24.8 tronques chacun) ecrit dans
 `G_CAMERA[i]` (DGROUP) ; rejet si derriere ; `fdiv(z, d)` ; echelle (`fdiv`, `fmul`, bornes) ;
 position a l'ecran (2 `fmul`, 2 `fdiv`) ; eclats : `fdiv`, `fmul`. Par tour : ~30 longueurs, ~60
 divisions, ~250 produits (avec les vaisseaux, `F_29246`). Les branches (rejets) dependent des
@@ -62,7 +62,7 @@ Le 68030 : ~140 us par objet (3,3 ms / 23).
 
 - Sans recouvrement (le 68030 attend) : 40 + 45 = 85 us au lieu de 140 : ~1,3 ms par tour.
 - Avec recouvrement (le DSP calcule l'objet k pendant que le 68030 envoie k + 1 et ecrit les
-  resultats de k - 1 ; `F_29246`, `p_vue_objet` restent sur le 68030) : le 68030 ne paie que le
+  resultats de k - 1 ; `F_29246`, `p_view_object` restent sur le 68030) : le 68030 ne paie que le
   port hote : ~2,3 ms par tour, ~4,5 ms par paire de tours (une image sur 2 a 25 tours/s), soit
   ~8 % du temps du 030.
 - Suite possible : `F_29246` (vaisseaux : ~1 ms par tour), les collisions.
@@ -94,7 +94,7 @@ Cout estime : 2 a 3 jours. Gain : ~4,5 ms par paire de tours sur 030 (a confirme
 - 68030 (`F_28d7b_dsp`, boucle.i ; `dsp_geom` mis au lancement sauf sur TT) : passe A (envoi, objet
   par objet) et passe B (toutes les ecritures de l'original, dans l'ordre des objets, des que le
   resultat d'un objet est la) entrelacees. Passe B possible plus tard que la lecture des entrees :
-  `F_29246` et `p_vue_objet` n'ecrivent que dans l'objet i et l'objet 63 (verifie dans le code).
+  `F_29246` et `p_view_object` n'ecrivent que dans l'objet i et l'objet 63 (verifie dans le code).
 - Pieges : a56 code `jclr #n,x:adresse` en adresse courte (6 bits) : la variable d'etat est en
   X:$1F ; le type envoye doit avoir le haut de d0 a zero (le mot long ecrit fournit les 24 bits).
 
@@ -133,11 +133,11 @@ puis "DEUX LANCEMENTS FINIS". Sur la machine : test E7 de Tempest a refaire avec
   forme fermee (m = bits(A | B), decalages par `rep` avec compte en registre, table des nombres de
   bits de 256 mots ; verifiee en Python sur 400 000 couples) ; les routines appelees a chaque objet en
   P interne (P:$40-$1B4 : port hote, fmul, udiv, bits, facteur, mul16, st32 / lda / ldb ;
-  `fin_int` verifie par dsp.py), leurs variables en X interne.
+  `end_int` verifie par dsp.py), leurs variables en X interne.
 - Resultat (Hatari) : calcul seul par objet 46 -> ~46 us (le banc melange les etats) ; VOLBG tour
   sans image 7,03 -> 6,93 ms. Le DSP n'est pas le facteur limitant : le 68030 passe par objet
   ~20 mots de port hote (~1,75 us chacun) et ses ecritures, plus que le calcul du DSP pendant ce
-  temps (`dg_lire` n'attend que ~1 % des cycles). La suite, s'il le faut, est cote 68030 : moins de
+  temps (`dg_read` n'attend que ~1 % des cycles). La suite, s'il le faut, est cote 68030 : moins de
   mots (valeurs empaquetees : 3 valeurs de 32 bits en 4 mots), lectures et ecritures sur place.
 
 ## Port hote allege cote 68030 (2026-10-25)

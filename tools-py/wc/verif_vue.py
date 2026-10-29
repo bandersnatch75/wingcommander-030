@@ -80,7 +80,7 @@ def main():
         return e, pas, y1 + 1
 
     def entree(off):
-        def f(mu_, adr, taille, _):
+        def f(mu_, adr, size, _):
             sp = b.r('sp')
             ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
             d = bytes(mu.mem_read(ds, 0x10000))
@@ -109,7 +109,7 @@ def main():
                                                           cs * 16 + ip)
         return f
 
-    def retour(mu_, adr, taille, _):
+    def retour(mu_, adr, size, _):
         if adr not in attente:
             return
         off, d0, e0, etat0, sp = attente.pop(adr)

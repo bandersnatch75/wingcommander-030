@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import ia  # noqa: E402
 from ia import (POS, VIT, DROITE, HAUT, AVANT, TYPE, CLASSE, ECRAN_X, pv, hasard,  # noqa: E402
-                pourcent, maxi, mini, fmul, s32, m16, v_plus, v_fois)
+                pourcent, maxi, mini, fmul, s32, m16, v_plus, v_times)
 
 ZONES, NZONES, ZONE = 0xCDF6, 0xBFF6, 0xC362
 PLACES = 0x6610                          # 20 octets : objets du champ (-1 : libre)
@@ -96,7 +96,7 @@ def F_4897a(m, s, v, devant):
         p = [fmul(c_, s32(n << 8)) for c_ in m.vec(VIT)]
         p = [s32(a_ + b_) for a_, b_ in zip(m.vec(POS), p)]
         ia._orienter(m, s, p)
-        d = ia.en_mot(m.t.longueur([s32(b_ - a_) for a_, b_ in zip(p, m.vec(pv(s)))]))   # (0x27db2)
+        d = ia.en_word(m.t.longueur([s32(b_ - a_) for a_, b_ in zip(p, m.vec(pv(s)))]))   # (0x27db2)
         q = maxi(3, m16(n - pourcent5(m)))
         di = int(d / q)
     else:
@@ -256,7 +256,7 @@ def F_48f22(m, s):                       # dans une zone : la poussiere (type 4)
 
 def F_283ee(m, a, n):                    # vecteur a ramene a la longueur n (entier)
     ia.v_norm(m, a)
-    v_fois(m, a, s32(n << 8), a)
+    v_times(m, a, s32(n << 8), a)
 
 
 def F_4868f(m, j, v):

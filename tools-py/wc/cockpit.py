@@ -26,10 +26,10 @@ def F_53bb(m):
     if v in (4, 5):                          # plein ecran : la vue recopiee (TM [7A5A]), en y = 24
         if v == 4:                           #  pour la 4
             m.sw(ECRAN + 6, 0x18)
-        P.tm_copie(m, VUE, ECRAN)
+        P.tm_copy(m, VUE, ECRAN)
         m.sw(ECRAN + 6, 0)
     else:
-        P.su_recopier(m, VUE, ECRAN, m.w(0x3BEC) & 0xFFFF)
+        P.su_copy(m, VUE, ECRAN, m.w(0x3BEC) & 0xFFFF)
     if m.w(0xBE):
         raise ia.NonModelise("textes de mise au point (0x4e82)")
 
@@ -133,7 +133,7 @@ def F_215d3(m):
 
 # --- messages des ecrans du cockpit (8D20 : gauche, 8D2F : droite) ---------------------------------
 # Fiche de 15 octets : +0 contexte de texte, +2 x, +4 y, +6 couleur, +8 couleur affichee, +A
-# clignotements restants (FF : sans fin), +B texte (pointeur lointain, 0 : aucun).
+# clignotements restants (FF : without fin), +B texte (pointeur lointain, 0 : aucun).
 def F_219d1(m, si):
     """Message si redessine ; clignote (couleur du fond 2E16 un tiers du temps : horloge 84B4 en ticks
     de 60 Hz, periodes de 40) ; a chaque retour a la couleur, un clignotement de moins (a 0 : couleur
@@ -305,7 +305,7 @@ def F_23753(m, coul, o, cadre, verrou, marge, rect):
             py = s16(m.w(Y_ECR + 2 * os_) + m.w(0x3BE6))
             tmp = 0xFFF0                       # (rect local de l'original : sur sa pile)
             sauve = bytes(m.d[tmp:tmp + 8])
-            r = P.su_boite(m, VUE, px, py, m.l(0xC754 + 4 * os_), m.w(0xBB02 + 2 * os_),
+            r = P.su_box(m, VUE, px, py, m.l(0xC754 + 4 * os_), m.w(0xBB02 + 2 * os_),
                            m.w(0xBEB2 + 2 * os_), m.w(0xB8F6 + 2 * os_), m.w(0xB7CA + 2 * os_), tmp)
             loc = [m.w(tmp + 2 * k) for k in range(4)]
             m.d[tmp:tmp + 8] = sauve
@@ -320,20 +320,20 @@ def F_23753(m, coul, o, cadre, verrou, marge, rect):
         coul = octet(m, 0x2E18)
     x0, y0, x1, y1 = (s16(v) for v in loc)
     if cadre:
-        P.tm_cadre(m, VUE, x0, y0, x1, y1, coul)
+        P.tm_frame(m, VUE, x0, y0, x1, y1, coul)
     else:
         d = int((x1 - x0) / 6) + 1
         for xa, ya, xb, yb in ((x0, y0, x0 + d, y0), (x0, y1, x0 + d, y1), (x1, y0, x1 - d, y0),
                                (x1, y1, x1 - d, y1)):
-            P.tm_ligne(m, VUE, xa, ya, xb, yb, coul)
+            P.tm_line(m, VUE, xa, ya, xb, yb, coul)
         d = int((y1 - y0) / 6) + 1
         for xa, ya, xb, yb in ((x0, y0, x0, y0 + d), (x0, y1, x0, y1 - d), (x1, y0, x1, y0 + d),
                                (x1, y1, x1, y1 - d)):
-            P.tm_ligne(m, VUE, xa, ya, xb, yb, coul)
+            P.tm_line(m, VUE, xa, ya, xb, yb, coul)
     if verrou:
         if coul == octet(m, FOND):
             if m.w(0x794) != -0x7FFF:
-                P.tm_effacer_image(m, VUE, m.w(0x794), m.w(0x8D9C), m.l(0xA84C), 1, octet(m, FOND))
+                P.tm_erase_image(m, VUE, m.w(0x794), m.w(0x8D9C), m.l(0xA84C), 1, octet(m, FOND))
                 m.sw(0x794, -0x7FFF)
         elif m.w(0x6638) > -1:
             m.sw(0x663A, m.w(0x663A) + m.w(0xBF42) + m.w(0xD1AC))
@@ -354,9 +354,9 @@ def F_23753(m, coul, o, cadre, verrou, marge, rect):
 # Variables locales des fonctions sur la pile de l'original : ici dans le haut du DGROUP (pile de
 # l'original : rien n'y est garde d'un appel a l'autre ; sur le Falcon, inutilise). Le contexte de
 # texte de 0x235b0 y reste designe par [80CC] (comme l'original, sur sa pile).
-LOCAUX = 0xFC00                  # 0x235b0 : contexte (0x11), cadre (0x10), texte coupe (0x52), copie
-LOCAUX_RADIO = LOCAUX + 0xD0     # 0x26230 : "nom: texte" (0x5a)
-CHIFFRES = 0x9772                # (TAMPON des instruments : texte du message apres les $)
+LOCALS = 0xFC00                  # 0x235b0 : contexte (0x11), cadre (0x10), texte coupe (0x52), copie
+LOCALS_RADIO = LOCALS + 0xD0     # 0x26230 : "nom: texte" (0x5a)
+DIGITS = 0x9772                # (BUFFER des instruments : texte du message apres les $)
 
 
 def strcpy(m, dst, src):
@@ -369,7 +369,7 @@ def F_235b0(m, off, seg, coul):
     0x3C de haut), couleur coul (2E25 : efface), coupe en lignes de (largeur / 6) caracteres (un
     retour a la ligne apres le dernier espace : place calculee comme l'original, en avant du texte
     copie) ; 70E = 70A (message affiche)."""
-    c, rect, dst, src = LOCAUX, LOCAUX + 0x12, LOCAUX + 0x22, LOCAUX + 0x74
+    c, rect, dst, src = LOCALS, LOCALS + 0x12, LOCALS + 0x22, LOCALS + 0x74
     t = T.chaine_lointaine(m, ((seg & 0xFFFF) << 16) | (off & 0xFFFF)) + b"\0"
     m.d[src:src + len(t)] = t
     m.d[dst] = 0
@@ -435,31 +435,31 @@ def F_258c0(p, e):
 
 
 def F_26108(m, src):
-    """Texte src (proche) avec ses codes remplaces dans CHIFFRES : $C indicatif du joueur (fiche
+    """Texte src (proche) avec ses codes remplaces dans DIGITS : $C indicatif du joueur (fiche
     [C240] + 0xE), $N et $P son nom, $R son grade (table 17BE ; '.' double evite) ; autre : rien."""
-    m.d[CHIFFRES] = 0
+    m.d[DIGITS] = 0
     p = m.w(0xC240) & 0xFFFF
     while True:
         q = m.d.tobytes().find(b"$", src, src + len(T.chaine_proche(m, src)))
         if q < 0:
             break
-        fin = CHIFFRES + len(T.chaine_proche(m, CHIFFRES))
+        fin = DIGITS + len(T.chaine_proche(m, DIGITS))
         m.d[fin:fin + q - src] = bytes(m.d[src:q])
         m.d[fin + q - src] = 0
         c = m.d[q + 1]
         q += 2
         if c in (0x43, 0x4E, 0x50, 0x52):
-            fin = CHIFFRES + len(T.chaine_proche(m, CHIFFRES))
+            fin = DIGITS + len(T.chaine_proche(m, DIGITS))
             a = {0x43: p + 0xE, 0x4E: p, 0x50: p, 0x52: m.w(0x17BE + 2 * m.w(p + 0x1E))}[c]
             strcpy(m, fin, a)
             if c == 0x52:
-                n = len(T.chaine_proche(m, CHIFFRES))
-                if m.d[CHIFFRES + n - 1] == 0x2E and m.d[q] == 0x2E:
-                    m.d[CHIFFRES + n - 1] = 0
+                n = len(T.chaine_proche(m, DIGITS))
+                if m.d[DIGITS + n - 1] == 0x2E and m.d[q] == 0x2E:
+                    m.d[DIGITS + n - 1] = 0
         src = q
-    fin = CHIFFRES + len(T.chaine_proche(m, CHIFFRES))
+    fin = DIGITS + len(T.chaine_proche(m, DIGITS))
     strcpy(m, fin, src)
-    return CHIFFRES
+    return DIGITS
 
 
 def F_26230(m, k, msg):
@@ -483,7 +483,7 @@ def F_26230(m, k, msg):
         nom = m.w(0xACF + 2 * p)
     else:
         nom = m.w(0x49DC + 0x6F * m.w(CLASSE + 2 * k))
-    b = LOCAUX_RADIO
+    b = LOCALS_RADIO
     s_ = T.chaine_proche(m, nom) + b": " + T.chaine_lointaine(m, t) + b"\0"
     m.d[b:b + len(s_)] = s_
     r = F_26108(m, b)
@@ -513,7 +513,7 @@ def F_23c9e(m):
     if m.l(0x70A) != 0:
         F_235b0(m, m.w(0x70A), m.w(0x70C), m.w(0x8CB0))
     if m.w(0xC6) == 1:
-        P.tm_sauver(m, m.w(0x8501), m.l(0x84FD), m.w(0x84EE),
+        P.tm_save(m, m.w(0x8501), m.l(0x84FD), m.w(0x84EE),
                     m.w(0x84F0), m.l(0x84F7), m.w(0x84FB))
         P.tm_image(m, m.w(0x8501), m.w(0x84EE), m.w(0x84F0), m.l(0x84F7), m.w(0x84FB))
 
@@ -531,7 +531,7 @@ def F_23de7(m):
     if m.l(0x70E) != m.l(0x70A) and m.l(0x70E) != 0:
         F_2372e(m, 0)
     if F_215d3(m) and m.l(0x75F) != 0:
-        P.tm_sauver(m, ECRAN, m.l(0x75F), m.w(0x8D3E), m.w(0x8D40),
+        P.tm_save(m, ECRAN, m.l(0x75F), m.w(0x8D3E), m.w(0x8D40),
                     m.l(0x763), m.w(0x767))
         P.tm_image(m, ECRAN, m.w(0x8D3E), m.w(0x8D40), m.l(0x763), m.w(0x767))
         m.sb(0x712, 0xFF)
@@ -555,7 +555,7 @@ def F_221e2(m):
 def _boite_lettre(m, c, e):
     tmp = 0xFFF0                               # (rectangle local de l'original : sur sa pile)
     sauve = bytes(m.d[tmp:tmp + 8])
-    if not P.su_boite(m, VUE, 0, 0, m.l(0x9D60), c, 0, e, 0, tmp):
+    if not P.su_box(m, VUE, 0, 0, m.l(0x9D60), c, 0, e, 0, tmp):
         raise ia.NonModelise("lettre hors de la vue (0x3e490)")
     x1 = m.w(tmp + 4)
     m.d[tmp:tmp + 8] = sauve
@@ -585,7 +585,7 @@ def F_3e516(m, chaine, x, y, e):
             break
         if 0x41 <= ch <= 0x7A:
             c = ch - 0x41
-            P.su_dessiner(m, VUE, si, yy, m.l(0x9D60), c, 0, e, 0)
+            P.su_draw(m, VUE, si, yy, m.l(0x9D60), c, 0, e, 0)
             si = s16(si + _boite_lettre(m, c, e) + 1 + (s16(e * 2) >> 8))
         elif ch == 0x20:
             si = s16(si + (s16(e * 6) >> 8))
@@ -615,7 +615,7 @@ def _largeur_3e665(m, s, img):             # 0x3e5e6 : largeur de la ligne (jusq
 
 def F_3e665(m, desc, y, chaine):
     """Texte (chaine proche) en lignes de 16, centrees dans 320 x 128 (y : non lu), lettres du bloc
-    [9D60] sans echelle (image = lettre - 'A' ; '.' 0x3A, ',' 0x3B ; pas = etendue droite + 2 ;
+    [9D60] without echelle (image = lettre - 'A' ; '.' 0x3A, ',' 0x3B ; pas = etendue droite + 2 ;
     espace 6 ; autres caracteres sautes)."""
     import images
     s = T.chaine_proche(m, chaine)
@@ -646,13 +646,13 @@ def F_3c000(m, n):
     x, y = m.w(0x3BE0) >> 1, m.w(0x3BE2) >> 1
     tmp = 0xFFF0                               # (rectangle local de l'original : sur sa pile)
     sauve = bytes(m.d[tmp:tmp + 8])
-    if not P.su_boite(m, VUE, x, y, m.l(0x9D58), 1, 0, si, 0, tmp):
+    if not P.su_box(m, VUE, x, y, m.l(0x9D58), 1, 0, si, 0, tmp):
         raise ia.NonModelise("tube hors de la vue (0x3c000)")
     x0, x1 = m.w(tmp), m.w(tmp + 4)
     m.d[tmp:tmp + 8] = sauve
-    P.su_dessiner(m, VUE, s16(x0 - 1), y, m.l(0x9D58), 0, 0, si, 0)
-    P.su_dessiner(m, VUE, x, y, m.l(0x9D58), 1, 0, si, 0)
-    P.su_dessiner(m, VUE, x1, y, m.l(0x9D58), 2, 0, si, 0)
+    P.su_draw(m, VUE, s16(x0 - 1), y, m.l(0x9D58), 0, 0, si, 0)
+    P.su_draw(m, VUE, x, y, m.l(0x9D58), 1, 0, si, 0)
+    P.su_draw(m, VUE, x1, y, m.l(0x9D58), 2, 0, si, 0)
 
 
 # --- au demarrage du jeu (0x3fd1b) ---------------------------------------------------------------
@@ -660,7 +660,7 @@ def F_3fd1b(m):
     """Contextes de texte poses au demarrage : A890 (ecran entier A83C, police 1, mise au point) et
     9EE6 (textes de la vue A812 : police 1, couleurs [2E1A] / 0xFF, tampon A8A6, centre) ; A83C =
     copie de 9EA2 (l'ecran, efface a la couleur [2E16])."""
-    P.tm_remplir(m, ECRAN, octet(m, 0x2E16))
+    P.tm_fill(m, ECRAN, octet(m, 0x2E16))
     m.d[0xA83C:0xA84C] = m.d[0x9EA2:0x9EB2]
     m.sw(0xA890, 0xA83C)
     m.sw(0xA89C, 0xA8A6)
@@ -673,16 +673,16 @@ def F_3fd1b(m):
 
 def F_e3cb(m, img):
     """Curseur de la souris (au demarrage) : image img (bloc 0 d'ARROW.VGA), tampon de sauvegarde
-    (tas) a la taille de la plus grande de ses images (0xd268), image 1 au repos."""
+    (tas) a la size de la plus grande de ses images (0xd268), image 1 au repos."""
     from images import collection
     m.sl(0x84F7, img)
-    n = max(taille_image(m, k, img) for k in range(len(collection(m.collection(img)))))
+    n = max(size_image(m, k, img) for k in range(len(collection(m.collection(img)))))
     m.sl(0x84FD, m.frontiere(0x1058D, n, 0x10))
     m.sw(0x84FB, 1)
 
 
 # --- chargement du cockpit (0x3f068) -------------------------------------------------------------
-def taille_image(m, n, img):
+def size_image(m, n, img):
     """0xd2c2 : octets d'une sauvegarde du rectangle de l'image n (largeur + 3 sous 12 pixels)."""
     from images import collection, mot
     if (img >> 16) & 0xFFFF == 0:
@@ -780,26 +780,26 @@ def F_3f068(m, cls):
     if m.l(0xA88C) != 0:
         raise ia.NonModelise("0x3f20f")
     liste_images(m, 0x2DB2, 0)
-    m.sl(0x8CBE, (m.ds << 16) | m.frontiere(0x4ADF, taille_image(m, 2, m.l(0xA84C)) & 0xFFFF))
+    m.sl(0x8CBE, (m.ds << 16) | m.frontiere(0x4ADF, size_image(m, 2, m.l(0xA84C)) & 0xFFFF))
     m.sl(0x769, 0)
     di = 0
     for si in range(s8(m.b(0xC472))):
         t = m.w(0xC473 + 5 * si)
         if m.w(0x49DE + 0x6F * t) == 0xB:
-            di = max(di, s16(taille_image(m, s16((t - 0x18) * 2 + 1), m.l(0xA864))))
+            di = max(di, s16(size_image(m, s16((t - 0x18) * 2 + 1), m.l(0xA864))))
     if di:
         m.sl(0x769, m.frontiere(0x1058D, di, 0))
     m.sl(0x75F, 0)
     if m.l(0x763) != 0:
         di = 0
         for si in range(8):
-            di = max(di, s16(taille_image(m, si, m.l(0x763))))
+            di = max(di, s16(size_image(m, si, m.l(0x763))))
         if di:
             m.sl(0x75F, m.frontiere(0x1058D, di, 0))
     m.sl(0x926, 0)
     di = 0
     for si in range(9):
-        di = max(di, s16(taille_image(m, si, m.l(0xA864))))
+        di = max(di, s16(size_image(m, si, m.l(0xA864))))
     if di:
         m.sl(0x926, m.frontiere(0x1058D, di, 0))
     for i in range(10, 0, -1):               # 0x22ff2
