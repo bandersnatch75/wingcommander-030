@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# Champs de l'state de departure dont dependent la preparation d'une stage du TrainSim et la loop du
-# flight : le model (mission.F_stage_trainsim, puis N turns de ia.loop_turn avec des entrees
-# scriptees) played depuis l'state de la head de l'stage releve sur l'original (check_ia.py -p, avec
-# STAGE=fname.pkl : state, boundaries) ; une memoire suivie note chaque octet lu before d'avoir ete
-# written (reads de l'state de departure). Compare ensuite au segment des payload de WC.EXE tel que
-# loaded (bench) : un field egal se reconstruit depuis le fname du player, un field different a
-# ete written before l'stage (menus, campagne, flight du begin de campagne).
-# Usage : start_state.py STAGE.pkl... [-n TURNS] [-o resultat.pkl]
+# Fields of the starting state on which the preparation of a TrainSim stage and the flight loop
+# depend : the model (mission.F_stage_trainsim, then N turns of ia.loop_turn with scripted
+# inputs) plays from the state of the head of the stage recorded on the original (check_ia.py -p, with
+# STAGE=file.pkl : state, boundaries) ; a tracked memory notes each byte read before being
+# written (reads of the starting state). Then compared with the data segment of WC.EXE as
+# loaded (bench) : an equal field is rebuilt from the player's file, a different field has
+# been written before the stage (menus, campaign, flight of the start of the campaign).
+# Usage : start_state.py STAGE.pkl... [-n TURNS] [-o result.pkl]
 import pickle
 import struct
 import random
@@ -33,7 +33,7 @@ def _reader():
 
 
 class Tracked(bytearray):
-    """Octets du DGROUP : reads before ecriture notees (indexation directe)."""
+    """Bytes of the DGROUP : reads before writing noted (direct indexing)."""
 
     def __getitem__(self, k):
         self.mem._read(k)
@@ -50,8 +50,8 @@ class MemSuivie(ia.Mem):
         self.d = Tracked(self.d)
         self.d.mem = self
         self.written, self.read = set(), set()
-        self.reader = {}                # octet -> function du model qui l'a lu en first
-        self.loop = None               # entrees scriptees (turns de loop)
+        self.reader = {}                # byte -> function of the model that read it first
+        self.loop = None               # scripted inputs (loop turns)
 
     def _plage(self, k):
         if isinstance(k, slice):
@@ -100,7 +100,7 @@ class MemSuivie(ia.Mem):
         self._write(a, 12)
         super().svec(a, v)
 
-    # turns de loop : sounds et displays without effet, entrees scriptees (comme test_ia68.py)
+    # loop turns : sounds and displays without effect, scripted inputs (like test_ia68.py)
     def sound(self):
         return 0 if self.loop is not None else super().sound()
 
@@ -113,13 +113,13 @@ class MemSuivie(ia.Mem):
         if kind in ("d8d", "cursor"):
             return 0, None
         if not self.loop or self.loop[0][0] != kind:
-            raise ia.NonModelise("entree %s (script)" % kind)
+            raise ia.NonModelise("input %s (script)" % kind)
         _, v, ev = self.loop.pop(0)
         return v, ev
 
 
 def stage_play(m, stage):
-    """L'stage : celle du TrainSim, ou la mission (a, b) de la campagne (6e element du releve)."""
+    """The stage : the TrainSim's, or the campaign mission (a, b) (6th element of the recording)."""
     if len(stage) > 5:
         mission.F_mission(m, *stage[5])
     else:
@@ -181,9 +181,9 @@ def main():
         whole |= t
         fronts.append(stage[0])
     others = [x for x in sorted(whole) if any(av[x] != loaded[x] for av in fronts)]
-    print(f"{len(prep)} raw read before ecriture par la preparation, {len(whole)} en whole "
-          f"(+ {turns} turns) ; {len(whole) - len(others)} equal au DGROUP de WC.EXE loaded, "
-          f"{len(others)} differents :")
+    print(f"{len(prep)} bytes read before writing by the preparation, {len(whole)} in all "
+          f"(+ {turns} turns) ; {len(whole) - len(others)} equal to the DGROUP of WC.EXE loaded, "
+          f"{len(others)} different :")
     for d, f in zones(others):
         vals = " / ".join(bytes(av[d:f + 1]).hex() for av in fronts[:4])
         print(f"  {d:04x}-{f:04x} ({f - d + 1:3d}) {'P' if d in prep else 'B'}  loaded "
@@ -197,8 +197,8 @@ if __name__ == "__main__":
 
 
 def play(stage, departure, turns, seed):
-    """Etape + turns depuis l'state departure (boundaries et entrees de l'stage) -> states after
-    l'stage puis after chaque turn (s'arrete a une branche non modelisee)."""
+    """Stage + turns from the starting state (boundaries and inputs of the stage) -> states after
+    the stage then after each turn (stops at a branch not modelled)."""
     _, _, sounds, disps, entrees = stage[:5]
     m = MemSuivie(departure, test_flight.TABLES)
     m.sounds, m.displays, m.entrees = iter(sounds), iter(disps), iter(entrees)
@@ -223,8 +223,8 @@ def play(stage, departure, turns, seed):
 
 
 def trial(stage, loaded, remove, turns=400, seed=1):
-    """Partie depuis l'state de la head de l'stage, puis depuis le meme state ou les raw remove
-    reprennent leur value de WC.EXE loaded : first turn different (None : aucun)."""
+    """Game from the state of the head of the stage, then from the same state where the removed bytes
+    take back their value of WC.EXE loaded : first different turn (None : none)."""
     ref, nm1 = play(stage, stage[0], turns, seed)
     d = bytearray(stage[0])
     for a in remove:
@@ -240,41 +240,41 @@ def trial(stage, loaded, remove, turns=400, seed=1):
     return None, len(ref)
 
 
-# Etat de la head d'une stage du TrainSim, construit without l'original en marche (mesure :
-# docs/decisions.md 2026-10-24, stage B) : le DGROUP de WC.EXE (zone non initialisee a 0), plus
-# les champs ci-dessous. Tout le rest de ce que la preparation et la loop lisent before de
-# l'write est egal au fname, ou ne depend que de ce qui a ete played before (vecteurs de view de
-# l'image precedente 9F5A..A52A, rest de la root 3F4A.., anciens objects) : taken a 0, comme inside
-# un programme qui vient d'etre loaded.
-VALUES = (                              # (releves sur l'original ; stage C : calcules par le Falcon)
-    (0x80F8, "<h", 0x13, "mode video du PC (0x13)"),
-    (0x84C0, "<i", 20, "delay du double clic (tops)"),
-    (0x76D6, "<h", -1, "manette (-1 : absente)"),
-    (0x3BE0, "<h", 0xE8, "scale de la projection (view du cockpit, 0x3ea73)"),
-    (0xA816, "<4h", (0, 0, 231, 80), "rectangle de la view (0x3ea73)"),
-    (0x8DE6, "<2h", (0x30, 0x8E), "decalage du cockpit : departure des armes (0x3ea73)"),
-    (0xBF32, "<h", 1, "mode de l'scrn du cockpit (0x3f068)"),
+# State of the head of a TrainSim stage, built without the original running (measure :
+# docs/decisions.md 2026-10-24, stage B) : the DGROUP of WC.EXE (uninitialised area at 0), plus
+# the fields below. Everything else the preparation and the loop read before
+# writing it is equal to the file, or only depends on what was played before (view vectors of
+# the previous image 9F5A..A52A, rest of the root 3F4A.., old objects) : set to 0, as in
+# a program just loaded.
+VALUES = (                              # (recorded on the original ; stage C : computed by the Falcon)
+    (0x80F8, "<h", 0x13, "video mode of the PC (0x13)"),
+    (0x84C0, "<i", 20, "delay of the double click (ticks)"),
+    (0x76D6, "<h", -1, "joystick (-1 : absent)"),
+    (0x3BE0, "<h", 0xE8, "scale of the projection (view of the cockpit, 0x3ea73)"),
+    (0xA816, "<4h", (0, 0, 231, 80), "rectangle of the view (0x3ea73)"),
+    (0x8DE6, "<2h", (0x30, 0x8E), "offset of the cockpit : start of the weapons (0x3ea73)"),
+    (0xBF32, "<h", 1, "mode of the cockpit screen (0x3f068)"),
 )
-SEEDS = ((0x3BD0, 4), (0x7728, 5), (0x87F2, 4))   # 0x86b6, 0xae06, rand() du C
-DGROUP_FILE = 0xD6B0                  # raw du DGROUP inside WC.EXE (au-dela : 0)
+SEEDS = ((0x3BD0, 4), (0x7728, 5), (0x87F2, 4))   # 0x86b6, 0xae06, rand() of C
+DGROUP_FILE = 0xD6B0                  # bytes of the DGROUP in WC.EXE (beyond : 0)
 
 
 def dgroup_exe(exe):
-    """DGROUP initial depuis WC.EXE (fname du player)."""
+    """Initial DGROUP from WC.EXE (the player's file)."""
     d = exe[0x1200 + bench.DGROUP * 16:][:DGROUP_FILE]
     return d + bytes(0x10000 - len(d))
 
 
 def state_initial(exe, opponent, seeds=None):
-    """Etat de la head de l'stage du TrainSim contre l'opponent (0 Salthi, 1 Dralthi, 2 Krant,
-    3 Gratha) ; seeds : raw des generateurs au random (default : ceux du fname)."""
+    """State of the head of the TrainSim stage against the opponent (0 Salthi, 1 Dralthi, 2 Krant,
+    3 Gratha) ; seeds : bytes of the random generators (default : those of the file)."""
     d = bytearray(dgroup_exe(exe))
     struct.pack_into("<h", d, 0x3079, opponent)
     for a, f, v, _ in VALUES:
         struct.pack_into(f, d, a, *(v if isinstance(v, tuple) else (v,)))
     for (a, n), g in zip(SEEDS, seeds or ()):
         d[a:a + n] = g
-    # table des files (pour le model : name du fname des missions, number en 1E6E)
+    # table of the files (for the model : name of the missions file, number at 1E6E)
     t = 0xD846
     struct.pack_into("<H", d, 0x8A54, t)
     n = struct.unpack_from("<H", d, 0x1E6E)[0]
@@ -282,42 +282,42 @@ def state_initial(exe, opponent, seeds=None):
     return bytes(d)
 
 
-# Etat de la head de l'stage tel que le Falcon le construit : le fname, l'opponent, les
-# seeds, et les seules constantes de la machine de reference (PC de 1990 sub le DOSBox de GOG) ;
-# le cockpit et la view sont faits par les boundaries du Falcon (boundaries.py).
+# State of the head of the stage as the Falcon builds it : the file, the opponent, the
+# seeds, and only the constants of the reference machine (PC of 1990 under the DOSBox of GOG) ;
+# the cockpit and the view are done by the boundaries of the Falcon (boundaries.py).
 MACHINE = (
-    (0x80F8, "<h", 0x13, "mode video du PC (0x13)"),
-    (0x84C0, "<i", 20, "delay du double clic (tops)"),
-    (0x76D6, "<h", -1, "manette (-1 : absente)"),
-    (0x9D7E, "<i", 36555, "memoire free pour les images (budget de 0x3e96f)"),
-    (0x8CF6, "<B", 0xFF, "marques de la target des communications : aucune (laisse par le jeu)"),
-    (0x76D, "<B", 0xFF, "0x224e6 : rien en cours (laisse par le jeu)"),
-    (0xB04, "<i", -1, "target des communications : aucune (laisse par le jeu)"),
+    (0x80F8, "<h", 0x13, "video mode of the PC (0x13)"),
+    (0x84C0, "<i", 20, "delay of the double click (ticks)"),
+    (0x76D6, "<h", -1, "joystick (-1 : absent)"),
+    (0x9D7E, "<i", 36555, "memory free for the images (budget of 0x3e96f)"),
+    (0x8CF6, "<B", 0xFF, "marks of the target of the communications : none (left by the game)"),
+    (0x76D, "<B", 0xFF, "0x224e6 : nothing in progress (left by the game)"),
+    (0xB04, "<i", -1, "target of the communications : none (left by the game)"),
 )
 
 
-# Fiche du player ([C240], 9e fiche de la table des pilots 98CA ; name, callsign en +0xE,
-# grade en +0x1E), remplie inside l'original par le player a la over du first simulateur de flight ; ici
-# les valeurs par default de l'original (Blair / Maverick) ; le Falcon la demandera au player.
+# Record of the player ([C240], 9th record of the table of the pilots 98CA ; name, callsign at +0xE,
+# rank at +0x1E), filled in the original by the player at the end of the first flight simulator ; here
+# the default values of the original (Blair / Maverick) ; the Falcon will ask the player for it.
 PLAYER = 0x9A42
 NAME_PILOT, CALLSIGN, GRADE = b"Blair", b"Maverick", 0
 
 
-DATE_FILE = 0x17FC                    # begin de la campagne : jour 110, an 2654, 6 h 00 (fname,
-                                         # recopie en C274 au demarrage ; [9556] / [9558] : heure, date)
-PILOTS_FILE = 0x180C                 # fiches de departure des 8 pilots (TANAKA / SPIRIT...) inside le
-                                         # DGROUP du fname : recopiees en 9912 (98CA : leurs addresses)
+DATE_FILE = 0x17FC                    # start of the campaign : day 110, year 2654, 6:00 (file,
+                                         #  copied to C274 at startup ; [9556] / [9558] : time, date)
+PILOTS_FILE = 0x180C                 # starting records of the 8 pilots (TANAKA / SPIRIT...) in the
+                                         #  DGROUP of the file : copied to 9912 (98CA : their addresses)
 
 
 def record_player(d, name=NAME_PILOT, callsign=CALLSIGN, grade=GRADE):
-    """Fiches des pilots au begin de la campagne (mesure : en flight, 9912.. = fname 180C..), fiche du
-    player, date et heure de la campagne (briefing : $D, $T)."""
+    """Records of the pilots at the start of the campaign (measure : in flight, 9912.. = file 180C..), record of the
+    player, date and time of the campaign (briefing : $D, $T)."""
     for k in range(8):
         a = 0x9912 + 0x26 * k
         d[a:a + 0x26] = d[PILOTS_FILE + 0x26 * k:PILOTS_FILE + 0x26 * (k + 1)]
         struct.pack_into("<H", d, 0x98CA + 2 * k, a)
     struct.pack_into("<H", d, 0xC240, PLAYER)
-    d[0xC274:0xC27C] = d[DATE_FILE:DATE_FILE + 8]   # date (jour, annee), heure, minutes
+    d[0xC274:0xC27C] = d[DATE_FILE:DATE_FILE + 8]   # date (day, year), time, minutes
     struct.pack_into("<HH", d, 0x9556, 0xC278, 0xC274)
     d[PLAYER:PLAYER + 0xE] = name[:13].ljust(0xE, b"\0")
     d[PLAYER + 0xE:PLAYER + 0x1E] = callsign[:15].ljust(0x10, b"\0")
@@ -325,21 +325,21 @@ def record_player(d, name=NAME_PILOT, callsign=CALLSIGN, grade=GRADE):
 
 
 def state_falcon(exe, opponent, seeds=None):
-    """Tete d'une stage du TrainSim (opponent 0 a 3), ou d'une mission de la campagne
-    (opponent None : la mission (series, number) est donnee a mission.F_mission ; mesure du
-    2026-10-25 : des 204 raw read before d'etre written qui different du fname, seuls comptent
-    les seeds, les constantes de la machine et les restes du jeu d'before : vecteurs de view de
-    l'image precedente et delais de shot des objects 1-4 (BB8E), taken a 0)."""
+    """Head of a TrainSim stage (opponent 0 to 3), or of a campaign mission
+    (opponent None : the mission (series, number) is given to mission.F_mission ; measure of
+    2026-10-25 : of the 204 bytes read before being written that differ from the file, only count
+    the seeds, the constants of the machine and the leftovers of the previous game : view vectors of
+    the previous image and shot delays of the objects 1-4 (BB8E), set to 0)."""
     d = bytearray(dgroup_exe(exe))
     if opponent is not None:
         struct.pack_into("<h", d, 0x3079, opponent)
-    record_player(d)                      # (lue par la radio seulement : aussi pour VOL.PRG, qui part
-                                         #  de l'state du TrainSim pour la campagne)
+    record_player(d)                      # (read by the radio only : also for VOL.PRG, which starts
+                                         #  from the state of the TrainSim for the campaign)
     for a, f, v, _ in MACHINE:
         struct.pack_into(f, d, a, v)
     for (a, n), g in zip(SEEDS, seeds or ()):
         d[a:a + n] = g
-    t = 0xD846                           # table des files : celle de l'original
+    t = 0xD846                           # table of the files : the original's
     struct.pack_into("<H", d, 0x8A54, t)
     for n, r in table_files().items():
         d[t + 16 * n:t + 16 * n + 16] = r
@@ -347,9 +347,9 @@ def state_falcon(exe, opponent, seeds=None):
 
 
 def table_files():
-    """Table des files du jeu ([8A54] + 16 n), faite au demarrage depuis INSTALL.DAT (copy du
-    player) : enregistrements de 16 raw (name, disk..., number + 1 inside le last octet ; 0xFF :
-    aucun), recopies tels quels a leur number."""
+    """Table of the files of the game ([8A54] + 16 n), made at startup from INSTALL.DAT (the player's
+    copy) : records of 16 bytes (name, disk..., number + 1 in the last byte ; 0xFF :
+    none), copied as they are at their number."""
     d = (mission.GAMEDAT / "INSTALL.DAT").read_bytes()
     t = {}
     for k in range(0, len(d) - 15, 16):
