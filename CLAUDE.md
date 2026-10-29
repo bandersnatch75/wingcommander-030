@@ -1,298 +1,300 @@
 # Wing Commander -> Atari Falcon030 / TT030
 
-Portage personnel (non distribue) de Wing Commander (PC DOS VGA, Origin Systems 1990 ; reference : la version GOG) vers
-l'Atari Falcon030 (puis TT030, CT60), teste sous Hatari sur macOS. Projet construit avec
-l'atari-port-kit (/Users/laurent/Projets/atari-port-kit) : la methode est dans `/Users/laurent/Projets/atari-port-kit/FRAMEWORK.md`. Expliquer les choix, en
-francais.
+Personal port (not distributed) of Wing Commander (PC DOS VGA, Origin Systems 1990 ; reference : the GOG version) to
+the Atari Falcon030 (then TT030, CT60), tested under Hatari on macOS. Project built with
+the atari-port-kit (/Users/laurent/Projets/atari-port-kit) : the method is in `/Users/laurent/Projets/atari-port-kit/FRAMEWORK.md`.
+Code, comments, docs and commit messages in English ; explain the choices to the owner in French.
+Old (French) names -> new : `docs/english-names.txt`.
 
-## Commandes
-- `make` : assemble `src/*.s` -> `build/WINGCOM.PRG` (le jeu) et `build/tests/*.PRG` (variantes
-  de test, outils), donnees generees dans `build/data/` ; tout est copie dans `emu/hd/` (= disque
-  C: du Falcon, a plat).
-- `scripts/run.sh [PROG.PRG]` : Hatari en fenetre (usage interactif) ; `JOYPAD=1` : joypad A
-  emule au clavier.
-- `scripts/shot.sh [PROG.PRG] [VBL] [out.png]` : capture sans fenetre apres N VBL (50/s), dans
-  `shots/`. **Toujours l'utiliser pour verifier un changement visuel**, puis lire le PNG. Le boot
-  EmuTOS prend >200 VBL : capturer a 400 minimum.
-- `scripts/series.sh PROG.PRG VBL NUMBER [STEP]` : serie de captures (animation image par image,
-  avec une variante AUTOTEST).
-- `scripts/keyseq.sh PROG.PRG "t:code ..." VBL N STEP FOLDER` : touches appuyees a t secondes (temps
-  reel), N captures toutes les PAS VBL (ex. la nouvelle campagne : "12:31 30:46 ...").
-- `scripts/keytest.sh PROG.PRG CODE` : maintient une touche (code ST decimal, 77 = droite) et
-  capture 2 images. Toujours faire un temoin avec une touche sans effet (30 = A).
-- `scripts/freeze.sh [folder]` : captures de reference (`-DFREEZE=n`) ; `tools-py/compare_png.py ref
-  autre` : render identique au pixel near ?
-- `scripts/bench.sh PROG.PRG` : mesure ecrite sur la console TOS (Hatari `--conout 2`).
-  **Profiler avant d'optimiser.**
-- `scripts/sound.sh PROG.PRG [VBL] [out.wav]` : enregistre le son (AVI de Hatari -> WAV).
-- `scripts/memtrace.sh PROG.PRG VBL...` : memoire `$3e0-$3ff` d'une version `-DDEBUG_MEM`.
-- `scripts/kit-test.sh` : dossier WING du kit commun `~/Projets/kit-test/` (tout le kit : `~/Projets/kit-test.sh`, a exporter en une fois) ; **tests sur vrai materiel :
-  `docs/hardware-tests.md`, a enrichir a chaque fonction qui depend du materiel**.
-- `scripts/amiga.sh` : l'original dans FS-UAE (si Amiga) ; F12 > Save state pour l'analyse.
-- `scripts/setup-tools.sh` : reinstalle les outils (vasm, vlink, a56, EmuTOS, venv Python).
-- `scripts/gog_hd.sh [folder]` : installe la copie GOG (`orig/gog` par defaut) dans `emu/hd`, comme
-  le joueur (`WC.EXE`, `SM2.EXE`, `GAMEDAT\` a cote du programme).
-- `scripts/dosbox.sh [CYCLES] [wc|sm2]` : l'original dans le DOSBox de GOG, en fenetre (defaut 4000 cycles,
-  comme GOG) ; C: = `emu/dosbox/c` (copie de travail), captures dans `emu/dosbox/capture`
+## Commands
+- `make` : assembles `src/*.s` -> `build/WINGCOM.PRG` (the game) and `build/tests/*.PRG` (test
+  variants, tools), data generated in `build/data/` ; everything is copied to `emu/hd/` (= drive
+  C: of the Falcon, flat).
+- `scripts/run.sh [PROG.PRG]` : Hatari in a window (interactive use) ; `JOYPAD=1` : joypad A
+  emulated on the keyboard.
+- `scripts/shot.sh [PROG.PRG] [VBL] [out.png]` : capture without a window after N VBLs (50/s), in
+  `shots/`. **Always use it to check a visual change**, then read the PNG. The EmuTOS boot
+  takes >200 VBLs : capture at 400 at least.
+- `scripts/series.sh PROG.PRG VBL COUNT [STEP]` : series of captures (animation frame by frame,
+  with an AUTOTEST variant).
+- `scripts/keyseq.sh PROG.PRG "t:code ..." VBL N STEP FOLDER` : keys pressed at t seconds (real
+  time), N captures every STEP VBLs (e.g. the new campaign : "12:31 30:46 ...").
+- `scripts/keytest.sh PROG.PRG CODE` : holds a key down (decimal ST code, 77 = right) and
+  captures 2 frames. Always make a control run with a key without effect (30 = A).
+- `scripts/freeze.sh [folder]` : reference captures (`-DFREEZE=n`) ; `tools-py/compare_png.py ref
+  other` : same rendering to the pixel ?
+- `scripts/bench.sh PROG.PRG` : measure written to the TOS console (Hatari `--conout 2`).
+  **Profile before optimising.**
+- `scripts/sound.sh PROG.PRG [VBL] [out.wav]` : records the sound (Hatari AVI -> WAV).
+- `scripts/memtrace.sh PROG.PRG VBL...` : memory `$3e0-$3ff` of a `-DDEBUG_MEM` version.
+- `scripts/kit-test.sh` : folder WING of the shared kit `~/Projets/kit-test/` (the whole kit : `~/Projets/kit-test.sh`, to export in one go) ; **tests on real hardware :
+  `docs/hardware-tests.md`, to extend with each feature that depends on the hardware**.
+- `scripts/amiga.sh` : the original in FS-UAE (if Amiga) ; F12 > Save state for the analysis.
+- `scripts/setup-tools.sh` : reinstalls the tools (vasm, vlink, a56, EmuTOS, Python venv).
+- `scripts/gog_hd.sh [folder]` : installs the GOG copy (`orig/gog` by default) in `emu/hd`, like
+  the player (`WC.EXE`, `SM2.EXE`, `GAMEDAT\` next to the program).
+- `scripts/dosbox.sh [CYCLES] [wc|sm2]` : the original in GOG's DOSBox, in a window (default 4000 cycles,
+  like GOG) ; C: = `emu/dosbox/c` (working copy), captures in `emu/dosbox/capture`
   (Ctrl+Option+F5 : AVI) ; Ctrl+F11/F12 : cycles -/+ 1000.
-- `tools-py/wc/manifest.py FOLDER [output]` : noms, tailles, md5 d'une copie du jeu ->
-  `data/gog_manifest.txt` (versionne : empreintes seulement).
-- Analyse de la version PC (`tools-py/wc/`, details dans `docs/analysis.md`) : `container.py FILE...`
-  (blocs ; `-x FOLDER` : extraction), `lzw.py` (LZW d'Origin), `images.py FILE [sheet.png]`
-  (images RLE -> planche PNG, palette `GAME.PAL`), `x86.py FILE DEBUT LONGUEUR` (desassemblage
-  x86 16 bits ; image de WC.EXE en `0x1200`).
-  `overlays.py` (overlays VROOMM de WC.EXE), `calls.py ADRESSE...` (appelants d'une fonction).
-  `supertm.py` (code original de mise a l'echelle de SUPERTM.DRV execute dans Unicorn : reference
-  exacte), `scale.py [N]` (reimplementation comparee a l'original, N cas par domaine : 0 ecart
-  attendu ; ~1 min pour 5000 ; avec l'effacement de SUPERTM et les images sans echelle de TM.DRV),
-  `enlarged_cut.py` (traces decoupes de l'agrandissement tourne). Vue du vol : `view.py` (tri
-  0x8818, effacement 0x8897, dessin 0x8939), **`check_view.py [-i FOLDER] [ADVERSAIRE] [STEP
-  [GRAINE]]`** (~1 min / 100 step : DGROUP et buffer de la view compares a l'original a chaque call,
-  0 ecart attendu ; `-i` : images du modele et des ecarts). Cockpit, textes, instruments :
+- `tools-py/wc/manifest.py FOLDER [output]` : names, sizes, md5 of a copy of the game ->
+  `data/gog_manifest.txt` (versioned : fingerprints only).
+- Analysis of the PC version (`tools-py/wc/`, details in `docs/analysis.md`) : `container.py FILE...`
+  (blocks ; `-x FOLDER` : extraction), `lzw.py` (Origin's LZW), `images.py FILE [sheet.png]`
+  (RLE images -> PNG sheet, palette `GAME.PAL`), `x86.py FILE START LENGTH` (16-bit x86
+  disassembly ; image of WC.EXE at `0x1200`).
+  `overlays.py` (VROOMM overlays of WC.EXE), `calls.py ADDRESS...` (callers of a function).
+  `supertm.py` (original scaling code of SUPERTM.DRV executed in Unicorn : exact
+  reference), `scale.py [N]` (reimplementation compared with the original, N cases per domain : 0 gap
+  expected ; ~1 min for 5000 ; with the clearing of SUPERTM and the images without scale of TM.DRV),
+  `enlarged_cut.py` (clipped drawings of the turned enlargement). View of the flight : `view.py` (sort
+  0x8818, clearing 0x8897, drawing 0x8939), **`check_view.py [-i FOLDER] [OPPONENT] [STEP
+  [SEED]]`** (~1 min / 100 steps : DGROUP and buffer of the view compared with the original at each call,
+  0 gap expected ; `-i` : images of the model and of the gaps). Cockpit, texts, instruments :
   `cockpit.py`, `instruments.py`, `wctext.py`, `pilots.py`, `pc.py` ; **`check_pc.py [-p] [-t] [-w]
-  [-n] [-r] [-s SCRIPT] [-i DOSSIER] [ADVERSAIRE] [PAS] [SITE...]`** (~2 s par step : memoire du PC,
-  ecran, DAC compares apres chaque morceau de l'original ; `-p` depuis la preparation, `-t` la souris
-  vise et tire, `-w` pauses entre les vagues, `-n` joueur place au point de navigation choisi tous
-  les 100 pas, `-r` message radio force tous les 60 ; 0 ecart attendu ; docs/analysis.md "Cockpit").
-  **`bench.py [TICKS] [-s script] [-p states.npz] [-i folder]`** : WC.EXE entier dans Unicorn
-  (DOS/BIOS minimaux, horloge 60 Hz deterministe, clavier et souris scriptes, captures VGA) ;
-  `-p` : DGROUP a chaque pas du vol, lu par `state.py states.npz [STEP...]` ; parcours jusqu'au
-  combat du TrainSim : `-s tools-py/wc/scripts/simulator.txt` (docs/analysis.md "Banc de
-  l'original"). Disque : copie neuve de `orig/gog` dans `emu/bench/c` a chaque lancement.
-  Logique du vol : `flight.py` (modele du mouvement, virgule fixe au bit pres), **`test_flight.py [N
-  [PAS [GRAINE]]]`** (~15 s : fonctions originales appelees inside le bench + step reels du combat du
-  TrainSim, 0 ecart attendu) ; `writers.py SCRIPT [N]` (qui ecrit position / vitesse / axes),
-  `step_calls.py SCRIPT [PROFONDEUR]` (arbre des appels d'un pas). IA : `ia.py` (decision,
-  fonction par fonction, de la racine `0x4310f` aux tirs), **`check_ia.py [-t] [-c] [-m MANOEUVRE]
-  [salthi|dralthi|krant|gratha] [PAS [GRAINE]] [FONCTION...]`** (`-t` : le player aimed et tire, `-c` :
-  choc force contre l'adversaire, `-m` : manoeuvre forcee ; FONCTION `5515` : pas complet, DGROUP
-  entier compare a chaque pas ; 30 s a 1 min : DGROUP et valeur rendue de chaque
-  fonction modelisee compares a l'original, 0 ecart attendu ; poignees du pilote du son `0xb343`
-  relevees puis rendues au modele ; `-p` : crochets poses avant le clic sur l'adversaire,
-  preparation de la mission et lancement compris (`tools-py/wc/mission.py`), plus le controle
-  d'ensemble de l'etape du TrainSim jusqu'au premier tour, ~15 s ; **`-s tools-py/wc/scripts/campaign.txt
-  [-p]`** : premiere mission de la campagne (Enyo 1, series 1 mission 0 : briefing, decollage, flight ;
-  ~4 min pour 400 pas ; avec `-p` : preparation, lancement `0x3c0bb` et debut de la boucle
-  compares a `mission.F_mission`, le vol se verifie sans `-p`) ; `STAGE=f.pkl` : etat de la
-  tete de l'etape et frontieres sauves). **`start_state.py STAGE.pkl... [-n TURNS]`** : octets de
-  l'etat de depart lus avant ecriture par l'etape et la boucle, compares a WC.EXE ;
-  `start_state.state_initial(exe, opponent, seeds)` : etat de la tete de l'etape construit
-  depuis WC.EXE (docs/decisions.md, etape B).
-  **Portage 68030 de la logique** (`src/flight.i`, etat du vol en ordre 68000 aux adresses du DGROUP :
-  `state68.py`) : **`scripts/flight68_test.sh [N [GRAINE]]`** (VOLT.PRG dans Hatari, cas tires par
-  `test_flight68.py`, compares au modele : 0 ecart attendu ; `docs/decisions.md` 2026-10-23) ;
-  **`scripts/flight68_object.sh [GRAINE]`** (VOLO.PRG : fonctions d'un objet sur des etats de parties
-  reelles, `STATES=n` : recapturer n etats par adversaire) ; **`scripts/ia68_test.sh [GRAINE
-  [OPS]]`** (~8 min ; IAT.PRG : IA et combats, `src/ia.i`, `src/combat.i`, step complet compris,
-  sur les etats de `capture_combat.py` et des variantes forcees ; DGROUP entier compare au
-  modele, par lots ; Hatari arrete par NatFeats ; `STATES=1` : recapturer ; operation 21 : pas
-  complet en continu, `STEP=n` pas par partie, compares a chaque pas : `STEP=500
-  scripts/ia68_test.sh 1 21`, ~16 min ; operation 22 : turns de la loop du flight `0x6ec3`
-  (`src/loop.i` : commandes, pas, rendu minimal) avec des entrees scriptees, `TURNS=n` :
-  `TURNS=300 scripts/ia68_test.sh 1 22` ; operation 23 : etape du TrainSim depuis WC.EXE puis
-  `TURNS` tours, `src/mission.i` ; operation 24 : mission de la campagne (serie 1, mission 0 :
-  Enyo 1) depuis WC.EXE, lancement `0x3c0bb`, puis `TURNS` tours ; les etats du vol de la campagne
-  (`test_ia68.states_campaign`) portent les cas forces de l'ailier, de l'ordre 3 et des grands
-  vaisseaux).
-  **Boucle du vol sur le Falcon** : `VOL.PRG` (`src/flight_game.s`, interactif : 25 pas/s sur horloge50,
-  clavier et souris par `src/inputs.i` a la maniere du module d'entrees `0xcfc`, affichage de
-  l'original en 68030 : vue, cockpit, textes, instruments (`src/pilots.i`, `text.i`, `cockpit.i`,
-  `instruments.i`, `departure.i`, `scale.i` en 8 bits ; ecran en index converti par `src/display.i`,
-  lignes marquees : true color (defaut) ou 8 bits en plans par `c2p8.i` avec `-DSCREEN8`
-  (`VOLB8.PRG`) ; images, polices et tables : `make_images.py` ->
-  `build/data/images.bin`) ; `-DNO_DISPLAY` : rendu minimal des objets projetes ; part de la tete d'une etape du TrainSim construite depuis WC.EXE
-  (`make_vol.py`, `make VOL_ETAT="capture n" -B build/data/flight_state.bin` : un etat capture),
-  demarre sur le menu du titre (`src/title_menu.i`, boucle `title_menu` : "Start Vega Campaign" ->
-  nouvelle campagne, `new_campaign` : TrainSim impose, Game Over, nom, scores (`src/trainsim.i`), puis
-  le bar (`src/bar.i`, `bar_play` ; `BAR=1 aff68.py`) : la porte -> la chambree (`src/barracks.i`,
-  `barracks_play` ; `BARRACKS=1 aff68.py` ; `-DSTART_BARRACKS` : VOL.PRG commence dans la chambree) :
-  "Mission Hangar" -> le briefing, "Return to the Bar" -> le bar ; Shotglass, les pilotes : leur
-  conversation (`bar_talk` ; `check_anim.py -b k` : contre l'original ; `-DSTART_BAR` : VOL.PRG
-  commence au bar, souris sur Shotglass ; avec `-DSTART_BOARD` : sur le tableau des victoires,
-  `bar_killboard`) ; le TrainSim -> un vol ; en vol, la radio (C, 1-9 : `src/radio.i`, modele
-  `radio.py` ; `KEYS="t:code,..." aff68.py` : touches au tour t ; `check_ia.py -r "step:touche"` ;
-  `-DSTART_MISSION` : VOL.PRG commence par la mission 1, sans briefing) ;
-  touches 1 a 4 : TrainSim contre l'adversaire n ; Echap : sortie ; `MENU=1 aff68.py` : menu compare
-  au modele `title_menu.py`) ; sans affichage : adversaire choisi par 1 a 4 dans les 2 premieres
-  secondes, ou 5 : mission 1 de la campagne
-  (Enyo 1, cockpit du Hornet, tube de lancement ; `-DCAMPAIGN` : forcee ; `VOLAC.PRG` : avec
-  `-DAUTOTEST`, `scripts/shot.sh VOLAC.PRG 360` : tube, 450 : vol vers Nav 1 ; radio forcee au tour 100 : 560,
-  joueur au point au tour 300 : 966 "Objective Reached", sa vague, puis la fin (Echap, tour 400) ; `VOLAS.PRG`
-  (`-DFIELD`) : aussi au point suivant au tour 350, champ d'asteroides de Nav 2 (`scripts/series.sh
-  VOLAS.PRG 1000 16 50` : asteroids de 1050 a 1550), Echap au turn 700 ; `VOLAU.PRG` (`-DAUTOPILOT`) : touche A au turn 30, pilote
-  automatique (`scripts/series.sh VOLAU.PRG 400 16 25` : cinematique, puis le cockpit vers 775) ; `VOLMO.PRG` (`-DDEATH=200`) : joueur
-  mort au tour 200 (AE = 4 force), cinematique de la mort et fondu au noir (`src/death.i` ; `scripts/series.sh VOLMO.PRG 600
-  24 25`), puis over de la mission et funeral (`src/funeral.i` ; `scripts/series.sh VOLMO.PRG 900 40 50`) ; `VOLEJ.PRG` (`-DEJECTION=200`) : ejection au turn 200 (AE = 2 force ; `src/ejection.i` ;
-  `scripts/series.sh VOLEJ.PRG 600 48 40`) ; `VOLAN.PRG` (`-DLANDING=200`) : au tour 200 joueur
-  devant le porte-avions, appontage, debriefing au hangar, bilan, debriefing du commandant
+  [-n] [-r] [-s SCRIPT] [-i FOLDER] [OPPONENT] [STEP] [SITE...]`** (~2 s per step : memory of the PC,
+  screen, DAC compared after each piece of the original ; `-p` from the preparation, `-t` the mouse
+  aims and fires, `-w` pauses between the waves, `-n` player placed at the chosen navigation point every
+  100 steps, `-r` radio message forced every 60 ; 0 gap expected ; docs/analysis.md "Cockpit").
+  **`bench.py [TICKS] [-s script] [-p states.npz] [-i folder]`** : the whole WC.EXE in Unicorn
+  (minimal DOS/BIOS, deterministic 60 Hz clock, scripted keyboard and mouse, VGA captures) ;
+  `-p` : DGROUP at each flight step, read by `state.py states.npz [STEP...]` ; path up to the
+  combat of the TrainSim : `-s tools-py/wc/scripts/simulator.txt` (docs/analysis.md "Bench of
+  the original"). Disk : fresh copy of `orig/gog` in `emu/bench/c` at each launch.
+  Flight logic : `flight.py` (model of the motion, fixed point to the bit), **`test_flight.py [N
+  [STEP [SEED]]]`** (~15 s : original functions called in the bench + real steps of the combat of the
+  TrainSim, 0 gap expected) ; `writers.py SCRIPT [N]` (who writes position / speed / axes),
+  `step_calls.py SCRIPT [DEPTH]` (tree of the calls of a step). AI : `ia.py` (decision,
+  function by function, from the root `0x4310f` to the shots), **`check_ia.py [-t] [-c] [-m MANOEUVRE]
+  [salthi|dralthi|krant|gratha] [STEP [SEED]] [FUNCTION...]`** (`-t` : the player aims and fires, `-c` :
+  forced impact against the opponent, `-m` : forced manoeuvre ; FUNCTION `5515` : full step, whole DGROUP
+  compared at each step ; 30 s to 1 min : DGROUP and value returned by each
+  modelled function compared with the original, 0 gap expected ; handles of the sound driver `0xb343`
+  recorded then given back to the model ; `-p` : hooks placed before the click on the opponent,
+  preparation of the mission and launch included (`tools-py/wc/mission.py`), plus the overall check
+  of the TrainSim stage up to the first turn, ~15 s ; **`-s tools-py/wc/scripts/campaign.txt
+  [-p]`** : first mission of the campaign (Enyo 1, series 1 mission 0 : briefing, take-off, flight ;
+  ~4 min for 400 steps ; with `-p` : preparation, launch `0x3c0bb` and start of the loop
+  compared with `mission.F_mission`, the flight is checked without `-p`) ; `STAGE=f.pkl` : state of the
+  head of the stage and boundaries saved). **`start_state.py STAGE.pkl... [-n TURNS]`** : bytes of
+  the starting state read before being written by the stage and the loop, compared with WC.EXE ;
+  `start_state.state_initial(exe, opponent, seeds)` : state of the head of the stage built
+  from WC.EXE (docs/decisions.md, stage B).
+  **68030 port of the logic** (`src/flight.i`, flight state in 68000 order at the addresses of the DGROUP :
+  `state68.py`) : **`scripts/flight68_test.sh [N [SEED]]`** (VOLT.PRG in Hatari, cases drawn by
+  `test_flight68.py`, compared with the model : 0 gap expected ; `docs/decisions.md` 2026-10-23) ;
+  **`scripts/flight68_object.sh [SEED]`** (VOLO.PRG : functions of an object on states of real
+  games, `STATES=n` : capture again n states per opponent) ; **`scripts/ia68_test.sh [SEED
+  [OPS]]`** (~8 min ; IAT.PRG : AI and combats, `src/ia.i`, `src/combat.i`, full step included,
+  on the states of `capture_combat.py` and forced variants ; whole DGROUP compared with the
+  model, in lots ; Hatari stopped by NatFeats ; `STATES=1` : capture again ; operation 21 : full step
+  continuous, `STEP=n` steps per game, compared at each step : `STEP=500
+  scripts/ia68_test.sh 1 21`, ~16 min ; operation 22 : turns of the flight loop `0x6ec3`
+  (`src/loop.i` : commands, step, minimal rendering) with scripted inputs, `TURNS=n` :
+  `TURNS=300 scripts/ia68_test.sh 1 22` ; operation 23 : TrainSim stage from WC.EXE then
+  `TURNS` turns, `src/mission.i` ; operation 24 : campaign mission (series 1, mission 0 :
+  Enyo 1) from WC.EXE, launch `0x3c0bb`, then `TURNS` turns ; the flight states of the campaign
+  (`test_ia68.states_campaign`) carry the forced cases of the wingman, of order 3 and of the big
+  ships).
+  **Flight loop on the Falcon** : `VOL.PRG` (`src/flight_game.s`, interactive : 25 steps/s on clock50,
+  keyboard and mouse by `src/inputs.i` the way of the input module `0xcfc`, display of
+  the original in 68030 : view, cockpit, texts, instruments (`src/pilots.i`, `text.i`, `cockpit.i`,
+  `instruments.i`, `departure.i`, `scale.i` in 8 bits ; screen in index converted by `src/display.i`,
+  marked lines : true colour (default) or 8 bits in planes by `c2p8.i` with `-DSCREEN8`
+  (`VOLB8.PRG`) ; images, fonts and tables : `make_images.py` ->
+  `build/data/images.bin`) ; `-DNO_DISPLAY` : minimal rendering of the projected objects ; starts from the head of a TrainSim stage built from WC.EXE
+  (`make_vol.py`, `make VOL_STATE="capture n" -B build/data/flight_state.bin` : a captured state),
+  starts on the title menu (`src/title_menu.i`, loop `title_menu` : "Start Vega Campaign" ->
+  new campaign, `new_campaign` : TrainSim imposed, Game Over, name, scores (`src/trainsim.i`), then
+  the bar (`src/bar.i`, `bar_play` ; `BAR=1 aff68.py`) : the door -> the barracks (`src/barracks.i`,
+  `barracks_play` ; `BARRACKS=1 aff68.py` ; `-DSTART_BARRACKS` : VOL.PRG starts in the barracks) :
+  "Mission Hangar" -> the briefing, "Return to the Bar" -> the bar ; Shotglass, the pilots : their
+  conversation (`bar_talk` ; `check_anim.py -b k` : against the original ; `-DSTART_BAR` : VOL.PRG
+  starts in the bar, mouse on Shotglass ; with `-DSTART_BOARD` : on the killboard,
+  `bar_killboard`) ; the TrainSim -> a flight ; in flight, the radio (C, 1-9 : `src/radio.i`, model
+  `radio.py` ; `KEYS="t:code,..." aff68.py` : keys at turn t ; `check_ia.py -r "step:key"` ;
+  `-DSTART_MISSION` : VOL.PRG starts with mission 1, without briefing) ;
+  keys 1 to 4 : TrainSim against opponent n ; Esc : exit ; `MENU=1 aff68.py` : menu compared
+  with the model `title_menu.py`) ; without display : opponent chosen by 1 to 4 in the first 2
+  seconds, or 5 : mission 1 of the campaign
+  (Enyo 1, cockpit of the Hornet, launch tube ; `-DCAMPAIGN` : forced ; `VOLAC.PRG` : with
+  `-DAUTOTEST`, `scripts/shot.sh VOLAC.PRG 360` : tube, 450 : flight towards Nav 1 ; radio forced at turn 100 : 560,
+  player at the point at turn 300 : 966 "Objective Reached", its wave, then the end (Esc, turn 400) ; `VOLAS.PRG`
+  (`-DFIELD`) : also at the next point at turn 350, asteroid field of Nav 2 (`scripts/series.sh
+  VOLAS.PRG 1000 16 50` : asteroids from 1050 to 1550), Esc at turn 700 ; `VOLAU.PRG` (`-DAUTOPILOT`) : key A at turn 30, auto
+  pilot (`scripts/series.sh VOLAU.PRG 400 16 25` : cinematic, then the cockpit around 775) ; `VOLMO.PRG` (`-DDEATH=200`) : player
+  dead at turn 200 (AE = 4 forced), cinematic of the death and fade to black (`src/death.i` ; `scripts/series.sh VOLMO.PRG 600
+  24 25`), then end of the mission and funeral (`src/funeral.i` ; `scripts/series.sh VOLMO.PRG 900 40 50`) ; `VOLEJ.PRG` (`-DEJECTION=200`) : ejection at turn 200 (AE = 2 forced ; `src/ejection.i` ;
+  `scripts/series.sh VOLEJ.PRG 600 48 40`) ; `VOLAN.PRG` (`-DLANDING=200`) : at turn 200 player
+  in front of the carrier, landing, debriefing in the hangar, summary, debriefing of the commander
   (`src/landing.i`, `src/debriefing.i`, `src/mission_end.i`, `briefing.i` ;
-  `scripts/series.sh VOLAN.PRG 600 40 40`, `VOLAN.PRG 1500 16 40`) ; avant la mission de la
-  campagne, briefing anime (scenes, plan, sous-titres ; 7 pas de 70 Hz toutes les 5 VBL) :
-  `src/briefing.i`, Espace / Echap ; `VOLBR.PRG` : VOLAC avec le briefing, `scripts/series.sh
-  VOLBR.PRG 500 24 150` : whole le briefing), preparation de la
-  mission et lancement en 68030 : `src/mission.i`, donnees `make_mission.py` -> `mission.bin`) ;
-  `VOLA.PRG` (`-DAUTOTEST=1` : commandes simulees, Echap au tour 400 : `scripts/shot.sh VOLA.PRG
-  600`, message de over to VBL 1250) ; `VOLB.PRG` (`-DBENCH=1` : 300 turns d'affilee, time du turn
-  et de la conversion, puis des tours sans image, puis de chaque affichage : `scripts/bench.sh VOLB.PRG 6000` ;
-  budget 40 ms). Images sautees : quand plusieurs tours sont dus, tous sauf le dernier passent sans image
-  (`disp_skip`, `cockpit.i` ; `world.py` : `m.skip`) ; `-DIMAGE_EVERY=n` : une image tous les n tours
-  (test) ; `SKIP=n tools-py/wc/aff68.py ...` : verification ; `-DCHECK_TC` (VOL) : image true color comparee
-  a l'ecran en index a chaque image, pixels faux dans le message de fin ; `flight_fast` (mis par le
-  programme sauf sur 68060 ; `FAST=0` dans aff68) : `mulu.l` / `divu.l` 64 bits dans flight.i et ia.i (`fm_r`) ;
-  `flight_factors_ready` (a appeler au lancement, a5 = etat) : table des facteurs de vol_facteur ;
-  **`CACHE=1 tools-py/wc/memprof68.py [ADV [TURNS [SKIP]]]`** : cout par routine et par affichage
-  (Unicorn, cache de donnees du 68030 simule sur 8 placements ; 12,4 cycles par mot + 4,9 par
-  instruction, ajuste sur le vrai 030 ; `SUB=r1,r2` : sous-routines, `MISSES=n` : conflits de cache) ;
-  le profil de Hatari sous-estime.
-  Score du TrainSim (toutes les versions de VOL, depuis le 2026-10-28) : sur le mur au-dessus de la vue,
-  seules les fins changees refaites (`SCORE_SCREEN`, pose par flight_game.s) ; `-DSCORE_VIEW` : dans la vue comme
-  l'original (`VOLBV.PRG` : mesure) ; aff68 / memprof68 assemblent sans (rendu de reference compare au
-  modele) : `DEFS=SCORE_SCREEN` pour la variante.
-  Projection sur le DSP (`-DDSP_GEOM`, `src/geom.a56` charge par `src/loader.a56`, docs/dsp_geometry.md) :
-  `VOLG.PRG`, `VOLAG.PRG`, `VOLBG.PRG` ; `scripts/geom_test.sh [N]` (DSPT.PRG : calculs et projection du DSP
-  contre le modele, temps), `scripts/geom_tip.sh` (sommes du DGROUP par tour, avec / sans DSP, `-DSUM_STATE`),
-  `DEFS=DSP_GEOM aff68.py` (port hote emule par le modele). a56 : `jclr #n,x:addr` en adresse courte.
-  Relance (DSP par Dsp_ExecBoot, commande 8 d'arret en sortie) : `RELVOLG.PRG` (deux fois `VOLRG.PRG`,
-  `-DNO_WAIT`). P interne du DSP : routines chaudes avant `end_int` (< $200, verifie par dsp.py).
-  `scripts/profile_flight.sh [DEBUT [END [N]]]` : profileur de Hatari en vol (`-DPROFILE`).
-  **Affichage 68030 contre le monde du Falcon en Python** : `tools-py/wc/aff68.py [ADVERSAIRE
-  [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 turns : DGROUP, scrn, view, tas,
-  DAC compares a `world.py` apres l'etape et chaque tour ; `KEEP=begin-over` : ecritures dans le
-  DGROUP avec la routine ; campagne : `AUTO=n` touche A au tour n (images des cinematiques comparees ;
-  `CINE=folder` : PNG), `EJECT=n` Ctrl E au tour n (ejection ; `LOST=1` : pilote perdu), `LANDING=n` appontage (et debriefing, fin de mission ; `SERIES_END=n` : fin de la serie ; `WINGMAN_DEAD=p` : ailier p mort, ses funerailles), `NAV=n` /
-  `RADIO=n` forcent arrivees et messages radio,
-  `NAV_CASE=n` : n arrivees forcees appelees directement ; `BRIEFING=1` : repliques du briefing pas a pas).
-  Briefing contre l'original : `tools-py/wc/check_briefing.py [-d] [SERIE NUMERO]` (-d : debriefing du commandant) (banc, ~30 s : chaque
-  sous-titre au pixel pres), `tools-py/wc/check_scenes.py [-d]` (~1 min : premiere image de chaque
-  scene), `tools-py/wc/check_map.py [-i FOLDER]` (~40 s : plan de navigation, `navmap.py`),
-  `tools-py/wc/check_anim.py [-d] [-i FOLDER]` (~1 min 30 : animations, image par image) ; `BRIEFING_PNG=folder` avec `BRIEFING=1` : ecrans du 68030. A lancer apres chaque changement de
-  l'affichage ou de la logique.
-  `zmbv.py FILE.avi [-p FOLDER]` : video de DOSBox (ZMBV) -> trames changees par seconde (et une
-  image PNG par seconde) : mesure de la cadence de l'original.
-- Prototype du moteur (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`
-  (`-DENGINE=8|16|816`, interactifs), `PROTO8B` / `PROTO16B` / `PROT816B` (`-DBENCH=1` :
+  `scripts/series.sh VOLAN.PRG 600 40 40`, `VOLAN.PRG 1500 16 40`) ; before the mission of the
+  campaign, animated briefing (scenes, map, subtitles ; 7 steps of 70 Hz every 5 VBLs) :
+  `src/briefing.i`, Space / Esc ; `VOLBR.PRG` : VOLAC with the briefing, `scripts/series.sh
+  VOLBR.PRG 500 24 150` : the whole briefing), preparation of the
+  mission and launch in 68030 : `src/mission.i`, data `make_mission.py` -> `mission.bin`) ;
+  `VOLA.PRG` (`-DAUTOTEST=1` : simulated commands, Esc at turn 400 : `scripts/shot.sh VOLA.PRG
+  600`, end message around VBL 1250) ; `VOLB.PRG` (`-DBENCH=1` : 300 turns in a row, time of the turn
+  and of the conversion, then turns without a frame, then of each display : `scripts/bench.sh VOLB.PRG 6000` ;
+  budget 40 ms). Skipped frames : when several turns are due, all but the last pass without a frame
+  (`disp_skip`, `cockpit.i` ; `world.py` : `m.skip`) ; `-DIMAGE_EVERY=n` : one frame every n turns
+  (test) ; `SKIP=n tools-py/wc/aff68.py ...` : check ; `-DCHECK_TC` (VOL) : true colour frame compared
+  with the screen in index at each frame, wrong pixels in the end message ; `flight_fast` (set by the
+  program except on 68060 ; `FAST=0` in aff68) : 64-bit `mulu.l` / `divu.l` in flight.i and ia.i (`fm_r`) ;
+  `flight_factors_ready` (to call at the launch, a5 = state) : table of the factors of flight_factor ;
+  **`CACHE=1 tools-py/wc/memprof68.py [OPP [TURNS [SKIP]]]`** : cost per routine and per display
+  (Unicorn, data cache of the 68030 simulated over 8 placements ; 12.4 cycles per word + 4.9 per
+  instruction, fitted on the real 030 ; `SUB=r1,r2` : subroutines, `MISSES=n` : cache conflicts) ;
+  Hatari's profile underestimates.
+  Score of the TrainSim (all versions of VOL, since 2026-10-28) : on the wall above the view,
+  only the changed ends redrawn (`SCORE_SCREEN`, set by flight_game.s) ; `-DSCORE_VIEW` : in the view like
+  the original (`VOLBV.PRG` : measure) ; aff68 / memprof68 assemble without it (reference rendering compared with the
+  model) : `DEFS=SCORE_SCREEN` for the variant.
+  Projection on the DSP (`-DDSP_GEOM`, `src/geom.a56` loaded by `src/loader.a56`, docs/dsp_geometry.md) :
+  `VOLG.PRG`, `VOLAG.PRG`, `VOLBG.PRG` ; `scripts/geom_test.sh [N]` (DSPT.PRG : computations and projection of the DSP
+  against the model, time), `scripts/geom_tip.sh` (sums of the DGROUP per turn, with / without DSP, `-DSUM_STATE`),
+  `DEFS=DSP_GEOM aff68.py` (host port emulated by the model). a56 : `jclr #n,x:addr` with a short address.
+  Relaunch (DSP by Dsp_ExecBoot, stop command 8 at the exit) : `RELVOLG.PRG` (twice `VOLRG.PRG`,
+  `-DNO_WAIT`). Internal P of the DSP : hot routines before `end_int` (< $200, checked by dsp.py).
+  `scripts/profile_flight.sh [START [END [N]]]` : Hatari's profiler in flight (`-DPROFILE`).
+  **68030 display against the world of the Falcon in Python** : `tools-py/wc/aff68.py [OPPONENT
+  [TURNS [SEED]]] [-i FILE.png]` (Unicorn, ~15 s for 1 000 turns : DGROUP, screen, view, heap,
+  DAC compared with `world.py` after the stage and each turn ; `KEEP=start-end` : writes into the
+  DGROUP with the routine ; campaign : `AUTO=n` key A at turn n (images of the cinematics compared ;
+  `CINE=folder` : PNG), `EJECT=n` Ctrl E at turn n (ejection ; `LOST=1` : pilot lost), `LANDING=n` landing (and debriefing, end of mission ; `SERIES_END=n` : end of the series ; `WINGMAN_DEAD=p` : wingman p dead, his funeral), `NAV=n` /
+  `RADIO=n` force arrivals and radio messages,
+  `NAV_CASE=n` : n forced arrivals called directly ; `BRIEFING=1` : lines of the briefing step by step).
+  Briefing against the original : `tools-py/wc/check_briefing.py [-d] [SERIES NUMBER]` (-d : debriefing of the commander) (bench, ~30 s : each
+  subtitle to the pixel), `tools-py/wc/check_scenes.py [-d]` (~1 min : first image of each
+  scene), `tools-py/wc/check_map.py [-i FOLDER]` (~40 s : navigation map, `navmap.py`),
+  `tools-py/wc/check_anim.py [-d] [-i FOLDER]` (~1 min 30 : animations, image by image) ; `BRIEFING_PNG=folder` with `BRIEFING=1` : screens of the 68030. To run after each change of
+  the display or of the logic.
+  `zmbv.py FILE.avi [-p FOLDER]` : DOSBox video (ZMBV) -> changed frames per second (and one
+  PNG image per second) : measure of the frame rate of the original.
+- Prototype of the engine (`src/proto.s`, `docs/prototype.md`) : `PROTO8` / `PROTO16` / `PROTO816`
+  (`-DENGINE=8|16|816`, interactive), `PROTO8B` / `PROTO16B` / `PROT816B` (`-DBENCH=1` :
   `scripts/bench.sh PROTO16B.PRG 4000`) ; `make PROTO_OPTS=-DFREEZE=n -B build/tests/PROTO16.PRG`
-  puis `scripts/shot.sh PROTO16.PRG 450` et `tools-py/proto_ref.py n capture.png 16` (rendu de
-  reference, 0 pixel d'ecart attendu) ; `tools-py/proto_orig.py n...` : la reference comparee a la scene
-  dessinee par le code original (SUPERTM.DRV dans Unicorn). Donnees : `tools-py/make_proto.py` (copie GOG).
-  `-DROT=1` (`PROT16R`, `PROT16RB`) : vaisseaux reduits tournes par `src/scale.i` ; `-DDIRTY=1`
-  (`PROT16S`, `PROT16SB`, 16 bits) : rectangles sales (effacement et cockpit limites aux vaisseaux) ;
-  **verification : `scripts/dirty_check.sh [STEP...]`** (pas 0 a n rendus a la suite, `-DSEQUENCE=1`,
-  captures avec et sans SALE identiques attendues).
-- Profil : `scripts/profile.sh [STEP [N]]` (profileur de Hatari sur le pas PAS rendu sans fin,
-  `-DPROFILE_STEP`, `OPTS` : variante ; cycles et defauts du cache d'instructions par adresse).
-  **Profiler avec lui avant d'optimiser** : le cache d'instructions de 256 octets decide souvent.
-  Prototype, mesures sans le TOS a la VBL : `-DNO_FLOPPY=1` (`flock`), `-DVBL_BARE=1` (VBL
-  reduite aux compteurs ; ecran plus change par le TOS : mesures seulement) : ~0,5 ms par image.
-- Rotation et mise a l'echelle sur le 68030 : `src/scale.i` (`scl_draw` : tous les cas de
-  SUPERTM ; `rot_reduced` ; `scale_enl.i` + `scale_dec.i` : agrandissement tourne et ses traces
-  decoupes, 16 bits ; `scale_straight.i` : 0/90/180/270 ; `SCL_BPP` 1 ou 2 ; `-DSCL_PROFILE=1` : sans
-  les boucles de pixels de la reduction). Prototype : `-DANGLE0=1` (angle 0 par `rot_straight`).
-  **Verification : `scripts/scale_test.sh [N [GRAINE]]`** (Hatari : `ECHT.PRG`, `BPP=2` :
-  `ECHT16.PRG` ; cas tires par `tools-py/wc/test_scale.py`, compares a `scale.py`, 0 ecart
-  attendu ; `S="SMIN SMAX [1]"` : plage d'echelles, angles droits) ; rapide, sur l'hote :
-  `tools-py/wc/scale68.py [N [GRAINE [BPP [SMIN SMAX [DROITS]]]]]` (la routine dans
-  Unicorn ; `SCL_SRC=fname` : une autre version). Mesure : `scripts/bench.sh ECHB.PRG` ; par plage
-  d'echelles : `scripts/scale_measure.sh ["8 48,48 128"]` (`OPTS=-D...` : variante ; cas tires par
-  `test_scale.py case N GRAINE SMIN SMAX`).
-  **Noms des programmes en 8.3** : un nom de 9 lettres est tronque par le GEMDOS (autre programme
-  lance).
-- Variantes : `DEMO.PRG` (squelette du kit : degrade + carre, fleches/Espace/Echap), `DEMOT.PRG`
-  (`-DAUTOTEST=1`) ; outils `BANCMEM.PRG`, `RASTEST.PRG` (liste tenue a jour : nom, options, a quoi elle sert).
+  then `scripts/shot.sh PROTO16.PRG 450` and `tools-py/proto_ref.py n capture.png 16` (reference
+  rendering, 0 pixel of gap expected) ; `tools-py/proto_orig.py n...` : the reference compared with the scene
+  drawn by the original code (SUPERTM.DRV in Unicorn). Data : `tools-py/make_proto.py` (GOG copy).
+  `-DROT=1` (`PROT16R`, `PROT16RB`) : reduced ships turned by `src/scale.i` ; `-DDIRTY=1`
+  (`PROT16S`, `PROT16SB`, 16 bits) : dirty rectangles (clearing and cockpit limited to the ships) ;
+  **check : `scripts/dirty_check.sh [STEP...]`** (steps 0 to n rendered in a row, `-DSEQUENCE=1`,
+  captures with and without DIRTY identical expected).
+- Profile : `scripts/profile.sh [STEP [N]]` (Hatari's profiler on step STEP rendered endlessly,
+  `-DPROFILE_STEP`, `OPTS` : variant ; cycles and instruction cache misses per address).
+  **Profile with it before optimising** : the 256-byte instruction cache often decides.
+  Prototype, measures without the TOS at the VBL : `-DNO_FLOPPY=1` (`flock`), `-DVBL_BARE=1` (VBL
+  reduced to the counters ; screen no longer changed by the TOS : measures only) : ~0.5 ms per frame.
+- Rotation and scaling on the 68030 : `src/scale.i` (`scl_draw` : all the cases of
+  SUPERTM ; `rot_reduced` ; `scale_enl.i` + `scale_dec.i` : turned enlargement and its clipped
+  drawings, 16 bits ; `scale_straight.i` : 0/90/180/270 ; `SCL_BPP` 1 or 2 ; `-DSCL_PROFILE=1` : without
+  the pixel loops of the reduction). Prototype : `-DANGLE0=1` (angle 0 by `rot_straight`).
+  **Check : `scripts/scale_test.sh [N [SEED]]`** (Hatari : `ECHT.PRG`, `BPP=2` :
+  `ECHT16.PRG` ; cases drawn by `tools-py/wc/test_scale.py`, compared with `scale.py`, 0 gap
+  expected ; `S="SMIN SMAX [1]"` : range of scales, right angles) ; fast, on the host :
+  `tools-py/wc/scale68.py [N [SEED [BPP [SMIN SMAX [STRAIGHT]]]]]` (the routine in
+  Unicorn ; `SCL_SRC=file` : another version). Measure : `scripts/bench.sh ECHB.PRG` ; per range
+  of scales : `scripts/scale_measure.sh ["8 48,48 128"]` (`OPTS=-D...` : variant ; cases drawn by
+  `test_scale.py case N SEED SMIN SMAX`).
+  **Program names in 8.3** : a name of 9 letters is truncated by GEMDOS (another program
+  launched).
+- Variants : `DEMO.PRG` (skeleton of the kit : gradient + square, arrows/Space/Esc), `DEMOT.PRG`
+  (`-DAUTOTEST=1`) ; tools `BANCMEM.PRG`, `RASTEST.PRG` (list kept up to date : name, options, what it is for).
 
-## Outils
-- Assembleur : vasm (syntaxe Motorola, `tools/bin/vasmm68k_mot`), sortie TOS directe (`-Ftos`).
-- DSP56001 : a56 (`tools/bin/a56`), via `tools-py/dsp.py`. a56 : pas d'etiquettes locales,
-  `movec` pour les registres `m`, registre d'adresse utilisable une instruction apres son
-  chargement (pipeline).
-- Emulateur : `/Applications/Hatari.app` (v2.6.1). Options dans `scripts/hatari-common.sh` :
-  Falcon 16 MHz, 14 Mo, RGB PAL 50 Hz, EmuTOS 1.4 FR. `MONITOR=vga`, `MACHINE=tt`,
+## Tools
+- Assembler : vasm (Motorola syntax, `tools/bin/vasmm68k_mot`), direct TOS output (`-Ftos`).
+- DSP56001 : a56 (`tools/bin/a56`), through `tools-py/dsp.py`. a56 : no local labels,
+  `movec` for the `m` registers, an address register is usable one instruction after it is
+  loaded (pipeline).
+- Emulator : `/Applications/Hatari.app` (v2.6.1). Options in `scripts/hatari-common.sh` :
+  Falcon 16 MHz, 14 MB, RGB PAL 50 Hz, EmuTOS 1.4 FR. `MONITOR=vga`, `MACHINE=tt`,
   `CPULEVEL=6 CPUCLOCK=32` (68060), `MEMSIZE=4`, `HATARI_EXTRA="--addr24 off --ttram 64"`.
-- Python : `tools/venv/bin/python` (capstone, pillow, numpy, unicorn). Outils dans `tools-py/`.
-- Original de reference : PC DOS, version GOG (WC1 + Secret Missions 1 et 2), copiee dans `orig/gog`
-  (depuis `/Applications/Wing Commander.app/Contents/Resources/game`) ; s'y joue dans le DOSBox
-  fourni (`dosboxWC.conf`, `cycles=4000`).
-- Aide a l'analyse seulement (jamais executee ni livree) : Amiga CD32 ("Dangerous Streets & Wing
+- Python : `tools/venv/bin/python` (capstone, pillow, numpy, unicorn). Tools in `tools-py/`.
+- Reference original : PC DOS, GOG version (WC1 + Secret Missions 1 and 2), copied into `orig/gog`
+  (from `/Applications/Wing Commander.app/Contents/Resources/game`) ; played in the provided DOSBox
+  (`dosboxWC.conf`, `cycles=4000`).
+- Analysis help only (never executed nor delivered) : Amiga CD32 ("Dangerous Streets & Wing
   Commander", Europe), `~/Downloads/Dangerous Streets  Wing Commander (Europe) (EnFrDeIt)/` ; FS-UAE.
-- Analyse de l'original : `docs/analysis.md` (a tenir a jour).
+- Analysis of the original : `docs/analysis.md` (to keep up to date).
 
-## Arborescence
-- `src/` : sources assembleur 68030 (`falcon.i`, `ikbd.i`, `lzb.i` : socle du kit)
-- `scripts/` : build, lancement, captures, mesures
-- `tools-py/`, `tools-c/` : outils d'analyse, de conversion, de compression
-- `docs/` : analyse de l'original, decisions, mesures, tests sur vrai materiel
-- `data/` : fichiers versionnes sans donnees du jeu (manifeste)
-- `orig/`, `assets/extracted/`, `assets/state/`, `emu/amiga/` : donnees du jeu original, etats
-  sauvegardes, ROM - **gitignore, ne jamais committer**
+## Layout
+- `src/` : 68030 assembler sources (`falcon.i`, `ikbd.i`, `lzb.i` : base of the kit)
+- `scripts/` : build, run, captures, measures
+- `tools-py/`, `tools-c/` : analysis, conversion and compression tools
+- `docs/` : analysis of the original, decisions, measures, tests on real hardware
+- `data/` : versioned files without data of the game (manifest)
+- `orig/`, `assets/extracted/`, `assets/state/`, `emu/amiga/` : data of the original game, saved
+  states, ROM - **gitignored, never commit**
 
-## Decisions d'architecture (a respecter)
-1. **Logique du jeu a 50 Hz fixe**, independante de l'affichage : un "tick" par VBL de 50 Hz
-   (`clock50`). Toutes les vitesses, timers et animations en ticks de 50 Hz (on reprend les
-   valeurs de l'original telles quelles). Ne jamais ecrire de logique "par image affichee".
-2. **Rendu separe de la logique**, organise par couche : la logique produit un etat, le rendu le
-   dessine. Passer de 25 a 50 img/s doit rester un travail sur le rendu seul.
-3. **Moteur** : prototype mesure (`docs/prototype.md`) : pire ecran du vol en true color 16 bits
-   direct 25,4 ms (Hatari), 8 bits + conversion en plans 83,4 ms (ecarte). **Decision provisoire
-   (2026-10-21) : true color 16 bits (RGB565), dessin direct** ; a revoir apres les tests sur vrai
-   Falcon (vol de bus du Videl non emule : `docs/hardware-tests.md` P1-P5). Variante chunky gardee
-   (option `CHUNKY`) pour le TT (plans) et la CT60.
-4. **Feuille de route** : d'abord une version conforme a l'original (14 Mo, peu de compromis),
-   rendu de reference "Quality" identique au pixel pres ; puis variante 4 Mo, 50 img/s, TT, CT60.
-   Ne pas fermer ces portes (donnees precalculables au chargement, rendu par couche).
-5. **Le joueur apporte sa copie GOG** (`docs/decisions.md` 2026-10-20) : le programme et le depot ne
-   contiennent ni donnees ni code de l'original ; le Falcon reconnait la version (manifeste),
-   convertit lui-meme les donnees (convertisseur 68030 identique octet pour octet au modele Python),
-   lit les tables du jeu dans les fichiers du joueur (jamais recopiees dans nos sources) ; logique
-   reimplementee d'apres `docs/analysis.md`, pas de desassemblage transcrit dans les sources.
-6. **Cadence du vol : 25 pas/s fixes, un pas tous les 2 ticks de 50 Hz** (`docs/decisions.md`
-   2026-10-21). L'original avance d'un pas par image, sans horloge (~23 pas/s dans le DOSBox de GOG
-   a 4000 cycles, 11 a 35 selon la charge) : les valeurs par pas (vitesses, durees, compteur Time
-   du simulateur...) sont reprises telles quelles. Les durees de l'original en ticks de 60 Hz
-   (interface, messages, clignotements, double clic) sont converties en ticks de 50 Hz (x 5/6) pour
-   garder leur duree reelle.
+## Architecture decisions (to follow)
+1. **Game logic at a fixed 50 Hz**, independent of the display : one "tick" per 50 Hz VBL
+   (`clock50`). All speeds, timers and animations in 50 Hz ticks (the values of the original are
+   kept as they are). Never write logic "per displayed frame".
+2. **Rendering separate from the logic**, organised by layer : the logic produces a state, the
+   rendering draws it. Going from 25 to 50 fps must remain work on the rendering only.
+3. **Engine** : measured prototype (`docs/prototype.md`) : worst screen of the flight in direct 16-bit
+   true colour 25.4 ms (Hatari), 8 bits + conversion to planes 83.4 ms (discarded). **Provisional decision
+   (2026-10-21) : 16-bit true colour (RGB565), direct drawing** ; to review after the tests on a real
+   Falcon (bus stealing of the Videl not emulated : `docs/hardware-tests.md` P1-P5). Chunky variant kept
+   (option `CHUNKY`) for the TT (planes) and the CT60.
+4. **Roadmap** : first a version faithful to the original (14 MB, few compromises),
+   "Quality" reference rendering identical to the pixel ; then 4 MB variant, 50 fps, TT, CT60.
+   Do not close these doors (data that can be precomputed at loading time, rendering by layer).
+5. **The player brings his GOG copy** (`docs/decisions.md` 2026-10-20) : the program and the repository
+   contain neither data nor code of the original ; the Falcon recognises the version (manifest),
+   converts the data itself (68030 converter identical byte for byte to the Python model),
+   reads the tables of the game in the player's files (never copied into our sources) ; logic
+   reimplemented from `docs/analysis.md`, no transcribed disassembly in the sources.
+6. **Rate of the flight : 25 fixed steps/s, one step every 2 ticks of 50 Hz** (`docs/decisions.md`
+   2026-10-21). The original advances by one step per frame, without a clock (~23 steps/s in GOG's DOSBox
+   at 4000 cycles, 11 to 35 according to the load) : the values per step (speeds, durations, Time counter
+   of the simulator...) are kept as they are. The durations of the original in ticks of 60 Hz
+   (interface, messages, blinking, double click) are converted to ticks of 50 Hz (x 5/6) to
+   keep their real duration.
 
-## Moniteur VGA, TT030, CT60
-Socle commun (`falcon.i`, voir le kit) : le jeu est ecrit pour RGB/TV PAL 50 Hz, converti au
-lancement pour le VGA (`screen_mode`, `vga_margin`, `clock50` sur `$4ba`/4, `vsync` saute une VBL
-sur 6). Bureau en NTSC (vrai Falcon, TOS 4.04 d'origine) : `VsetScreen(.., 3, mode)` garde le bit PAL
-du bureau (60 Hz : logique et musique 20 % trop rapides) ; `set_pal_mode` (falcon.i : VsetMode apres
-chaque VsetScreen qui change de mode) remet le 50 Hz. Filet : `measure_vbl` (au lancement) compte 25 VBL
-sur le Timer C et met `vbl_60` comme en VGA (`vbl_measured` ; `-DVBL_60`, `-DNO_VBL_MEASURE`,
-`-DTEST_VBL_MEASURE` : resultat en `$3e0`, `scripts/memtrace.sh` : 100 en RGB, ~84 en VGA). TT : meme executable (cookie `_MCH`, `machine_tt`), dessin en 320x200 recopie en TT basse
-(`tt_show`), palette via `palette_addr` (jamais `$ff9800` directement). CT60 : `flush_caches`,
-`cpusha dc` avant chaque changement d'ecran, pas d'instruction absente du 68060 (`mulu.l` 64 bits,
-`movep`...). Ne jamais donner au Videl l'adresse d'un tampon en memoire rapide (`fast_to_st`).
+## VGA monitor, TT030, CT60
+Common base (`falcon.i`, see the kit) : the game is written for RGB/TV PAL 50 Hz, converted at
+startup for VGA (`screen_mode`, `vga_margin`, `clock50` on `$4ba`/4, `vsync` skips one VBL
+in 6). Desktop in NTSC (real Falcon, original TOS 4.04) : `VsetScreen(.., 3, mode)` keeps the PAL bit
+of the desktop (60 Hz : logic and music 20 % too fast) ; `set_pal_mode` (falcon.i : VsetMode after
+each VsetScreen that changes the mode) brings 50 Hz back. Safety net : `measure_vbl` (at startup) counts 25 VBLs
+on Timer C and sets `vbl_60` as in VGA (`vbl_measured` ; `-DVBL_60`, `-DNO_VBL_MEASURE`,
+`-DTEST_VBL_MEASURE` : result at `$3e0`, `scripts/memtrace.sh` : 100 in RGB, ~84 in VGA). TT : same executable (cookie `_MCH`, `machine_tt`), drawn in 320x200 and copied in TT low
+(`tt_show`), palette through `palette_addr` (never `$ff9800` directly). CT60 : `flush_caches`,
+`cpusha dc` before each screen change, no instruction missing from the 68060 (64-bit `mulu.l`,
+`movep`...). Never give the Videl the address of a buffer in fast memory (`fast_to_st`).
 
-## Limites de Hatari (Falcon) a connaitre
-Rendu Videl d'un bloc par trame : pas d'effet raster (palette ou adresse en cours de trame sans
-effet), `$ff820e` ignore, `VWRAP` pris comme largeur affichee, pas de vol de bus par la video
-(mesures optimistes), vitesse d'un 68060 non representative, joypad non simulable (port A). Le
-moteur rend chaque image en logiciel ; le reste se verifie sur vrai materiel (`RASTEST.PRG`,
+## Limits of Hatari (Falcon) to know
+Videl rendered in one block per frame : no raster effect (palette or address changed during the frame
+has no effect), `$ff820e` ignored, `VWRAP` taken as the displayed width, no bus stealing by the video
+(optimistic measures), speed of a 68060 not representative, joypad not simulated (port A). The
+engine renders each frame in software ; the rest is checked on real hardware (`RASTEST.PRG`,
 `BANCMEM.PRG`, `docs/hardware-tests.md`).
 
-## Conventions Falcon
-- Fenetre visible : 320x200 plein ecran, comme le mode VGA 13h du PC (a confirmer selon la version
-  de reference) (`WIN_X0`, `WIN_W`, `WIN_H` de `falcon.i`) ; tout dessin
-  decoupe a la fenetre.
-- Video 8 bits 320x200 : plans entrelaces (8 mots par groupe de 16 px, 320 octets par ligne), mode
-  VsetMode `$23` (BPS8|PAL), palette sauvee/restauree. Ecrans en ST-RAM (Mxalloc mode 0), alignes
-  sur 256 ; donnees en n'importe quelle memoire (mode 3).
-- Chaque programme fait `include "falcon.i"` et definit `main` (a6 = ecran, superviseur).
-- Clavier et joystick : `src/ikbd.i` (interruption ACIA) : `joy1`, `keys`, `joy_all`. La voie
-  TOS (`Kbdvbase`/`joyvec`) n'a rien recu dans Hatari + EmuTOS.
-- Constantes partagees Python/assembleur : generees dans `build/data/*.i`, jamais recopiees.
-- Donnees numpy vers le Falcon : toujours `.astype(">u2")` (un scalaire ou un `np.concatenate`
-  repasse en petit-boutiste).
-- Donnees par tableau (`.DAT` compresses, `lzb.i`), lues pendant les ecrans de chargement comme
-  l'original ; le code y accede par des pointeurs.
-- make compare les dates a la seconde : un fichier regenere dans la meme seconde que sa cible
-  ne la fait pas refaire (`scripts/scale_test.sh` efface ses .PRG apres avoir tire les cas).
-- vasm : **ne pas utiliser `elseif`** (toujours pris comme vrai) ; une expression de plusieurs
-  symboles definis plus loin peut etre mal calculee (verifier dans un listing `-L`) ; eviter les
-  labels qui sont des directives (`image`...) ; verifier qu'une variante differe (`md5` des .PRG).
-- Adresse video : ecrire `$ff8201`, `$ff8203`, puis `$ff820d` (sinon l'octet bas est remis a 0).
-- MFP sous TOS : fin d'interruption logicielle (`bclr #n,$fffffa0f/11`).
-- Code source en ASCII (compatibilite outils). **Nouveau code (depuis le 2026-10-28) en anglais** :
-  commentaires, etiquettes, noms de fonctions, de variables et de fichiers (le code existant, en
-  francais sans accents, sera traduit plus tard en une fois ; ne pas le melanger dans une meme
-  routine). Les docs (`docs/`) et les explications au proprietaire restent en francais.
+## Falcon conventions
+- Visible window : 320x200 full screen, like the VGA mode 13h of the PC (to confirm according to the reference
+  version) (`WIN_X0`, `WIN_W`, `WIN_H` of `falcon.i`) ; all drawing is
+  clipped to the window.
+- 8-bit 320x200 video : interleaved planes (8 words per group of 16 px, 320 bytes per line), VsetMode
+  mode `$23` (BPS8|PAL), palette saved/restored. Screens in ST-RAM (Mxalloc mode 0), aligned
+  on 256 ; data in any memory (mode 3).
+- Each program does `include "falcon.i"` and defines `main` (a6 = screen, supervisor).
+- Keyboard and joystick : `src/ikbd.i` (ACIA interrupt) : `joy1`, `keys`, `joy_all`. The TOS
+  path (`Kbdvbase`/`joyvec`) received nothing in Hatari + EmuTOS.
+- Constants shared by Python and the assembler : generated in `build/data/*.i`, never copied.
+- numpy data for the Falcon : always `.astype(">u2")` (a scalar or an `np.concatenate`
+  goes back to little-endian).
+- Data by table (compressed `.DAT`, `lzb.i`), read during the loading screens like
+  the original ; the code reaches it through pointers.
+- make compares the dates to the second : a file regenerated in the same second as its target
+  does not make it rebuilt (`scripts/scale_test.sh` deletes its .PRG after drawing the cases).
+- vasm : **do not use `elseif`** (always taken as true) ; an expression of several
+  symbols defined further down may be computed wrongly (check in a `-L` listing) ; avoid
+  labels that are directives (`image`...) ; check that a variant differs (`md5` of the .PRG).
+- Video address : write `$ff8201`, `$ff8203`, then `$ff820d` (otherwise the low byte is reset to 0).
+- MFP under TOS : software end of interrupt (`bclr #n,$fffffa0f/11`).
+- Source code in plain ASCII (tool compatibility), **in English** (since 2026-10-29 : comments,
+  labels, names of functions, variables and files ; old names in `docs/english-names.txt`).
+  Falcon-side file names (PRG, DAT, BIN, TXT read or written on the Falcon : `VOL.PRG`,
+  `MESURES.TXT`, `SOMME.BIN`, `VOLDIAG.TXT`...) keep their old names. Docs in English ;
+  explanations to the owner in French.
