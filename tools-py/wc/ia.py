@@ -421,7 +421,7 @@ def F_43af5(m, i, j, a):
 
 def F_2f80d(m, i, n):                    # afterburner (flight.afterburner)
     o = {"i": i, "state": m.o(STATE, i), "timer": m.o(TIMER, i), "speed": m.vec(SPEED + 12 * i),
-         "ship_class": m.o(CLASS, i), "d1a2": m.b(0xD1A2 + i), "drapeaux_c38c": m.o(FLAG_BITS, i)}
+         "ship_class": m.o(CLASS, i), "d1a2": m.b(0xD1A2 + i), "flags_c38c": m.o(FLAG_BITS, i)}
     o = flight.afterburner(m.t, o, n)
     m.so(STATE, i, o["state"])
     m.so(TIMER, i, o["timer"])
@@ -4070,9 +4070,9 @@ def _read_object(m, i):                   # (champs read par les modeles de flig
     w = lambda a: m.o(a, i)
     return {"i": i, "type": w(TYPE), "state": w(STATE), "c364": w(0xC364), "ship_class": w(CLASS),
             "timer": w(TIMER), "aim_pitch": w(AIMED_PITCH), "aim_yaw": w(AIMED_YAW),
-            "aim_roll": w(AIMED_ROLL), "carburant": m.l(0xBE6C + 4 * i),
+            "aim_roll": w(AIMED_ROLL), "fuel": m.l(0xBE6C + 4 * i),
             "pitch": w(0xBF42), "yaw": w(0xBD9A), "roll": w(0xD1AC),
-            "d1a2": m.b(0xD1A2 + i), "drapeaux_c38c": w(FLAG_BITS),
+            "d1a2": m.b(0xD1A2 + i), "flags_c38c": w(FLAG_BITS),
             "setpoint": m.l(SETPOINT + 4 * i), "position": m.vec(pv(i)),
             "speed": m.vec(SPEED + 12 * i), "right": m.vec(RIGHT + 12 * i),
             "top": m.vec(TOP + 12 * i), "front": m.vec(FRONT + 12 * i)}
@@ -4108,7 +4108,7 @@ def _motion(m, i):                    # 0x2b1e0 (flight.motion)
     m.svec(pv(i), r["position"])
     m.so(STATE, i, r["state"])
     m.so(TIMER, i, r["timer"])
-    m.sl(0xBE6C + 4 * i, r["carburant"])
+    m.sl(0xBE6C + 4 * i, r["fuel"])
     if r["c458"] is not None:
         m.sb(0xC458 + i, r["c458"])
     if i == 0 and o["type"] >= 11 and o["state"] < 5 and o["c364"] != 1:

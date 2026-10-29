@@ -173,9 +173,9 @@ def read_object(d, i):
     m = lambda a, k=2: struct.unpack_from("<h", d, a + k * i)[0]
     return {"i": i, "type": m(0xBD1A), "state": m(0xCA56), "c364": m(0xC364), "ship_class": m(0xBFF8),
             "timer": m(0xC68A), "aim_pitch": m(0xC6BE), "aim_yaw": m(0xC378),
-            "aim_roll": m(0xB8E2), "carburant": struct.unpack_from("<i", d, 0xBE6C + 4 * i)[0],
+            "aim_roll": m(0xB8E2), "fuel": struct.unpack_from("<i", d, 0xBE6C + 4 * i)[0],
             "pitch": m(0xBF42), "yaw": m(0xBD9A), "roll": m(0xD1AC),
-            "d1a2": struct.unpack_from("<b", d, 0xD1A2 + i)[0], "drapeaux_c38c": m(0xC38C),
+            "d1a2": struct.unpack_from("<b", d, 0xD1A2 + i)[0], "flags_c38c": m(0xC38C),
             "setpoint": struct.unpack_from("<i", d, 0xB9F6 + 4 * i)[0],
             "position": vec(d, 0xA9C2 + 12 * i), "speed": vec(d, 0xCAE2 + 12 * i),
             "right": vec(d, 0xAEB6 + 12 * i), "top": vec(d, 0xB1B6 + 12 * i),
@@ -236,7 +236,7 @@ def step_real(b, nsteps, seed=7):
             stats.setdefault("motion outside model (states 5, 6)", [0, 0, None])[0] += 1
             return
         m = flight.motion(t, o)
-        ok = all(m[k] == after[k] for k in ("speed", "position", "state", "timer", "carburant"))
+        ok = all(m[k] == after[k] for k in ("speed", "position", "state", "timer", "fuel"))
         note("motion", ok, (o["i"], o, {k: after[k] for k in ("speed", "state", "timer")},
                                {k: m[k] for k in ("speed", "state", "timer")}))
         if any(m["acc"]):
