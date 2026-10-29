@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# Test de src/flight.i (logique du flight en 68030) contre le model Python (flight.py, ia.py) :
-#   test_flight68.py case [N [GRAINE]] : tire N case par operation -> build/data/volt.bin (state du flight
-#     en order 68000 : tables du WC.EXE du player, jamais diffuse ; puis les case)
-#   test_flight68.py compare : lit emu/hd/VOLT.BIN (written par VOLT.PRG inside Hatari), compare au
-#     model case par case.
-# Lance par scripts/flight68_test.sh.
+# Test of src/flight.i (flight logic in 68030) against the Python model (flight.py, ia.py) :
+#   test_flight68.py case [N [SEED]] : draws N cases per operation -> build/data/volt.bin (flight state
+#     in 68000 order : tables of the player's WC.EXE, never distributed ; then the cases)
+#   test_flight68.py compare : reads emu/hd/VOLT.BIN (written by VOLT.PRG in Hatari), compares with the
+#     model case by case.
+# Run by scripts/flight68_test.sh.
 import random
 import struct
 import sys
@@ -29,7 +29,7 @@ def u32(x):
 
 
 def expected(op, e):
-    """Resultat du model (4 words longs) pour l'operation op et les entrees e (6 words longs)."""
+    """Result of the model (4 longs) for operation op and the inputs e (6 longs)."""
     m = ia.Mem(TABLES.d, TABLES)
     if op == 1:
         return [fmul(e[0], e[1])]
@@ -60,7 +60,7 @@ def expected(op, e):
 
 
 def shoot(op, rnd):
-    """Entrees d'un case : valeurs typiques du flight, et extremes."""
+    """Inputs of a case : typical values of the flight, and extremes."""
     def big():
         return s32(rnd.getrandbits(32))
 
@@ -72,7 +72,7 @@ def shoot(op, rnd):
             return big()
         return rnd.randint(-(1 << rnd.randint(1, 30)), 1 << rnd.randint(1, 30))
 
-    def axis():                          # composante d'un vector de length 256
+    def axis():                          # component of a vector of length 256
         return rnd.randint(-300, 300)
     if op in (1, 2):
         return [pos(), pos() if op == 1 or rnd.random() < 0.9 else rnd.choice([1, -1, 255])]
@@ -102,7 +102,7 @@ def case(n, seed):
             e = shoot(op, rnd)
             lst.append((op, e + [0] * (6 - len(e))))
     rnd.shuffle(lst)
-    assert len(lst) <= 40000, "VOLT.PRG : 40 000 case au plus"
+    assert len(lst) <= 40000, "VOLT.PRG : 40 000 cases at most"
     image = state68.tables(TABLES.d)
     data = bytearray(image) + struct.pack(">H", len(lst))
     for op, e in lst:

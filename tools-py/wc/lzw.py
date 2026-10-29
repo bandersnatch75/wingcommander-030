@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Decompression LZW d'Origin (hypothese : celle d'Ultima VI) : 4 raw = size decompressee
-# (petit-boutiste), puis codes de 9 a 12 bits read bit de weight faible d'abord ; 0x100 = remise a
-# zero du dictionnaire, 0x101 = over.
+# LZW decompression of Origin (hypothesis : that of Ultima VI) : 4 bytes = decompressed size
+# (little-endian), then codes of 9 to 12 bits read least significant bit first ; 0x100 = reset
+# of the dictionary, 0x101 = end.
 import sys
 
 def lzw(d, begin=0):

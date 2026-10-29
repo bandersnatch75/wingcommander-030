@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Verifie le plan de navigation du briefing (navmap.F_32a62) contre l'original : le bench played le
-# briefing de la campagne jusqu'a la recopie du plan a l'scrn (TM.DRV [7A5A] : 9ED6 -> 9EA2) ; le
-# model refait le plan sur une copy de la memoire de l'original ; buffer (260 x 156) identique
+# Checks the navigation map of the briefing (navmap.F_32a62) against the original : the bench plays the
+# briefing of the campaign up to the copy of the map to the screen (TM.DRV [7A5A] : 9ED6 -> 9EA2) ; the
+# model redoes the map on a copy of the original's memory ; identical buffer (260 x 156)
 # expected. Usage : check_map.py [-i FOLDER] (images : original, model)
 import struct
 import sys
@@ -38,7 +38,7 @@ def main():
     def copy(mu, addr, size, _):
         sp = b.r('ss') * 16 + b.r('sp')
         ip, cs = struct.unpack("<2H", mu.mem_read(sp, 4))
-        if not seen and fname(b, cs * 16 + ip) == 0x32C17:     # (recopie du plan : 0x32a62)
+        if not seen and fname(b, cs * 16 + ip) == 0x32C17:     # (copy of the map : 0x32a62)
             seen.append((bytes(mu.mem_read(0, 0x100000)),
                         struct.unpack("<H", mu.mem_read(ds * 16 + 0x7A8C, 2))[0]))
     placed = set()
@@ -58,7 +58,7 @@ def main():
     m.t = check_ia.test_flight.TABLES
     m.state_rot = struct.unpack_from("<H", ram, seg_rot * 16 + 0x4AA)[0]
     import pilots as P
-    P.tm_fill(m, navmap.BUFFER, 0xEE)          # (temoin : whole doit etre redessine)
+    P.tm_fill(m, navmap.BUFFER, 0xEE)          # (witness : everything must be redrawn)
     navmap.F_32a62(m, 0x12C4, 0)
     o, e = buffer(ram, ds), buffer(bytes(m.ram), ds)
     n = int((o != e).sum())

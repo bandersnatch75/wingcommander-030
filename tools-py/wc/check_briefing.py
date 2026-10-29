@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# Verifie le sub-title du briefing (briefing.subtitle) contre l'original : le bench played le
-# parcours de la campagne (scripts/campaign.txt) jusqu'au briefing ; a chaque nouveau sub-title a
-# l'scrn (lines 160-199), le model dessine la reply suivante sur une copy de la memoire de
-# l'original (memes codes $C, $T, $D... ; font 0 retrouvee inside sa memoire) ; zone du sub-title
-# identique attendue (les scenes ne sont step modelisees : seule la colour du wctext est comparee).
-# Usage : check_briefing.py [-d] [SERIE NUMERO]   (default : 1 0, Enyo 1) ; -d : le debriefing du
-# commandant (0x35cf8) : flight de la campagne, player place ahead le porte-avions (check_ia -l),
-# landing, debriefing au hangar, puis les replies du debriefing inside l'order que donnent leurs
-# conditions (briefing.rest, calcule sur la memoire de l'original au first sub-title).
+# Checks the subtitle of the briefing (briefing.subtitle) against the original : the bench plays the
+# path of the campaign (scripts/campaign.txt) up to the briefing ; at each new subtitle on
+# the screen (lines 160-199), the model draws the next line on a copy of the memory of
+# the original (same codes $C, $T, $D... ; font 0 found in its memory) ; area of the subtitle
+# identical expected (the scenes are not modelled : only the colour of the text is compared).
+# Usage : check_briefing.py [-d] [SERIES NUMBER]   (default : 1 0, Enyo 1) ; -d : the debriefing of the
+# commander (0x35cf8) : flight of the campaign, player placed in front of the carrier (check_ia -l),
+# landing, debriefing in the hangar, then the lines of the debriefing in the order given by their
+# conditions (briefing.rest, computed on the original's memory at the first subtitle).
 import hashlib
 import sys
 from pathlib import Path
@@ -35,7 +35,7 @@ def main():
     b.play("\n".join(lines if debrief else lines[:k + 1]))
     ds = b.base + bench.DGROUP
     rest = None
-    if debrief:                          # (landing, puis le debriefing du hangar : 2 000 ticks)
+    if debrief:                          # (landing, then the debriefing of the hangar : 2 000 ticks)
         for _ in range(60):
             b.tick()
         check_ia.place_landing(b, ds * 16)
@@ -54,18 +54,18 @@ def main():
             continue
         der = h
         ram = bytes(b.mu.mem_read(0, 0x100000))
-        a = ram.find(font)                 # (font 0 chargee par le briefing, outside de 9EB4)
-        assert a > 0, "font 0 absente de la memoire"
+        a = ram.find(font)                 # (font 0 loaded by the briefing, outside 9EB4)
+        assert a > 0, "font 0 missing from the memory"
         p_font = ((a >> 4) << 16) | (a & 15)
         o = np.frombuffer(z, np.uint8).reshape(40, 320)
-        if debrief and rest is None:        # (order des replies : conditions sur cette memoire)
+        if debrief and rest is None:        # (order of the lines : conditions on this memory)
             m = pc.MemPC(bytearray(ram), ds)
             m.t = check_ia.test_flight.TABLES
             rest = briefing.rest(m, reps)
             print("  rest :", rest)
         best = None
         cands = (i, i + 1) if rest is None else [rest[x] for x in (i, i + 1) if x < len(rest)]
-        for j in cands:                      # (la reply suivante, ou une sautee without wctext)
+        for j in cands:                      # (the next line, or one skipped without text)
             if j >= len(reps) or reps[j][0] == briefing.END:
                 continue
             m = pc.MemPC(bytearray(ram), ds)

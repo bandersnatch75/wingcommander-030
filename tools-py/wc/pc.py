@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# Memoire du PC pour les modeles de l'display (cockpit, textes, instruments) : le first Mo
-# entier (le DGROUP, les tampons d'scrn, les images et les polices chargees inside le tas), avec les
-# access de ia.Mem sur le DGROUP. Les pilots graphiques (pilots.py) ecrivent inside les tampons
-# decrits par un descripteur du DGROUP : segment, table des lines (decalages, inside le DGROUP),
-# cut x0, y0, x1, y1.
+# Memory of the PC for the models of the display (cockpit, texts, instruments) : the whole first MB
+# (the DGROUP, the screen buffers, the images and fonts loaded in the heap), with the
+# accesses of ia.Mem on the DGROUP. The graphics drivers (pilots.py) write into the buffers
+# described by a descriptor of the DGROUP : segment, table of the lines (offsets, in the DGROUP),
+# clipping x0, y0, x1, y1.
 import struct
 import sys
 from pathlib import Path
@@ -24,9 +24,9 @@ class MemPC(ia.Mem):
         self.d = memoryview(self.ram)[ds * 16:ds * 16 + 0x10000]
 
     def boundary(self, off, *args):
-        """Fonction de l'original outside model (chargement d'un block 0x72db, memoire 0x10612, buffer de
-        la view 0xdc35 / 0xe101) : ses ecritures en memoire, relevees sur l'original (check_pc.py), sont
-        rejouees ; rend dx:ax. Sur le Falcon : chargement par handle, tampons fixes."""
+        """Function of the original outside the model (loading of a block 0x72db, memory 0x10612, buffer of
+        the view 0xdc35 / 0xe101) : its writes into memory, recorded on the original (check_pc.py), are
+        replayed ; returns dx:ax. On the Falcon : loading by handle, fixed buffers."""
         e = next(self.boundaries, None) if getattr(self, "boundaries", None) is not None else None
         if e is None or e[0] != off:
             raise ia.NonModelise("boundary 0x%x" % off)
@@ -34,7 +34,7 @@ class MemPC(ia.Mem):
             self.ram[a] = v
         return e[2]
 
-    # --- memoire lointaine (pointeur seg:off en word long : seg << 16 | off) ---
+    # --- far memory (pointer seg:off as a long : seg << 16 | off) ---
     def lin(self, p):
         return (((p >> 16) & 0xFFFF) * 16 + (p & 0xFFFF)) & 0xFFFFF
 
@@ -50,17 +50,17 @@ class MemPC(ia.Mem):
         return bytes(self.ram[a:a + n])
 
     def collection(self, p):
-        """Bloc d'images (size en head, 32 bits) pointe par p."""
+        """Image block (size in the header, 32 bits) pointed to by p."""
         a = self.lin(p)
         n = struct.unpack_from("<I", self.ram, a)[0]
         return bytes(self.ram[a:a + n])
 
 
 class Surface:
-    """Tampon decrit par le descripteur desc (address inside le DGROUP)."""
+    """Buffer described by the descriptor desc (address in the DGROUP)."""
 
     def __init__(self, m, desc, clip=None):
-        """clip : cut d'une copy du descripteur faite par l'appelant (sur sa stack)."""
+        """clip : clipping of a copy of the descriptor made by the caller (on its stack)."""
         self.m = m
         self.seg = m.w(desc) & 0xFFFF
         self.table = m.w(desc + 2) & 0xFFFF
@@ -73,7 +73,7 @@ class Surface:
         return (self.seg * 16 + ((self.line(y) + x) & 0xFFFF)) & 0xFFFFF
 
     def regular(self):
-        """(begin, step) si les lines 0..y1 sont regulieres."""
+        """(start, step) if the lines 0..y1 are regular."""
         n = self.clip[3] + 1
         l0 = self.line(0)
         step = self.line(1) - l0 if n > 1 else L
@@ -82,8 +82,8 @@ class Surface:
         return l0, step
 
     def canvas(self):
-        """Toile 320 x 200 dont le coin haut-gauche est celui du buffer (pour scale.py), et la
-        function qui y recopie le resultat."""
+        """Canvas 320 x 200 whose top left corner is that of the buffer (for scale.py), and the
+        function that copies the result back into it."""
         l0, step = self.regular()
         n = self.clip[3] + 1
         base = self.seg * 16 + l0

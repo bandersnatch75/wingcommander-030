@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# Inventaire d'une copy du jeu (folder "game" de GOG) : name, size, md5 de chaque fname
-# utile au jeu (executables, GAMEDAT ; step les PDF ni la configuration de DOSBox).
-# Le manifest (des names et des empreintes, aucune donnee du jeu) est versionne : il sert a
-# reconnaitre une version connue du jeu fournie par le player.
-# Usage : manifest.py DOSSIER_GAME [output.txt]
+# Inventory of a copy of the game (folder "game" of GOG) : name, size, md5 of each file
+# useful to the game (executables, GAMEDAT ; not the PDFs nor the configuration of DOSBox).
+# The manifest (names and fingerprints, no data of the game) is versioned : it is used to
+# recognise a known version of the game provided by the player.
+# Usage : manifest.py GAME_FOLDER [output.txt]
 import hashlib, sys
 from pathlib import Path
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Regroupe un profil saved par Hatari ("profile save", programme loaded avec "symbols prg") par
-# routine : part des cycles, instructions, cycles par instruction, defauts du cache d'instructions.
-# Usage : profile_symbols.py profil.txt [N]   (scripts/profile.sh le fait)
+# Groups a profile saved by Hatari ("profile save", program loaded with "symbols prg") by
+# routine : share of the cycles, instructions, cycles per instruction, instruction cache misses.
+# Usage : profile_symbols.py profile.txt [N]   (scripts/profile.sh does it)
 import re
 import sys
 from collections import Counter

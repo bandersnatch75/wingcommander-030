@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# Rendu de reference du prototype (src/proto.s) : regle exacte de mise a l'scale de l'original
-# (SUPERTM.DRV, without rotation), a partir de
-# build/data/proto.bin : image d'index du step n ; compare a une capture de Hatari (scrn double en
-# 640x400 : un pixel sur deux), couleurs a la precision du mode (8 bits : 6 bits par composante ;
+# Reference rendering of the prototype (src/proto.s) : exact scaling rule of the original
+# (SUPERTM.DRV, without rotation), from
+# build/data/proto.bin : index image of step n ; compared with a capture of Hatari (screen doubled to
+# 640x400 : one pixel in two), colours at the precision of the mode (8 bits : 6 bits per component ;
 # 16 bits : RGB565). Usage : proto_ref.py STEP capture.png [8|16]
 import struct, sys
 from pathlib import Path
@@ -28,7 +28,7 @@ def render(step):
         x, y, s, n = w(e), w(e + 2), w(e + 4), w(e + 6)
         a = l32(c["P_IMAGES"] + 4 * n)
         h, gx, gy = w(a + 2), w(a + 4), w(a + 6)
-        # regle de SUPERTM.DRV (docs/analysis.md, tools-py/wc/scale.py), decoupee a la strip
+        # rule of SUPERTM.DRV (docs/analysis.md, tools-py/wc/scale.py), clipped to the strip
         x0, accx = x - ((gx * s) >> 8), (-(gx * s)) & 0xFF
         y0, accy = y - ((gy * s) >> 8), (-(gy * s)) & 0xFF
         for r in range(h):

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# Controle de l'state de departure du Falcon (start_state.state_falcon, boundaries a la maniere du
-# Falcon : boundaries.py) contre l'original : l'stage (TrainSim ou mission de la campagne) puis N
-# turns (entrees scriptees de test_ia68.py), joues par le model depuis l'state de la head releve
-# sur l'original (check_ia.py -p, STAGE=f.pkl ; restes du jeu d'before remis a 0, boundaries
-# relevees rejouees) et depuis l'state du Falcon ; a chaque turn, zones du DGROUP qui different
-# (expected : pointeurs d'images, display, zones des interruptions et du module d'entrees).
-# Usage : falcon_control.py STAGE.pkl [TURNS [GRAINE]]
+# Check of the Falcon's starting state (start_state.state_falcon, boundaries the Falcon's
+# way : boundaries.py) against the original : the stage (TrainSim or campaign mission) then N
+# turns (scripted inputs of test_ia68.py), played by the model from the state of the head recorded
+# on the original (check_ia.py -p, STAGE=f.pkl ; leftovers of the previous game reset, boundaries
+# recorded replayed) and from the Falcon's state ; at each turn, areas of the DGROUP that differ
+# (expected : image pointers, display, areas of the interrupts and of the input module).
+# Usage : falcon_control.py STAGE.pkl [TURNS [SEED]]
 import pickle
 import random
 import sys
@@ -20,12 +20,12 @@ import test_ia68  # noqa: E402
 import test_flight  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-# restes du jeu d'before (start_state, mesures) : taken a 0 par le Falcon
+# leftovers of the previous game (start_state, measures) : set to 0 by the Falcon
 HISTORY = [(0x9F5A, 0xA52B), (0xBB90, 0xBB98), (0x3F4A, 0x3F60)]
 
 
 class MemOrig(ia.Mem):
-    """Tours de loop : sounds et displays without effet, entrees scriptees."""
+    """Loop turns : sounds and displays without effect, scripted inputs."""
     loop = None
 
     def sound(self):
@@ -56,7 +56,7 @@ def _script(m, kind):
     if kind in ("d8d", "cursor"):
         return 0, None
     if not m.loop or m.loop[0][0] != kind:
-        raise ia.NonModelise("entree %s (script)" % kind)
+        raise ia.NonModelise("input %s (script)" % kind)
     _, v, ev = m.loop.pop(0)
     return v, ev
 
@@ -105,7 +105,7 @@ def main():
     mf.departure = bytes(mf.d)
     fal = play(mf, stage, turns, seed)
     print(f"{len(ref)} states (original), {len(fal)} (Falcon)")
-    # raw written par l'une ou l'other part (changes pendant l'stage ou les turns)
+    # bytes written by one side or the other (changed during the stage or the turns)
     import numpy as np
     r = np.frombuffer(b"".join(ref), np.uint8).reshape(len(ref), -1)[:, :0xF000]
     fa = np.frombuffer(b"".join(fal), np.uint8).reshape(len(fal), -1)[:, :0xF000]

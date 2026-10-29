@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# Verifie le model du dessin de la view (view.py) contre l'original execute inside le bench (bench.py) :
-# a chaque call de 0x8818 (tri), 0x8897 (effacement) et 0x8939 (dessin), le model part du DGROUP
-# et du buffer de la view a l'entree, et doit restore au retour le meme DGROUP (outside stack) et le meme
-# buffer, octet pour octet. Images : pointeurs lointains read inside la memoire du bench ; state de la
-# rotation : cs:[0x4aa] de SUPERTM.DRV (segment du pointeur [0x7A8A]). Memoire comparee : les champs
-# written par ces fonctions (ZONES) et whole ce que le model written (les interruptions de l'horloge et
-# de la music changent d'others raw pendant l'call).
-# Usage : check_view.py [-i FOLDER] [-s SCRIPT] [ADVERSAIRE] [STEP] [GRAINE]   (-i : images PNG model /
-# original ; -s tools-py/wc/scripts/campaign.txt : flight de la campagne)
+# Checks the model of the drawing of the view (view.py) against the original executed in the bench (bench.py) :
+# at each call of 0x8818 (sort), 0x8897 (clearing) and 0x8939 (drawing), the model starts from the DGROUP
+# and the buffer of the view at the entry, and must give back at the return the same DGROUP (outside the stack) and the same
+# buffer, byte for byte. Images : far pointers read in the memory of the bench ; state of the
+# rotation : cs:[0x4aa] of SUPERTM.DRV (segment of the pointer [0x7A8A]). Memory compared : the fields
+# written by these functions (ZONES) and everything the model writes (the interrupts of the clock and
+# of the music change other bytes during the call).
+# Usage : check_view.py [-i FOLDER] [-s SCRIPT] [OPPONENT] [STEP] [SEED]   (-i : PNG images model /
+# original ; -s tools-py/wc/scripts/campaign.txt : flight of the campaign)
 import random
 import struct
 import sys
@@ -35,7 +35,7 @@ def main():
         folder.mkdir(parents=True, exist_ok=True)
         a = a[2:]
     fname = None
-    if a[:1] == ["-s"]:                  # other parcours (scripts/campaign.txt : flight de la campagne)
+    if a[:1] == ["-s"]:                  # other path (scripts/campaign.txt : flight of the campaign)
         fname = a[1]
         a = a[2:]
     enemy = a.pop(0) if a and a[0] in ENEMIES else "salthi"
@@ -49,7 +49,7 @@ def main():
                 .replace("click 72 45", "click %d %d" % ENEMIES[enemy]))
     mu = b.mu
     ds = (b.base + bench.DGROUP) * 16
-    stats = {off: [0, 0, 0] for off in FUNCTIONS}    # calls, gaps (memoire), gaps (pixels)
+    stats = {off: [0, 0, 0] for off in FUNCTIONS}    # calls, gaps (memory), gaps (pixels)
     waiting = {}
 
     def lin(p):
@@ -58,8 +58,8 @@ def main():
     cache = {}
 
     def images(p):
-        """Bloc d'images au pointeur p, relu s'il a change (campagne : images des grands ships
-        rechargees a la place d'others payload, 0x294c0)."""
+        """Image block at pointer p, read again if it has changed (campaign : images of the big ships
+        reloaded in place of other data, 0x294c0)."""
         a_ = lin(p)
         head = bytes(mu.mem_read(a_, 64))
         if a_ not in cache or cache[a_][:64] != head:
@@ -87,7 +87,7 @@ def main():
             e, _, _ = buffer(d)
             state = struct.unpack("<H", mu.mem_read(state_addr(d), 2))[0]
             waiting[cs * 16 + ip] = (off, d, e, state, sp)
-            if last[0] is not None and off != 0x8818:     # le buffer a-t-il change between deux ?
+            if last[0] is not None and off != 0x8818:     # has the buffer changed between two ?
                 key = (last[0], off)
                 between.setdefault(key, [0, 0])
                 between[key][0] += 1
@@ -131,7 +131,7 @@ def main():
         st[0] += 1
         near = max([m.w(view.SCL + bx) for bx in view.objects(m) if m.w(view.TYPE + bx) > 4] or [0])
         if folder and off == 0x8939 and (st[0] % 100 == 1 or near > nearest[0]):
-            nearest[0] = max(nearest[0], near)        # view du model (objects seuls)
+            nearest[0] = max(nearest[0], near)        # view of the model (objects only)
             from PIL import Image
             pal = bytes(min(255, v * 4 + v // 16) for v in b.dac)
             i = Image.fromarray(e[:h, :step]).convert("P")

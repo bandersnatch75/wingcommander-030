@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# Etats de combat reels pour les tests du portage 68030 (test_ia68.py) : parties du TrainSim inside
-# le bench contre les four adversaires, le player visant et tirant, plus longues que celles de
-# test_objet68.py (victoires, nouvelles vagues, explosions) ; une part sur deux avec un impact de
-# ships force every les 60 step (comme check_ia.py -c).
-#   capture_combat.py [PAR_PARTIE [PAS_MAX]] -> build/data/states_combat.npz (DGROUP ; jamais diffuse)
-# (step captures au random between 20 et PAS_MAX, 240 avec les chocs : le player y meurt vite ; deux
-# parties par opponent et par mode, de seeds differentes)
+# Real combat states for the tests of the 68030 port (test_ia68.py) : games of the TrainSim in
+# the bench against the four opponents, the player aiming and firing, longer than those of
+# test_objet68.py (victories, new waves, explosions) ; one game in two with an impact of
+# ships forced every 60 steps (like check_ia.py -c).
+#   capture_combat.py [PER_GAME [MAX_STEP]] -> build/data/states_combat.npz (DGROUP ; never distributed)
+# (steps captured at random between 20 and MAX_STEP, 240 with the shocks : the player dies quickly there ; two
+# games per opponent and per mode, with different seeds)
 import random
 import struct
 import sys

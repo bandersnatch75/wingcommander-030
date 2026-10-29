@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# Resout un call lointain de WC.EXE (seg:off) to l'offset fname de la function appelee :
-# image residente (seg*16 + off + 0x1200) ou stub d'overlay (seg du stub, 0x20 + 5 k -> entree k).
-# Dans le code d'un overlay, un segment multiple de 8 et inferieur a 178*8 est un indice inside la
-# table des segments de VROOMM (fname 0x11840, 8 raw par entree : segment, ...) : 0x10 ->
-# entree 2 -> segment 0x5ea (verifie : 0:3676 = decalage 32 bits du runtime).
+# Resolves a far call of WC.EXE (seg:off) to the file offset of the called function :
+# resident image (seg*16 + off + 0x1200) or overlay stub (seg of the stub, 0x20 + 5 k -> entry k).
+# In the code of an overlay, a segment multiple of 8 and below 178*8 is an index into the
+# table of the segments of VROOMM (file 0x11840, 8 bytes per entry : segment, ...) : 0x10 ->
+# entry 2 -> segment 0x5ea (checked : 0:3676 = 32-bit offset of the runtime).
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))

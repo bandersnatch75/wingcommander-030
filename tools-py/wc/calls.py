@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# Calls lointains (9A off seg) to une address de WC.EXE (offset fname), inside l'image et inside
-# les overlays (segments non reloges : address lineaire = seg*16 + off = fname - 0x1200) ; une
-# function d'overlay s'appelle par sound stub (seg du stub, offset du point d'entree).
-# Usage : calls.py ADRESSE_FICHIER...
+# Far calls (9A off seg) to an address of WC.EXE (file offset), in the image and in
+# the overlays (segments not relocated : linear address = seg*16 + off = file - 0x1200) ; an
+# overlay function is called through its stub (seg of the stub, offset of the entry point).
+# Usage : calls.py FILE_ADDRESS...
 import re, struct, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
@@ -12,7 +12,7 @@ def calls_to(d, ovs, target):
     lin = target - 0x1200
     targets = set()
     o = find(ovs, target)
-    if o:  # function d'overlay : appelee par sound stub
+    if o:  # overlay function : called through its stub
         rel = target - o["fname"]
         targets |= {(o["seg"], 0x20 + 5 * k) for k, e in enumerate(o["entrees"]) if e == rel}
     res = []
@@ -29,4 +29,4 @@ if __name__ == "__main__":
     ovs = overlays(d)
     for c in sys.argv[1:]:
         r = calls_to(d, ovs, int(c, 0))
-        print(c, ":", ", ".join(f"{a:06x} ({w})" for a, w in r) or "aucun call lointain")
+        print(c, ":", ", ".join(f"{a:06x} ({w})" for a, w in r) or "no far call")

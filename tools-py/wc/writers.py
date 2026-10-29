@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# Qui written what pendant un step du flight : bench (bench.py) mene jusqu'au combat par un script, puis
-# point d'stop sur les ecritures inside des zones de DGROUP pendant N step ; chaque instruction
-# fautive est retrouvee inside WC.EXE (residente : address ; overlay : recherche de ses raw) et
-# rattachee a sa function (first 55 8B EC qui precede).
-# Usage : writers.py SCRIPT [N] [ZONE...]   (ZONE = name:begin:size en hexa, DGROUP)
+# Who writes what during a flight step : bench (bench.py) led to the combat by a script, then
+# breakpoint on the writes into areas of the DGROUP during N steps ; each offending instruction
+# is found in WC.EXE (resident : address ; overlay : search for its bytes) and
+# attached to its function (first 55 8B EC before it).
+# Usage : writers.py SCRIPT [N] [ZONE...]   (ZONE = name:start:size in hex, DGROUP)
 import struct
 import sys
 from collections import Counter, defaultdict
@@ -22,9 +22,9 @@ OVL = np.frombuffer(EXE, np.uint8)[0x20BC0:]
 
 
 def fname(b, lin):
-    """Offset inside WC.EXE de l'instruction en lin (memoire du bench). Overlays : comparaison
-    approchee de 48 raw (les calls lointains y sont reloges au chargement) ; meilleure
-    position si au moins 44 raw equal et unique."""
+    """Offset in WC.EXE of the instruction at lin (memory of the bench). Overlays : approximate
+    comparison of 48 bytes (the far calls there are relocated at loading) ; best
+    position if at least 44 bytes equal and unique."""
     img = lin - b.base * 16
     if 0 <= img < 0x20BC0 - 0x1200:
         return img + 0x1200

@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Assemble un source DSP56001 (src/*.a56) avec a56 et written le binary expected par la function
-XBIOS Dsp_ExecProg (format "LodToBinary") : pour chaque block de words consecutifs, 3 raw type
-de memoire (0 = P, 1 = X, 2 = Y), 3 raw address, 3 raw number de words, puis les words
-(3 raw chacun, gros-boutiste).
+"""Assembles a DSP56001 source (src/*.a56) with a56 and writes the binary expected by the function
+XBIOS Dsp_ExecProg (format "LodToBinary") : for each block of consecutive words, 3 bytes memory
+type (0 = P, 1 = X, 2 = Y), 3 bytes address, 3 bytes number of words, then the words
+(3 bytes each, big-endian).
 
-Ecrit aussi un fname .i (DSP_<NOM>_MOTS : size en words, pour Dsp_ExecProg) et les symbols
-exportes du source (lines ";EXPORT name") sub la shape DSP_<NOM>_<SYMBOLE> equ address, et
-DSP_<NOM>_FIN_P (address P qui follow le last word).
+Also writes a .i file (DSP_<NAME>_WORDS : size in words, for Dsp_ExecProg) and the symbols
+exported by the source (lines ";EXPORT name") in the form DSP_<NAME>_<SYMBOL> equ address, and
+DSP_<NAME>_END_P (P address following the last word).
 
-Programme en memoire P seule, sub l'address 512 : aussi <name>.boot, image de P:0 a la over (3 raw
-par word, trous a 0), pour Dsp_ExecBoot (DSP_<NOM>_BOOT_MOTS) : celle-ci remet le DSP a zero before de
-load, alors que Dsp_ExecProg suppose le chargeur du TOS inside le DSP (bloque si un programme y
-tourne encore : relance after un retour au bureau, 2026-10-24, comme beast-falcon). Source marque
-";BOOT_RELOCATE" (chargeur src/dsp_boot.a56) : sa part haute (P >= 512, un block) est mise inside
-l'image a la rest de la part basse, en ld_src ; P:0 l'y recopie.
+Program in P memory only, below address 512 : also <name>.boot, image of P:0 to the end (3 bytes
+per word, holes at 0), for Dsp_ExecBoot (DSP_<NAME>_BOOT_WORDS) : it resets the DSP before
+loading, whereas Dsp_ExecProg assumes the TOS loader is in the DSP (hangs if a program still
+runs there : relaunch after a return to the desktop, 2026-10-24, like beast-falcon). Source marked
+";BOOT_RELOCATE" (loader src/loader.a56) : its high part (P >= 512, one block) is put in
+the image after the low part, at ld_src ; P:0 copies it there.
 
 Usage : dsp.py source.a56 output.dsp
 """
@@ -28,7 +28,7 @@ MEM = {"P": 0, "X": 1, "Y": 2}
 
 
 def assemble(src):
-    """-> (lst de (memoire, address, value), symbols {name: address})."""
+    """-> (list of (memory, address, value), symbols {name: address})."""
     out = os.path.splitext(src)[0] + ".lod.tmp"
     r = subprocess.run([A56, "-o", out, src], capture_output=True, text=True)
     errors = re.search(r"errors=(\d+)", r.stdout)
@@ -66,32 +66,32 @@ def binary(words):
 def main():
     src, dst = sys.argv[1], sys.argv[2]
     words, syms = assemble(src)
-    if "end_int" in syms and syms["end_int"] > 0x200:       # part en P interne (512 words)
+    if "end_int" in syms and syms["end_int"] > 0x200:       # part in internal P (512 words)
         sys.exit(f"{src} : end_int = ${syms['end_int']:x} : la part interne exceeds P:$1FF")
     data = binary(words)
     open(dst, "wb").write(data)
     name = os.path.splitext(os.path.basename(dst))[0].upper()
-    wctext = open(src).read()
-    exports = re.findall(r"^;EXPORT\s+(\w+)", wctext, re.M)
+    source = open(src).read()
+    exports = re.findall(r"^;EXPORT\s+(\w+)", source, re.M)
     boot = None
     if all(m == "P" for m, _, _ in words):
         bas = [(a, v) for _, a, v in words if a < 512]
-        haut = sorted((a, v) for _, a, v in words if a >= 512)
+        high = sorted((a, v) for _, a, v in words if a >= 512)
         p = [0] * (max(a for a, _ in bas) + 1)
         for a, v in bas:
             p[a] = v
-        if haut and re.search(r"^;BOOT_RELOCATE", wctext, re.M):
-            if (len(p) != syms["ld_src"] or [a for a, _ in haut] != list(range(haut[0][0], haut[-1][0] + 1))
-                    or len(haut) != syms["ld_end"] - syms["ld_start"] or len(haut) != syms.get("LD_N", len(haut))):
+        if high and re.search(r"^;BOOT_RELOCATE", source, re.M):
+            if (len(p) != syms["ld_src"] or [a for a, _ in high] != list(range(high[0][0], high[-1][0] + 1))
+                    or len(high) != syms["ld_end"] - syms["ld_start"] or len(high) != syms.get("LD_N", len(high))):
                 sys.exit(f"{src} : chargeur mal place (ld_src, ld_start, ld_end, LD_N)")
-            p += [v for _, v in haut]
-        if not haut or re.search(r"^;BOOT_RELOCATE", wctext, re.M):
+            p += [v for _, v in high]
+        if not high or re.search(r"^;BOOT_RELOCATE", source, re.M):
             boot = b"".join(v.to_bytes(3, "big") for v in p)
             open(os.path.splitext(dst)[0] + ".boot", "wb").write(boot)
     with open(os.path.splitext(dst)[0] + "_dsp.i", "w") as f:
         f.write(f"; genere par tools-py/dsp.py depuis {os.path.basename(src)} - ne step modifier\n")
         f.write(f"DSP_{name}_WORDS\tequ\t{len(data) // 3}\n")
-        f.write(f"DSP_{name}_FIN_P\tequ\t${max([a + 1 for m, a, _ in words if m == 'P'] or [0]):x}\n")
+        f.write(f"DSP_{name}_END_P\tequ\t${max([a + 1 for m, a, _ in words if m == 'P'] or [0]):x}\n")
         if boot:
             f.write(f"DSP_{name}_BOOT_WORDS\tequ\t{len(boot) // 3}\n")
         for s in exports:

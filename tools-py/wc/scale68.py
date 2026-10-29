@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# src/scale.i (68030) execute inside Unicorn (68040, sur l'hote) et compare au model scale.py :
-# des milliers de case en quelques secondes, without Hatari (verification fast pendant l'ecriture ;
-# le test de reference rest scripts/scale_test.sh, inside Hatari). La routine est assemblee en
-# binary raw (une seule section, a $1000) inside build/u68/.
-#   scale68.py [N [GRAINE [BPP [SMIN SMAX [DROITS]]]]] (scales 8.8 de SMIN a SMAX - 1 ; DROITS = 1 :
-#   angles 0, 90, 180, 270 aussi)
+# src/scale.i (68030) executed in Unicorn (68040, on the host) and compared with the model scale.py :
+# thousands of cases in a few seconds, without Hatari (fast check while writing ;
+# the reference test remains scripts/scale_test.sh, in Hatari). The routine is assembled as a
+# raw binary (a single section, at $1000) in build/u68/.
+#   scale68.py [N [SEED [BPP [SMIN SMAX [STRAIGHT]]]]] (scales 8.8 from SMIN to SMAX - 1 ; STRAIGHT = 1 :
+#   angles 0, 90, 180, 270 too)
 import os
 import struct
 import subprocess
@@ -31,7 +31,7 @@ def assemble(bpp):
     src = os.environ.get("ECH_SRC", ROOT / "src/scale.i")
     bss = []
 
-    def no_sections(f):           # une seule section, comme le .PRG : variables (bss) a la over
+    def no_sections(f):           # a single section, like the .PRG : variables (bss) at the end
         out, in_bss = [], False
         for l in Path(f).read_text().splitlines():
             if l.startswith("\tsection"):
@@ -65,7 +65,7 @@ class M68:
         self.addr = dict(zip(names, struct.unpack(f">{len(names)}L", code[6:6 + 4 * len(names)])))
         cos, sin = scale.tables_trigo()
         mu.mem_write(TRIG, bytes(cos) + bytes(sin))
-        mu.mem_write(PAL, b"".join(struct.pack(">H", i) for i in range(256)))   # palette identite
+        mu.mem_write(PAL, b"".join(struct.pack(">H", i) for i in range(256)))   # identity palette
         for name, v in (("scl_target", TARGET), ("scl_trig", TRIG), ("scl_palette", PAL)):
             mu.mem_write(self.addr[name], struct.pack(">L", v))
         mu.mem_write(RETURN, b"\x4e\x71")
@@ -95,7 +95,7 @@ def check(n=1000, seed=1, bpp=1, smin=2, smax=256, rights=0, show=5):
         b = bls[c["block"]][1]
         me, e = m.draw(T.image_preparee(b, collection(b)[c["index"]]), c["x"], c["y"], c["s"],
                             c["angle"], c["flags"], c["clip"], c["state"])
-        if m.missing:                # (trace step encore written en 68030)
+        if m.missing:                # (drawing not yet written in 68030)
             missing += 1
             continue
         ref, er = T.expected(c, bls)

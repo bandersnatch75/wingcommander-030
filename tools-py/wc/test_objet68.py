@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# Test des fonctions d'un objet de src/flight.i (rotations 0x2b155, motion 0x2b1e0, actuator
-# 0x2ceb6, setpoint 0x2d09b / 0x2d124, afterburner 0x2f80d) contre le model (ia.py, flight.py),
-# sur des states tires de parties reelles du bench (les four adversaires, le player tirant) :
-#   test_objet68.py states [PAR_ADVERSAIRE] : capture -> build/data/states_real.npz (DGROUP)
-#   test_objet68.py case [GRAINE] : case -> build/data/volo.bin (states en order 68000 : jamais diffuse)
-#   test_objet68.py compare : emu/hd/VOLO.BIN (VOLO.PRG inside Hatari) contre le model.
-# Variantes : state ou timer de l'objet forced (afterburner, states 3, 5, 6, 8) pour couvrir les
-# branches rares. Lance par scripts/flight68_object.sh.
+# Test of the functions of an object of src/flight.i (rotations 0x2b155, motion 0x2b1e0, actuator
+# 0x2ceb6, setpoint 0x2d09b / 0x2d124, afterburner 0x2f80d) against the model (ia.py, flight.py),
+# on states taken from real games of the bench (the four opponents, the player firing) :
+#   test_objet68.py states [PER_OPPONENT] : capture -> build/data/states_real.npz (DGROUP)
+#   test_objet68.py case [SEED] : cases -> build/data/volo.bin (states in 68000 order : never distributed)
+#   test_objet68.py compare : emu/hd/VOLO.BIN (VOLO.PRG in Hatari) against the model.
+# Variants : state or timer of the object forced (afterburner, states 3, 5, 6, 8) to cover the
+# rare branches. Run by scripts/flight68_object.sh.
 import random
 import struct
 import sys
@@ -24,7 +24,7 @@ LEAVE = ROOT / "emu/hd/VOLO.BIN"
 NO = 0x7FFF
 NAMES = {1: "rotations", 2: "motion", 3: "actuator", 4: "setpoint", 5: "setpoint to",
         6: "afterburner", 7: "rotations, roll force", 8: "motion, C364 force"}
-# zones comparees (memes que src/flight_o.s) : address, step par objet, raw
+# areas compared (same as src/flight_o.s) : address, step per object, bytes
 ZONES = [(0xA9C2, 12, 12), (0xCAE2, 12, 12), (0xAEB6, 12, 12), (0xB1B6, 12, 12), (0xB4B6, 12, 12),
          (0xCA56, 2, 2), (0xC68A, 2, 2), (0xBF42, 2, 2), (0xBD9A, 2, 2), (0xD1AC, 2, 2),
          (0xC6BE, 2, 2), (0xC378, 2, 2), (0xB8E2, 2, 2), (0xBE6C, 4, 4), (0xB9F6, 4, 4),

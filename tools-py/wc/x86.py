@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Desassemblage x86 16 bits d'une zone d'un fname (capstone), pour l'analyse de WC.EXE.
-# Usage : x86.py FILE DEBUT LONGUEUR   (offsets inside le fname ; pour WC.EXE l'image du
-# programme commence a 0x1200 : address = offset - 0x1200)
+# 16-bit x86 disassembly of an area of a file (capstone), for the analysis of WC.EXE.
+# Usage : x86.py FILE START LENGTH   (offsets in the file ; for WC.EXE the image of the
+# program starts at 0x1200 : address = offset - 0x1200)
 import sys
 from capstone import Cs, CS_ARCH_X86, CS_MODE_16
 f, begin, n = sys.argv[1], int(sys.argv[2], 0), int(sys.argv[3], 0)

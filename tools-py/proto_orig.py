@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Verification de bout en bout du prototype : la scene d'un step, ships dessines par le code
-# original (SUPERTM.DRV inside Unicorn, tools-py/wc/supertm.py) a partir des files de la copy GOG,
-# comparee au render de reference (proto_ref.py), lui-meme compare aux captures du 68030.
+# End-to-end check of the prototype : the scene of a step, ships drawn by the original
+# code (SUPERTM.DRV in Unicorn, tools-py/wc/supertm.py) from the files of the GOG copy,
+# compared with the reference rendering (proto_ref.py), itself compared with the captures of the 68030.
 # Usage : proto_orig.py STEP...
 import struct, sys
 from pathlib import Path

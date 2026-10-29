@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-# Overlays VROOMM de WC.EXE (Turbo C++) : talons inside l'image (paragraph qui commence par
-# int 3Fh) : +0 CD 3F, +2 (word), +4 offset du code inside la zone d'overlays (32 bits), +8 size du
-# code, +A size des relocations, +C number de points d'entree ; points d'entree a +0x20, 5
-# raw chacun : CD 3F, offset de la function inside le code de l'overlay, 00.
-# Code de l'overlay : fname = begin FBOV + 0x10 + offset (verifie par les prologues 55 8B EC).
-# Relocations d'un overlay : 'rel' raw after sound code, words = offsets des segments a reloger.
-# Ces segments bruts sont des selecteurs : selecteur / 8 = indice inside la table des segments
-# (en-head FBOV : +8 offset fname de la table, +C number d'entrees ; 8 raw par entree, +0
-# paragraph inside l'image). Un paragraph de stub = call de l'overlay par sound point d'entree.
-# Usage : overlays.py [WC.EXE] : lst (segment du stub, offset fname, size, entrees).
-#         overlays.py WC.EXE calls ADR : calls lointains de l'overlay qui contient ADR.
+# VROOMM overlays of WC.EXE (Turbo C++) : stubs in the image (paragraph starting with
+# int 3Fh) : +0 CD 3F, +2 (word), +4 offset of the code in the overlay area (32 bits), +8 size of the
+# code, +A size of the relocations, +C number of entry points ; entry points at +0x20, 5
+# bytes each : CD 3F, offset of the function in the code of the overlay, 00.
+# Code of the overlay : file = start FBOV + 0x10 + offset (checked by the prologues 55 8B EC).
+# Relocations of an overlay : 'rel' bytes after its code, words = offsets of the segments to relocate.
+# These raw segments are selectors : selector / 8 = index into the table of the segments
+# (header FBOV : +8 file offset of the table, +C number of entries ; 8 bytes per entry, +0
+# paragraph in the image). A stub paragraph = call of the overlay by its entry point.
+# Usage : overlays.py [WC.EXE] : list (segment of the stub, file offset, size, entries).
+#         overlays.py WC.EXE calls ADR : far calls of the overlay that contains ADR.
 import re, struct, sys
 
 def overlays(d):
@@ -22,7 +22,7 @@ def overlays(d):
             continue
         off, size, rel, n = struct.unpack("<IHHH", img[a + 4:a + 14])
         if size == 0 or F + 0x10 + off + size > len(d) or img[a + 0x20:a + 0x22] != b"\xcd\x3f":
-            continue  # wrong stub (points d'entree d'un other stub)
+            continue  # wrong stub (entry points of another stub)
         entrees = []
         for k in range(n):
             e = a + 0x20 + 5 * k
@@ -44,7 +44,7 @@ def segments(d):
     return [struct.unpack("<H", d[table + 8 * i:table + 8 * i + 2])[0] for i in range(n)]
 
 def target(d, sel, off, ovs=None, segs=None):
-    # offset fname de l'call lointain sel:off written inside le code d'un overlay
+    # file offset of the far call sel:off written in the code of an overlay
     ovs = ovs or overlays(d)
     p = (segs or segments(d))[sel // 8]
     for o in ovs:
@@ -53,7 +53,7 @@ def target(d, sel, off, ovs=None, segs=None):
     return 0x1200 + p * 16 + off
 
 def calls(d, o):
-    # [(offset fname de l'instruction, sel, off, target)] des lcall reloges de l'overlay o
+    # [(file offset of the instruction, sel, off, target)] of the relocated lcalls of overlay o
     ovs, segs = overlays(d), segments(d)
     c = d[o["fname"]:o["fname"] + o["size"]]
     over = o["fname"] + o["size"]
@@ -75,4 +75,4 @@ if __name__ == "__main__":
         begin = d[o["fname"]:o["fname"] + 3].hex()
         print(f"seg {o['seg']:04x} fname {o['fname']:06x} code {o['size']:5d} rel {o['rel']:4d} "
               f"entrees {len(o['entrees']):3d} begin {begin}")
-    print(len(ovs), "overlays,", sum(o["size"] for o in ovs), "raw de code")
+    print(len(ovs), "overlays,", sum(o["size"] for o in ovs), "bytes of code")

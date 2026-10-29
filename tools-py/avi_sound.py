@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Extrait la piste sound (PCM) d'une video AVI enregistree par Hatari et l'written en WAV ; affiche
-la duration et le niveau (crete, RMS) pour check qu'il y a du sound.
+"""Extracts the sound track (PCM) of an AVI video recorded by Hatari and writes it as WAV ; shows
+the duration and the level (peak, RMS) to check that there is sound.
 
-Usage : avi_sound.py entree.avi output.wav
+Usage : avi_sound.py input.avi output.wav
 """
 import struct
 import sys
@@ -25,7 +25,7 @@ def read(avi):
         while i + 8 <= over:
             cid, size = d[i:i + 4], struct.unpack("<I", d[i + 4:i + 8])[0]
             if cid in (b"RIFF", b"LIST"):
-                if size == 0 or i + 8 + size > over:  # AVI non finalise (Hatari arrete net)
+                if size == 0 or i + 8 + size > over:  # AVI not finalised (Hatari stopped abruptly)
                     size = over - i - 8
                 walk(i + 12, i + 8 + size)
             elif cid == b"strf" and size in (16, 18, 20):
@@ -36,7 +36,7 @@ def read(avi):
             elif cid[2:] == b"wb" and i + 8 + size <= over:
                 sound.extend(d[i + 8:i + 8 + size])
             i += 8 + size
-            if size & 1 and not valid(d[i:i + 4]):  # (Hatari n'aligne step les blocks impairs)
+            if size & 1 and not valid(d[i:i + 4]):  # (Hatari does not align the odd blocks)
                 i += 1
 
     walk(0, len(d))
@@ -46,7 +46,7 @@ def read(avi):
 def main():
     fmt, sound = read(sys.argv[1])
     if not fmt:
-        sys.exit("step de piste sound PCM")
+        sys.exit("no PCM sound track")
     can, rate, bits = fmt
     with wave.open(sys.argv[2], "wb") as w:
         w.setnchannels(can)

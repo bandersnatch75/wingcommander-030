@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# Etat de departure de VOL.PRG (src/flight_game.s) : segment des payload (64 Ko, order 68000) de la head
-# d'une stage du TrainSim, construit depuis le WC.EXE du player (start_state.state_falcon : le
-# fname, l'opponent, les constantes de la machine de reference ; la preparation et le
-# lancement sont faits par le programme, src/mission.i) : build/data/flight_state.bin (jamais
-# diffuse). Ou, pour compare, un state de combat capture inside l'original (capture N).
-# Usage : make_vol.py [ADVERSAIRE]   |   make_vol.py capture [N]
+# Starting state of VOL.PRG (src/flight_game.s) : data segment (64 KB, 68000 order) of the head
+# of a TrainSim stage, built from the player's WC.EXE (start_state.state_falcon : the
+# file, the opponent, the constants of the reference machine ; the preparation and the
+# launch are done by the program, src/mission.i) : build/data/flight_state.bin (never
+# distributed). Or, to compare, a combat state captured in the original (capture N).
+# Usage : make_vol.py [OPPONENT]   |   make_vol.py capture [N]
 import sys
 from pathlib import Path
 

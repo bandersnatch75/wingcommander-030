@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-# Lecture des videos de DOSBox (AVI, codec ZMBV, 8 bits par pixel) et mesure de la cadence d'un
-# jeu : DOSBox enregistre chaque trame VGA (70 Hz) ; on compte les frames ou l'image a change.
-# ZMBV (dosbox zmbv.cpp) : octet d'indicateurs (bit 0 = image key, bit 1 = palette changee) ;
-# image key : 6 raw (version, compression 1 = zlib, format 4 = 8 bits, width et hauteur des
-# blocks), puis flux zlib (un seul flux, remis a zero a chaque image key) : palette 768 raw +
-# pixels. Image delta : [palette XOR 768 raw], table de 2 raw par block (dx, dy : vector =
-# octet sign >> 1 ; bit 0 de dx = payload XOR presentes), alignee sur 4, puis les XOR des blocks.
-# Usage : zmbv.py FILE.avi [-p FOLDER] (une image PNG par seconde, pour reperer les passages)
+# Reading of the DOSBox videos (AVI, codec ZMBV, 8 bits per pixel) and measure of the frame rate of a
+# game : DOSBox records each VGA frame (70 Hz) ; we count the frames where the image has changed.
+# ZMBV (dosbox zmbv.cpp) : flags byte (bit 0 = key frame, bit 1 = palette changed) ;
+# key frame : 6 bytes (version, compression 1 = zlib, format 4 = 8 bits, width and height of the
+# blocks), then zlib stream (a single stream, reset at each key frame) : palette 768 bytes +
+# pixels. Delta frame : [palette XOR 768 bytes], table of 2 bytes per block (dx, dy : vector =
+# signed byte >> 1 ; bit 0 of dx = XOR data present), aligned on 4, then the XORs of the blocks.
+# Usage : zmbv.py FILE.avi [-p FOLDER] (one PNG image per second, to spot the passages)
 import struct, sys, zlib
 from pathlib import Path
 import numpy as np
 
 def chunks_video(d):
-    """Donnees des images video ('00dc') de la lst 'movi', inside l'order, et duration d'une trame."""
+    """Data of the video frames ('00dc') of the list 'movi', in order, and duration of a frame."""
     us = struct.unpack("<I", d[0x20:0x24])[0]
     i = d.index(b"movi") + 4
     out = []
@@ -51,7 +51,7 @@ def decode(frames, l=320, h=200):
         n = nx * ny
         vec = np.frombuffer(raw[p:p + 2 * n], np.int8).reshape(n, 2)
         p += (2 * n + 3) & ~3
-        M = 16  # margin de zeros autour de l'image precedente (les vecteurs peuvent en sortir)
+        M = 16  # margin of zeros around the previous image (the vectors may go out of it)
         prev = np.zeros((h + 2 * M, l + 2 * M), np.uint8); prev[M:M + h, M:M + l] = image
         image = image.copy()
         for k in range(n):
@@ -92,4 +92,4 @@ if __name__ == "__main__":
     if len(ch) > 1:
         gaps = np.diff(ch)
         v, c = np.unique(gaps, return_counts=True)
-        print("gaps between changements (frames de 70 Hz) :", dict(zip(v.tolist(), c.tolist())))
+        print("gaps between changes (frames of 70 Hz) :", dict(zip(v.tolist(), c.tolist())))

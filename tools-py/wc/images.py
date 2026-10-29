@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# Images de Wing Commander (blocks "02" des conteneurs .VGA / .Vnn, see docs/analysis.md) :
-# un block = collection : size (32 bits), table d'offsets 32 bits (jusqu'au first offset) ;
-# une image = 4 words (droite, gauche, haut, bas : etendue autour du point chaud), puis des
-# lines : key (16 bits ; 0 = over ; length = key >> 1 ; bit 0 = line RLE), x, y (16 bits
-# signes, relatifs au point chaud), puis les pixels : bruts (length raw), ou RLE : octet b,
-# b impair -> b >> 1 fois l'octet following, b pair -> b >> 1 raw litteraux.
-# Usage : images.py FILE [output.png] : sheet de toutes les images (palette GAME.PAL).
+# Images of Wing Commander (blocks "02" of the .VGA / .Vnn containers, see docs/analysis.md) :
+# a block = collection : size (32 bits), table of 32-bit offsets (up to the first offset) ;
+# an image = 4 words (right, left, top, bottom : extent around the hot spot), then
+# lines : key (16 bits ; 0 = end ; length = key >> 1 ; bit 0 = RLE line), x, y (16 bits
+# signed, relative to the hot spot), then the pixels : raw (length bytes), or RLE : byte b,
+# b odd -> b >> 1 times the next byte, b even -> b >> 1 literal bytes.
+# Usage : images.py FILE [output.png] : sheet of all the images (palette GAME.PAL).
 import sys
 from pathlib import Path
 import numpy as np
@@ -16,7 +16,7 @@ def word(d, i, sign=False):
     return int.from_bytes(d[i:i + 2], "little", signed=sign)
 
 def collection(b):
-    """Offsets des elements d'un block collection, ou None si ce n'en est step un."""
+    """Offsets of the elements of a collection block, or None if it is not one."""
     if len(b) < 8 or int.from_bytes(b[:4], "little") != len(b):
         return None
     first = int.from_bytes(b[4:8], "little")
@@ -26,7 +26,7 @@ def collection(b):
     return offs if all(o <= len(b) for o in offs) else None
 
 def image(b, o):
-    """Decode l'image a l'offset o : (tableau d'index, -1 = transparent ; point chaud x, y)."""
+    """Decodes the image at offset o : (index array, -1 = transparent ; hot spot x, y)."""
     dr, ga, ha, ba = (word(b, o + 2 * k, True) for k in range(4))
     l, h = ga + dr + 1, ha + ba + 1
     if not (0 < l <= 640 and 0 < h <= 480):

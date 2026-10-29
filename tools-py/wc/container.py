@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# Conteneur des files de Wing Commander (hypothese verifiee sur GAMEDAT, see docs/analysis.md) :
-#   +0 : size du fname (32 bits petit-boutiste)
-#   +4 : table d'entrees de 32 bits : offset sur 24 bits + octet d'indicateurs ; la table s'arrete
-#        a l'offset de la premiere entree ; indicateurs 01 = block LZW (lzw.py), 02 = raw, FF = entree vide (meme offset que la
-#        suivante).
-# Usage : container.py FILE... (resume) ; -x FOLDER : extrait les blocks (decompresses).
+# Container of the files of Wing Commander (hypothesis checked on GAMEDAT, see docs/analysis.md) :
+#   +0 : size of the file (32-bit little-endian)
+#   +4 : table of 32-bit entries : offset on 24 bits + flags byte ; the table stops
+#        at the offset of the first entry ; flags 01 = LZW block (lzw.py), 02 = raw, FF = empty entry (same offset as the
+#        next one).
+# Usage : container.py FILE... (summary) ; -x FOLDER : extracts the blocks (decompressed).
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))

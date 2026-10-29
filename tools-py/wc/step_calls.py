@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# Arbre des calls d'un step du flight de l'original (bench.py) : entrees de fonctions (55 8B EC)
-# executees pendant un step, imbriquees selon le pointeur de stack ; offsets inside WC.EXE (overlays
-# retrouves par leurs raw, see writers.py). Usage : step_calls.py SCRIPT [PROFONDEUR]
+# Tree of the calls of a flight step of the original (bench.py) : function entries (55 8B EC)
+# executed during a step, nested according to the stack pointer ; offsets in WC.EXE (overlays
+# found by their bytes, see writers.py). Usage : step_calls.py SCRIPT [DEPTH]
 import sys
 from collections import OrderedDict
 from pathlib import Path
@@ -15,7 +15,7 @@ def main():
     b = bench.Bench()
     b.play(Path(sys.argv[1]).read_text())
     prof_max = int(sys.argv[2]) if len(sys.argv) > 2 else 3
-    p0 = b.step                  # step trace : le following, depuis l'entree de la mise a jour
+    p0 = b.step                  # traced step : the next one, from the entry of the update
     stack, tree, cache = [], OrderedDict(), {}
     active = [True]
 

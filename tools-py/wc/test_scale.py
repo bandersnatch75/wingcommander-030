@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-# Test de src/scale.i (68030) contre le model scale.py (lui-meme verifie contre l'original) :
-#   test_scale.py case [N] [GRAINE] [SMIN SMAX [DROITS]] : tire N case (scales de SMIN a SMAX - 1 ;
-#     DROITS = 1 : 30 % d'angles 0, 90, 180, 270) de reduction tournee (images de la copy GOG,
-#     scales, angles, miroirs, decoupes, state) -> build/data/echt.bin (inclus par ECHT.PRG,
-#     jamais diffuse) et build/data/scale_t_cases.json ;
-#   test_scale.py compare [BPP] : lit emu/hd/ECHT.BIN (written par ECHT.PRG : par case, le buffer
-#     puis l'state) et compare case par case au model.
-# Format de echt.bin (gros-boutiste) : number de case (word), |cos| puis |sin| (2 x 360 raw),
-# case (24 raw : offset de l'image (long), x, y, s, angle, flags, x0, y0, x1, y1, state),
-# images au format prepare de scale.i (etendues droite, gauche, haut, bas ; segments n, x, y,
-# pixels arrondis a pair ; 0).
+# Test of src/scale.i (68030) against the model scale.py (itself checked against the original) :
+#   test_scale.py case [N] [SEED] [SMIN SMAX [STRAIGHT]] : draws N cases (scales from SMIN to SMAX - 1 ;
+#     STRAIGHT = 1 : 30 % of angles 0, 90, 180, 270) of turned reduction (images of the GOG copy,
+#     scales, angles, mirrors, clippings, state) -> build/data/echt.bin (included by ECHT.PRG,
+#     never distributed) and build/data/scale_t_cases.json ;
+#   test_scale.py compare [BPP] : reads emu/hd/ECHT.BIN (written by ECHT.PRG : per case, the buffer
+#     then the state) and compares case by case with the model.
+# Format of echt.bin (big-endian) : number of cases (word), |cos| then |sin| (2 x 360 bytes),
+# cases (24 bytes : offset of the image (long), x, y, s, angle, flags, x0, y0, x1, y1, state),
+# images in the prepared format of scale.i (extents right, left, top, bottom ; segments n, x, y,
+# pixels rounded up to even ; 0).
 import json
 import sys
 from pathlib import Path
@@ -31,10 +31,10 @@ def words(*v):
 
 
 def image_preparee(block, o):
-    """Format prepare (scale.i) : segments inside l'order des lines, without RLE."""
+    """Prepared format (scale.i) : segments in the order of the lines, without RLE."""
     segs = scale.lines(block, o)
     ys = [y for y, _, _ in segs]
-    assert ys == sorted(ys), "segments outside de l'order des lines"
+    assert ys == sorted(ys), "segments out of the order of the lines"
     out = words(*(word(block, o + 2 * j, True) for j in range(4)))
     for y, x, px in segs:
         out += words(len(px), x, y) + px + (b"\0" if len(px) & 1 else b"")
@@ -63,10 +63,10 @@ def shoot(n, seed, smin=2, smax=256, rights=0):
         c = dict(block=j, index=idx, s=int(rng.integers(smin, smax)), angle=a,
                  flags=int(rng.choice([0, 0x10, 0x20, 0x30])), state=int(rng.choice([0, 2])))
         r = rng.random()
-        if r < 0.3:                             # without cut (full scrn)
+        if r < 0.3:                             # without clipping (full screen)
             c["clip"] = [0, 0, L - 1, H - 1]
             c["x"], c["y"] = int(rng.integers(40, 280)), int(rng.integers(30, 170))
-        else:                                   # rectangle quelconque, position near d'un border
+        else:                                   # any rectangle, position near an edge
             cl = [int(rng.integers(20, 150)), int(rng.integers(10, 90)), int(rng.integers(160, 300)),
                   int(rng.integers(100, 190))]
             c["clip"] = cl
