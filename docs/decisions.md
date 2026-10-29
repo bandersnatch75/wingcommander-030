@@ -1185,3 +1185,4 @@ in `CLAUDE.md` (Architecture decisions).
   : **~21.5 steps/s** (19-22), against 25 fixed on the Falcon (decision of 2026-10-21) : the action ~16 %
   faster. The player's state at the start of mission 1 (Hornet, shields 40 / 40, armour 45 / 40 / 30 / 30) :
   identical to the original's.
+- **Decision (owner, 2026-10-29)** : the flight stays at 25 steps/s (not the original's ~21.4).
