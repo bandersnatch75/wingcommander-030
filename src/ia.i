@@ -1,20 +1,20 @@
-; ia.i - IA des vaisseaux de Wing Commander en 68030, au bit pres comme l'original (modele :
-; tools-py/wc/ia.py, memes noms F_xxxxx = offset de la fonction dans WC.EXE ; docs/analysis.md,
-; "IA des vaisseaux") : perception, menaces, choix de la cible, situation, choix et execution des
-; manoeuvres, ordres et formations. A inclure apres flight.i ; combats : combat.i.
-; Verifie contre le modele par build/tests/IAT.PRG (scripts/ia68_test.sh).
+; ia.i - AI of the ships of Wing Commander in 68030, to the bit like the original (model :
+; tools-py/wc/ia.py, same names F_xxxxx = offset of the function in WC.EXE ; docs/analysis.md,
+; "AI of the ships") : perception, threats, choice of the target, situation, choice and execution of
+; the manoeuvres, orders and formations. To include after flight.i ; combats : combat.i.
+; Checked against the model by build/tests/IAT.PRG (scripts/ia68_test.sh).
 ;
-; Conventions (ia.i, combat.i) : arguments dans d0-d3 (objets : mots signes), a0-a1 (vecteurs :
-; adresses) ; resultat dans d0 (mot, etendu en mot long) ; d0-d3 et a0-a1 detruits ; d4-d7,
-; a2-a4 et a6 gardes ; a5 = etat du vol (flight.i). Variables locales dans la pile (link a6) : les
-; degats, explosions et collisions s'appellent en cascade.
-; Hors modele (crochets fournis par le programme) : pilote du son (hook_sound : d0 = son, d1 =
-; objet, d2 = priorite, d3 = volume -> d0 = poignee), affichages du cockpit (hook_display :
-; d0 = offset de la fonction de l'original -> d0), branches non modelisees (flight_not_modelled :
-; d0 = code ; retour a nm_return, pile nm_sp).
+; Conventions (ia.i, combat.i) : arguments in d0-d3 (objects : signed words), a0-a1 (vectors :
+; addresses) ; result in d0 (word, extended to a long) ; d0-d3 and a0-a1 destroyed ; d4-d7,
+; a2-a4 and a6 kept ; a5 = flight state (flight.i). Local variables on the stack (link a6) : the
+; damage, explosions and collisions call each other in cascade.
+; Outside the model (hooks provided by the program) : sound driver (hook_sound : d0 = sound, d1 =
+; object, d2 = priority, d3 = volume -> d0 = handle), displays of the cockpit (hook_display :
+; d0 = offset of the original's function -> d0), branches not modelled (flight_not_modelled :
+; d0 = code ; return to nm_return, stack nm_sp).
 
-; --- tableaux et variables de l'original (DGROUP) ------------------------------------------------
-O_RADIUS		equ	$C3B0		; mots par objet
+; --- arrays and variables of the original (DGROUP) ---------------------------------------------------
+O_RADIUS		equ	$C3B0		; words per object
 O_SCREEN_X	equ	$ACC4
 O_THREAT	equ	$9E2E
 O_DELAY		equ	$9E18
@@ -23,10 +23,10 @@ O_MANOEUVRE	equ	$C69E
 O_SITUATION	equ	$31C4
 O_C34E		equ	$C34E
 O_BE26		equ	$BE26
-O_MODE		equ	$CDE2		; mode tactique
+O_MODE		equ	$CDE2		; tactical mode
 O_ORDER		equ	$AE4C
 O_GROUP	equ	$D3E6
-O_RECORD		equ	$C974		; fiche de pilote de la mission
+O_RECORD		equ	$C974		; pilot record of the mission
 O_LEADER		equ	$C960
 O_C17A		equ	$C17A
 O_SIZE	equ	$C6D2
@@ -39,18 +39,18 @@ O_MASS		equ	$C0BA
 O_INERTIA	equ	$C9BA
 O_B862		equ	$B862
 O_BFE0		equ	$BFE0
-O_BE3A		equ	$BE3A		; energie des canons
-O_C430		equ	$C430		; boucliers (2 mots par objet)
-O_C988		equ	$C988		; boucliers maximaux (2 mots)
-O_C85E		equ	$C85E		; blindage (4 mots)
-O_C754		equ	$C754		; mots longs par objet
-O_ADC4		equ	$ADC4		; vecteurs par objet
+O_BE3A		equ	$BE3A		; energy of the guns
+O_C430		equ	$C430		; shields (2 words per object)
+O_C988		equ	$C988		; maximum shields (2 words)
+O_C85E		equ	$C85E		; armour (4 words)
+O_C754		equ	$C754		; longs per object
+O_ADC4		equ	$ADC4		; vectors per object
 O_CA6A		equ	$CA6A
-O_C1FA		equ	$C1FA		; 3 mots par objet
-O_TARGET		equ	$C284		; octets par objet
-O_ENL		equ	$BE4E		; agressivite
+O_C1FA		equ	$C1FA		; 3 words per object
+O_TARGET		equ	$C284		; bytes per object
+O_ENL		equ	$BE4E		; aggressiveness
 O_STAGE		equ	$BEA8
-O_C854		equ	$C854		; menace en cours
+O_C854		equ	$C854		; current threat
 O_C9B0		equ	$C9B0
 O_C236		equ	$C236
 O_CA4C		equ	$CA4C
@@ -58,69 +58,69 @@ O_C942		equ	$C942
 O_SHOOTER	equ	$C30E
 O_AE75		equ	$AE75
 O_C078		equ	$C078
-O_D236		equ	$D236		; message radio
-O_D22C		equ	$D22C		; degats de structure
-O_C3A0		equ	$C3A0		; degats moteur
-O_C8B8		equ	$C8B8		; pilote (blessures)
+O_D236		equ	$D236		; radio message
+O_D22C		equ	$D22C		; structure damage
+O_C3A0		equ	$C3A0		; engine damage
+O_C8B8		equ	$C8B8		; pilot (wounds)
 O_BD0E		equ	$BD0E
 O_BFD6		equ	$BFD6
-O_CA3C		equ	$CA3C		; dernier attaquant
-O_B84A		equ	$B84A		; mode de visee
+O_CA3C		equ	$CA3C		; last attacker
+O_B84A		equ	$B84A		; aiming mode
 O_D1A0		equ	$D1A0
 O_C8AE		equ	$C8AE
 O_C16E		equ	$C16E
-O_WEAPONS		equ	$C472		; armes : 0x33 octets par objet (nombre, puis 5 octets par arme)
-G_VEC		equ	$BAF6		; vecteur vers la cible
-G_DIR		equ	$913E		; direction normalisee
+O_WEAPONS		equ	$C472		; weapons : 0x33 bytes per object (count, then 5 bytes per weapon)
+G_VEC		equ	$BAF6		; vector towards the target
+G_DIR		equ	$913E		; normalised direction
 G_DIST		equ	$CE96
 G_COS_I		equ	$B854
 G_COS_J		equ	$ACC2
 G_COLLISION	equ	$C6B2
 G_CAMERA	equ	$CE9A
 G_SAFETY	equ	$9E46
-G_END_MAN	equ	$9E44		; octet
+G_END_MAN	equ	$9E44		; byte
 G_CA4A		equ	$CA4A
 G_9E14		equ	$9E14
 G_WINGMAN	equ	$662C
 G_TRAINSIM	equ	$3077
-G_RAND		equ	$87F2		; rand() du C : mot bas, mot haut (87F4)
-G_HASARD3	equ	$7728		; troisieme generateur : mot bas, mot haut (772A)
+G_RAND		equ	$87F2		; rand() of C : low word, high word (87F4)
+G_RAND3	equ	$7728		; third generator : low word, high word (772A)
 G_STEP		equ	$C0B8
 NO_SCREEN	equ	-$7fff
 
-; --- macros d'acces : \1 tableau, \2 objet (registre, mot signe) --------------------------------
-OW	macro				; mot -> \3 (registre de donnees, sert d'index)
+; --- access macros : \1 array, \2 object (register, signed word) -----------------------------------
+OW	macro				; word -> \3 (data register, used as index)
 	move.w	\2,\3
 	add.w	\3,\3
 	move.w	\1(a5,\3.w),\3
 	endm
-OWS	macro				; \3 (registre ou immediat) -> mot ; \4 : registre d'index
+OWS	macro				; \3 (register or immediate) -> word ; \4 : index register
 	move.w	\2,\4
 	add.w	\4,\4
 	move.w	\3,\1(a5,\4.w)
 	endm
-OB	macro				; octet signe -> \3 (mot)
+OB	macro				; signed byte -> \3 (word)
 	move.w	\2,\3
 	move.b	\1(a5,\3.w),\3
 	ext.w	\3
 	endm
-OBS	macro				; \3 -> octet ; \4 : registre d'index
+OBS	macro				; \3 -> byte ; \4 : index register
 	move.w	\2,\4
 	move.b	\3,\1(a5,\4.w)
 	endm
-OL	macro				; mot long -> \3
+OL	macro				; long -> \3
 	move.w	\2,\3
 	add.w	\3,\3
 	add.w	\3,\3
 	move.l	\1(a5,\3.w),\3
 	endm
-OLS	macro				; \3 -> mot long ; \4 : registre d'index
+OLS	macro				; \3 -> long ; \4 : index register
 	move.w	\2,\4
 	add.w	\4,\4
 	add.w	\4,\4
 	move.l	\3,\1(a5,\4.w)
 	endm
-OV	macro				; adresse du vecteur -> \3 (registre d'adresse) ; \4 : index
+OV	macro				; address of the vector -> \3 (address register) ; \4 : index
 	move.w	\2,\4
 	muls.w	#12,\4
 	lea	\1(a5,\4.l),\3
@@ -132,7 +132,7 @@ LEAVE	macro
 	movem.l	(sp)+,d4-d7/a2-a4
 	rts
 	endm
-ENTER_L macro				; avec \1 octets de variables locales (-\1(a6))
+ENTER_L macro				; with \1 bytes of local variables (-\1(a6))
 	link	a6,#-\1
 	movem.l	d4-d7/a2-a4,-(sp)
 	endm
@@ -141,22 +141,22 @@ LEAVE_L macro
 	unlk	a6
 	rts
 	endm
-handle	macro				; pointeur d'images : \1 = fichier, \2 = bloc -> \3 (registre de donnees,
-					; autre que \1)
+handle	macro				; image pointer : \1 = file, \2 = block -> \3 (data register,
+					; other than \1)
 	moveq	#0,\3
 	move.w	\1,\3
 	and.w	#$ff,\3
-	or.w	#$100,\3		; (segment 0x1nn : jamais nul, meme pour le fichier 0)
+	or.w	#$100,\3		; (segment 0x1nn : never zero, even for file 0)
 	swap	\3
 	move.w	\2,\3
 	addq.w	#1,\3
 	endm
-NONMOD	macro				; branche non modelisee (code \1)
+NONMOD	macro				; branch not modelled (code \1)
 	move.w	#\1,d0
 	bra	flight_not_modelled
 	endm
 
-; --- crochets ------------------------------------------------------------------------------------
+; --- hooks -------------------------------------------------------------------------------------------
 flight_not_modelled:
 	move.w	d0,nm_code
 	move.l	nm_sp,sp
@@ -165,8 +165,8 @@ flight_not_modelled:
 call_sound:
 	move.l	hook_sound,a0
 	jmp	(a0)
-call_display:			; d0 = offset ; registres d1-d7/a2-a6 gardes
-	tst.l	hook_fast		; (crochet qui garde lui-meme d1-d3/a0-a1 : saut direct)
+call_display:			; d0 = offset ; registers d1-d7/a2-a6 kept
+	tst.l	hook_fast		; (hook that keeps d1-d3/a0-a1 itself : direct jump)
 	beq.s	.l
 	move.l	hook_fast,-(sp)
 	rts
@@ -176,16 +176,16 @@ call_display:			; d0 = offset ; registres d1-d7/a2-a6 gardes
 	movem.l	(sp)+,d1-d3/a0-a1
 	rts
 
-; --- primitives de flight.i aux conventions ci-dessus ----------------------------------------------
+; --- primitives of flight.i with the conventions above -----------------------------------------------
 m_fmul:	tst.b	flight_fast
 	bne	fm_r
 	movem.l	d4-d6,-(sp)
 	bsr	flight_fmul
 	movem.l	(sp)+,d4-d6
 	rts
-; flight_fmul_r sans registre a garder (68030 / 68040 : mulu.l 64 bits) : d0 x d1 >> 8 -> d0 ;
-; detruit d1-d3.
-fm_r:	muls.l	d1,d3:d0		; (comme FM_SUM)
+; flight_fmul_r without registers to keep (68030 / 68040 : 64-bit mulu.l) : d0 x d1 >> 8 -> d0 ;
+; destroys d1-d3.
+fm_r:	muls.l	d1,d3:d0		; (like FM_SUM)
 	bpl.s	.p
 	add.l	#255,d0
 	bcc.s	.p
@@ -193,12 +193,12 @@ fm_r:	muls.l	d1,d3:d0		; (comme FM_SUM)
 .p:	move.b	d3,d0
 	ror.l	#8,d0
 	rts
-m_fdiv:	tst.b	flight_fast		; (68030 / 68040 : divu.l 64 bits, comme flight_fdiv_r, sans
-	beq.s	.l			;  registre a garder ; b nul ou quotient de plus de 32 bits :
-	tst.l	d1			;  la division de l'original)
+m_fdiv:	tst.b	flight_fast		; (68030 / 68040 : 64-bit divu.l, like flight_fdiv_r, without
+	beq.s	.l			;  registers to keep ; b zero or quotient of more than 32 bits :
+	tst.l	d1			;  the division of the original)
 	beq.s	.l
 	movem.l	d0-d1,-(sp)
-	move.l	d0,d3			; (divs.l 64 bits : comme flight_fdiv_r)
+	move.l	d0,d3			; (64-bit divs.l : like flight_fdiv_r)
 	moveq	#24,d2
 	asr.l	d2,d3
 	lsl.l	#8,d0
@@ -211,16 +211,16 @@ m_fdiv:	tst.b	flight_fast		; (68030 / 68040 : divu.l 64 bits, comme flight_fdiv_
 	bsr	flight_fdiv_l
 	move.l	(sp)+,d4
 	rts
-m_long:	tst.b	fac_ready		; a0 -> d0 (longueur, non signee) ; (table des facteurs :
-	bne	flight_length_r		;  sans registre a garder)
+m_long:	tst.b	fac_ready		; a0 -> d0 (length, unsigned) ; (table of the factors :
+	bne	flight_length_r		;  without registers to keep)
 	movem.l	d4-d6,-(sp)
 	bsr	flight_length
 	movem.l	(sp)+,d4-d6
 	rts
-; d4 += fm_r(\1(a0), \1(a1)) (68030 / 68040 : muls.l 64 bits). Detruit d0, d3.
-; Produit signe sur 64 bits (muls.l) : signe x (|a| x |b| >> 8) de l'original = produit >> 8
-; tronque vers zero (+255 avant le decalage si negatif) ; bits 8-39 : octet bas de d3 mis a la
-; place de l'octet bas de d0, puis rotation.
+; d4 += fm_r(\1(a0), \1(a1)) (68030 / 68040 : 64-bit muls.l). Destroys d0, d3.
+; Signed 64-bit product (muls.l) : sign x (|a| x |b| >> 8) of the original = product >> 8
+; truncated towards zero (+255 before the shift if negative) ; bits 8-39 : low byte of d3 put in
+; place of the low byte of d0, then rotation.
 FM_SUM	macro
 	move.l	\1(a0),d0
 	muls.l	\1(a1),d3:d0
@@ -238,15 +238,15 @@ m_scal:	tst.b	flight_fast		; a0, a1 -> d0
 	bsr	flight_dot
 	movem.l	(sp)+,d4-d7
 	rts
-.r:	move.l	d4,-(sp)		; (68030 / 68040 : somme des trois fm_r, ecrits sur place :
-	moveq	#0,d4			;  pas d'appel, chaque appel coute 4 mots de bus)
+.r:	move.l	d4,-(sp)		; (68030 / 68040 : sum of the three fm_r, written in place :
+	moveq	#0,d4			;  no call, each call costs 4 bus words)
 	FM_SUM	0
 	FM_SUM	4
 	FM_SUM	8
 	move.l	d4,d0
 	move.l	(sp)+,d4
 	rts
-m_norm:	tst.b	fac_ready		; a0 normalise sur place ; d0 = 0 si nul
+m_norm:	tst.b	fac_ready		; a0 normalised in place ; d0 = 0 if zero
 	beq.s	.l
 	tst.b	flight_fast
 	bne.s	.r
@@ -254,10 +254,10 @@ m_norm:	tst.b	fac_ready		; a0 normalise sur place ; d0 = 0 si nul
 	bsr	flight_normalise
 	movem.l	(sp)+,d4-d7/a0
 	rts
-.r:	bsr	flight_length_r		; (68030 / 68040, table des facteurs : comme flight_normalise,
-	tst.l	d0			;  sans registre a garder ; d0-d3 detruits)
+.r:	bsr	flight_length_r		; (68030 / 68040, table of the factors : like flight_normalise,
+	tst.l	d0			;  without registers to keep ; d0-d3 destroyed)
 	beq.s	.f
-	move.l	d0,-(sp)		; (longueur)
+	move.l	d0,-(sp)		; (length)
 	move.l	(a0),d0
 	move.l	(sp),d1
 	bsr	m_fdiv
@@ -294,7 +294,7 @@ m_asin:	bsr	flight_asin		; 0x8ba1
 	ext.l	d0
 	rts
 
-; Fonctions d'un objet de flight.i : d0.w = objet.
+; Functions of an object of flight.i : d0.w = object.
 o_setpoint:				; 0x2d09b : d1 = delta
 	ENTER
 	move.l	d1,-(sp)
@@ -302,7 +302,7 @@ o_setpoint:				; 0x2d09b : d1 = delta
 	move.l	(sp)+,d0
 	bsr	flight_setpoint
 	LEAVE
-o_to:					; 0x2d124 : d1 = vitesse voulue
+o_to:					; 0x2d124 : d1 = wanted speed
 	ENTER
 	move.l	d1,-(sp)
 	bsr	flight_object
@@ -337,7 +337,7 @@ o_hold:				; 0x45fcd -> d0
 	ext.l	d0
 	LEAVE
 
-; --- vecteurs ------------------------------------------------------------------------------------
+; --- vectors -----------------------------------------------------------------------------------------
 v_copy:				; a0 -> a1
 	move.l	(a0),(a1)
 	move.l	4(a0),4(a1)
@@ -367,7 +367,7 @@ v_neg:	neg.l	(a0)
 	neg.l	4(a0)
 	neg.l	8(a0)
 	rts
-v_times:					; a0 = fmul(a0, d0) composante par composante
+v_times:					; a0 = fmul(a0, d0) component by component
 	movem.l	d4/a2,-(sp)
 	move.l	d0,d4
 	move.l	a0,a2
@@ -404,7 +404,7 @@ v_add_times:				; a0 += fmul(a1, d0)
 	add.l	d0,8(a2)
 	movem.l	(sp)+,d4/a2-a3
 	rts
-v_div:					; a0 = fdiv(a0, d0) composante par composante
+v_div:					; a0 = fdiv(a0, d0) component by component
 	movem.l	d4/a2,-(sp)
 	move.l	d0,d4
 	move.l	a0,a2
@@ -422,7 +422,7 @@ v_div:					; a0 = fdiv(a0, d0) composante par composante
 	move.l	d0,8(a2)
 	movem.l	(sp)+,d4/a2
 	rts
-; d0.w = objet, a0 = vecteur (monde) -> a1 = ses composantes sur les axes de l'objet (0x27cc0).
+; d0.w = object, a0 = vector (world) -> a1 = its components on the axes of the object (0x27cc0).
 v_frame:
 	tst.b	flight_fast
 	bne	v_frame_r
@@ -444,11 +444,11 @@ v_frame:
 	move.l	d0,8(a3)
 	movem.l	(sp)+,d4/a2-a4
 	rts
-; v_frame sur 68030 / 68040 : les trois m_scal ecrits sur place (FM_SUM), deux registres
-; gardes au lieu de quatre (memoire). Comme v_frame : a0 garde, a1 sur le troisieme axe.
+; v_frame on 68030 / 68040 : the three m_scal written in place (FM_SUM), two registers
+; kept instead of four (memory). Like v_frame : a0 kept, a1 on the third axis.
 v_frame_r:
 	movem.l	d4/a2,-(sp)
-	move.l	a1,a2			; sortie
+	move.l	a1,a2			; output
 	move.w	d0,d4
 	muls.w	#12,d4
 	lea	O_RIGHT(a5,d4.l),a1
@@ -471,7 +471,7 @@ v_frame_r:
 	move.l	d4,8(a2)
 	movem.l	(sp)+,d4/a2
 	rts
-; 0x26cb5 : a0 = point (modifie), a1 = vecteur (garde), d0.w = k : point += v normalise x k.
+; 0x26cb5 : a0 = point (modified), a1 = vector (kept), d0.w = k : point += v normalised x k.
 v_shift:
 	tst.w	d0
 	beq	.f
@@ -479,7 +479,7 @@ v_shift:
 	lea	-12(sp),sp
 	move.w	d0,d4
 	move.l	a0,a2
-	move.l	sp,a0			; copie normalisee
+	move.l	sp,a0			; normalised copy
 	exg	a0,a1
 	bsr	v_copy
 	move.l	sp,a0
@@ -494,8 +494,8 @@ v_shift:
 	movem.l	(sp)+,d4/a2
 .f:	rts
 
-; --- entiers ---------------------------------------------------------------------------------------
-; 0x26d7c : d0 (24.8) -> d0 = entier 16 bits sature (etendu).
+; --- integers ----------------------------------------------------------------------------------------
+; 0x26d7c : d0 (24.8) -> d0 = saturated 16-bit integer (extended).
 en_word:	cmp.l	#-$7fff00,d0
 	bge	.a
 	move.l	#-$7fff,d0
@@ -507,7 +507,7 @@ en_word:	cmp.l	#-$7fff00,d0
 .b:	asr.l	#8,d0
 	ext.l	d0
 	rts
-; 0x26ea1 : d0.w -> d0 dans [-180, 180] (reste du C : signe du dividende).
+; 0x26ea1 : d0.w -> d0 in [-180, 180] (remainder of C : sign of the dividend).
 angle180:
 	ext.l	d0
 	divs.w	#360,d0
@@ -521,7 +521,7 @@ angle180:
 	sub.w	#360,d0
 .b:	ext.l	d0
 	rts
-; Valeur absolue d'un mot long (non signee : -2^31 -> 2^31).
+; Absolute value of a long (unsigned : -2^31 -> 2^31).
 abs_l	macro
 	tst.l	\1
 	bpl	.\@
@@ -529,7 +529,7 @@ abs_l	macro
 .\@:
 	endm
 
-; rand() de Turbo C (0x2276) -> d0 (0 a 0x7FFF).
+; rand() of Turbo C (0x2276) -> d0 (0 to 0x7FFF).
 c_rand:	move.w	G_RAND+2(a5),d0
 	swap	d0
 	move.w	G_RAND(a5),d0
@@ -546,7 +546,7 @@ percent:				; (rand() x 100) / 0x8000
 	moveq	#15,d1
 	lsr.l	d1,d0
 	rts
-; d0.w = n -> d0 = hasard(2 n) - n (0x44de3).
+; d0.w = n -> d0 = random(2 n) - n (0x44de3).
 F_44de3:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -556,26 +556,26 @@ F_44de3:
 	ext.l	d0
 	move.l	(sp)+,d4
 	rts
-; Troisieme generateur (0xae06) -> d0 (mot haut).
-F_ae06:	move.w	G_HASARD3+2(a5),d0
+; Third generator (0xae06) -> d0 (high word).
+F_ae06:	move.w	G_RAND3+2(a5),d0
 	swap	d0
-	move.w	G_HASARD3(a5),d0
+	move.w	G_RAND3(a5),d0
 	move.l	d0,d1
 	add.l	d1,d1
 	add.l	d1,d0			; 3 e
 	move.l	d0,d1
 	swap	d1
-	clr.w	d1			; (e bas) << 16 : e de depart
-	move.w	G_HASARD3(a5),d1
+	clr.w	d1			; (low e) << 16 : starting e
+	move.w	G_RAND3(a5),d1
 	swap	d1
 	clr.w	d1
 	add.l	d1,d0
-	move.w	d0,G_HASARD3(a5)
+	move.w	d0,G_RAND3(a5)
 	swap	d0
-	move.w	d0,G_HASARD3+2(a5)
+	move.w	d0,G_RAND3+2(a5)
 	and.l	#$ffff,d0
 	rts
-; d0.w = a, d1.w = b -> d0 = entier au hasard entre a et b (non signes, bornes comprises)
+; d0.w = a, d1.w = b -> d0 = random integer between a and b (unsigned, bounds included)
 ; (0xae23).
 F_ae23:	movem.l	d4-d5,-(sp)
 	moveq	#0,d4
@@ -599,7 +599,7 @@ F_ae23:	movem.l	d4-d5,-(sp)
 	ext.l	d0
 	movem.l	(sp)+,d4-d5
 	rts
-; 0x27135 : d0.w = a, d1.w = b -> entier au hasard, signe au hasard.
+; 0x27135 : d0.w = a, d1.w = b -> random integer, random sign.
 random_sign:
 	move.l	d4,-(sp)
 	bsr	F_ae23
@@ -614,7 +614,7 @@ random_sign:
 	ext.l	d0
 	move.l	(sp)+,d4
 	rts
-; 0x271cc : d0.w = n, a0 = sortie : composantes au hasard dans +-n (entiers << 8).
+; 0x271cc : d0.w = n, a0 = output : random components within +-n (integers << 8).
 vector_random:
 	movem.l	d4-d5/a2,-(sp)
 	move.w	d0,d4
@@ -629,8 +629,8 @@ vector_random:
 	movem.l	(sp)+,d4-d5/a2
 	rts
 
-; --- perception (110B) ---------------------------------------------------------------------------
-; d0.w = i, a0 = point : G_VEC = point - position de i ; d0 = distance (entier) - rayon de i.
+; --- perception (110B) -------------------------------------------------------------------------------
+; d0.w = i, a0 = point : G_VEC = point - position of i ; d0 = distance (integer) - radius of i.
 F_27de1:
 	ENTER
 	move.w	d0,d4
@@ -646,7 +646,7 @@ F_27de1:
 	sub.w	d1,d0
 	ext.l	d0
 	LEAVE
-; d0.w = i, d1.w = j : distance entre i et j, rayons deduits.
+; d0.w = i, d1.w = j : distance between i and j, radii subtracted.
 F_27e1d:
 	ENTER
 	move.w	d1,d5
@@ -656,7 +656,7 @@ F_27e1d:
 	sub.w	d1,d0
 	ext.l	d0
 	LEAVE
-; d0.w = i, a0 = point : G_DIST = distance - 2 rayons de i, G_DIR = direction normalisee, G_COS_I.
+; d0.w = i, a0 = point : G_DIST = distance - 2 radii of i, G_DIR = normalised direction, G_COS_I.
 F_27e41:
 	ENTER
 	move.w	d0,d4
@@ -680,7 +680,7 @@ cos100:					; d0 = m16(m16(d0) x 100) >> 8
 	ext.l	d0
 	asr.l	#8,d0
 	rts
-; d0.w = i, d1.w = j : perception de j par i (0x27e41 vers j, G_DIST - rayon de j, G_COS_J).
+; d0.w = i, d1.w = j : perception of j by i (0x27e41 towards j, G_DIST - radius of j, G_COS_J).
 F_27ead:
 	ENTER
 	move.w	d1,d5
@@ -697,15 +697,15 @@ F_27ead:
 	move.w	d0,G_COS_J(a5)
 	LEAVE
 
-; --- drapeaux, etats (11E9) ----------------------------------------------------------------------
-F_44df8:				; d0.w = i, d1.w = masque -> d0 = 0 / 1
+; --- flags, states (11E9) ----------------------------------------------------------------------------
+F_44df8:				; d0.w = i, d1.w = mask -> d0 = 0 / 1
 	OW	O_FLAGS,d0,d0
 	and.w	d1,d0
 	beq	.f
 	moveq	#1,d0
 .f:	ext.l	d0
 	rts
-F_44e25:				; d0.w = i, d1.w = masque
+F_44e25:				; d0.w = i, d1.w = mask
 	add.w	d0,d0
 	or.w	d1,O_FLAGS(a5,d0.w)
 	rts
@@ -716,7 +716,7 @@ F_44e3f:				; d0.w = i
 	clr.w	O_BE26(a5,d1.w)
 	move.b	#-1,O_C854(a5,d0.w)
 	rts
-F_4588f:				; d0.w = i, d1.w = etat
+F_4588f:				; d0.w = i, d1.w = state
 	add.w	d0,d0
 	move.w	O_STATE(a5,d0.w),d2
 	cmp.w	#7,d2
@@ -730,13 +730,13 @@ F_4588f:				; d0.w = i, d1.w = etat
 	beq	.f
 	move.w	#-1,O_STATE(a5,d0.w)
 .f:	rts
-F_2d1c9:				; d0.w = i : angles vises a 0
+F_2d1c9:				; d0.w = i : aimed angles at 0
 	add.w	d0,d0
 	clr.w	O_AIMED_L(a5,d0.w)
 	clr.w	O_AIMED_T(a5,d0.w)
 	clr.w	O_AIMED_R(a5,d0.w)
 	rts
-; d0.w = i, d1.w = j : reaction a la menace j.
+; d0.w = i, d1.w = j : reaction to threat j.
 F_44e62:
 	ENTER
 	move.w	d0,d4
@@ -756,8 +756,8 @@ F_44e62:
 	bsr	F_4588f
 	LEAVE
 
-; --- menaces (11E9) -------------------------------------------------------------------------------
-; d0.w = i, d1.w = s -> d0 = delai (pas) avant que s passe a moins des rayons + 30 de i.
+; --- threats (11E9) ----------------------------------------------------------------------------------
+; d0.w = i, d1.w = s -> d0 = delay (steps) before s comes within the radii + 30 of i.
 F_44f12:
 	ENTER_L 48
 	move.w	d0,d4			; i
@@ -765,7 +765,7 @@ F_44f12:
 	OW	O_RADIUS,d4,d6
 	OW	O_RADIUS,d5,d0
 	add.w	d0,d6
-	add.w	#30,d6			; R (mot)
+	add.w	#30,d6			; R (word)
 	OV	O_POS,d5,a0,d0		; d = pos(s) - pos(i)
 	lea	-12(a6),a1
 	bsr	v_copy
@@ -783,7 +783,7 @@ F_44f12:
 	bge	.close
 	move.l	#$7fff,d0
 	bra	.f
-.close:	OV	O_SPEED,d5,a0,d0		; v = vit(s) - vit(i)
+.close:	OV	O_SPEED,d5,a0,d0		; v = vel(s) - vel(i)
 	lea	-24(a6),a1
 	bsr	v_copy
 	OV	O_SPEED,d4,a0,d0
@@ -805,7 +805,7 @@ F_44f12:
 	move.w	d7,d0
 	bsr	.closest
 	cmp.w	d6,d0			; dist > R ?
-	ble	.dicho
+	ble	.bisect
 	move.w	d6,d1
 	add.w	d1,d1
 	asr.w	#4,d1
@@ -815,7 +815,7 @@ F_44f12:
 	bra	.f
 .far:	move.l	#$7d00,d0
 	bra	.f
-.dicho:	moveq	#0,d4			; k (i n'est plus utile)
+.bisect:	moveq	#0,d4			; k (i no longer useful)
 .k:	cmp.w	d7,d4
 	bge	.kf
 	move.w	d7,d0
@@ -832,7 +832,7 @@ F_44f12:
 .kf:	move.w	d4,d0
 	ext.l	d0
 .f:	LEAVE_L
-.closest:				; d0.w = k -> en_word(longueur(d + v x (k << 8)))
+.closest:				; d0.w = k -> en_word(length(d + v x (k << 8)))
 	ext.l	d0
 	asl.l	#8,d0
 	move.l	d0,-(sp)
@@ -846,7 +846,7 @@ F_44f12:
 	lea	-36(a6),a0
 	bsr	m_long
 	bra	en_word
-; d0.w = i, d1.w = s -> d0 = delai (menace deja connue, objets hors ecran, sinon 0x44f12).
+; d0.w = i, d1.w = s -> d0 = delay (threat already known, objects off screen, else 0x44f12).
 F_450f5:
 	ENTER
 	move.w	d0,d4
@@ -879,12 +879,12 @@ F_450f5:
 	bsr	F_44f12
 .r:	ext.l	d0
 	LEAVE
-; d0.w = i -> d0 = menace la plus proche (delai < 30 ; MENACE / DELAI) ou -1.
+; d0.w = i -> d0 = closest threat (delay < 30 ; THREAT / DELAY) or -1.
 F_45162:
 	ENTER
 	move.w	d0,d4
-	moveq	#-1,d6			; meilleur
-	moveq	#30,d7			; delai
+	moveq	#-1,d6			; best
+	moveq	#30,d7			; delay
 	moveq	#0,d5
 .s:	cmp.w	d4,d5
 	beq	.n
@@ -910,7 +910,7 @@ F_45162:
 .f:	move.w	d6,d0
 	ext.l	d0
 	LEAVE
-; d0.w = j -> d0 = premier vaisseau en vol dont la fiche (C974) est j, ou -1 (aussi en 9E14).
+; d0.w = j -> d0 = first ship in flight whose record (C974) is j, or -1 (also at 9E14).
 F_45353:
 	ENTER
 	move.w	#-1,G_9E14(a5)
@@ -938,22 +938,22 @@ F_45353:
 	ext.l	d0
 	LEAVE
 
-; --- consigne, vitesse voulue (1135, 11E9) ---------------------------------------------------------
+; --- set point, wanted speed (1135, 11E9) -------------------------------------------------------------
 F_2d09b	equ	o_setpoint
 F_2d124	equ	o_to
-F_2d1ed:				; d0.w = i -> |vitesse| en entier sature
+F_2d1ed:				; d0.w = i -> |speed| as a saturated integer
 	OV	O_SPEED,d0,a0,d1
 	bsr	m_long
 	bra	en_word
-F_4596c:				; consigne vers la vitesse maximale
+F_4596c:				; set point towards the maximum speed
 	OW	O_VMAX,d0,d1
 	ext.l	d1
 	asl.l	#8,d1
 	bra	o_to
-F_458e1:				; consigne vers 0
+F_458e1:				; set point towards 0
 	moveq	#0,d1
 	bra	o_to
-F_44eb2:				; d0.w = i : decompte BE26
+F_44eb2:				; d0.w = i : countdown BE26
 	move.w	d0,d1
 	add.w	d1,d1
 	subq.w	#1,O_BE26(a5,d1.w)
@@ -961,7 +961,7 @@ F_44eb2:				; d0.w = i : decompte BE26
 	ble	F_44e3f
 	or.w	#2,O_FLAGS(a5,d1.w)
 	rts
-F_44ee4:				; d0.w = i -> 1 si l'etat n'est pas 1 et |vitesse| <= maximum
+F_44ee4:				; d0.w = i -> 1 if the state is not 1 and |speed| <= maximum
 	move.l	d4,-(sp)
 	move.w	d0,d4
 	OW	O_STATE,d4,d1
@@ -976,7 +976,7 @@ F_44ee4:				; d0.w = i -> 1 si l'etat n'est pas 1 et |vitesse| <= maximum
 .non:	moveq	#0,d0
 .f:	move.l	(sp)+,d4
 	rts
-F_45440:				; d0.w = i -> 1 si les trois angles vises sont nuls
+F_45440:				; d0.w = i -> 1 if the three aimed angles are zero
 	add.w	d0,d0
 	move.w	O_AIMED_R(a5,d0.w),d1
 	or.w	O_AIMED_L(a5,d0.w),d1
@@ -984,7 +984,7 @@ F_45440:				; d0.w = i -> 1 si les trois angles vises sont nuls
 	seq	d0
 	and.l	#1,d0
 	rts
-; d0.w = i, d1.w = a : virage au hasard (lacet a, -a, tangage a, -a).
+; d0.w = i, d1.w = a : random turn (yaw a, -a, pitch a, -a).
 F_43ed8:
 	movem.l	d4-d5,-(sp)
 	move.w	d0,d4
@@ -1009,8 +1009,8 @@ F_43ed8:
 	move.w	d5,O_AIMED_T(a5,d4.w)
 .f:	movem.l	(sp)+,d4-d5
 	rts
-; d0.w = i, d1.w = j, d2.w = k, d3.w = a : virage par rapport a la position de j predite a k
-; pas, vue de i (0x43bc7) ; F_43af5 (d2.w = a) : a un pas, axes echanges.
+; d0.w = i, d1.w = j, d2.w = k, d3.w = a : turn relative to the position of j predicted k
+; steps ahead, seen from i (0x43bc7) ; F_43af5 (d2.w = a) : one step ahead, axes swapped.
 F_43bc7:
 	sub.l	a0,a0
 	bra	p_virage
@@ -1025,7 +1025,7 @@ p_virage:
 	move.w	d3,d7
 	move.l	a0,a4			; 0 : 0x43bc7, 1 : 0x43af5
 	OWS	O_AIMED_R,d4,#0,d0
-	OV	O_POS,d5,a0,d0		; p = pos(j) + vit(j) x (k << 8)
+	OV	O_POS,d5,a0,d0		; p = pos(j) + vel(j) x (k << 8)
 	lea	-12(a6),a1
 	bsr	v_copy
 	OV	O_SPEED,d5,a1,d0
@@ -1033,13 +1033,13 @@ p_virage:
 	tst.l	a4
 	beq	.k
 	exg	a0,a1
-	bsr	v_plus			; (0x43af5 : p = pos + vit)
+	bsr	v_plus			; (0x43af5 : p = pos + vel)
 	bra	.rel
 .k:	move.w	d6,d0
 	ext.l	d0
 	asl.l	#8,d0
 	bsr	v_add_times
-.rel:	OV	O_POS,d4,a0,d0		; repere de i
+.rel:	OV	O_POS,d4,a0,d0		; frame of i
 	lea	-12(a6),a1
 	bsr	v_minus
 	lea	-12(a6),a0
@@ -1056,26 +1056,26 @@ p_virage:
 	bne	.af5
 	cmp.l	d2,d3			; |y| > |x| ?
 	bls	.tg
-	tst.l	d0			; lacet = a (-a si x < 0)
+	tst.l	d0			; yaw = a (-a if x < 0)
 	bpl	.lc1
 	neg.w	d7
 .lc1:	OWS	O_AIMED_L,d4,d7,d0
 	bra	.f
 .af5:	cmp.l	d3,d2			; |x| < |y| ?
 	bcc	.tg
-	tst.l	d0			; lacet = a (-a si x > 0)
+	tst.l	d0			; yaw = a (-a if x > 0)
 	ble	.lc1
 	neg.w	d7
 	bra	.lc1
-.tg:	tst.l	d1			; tangage = a (-a si y > 0)
+.tg:	tst.l	d1			; pitch = a (-a if y > 0)
 	ble	.tg1
 	neg.w	d7
 .tg1:	OWS	O_AIMED_T,d4,d7,d0
 .f:	LEAVE_L
 F_2f80d	equ	o_afterburner
 
-; --- reaction, esquive, sequenceur (11DF) ---------------------------------------------------------
-; d0.w = i : esquive de la menace (octet C854).
+; --- reaction, dodge, sequencer (11DF) ---------------------------------------------------------------
+; d0.w = i : dodge of the threat (byte C854).
 F_43cb3:
 	ENTER
 	move.w	d0,d4
@@ -1088,7 +1088,7 @@ F_43cb3:
 .a:	move.w	d4,d0
 	move.w	d5,d1
 	bsr	F_450f5
-	move.w	d0,d6			; delai
+	move.w	d0,d6			; delay
 	cmp.w	#30,d6
 	blt	.b
 	move.w	d4,d0
@@ -1143,7 +1143,7 @@ F_43cb3:
 	move.w	d5,d1
 	bsr	F_43bc7
 .f:	LEAVE
-; d0.w = i -> d0 = 1 si une reaction est en cours (drapeau 1).
+; d0.w = i -> d0 = 1 if a reaction is in progress (flag 1).
 F_43db7:
 	ENTER
 	move.w	d0,d4
@@ -1164,7 +1164,7 @@ F_43db7:
 	moveq	#1,d1
 	bsr	F_44df8
 .f:	LEAVE
-; d0.w = i -> d0 = 1 si occupe, 0 quand une nouvelle decision est due (sequenceur).
+; d0.w = i -> d0 = 1 if busy, 0 when a new decision is due (sequencer).
 F_43e01:
 	ENTER
 	move.w	d0,d4
@@ -1188,8 +1188,8 @@ F_43e01:
 .oc:	moveq	#1,d0
 .f:	LEAVE
 
-; --- sante, interpolation ------------------------------------------------------------------------
-; d0.w = i -> d0 = sante (pourcentage : boucliers, blindage, structure, ponderes par la classe).
+; --- health, interpolation ---------------------------------------------------------------------------
+; d0.w = i -> d0 = health (percentage : shields, armour, structure, weighted by the class).
 F_4646e:
 	ENTER
 	move.w	d0,d4
@@ -1223,14 +1223,14 @@ F_4646e:
 .f:	ext.l	d0
 	LEAVE
 .weight:	dc.w	23,$5f,27,$61,12,$63,12,$65
-; d0.w = objet -> a0 = fiche de sa classe.
+; d0.w = object -> a0 = record of its class.
 fiche:	add.w	d0,d0
 	move.w	O_CLASS(a5,d0.w),d0
 record_class:				; d0.w = classe -> a0
 	mulu.w	#$6f,d0
 	lea	CLASSES(a5,d0.l),a0
 	rts
-; d2.w = x, a0 -> x0, x1, y0, y1 (mots) : interpolation lineaire bornee (0x46435).
+; d2.w = x, a0 -> x0, x1, y0, y1 (words) : bounded linear interpolation (0x46435).
 F_46435:
 	cmp.w	(a0),d2
 	bge	.a
@@ -1252,7 +1252,7 @@ F_46435:
 .f:	ext.l	d0
 	rts
 
-; --- etats des manoeuvres, cibles (11E9) -------------------------------------------------------
+; --- states of the manoeuvres, targets (11E9) -------------------------------------------------------
 F_45841:				; d0.w = i, d1.w = manoeuvre
 	move.w	d0,d2
 	add.w	d2,d2
@@ -1270,7 +1270,7 @@ F_457fa:				; d0.w = i, d1.w = v
 	move.b	#-1,O_TARGET(a5,d4.w)
 	movem.l	(sp)+,d4-d5
 	rts
-F_457a6:				; d0.w = i, d1.w = mode tactique
+F_457a6:				; d0.w = i, d1.w = tactical mode
 	movem.l	d4-d5,-(sp)
 	move.w	d0,d4
 	move.w	d1,d5
@@ -1281,7 +1281,7 @@ F_457a6:				; d0.w = i, d1.w = mode tactique
 	OWS	O_MODE,d4,d5,d0
 	movem.l	(sp)+,d4-d5
 	rts
-F_45589:				; d0.w = j -> 1 si un vaisseau de type 11 le vise (dans d1 : lequel)
+F_45589:				; d0.w = j -> 1 if a ship of type 11 aims at it (in d1 : which one)
 	moveq	#0,d1
 .s:	move.w	d1,d2
 	add.w	d2,d2
@@ -1298,7 +1298,7 @@ F_45589:				; d0.w = j -> 1 si un vaisseau de type 11 le vise (dans d1 : lequel)
 	blt	.s
 	moveq	#0,d0
 	rts
-F_451dd:				; d0.w = j -> 1 si absent, pas un chasseur, ou en manoeuvre 9
+F_451dd:				; d0.w = j -> 1 if absent, not a fighter, or in manoeuvre 9
 	cmp.w	#-1,d0
 	beq	.v
 	add.w	d0,d0
@@ -1310,7 +1310,7 @@ F_451dd:				; d0.w = j -> 1 si absent, pas un chasseur, ou en manoeuvre 9
 	rts
 .v:	moveq	#1,d0
 	rts
-F_45f97:				; d0.w = fiche k -> 1 si -1 ou octet 6EA6 + 0x2A k = 2 ou 3
+F_45f97:				; d0.w = record k -> 1 if -1 or byte 6EA6 + 0x2A k = 2 or 3
 	cmp.w	#-1,d0
 	beq	.v
 	muls.w	#$2a,d0
@@ -1323,7 +1323,7 @@ F_45f97:				; d0.w = fiche k -> 1 si -1 ou octet 6EA6 + 0x2A k = 2 ou 3
 	rts
 .v:	moveq	#1,d0
 	rts
-; d0.w = i, d1.w = v -> d0 = premiere arme de i de type v, ou -1.
+; d0.w = i, d1.w = v -> d0 = first weapon of i of type v, or -1.
 F_2f637:
 	muls.w	#$33,d0
 	lea	O_WEAPONS(a5,d0.l),a0
@@ -1343,7 +1343,7 @@ F_2f637:
 F_46513:				; missile (0x21) ?
 	moveq	#$21,d1
 	bra	F_2f637
-; d0.w = s, d1.w = i -> Z = 0 (d0 = 1) si s est un ennemi de i en vol (type >= 12, etat != 9).
+; d0.w = s, d1.w = i -> Z = 0 (d0 = 1) if s is an enemy of i in flight (type >= 12, state != 9).
 enemy_alive:
 	add.w	d0,d0
 	cmp.w	#12,O_TYPE(a5,d0.w)
@@ -1358,7 +1358,7 @@ enemy_alive:
 	rts
 .non:	moveq	#0,d0
 	rts
-; d0.w = i, d1.w = dmax -> 1 si un ennemi est a moins de dmax (G_CA4A).
+; d0.w = i, d1.w = dmax -> 1 if an enemy is closer than dmax (G_CA4A).
 F_45afa:
 	ENTER
 	move.w	d0,d4
@@ -1383,7 +1383,7 @@ F_45afa:
 	blt	.s
 	moveq	#0,d0
 .f:	LEAVE
-; d0.w = j, d1.w = dmax -> 1 si un ennemi de j le vise a moins de dmax (non signe).
+; d0.w = j, d1.w = dmax -> 1 if an enemy of j aims at it closer than dmax (unsigned).
 F_45cb9:
 	ENTER
 	move.w	d0,d4
@@ -1411,7 +1411,7 @@ F_45cb9:
 	move.w	#-1,G_CA4A(a5)
 	moveq	#0,d0
 .f:	LEAVE
-; d0.w = i, d1.w = dmax -> d0 = ennemi le plus proche (distance non signee < dmax) ou -1.
+; d0.w = i, d1.w = dmax -> d0 = closest enemy (unsigned distance < dmax) or -1.
 F_45a56:
 	ENTER
 	move.w	d0,d4
@@ -1450,7 +1450,7 @@ F_45a56:
 .f:	move.w	G_CA4A(a5),d0
 	ext.l	d0
 	LEAVE
-; d0.w = a, d1.w = b -> 1 si b est derriere a, le nez sur lui, a moins de 7 000.
+; d0.w = a, d1.w = b -> 1 if b is behind a, the nose on him, closer than 7 000.
 F_4546b:
 	bsr	F_27ead
 	cmp.w	#-60,G_COS_I(a5)
@@ -1463,7 +1463,7 @@ F_4546b:
 	rts
 .non:	moveq	#0,d0
 	rts
-; d0.w = j -> d0 = un ennemi qui prend j en chasse, ou -1.
+; d0.w = j -> d0 = an enemy chasing j, or -1.
 F_45500:
 	ENTER
 	move.w	d0,d4
@@ -1488,7 +1488,7 @@ F_45500:
 	moveq	#-1,d0
 .f:	ext.l	d0
 	LEAVE
-; d0.w = i -> 1 si sa cible reste valable.
+; d0.w = i -> 1 if its target stays valid.
 F_46388:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -1509,7 +1509,7 @@ F_46388:
 .non:	moveq	#0,d0
 .f:	move.l	(sp)+,d4
 	rts
-; d0.w = i : nouvelle cible (le joueur, ou l'ennemi le plus proche a moins de 16 000).
+; d0.w = i : new target (the player, or the closest enemy within 16 000).
 F_43e60:
 	ENTER
 	move.w	d0,d4
@@ -1536,8 +1536,8 @@ F_43e60:
 	bsr	F_45a56
 	move.b	d0,O_TARGET(a5,d4.w)
 .f:	LEAVE
-; d0.w = i : ordre 0 (attaque, 0x427bb), selon le mode tactique : -1 -> mode 5, C364 = 0xB ; 6 ->
-; cible (0x42069) puis 0x421ac ; 5, 8, 9 et les autres : non modelises.
+; d0.w = i : order 0 (attack, 0x427bb), according to the tactical mode : -1 -> mode 5, C364 = 0xB ; 6 ->
+; target (0x42069) then 0x421ac ; 5, 8, 9 and the others : not modelled.
 F_427bb:
 	ENTER
 	move.w	d0,d4
@@ -1572,9 +1572,9 @@ F_427bb:
 	bsr	F_457a6
 .f:	LEAVE
 
-; d0.w = i : mode 9, le groupe s'egaille (0x421cd) : vitesse maximale, cap sur le point de fuite
-; (CA6A + 0xC i) quand les angles vises sont atteints ; apres 10 pas (C34E), retour au combat (mode 4
-; si ordre 2, sinon 6 : 0x46337).
+; d0.w = i : mode 9, the group scatters (0x421cd) : maximum speed, heading for the escape point
+; (CA6A + 0xC i) when the aimed angles are reached ; after 10 steps (C34E), back to combat (mode 4
+; if order 2, else 6 : 0x46337).
 F_421cd:
 	ENTER
 	move.w	d0,d4
@@ -1601,8 +1601,8 @@ F_421cd:
 	bsr	F_46337
 .f:	LEAVE
 
-; d0.w = i, d1.w = dmax, d2.w = e : ennemi le plus proche a moins de dmax -> cible ; s'il y en a un :
-; etape e (C364) -> d0 = 1, sinon 0 (0x4260f).
+; d0.w = i, d1.w = dmax, d2.w = e : closest enemy within dmax -> target ; if there is one :
+; stage e (C364) -> d0 = 1, else 0 (0x4260f).
 F_4260f:
 	movem.l	d4-d5,-(sp)
 	move.w	d0,d4
@@ -1618,9 +1618,9 @@ F_4260f:
 .f:	movem.l	(sp)+,d4-d5
 	rts
 
-G_GROUP	equ	$AE3C		; groupe : chef et ses ailiers (octets, fin -1)
+G_GROUP	equ	$AE3C		; group : leader and his wingmen (bytes, end -1)
 
-; d0.w = i : groupe de i dans G_GROUP : i, puis les vaisseaux dont il est le chef (0x455ef).
+; d0.w = i : group of i in G_GROUP : i, then the ships of which he is the leader (0x455ef).
 F_455ef:
 	lea	G_GROUP(a5),a0
 	move.b	d0,(a0)+
@@ -1637,8 +1637,8 @@ F_455ef:
 	blt.s	.s
 	rts
 
-; d0.w = i : le groupe de i s'egaille (0x4567e) : pour chacun, point de fuite CA6A + 0xC s =
-; position + 10 x (position - centre du groupe) (0x45629 : centre, dans la pile), mode tactique 9.
+; d0.w = i : the group of i scatters (0x4567e) : for each one, escape point CA6A + 0xC s =
+; position + 10 x (position - centre of the group) (0x45629 : centre, on the stack), tactical mode 9.
 F_4567e:
 	ENTER
 	bsr	F_455ef
@@ -1697,10 +1697,10 @@ F_4567e:
 .f:	lea	12(sp),sp
 	LEAVE
 
-; d0.w = i : ordre 0, modes 5 et 8 (0x4264a), selon l'etape (C364) : 10 croisiere vers le point de
-; l'ordre (ADC4 + 0xC i), ennemi a moins de 14 000 -> 11, a plus de 8 000 du point -> 8 ; 8 retour au
-; point (a moins de 3 000 -> 10) ; 11 attaque de la cible (perdue : nouvelle, sinon 10 ; a moins de
-; 10 000 : 0x4567e, non modelise) ; -1 -> 11 ; autres : mode -1 (0x41e94).
+; d0.w = i : order 0, modes 5 and 8 (0x4264a), according to the stage (C364) : 10 cruise towards the point of
+; the order (ADC4 + 0xC i), enemy within 14 000 -> 11, further than 8 000 from the point -> 8 ; 8 back to
+; the point (within 3 000 -> 10) ; 11 attack of the target (lost : a new one, else 10 ; within
+; 10 000 : 0x4567e, not modelled) ; -1 -> 11 ; others : mode -1 (0x41e94).
 F_4264a:
 	ENTER
 	move.w	d0,d4
@@ -1708,13 +1708,13 @@ F_4264a:
 	move.w	d4,d0
 	mulu.w	#$c,d0
 	add.w	#$adc4,d0
-	lea	(a5,d0.l),a2		; point de l'ordre
+	lea	(a5,d0.l),a2		; point of the order
 	OW	O_C364,d4,d0
 	cmp.w	#10,d0
 	bne	.e8
 	move.w	d4,d0
 	bsr	F_4593e
-	bsr	.cherche
+	bsr	.seek
 	bne	.f
 	move.w	d4,d0
 	move.l	a2,a0
@@ -1729,7 +1729,7 @@ F_4264a:
 	bne.s	.e11
 	move.w	d4,d0
 	bsr	F_4593e
-	bsr	.cherche
+	bsr	.seek
 	bne	.f
 	move.w	d4,d0
 	move.l	a2,a0
@@ -1755,9 +1755,9 @@ F_4264a:
 	bsr	F_451dd
 	tst.w	d0
 	beq.s	.e11b
-	bsr	.cherche
+	bsr	.seek
 	bne.s	.f
-	move.w	d4,d0			; (0x45821 : manoeuvre finie, etape 10)
+	move.w	d4,d0			; (0x45821 : manoeuvre finished, stage 10)
 	moveq	#-1,d1
 	bsr	F_45841
 	OWS	O_C364,d4,#$a,d0
@@ -1767,7 +1767,7 @@ F_4264a:
 	bsr	F_27ead
 	cmp.w	#$2710,G_DIST(a5)
 	bge.s	.e11c
-	move.w	d4,d0			; (cible a moins de 10 000 : le groupe s'egaille)
+	move.w	d4,d0			; (target within 10 000 : the group scatters)
 	bsr	F_4567e
 	bra.s	.f
 .e11c:	move.w	d4,d0
@@ -1788,14 +1788,14 @@ F_4264a:
 	moveq	#-1,d1
 	bsr	F_457a6
 .f:	LEAVE
-.cherche:				; ennemi a moins de 14 000 -> etape 11 (Z = 0 si trouve)
+.seek:				; enemy within 14 000 -> stage 11 (Z = 0 if found)
 	move.w	d4,d0
 	move.w	#$36b0,d1
 	moveq	#$b,d2
 	bsr	F_4260f
 	tst.w	d0
 	rts
-; d0.w = i -> d0 = cible (prise en chasse, sinon cible valable, sinon nouvelle).
+; d0.w = i -> d0 = target (chasing, else valid target, else a new one).
 F_42069:
 	ENTER
 	move.w	d0,d4
@@ -1817,7 +1817,7 @@ F_42069:
 .f:	OB	O_TARGET,d4,d0
 	ext.l	d0
 	LEAVE
-; d0.w = i -> d0 = cible (ordre 2 : celle du chef si la sante le permet, sinon 0x42069).
+; d0.w = i -> d0 = target (order 2 : the leader's if the health allows it, else 0x42069).
 F_420b3:
 	ENTER
 	move.w	d0,d4
@@ -1877,8 +1877,8 @@ F_420b3:
 	ext.l	d0
 	LEAVE
 
-; --- choix de la manoeuvre (11DF) -------------------------------------------------------------------
-F_44541:				; d0.w = i -> agressivite en 3 niveaux
+; --- choice of the manoeuvre (11DF) -----------------------------------------------------------------
+F_44541:				; d0.w = i -> aggressiveness in 3 levels
 	move.b	O_ENL(a5,d0.w),d1
 	moveq	#0,d0
 	cmp.b	#15,d1
@@ -1888,7 +1888,7 @@ F_44541:				; d0.w = i -> agressivite en 3 niveaux
 	blt	.f
 	moveq	#2,d0
 .f:	rts
-; d0.w = i -> d0 = manoeuvre au hasard dans la liste du pilote (pointeur DGROUP:3200).
+; d0.w = i -> d0 = random manoeuvre from the pilot's list (pointer DGROUP:3200).
 F_44565:
 	move.l	d4,-(sp)
 	OW	O_PILOT,d0,d0
@@ -1910,7 +1910,7 @@ F_44565:
 	ext.l	d0
 	move.l	(sp)+,d4
 	rts
-; d0.w = i, d1.w = adresse de la ligne (seuil, manoeuvre A, B) -> d0 = manoeuvre (0x44740).
+; d0.w = i, d1.w = address of the row (threshold, manoeuvre A, B) -> d0 = manoeuvre (0x44740).
 F_44740:
 	ENTER
 	move.w	d0,d4
@@ -1957,7 +1957,7 @@ F_44740:
 .r:	move.w	d6,d0
 	ext.l	d0
 	LEAVE
-; d0.w = i, d1.w = situation -> manoeuvre (pilotes de l'equipe 1 : table 3627).
+; d0.w = i, d1.w = situation -> manoeuvre (pilots of team 1 : table 3627).
 F_447f2:
 	ENTER
 	move.w	d0,d4
@@ -1982,12 +1982,12 @@ F_447f2:
 	move.w	d4,d0
 	bsr	F_44565
 .f:	LEAVE
-; d0.w = i, d1.w = situation -> manoeuvre d'un pilote sans table (0x44596).
+; d0.w = i, d1.w = situation -> manoeuvre of a pilot without a table (0x44596).
 F_44596:
 	ENTER
 	move.w	d0,d4
 	move.w	d1,d5			; sit
-	moveq	#1,d6			; neuf
+	moveq	#1,d6			; new
 	moveq	#100,d0
 	bsr	m_random
 	cmp.w	#3,d0
@@ -2021,7 +2021,7 @@ F_44596:
 	bne	.c
 .b2:	OW	O_MANOEUVRE,d4,d0
 	bra	.f
-.c:	OW	O_PILOT,d4,d7		; niv
+.c:	OW	O_PILOT,d4,d7		; lvl
 	tst.w	d5
 	bne	.s1
 	OB	O_TARGET,d4,d0		; situation 0
@@ -2091,7 +2091,7 @@ F_44596:
 	bsr	F_44565
 .f:	ext.l	d0
 	LEAVE
-; d0.w = i, d1.w = situation : nouvelle manoeuvre (tables des pilotes nommes 320A, 3627, ou
+; d0.w = i, d1.w = situation : new manoeuvre (tables of the named pilots 320A, 3627, or
 ; 0x44596).
 F_44859:
 	ENTER
@@ -2129,13 +2129,13 @@ F_44859:
 	move.w	d4,d0
 	bsr	F_45841
 .f:	LEAVE
-; d0.w = i, d1.w = situation : agressivite (octet BE4E) selon la situation et la sante.
+; d0.w = i, d1.w = situation : aggressiveness (byte BE4E) according to the situation and the health.
 F_448ed:
 	ENTER
 	move.w	d0,d4
 	move.w	d1,d5
-	OW	O_PILOT,d4,d6		; niv
-	move.b	$37bc(a5,d6.w),d7	; base (octet)
+	OW	O_PILOT,d4,d6		; lvl
+	move.b	$37bc(a5,d6.w),d7	; base (byte)
 	OB	O_ENL,d4,d0		; a
 	cmp.w	#-1,d5
 	beq	.m2
@@ -2199,8 +2199,8 @@ F_448ed:
 	bpl	.f
 	clr.b	O_ENL(a5,d4.w)
 .f:	LEAVE
-; d0.w = i : agressivite selon la sante (objets 12 et plus seulement : sans effet sur les
-; vaisseaux 0-9, seuls a l'appeler ; le reste, comme dans l'original, n'est jamais atteint).
+; d0.w = i : aggressiveness according to the health (objects 12 and more only : without effect on the
+; ships 0-9, the only ones calling it ; the rest, as in the original, is never reached).
 F_444c9:
 	cmp.w	#12,d0
 	blt	.r
@@ -2227,7 +2227,7 @@ F_444c9:
 .r:	rts
 .t1:	dc.w	30,74,29,15
 .t2:	dc.w	75,100,14,0
-; d0.w = i : situation tactique vis-a-vis de la cible (31C4 + 2 i), agressivite, manoeuvre.
+; d0.w = i : tactical situation towards the target (31C4 + 2 i), aggressiveness, manoeuvre.
 F_449d4:
 	ENTER
 	move.w	d0,d4
@@ -2235,7 +2235,7 @@ F_449d4:
 	OB	O_ENL,d4,d0
 	move.w	d0,-(sp)		; agr0
 	moveq	#-1,d6			; sit
-	moveq	#0,d7			; sans
+	moveq	#0,d7			; without
 	move.w	d4,d0
 	bsr	F_45589
 	tst.w	d0
@@ -2313,7 +2313,7 @@ F_449d4:
 	bsr	F_43e60
 .d2:	move.w	d4,d0
 	bsr	F_444c9
-.radio:	cmp.w	G_WINGMAN(a5),d4		; l'ailier designe : messages radio
+.radio:	cmp.w	G_WINGMAN(a5),d4		; the designated wingman : radio messages
 	bne	.over
 	cmp.w	#12,O_TYPE(a5)
 	bne	.over
@@ -2324,7 +2324,7 @@ F_449d4:
 	bge	.r1
 	cmp.b	#15,O_ENL(a5,d4.w)
 	blt	.r1
-	move.w	d4,d0			; devenu agressif : message 4
+	move.w	d4,d0			; became aggressive : message 4
 	moveq	#4,d1
 	bsr	F_24410
 	bra	.over
@@ -2339,7 +2339,7 @@ F_449d4:
 	bge	.over
 	cmp.w	#35,d5
 	bge	.over
-	move.w	d4,d0			; le joueur faiblit : 8 si l'ailier va mieux, sinon 4
+	move.w	d4,d0			; the player weakens : 8 if the wingman is better, else 4
 	bsr	F_4646e
 	moveq	#4,d1
 	cmp.w	d5,d0
@@ -2351,8 +2351,8 @@ F_449d4:
 	OWS	O_SITUATION,d4,d6,d0
 	LEAVE
 
-; --- visee (110B) -------------------------------------------------------------------------------
-; a0 = vecteur -> d0 = longueur (0 : nul), d1 = azimut, d2 = elevation (0x27262).
+; --- aiming (110B) ---------------------------------------------------------------------------------
+; a0 = vector -> d0 = length (0 : zero), d1 = azimuth, d2 = elevation (0x27262).
 p_spherical:
 	movem.l	d4-d5/a2,-(sp)
 	move.l	a0,a2
@@ -2366,7 +2366,7 @@ p_spherical:
 	move.l	8(a2),d0
 	bsr	m_fdiv
 	bsr	m_acos
-	move.w	d0,d5			; azimut
+	move.w	d0,d5			; azimuth
 	tst.l	(a2)
 	bpl	.a
 	neg.w	d5
@@ -2382,18 +2382,18 @@ p_spherical:
 	move.l	d4,d0
 .f:	movem.l	(sp)+,d4-d5/a2
 	rts
-; d0.w = i, d1.w = k, a0 = vecteur (monde) : angles de lacet et de tangage vises pour amener le
-; nez de i sur le vecteur, a k degres pres (0x28149 / 0x28026, mode : octet B84A + i) ; d0 = 1 si
-; le vecteur est nul.
+; d0.w = i, d1.w = k, a0 = vector (world) : yaw and pitch angles aimed to bring the
+; nose of i on the vector, within k degrees (0x28149 / 0x28026, mode : byte B84A + i) ; d0 = 1 if
+; the vector is zero.
 p_aim_vec:
 	ENTER_L 12
 	move.w	d0,d4
 	move.w	d1,d5
-	lea	-12(a6),a1		; c : vecteur dans le repere de i
+	lea	-12(a6),a1		; c : vector in the frame of i
 	bsr	v_frame
 	cmp.b	#1,O_B84A(a5,d4.w)
 	bne	.m0
-	lea	-12(a6),a0		; mode 1 : azimut, elevation
+	lea	-12(a6),a0		; mode 1 : azimuth, elevation
 	bsr	p_spherical
 	tst.l	d0
 	beq	.nul
@@ -2424,7 +2424,7 @@ p_aim_vec:
 	bsr	m_asin
 	move.w	d0,d7
 	neg.w	d7			; b
-	tst.l	-4(a6)			; cible derriere
+	tst.l	-4(a6)			; target behind
 	bpl	.k
 	neg.w	d6
 	tst.w	d7
@@ -2449,7 +2449,7 @@ p_aim_vec:
 	bra	.f
 .nul:	moveq	#1,d0
 .f:	LEAVE_L
-; d0.w = i, a0 = point : viser le point (0x28177).
+; d0.w = i, a0 = point : aim at the point (0x28177).
 p_aim_point:
 	movem.l	d4,-(sp)
 	lea	-12(sp),sp
@@ -2466,10 +2466,10 @@ p_aim_point:
 	lea	12(sp),sp
 	movem.l	(sp)+,d4
 	rts
-F_281ac:				; d0.w = i, d1.w = j : viser l'objet j
+F_281ac:				; d0.w = i, d1.w = j : aim at object j
 	OV	O_POS,d1,a0,d1
 	bra	p_aim_point
-; d0.w = i, d1.w = j : viser derriere j (0x28205, rayon + 500) ; au-dessus (0x28268).
+; d0.w = i, d1.w = j : aim behind j (0x28205, radius + 500) ; above (0x28268).
 F_28205:
 	moveq	#0,d2
 	bra	p_aim_shifted
@@ -2498,7 +2498,7 @@ p_aim_shifted:
 	lea	12(sp),sp
 	movem.l	(sp)+,d4-d5
 	rts
-; d0.w = i, d1.w = s : axes de s = axes de i (0x27bc4).
+; d0.w = i, d1.w = s : axes of s = axes of i (0x27bc4).
 F_27bc4:
 	movem.l	a2-a3,-(sp)
 	OV	O_RIGHT,d0,a2,d0
@@ -2513,8 +2513,8 @@ F_27bc4:
 	movem.l	(sp)+,a2-a3
 	rts
 
-; --- execution des manoeuvres (1205, 11E9) -------------------------------------------------------
-F_465fb:				; d0.w = i : fin de la manoeuvre
+; --- execution of the manoeuvres (1205, 11E9) -------------------------------------------------------
+F_465fb:				; d0.w = i : end of the manoeuvre
 	move.l	d0,-(sp)
 	moveq	#-1,d1
 	bsr	F_4588f
@@ -2532,13 +2532,13 @@ F_45865:				; d0.w = i, d1.w = manoeuvre
 	bsr	F_2d1c9
 .f:	move.l	(sp)+,d4
 	rts
-F_46709:				; d0.w = i : etape suivante
+F_46709:				; d0.w = i : next stage
 	OW	O_MANOEUVRE,d0,d1
 	cmp.w	#-1,d1
 	beq	.f
 	addq.b	#1,O_STAGE(a5,d0.w)
 .f:	rts
-F_4593e:				; d0.w = i : consigne vers la vitesse de croisiere de la classe
+F_4593e:				; d0.w = i : set point towards the cruise speed of the class
 	move.l	d0,-(sp)
 	bsr	fiche
 	move.w	$16(a0),d1
@@ -2546,7 +2546,7 @@ F_4593e:				; d0.w = i : consigne vers la vitesse de croisiere de la classe
 	asl.l	#8,d1
 	move.l	(sp)+,d0
 	bra	o_to
-F_45a3b:				; d0.w = dmin -> 1 si G_DIST < dmin et G_COS_J < -50
+F_45a3b:				; d0.w = dmin -> 1 if G_DIST < dmin and G_COS_J < -50
 	cmp.w	G_DIST(a5),d0
 	ble	.non
 	cmp.w	#-50,G_COS_J(a5)
@@ -2555,7 +2555,7 @@ F_45a3b:				; d0.w = dmin -> 1 si G_DIST < dmin et G_COS_J < -50
 	rts
 .non:	moveq	#0,d0
 	rts
-F_44b9c:				; d0.w = i, d1.w = d : tenir la distance d
+F_44b9c:				; d0.w = i, d1.w = d : keep the distance d
 	cmp.w	G_DIST(a5),d1
 	bge	.a
 	bra	F_4596c
@@ -2564,11 +2564,11 @@ F_44b9c:				; d0.w = i, d1.w = d : tenir la distance d
 .b:	OB	O_TARGET,d0,d1
 	OL	O_SETPOINT,d1,d1
 	bra	o_to
-F_2f87d:				; d0.w = i : etat 3 pour 10 pas
+F_2f87d:				; d0.w = i : state 3 for 10 steps
 	OWS	O_TIMER,d0,#10,d1
 	moveq	#3,d1
 	bra	F_4588f
-; d0.w = i -> d0 = acceleration de la classe (+0x1C, + un tiers si octet D1A2 > 8) (0x26bda).
+; d0.w = i -> d0 = acceleration of the class (+0x1C, + a third if byte D1A2 > 8) (0x26bda).
 F_26bda:
 	move.w	d0,d2
 	bsr	fiche
@@ -2581,7 +2581,7 @@ F_26bda:
 	divs.l	#3,d1
 	add.l	d1,d0
 .f:	rts
-; d0.w = i, d1.w = lim : angles de lacet et de tangage bornes a +-lim.
+; d0.w = i, d1.w = lim : yaw and pitch angles bounded to +-lim.
 F_4522e:
 	add.w	d0,d0
 	move.w	d1,d2
@@ -2597,7 +2597,7 @@ F_4522e:
 	ble	.b2
 	move.w	d2,(a0)
 .b2:	rts
-; d0.w = i, d1.w = j -> d0 = roulis pour aligner le haut de i sur celui de j (0x27f90).
+; d0.w = i, d1.w = j -> d0 = roll to align the top of i with that of j (0x27f90).
 F_27f90:
 	movem.l	d4-d5/a2,-(sp)
 	lea	-12(sp),sp
@@ -2625,7 +2625,7 @@ F_27f90:
 	lea	12(sp),sp
 	movem.l	(sp)+,d4-d5/a2
 	rts
-; d0.w = i, d1.w = d, d2 = c (mot long) : consigne vers c, directement ou par pas (0x44018).
+; d0.w = i, d1.w = d, d2 = c (long) : set point towards c, directly or by steps (0x44018).
 F_44018:
 	movem.l	d4-d7,-(sp)
 	move.w	d0,d4
@@ -2638,7 +2638,7 @@ F_44018:
 	moveq	#1,d0
 .a:	moveq	#0,d7
 	move.w	d5,d7
-	divu.w	d0,d7			; q = d / max(...) (non signes)
+	divu.w	d0,d7			; q = d / max(...) (unsigned)
 	and.l	#$ffff,d7
 	move.w	d4,d0
 	bsr	F_26bda
@@ -2666,20 +2666,20 @@ F_44018:
 	bsr	o_setpoint
 .f:	movem.l	(sp)+,d4-d7
 	rts
-; d0.w = i, a0 = point, d1.w = j : tenir la formation au point (0x440ed).
+; d0.w = i, a0 = point, d1.w = j : keep the formation at the point (0x440ed).
 p_formation:
 	ENTER_L 40
 	move.w	d0,d4
 	move.w	d1,d5
 	lea	-12(a6),a1		; p
 	bsr	v_copy
-	moveq	#0,d7			; drapeau
-	OL	O_SETPOINT,d5,d0	; c = max(consigne de j - 0x200, 0)
+	moveq	#0,d7			; flag
+	OL	O_SETPOINT,d5,d0	; c = max(set point of j - 0x200, 0)
 	sub.l	#$200,d0
 	bpl	.c
 	moveq	#0,d0
 .c:	move.l	d0,-40(a6)
-	OV	O_FRONT,d5,a0,d0	; t1 = avant de j x (15 x consigne de j)
+	OV	O_FRONT,d5,a0,d0	; t1 = front of j x (15 x set point of j)
 	lea	-24(a6),a1
 	bsr	v_copy
 	OL	O_SETPOINT,d5,d0
@@ -2746,7 +2746,7 @@ p_formation:
 	bge	.k
 	cmp.w	#90,d6
 	ble	.i
-	move.w	d5,d0			; en place : axes et vitesse de j
+	move.w	d5,d0			; in place : axes and speed of j
 	move.w	d4,d1
 	bsr	F_27bc4
 	move.w	d4,d0
@@ -2766,17 +2766,17 @@ p_formation:
 	bsr	F_4522e
 .f:	LEAVE_L
 
-; --- les manoeuvres : d0.w = i, d1.w = j (cible) ; d4 = i, d5 = j ---------------------------------
-MAN	macro				; entree d'une manoeuvre
+; --- the manoeuvres : d0.w = i, d1.w = j (target) ; d4 = i, d5 = j -----------------------------------
+MAN	macro				; entry of a manoeuvre
 	ENTER
 	move.w	d0,d4
 	move.w	d1,d5
 	endm
-STAGE	macro				; \1 = etape (octet BEA8 + i, mot signe)
+STAGE	macro				; \1 = stage (byte BEA8 + i, signed word)
 	OB	O_STAGE,d4,\1
 	endm
 
-F_476b7:				; manoeuvre 2 : degagement
+F_476b7:				; manoeuvre 2 : break away
 	MAN
 	STAGE	d0
 	tst.w	d0
@@ -2795,7 +2795,7 @@ F_476b7:				; manoeuvre 2 : degagement
 	mulu.w	#3,d0
 	cmp.w	G_DIST(a5),d0
 	bge	.b
-	move.w	d4,d0			; assez loin : virage au hasard et fin
+	move.w	d4,d0			; far enough : random turn and end
 	moveq	#8,d1
 	bsr	F_43ed8
 	move.w	d4,d0
@@ -2839,7 +2839,7 @@ F_476b7:				; manoeuvre 2 : degagement
 .max:	move.w	d4,d0
 	bsr	F_4596c
 .f:	LEAVE
-; d0.w = i, d1.w = j, d2.w = a : lacet -35 / +35 en alternance, cycle de 6 etapes (0x4754c).
+; d0.w = i, d1.w = j, d2.w = a : yaw -35 / +35 alternately, cycle of 6 stages (0x4754c).
 F_4754c:
 	MAN
 	move.w	d2,d6			; a
@@ -2849,7 +2849,7 @@ F_4754c:
 	STAGE	d0
 	ext.l	d0
 	divs.w	#6,d0
-	swap	d0			; reste (signe du dividende)
+	swap	d0			; remainder (sign of the dividend)
 	tst.w	d0
 	bne	.r3
 	OWS	O_AIMED_L,d4,#-35,d1
@@ -2897,7 +2897,7 @@ F_47602:				; manoeuvre 24
 F_47617:				; manoeuvre 34
 	moveq	#35,d2
 	bra	F_4754c
-F_47304:				; manoeuvre 29 : poursuite
+F_47304:				; manoeuvre 29 : chase
 	MAN
 	move.w	d4,d0
 	bsr	F_4593e
@@ -2916,7 +2916,7 @@ F_47304:				; manoeuvre 29 : poursuite
 .t:	move.w	d4,d0
 	bsr	F_45c3f
 	LEAVE
-F_46f4d:				; manoeuvre 39 : viser j a vitesse maximale
+F_46f4d:				; manoeuvre 39 : aim at j at maximum speed
 	MAN
 	move.w	d5,d0
 	bsr	F_451dd
@@ -2942,7 +2942,7 @@ F_46f4d:				; manoeuvre 39 : viser j a vitesse maximale
 	moveq	#5,d1
 	bsr	F_43ed8
 .f:	LEAVE
-F_470dc:				; manoeuvre 26 : serrer j et tirer
+F_470dc:				; manoeuvre 26 : close in on j and fire
 	MAN
 	move.w	d4,d0
 	bsr	F_45440
@@ -2993,7 +2993,7 @@ F_4712d:				; manoeuvre 40
 	bra	.f
 .c:	bsr	F_28205
 .f:	LEAVE
-F_46ca9:				; manoeuvre 12 : postcombustion puis demi-tour
+F_46ca9:				; manoeuvre 12 : afterburner then half turn
 	MAN
 	STAGE	d0
 	tst.w	d0
@@ -3018,7 +3018,7 @@ F_46ca9:				; manoeuvre 12 : postcombustion puis demi-tour
 	move.w	d4,d0
 	bsr	F_465fb
 .f:	LEAVE
-; d0.w = i, d1.w = angle : premiere etape, lacet = angle ; ensuite, virage fini -> fin.
+; d0.w = i, d1.w = angle : first stage, yaw = angle ; then, turn finished -> end.
 p_quarter:
 	MAN
 	STAGE	d0
@@ -3035,13 +3035,13 @@ p_quarter:
 	move.w	d4,d0
 	bsr	F_465fb
 .f:	LEAVE
-F_46fab:				; manoeuvre 17 : quart de tour
+F_46fab:				; manoeuvre 17 : quarter turn
 	moveq	#90,d1
 	bra	p_quarter
-F_46fe6:				; manoeuvre 23 : quart de tour de l'autre cote
+F_46fe6:				; manoeuvre 23 : quarter turn on the other side
 	moveq	#-90,d1
 	bra	p_quarter
-F_46902:				; manoeuvre 8 : deux demi-tours en tangage
+F_46902:				; manoeuvre 8 : two half turns in pitch
 	MAN
 	move.w	d4,d0
 	bsr	F_4593e
@@ -3074,7 +3074,7 @@ F_46902:				; manoeuvre 8 : deux demi-tours en tangage
 .over:	move.w	d4,d0
 	bsr	F_465fb
 .f:	LEAVE
-F_46d0a:				; manoeuvre 19 : postcombustion jusqu'a son terme
+F_46d0a:				; manoeuvre 19 : afterburner until its end
 	MAN
 	STAGE	d0
 	tst.w	d0
@@ -3153,7 +3153,7 @@ F_474d6:				; manoeuvre 37
 	move.w	d5,d1
 	bsr	F_43af5
 .f:	LEAVE
-; d0.w -> d0 = (hasard(2) x 2 - 1) x d0 (cote au hasard).
+; d0.w -> d0 = (random(2) x 2 - 1) x d0 (random side).
 side_random:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -3165,7 +3165,7 @@ side_random:
 	ext.l	d0
 	move.l	(sp)+,d4
 	rts
-F_46e03:				; manoeuvre 15 : demi-tour en lacet, d'un cote au hasard
+F_46e03:				; manoeuvre 15 : half turn in yaw, on a random side
 	MAN
 	move.w	d4,d0
 	bsr	F_4596c
@@ -3185,7 +3185,7 @@ F_46e03:				; manoeuvre 15 : demi-tour en lacet, d'un cote au hasard
 	move.w	d4,d0
 	bsr	F_465fb
 .f:	LEAVE
-F_473f4:				; manoeuvre 31 : tonneau en attendant le tir
+F_473f4:				; manoeuvre 31 : barrel roll while waiting for the shot
 	OW	O_BB8E,d0,d2
 	tst.w	d2
 	ble	F_47304
@@ -3229,7 +3229,7 @@ F_47280:				; manoeuvre 41
 	moveq	#10,d1
 	bsr	F_43ed8
 .f:	LEAVE
-; d0.w = i -> d0 = tir de la premiere arme de categorie 11 (leurre...), ou -1 (0x2f67e).
+; d0.w = i -> d0 = firing of the first weapon of category 11 (decoy...), or -1 (0x2f67e).
 F_2f67e:
 	ENTER
 	move.w	d0,d4
@@ -3243,7 +3243,7 @@ F_2f67e:
 	bge	.non
 	move.w	d5,d0
 	mulu.w	#5,d0
-	move.w	1(a2,d0.w),d0		; type de l'arme
+	move.w	1(a2,d0.w),d0		; type of the weapon
 	bsr	record_class
 	cmp.w	#11,2(a0)
 	bne	.n
@@ -3255,7 +3255,7 @@ F_2f67e:
 	bra	.k
 .non:	moveq	#-1,d0
 .f:	LEAVE
-F_4680a:				; manoeuvre 4 : vitesse maximale, C34E pas
+F_4680a:				; manoeuvre 4 : maximum speed, C34E steps
 	MAN
 	move.w	d4,d0
 	bsr	F_4596c
@@ -3268,7 +3268,7 @@ F_4680a:				; manoeuvre 4 : vitesse maximale, C34E pas
 	move.w	d4,d0
 	bsr	F_465fb
 .f:	LEAVE
-F_468c3:				; manoeuvre 5 : vitesse de croisiere un pas
+F_468c3:				; manoeuvre 5 : cruise speed for one step
 	MAN
 	move.w	d4,d0
 	bsr	F_4593e
@@ -3283,7 +3283,7 @@ F_468c3:				; manoeuvre 5 : vitesse de croisiere un pas
 	move.w	d4,d0
 	bsr	F_465fb
 .f:	LEAVE
-F_47238:				; manoeuvre 6 : viser, leurre si j est devant et proche
+F_47238:				; manoeuvre 6 : aim, decoy if j is ahead and close
 	MAN
 	move.w	d4,d0
 	bsr	F_4596c
@@ -3303,7 +3303,7 @@ F_47238:				; manoeuvre 6 : viser, leurre si j est devant et proche
 	move.w	d4,d0
 	bsr	F_465fb
 .f:	LEAVE
-F_46d45:				; manoeuvres 7, 20 : grand virage puis postcombustion
+F_46d45:				; manoeuvres 7, 20 : wide turn then afterburner
 	MAN
 	STAGE	d0
 	tst.w	d0
@@ -3337,7 +3337,7 @@ F_46d45:				; manoeuvres 7, 20 : grand virage puis postcombustion
 	move.w	d4,d0
 	bsr	F_465fb
 .f:	LEAVE
-F_46988:				; manoeuvre 9 : etats 5 puis 3
+F_46988:				; manoeuvre 9 : states 5 then 3
 	MAN
 	moveq	#1,d7			; di
 	STAGE	d6
@@ -3374,12 +3374,12 @@ F_46988:				; manoeuvre 9 : etats 5 puis 3
 	move.w	d4,d0
 	bsr	F_46709
 .f:	LEAVE
-F_46a25:				; manoeuvre 10 (11 etapes)
+F_46a25:				; manoeuvre 10 (11 stages)
 	MAN
 	moveq	#1,d7			; di
 	STAGE	d6
 	move.w	d4,d3
-	add.w	d3,d3			; (index mot de i)
+	add.w	d3,d3			; (word index of i)
 	tst.w	d6
 	bne	.n1
 	addq.w	#1,O_C34E(a5,d3.w)
@@ -3388,7 +3388,7 @@ F_46a25:				; manoeuvre 10 (11 etapes)
 	OL	O_SETPOINT,d5,d1
 	move.w	d4,d0
 	bsr	o_to
-	lea	-12(sp),sp		; point a 2 x distance sur l'axe de j
+	lea	-12(sp),sp		; point at 2 x distance on the axis of j
 	OV	O_POS,d5,a0,d0
 	move.l	sp,a1
 	bsr	v_copy
@@ -3426,7 +3426,7 @@ F_46a25:				; manoeuvre 10 (11 etapes)
 	OL	O_SETPOINT,d5,d1
 	sub.l	d1,d0
 	abs_l	d0
-	cmp.l	#$200,d0		; (signe : s32(|d|))
+	cmp.l	#$200,d0		; (signed : s32(|d|))
 	bge	.d
 	OL	O_SETPOINT,d5,d1
 	move.w	d4,d0
@@ -3537,7 +3537,7 @@ F_46bfe:				; manoeuvre 11
 	move.w	d4,d0
 	bsr	F_46709
 .f:	LEAVE
-F_4666f:				; manoeuvre 13 : 20 pas d'ecarts au hasard
+F_4666f:				; manoeuvre 13 : 20 steps of random swerves
 	MAN
 	move.w	d4,d6
 	add.w	d6,d6
@@ -3572,7 +3572,7 @@ F_4666f:				; manoeuvre 13 : 20 pas d'ecarts au hasard
 	bra	.f
 .e:	move.w	d0,O_AIMED_R(a5,d6.w)
 .f:	LEAVE
-F_46db4:				; manoeuvre 14 : demi-tonneau
+F_46db4:				; manoeuvre 14 : half barrel roll
 	MAN
 	STAGE	d0
 	tst.w	d0
@@ -3592,7 +3592,7 @@ F_46db4:				; manoeuvre 14 : demi-tonneau
 .b:	move.w	d4,d0
 	bsr	F_4596c
 .f:	LEAVE
-F_46e55:				; manoeuvre 16 : virages et postcombustions (6 etapes)
+F_46e55:				; manoeuvre 16 : turns and afterburners (6 stages)
 	MAN
 	moveq	#1,d7
 	STAGE	d6
@@ -3656,10 +3656,10 @@ F_46e55:				; manoeuvre 16 : virages et postcombustions (6 etapes)
 	move.w	d4,d0
 	bsr	F_46709
 .f:	LEAVE
-F_477c6:				; manoeuvre 21 : fuite
+F_477c6:				; manoeuvre 21 : flight
 	bsr	F_453a9
 	rts
-F_46884:				; manoeuvre 22 : missile au-dela de 1 500
+F_46884:				; manoeuvre 22 : missile beyond 1 500
 	MAN
 	moveq	#-1,d0
 	cmp.w	#1500,G_DIST(a5)
@@ -3676,7 +3676,7 @@ F_46884:				; manoeuvre 22 : missile au-dela de 1 500
 	move.w	d4,d0
 	bsr	F_465fb
 	LEAVE
-F_47021:				; manoeuvre 25 : etat 5, tangage 15 puis -30
+F_47021:				; manoeuvre 25 : state 5, pitch 15 then -30
 	MAN
 	STAGE	d0
 	tst.w	d0
@@ -3710,7 +3710,7 @@ F_47021:				; manoeuvre 25 : etat 5, tangage 15 puis -30
 .c:	move.w	d4,d0
 	bsr	F_465fb
 .f:	LEAVE
-F_471a4:				; manoeuvre 28 : poursuite, leurre au hasard
+F_471a4:				; manoeuvre 28 : chase, random decoy
 	MAN
 	move.w	d4,d0
 	bsr	F_45440
@@ -3753,7 +3753,7 @@ F_471a4:				; manoeuvre 28 : poursuite, leurre au hasard
 	move.w	d4,d0
 	bsr	F_465fb
 .f:	LEAVE
-F_47420:				; manoeuvre 32 : riposte a un type 11 qui me vise
+F_47420:				; manoeuvre 32 : retaliation against a type 11 aiming at me
 	MAN
 	move.w	d4,d0
 	bsr	F_45589
@@ -3793,7 +3793,7 @@ F_47420:				; manoeuvre 32 : riposte a un type 11 qui me vise
 	move.w	d4,d0
 	bsr	F_2ea1d
 .f:	LEAVE
-F_474ac:				; manoeuvre 33 : viser j a vitesse maximale
+F_474ac:				; manoeuvre 33 : aim at j at maximum speed
 	MAN
 	move.w	d4,d0
 	bsr	F_4596c
@@ -3805,7 +3805,7 @@ F_474ac:				; manoeuvre 33 : viser j a vitesse maximale
 	move.w	d5,d1
 	bsr	F_281ac
 .f:	LEAVE
-F_46722:				; manoeuvre 35 (4 etapes)
+F_46722:				; manoeuvre 35 (4 stages)
 	MAN
 	move.w	d4,d6
 	add.w	d6,d6
@@ -3867,7 +3867,7 @@ F_46722:				; manoeuvre 35 (4 etapes)
 .n3c:	move.w	d4,d0
 	bsr	F_465fb
 .f:	LEAVE
-F_4762d:				; manoeuvre 38 : zigzags de 20 degres, 8 etapes
+F_4762d:				; manoeuvre 38 : zigzags of 20 degrees, 8 stages
 	MAN
 	move.w	d4,d6
 	add.w	d6,d6
@@ -3906,7 +3906,7 @@ F_4762d:				; manoeuvre 38 : zigzags de 20 degres, 8 etapes
 	move.w	d4,d0
 	bsr	F_465fb
 .f:	LEAVE
-F_4661e:				; manoeuvre 42 : viser j et tonneau complet
+F_4661e:				; manoeuvre 42 : aim at j and full barrel roll
 	MAN
 	move.w	d4,d0
 	bsr	F_45440
@@ -3917,7 +3917,7 @@ F_4661e:				; manoeuvre 42 : viser j et tonneau complet
 	bsr	F_281ac
 	OWS	O_AIMED_R,d4,#360,d0
 .f:	LEAVE
-F_46834:				; manoeuvre 43 : en formation a 900 devant j
+F_46834:				; manoeuvre 43 : in formation 900 ahead of j
 	MAN
 	lea	-12(sp),sp
 	OV	O_POS,d5,a0,d0
@@ -3936,7 +3936,7 @@ F_46834:				; manoeuvre 43 : en formation a 900 devant j
 	bsr	F_45a3b
 	tst.w	d0
 	beq	.f
-	STAGE	d1			; (sic : le numero de l'etape)
+	STAGE	d1			; (sic : the number of the stage)
 	move.w	d4,d0
 	bsr	F_45841
 .f:	LEAVE
@@ -3946,7 +3946,7 @@ F_4779e:				; manoeuvre 44
 	clr.b	O_ENL(a5,d0.w)
 	bra	F_465fb
 
-; manoeuvre -> fonction (table de pointeurs DGROUP:38BB, 47 entrees)
+; manoeuvre -> function (table of pointers DGROUP:38BB, 47 entries)
 MANOEUVRES:
 	dc.l	p_nothing,p_nothing,F_476b7,p_finish,F_4680a,F_468c3,F_47238,F_46d45
 	dc.l	F_46902,F_46988,F_46a25,F_46bfe,F_46ca9,F_4666f,F_46db4,F_46e03
@@ -3955,7 +3955,7 @@ MANOEUVRES:
 	dc.l	F_47420,F_474ac,F_47617,F_46722,F_47372,F_474d6,F_4762d,F_46f4d
 	dc.l	F_4712d,F_47280,F_4661e,F_46834,F_4779e,F_47372,p_finish
 
-; d0.w = i : execution de la manoeuvre en cours vis-a-vis de la cible (0x477e8).
+; d0.w = i : execution of the current manoeuvre towards the target (0x477e8).
 F_477e8:
 	ENTER
 	move.w	d0,d4
@@ -3989,7 +3989,7 @@ F_477e8:
 	beq	.go
 	bra	.over
 .target:	cmp.w	#$2f,d2
-	bcc	.over			; (hors de 0..0x2e)
+	bcc	.over			; (outside 0..0x2e)
 .go:	add.w	d2,d2
 	add.w	d2,d2
 	lea	MANOEUVRES(pc),a0
@@ -4019,8 +4019,8 @@ F_477e8:
 	bsr	F_465fb
 .f:	LEAVE
 
-; --- racines (11CA) ------------------------------------------------------------------------------
-F_421ac:				; d0.w = i, d1.w = c : nouvelle cible, situation, manoeuvre
+; --- roots (11CA) ------------------------------------------------------------------------------------
+F_421ac:				; d0.w = i, d1.w = c : new target, situation, manoeuvre
 	move.l	d4,-(sp)
 	move.w	d0,d4
 	move.b	d1,O_TARGET(a5,d4.w)
@@ -4029,7 +4029,7 @@ F_421ac:				; d0.w = i, d1.w = c : nouvelle cible, situation, manoeuvre
 	bsr	F_477e8
 	move.l	(sp)+,d4
 	rts
-F_42c7c:				; d0.w = i : chef perdu, ordre 5 ou 0
+F_42c7c:				; d0.w = i : leader lost, order 5 or 0
 	move.l	d4,-(sp)
 	move.w	d0,d4
 	OW	O_GROUP,d4,d0
@@ -4042,7 +4042,7 @@ F_42c7c:				; d0.w = i : chef perdu, ordre 5 ou 0
 	bsr	F_4573c
 	move.l	(sp)+,d4
 	rts
-; d0.w = i : ordre 5, fuite (0x41f68).
+; d0.w = i : order 5, flight (0x41f68).
 F_41f68:
 	ENTER
 	move.w	d0,d4
@@ -4097,7 +4097,7 @@ F_41f68:
 	move.w	d4,d0
 	bsr	F_286e6
 .f:	LEAVE
-; d0.w = i : ordre 2 (combat).
+; d0.w = i : order 2 (combat).
 F_42df7:
 	ENTER
 	move.w	d0,d4
@@ -4136,7 +4136,7 @@ F_42df7:
 	bsr	F_42d29
 .f:	LEAVE
 .nm:	NONMOD	6
-; d0.w = i : decision d'un vaisseau a chaque pas (sequenceur, puis l'ordre).
+; d0.w = i : decision of a ship at each step (sequencer, then the order).
 F_4310f:
 	ENTER
 	move.w	d0,d4
@@ -4174,9 +4174,9 @@ F_4310f:
 .f:	LEAVE
 .nm:	NONMOD	7
 
-; --- ordres (11E9, 11CA) -------------------------------------------------------------------------
-; d0.w = cas -> 1 si un ami (equipe 1) en vol : 0 tout ami ; 1 pas en ordre 5 a moins de 16 000
-; du joueur (sinon vague suivante) ; 2 en mode 4 ou 6.
+; --- orders (11E9, 11CA) -----------------------------------------------------------------------------
+; d0.w = case -> 1 if a friend (team 1) in flight : 0 any friend ; 1 not in order 5 within 16 000
+; of the player (else next wave) ; 2 in mode 4 or 6.
 F_45299:
 	ENTER
 	move.w	d0,d4
@@ -4218,7 +4218,7 @@ F_45299:
 	bra	.f
 .aye:	moveq	#1,d0
 .f:	LEAVE
-F_4573c:				; d0.w = i, d1.w = o : nouvel ordre
+F_4573c:				; d0.w = i, d1.w = o : new order
 	movem.l	d4-d5,-(sp)
 	move.w	d0,d4
 	move.w	d1,d5
@@ -4235,7 +4235,7 @@ F_4573c:				; d0.w = i, d1.w = o : nouvel ordre
 	OWS	O_ORDER,d4,d5,d0
 	movem.l	(sp)+,d4-d5
 	rts
-; d0.w = i -> d0 = 1 si la fuite (ordre 5) est ordonnee (0x453a9).
+; d0.w = i -> d0 = 1 if the flight (order 5) is ordered (0x453a9).
 F_453a9:
 	ENTER
 	move.w	d0,d4
@@ -4276,7 +4276,7 @@ F_45779:				; d0.w = i, d1.w = o
 	bne	F_4573c
 	move.w	d1,O_ORDER(a5,d2.w)
 	rts
-F_45eaa:				; d0.w = i : prend l'ordre, le groupe et le point du chef
+F_45eaa:				; d0.w = i : takes the order, the group and the point of the leader
 	OW	O_LEADER,d0,d1
 	cmp.w	#-1,d1
 	beq	.f
@@ -4295,7 +4295,7 @@ F_45eaa:				; d0.w = i : prend l'ordre, le groupe et le point du chef
 	OV	O_ADC4,d0,a1,d0
 	bsr	v_copy
 .f:	rts
-F_45f18:				; d0.w = i : le chef est perdu, i le remplace
+F_45f18:				; d0.w = i : the leader is lost, i replaces him
 	movem.l	d4-d5,-(sp)
 	move.w	d0,d4
 	OW	O_LEADER,d4,d5		; c
@@ -4319,7 +4319,7 @@ F_45f18:				; d0.w = i : le chef est perdu, i le remplace
 	blt	.s
 .f:	movem.l	(sp)+,d4-d5
 	rts
-F_44d82:				; d0.w = i : message du pilote nomme
+F_44d82:				; d0.w = i : message of the named pilot
 	movem.l	d4-d5,-(sp)
 	move.w	d0,d4
 	OW	O_PILOT,d4,d5
@@ -4359,9 +4359,9 @@ F_46337:				; d0.w = i, d1.w = c, d2.w = mode
 	movem.l	(sp)+,d4-d5
 	rts
 
-; --- formations (11DF) ---------------------------------------------------------------------------
-; d0.w = c, a0 = decalage (3 mots), a1 = sortie : place du chef + decalage (avant, haut, droite)
-; + 3 x sa vitesse (0x43fbe).
+; --- formations (11DF) -------------------------------------------------------------------------------
+; d0.w = c, a0 = offset (3 words), a1 = output : place of the leader + offset (front, top, right)
+; + 3 x his speed (0x43fbe).
 p_place_formation:
 	movem.l	d4/a2-a3,-(sp)
 	move.w	d0,d4
@@ -4391,14 +4391,14 @@ p_place_formation:
 	dbra	d1,.c
 	movem.l	(sp)+,d4/a2-a3
 	rts
-; d0.w = i, a0 = place, d1.w = c (chef) : rejoindre sa place dans la formation (0x4432e).
+; d0.w = i, a0 = place, d1.w = c (leader) : join its place in the formation (0x4432e).
 p_join:
 	ENTER_L 24
 	move.w	d0,d4
 	move.w	d1,d5
 	lea	-12(a6),a1		; p
 	bsr	v_copy
-	OV	O_POS,d4,a0,d0		; pos(i) + avant du chef
+	OV	O_POS,d4,a0,d0		; pos(i) + front of the leader
 	lea	-24(a6),a1
 	bsr	v_copy
 	OV	O_FRONT,d5,a0,d0
@@ -4482,7 +4482,7 @@ p_join:
 	bsr	F_27f90
 	OWS	O_AIMED_R,d4,d0,d1
 .f:	LEAVE_L
-F_44473:				; d0.w = i : mode 8, tenir sa place dans la formation
+F_44473:				; d0.w = i : mode 8, keep its place in the formation
 	movem.l	d4-d5,-(sp)
 	lea	-12(sp),sp
 	move.w	d0,d4
@@ -4503,7 +4503,7 @@ F_44473:				; d0.w = i : mode 8, tenir sa place dans la formation
 	lea	12(sp),sp
 	movem.l	(sp)+,d4-d5
 	rts
-; d0.w = i : ordre 4, escorte du chef (C960).
+; d0.w = i : order 4, escort of the leader (C960).
 F_424f2:
 	ENTER
 	move.w	d0,d4
@@ -4567,9 +4567,9 @@ F_425d0:
 	OW	O_TEAM,d0,d1
 	tst.w	d1
 	bne	F_424f2
-	; (equipe 0 : l'ailier du joueur, 0x42466)
-; d0.w = i : ordre 4 d'un vaisseau de l'equipe 0, selon son mode tactique : -1 -> 8, 4 / 6 combat,
-; 8 formation (0x422ac), 9 virage (0x423f4), les autres -> -1 (0x42466).
+	; (team 0 : the player's wingman, 0x42466)
+; d0.w = i : order 4 of a ship of team 0, according to its tactical mode : -1 -> 8, 4 / 6 combat,
+; 8 formation (0x422ac), 9 turn (0x423f4), the others -> -1 (0x42466).
 F_42466:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -4602,12 +4602,12 @@ F_42466:
 	bsr	F_457a6
 .f:	move.l	(sp)+,d4
 	rts
-F_42250:				; l'ailier rompt la formation (6645) : plus de compte
+F_42250:				; the wingman breaks the formation (6645) : no more count
 	move.w	#1,$6645(a5)
 	move.w	#-1,$6647(a5)
 	rts
-; d0.w = k : fin du compte de l'ailier selon son pilote : il rompt, ou attend encore (-40) ;
-; pilote 5 : une chance sur deux (0x42261).
+; d0.w = k : end of the wingman's count according to his pilot : he breaks, or waits again (-40) ;
+; pilot 5 : one chance in two (0x42261).
 F_42261:
 	cmp.w	#4,d0
 	ble	F_42250
@@ -4625,7 +4625,7 @@ F_42261:
 	blt	F_42250
 .a:	move.w	#-40,$6647(a5)
 	rts
-; d0.w = i, a0 = point -> d0 : cosinus (x 100) entre l'avant de i et la direction de i vers le
+; d0.w = i, a0 = point -> d0 : cosine (x 100) between the front of i and the direction from i to the
 ; point (B854) (0x27f36).
 F_27f36:
 	movem.l	d4/a2,-(sp)
@@ -4643,19 +4643,19 @@ F_27f36:
 	move.l	sp,a0
 	OV	O_FRONT,d4,a1,d0
 	bsr	m_scal
-	muls.w	#100,d0			; (produit 16 bits, puis >> 8 sur le mot)
+	muls.w	#100,d0			; (16-bit product, then >> 8 on the word)
 	asr.w	#8,d0
 	ext.l	d0
 	move.w	d0,G_COS_I(a5)
 	lea	12(sp),sp
 	movem.l	(sp)+,d4/a2
 	rts
-F_4598f:				; d0.w = i, d1.w = j : vitesse de j (0x4598f)
+F_4598f:				; d0.w = i, d1.w = j : speed of j (0x4598f)
 	OL	O_SETPOINT,d1,d1
 	bra	F_2d124
-; d0.w = i : ailier, mode 8 (0x422ac) : sa place dans la formation ; un ennemi qui vise le chef a
-; moins de 12 000 : compte (6647), puis il rompt, ou message 3 ; sinon un ennemi a moins de 16 000 :
-; message 2 ; loin du chef : le rejoindre (postcombustion s'il lui tourne le dos et va lentement).
+; d0.w = i : wingman, mode 8 (0x422ac) : his place in the formation ; an enemy aiming at the leader
+; within 12 000 : count (6647), then he breaks, or message 3 ; else an enemy within 16 000 :
+; message 2 ; far from the leader : join him (afterburner if he turns his back to him and goes slowly).
 F_422ac:
 	ENTER
 	move.w	d0,d4
@@ -4711,7 +4711,7 @@ F_422ac:
 	bsr	F_45afa
 	tst.w	d0
 	beq	.far
-	tst.w	$8d96(a5)		; (message de la radio en cours : 0x221c4)
+	tst.w	$8d96(a5)		; (radio message in progress : 0x221c4)
 	bgt	.far
 	tst.w	$6624(a5)
 	bne	.far
@@ -4747,8 +4747,8 @@ F_422ac:
 	move.w	d5,d1
 	bsr	F_4598f
 .f:	LEAVE
-; d0.w = i : ailier, mode 9 (etape BEA8) : 0 -> virage impose (angles vises), 1 -> fini, combat de
-; sa cible ; ensuite remis a 0 (0x423f4).
+; d0.w = i : wingman, mode 9 (stage BEA8) : 0 -> imposed turn (aimed angles), 1 -> done, combat of
+; his target ; then reset to 0 (0x423f4).
 F_423f4:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -4773,8 +4773,8 @@ F_423f4:
 .b:	clr.b	O_STAGE(a5,d4.w)
 .f:	move.l	(sp)+,d4
 	rts
-; d0.w = j -> d0 = 1 s'il y a un vaisseau (types 12-13, pas en etat 9, d'une autre equipe) qui
-; vise j : le plus proche (CA4A, distance CE96 ; non signee) (0x45d23).
+; d0.w = j -> d0 = 1 if there is a ship (types 12-13, not in state 9, of another team) that
+; aims at j : the closest (CA4A, distance CE96 ; unsigned) (0x45d23).
 F_45d23:
 	ENTER
 	move.w	d0,d4
@@ -4811,7 +4811,7 @@ F_45d23:
 	beq	.f
 	moveq	#1,d0
 .f:	LEAVE
-F_4590e:				; d0.w = i : demi-vitesse de sa classe (0x4590e)
+F_4590e:				; d0.w = i : half speed of its class (0x4590e)
 	OW	O_CLASS,d0,d1
 	mulu.w	#$6f,d1
 	add.w	#$49f2,d1
@@ -4821,7 +4821,7 @@ F_4590e:				; d0.w = i : demi-vitesse de sa classe (0x4590e)
 	ext.l	d1
 	asl.l	#8,d1
 	bra	F_2d124
-; d0.w = i, a0 = point : le viser, puis lacet vise retourne (+-90) (0x282c9).
+; d0.w = i, a0 = point : aim at it, then aimed yaw reversed (+-90) (0x282c9).
 F_282c9:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -4839,7 +4839,7 @@ F_282c9:
 F_282fd:				; d0.w = i, d1.w = j (0x282fd)
 	OV	O_POS,d1,a0,d1
 	bra	F_282c9
-; d0.w = i, d1.w = j : rejoindre j ; a moins de 5 000 : mode 5, se detourner (0x42ea2).
+; d0.w = i, d1.w = j : join j ; within 5 000 : mode 5, turn away (0x42ea2).
 F_42ea2:
 	movem.l	d4-d6,-(sp)
 	move.w	d0,d4
@@ -4860,9 +4860,9 @@ F_42ea2:
 	bsr	F_282fd
 .f:	movem.l	(sp)+,d4-d6
 	rts
-; d0.w = i : ordre 3, attaque du vaisseau designe (D3E6) : sans lui, ordre 0 ; tous les 10 pas, un
-; vaisseau qui le vise a moins de 6 000 -> combat ; parfois loin de lui -> mode 1 ; puis selon le
-; mode : -1 -> 5, 1 rejoindre, 5 ennemi proche ou demi-vitesse et detour, 6 combat (0x42ee7).
+; d0.w = i : order 3, attack of the designated ship (D3E6) : without it, order 0 ; every 10 steps, a
+; ship aiming at it within 6 000 -> combat ; sometimes far from it -> mode 1 ; then according to the
+; mode : -1 -> 5, 1 join, 5 close enemy or half speed and detour, 6 combat (0x42ee7).
 F_42ee7:
 	ENTER
 	move.w	d0,d4
@@ -4959,8 +4959,8 @@ F_42ee7:
 	moveq	#-1,d1
 	bsr	F_457a6
 .f:	LEAVE
-; d0.w = i : decision d'un grand vaisseau (type 13) : sequenceur, puis l'ordre ; sans ordre (-1) :
-; rien, sauf la classe 0x15 (non modelisee) ; 5 : 0x41f68 ; les autres : non modelises (0x4334e).
+; d0.w = i : decision of a big ship (type 13) : sequencer, then the order ; without order (-1) :
+; nothing, except class 0x15 (not modelled) ; 5 : 0x41f68 ; the others : not modelled (0x4334e).
 F_4334e:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -4973,15 +4973,15 @@ F_4334e:
 	OW	O_CLASS,d4,d0
 	cmp.w	#$15,d0
 	bne	.f
-	NONMOD	11			; grand vaisseau de classe 0x15 (0x43323)
+	NONMOD	11			; big ship of class 0x15 (0x43323)
 .o5:	cmp.w	#5,d0
 	bne	.nm
 	move.w	d4,d0
 	bsr	F_41f68
 .f:	move.l	(sp)+,d4
 	rts
-.nm:	NONMOD	12			; ordre d'un grand vaisseau (0x4334e)
-; d0.w = i, d1.w = j, d2.w = d (non signee) : rejoindre j.
+.nm:	NONMOD	12			; order of a big ship (0x4334e)
+; d0.w = i, d1.w = j, d2.w = d (unsigned) : join j.
 F_42caa:
 	movem.l	d4-d6,-(sp)
 	move.w	d0,d4
@@ -5014,13 +5014,13 @@ F_42caa:
 	bsr	F_4596c
 .f:	movem.l	(sp)+,d4-d6
 	rts
-; d0.w = i, d1.w = j : modes 1 et 8 de l'ordre 2, rejoindre le chef j.
+; d0.w = i, d1.w = j : modes 1 and 8 of order 2, join the leader j.
 F_42d29:
 	ENTER
 	move.w	d0,d4
 	move.w	d1,d5
 	bsr	F_27e1d
-	move.w	d0,d6			; d (non signee)
+	move.w	d0,d6			; d (unsigned)
 	OW	O_TYPE,d5,d0
 	cmp.w	#1,d0
 	beq	.b
@@ -5033,7 +5033,7 @@ F_42d29:
 	moveq	#0,d1
 .a2:	muls.w	#15,d1
 	moveq	#70,d7
-	sub.w	d1,d7			; seuil
+	sub.w	d1,d7			; threshold
 	move.w	d4,d0
 	bsr	F_4646e
 	cmp.w	d7,d0
@@ -5066,8 +5066,8 @@ F_42d29:
 .f:	LEAVE
 .nm:	NONMOD	10
 
-; --- messages radio, pilotes nommes (10C8, 11E9) -------------------------------------------------
-; d0.w = i, d1.w = msg : message radio de i (octet D236, dit plus tard par le cockpit).
+; --- radio messages, named pilots (10C8, 11E9) -------------------------------------------------------
+; d0.w = i, d1.w = msg : radio message of i (byte D236, said later by the cockpit).
 F_24410:
 	tst.w	G_TRAINSIM(a5)
 	bne	.f
@@ -5101,22 +5101,22 @@ F_24410:
 	bne	.f
 .m:	move.b	d1,O_D236(a5,d0.w)
 .f:	rts
-O_C270	equ	$C270			; drapeaux des pilotes nommes (octets)
-F_44d10:				; d0.w = k, d1.w = bits -> 1 si tous leves
+O_C270	equ	$C270			; flags of the named pilots (bytes)
+F_44d10:				; d0.w = k, d1.w = bits -> 1 if all set
 	move.b	O_C270(a5,d0.w),d0
 	and.b	d1,d0
 	cmp.b	d1,d0
 	seq	d0
 	and.l	#1,d0
 	rts
-F_44d2b:				; d0.w = k, d1.w = bits : baisses
+F_44d2b:				; d0.w = k, d1.w = bits : cleared
 	not.b	d1
 	and.b	d1,O_C270(a5,d0.w)
 	rts
-F_44d44:				; leves
+F_44d44:				; set
 	or.b	d1,O_C270(a5,d0.w)
 	rts
-F_44d53:				; d0.w = k : pilote nomme tue
+F_44d53:				; d0.w = k : named pilot killed
 	move.l	d0,-(sp)
 	moveq	#1,d1
 	bsr	F_44d10
@@ -5132,10 +5132,10 @@ F_44d53:				; d0.w = k : pilote nomme tue
 .f:	rts
 
 	section	bss
-hook_sound:		ds.l	1	; pilote du son (hors modele)
-hook_display:	ds.l	1	; affichages du cockpit (hors modele)
-hook_fast:	ds.l	1		; (0, ou crochet qui garde d1-d3/a0-a1 lui-meme)
-nm_sp:			ds.l	1	; branche non modelisee : pile et retour
+hook_sound:		ds.l	1	; sound driver (outside the model)
+hook_display:	ds.l	1	; displays of the cockpit (outside the model)
+hook_fast:	ds.l	1		; (0, or hook that keeps d1-d3/a0-a1 itself)
+nm_sp:			ds.l	1	; branch not modelled : stack and return
 nm_return:		ds.l	1
 nm_code:		ds.w	1
 	section	text
