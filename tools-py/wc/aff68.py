@@ -46,7 +46,7 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i", "funerailles.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i"]
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i", "funerailles.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i"]
 SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
@@ -560,6 +560,15 @@ def main():
                 evs = [e for e in evs if e[0] != 3]
                 evs.insert(0, (3, code, 0, evs[-1][3], evs[-1][4], 0, 160, 80))
                 script[t] = ((1, 0, 0), peek, etats, evs)
+    if __import__("os").environ.get("KEYS"):     # KEYS="t:code,..." : key code (hex) at turn t
+        for e in __import__("os").environ["KEYS"].split(","):
+            n, c = int(e.split(":")[0]), int(e.split(":")[1], 16)
+            for t, code in ((n, c), (n + 1, c | 0x80)):
+                if t < tours:
+                    clavier, peek, etats, evs = script[t]
+                    evs = [e_ for e_ in evs if e_[0] != 3]
+                    evs.insert(0, (3, code, 0, evs[-1][3], evs[-1][4], 0, 160, 80))
+                    script[t] = ((0, 0, 0), peek, etats, evs)
     saut = int(__import__("os").environ.get("SAUT", "1"))   # SAUT=n : une image sur n tours
     env = __import__("os").environ
     nav, radio = int(env.get("NAV", "0")), int(env.get("RADIO", "0"))

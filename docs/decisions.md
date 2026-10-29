@@ -885,3 +885,26 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - **Verifie** : `BAR=1 aff68.py` (fiches tirees au hasard, un ailier mort, deux appels dont le second
   trop tot, la fin et un pas du bar) : 0 ecart ; Hatari : tableau, Espace, retour au bar.
 - **Suite** : parties sauvees (`0x38943`, SAVEGAME.WLD), medailles, retour au bar apres les missions.
+
+## 2026-10-29 : la radio (VID-COM, touches C et 1-9)
+- Modele `tools-py/wc/radio.py` : piles des modes des ecrans, `0x24c6d(1, 4)`, menu (destinataire,
+  message : `0x25aea`, `0x25bdc`, `0x25dc4`, `0x25e36`, `0x25ed8`), effet des messages (`0x267f7`) ;
+  `ia.F_6347` : C et 1-9 ; `instruments.F_24a1f` : mode 4 de l'ecran de droite ; dans le monde du
+  Falcon, `0x24c6d` n'agit que pour (1, 4) (les autres modes : sans effet, comme avant). Non faits
+  (branches non modelisees) : panne de la radio (`0x222fa`), demande d'appontage (`0x26470`),
+  retour a la base pour le role 9, et l'ailier qui rentre ensuite (`0x41ea8`).
+- **Verifie** contre l'original : `verif_ia.py -q -s campagne.txt -r "pas:touche,..."` (nouvelle
+  option -r : touches au pas N) : `0x25ed8`, `0x267f7`, `0x6347` sans ecart au decollage (4 messages)
+  et en combat (pilote automatique, cible). Un ecart trouve et corrige : apres "Break and attack",
+  `6645` reste a 1.
+- **Fait (68030)** : `src/radio.i` ; boucle.i (`F_6347` : C, 1-9, avec AFFICHAGE), instruments.i
+  (mode 4 ; tours sans image : menu refait). `etat68` : `8EC8`, `8E4A`, `AD8`-`ADB`, `AE1` (noms des
+  as), `AE9` (textes des messages). Les descripteurs de travail du bar et du TrainSim passent de
+  FC80 / FC90 a FD40 / FD50 : FC80 est dans la copie du texte du cockpit (`LOCAUX + 0x74`), que la
+  reponse radio ecrit.
+- **Verifie** : aff68 (`KEYS="t:code,..."`, nouvelle variable : touches au tour t) en campagne, avec
+  le joueur aux points de navigation : 420 tours, messages 10, 7, 11, 9, 7 : 0 ecart ; Hatari
+  (`-DSTART_MISSION` : la mission 1 sans briefing) : menu "VID-COM SYSTEM / To: SPIRIT", choix, reponse
+  de Spirit dans la vue. Piege : `keyseq.sh` (hatari-event keydown) envoie la touche suivante pour 1-9
+  (et Echap : rien) ; releve en memoire (`$3e0`) pour le voir.
+- **Suite** : les autres touches de la campagne (vues F1-F9, carte N, S, H, V, B, M, F12).

@@ -109,7 +109,9 @@ francais.
   "Mission Hangar" -> le briefing, "Return to the Bar" -> le bar ; Shotglass, les pilotes : leur
   conversation (`bar_talk` ; `verif_anim.py -b k` : contre l'original ; `-DSTART_BAR` : VOL.PRG
   commence au bar, souris sur Shotglass ; avec `-DSTART_BOARD` : sur le tableau des victoires,
-  `bar_killboard`) ; le TrainSim -> un vol ;
+  `bar_killboard`) ; le TrainSim -> un vol ; en vol, la radio (C, 1-9 : `src/radio.i`, modele
+  `radio.py` ; `KEYS="t:code,..." aff68.py` : touches au tour t ; `verif_ia.py -r "pas:touche"` ;
+  `-DSTART_MISSION` : VOL.PRG commence par la mission 1, sans briefing) ;
   touches 1 a 4 : TrainSim contre l'adversaire n ; Echap : sortie ; `MENU=1 aff68.py` : menu compare
   au modele `title_menu.py`) ; sans affichage : adversaire choisi par 1 a 4 dans les 2 premieres
   secondes, ou 5 : mission 1 de la campagne

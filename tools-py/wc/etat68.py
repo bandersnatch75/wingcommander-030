@@ -133,11 +133,12 @@ GLOBALES = (
     # Secret Missions installed (9A8A)
     (0x2797, 16, 2), (0x27D1, 1, 2), (0x84A4, 2, 2), (0x9A8A, 1, 2),
     # new campaign (trainsim.py): high score scores (longs at odd addresses), 9DCC; text area 300E and
-    # its rectangle 301E, strip / table / screen descriptors, work descriptors (FC80, FC90); sparks of
+    # its rectangle 301E, strip / table / screen descriptors, work descriptors (FD40, FD50 : after the cockpit's locals and LOCAUX_RADIO); sparks of
     # the fireworks (frame, x, y, colour, sound handle), their images 9B1A
     (0x9DCC, 1, 4), (0x300E, 8, 2), (0x301E, 4, 2), (0x9DE2, 8, 2), (0x9DF2, 8, 2), (0x9E02, 8, 2),
-    (0xFC80, 8, 2), (0xFC90, 8, 2), (0x9B1A, 1, 4), (0x3039, 6, 2),   # (names of pilots 9-14: 3027 + 2 id)
+    (0xFD40, 8, 2), (0xFD50, 8, 2), (0x9B1A, 1, 4), (0x3039, 6, 2),   # (names of pilots 9-14: 3027 + 2 id)
     (0xC282, 1, 2), (0x9D92, 1, 2), (0x1BB6, 1, 2), (0x1BB8, 2, 2), (0x1BBC, 9, 2),   # (killboard : date, order)
+    (0x8EC8, 7, 2), (0x8E4A, 1, 2), (0xAD8, 2, 2), (0xAE1, 4, 2), (0xAE9, 13, 2),   # radio (radio.py)
     # the bar (bar.py): scripts' table, places, zones, texts (near words of far pointers), default
     # text, status line (98F6-98FE), descriptors (status 98B8, window 9D46)
     (0x1B28, 13, 2), (0x1B42, 8, 2), (0x1B52, 31, 2), (0x1B98, 3, 2), (0x1B9E, 12, 2), (0x17BA, 2, 2),

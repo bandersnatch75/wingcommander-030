@@ -559,7 +559,13 @@ def F_24a1f(m):
             F_2288d(m)
         else:
             F_22e95(m)
-    elif mode in (0, 4, 6):
+    elif mode == 4:                          # the radio (radio.py)
+        import radio
+        if neuf:
+            radio.F_25e36(m)
+        else:
+            radio.F_25dc4(m)
+    elif mode in (0, 6):
         raise ia.NonModelise("ecran 1, mode %d" % mode)
     m1 = ia.F_22029(m, 1)
     if m1 in (0, 6):
@@ -853,6 +859,9 @@ def F_24bba_logique(m, si=0):
                     m.sw(0xCA46 + 2, 0)
                 else:
                     F_22d87(m, m.b(0x660D))
+        if ia.F_22029(m, 1) == 4 and m.w(0xCA48) == 4:   # (the radio's menu refreshed)
+            import radio
+            radio.F_25dc4(m)
         if rem(m.w(0xC752), 4) == 0:
             m.sb(0x8D92, F_21c4e(m, 0))
         F_2449b(m)

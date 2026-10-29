@@ -3819,6 +3819,29 @@ def F_42250(m):                          # l'ailier rompt la formation (6645) : 
     m.sw(0x6647, -1)
 
 
+def F_42245(m):                          # the wingman keeps the formation (6645 = 0)
+    m.sw(0x6645, 0)
+
+
+def F_457d0(m, i, mode):                 # tactical mode changed (manoeuvre ended: 0x45821)
+    F_2d1c9(m, i)
+    F_45821(m, i, -1)
+    m.so(0xCDE2, i, mode)
+
+
+def F_4549b(m, j):
+    """An enemy fighter (not in state 9, another team) targeting j from behind (0x4546b) -> CA4A =
+    it, 1 ; else CA4A = -1, 0."""
+    for s in range(10):
+        if m.o(TYPE, s) < 0xC or m.o(ETAT, s) == 9 or m.o(EQUIPE, s) == m.o(EQUIPE, j):
+            continue
+        if m.b(CIBLE + s) == j and F_4546b(m, j, s):
+            m.sw(0xCA4A, s)
+            return 1
+    m.sw(0xCA4A, -1)
+    return 0
+
+
 def F_42261(m, k):
     """Fin du compte de l'ailier (6647) selon son pilote k : il rompt la formation, ou attend
     encore (-40) ; pilote 5 : une chance sur deux."""
@@ -4830,6 +4853,20 @@ def F_6347(m):
                 else:
                     import instruments
                     instruments.F_2229e(m)   # (son de l'echec)
+        elif 2 <= k <= 0xA:                  # 1-9 : the radio's option (0x6607)
+            import radio
+            if si and F_22029(m, 1) == 4 and m.w(0x6624) == 0 and k <= m.w(0xAD8) + 2:
+                radio.F_25ed8(m, k - 2)
+        elif k == 0x2E:                      # C : the radio (0x647d)
+            import cockpit
+            import radio
+            if si:
+                if F_221c4(m):
+                    cockpit.F_26004(m)
+                elif F_22029(m, 1) != 4:
+                    m.affichage(0x24C6D, 1, 4)
+                else:
+                    radio.close(m)
         elif (si and k != 0x1E) or k in (0x41, 0x58):
             raise NonModelise("touche %x de la campagne (0x6347)" % k)
     k = m.b(0x6609)

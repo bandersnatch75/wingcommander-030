@@ -361,8 +361,8 @@ ts_37869:
 ; In steps, as the Falcon gets its keys : ts_ne_start, then ts_ne_key for each key (ASCII).
 TS_AREA		equ	$300E		; descriptor of the text area of the cockpit screen (0x41116)
 TS_TEXT_CTX	equ	$9DA0		; its text context
-TS_EDIT_DESC	equ	$FC80		; (the original : a copy on the stack of 0x40e8a)
-TS_WORK_DESC	equ	$FC90		; (rectangles rubbed out)
+TS_EDIT_DESC	equ	$FD40		; (the original : a copy on the stack of 0x40e8a)
+TS_WORK_DESC	equ	$FD50		; (rectangles rubbed out)
 TS_CONGRATS	equ	$30AE
 TS_LAST_NAME	equ	$30FB
 TS_CALLSIGN	equ	$3107

@@ -27,6 +27,7 @@ import instruments  # noqa: E402
 import mission  # noqa: E402
 import pc  # noqa: E402
 import pilotes as P  # noqa: E402
+import radio  # noqa: E402
 import texte as T  # noqa: E402
 import vol  # noqa: E402
 import vue  # noqa: E402
@@ -335,6 +336,10 @@ AFFICHAGES = {
     0x7ADB: lambda m, *a: 0,                  # (attente : VOL.PRG)
     0x7F4F: lambda m: 0,
     0xEA79: lambda m, *a: 0,
+    # radio (radio.py): screen 1 in mode 4 (the other modes : no effect here, as before)
+    0x24C6D: lambda m, *a: radio.F_24c6d(m, *a) if a == (1, 4) else 0,
+    0x21AA4: lambda m, si: cockpit.F_21aa4(m, si),
+    0x21BAC: lambda m, *a: cockpit.F_21bac(m, *a),
 }
 
 

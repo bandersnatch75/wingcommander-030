@@ -182,6 +182,11 @@ main:
 	move.w	#1,$300c(a5)		; (test : the barracks first, a game loaded)
 	bra.s	.brk
 	endc
+	ifd	START_MISSION
+	move.w	#1,$300c(a5)		; (test : the first mission at once : briefing, flight)
+	st	campagne
+	bra	.tm2
+	endc
 	ifd	START_BAR
 	move.w	#1,$300c(a5)		; (test : the bar first, the mouse on Shotglass ; series 1,
 	move.b	#1,$c256(a5)		;  mission 0)
@@ -222,7 +227,9 @@ main:
 	bsr	briefing_jouer
 	endc
 	else
+	ifnd	START_MISSION		; (test : no briefing)
 	bsr	briefing_jouer
+	endc
 	endc
 .nb:
 	endc
@@ -2139,6 +2146,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"texte.i"
 	include	"cockpit.i"
 	include	"instruments.i"
+	include	"radio.i"
 	include	"carte.i"
 	include	"briefing.i"
 	include	"autopilote.i"

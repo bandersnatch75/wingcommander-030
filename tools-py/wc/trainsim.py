@@ -241,7 +241,7 @@ import texte as T  # noqa: E402
 
 AREA = 0x300E           # descriptor of the text area of the cockpit screen (0x41116)
 TEXT_CTX = 0x9DA0       # its text context
-EDIT_DESC = 0xFC80      # (the original: a copy on the stack of 0x40e8a, line of the edited text)
+EDIT_DESC = 0xFD40      # (the original: a copy on the stack of 0x40e8a, line of the edited text)
 CONGRATS, LAST_NAME, CALLSIGN = 0x30AE, 0x30FB, 0x3107
 KEY_ENTER, KEY_ESC, KEY_BACKSPACE = 0x0D, 0x1B, 0x08
 
@@ -325,9 +325,9 @@ def _rub(m, ch, x):
     """0x40e17: the rectangle of character ch at (x, y) filled with the colour 2."""
     c = T.ctx(m)
     d = m.w(c) & 0xFFFF
-    m.d[0xFC90:0xFCA0] = m.d[d:d + 0x10]
-    _desc_rect(m, 0xFC90, x, m.w(c + 4), x + _char_width(m, ch) - 1, m.w(c + 4) + _font_height(m) - 1)
-    _fill(m, 0xFC90, m.b(c + 0xB))
+    m.d[0xFD50:0xFD60] = m.d[d:d + 0x10]
+    _desc_rect(m, 0xFD50, x, m.w(c + 4), x + _char_width(m, ch) - 1, m.w(c + 4) + _font_height(m) - 1)
+    _fill(m, 0xFD50, m.b(c + 0xB))
 
 
 def _uncursor(m):                        # 0x40df6(' ') : one pixel right of the position
@@ -372,10 +372,10 @@ def edit(m, field, n, mode, keys):
             _uncursor(m)
             w = _char_width(m, buf[-1])           # (0xcc53)
             d = m.w(c) & 0xFFFF
-            m.d[0xFC90:0xFCA0] = m.d[d:d + 0x10]
+            m.d[0xFD50:0xFD60] = m.d[d:d + 0x10]
             x0 = m.w(d + 4) + _text_width(m, buf) - w
-            _desc_rect(m, 0xFC90, x0, m.w(c + 4), x0 + w - 1, m.w(c + 4) + _font_height(m) - 1)
-            _fill(m, 0xFC90, m.b(c + 0xB))
+            _desc_rect(m, 0xFD50, x0, m.w(c + 4), x0 + w - 1, m.w(c + 4) + _font_height(m) - 1)
+            _fill(m, 0xFD50, m.b(c + 0xB))
             m.sw(c + 2, m.w(c + 2) - w)
             _cursor(m)
             buf.pop()
@@ -526,7 +526,7 @@ def hs_scroll_step(m):
     if sx1 < x0 or sx0 > x1 or sy1 < y0 or sy0 > y1:
         return False
     if _has_screen(m):
-        d = 0xFC90
+        d = 0xFD50
         m.d[d:d + 0x10] = m.d[0x9EA2:0x9EB2]
         _desc_rect(m, d, max(sx0, x0), max(sy0, y0), min(sx1, x1), min(sy1, y1))
         P.tm_remplir(m, d, m.b(0x2E16) & 0xFF)

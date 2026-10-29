@@ -1492,10 +1492,16 @@ ecrans_24a1f:
 	bra.s	.g
 .e6:	bsr	nav_22e95
 	bra.s	.g
-.e5:	cmp.w	#4,d0
-	blt.s	.g
-	cmp.w	#6,d0
-	ble	.nm1
+.e5:	cmp.w	#4,d0			; the radio (radio.i)
+	bne.s	.e7
+	tst.w	d1
+	beq.s	.e8
+	bsr	rd_25e36
+	bra.s	.g
+.e8:	bsr	rd_25dc4
+	bra.s	.g
+.e7:	cmp.w	#6,d0
+	beq	.nm1
 .g:	moveq	#1,d0
 	bsr	F_22029
 	tst.w	d0
@@ -1513,7 +1519,7 @@ ecrans_24a1f:
 .f:	rts
 .nm2:	NONMOD	91
 .nm0:	NONMOD	88			; (ecran 0 : mode 0, 2 ou 8)
-.nm1:	NONMOD	89			; (ecran 1 : mode 0, 4 ou 6)
+.nm1:	NONMOD	89			; (ecran 1 : mode 0 ou 6)
 
 ; --- curseur des messages, divers -------------------------------------------------------------------
 ; 0x2472c
@@ -1654,7 +1660,7 @@ aff_24bba_logique:
 	swap	d0
 	bsr	nav_22d87
 .n0:	tst.w	$6624(a5)
-	bne.s	.a
+	bne	.a
 	bsr	alarme
 	moveq	#1,d0
 	bsr	F_22029
@@ -1675,7 +1681,14 @@ aff_24bba_logique:
 .b0:	move.b	$660D(a5),d0
 	ext.w	d0
 	bsr	nav_22d87
-.b:	move.w	$C752(a5),d0
+.b:	moveq	#1,d0			; (the radio's menu refreshed)
+	bsr	F_22029
+	cmp.w	#4,d0
+	bne.s	.b1
+	cmp.w	#4,$CA48(a5)
+	bne.s	.b1
+	bsr	rd_25dc4
+.b1:	move.w	$C752(a5),d0
 	ext.l	d0
 	divs	#4,d0
 	swap	d0

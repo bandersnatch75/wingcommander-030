@@ -634,7 +634,44 @@ F_6347:
 	moveq	#0,d3
 	bsr	appel_son
 	bra	.ts
-.tk0:	lea	.campagne(pc),a0
+.tk0:
+	ifd	AFFICHAGE
+	cmp.w	#2,d0			; 1-9 : the radio's option (0x6607 ; radio.i)
+	blt.s	.tc0
+	cmp.w	#$a,d0
+	bgt.s	.tc0
+	move.w	d0,d5
+	moveq	#1,d0
+	bsr	F_22029
+	cmp.w	#4,d0
+	bne	.ts
+	tst.w	$6624(a5)
+	bne	.ts
+	move.w	$AD8(a5),d0
+	addq.w	#2,d0
+	cmp.w	d0,d5
+	bgt	.ts
+	move.w	d5,d0
+	subq.w	#2,d0
+	bsr	rd_25ed8
+	bra	.ts
+.tc0:	cmp.w	#$2e,d0			; C : the radio (0x647d)
+	bne.s	.tc1
+	tst.w	$8D96(a5)
+	ble.s	.tc2
+	bsr	radio_26004
+	bra	.ts
+.tc2:	moveq	#1,d0
+	bsr	F_22029
+	cmp.w	#4,d0
+	beq.s	.tc3
+	bsr	rd_24c6d
+	bra	.ts
+.tc3:	bsr	rd_close
+	bra	.ts
+.tc1:
+	endc
+	lea	.campagne(pc),a0
 .tk:	move.b	(a0)+,d1
 	beq	.ts
 	cmp.b	d1,d0

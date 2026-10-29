@@ -23,6 +23,7 @@ import asteroides as AST
 import ia
 import mission
 import trainsim
+import radio
 import test_vol
 from overlays import overlays
 from unicorn import UC_HOOK_CODE
@@ -98,6 +99,10 @@ FONCTIONS = {
     0x37869: (trainsim.F_37869, 0, 0), 0x40BA8: (trainsim.F_40ba8, 0, 0), 0x367A0: (trainsim.F_367a0, 0, 0),
     0x40B42: (trainsim.F_40b42, 1, 16), 0x40B68: (trainsim.F_40b68, 2, 16), 0x40A97: (trainsim.F_40a97, 0, 0),
     0x40A69: (trainsim.F_40a69, 3, 0),
+    # radio (VID-COM: radio.py)
+    0x25ED8: (radio.F_25ed8, 1, 0), 0x267F7: (radio.F_267f7, 3, 0), 0x25DC4: (radio.F_25dc4, 0, 0),
+    0x25DFC: (radio.F_25dfc, 0, 0), 0x42245: (ia.F_42245, 0, 0), 0x457D0: (ia.F_457d0, 2, 0),
+    0x4549B: (ia.F_4549b, 1, 16),
     0x2A1A4: (mission.F_2a1a4, 2, 0),
     # ejection (Ctrl E) : cinematique, camera scriptee, pilote perdu
     0x3B960: (mission.F_3b960, 0, 0), 0x249EA: (mission.F_249ea, 0, 0),
@@ -170,6 +175,7 @@ FONCTIONS = {
 # hors modele, ecritures relevees puis rejouees : texte, voyants, voix, selection d'arme du cockpit,
 # musique (0x7eeb)
 AFFICHAGE = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386, 0x8247,
+             0x21AA4, 0x21BAC,    # (radio : a screen's message removed, the menu's prompt)
              # rendu et cockpit (dessin, poussiere 0x2a9a6, flammes des moteurs 0x2f8ea / 0x2fab7)
              0x24C6D, 0x23AA2, 0x2F8EA, 0x2FAB7, 0x8818, 0x8939, 0x23C9E, 0x221E2,
              0x23DCC, 0x53BB, 0x23DE7, 0x8897, 0x24BBA, 0xD820, 0x6BAE, 0x2746, 0xD83E, 0x109B2,
@@ -263,8 +269,13 @@ def main():
     a = sys.argv[1:]
     force, tir, choc, cmd, prep, fichier = None, False, False, False, False, None
     auto, partout_g, calme, eject, appontage = None, False, False, None, None
-    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"], ["-a"], ["-g"], ["-q"], ["-e"], ["-l"]):
-        if a[0] == "-a":                 # pilote automatique : touche A au pas N du releve
+    radio_keys = []                      # (-r "N:key,N:key" : keys pressed at step N of the record)
+    while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"], ["-a"], ["-g"], ["-q"], ["-e"], ["-l"],
+                    ["-r"]):
+        if a[0] == "-r":
+            radio_keys = sorted((int(x.split(":")[0]), x.split(":")[1]) for x in a[1].split(","))
+            a = a[2:]
+        elif a[0] == "-a":                 # pilote automatique : touche A au pas N du releve
             auto = int(a[1])
             a = a[2:]
         elif a[0] == "-e":               # ejection : Ctrl E au pas N du releve
@@ -769,6 +780,8 @@ def main():
         if auto is not None and b.pas >= p0 + auto:
             b.appuyer("a")
             auto = None
+        while radio_keys and b.pas >= p0 + radio_keys[0][0]:
+            b.appuyer(radio_keys.pop(0)[1])
         if appontage is not None and b.pas >= p0 + appontage:
             placer_appontage(b, ds)
             appontage = None

@@ -15,8 +15,8 @@ BAR_STATUS_CTX	equ	$9900		; status line : its text context, on the screen (desc 
 BAR_STATUS_DESC	equ	$98B8
 BAR_TEXTS	equ	$1B9E		; text of each zone (far pointers : the near words used)
 BAR_DEFAULT	equ	$17BA		; " "
-BAR_CLIP_A	equ	$FC80		; (the original : descriptors on its stack)
-BAR_CLIP_B	equ	$FC90
+BAR_CLIP_A	equ	$FD40		; (the original : descriptors on its stack)
+BAR_CLIP_B	equ	$FD50
 BAR_KILLBOARD	equ	3
 BAR_DOOR	equ	4
 BAR_TRAINSIM	equ	5

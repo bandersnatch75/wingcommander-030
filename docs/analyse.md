@@ -730,6 +730,61 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   touches 1-9 (reponses de la radio), E (ejection), A (pilote automatique), S, H, C (radio), V, B,
   N (carte), M, F1-F9 (vues), F12 ; toutes rejoignent la partie commune (`0x67a6`) ; sans nouvel
   appui, rien.
+- **Touches de la campagne** (detail, 2026-10-29) : 1-9 (2-10) `0x6607` : nouvel appui, ecran de droite
+  en mode 4, vue 0 (`6624`), touche - 2 < `[AD8]` -> **`0x25ed8(touche - 2)`** ; C (0x2E) `0x647d` :
+  message en cours (`0x221c4`) -> `0x26004` ; sinon ecran de droite pas en mode 4 -> `0x24c6d(1, 4)`,
+  sinon `0x25a64` (menu ferme) ; S (0x1F, avec Ctrl) : son (`0x8418` / `0x8427` selon `654`) ; H
+  (0x23) : `[662C]` (l'ailier) pas le porte-avions -> `0x267f7(0, 662C, 9)` ; V (0x2F, sans Ctrl) :
+  `ADF` bascule, message `0x271` / `0x288` (`0x23ee1`, couleur 2E1A / 2E1C, 20) ; B (0x30) : l'ailier
+  est le porte-avions (type `CDE2` = 8) et `0x45afa(0, 0x36b0)` -> `0x267f7(0, 662C, 7)` ; N (0x31) :
+  `0x24c6d(1, 5)` (carte) ; M (0x32, sans Ctrl) : `0x62e7` ; F1-F7 (0x3B-0x41) : vues
+  `0x2a1bd(0 / 2 / 1 / 3 / 4 / 0xE / 7, 0)` (F7 : s'il y a une cible `C284`), `C6` = 0 ; F8 (0x42) :
+  `6643` bascule (message `0x29D` / `0x2AF`) ; F9 (0x43) : `0x5f6c`, `0x2a1a4(4, [6600])` ; F12
+  (0x58) : `0x4843d`.
+- **Radio (VID-COM, ecran de droite mode 4)** : pile des modes par ecran (`BF32 + 8 i + 2 [D1A0 + i]` ;
+  `0x220c6(i, m)` empile, `0x220fc(i)` depile, `0x22048(i, m)` remplace la base). `0x24c6d(i, m)` :
+  vue 0 ; panne (`0x222c0(3)`, ou `(4)` pour m = 4 : hasard(15) < niveau^2) -> message d'erreur
+  `0x222fa(i, 0x17)` ; sinon son `0x5de` (`0x24c1c`), si le mode change : `0x24c3d` (modes empiles
+  rendus), `0x221a9(i)`, m = 4 : **`0x25e36`**, sinon `0x22048(i, m)` ; `0x24a1f`. Etat du menu :
+  `ADD` (0 rien, 1 destinataire, 2 message), `B03` destinataire, `AD8` options, `ADA` (0 : a redessiner),
+  textes `[8EC8 + 2 k]`, valeurs `8E89 + k` (7 au plus), titre `[8E4A]` (texte `8E4C`), `ADE` silence
+  radio. `0x25e36` (mode 4 neuf) : pas en mode 4 -> `0x25dfc` (pas de message en cours et un
+  destinataire possible (`0x25aba` : ailier `662C` != -1, ou cible `C284` valide `0x451dd`) : mode 4
+  empile, `ADD` = 1, options vides, `0x25dc4`) ; en mode 4 : ecran efface (`0x2211a(1)`), titre
+  (`0x7597`, contexte 9F24, en (`9F4E`, `9F50`)), options "\n%d %s" (`0x10990`), image 0x19 de
+  `[A822]` en (`9F4E` + 0x24, `9F50` + 0xA), `ADA` = 1. Chaque tour en mode 4 : `0x25f58` = `0x25dc4`
+  (menu refait selon `ADD` : 1 `0x25aea`, 2 `0x25bdc` ; `ADA` = 0 -> `0x221a9(1)` : redessine). Ajout
+  d'une option `0x25993(texte, valeur)` (differente de la precedente a cette place -> `ADA` = 0) ;
+  `0x259de(k)` : message k (textes `[AE9 + 2 k]` : 0 "Never mind...", 1 "Attack my target!", 2 "Help me
+  out here", 3 "Return to base.", 4 "Die furball!", 5 "Slag off!", 6 "Bite it cat face.", 7 "Break and
+  attack.", 8 "Keep formation!", 9 "Form on my wing.", 10 "Keep radio silence", 11 "Broadcast freely",
+  12 "Request Landing"). `0x25aea` (destinataire ; titre "VID-COM SYSTEM\n\nSend message to?\n\n",
+  "SELECT") : pas d'ailier -> la cible ; cible invalide ou = l'ailier -> l'ailier (`0x25ad6` : `B03`,
+  `ADD` = 2) ; sinon l'ailier (son nom, 1), la cible ennemie de type 0xC ("ENEMY TARGET", 2) ou amie
+  (porte-avions, ou `0x45afa`) (nom de sa classe `[49DC + 0x6F classe]`, 3), "Never mind" (0).
+  `0x25bdc` (message ; titre "VID-COM SYSTEM\n\nTo: " + nom (pilote `[98CA + 2 p]` + 0xE, as `[ACF + 2
+  p]`, ou classe), "CHOOSE") : a l'ailier : 7 (porte-avions et `0x45afa`), 8 (`6647` != -1) ou 9 (pas
+  le porte-avions), 10 / 11 (`ADE`) ; meme equipe que le joueur (`BE94`) : 12 (porte-avions, `C9C` =
+  0), 1 (cible ennemie), 2 (`0x4646e(0)` < 50 et `0x45afa`) ; a l'ailier : 3 ; ennemi : 4, 5, 6 ;
+  aucune -> menu ferme, sinon 0. `0x25ed8(n)` : son `0x5de` ; `ADD` 0 -> ferme ; 1 -> valeur 0 ferme, 1
+  l'ailier, autre la cible, puis `0x25dc4` ; 2 -> ferme, **`0x267f7(0, B03, valeur)`**. Quirk : la
+  touche n est acceptee jusqu'a n - 2 = `AD8` (une case vide : valeur -1 -> la cible).
+- **Effet d'un message `0x267f7(emetteur, j, msg)`** (fait : `radio.py`, verifie contre l'original
+  dans le banc) ; reponse `0x26678(j, oui)` = `0x24410(j, 0 oui / 1 non)` (texte 0 / 1 du parleur
+  dans COMMUNIC.DAT) : 1 attaque ma cible : `0x42250` (rompt la formation) ; refus si la cible est j,
+  de son equipe, ou j en ordre 5 (`AE4C`) ; sinon `0x46337(j, cible, 6)` ; 2 aide-moi : `0x42250`,
+  premier chasseur ennemi (etat `CA56` != 9, autre equipe) qui vise l'emetteur -> `0x46337(j, lui,
+  6)`, aucun -> message 9 ; 3 retour a la base : selon le role `C94C` (`0x26787` : <= 5 oui, 6 pas
+  d'ennemi a 5 000 de j, 7 et 11 non, 8 ordre 8, 9 `0x463c0`, 10 pas d'ennemi a 10 000 du joueur)
+  et `0x453a9(j)` -> `6645` = 0, oui ; sinon non (l'ailier rentre : `0x41ea8`, non modelise) ; 4-6
+  insultes : reponse si `rand() x 100 / 0x8000` < 70 ou un as (pilote 9-12) (`0x24410(j, msg - 2)`),
+  puis j attaque l'emetteur s'il ne le vise pas et n'est pas en ordre 5 ; 7 rompez et attaquez :
+  `0x42250`, j en mode 8 -> `0x457a6(j, 9)`, oui (`6645` reste a 1 : le saut evite sa remise a 0) ;
+  sinon non ; 8 gardez la formation : `0x42245` (`6645` = 0), engage (`0x26695` : role 10 et un
+  ennemi derriere le joueur `0x4549b`, ou role 11 et un ami en vol `0x45299(0)`) -> `0x457d0(j, 9)`,
+  non ; sinon `6647` = -150, oui ; 9 en formation : `0x42245`, engage -> non ; sinon `0x457a6(j, 8)`,
+  `6647` = -150, oui ; 10 / 11 : `ADE` = 0, oui, puis `ADE` = (msg == 10) ; 12 demande d'appontage :
+  `0x26470` (points de navigation, a faire), `0x266f9` -> `C9C` = 1, `0x24410(j, 8)`, sinon (j, 9).
 - **Entretien** (`0x55be`, tous les 32 pas hors TrainSim) : `0x6e09` -> `0x6dd3` : premiere des 16
   vagues en attente (`+0x1e` = 1) dont le point (`+0x1f`) est a moins de `+0x2b` du joueur ->
   debut de la vague (`0x30e9f`). (`0x49196`, tous les 16 pas si `BFF6` : zones, non modelise.)
