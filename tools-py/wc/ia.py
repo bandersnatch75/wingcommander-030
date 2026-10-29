@@ -4616,23 +4616,23 @@ STICK_T, STICK_L, STICK_R = 0xC3AA, 0xC3AC, 0xC3AE
 
 def F_5725(m):
     """Manche au keyboard (flight.stick_keyboard) ; pave 5 : cursor recentre (0xb87:6)."""
-    o = {"touche": m.b(0x6609), "precedente": m.b(0x660A), "maj": m.keyboard[2],
-         "manche_tangage": m.w(STICK_T), "manche_lacet": m.w(STICK_L),
-         "manche_roulis": m.w(STICK_R), "c6": m.w(0xC6)}
-    if o["touche"] == 0x4C:
+    o = {"key": m.b(0x6609), "previous": m.b(0x660A), "shift": m.keyboard[2],
+         "stick_pitch": m.w(STICK_T), "stick_yaw": m.w(STICK_L),
+         "stick_roll": m.w(STICK_R), "c6": m.w(0xC6)}
+    if o["key"] == 0x4C:
         m.entree("cursor")
     o = flight.stick_keyboard(o)
-    m.sw(STICK_T, o["manche_tangage"])
-    m.sw(STICK_L, o["manche_lacet"])
-    m.sw(STICK_R, o["manche_roulis"])
+    m.sw(STICK_T, o["stick_pitch"])
+    m.sw(STICK_L, o["stick_yaw"])
+    m.sw(STICK_R, o["stick_roll"])
     m.sw(0xC6, o["c6"])
-    return o["render"]
+    return o["result"]
 
 
 def F_5a2e(m):
     """Vitesses de rotation du player depuis le manche (flight.rotations_player)."""
-    o = {"ship_class": m.w(CLASS_PLAYER), "manche_tangage": m.w(STICK_T),
-         "manche_lacet": m.w(STICK_L), "manche_roulis": m.w(STICK_R), "state": m.o(STATE, 0),
+    o = {"ship_class": m.w(CLASS_PLAYER), "stick_pitch": m.w(STICK_T),
+         "stick_yaw": m.w(STICK_L), "stick_roll": m.w(STICK_R), "state": m.o(STATE, 0),
          "bb8e": m.o(0xBB8E, 0), "pitch": m.w(0xBF42), "yaw": m.w(0xBD9A),
          "roll": m.w(0xD1AC)}
     o = flight.rotations_player(m.t, o)

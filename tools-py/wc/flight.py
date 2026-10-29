@@ -312,21 +312,21 @@ def rotations_player(t, o):
         if mx(0x20) > o["yaw"] and mx(0x22) > o["pitch"] and mx(0x24) > o["roll"]:
             o["state"] = -1
             return o
-        o["yaw"] = m16(o["yaw"] - o["manche_lacet"])
-        o["pitch"] = m16(o["pitch"] - o["manche_tangage"])
+        o["yaw"] = m16(o["yaw"] - o["stick_yaw"])
+        o["pitch"] = m16(o["pitch"] - o["stick_pitch"])
         return o
-    o["pitch"] = div16(m16(mx(0x22) * o["manche_tangage"]), 8)
-    o["yaw"] = div16(m16(-m16(mx(0x20) * o["manche_lacet"])), 8)
-    o["roll"] = div16(m16(-m16(mx(0x24) * o["manche_roulis"])), 8)
+    o["pitch"] = div16(m16(mx(0x22) * o["stick_pitch"]), 8)
+    o["yaw"] = div16(m16(-m16(mx(0x20) * o["stick_yaw"])), 8)
+    o["roll"] = div16(m16(-m16(mx(0x24) * o["stick_roll"])), 8)
     return o
 
 
 # touche (code du PC) -> axes du manche : (axis, +1 / -1) ; pave 7 9 1 3 : deux touches
 _DIAG = {0x47: (0x48, 0x4B), 0x49: (0x48, 0x4D), 0x4F: (0x50, 0x4B), 0x51: (0x50, 0x4D)}
-_AXES = {0x48: ("manche_tangage", 1), 0x50: ("manche_tangage", -1),
-         0x4D: ("manche_lacet", 1), 0x4B: ("manche_lacet", -1),
-         0x34: ("manche_roulis", 1), 0x53: ("manche_roulis", 1),
-         0x33: ("manche_roulis", -1), 0x52: ("manche_roulis", -1)}
+_AXES = {0x48: ("stick_pitch", 1), 0x50: ("stick_pitch", -1),
+         0x4D: ("stick_yaw", 1), 0x4B: ("stick_yaw", -1),
+         0x34: ("stick_roll", 1), 0x53: ("stick_roll", 1),
+         0x33: ("stick_roll", -1), 0x52: ("stick_roll", -1)}
 
 
 def stick_keyboard(o):
@@ -336,12 +336,12 @@ def stick_keyboard(o):
     sub 9 : +1 ; a 9 : +1 si la touche precedente est relachee (bit 7), sinon -1 (de meme en
     negatif). Pave 5 : manche au centre (et cursor recentre)."""
     o = dict(o)
-    k = o["touche"]
+    k = o["key"]
     lst = list(_DIAG.get(k, (k,)))
     render = 1
     for c in lst:
         if c == 0x4C:
-            o["manche_tangage"] = o["manche_lacet"] = o["manche_roulis"] = 0
+            o["stick_pitch"] = o["stick_yaw"] = o["stick_roll"] = 0
             continue
         if c not in _AXES:
             render -= 1
@@ -352,16 +352,16 @@ def stick_keyboard(o):
         if v < 0:
             v = 0
         else:
-            if o["maj"]:
+            if o["shift"]:
                 v = 9
             if v < 9:
                 v += 1
-            elif o["precedente"] < 0:
+            elif o["previous"] < 0:
                 v += 1
             else:
                 v -= 1
         o[axis] = v * direction
-    o["render"] = render
+    o["result"] = render
     return o
 
 

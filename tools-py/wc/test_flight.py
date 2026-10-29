@@ -186,15 +186,15 @@ def read_commands(b, d):
     """Etat des commandes du player (DGROUP d)."""
     m = lambda a: struct.unpack_from("<h", d, a)[0]
     keyboard = (b.base + 0x8EE) * 16          # table des touches du gestionnaire d'int 9
-    return {"ship_class": m(0xC242), "manche_tangage": m(0xC3AA), "manche_lacet": m(0xC3AC),
-            "manche_roulis": m(0xC3AE), "state": m(0xCA56), "bb8e": m(0xBB8E),
+    return {"ship_class": m(0xC242), "stick_pitch": m(0xC3AA), "stick_yaw": m(0xC3AC),
+            "stick_roll": m(0xC3AE), "state": m(0xCA56), "bb8e": m(0xBB8E),
             "pitch": m(0xBF42), "yaw": m(0xBD9A), "roll": m(0xD1AC), "c6": m(0xC6),
-            "touche": struct.unpack_from("<b", d, 0x6609)[0],
-            "precedente": struct.unpack_from("<b", d, 0x660A)[0],
-            "maj": b.mu.mem_read(keyboard + 0x14C, 1)[0] | b.mu.mem_read(keyboard + 0x158, 1)[0]}
+            "key": struct.unpack_from("<b", d, 0x6609)[0],
+            "previous": struct.unpack_from("<b", d, 0x660A)[0],
+            "shift": b.mu.mem_read(keyboard + 0x14C, 1)[0] | b.mu.mem_read(keyboard + 0x158, 1)[0]}
 
 
-def step_real(b, npas, seed=7):
+def step_real(b, nsteps, seed=7):
     """Fonctions du flight et des commandes sur les step du combat (le player manoeuvre a la souris
     et au keyboard) : state a l'entree, resultat au retour, compare au model."""
     stats = {}
@@ -254,9 +254,9 @@ def step_real(b, npas, seed=7):
         m = flight.rotations_player(t, e)
         ok = all(m[k] == after[k] for k in ("pitch", "yaw", "roll", "state"))
         note("rotations du player", ok, (e, {k: after[k] for k in ("pitch", "yaw", "roll")}))
-        if e["manche_tangage"] or e["manche_lacet"] or e["manche_roulis"]:
+        if e["stick_pitch"] or e["stick_yaw"] or e["stick_roll"]:
             note("rotations du player, manche devie", ok, ())
-        if e["manche_roulis"]:
+        if e["stick_roll"]:
             note("rotations du player, dont roll", ok, ())
 
     def mc_entry(d, a):
@@ -265,10 +265,10 @@ def step_real(b, npas, seed=7):
     def mc_return(e, d):
         after = read_commands(b, d)
         m = flight.stick_keyboard(e)
-        keys = ("manche_tangage", "manche_lacet", "manche_roulis", "c6")
-        ok = all(m[k] == after[k] for k in keys) and (m["render"] & 0xFFFF) == b.r('ax')
+        keys = ("stick_pitch", "stick_yaw", "stick_roll", "c6")
+        ok = all(m[k] == after[k] for k in keys) and (m["result"] & 0xFFFF) == b.r('ax')
         note("manche au keyboard", ok, (e, {k: after[k] for k in keys}, b.r('ax'), m))
-        if e["maj"]:
+        if e["shift"]:
             note("manche au keyboard, dont Maj", ok, ())
 
     def cons_entry(d, a):
@@ -364,13 +364,13 @@ def step_real(b, npas, seed=7):
     keys = ["top", "bas", "gauche", "right", ".", ",", "inser", "suppr", "pave5", "pave7",
                "pave3", "+", "-", "retour", "tab"]
     t0 = b.ticks
-    while b.step < p0 + npas and b.ticks < t0 + 8 * npas and b.done is None:   # (combat done)
+    while b.step < p0 + nsteps and b.ticks < t0 + 8 * nsteps and b.done is None:   # (combat done)
         if b.ticks % 20 == 0:
             b.souris[0], b.souris[1] = rnd.randint(40, 280), rnd.randint(20, 180)
             b.souris[2] = 2 if rnd.random() < 0.35 else 0
         if b.ticks % 37 == 0:
             if rnd.random() < 0.25:
-                b.press("maj", 30)
+                b.press("shift", 30)
             b.press(rnd.choice(keys), rnd.randint(4, 40))
         b.tick()
     b.scrn()[0].save(bench.ROOT / "shots/test_vol_fin.png")
@@ -380,14 +380,14 @@ def step_real(b, npas, seed=7):
 
 def main():
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 300
-    npas = int(sys.argv[2]) if len(sys.argv) > 2 else 200
+    nsteps = int(sys.argv[2]) if len(sys.argv) > 2 else 200
     rnd = random.Random(int(sys.argv[3]) if len(sys.argv) > 3 else 1)
     b = bench.Bench()
     b.play((bench.ROOT / "tools-py/wc/scripts/simulator.txt").read_text())
     t = TABLES
     for name, (k, wrong, ex) in primitives(b, t, n, rnd).items():
         print(f"{name:24s} {k:6d} case, {wrong} gap(s)" + (f"  ex. {ex}" if ex else ""))
-    for name, (k, wrong, ex) in sorted(step_real(b, npas, rnd.randint(0, 1 << 30)).items()):
+    for name, (k, wrong, ex) in sorted(step_real(b, nsteps, rnd.randint(0, 1 << 30)).items()):
         print(f"{name:36s} {k:6d} calls, {wrong} gap(s)" + (f"\n  ex. {ex}" if ex else ""))
 
 

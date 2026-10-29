@@ -54,7 +54,7 @@ def main():
         folder.mkdir(parents=True, exist_ok=True)
         a = a[2:]
     enemy = a.pop(0) if a and a[0] in ENEMIES else "salthi"
-    npas = int(a[0]) if a and a[0].isdigit() else 200
+    nsteps = int(a[0]) if a and a[0].isdigit() else 200
     if a and a[0].isdigit():
         a.pop(0)
     rnd = random.Random(int(a.pop(0)) if a and a[0].isdigit() else 1)
@@ -345,7 +345,7 @@ def main():
     keys = ["up", "down", "left", "right", "+", "-"]
     last = [None]
     last_n, last_r = [None], [None]
-    while b.step < p0 + npas and b.ticks < t0 + 8 * npas and b.done is None:
+    while b.step < p0 + nsteps and b.ticks < t0 + 8 * nsteps and b.done is None:
         if pause and b.step % 150 == 75 and last[0] != b.step and not waiting:
             last[0] = b.step
             d = b.dgroup()

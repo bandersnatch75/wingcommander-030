@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# Plan de navigation (overlay 0x31940 de WC.EXE) : celui du briefing (scene 4 : 0x32c84 -> 0x32a62),
-# le meme qu'en flight (navmap). Tampon 9ED6 (260 x 156) : frame et stars (COCKPIT.VGA block 2), zones
-# d'asteroids et de mines des vagues, points de navigation (symbole selon le type, table 1118), le
-# player, names places without chevauchement (0x31fae), panneau de textes a droite. Modele verifie au
-# pixel near contre l'original : check_map.py. docs/analysis.md, "Plan de navigation".
+# Navigation map (overlay 0x31940 of WC.EXE) : the briefing's (scene 4 : 0x32c84 -> 0x32a62),
+# the same as in flight (navmap). Buffer 9ED6 (260 x 156) : frame and stars (COCKPIT.VGA block 2), asteroid
+# and mine areas of the waves, navigation points (symbol according to the type, table 1118), the
+# player, names placed without overlapping (0x31fae), text panel on the right. Model checked to the
+# pixel against the original : check_map.py. docs/analysis.md, "Navigation map".
 import sys
 from pathlib import Path
 
@@ -13,12 +13,12 @@ import mission  # noqa: E402
 import pilots as P  # noqa: E402
 import wctext as T  # noqa: E402
 
-BUFFER = 0x9ED6                  # descripteur du buffer du plan
-CTX_NAMES, CTX_PANEL = 0x9692, 0x96A4   # contextes de wctext : names (font 2), panneau (font 1)
-BOXES, NAMES = 0x95F2, 0x96B6    # rectangles occupes (x0, y0, x1, y1) ; names (x, y, colour, wctext)
+BUFFER = 0x9ED6                  # descriptor of the buffer of the map
+CTX_NAMES, CTX_PANEL = 0x9692, 0x96A4   # text contexts : names (font 2), panel (font 1)
+BOXES, NAMES = 0x95F2, 0x96B6    # occupied rectangles (x0, y0, x1, y1) ; names (x, y, colour, text)
 N_BOXES, N_NAMES = 0x1182, 0x1180
 SCALE, CX, CY = 0x1116, 0x95C6, 0x95C8
-FILE_COCKPIT = 8                 # COCKPIT.VGA (block 2 : frame du plan)
+FILE_COCKPIT = 8                 # COCKPIT.VGA (block 2 : frame of the map)
 
 
 def s16(v):
@@ -26,13 +26,13 @@ def s16(v):
     return v - 0x10000 if v & 0x8000 else v
 
 
-def div(a, b):                   # idiv (troncature to 0)
+def div(a, b):                   # idiv (truncation towards 0)
     q = abs(a) // abs(b)
     return q if (a >= 0) == (b >= 0) else -q
 
 
 def _text(m, fmt, *args):
-    """0x31940 (without les deux premiers arguments) : printf inside le buffer du contexte, puis paragraph."""
+    """0x31940 (without the first two arguments) : printf into the buffer of the context, then paragraph."""
     c = T.ctx(m)
     m.sw(c + 0xE, m.w(c + 0xC))
     T._write(m, fmt, args, T._output_buffer(m))
@@ -46,15 +46,15 @@ def F_31940(m, align, col, fmt, *args):
     _text(m, fmt if isinstance(fmt, bytes) else T.string_near(m, fmt), *args)
 
 
-# --- coordonnees du plan --------------------------------------------------------------------------
+# --- coordinates of the map ---------------------------------------------------------------------------
 def F_319c3(m, x, y):
-    """Point (x, y) du plan (centre 95C6 / 95C8, scale 1116) -> buffer : x / e + 0x4B, 0x43 - y / e."""
+    """Point (x, y) of the map (centre 95C6 / 95C8, scale 1116) -> buffer : x / e + 0x4B, 0x43 - y / e."""
     e = m.w(SCALE)
     return s16(div(s16(x - m.w(CX)), e) + 0x4B), s16(0x43 - div(s16(y - m.w(CY)), e))
 
 
 def F_319f2(m, X, Z):
-    """Position (x, z : words longs) -> (X / 100) >> 8, (Z / 100) >> 8 ; mise a l'scale si 1114."""
+    """Position (x, z : longs) -> (X / 100) >> 8, (Z / 100) >> 8 ; scaled if 1114."""
     x = s16(div(X, 100) >> 8)
     y = s16(div(Z, 100) >> 8)
     if m.w(0x1114):
@@ -70,8 +70,8 @@ def _extend(m, x, y):                   # 0x31a4b
 
 
 def F_31ac5(m):
-    """Etendue des points (et du player), centre et scale du plan (150 x 135 avec une margin de 50 %,
-    100 si nulle) ; positions des points de ship prises sur le ship en flight."""
+    """Extent of the points (and of the player), centre and scale of the map (150 x 135 with a margin of 50 %,
+    100 if zero) ; positions of the ship points taken on the ship in flight."""
     m.sw(0x1114, 0)
     for a in (0x95EE, 0x95EA):
         m.sw(a, m.w(0xD256))
@@ -97,7 +97,7 @@ def F_31ac5(m):
     m.sw(0x1114, 1)
 
 
-# --- places occupees, names ------------------------------------------------------------------------
+# --- occupied places, names ---------------------------------------------------------------------------
 def _box(m, k):
     a = BOXES + 8 * k
     return m.w(a), m.w(a + 2), m.w(a + 4), m.w(a + 6)
@@ -108,7 +108,7 @@ def F_31e2c(m, x, y, w, h):
 
 
 def F_31e5a(m, x, y, w, h):
-    """Place free : inside le plan, aucun point d'aucun rectangle occupe."""
+    """Free place : inside the map, no point of any occupied rectangle."""
     si = F_31e2c(m, x, y, w, h)
     if si != 1:
         return si
@@ -145,8 +145,8 @@ def F_31f4a(m, x, y, w, force):
 
 
 def F_31fae(m, x, y, col, s):
-    """Nom s near de (x, y) : a droite, dessous, a gauche, dessous (aligne), dessus, de plus en plus
-    far (12 essais ; au last, place meme occupee) ; rectangle occupe ajoute."""
+    """Name s near (x, y) : to the right, below, to the left, below (aligned), above, further and further
+    away (12 tries ; at the last one, place even if occupied) ; occupied rectangle added."""
     di = s16(len(T.string_near(m, s)) * 4 + 2)
     a = NAMES + 8 * m.w(N_NAMES)
     m.sw(a + 4, col)
@@ -167,7 +167,7 @@ def F_31fae(m, x, y, col, s):
 
 
 def F_320ef(m, x, y, col, s, n, ship):
-    """Nom du point n, sauf si un point d'before porte le meme ship."""
+    """Name of point n, unless a previous point carries the same ship."""
     if ship != -1:
         for k in range(n):
             if m.b(0xD25D + 0x19 * k) == ship:
@@ -176,20 +176,20 @@ def F_320ef(m, x, y, col, s, n, ship):
 
 
 def F_321ca(m):
-    """Noms dessines (contexte courant : 0x10990 "%X%Y%F%s")."""
+    """Names drawn (current context : 0x10990 "%X%Y%F%s")."""
     for k in range(m.w(N_NAMES)):
         a = NAMES + 8 * k
         T.F_10990(m, T.string_near(m, 0x11A8), m.w(a), m.w(a + 2), m.w(a + 4), m.w(a + 6))
 
 
-# --- symbols -------------------------------------------------------------------------------------
+# --- symbols ------------------------------------------------------------------------------------------
 def _occupy(m, x, y, r, aye):
     if aye and r < 5:
         F_31eec(m, s16(x - r), s16(y - r), 2 * r + 1, 2 * r + 1)
 
 
 def F_32219(m, x, y, r, full, col, aye):
-    """Cercle (ellipse r x r 7 / 8 : entree 19 ; pleine : entree 20, outside model)."""
+    """Circle (ellipse r x r 7 / 8 : entry 19 ; filled : entry 20, outside the model)."""
     if full:
         raise ia.NonModelise("ellipse pleine (TM 0x441f)")
     P.tm_ellipse(m, m.w(CTX_NAMES) & 0xFFFF, x, y, r, div(r * 7, 8), col)
@@ -197,7 +197,7 @@ def F_32219(m, x, y, r, full, col, aye):
 
 
 def F_322c9(m, x, y, r, col, aye):
-    """Carre : 4 points (r = 0) ou contour (x +- r, y +- r)."""
+    """Square : 4 points (r = 0) or outline (x +- r, y +- r)."""
     d = m.w(CTX_NAMES) & 0xFFFF
     if r == 0:
         for xx, yy in ((x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)):
@@ -208,7 +208,7 @@ def F_322c9(m, x, y, r, col, aye):
 
 
 def F_323e5(m, x, y, r, col, aye):
-    """Triangle (pointe en haut)."""
+    """Triangle (point upwards)."""
     d = m.w(CTX_NAMES) & 0xFFFF
     P.tm_line(m, d, x, s16(y - r), s16(x + r), s16(y + r), col)
     P.tm_line(m, d, s16(x + r), s16(y + r), s16(x - r), s16(y + r), col)
@@ -217,7 +217,7 @@ def F_323e5(m, x, y, r, col, aye):
 
 
 def F_3242f(m, x, y, r, col, aye):
-    """Croix (deux diagonales)."""
+    """Cross (two diagonals)."""
     d = m.w(CTX_NAMES) & 0xFFFF
     P.tm_line(m, d, s16(x - r), s16(y - r), s16(x + r), s16(y + r), col)
     P.tm_line(m, d, s16(x - r), s16(y + r), s16(x + r), s16(y - r), col)
@@ -228,22 +228,22 @@ SYMBOLS = {1: F_322c9, 2: F_32219, 3: F_323e5, 4: F_3242f}
 
 
 def F_324af(m, x0, y0, x1, y1):
-    """Decoupe du buffer (0x2357e)."""
+    """Clipping of the buffer (0x2357e)."""
     for k, v in enumerate((x0, y0, x1, y1)):
         m.sw(BUFFER + 4 + 2 * k, v)
 
 
 def F_324cc(m, a, b, r, c1, c2, s):
-    """Zone (asteroids, mines) d'une vague : point a + b, cercle de rayon r / (100 x scale), name."""
+    """Area (asteroids, mines) of a wave : point a + b, circle of radius r / (100 x scale), name."""
     v = [ia.s32(p + q) for p, q in zip(a, b)]
-    r = s16(div(r, m.w(SCALE) * 100))         # (0x31999 : produit sur 32 bits)
+    r = s16(div(r, m.w(SCALE) * 100))         # (0x31999 : 32-bit product)
     x, y = F_319f2(m, v[0], v[2])
     F_32219(m, x, y, r, 0, c1, 1)
     F_31fae(m, x, y, c2, s)
 
 
 def F_3253b(m, col, aye):
-    """Joueur : un point decale de l'origin de la cut, puis le carre de 4 points."""
+    """Player : a point offset from the origin of the clipping, then the square of 4 points."""
     x, y = F_319f2(m, ia.s32(m.l(ia.pv(0))), ia.s32(m.l(ia.pv(0) + 8)))
     d = m.w(CTX_NAMES) & 0xFFFF
     x, y = s16(x + m.w(d + 4)), s16(y + m.w(d + 6))
@@ -252,9 +252,9 @@ def F_3253b(m, col, aye):
 
 
 def F_3259c(m, player):
-    """Plan : frame et stars (image 0 de [117C] en (1, 1)), names (font 2), zones des vagues,
-    points de navigation (symbole du type ; point d'un ship perdu ou detruit, deja seen (2), a
-    skip : non), le player (s'il est demande), les names."""
+    """Map : frame and stars (image 0 of [117C] at (1, 1)), names (font 2), areas of the waves,
+    navigation points (symbol of the type ; point of a ship lost or destroyed, already seen (2), to
+    skip : not), the player (if asked), the names."""
     import cockpit
     F_324af(m, 1, 1, 0x99, 0x8A)
     P.tm_image(m, BUFFER, 1, 1, m.l(0x117C), 0)
@@ -313,14 +313,14 @@ def _flags(m, n, bit):
 
 
 def F_32a29(m, n):
-    """Note du point n (wctext D261 ; '?' en head : without lui)."""
+    """Note of point n (text D261 ; leading '?' : without it)."""
     p = m.w(0xD261 + 0x19 * n) & 0xFFFF
     return p + 1 if m.d[p] == 0x3F else p
 
 
 def F_32a62(m, title, player):
-    """Plan complet au buffer : bg 2E16, panneau a droite (cut 0x9B-0x103 ; font 1 : title,
-    secteur, systeme, aile, order, notes du point choisi), plan (0x3259c)."""
+    """Full map in the buffer : background 2E16, panel on the right (clipping 0x9B-0x103 ; font 1 : title,
+    sector, system, wing, order, notes of the chosen point), map (0x3259c)."""
     import cockpit
     P.tm_fill(m, BUFFER, m.b(0x2E16) & 0xFF)
     F_324af(m, 0x9B, 2, 0x103, 0x9B)
@@ -341,5 +341,5 @@ def F_32a62(m, title, player):
     F_31940(m, 2, c, 0x1280)
     F_31940(m, 0, c, 0x1288, F_32a29(m, m.b(0x660D)))
     if player:
-        raise ia.NonModelise("plan de navigation en flight (0x329d3)")
+        raise ia.NonModelise("navigation map in flight (0x329d3)")
     F_3259c(m, player)

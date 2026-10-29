@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# Champs d'asteroids et de mines (overlay 0x48610, stub 0x121b) : zones enregistrees par une
-# vague (0x49150 : table CDF6, 0x14 raw : type 0x16 asteroids / 0x17 mines, centre, rayon (+0xE,
-# +0x10), number (+0x12) ; BFF6 zones), zone ou se found le player (C362, 0x49196, every les 16
-# step), objects crees autour de lui et remplaces au fil du flight (0x490b7, depuis le scenery 0x2a9a6 :
-# 20 places 6610, objects 10-60), rendus when il s'eloigne (0x48fcb). Mines (ship_class 0x21) : elles
-# foncent sur le player (0x48f3e).
+# Asteroid and mine fields (overlay 0x48610, stub 0x121b) : areas recorded by a
+# wave (0x49150 : table CDF6, 0x14 bytes : type 0x16 asteroids / 0x17 mines, centre, radius (+0xE,
+# +0x10), number (+0x12) ; BFF6 areas), area where the player is (C362, 0x49196, every 16
+# steps), objects created around him and replaced along the flight (0x490b7, from the scenery 0x2a9a6 :
+# 20 places 6610, objects 10-60), given back when he moves away (0x48fcb). Mines (ship_class 0x21) : they
+# rush at the player (0x48f3e).
 import sys
 from pathlib import Path
 
@@ -14,13 +14,13 @@ from ia import (POS, SPEED, RIGHT, TOP, FRONT, TYPE, CLASS, SCREEN_X, pv, random
                 percent, maxi, mini, fmul, s32, m16, v_plus, v_times)
 
 ZONES, NZONES, ZONE = 0xCDF6, 0xBFF6, 0xC362
-PLACES = 0x6610                          # 20 raw : objects du field (-1 : free)
-SPEED, NUMBER = 0x39A2, 0x39A4         # speed du player (0x2d1ed), objects du field
-O3F = 0x3F                               # objet de calcul (place d'un nouvel objet)
+PLACES = 0x6610                          # 20 bytes : objects of the field (-1 : free)
+SPEED, NUMBER = 0x39A2, 0x39A4         # speed of the player (0x2d1ed), objects of the field
+O3F = 0x3F                               # computation object (place of a new object)
 
 
 def F_49150(m, typ, v, r, n):
-    """Zone de la vague : type, centre v, rayon r (deux fois), number n ; 7 au plus."""
+    """Area of the wave : type, centre v, radius r (twice), number n ; 7 at most."""
     if m.w(NZONES) >= 7:
         return
     z = ZONES + 0x14 * m.w(NZONES)
@@ -32,12 +32,12 @@ def F_49150(m, typ, v, r, n):
     m.sw(NZONES, m.w(NZONES) + 1)
 
 
-def F_4879a(m, s):                       # objet du field render
+def F_4879a(m, s):                       # object of the field given back
     ia.F_286e6(m, s)
     m.sw(NUMBER, maxi(0, m16(m.w(NUMBER) - 1)))
 
 
-def F_487be(m):                          # zone quittee : objects du field rendus
+def F_487be(m):                          # area left : objects of the field given back
     for k in range(20):
         F_4879a(m, m.b(PLACES + k))
         m.sb(PLACES + k, -1)
@@ -53,8 +53,8 @@ def F_487f8(m):
 
 
 def F_48818(m, s, go_back):
-    """Axes de s permutes au random (une chance sur deux inside chaque direction), before retourne une fois
-    sur deux si demande."""
+    """Axes of s permuted at random (one chance in two in each direction), front flipped one time
+    in two if asked."""
     d, h, a = m.vec(RIGHT + 12 * s), m.vec(TOP + 12 * s), m.vec(FRONT + 12 * s)
     if percent(m) < 0x32:
         d, a, h = a, h, d
@@ -67,16 +67,16 @@ def F_48818(m, s, go_back):
         ia.v_neg(m, FRONT + 12 * s)
 
 
-def F_48964(m, a, n):                    # word a ramene a un multiple de n (rest sign)
+def F_48964(m, a, n):                    # word a brought to a multiple of n (signed remainder)
     v = m.w(a)
     r = abs(v) % n * (1 if v >= 0 else -1)
     m.sw(a, m16(v - r))
 
 
 def F_4897a(m, s, v, ahead):
-    """Nouvel objet s du field en v : asteroide (ship_class 0x22-0x26 au random) ou mine (0x21).
-    ahead : place ahead le player (cap to sa position future, speed pour l'y rencontrer) ;
-    sinon cap to le centre de la zone, axes au random, recule d'au plus 1000 x before."""
+    """New object s of the field at v : asteroid (ship_class 0x22-0x26 at random) or mine (0x21).
+    ahead : place ahead of the player (heading towards his future position, speed to meet him there) ;
+    else heading towards the centre of the area, random axes, moved back by at most 1000 x front."""
     z = m.w(ZONE)
     t = random(m, 5) + 0x22 if m.w(z) == 0x16 else 0x21
     ia.F_2cacc(m, s, t, -1)
@@ -97,7 +97,7 @@ def F_4897a(m, s, v, ahead):
         p = [s32(a_ + b_) for a_, b_ in zip(m.vec(POS), p)]
         ia._orient(m, s, p)
         d = ia.en_word(m.t.length([s32(b_ - a_) for a_, b_ in zip(p, m.vec(pv(s)))]))   # (0x27db2)
-        q = maxi(3, m16(n - pourcent5(m)))
+        q = maxi(3, m16(n - percent5(m)))
         di = int(d / q)
     else:
         ia._orient(m, s, m.vec(z + 2))
@@ -118,7 +118,7 @@ def F_4897a(m, s, v, ahead):
     m.sw(NUMBER, m.w(NUMBER) + 1)
 
 
-def pourcent5(m):                        # (rand() x 5) / 0x8000
+def percent5(m):                        # (rand() x 5) / 0x8000
     return ia.c_rand(m) * 5 // 0x8000
 
 
@@ -127,18 +127,18 @@ def F_21bfa(m, i, r):
     return instruments.F_21bfa(m, i, r)
 
 
-def F_48c7b(m, z, p):                    # point p inside la zone z (rayon + 0x10CC) ?
+def F_48c7b(m, z, p):                    # point p inside the area z (radius + 0x10CC) ?
     return ia.F_2840a(m, z + 2, p, m16(m.w(z + 0xE) + 0x10CC))
 
 
-def F_48c9c(m, z, p):                    # point p inside la zone z ?
+def F_48c9c(m, z, p):                    # point p inside the area z ?
     return ia.F_2840a(m, z + 2, p, m.w(z + 0xE))
 
 
 def F_48cb9(m):
-    """Place d'un nouvel objet : ahead le player (objet 0x3F : ses axes, tournes au random et
-    selon ses vitesses de rotation), a 0xBEA ; outside de 3000 de lui et inside la zone -> (v, ahead) ;
-    ahead : cone de la ship_class du player (39AA) ou frame 5-20, au random -> rencontre."""
+    """Place of a new object : ahead of the player (object 0x3F : his axes, turned at random and
+    according to his rotation speeds), at 0xBEA ; beyond 3000 from him and inside the area -> (v, ahead) ;
+    ahead : cone of the player's ship_class (39AA) or frame 5-20, at random -> encounter."""
     ia.F_27bc4(m, 0, O3F)
     m.svec(pv(O3F), m.vec(POS))
     si = ia.F_44de3(m, 0x14)
@@ -167,7 +167,7 @@ def F_48cb9(m):
     return (1 if ok else 0), v, ahead
 
 
-def F_48ed8(m):                          # nouvel objet du field -> sound number, -1 sinon
+def F_48ed8(m):                          # new object of the field -> its number, -1 else
     s = ia.F_286b8(m)
     if s == -1:
         return -1
@@ -178,16 +178,16 @@ def F_48ed8(m):                          # nouvel objet du field -> sound number
     return s
 
 
-def F_48e80(m):                          # rayon de kept selon la speed
+def F_48e80(m):                          # radius kept according to the speed
     return ia.F_46435(m, 0, 0x14, m.w(SPEED), 0x10CC, 0xC1C)
 
 
-def F_48ea0(m, s):                       # s encore assez near du player ?
+def F_48ea0(m, s):                       # s still close enough to the player ?
     r = F_48e80(m) if m.o(SCREEN_X, s) == -0x7FFF else 0x10CC
     return ia.F_2840a(m, POS, pv(s), r)
 
 
-def F_48f3e(m, s):                       # mine : cap sur la position future du player
+def F_48f3e(m, s):                       # mine : heading at the future position of the player
     p = [s32(a + b) for a, b in zip(m.vec(POS), [fmul(c, 0x1400) for c in m.vec(SPEED)])]
     ia._orient(m, s, p)
     t = [fmul(c, 0x1400) for c in m.vec(FRONT + 12 * s)]
@@ -195,8 +195,8 @@ def F_48f3e(m, s):                       # mine : cap sur la position future du 
 
 
 def F_48fcb(m, s, k):
-    """Place k, objet s : une fois toutes les 20 images (C752), render s'il est trop far ; mine
-    outside scrn assez grosse (B862 > 1500) et lente : cap sur le player."""
+    """Place k, object s : once every 20 frames (C752), given back if it is too far ; mine
+    on screen big enough (B862 > 1500) and slow : heading at the player."""
     c = m.w(0xC752)
     if c - int(c / 0x14) * 0x14 != k:
         return
@@ -212,8 +212,8 @@ def F_49033(m):
 
 
 def F_490b7(m):
-    """Chaque image du scenery inside une zone : places du field suivies (0x48fcb) ; une place free :
-    nouvel objet, d'autant plus souvent que le player va vite."""
+    """Each scenery frame inside an area : places of the field followed (0x48fcb) ; a free place :
+    new object, all the more often as the player goes fast."""
     di = -1
     if m.w(0x660E):
         F_49033(m)
@@ -229,15 +229,15 @@ def F_490b7(m):
         m.sb(PLACES + di, F_48ed8(m))
 
 
-def F_49123(m, k):                       # entree inside la zone k : trois premiers objects
+def F_49123(m, k):                       # entering area k : first three objects
     F_487be(m)
     m.sw(ZONE, ZONES + 0x14 * k)
-    for si in (1, 2, 3):                 # (indices 1 a 3 : increment before l'ecriture)
+    for si in (1, 2, 3):                 # (indices 1 to 3 : increment before the write)
         m.sb(PLACES + si, F_48ed8(m))
 
 
 def F_49196(m):
-    """Tous les 16 step : entree inside une zone (0x49123), ou output de la zone (0x487be)."""
+    """Every 16 steps : entering an area (0x49123), or leaving the area (0x487be)."""
     if m.w(0x660E):
         return
     if m.w(ZONE) == 0:
@@ -249,19 +249,19 @@ def F_49196(m):
         F_487be(m)
 
 
-def F_48f22(m, s):                       # inside une zone : la poussiere (type 4) s'efface
+def F_48f22(m, s):                       # inside an area, the dust (type 4) fades out
     if m.o(TYPE, s) == 4:
         m.so(TYPE, s, 0)
 
 
-def F_283ee(m, a, n):                    # vector a ramene a la length n (entier)
+def F_283ee(m, a, n):                    # vector a brought to length n (integer)
     ia.v_norm(m, a)
     v_times(m, a, s32(n << 8), a)
 
 
 def F_4868f(m, j, v):
-    """Eclat (ship_class 0x28) de l'asteroide j, tire par j : au border de j inside la direction v (demi
-    rayon), cap v tourne au random (yaw puis pitch, +-20), speed de j + 0 a 5."""
+    """Fragment (ship_class 0x28) of asteroid j, shot by j : at the edge of j in the direction v (half
+    radius), heading v turned at random (yaw then pitch, +-20), speed of j + 0 to 5."""
     s = ia.F_286b8(m)
     if s == -1:
         return
@@ -281,8 +281,8 @@ def F_4868f(m, j, v):
 
 
 def F_2b816(m, j, n):
-    """Asteroide j touche : une chance sur n, il eclate en 2 ou 3 eclats (speed de j) et
-    explose ; sinon une chance sur 8, un eclat (le long du impact C6B2)."""
+    """Asteroid j hit : one chance in n, it breaks into 2 or 3 fragments (speed of j) and
+    explodes ; else one chance in 8, one fragment (along the impact C6B2)."""
     if random(m, m16(n - 1)) == 0:
         for _ in range(random(m, 1) + 2):
             F_4868f(m, j, m.vec(SPEED + 12 * j))
