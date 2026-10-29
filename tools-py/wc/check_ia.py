@@ -471,7 +471,7 @@ def main():
             return
         off, args, before, sp, n0, f0, a0, n0e = waiting[key].pop()
         if f0 != forced[0]:                  # forcing during the call (callers of 0x477e8)
-            stats.setdefault(("forcage pendant l'call", hex(off)), [0, 0, None])[0] += 1
+            stats.setdefault(("forcing during the call", hex(off)), [0, 0, None])[0] += 1
             return
         after = bytes(mu.mem_read(ds, 0x10000))
         model, nargs, render = FUNCTIONS[off]
@@ -699,7 +699,7 @@ def main():
                 lim = stack_min[0] - 0x20       # (stack really used excluded)
                 diff = [x for x in range(lim) if m.d[x] != after[x]
                         and not any(d <= x < f for d, f in OUT)]
-                print(f"  {name} (stack {stack_min[0]:#x}-{sp0:#x}) : {len(diff)} octet(s) d'gap"
+                print(f"  {name} (stack {stack_min[0]:#x}-{sp0:#x}) : {len(diff)} byte(s) with a gap"
                       + (f" {[(hex(x), before[x], after[x], m.d[x]) for x in diff[:8]]}" if diff else ""))
             except ia.NonModelise as e:
                 print("  preparation : non modelise :", e)
@@ -733,7 +733,7 @@ def main():
                     f(mu, addr, size, _)
         b.mu.hook_add(UC_HOOK_CODE, partout2)
     p0, t0 = b.step, b.ticks
-    keys = ["top", "down", "left", "right", "+", "-", "tab"]
+    keys = ["up", "down", "left", "right", "+", "-", "tab"]
     def wait_empty():                  # (true if a checked call is in progress)
         return any(v for v in waiting.values()) or wait_disp or before_site or wait_ent
 

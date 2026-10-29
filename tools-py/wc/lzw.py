@@ -40,6 +40,6 @@ def lzw(d, begin=0):
 if __name__ == "__main__":
     d = open(sys.argv[1], "rb").read()
     t, s, p = lzw(d, int(sys.argv[2], 0))
-    print(f"annonce {t}, got {len(s)}, over a l'octet {p // 8:#x}")
+    print(f"announced {t}, got {len(s)}, end at byte {p // 8:#x}")
     if len(sys.argv) > 3:
         open(sys.argv[3], "wb").write(s)

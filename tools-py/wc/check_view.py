@@ -24,7 +24,7 @@ import view  # noqa: E402
 ENEMIES = {"salthi": (72, 45), "dralthi": (72, 150), "krant": (250, 45), "gratha": (250, 150)}
 ZONES = set(range(view.TAKEN, view.TAKEN + 2 * view.N_OBJ)) | set(range(view.LIST, view.LIST + 2 * view.N_OBJ + 2)) | \
     set(range(view.EX, view.EX + 2 * view.N_OBJ)) | set(range(view.EY, view.EY + 2 * view.N_OBJ)) | {view.CURRENT, view.CURRENT + 1}
-FUNCTIONS = {0x8818: "tri", 0x8897: "effacement", 0x8939: "dessin"}
+FUNCTIONS = {0x8818: "sort", 0x8897: "clearing", 0x8939: "drawing"}
 
 
 def main():
@@ -172,7 +172,7 @@ def main():
         a_ = b.base * 16 + off - 0x1200
         hooks[off] = mu.hook_add(UC_HOOK_CODE, entree(off), None, a_, a_)
     p0, t0 = b.step, b.ticks
-    keys = ["haut", "bas", "gauche", "droite", "+", "-"]
+    keys = ["up", "down", "left", "right", "+", "-"]
     while b.step < p0 + npas and b.ticks < t0 + 8 * npas and b.done is None:
         if b.ticks % 20 == 0:
             b.mouse_state[0], b.mouse_state[1] = rnd.randint(60, 260), rnd.randint(30, 170)

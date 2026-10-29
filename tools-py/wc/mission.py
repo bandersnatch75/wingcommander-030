@@ -212,7 +212,7 @@ def F_3f6f7(m):
     m.sw(0x658, 0)
 
 
-from asteroids import F_4879a, F_487be  # noqa: E402  (objects du field rendus)
+from asteroids import F_4879a, F_487be  # noqa: E402  (objects of the field given back)
 
 
 def F_22fc2(m, n):                       # navigation point n : a ship (types 1 to 4) ?

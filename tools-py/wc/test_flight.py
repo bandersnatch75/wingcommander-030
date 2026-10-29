@@ -228,7 +228,7 @@ def step_real(b, nsteps, seed=7):
         note("rotations", ok, (o["i"],))
         for axis in ("pitch", "yaw", "roll"):
             if o[axis]:
-                note("rotations, dont " + axis, ok, (o["i"],))
+                note("rotations, with " + axis, ok, (o["i"],))
 
     def mvt_return(o, d):
         after = read_object(d, o["i"])
@@ -240,11 +240,11 @@ def step_real(b, nsteps, seed=7):
         note("motion", ok, (o["i"], o, {k: after[k] for k in ("speed", "state", "timer")},
                                {k: m[k] for k in ("speed", "state", "timer")}))
         if any(m["acc"]):
-            note("motion, dont acceleration", ok, ())
+            note("motion, with acceleration", ok, ())
         if o["state"] == 1:
-            note("motion, dont afterburner", ok, ())
+            note("motion, with afterburner", ok, ())
         if o["state"] == 3:
-            note("motion, dont state 3", ok, ())
+            note("motion, with state 3", ok, ())
 
     def rj_entry(d, a):
         return read_commands(b, d)
@@ -283,7 +283,7 @@ def step_real(b, nsteps, seed=7):
         m = flight.change_setpoint(c, delta, vmax)
         note("setpoint", m == after, (e, after, m))
         if delta:
-            note("setpoint, dont + / -", m == after, ())
+            note("setpoint, with + / -", m == after, ())
 
     def pc_entry(d, a):
         o = read_object(d, a[0])
@@ -361,8 +361,8 @@ def step_real(b, nsteps, seed=7):
     # speed and of the afterburner
     p0 = b.step
     rnd = random.Random(seed)
-    keys = ["top", "bas", "gauche", "right", ".", ",", "inser", "suppr", "pave5", "pave7",
-               "pave3", "+", "-", "retour", "tab"]
+    keys = ["up", "down", "left", "right", ".", ",", "insert", "delete", "pad5", "pad7",
+               "pad3", "+", "-", "backspace", "tab"]
     t0 = b.ticks
     while b.step < p0 + nsteps and b.ticks < t0 + 8 * nsteps and b.done is None:   # (combat done)
         if b.ticks % 20 == 0:
