@@ -104,7 +104,7 @@ def check(n=1000, seed=1, bpp=1, smin=2, smax=256, rights=0, show=5):
             wrong += 1
             if wrong <= show:
                 print(f"  case {k} : {d} pixels, state {e} (expected {er}) ; {c}")
-    print(f"{n} case, {wrong} avec un gap" + (f", {missing} step encore traites (agrandissement tourne en 8 bits)" if missing else ""))
+    print(f"{n} cases, {wrong} with a gap" + (f", {missing} not handled yet (turned enlargement in 8 bits)" if missing else ""))
     return wrong
 
 

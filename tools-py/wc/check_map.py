@@ -62,7 +62,7 @@ def main():
     navmap.F_32a62(m, 0x12C4, 0)
     o, e = buffer(ram, ds), buffer(bytes(m.ram), ds)
     n = int((o != e).sum())
-    print(f"plan : {n} pixels d'gap sur {L * H}")
+    print(f"map : {n} pixels with a gap out of {L * H}")
     if n:
         ys, xs = np.nonzero(o != e)
         print(f"  zone x {xs.min()}-{xs.max()}, y {ys.min()}-{ys.max()}")

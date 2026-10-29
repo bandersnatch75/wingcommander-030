@@ -83,7 +83,7 @@ if __name__ == "__main__":
     for n, (off, ind, lb, b, ok) in enumerate(blocks(f.read_bytes())):
         offs = collection(b) if b else None
         if not offs:
-            print(f"block {n}: step une collection ({len(b)} raw, begin {b[:12].hex()})"); continue
+            print(f"block {n}: not a collection ({len(b)} bytes, start {b[:12].hex()})"); continue
         for o in offs:
             try:
                 imgs.append(image(b, o)[0])

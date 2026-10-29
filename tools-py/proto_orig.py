@@ -33,4 +33,4 @@ for step in map(int, sys.argv[1:]):
     for _ in range(ns):
         y, x, n_ = w(o), w(o + 2), w(o + 4)
         im[y, x:x + n_] = np.frombuffer(b[o + 6:o + 6 + n_], np.uint8); o += 6 + n_ + (n_ & 1)
-    print(f"step {step} : {(im != ref).sum()} pixels differents between l'original (SUPERTM.DRV) et la reference")
+    print(f"step {step} : {(im != ref).sum()} pixels different between the original (SUPERTM.DRV) and the reference")

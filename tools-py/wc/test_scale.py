@@ -96,7 +96,7 @@ def write_case(n, seed, smin=2, smax=256, rights=0):
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "echt.bin").write_bytes(head + body + imgs)
     (DATA / "scale_t_cases.json").write_text(json.dumps(case))
-    print(f"{len(case)} case, {len(offs)} images, {len(head + body + imgs)} raw")
+    print(f"{len(case)} cases, {len(offs)} images, {len(head + body + imgs)} bytes")
 
 
 def expected(c, bls):
@@ -113,7 +113,7 @@ def compare(bpp=1):
     raw = (ROOT / "emu/hd/ECHT.BIN").read_bytes()
     size = L * H * bpp + 2
     if len(raw) != size * len(case):
-        print(f"ECHT.BIN : {len(raw)} raw, {size * len(case)} attendus (programme interrompu ?)")
+        print(f"ECHT.BIN : {len(raw)} bytes, {size * len(case)} expected (program interrupted ?)")
     wrong = 0
     n = min(len(case), len(raw) // size)
     for k in range(n):
@@ -132,7 +132,7 @@ def compare(bpp=1):
                 c = case[k]
                 print(f"  case {k} : {d} pixels, state {e68} (expected {e}) ; {c}" +
                       (f" ; zone x {xs.min()}-{xs.max()} y {ys.min()}-{ys.max()}" if d else ""))
-    print(f"{n} case compares, {wrong} avec un gap")
+    print(f"{n} cases compared, {wrong} with a gap")
     return wrong
 
 

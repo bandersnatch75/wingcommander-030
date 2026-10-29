@@ -27,7 +27,7 @@ def main():
     else:
         sys.stdout.write(wctext)
     total = sum(int(l.split()[1]) for l in lines)
-    print(f"{len(lines)} files, {total} raw", file=sys.stderr)
+    print(f"{len(lines)} files, {total} bytes", file=sys.stderr)
 
 if __name__ == "__main__":
     main()

@@ -61,6 +61,6 @@ if __name__ == "__main__":
     tol = 7 if mode == "8" else 12
     gap = np.abs(seen - expected).max(2)
     wrong = gap > tol
-    print(f"{cap} : {wrong.sum()} pixels differents (tolerance {tol} par composante), gap max {gap.max()}")
+    print(f"{cap} : {wrong.sum()} different pixels (tolerance {tol} per component), max gap {gap.max()}")
     if wrong.any():
         ys, xs = np.where(wrong); print("  premiers :", list(zip(xs[:8], ys[:8])))

@@ -149,7 +149,7 @@ def compare():
     n = struct.unpack_from(">H", data, k)[0]
     output = LEAVE.read_bytes()
     if len(output) != 128 * n:
-        print(f"VOLO.BIN : {len(output)} raw, {128 * n} attendus")
+        print(f"VOLO.BIN : {len(output)} bytes, {128 * n} expected")
         return 1
     stats, examples = {}, []
     for c in range(n):

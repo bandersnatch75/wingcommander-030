@@ -117,7 +117,7 @@ def compare():
     n = struct.unpack_from(">H", data, 0x10000)[0]
     output = LEAVE.read_bytes()
     if len(output) != 16 * n:
-        print(f"VOLT.BIN : {len(output)} raw, {16 * n} attendus")
+        print(f"VOLT.BIN : {len(output)} bytes, {16 * n} expected")
         return 1
     stats, gaps = {}, []
     for k in range(n):

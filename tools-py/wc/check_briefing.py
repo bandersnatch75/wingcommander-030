@@ -84,7 +84,7 @@ def main():
             i = (j if rest is None else rest.index(j)) + 1
         print(f"  tick {b.ticks - t0:5d} : reply {j:2d} ({reps[j][4][:40]!r}) : {d} pixels d'gap")
     n = len(rest) if rest is not None else sum(1 for r in reps if r[0] != briefing.END)
-    print(f"{ok} sub-titres sur {n} identiques a l'original")
+    print(f"{ok} subtitles out of {n} identical to the original")
     return 0 if ok == n else 1
 
 

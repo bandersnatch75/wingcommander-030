@@ -24,12 +24,12 @@ def main():
         n = int(a[1]) if len(a) > 1 else 0
         states = np.load(ROOT / "build/data/states_combat.npz")["dgroup"]
         output.write_bytes(state68.convert(bytes(states[n])))
-        print(f"state capture {n} sur {len(states)} -> {output.relative_to(ROOT)}")
+        print(f"state captured {n} of {len(states)} -> {output.relative_to(ROOT)}")
         return
     opp = int(a[0]) if a else 0
     exe = (ROOT / "orig/gog/WC.EXE").read_bytes()
     output.write_bytes(state68.convert(start_state.state_falcon(exe, opp)))
-    print(f"head d'stage du TrainSim (opponent {opp}) -> {output.relative_to(ROOT)}")
+    print(f"head of a TrainSim stage (opponent {opp}) -> {output.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

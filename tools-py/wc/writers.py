@@ -13,8 +13,8 @@ import bench
 import numpy as np
 from unicorn import UC_HOOK_MEM_WRITE
 
-ZONES = {"position": (0xA9C2, 0x300), "speed": (0xCAE2, 0x300), "axe_droite": (0xAEB6, 0x300),
-         "axe_haut": (0xB1B6, 0x300), "axe_avant": (0xB4B6, 0x300)}
+ZONES = {"position": (0xA9C2, 0x300), "speed": (0xCAE2, 0x300), "right_axis": (0xAEB6, 0x300),
+         "top_axis": (0xB1B6, 0x300), "front_axis": (0xB4B6, 0x300)}
 EXE = (bench.ROOT / "orig/gog/WC.EXE").read_bytes()
 
 

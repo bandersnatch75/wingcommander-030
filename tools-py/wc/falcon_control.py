@@ -112,13 +112,13 @@ def main():
     written = ((r != r[0]).any(0) | (fa != fa[0]).any(0)
               | (r[0] != np.frombuffer(bytes(before), np.uint8)[:0xF000])
               | (fa[0] != np.frombuffer(mf.departure, np.uint8)[:0xF000]))
-    print(f"{int(written.sum())} raw written")
+    print(f"{int(written.sum())} bytes written")
     views = {}
     for k, (a, b) in enumerate(zip(ref, fal)):
         for z in zones([x for x in np.nonzero(written)[0] if a[x] != b[x]]):
             views.setdefault(tuple(z), []).append(k)
     for (d, over), ks in sorted(views.items()):
-        print(f"  {d:04x}-{over:04x} : {len(ks)} states, du {ks[0]} au {ks[-1]}")
+        print(f"  {d:04x}-{over:04x} : {len(ks)} states, from {ks[0]} to {ks[-1]}")
 
 
 def struct_word(d, a):

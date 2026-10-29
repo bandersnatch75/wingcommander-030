@@ -96,7 +96,7 @@ def main():
                 if ch.any() and folder and between[key][1] <= 5:
                     from PIL import Image
                     ys, xs = np.nonzero(ch)
-                    print(f"  between {FUNCTIONS[last[0]]} et {FUNCTIONS[off]} : {int(ch.sum())} pixels, "
+                    print(f"  between {FUNCTIONS[last[0]]} and {FUNCTIONS[off]} : {int(ch.sum())} pixels, "
                           f"x {xs.min()}-{xs.max()}, y {ys.min()}-{ys.max()}, couleurs "
                           f"{sorted(set(e[ch].tolist()))[:8]}")
                     pal = bytes(min(255, v * 4 + v // 16) for v in b.dac)
@@ -183,7 +183,7 @@ def main():
     for off, (n, fm, fp) in stats.items():
         print(f"  {off:06x} {FUNCTIONS[off]:<11} {n:5d} calls, {fm} gap(s) memoire, {fp} gap(s) pixels")
     for (a_, b_), (n, c) in between.items():
-        print(f"  buffer change between {FUNCTIONS[a_]} et {FUNCTIONS[b_]} : {c} fois sur {n}")
+        print(f"  buffer changed between {FUNCTIONS[a_]} and {FUNCTIONS[b_]} : {c} times out of {n}")
 
 
 if __name__ == "__main__":

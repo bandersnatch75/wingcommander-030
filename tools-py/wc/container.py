@@ -54,14 +54,14 @@ if __name__ == "__main__":
         try:
             b = blocks(d)
         except Exception as e:
-            print(f"{Path(f).name:14s} ERREUR {e}"); continue
+            print(f"{Path(f).name:14s} ERROR {e}"); continue
         if b is None:
-            print(f"{Path(f).name:14s} step un container ({len(d)} raw, begin {d[:8].hex()})"); continue
+            print(f"{Path(f).name:14s} not a container ({len(d)} bytes, start {d[:8].hex()})"); continue
         inds = sorted({x[1] for x in b})
         ok = all(x[4] for x in b)
         tot = sum(len(x[3]) for x in b)
         print(f"{Path(f).name:14s} {len(b):4d} blocks, indicateurs {[hex(i) for i in inds]}, "
-              f"{len(d):7d} -> {tot:7d} raw{'' if ok else ' TAILLES FAUSSES'}")
+              f"{len(d):7d} -> {tot:7d} bytes{'' if ok else ' WRONG SIZES'}")
         if dest:
             dd = dest / Path(f).name; dd.mkdir(parents=True, exist_ok=True)
             for n, (off, ind, lb, s, _) in enumerate(b):

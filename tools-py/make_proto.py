@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-# Donnees du prototype du moteur (src/proto.s, docs/prototype.md) : scene du pire scrn du flight,
-# tiree de la copy GOG (orig/gog/GAMEDAT) : cockpit before de PCSHIP.V00, 6 ships (37 views
-# chacun), palette GAME.PAL, stars, scenario de 250 step (position, scale, view de chaque
-# ship). Sortie : build/data/proto.bin (inclus par incbin : prototype de mesure, jamais
-# diffuse) et build/data/proto.i (offsets et constantes).
+# Data of the prototype of the engine (src/proto.s, docs/prototype.md) : scene of the worst screen of the flight,
+# taken from the GOG copy (orig/gog/GAMEDAT) : front cockpit of PCSHIP.V00, 6 ships (37 views
+# each), palette GAME.PAL, stars, scenario of 250 steps (position, scale, view of each
+# ship). Output : build/data/proto.bin (included by incbin : measuring prototype, never
+# distributed) and build/data/proto.i (offsets and constants).
 #
-# Formats (gros-boutiste) :
-#   palette 8 bits : 256 words longs du Videl ($RRGG00BB, 6 bits par composante) ;
-#   palette 16 bits : 256 words RGB565 ;
-#   cockpit : 320x200 raw (index ; transparent = 0, noir) ;
-#   cockpit inside la strip : number de segments (word), puis par segment : y, x, length (words),
-#     pixels (raw, length paire) ;
-#   image de ship : width, hauteur, point chaud x, y (words), table des lines (hauteur words :
-#     offset depuis le begin de l'image), puis par line : number de segments (word), segments :
-#     x, length (words), pixels (length arrondie a pair) ;
-#   scenario : STEP x NV entrees de 8 raw : x, y (scrn du point chaud), scale (8.8, 0x100 = 1,
-#     comme SUPERTM.DRV), number d'image (words) ; angles : STEP x NV words (roll, -DROT=1) ;
-#   trig : |cos| et |sin| de SUPERTM.DRV (2 x 360 raw) ; images aussi au format de src/scale.i
+# Formats (big-endian) :
+#   8-bit palette : 256 longs of the Videl ($RRGG00BB, 6 bits per component) ;
+#   16-bit palette : 256 RGB565 words ;
+#   cockpit : 320x200 bytes (index ; transparent = 0, black) ;
+#   cockpit in the strip : number of segments (word), then per segment : y, x, length (words),
+#     pixels (bytes, even length) ;
+#   ship image : width, height, hot spot x, y (words), table of the lines (height words :
+#     offset from the start of the image), then per line : number of segments (word), segments :
+#     x, length (words), pixels (length rounded up to even) ;
+#   scenario : STEP x NV entries of 8 bytes : x, y (screen of the hot spot), scale (8.8, 0x100 = 1,
+#     like SUPERTM.DRV), image number (words) ; angles : STEP x NV words (roll, -DROT=1) ;
+#   trig : |cos| and |sin| of SUPERTM.DRV (2 x 360 bytes) ; images also in the format of src/scale.i
 #     (P_IMAGES_R).
 import math
 import sys
@@ -31,10 +31,10 @@ from test_scale import image_preparee
 
 G = Path(__file__).resolve().parents[1] / "orig/gog/GAMEDAT"
 OUTPUT = Path(sys.argv[1] if len(sys.argv) > 1 else "build/data")
-STRIP_Y0, STRIP_Y1 = 10, 114            # lines des vitres du cockpit before (PCSHIP.V00, block 0)
+STRIP_Y0, STRIP_Y1 = 10, 114            # lines of the windows of the front cockpit (PCSHIP.V00, block 0)
 SHIPS = ["SHIP.V07", "SHIP.V04", "SHIP.V05", "SHIP.V06", "SHIP.V08", "SHIP.V15"]
 VIEWS = 37
-STEP = 250                                # 10 s a 25 step/s
+STEP = 250                                # 10 s at 25 steps/s
 STARS = 100
 
 
@@ -43,7 +43,7 @@ def words(*v):
 
 
 def image_segments(im, gx, gy):
-    """Image (index, -1 = transparent) -> raw au format image de ship."""
+    """Image (index, -1 = transparent) -> bytes in the ship image format."""
     h, l = im.shape
     lines = []
     for y in range(h):
@@ -109,7 +109,7 @@ def main():
             images_r.append(image_preparee(b, collection(b)[0]))
             sizes.append(im.shape)
 
-    # scenario : un ship qui approche jusqu'a remplir la view (pire case), cinq others autour
+    # scenario : a ship approaching until it fills the view (worst case), five others around
     rng = np.random.default_rng(1990)
     scen, angles = b"", b""
     worst_r, s_worst_r = 0, 0
@@ -118,7 +118,7 @@ def main():
         a = 2 * math.pi * t / STEP
         for k in range(len(SHIPS)):
             if k == 0:
-                scl = 0.3 + 1.9 * (0.5 - 0.5 * math.cos(a))        # 0,3 -> 2,2 -> 0,3
+                scl = 0.3 + 1.9 * (0.5 - 0.5 * math.cos(a))        # 0.3 -> 2.2 -> 0.3
                 x, y = cx + 40 * math.sin(a), cy + 10 * math.sin(2 * a)
             else:
                 ph = a * (1 + 0.3 * k) + k
@@ -137,12 +137,12 @@ def main():
     for _ in range(STARS):
         x, y = rng.integers(0, 320), rng.integers(STRIP_Y0, STRIP_Y1 + 1)
         c = rng.choice([15, 14, 13, 12])
-        if tr[y, x]:                    # (sub le cockpit opaque : jamais visible, retiree)
+        if tr[y, x]:                    # (under the opaque cockpit : never visible, removed)
             stars += words(x, y, c)
             n_stars += 1
 
-    # rectangles sales (-DDIRTY=1) : par line de la strip, les vitres (x, n) et les segments
-    # opaques du cockpit en RGB565 (x, n, n words) ; table des lines (offsets en words)
+    # dirty rectangles (-DDIRTY=1) : per line of the strip, the windows (x, n) and the opaque
+    # segments of the cockpit in RGB565 (x, n, n words) ; table of the lines (offsets in words)
     def per_line(lines):
         table, body = [], b""
         for li in lines:
@@ -177,7 +177,7 @@ def main():
         consts.append(f"P_{name}\tequ\t{pos}")
         payload += m + (b"\0" if len(m) & 1 else b"")
         pos = len(payload)
-    consts.append(f"P_IMAGES\tequ\t{pos}")      # table des offsets (words longs) des images
+    consts.append(f"P_IMAGES\tequ\t{pos}")      # table of the offsets (longs) of the images
     table = b""
     pos_im = pos + 4 * len(images)
     body = b""
@@ -185,7 +185,7 @@ def main():
         table += (pos_im + len(body)).to_bytes(4, "big")
         body += im
     payload += table + body
-    consts.append(f"P_IMAGES_R\tequ\t{len(payload)}")   # images au format de src/scale.i
+    consts.append(f"P_IMAGES_R\tequ\t{len(payload)}")   # images in the format of src/scale.i
     table, body = b"", b""
     pos_im = len(payload) + 4 * len(images_r)
     for im in images_r:
@@ -196,11 +196,11 @@ def main():
                f"STRIP_Y1\tequ\t{STRIP_Y1}", f"NV\t\tequ\t{len(SHIPS)}", f"STEP\t\tequ\t{STEP}",
                f"NSTARS\tequ\t{n_stars}", f"WORST_R\t\tequ\t{worst_r}"]
     (OUTPUT / "proto.bin").write_bytes(payload)
-    (OUTPUT / "proto.i").write_text("; proto.i - genere par tools-py/make_proto.py\n" +
+    (OUTPUT / "proto.i").write_text("; proto.i - generated by tools-py/make_proto.py\n" +
                                     "\n".join(consts) + "\n")
-    print(f"proto.bin : {len(payload)} raw ; {len(images)} images, plus grande "
+    print(f"proto.bin : {len(payload)} bytes ; {len(images)} images, largest "
           f"{max(t[1] for t in sizes)}x{max(t[0] for t in sizes)} ; cockpit : {nseg} segments "
-          f"inside la strip ; WORST_R = {worst_r} (ship 0 reduit le plus big, s = {s_worst_r:#x})")
+          f"in the strip ; WORST_R = {worst_r} (ship 0 reduced at its largest, s = {s_worst_r:#x})")
 
 
 if __name__ == "__main__":

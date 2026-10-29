@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-# Etude du DSP en coprocesseur (docs/dsp_geometry.md) : src/geom.a56 (fmul, fdiv, length au bit
-# near) contre le model (flight.py), et time du DSP (aller-retour par le port hote) et du 68030 (flight.i)
-# sur les memes case. scripts/geom_test.sh.
-#   test_geom.py case [N [GRAINE]] : N case par operation -> build/data/dspt.bin ; tables des facteurs
-#       (segments du quotient) -> build/data/geom_tab.bin
-#   test_geom.py compare : emu/hd/DSPT.BIN contre le model
-#   test_geom.py tables : build/data/geom_tab.bin seul (VOLG.PRG)
-# dspt.bin : par operation (1 fmul, 2 fdiv, 3 length) : number (long), puis par case 3 longs
-# (arguments) ; over : 0. DSPT.BIN : resultats DSP, puis resultats 68030 (un long par case), puis
-# par operation les tics de 200 Hz du DSP et du 68030, puis les benches : calcul seul sur le DSP
-# (1 000 fois, 20 fois, par operation), echo (20 000).
+# Study of the DSP as a coprocessor (docs/dsp_geometry.md) : src/geom.a56 (fmul, fdiv, length to the
+# bit) against the model (flight.py), and time of the DSP (round trip through the host port) and of the 68030 (flight.i)
+# on the same cases. scripts/geom_test.sh.
+#   test_geom.py case [N [SEED]] : N cases per operation -> build/data/dspt.bin ; tables of the factors
+#       (segments of the quotient) -> build/data/geom_tab.bin
+#   test_geom.py compare : emu/hd/DSPT.BIN against the model
+#   test_geom.py tables : build/data/geom_tab.bin alone (VOLG.PRG)
+# dspt.bin : per operation (1 fmul, 2 fdiv, 3 length) : count (long), then per case 3 longs
+# (arguments) ; end : 0. DSPT.BIN : DSP results, then 68030 results (one long per case), then
+# per operation the 200 Hz ticks of the DSP and of the 68030, then the benches : computation alone on the DSP
+# (1 000 times, 20 times, per operation), echo (20 000).
 import random
 import struct
 import sys
@@ -31,7 +31,7 @@ def tables():
 
 
 def factor_q(t, q):
-    """Facteur du quotient q (over de Tables.factor : le plus near des keys de l'tree)."""
+    """Factor of the quotient q (end of Tables.factor : the closest of the keys of the tree)."""
     m = t.word
     best_node = 0x2A
     d = (q - m(0x4060)) & 0xFFFF
@@ -66,7 +66,7 @@ def segments(t):
 
 def write_tables(t):
     segs = segments(t)
-    assert len(segs) == 81, len(segs)          # (NSEG de geom.a56)
+    assert len(segs) == 81, len(segs)          # (NSEG of geom.a56)
     idx = []
     for k in range(256):
         q = 16 * k
@@ -94,7 +94,7 @@ def expected(t, op, a):
 
 
 def project(t, typ, v, R, ta, LIM, K, L16, cam):
-    """Projection d'un objet (F_28d7b, loop.i ; commande 7 de geom.a56) -> words de la reponse."""
+    """Projection of an object (F_28d7b, loop.i ; command 7 of geom.a56) -> words of the answer."""
     s32, fm, fd = flight.s32, flight.fmul, flight.fdiv
     word = lambda x: x & 0xFFFF
     d = s32(t.length(v))
@@ -120,7 +120,7 @@ def project(t, typ, v, R, ta, LIM, K, L16, cam):
             vis.append(word(fm(fd(LIM, A2), 0x900) >> 8))
         state |= 1
         break
-    rep = [state | ((S or 0) << 8)]            # (format empaque, geom.a56)
+    rep = [state | ((S or 0) << 8)]            # (packed format, geom.a56)
     if state & 2:
         rep += [g & 0xFFFFFF for g in G]
         rep.append(((G[0] >> 24) & 0xFF) << 16 | ((G[1] >> 24) & 0xFF) << 8 | ((G[2] >> 24) & 0xFF))
@@ -132,7 +132,7 @@ def project(t, typ, v, R, ta, LIM, K, L16, cam):
 
 
 def entry_object(typ, v, R, ta):
-    """Mots envoyes pour un objet (commande 7, format empaquete) ; R = rayon << 8."""
+    """Words sent for an object (command 7, packed format) ; R = radius << 8."""
     s32 = flight.s32
     return ([(typ << 16) | (ta & 0xFFFF)] + [x & 0xFFFFFF for x in v]
             + [((v[0] >> 24) & 0xFF) << 16 | ((v[1] >> 24) & 0xFF) << 8 | ((v[2] >> 24) & 0xFF),
@@ -154,7 +154,7 @@ def case_projection(rnd):
         cam = [s32(rnd.getrandbits(32) >> rnd.randint(0, 31)) for _ in range(9)]
     scale = rnd.choice([8, 12, 16, 20, 24])
     v = [s32(rnd.randint(-(1 << scale), 1 << scale)) for _ in range(3)]
-    if rnd.random() < 0.5:                     # ahead la camera
+    if rnd.random() < 0.5:                     # in front of the camera
         far = rnd.randint(1, 1 << scale)
         v = [s32(v[k] + int(far * f[k])) for k in range(3)]
     typ = rnd.choice([2, 3, 4, 4, 5, 6, 8, 10, 11, 12, 13])
@@ -173,11 +173,11 @@ def case(n, seed):
         for _ in range(n):
             out += struct.pack(">3l", *shoot(op, rnd))
     out += struct.pack(">L", 0)
-    out += struct.pack(">L", n)                # projection : 18 valeurs par case
+    out += struct.pack(">L", n)                # projection : 18 values per case
     for _ in range(n):
         out += struct.pack(">18l", *case_projection(rnd))
     CASE.write_bytes(out)
-    print(f"{n} case par operation -> {CASE.relative_to(ROOT)}")
+    print(f"{n} cases per operation -> {CASE.relative_to(ROOT)}")
 
 
 def compare():
@@ -213,9 +213,9 @@ def compare():
             k += 1
         us = lambda n: 5000 * n / len(c)
         print(f"  {OPS[op]:9s} {len(c)} case : DSP {e_dsp} gap(s), 68030 {e_68} ; "
-              f"{us(tics[2 * i]):.1f} us par call au DSP (aller-retour), {us(tics[2 * i + 1]):.1f} us au 68030, "
-              f"calcul seul sur le DSP {5000 * benches[i] / 20000:.2f} us")
-    print(f"  echo (un word aller, un retour) : {5000 * benches[3] / 20000:.2f} us")
+              f"{us(tics[2 * i]):.1f} us per call to the DSP (round trip), {us(tics[2 * i + 1]):.1f} us on the 68030, "
+              f"computation alone on the DSP {5000 * benches[i] / 20000:.2f} us")
+    print(f"  echo (one word out, one back) : {5000 * benches[3] / 20000:.2f} us")
     e, states = 0, {}
     for c, r in zip(proj, rp):
         lim, k, l16 = c[0:3]
@@ -229,8 +229,8 @@ def compare():
             e += 1
             if e <= 3:
                 print(f"  projection {c} :\n    DSP {[hex(x) for x in r[:len(att)]]}\n    att {[hex(x) for x in att]}")
-    print(f"  projection {np_} case : {e} gap(s) ; states {states} ; {5000 * tp / np_:.1f} us par objet (aller-retour) ; "
-          f"calcul seul (50 case x 200) : {5000 * tb / 10000:.1f} us par objet")
+    print(f"  projection {np_} cases : {e} gap(s) ; states {states} ; {5000 * tp / np_:.1f} us per object (round trip) ; "
+          f"computation alone (50 cases x 200) : {5000 * tb / 10000:.1f} us per object")
 
 
 if __name__ == "__main__":
