@@ -1804,3 +1804,9 @@ PIRE_R	WORST_R
 P_FENETRES	P_WINDOWS
 P_COCK_BANDE	P_COCK_STRIP
 P_TAILLE	P_SIZE
+lire1	read1
+lire32	read32
+lirev	readv
+ecr1	write1
+ecr32	write32
+ecrv	writev
