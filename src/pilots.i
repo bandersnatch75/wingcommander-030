@@ -892,7 +892,7 @@ su_copy:
 	moveq	#0,d0
 	move.w	(a6,d2.w*2),d0
 	add.w	d1,d0
-	lea	(a4,d0.l),a5		; destination (a5 rendu a la sortie)
+	lea	(a4,d0.l),a5		; destination (a5 given back at the exit)
 	cmp.l	disp_screen,a4
 	bne.s	.e
 	tst.l	disp_tc

@@ -12,7 +12,7 @@ Programme en memoire P seule, sub l'address 512 : aussi <name>.boot, image de P:
 par word, trous a 0), pour Dsp_ExecBoot (DSP_<NOM>_BOOT_MOTS) : celle-ci remet le DSP a zero before de
 load, alors que Dsp_ExecProg suppose le chargeur du TOS inside le DSP (bloque si un programme y
 tourne encore : relance after un retour au bureau, 2026-10-24, comme beast-falcon). Source marque
-";BOOT_RELOGE" (chargeur src/dsp_boot.a56) : sa part haute (P >= 512, un block) est mise inside
+";BOOT_RELOCATE" (chargeur src/dsp_boot.a56) : sa part haute (P >= 512, un block) est mise inside
 l'image a la rest de la part basse, en ld_src ; P:0 l'y recopie.
 
 Usage : dsp.py source.a56 output.dsp
@@ -80,12 +80,12 @@ def main():
         p = [0] * (max(a for a, _ in bas) + 1)
         for a, v in bas:
             p[a] = v
-        if haut and re.search(r"^;BOOT_RELOGE", wctext, re.M):
+        if haut and re.search(r"^;BOOT_RELOCATE", wctext, re.M):
             if (len(p) != syms["ld_src"] or [a for a, _ in haut] != list(range(haut[0][0], haut[-1][0] + 1))
                     or len(haut) != syms["ld_end"] - syms["ld_start"] or len(haut) != syms.get("LD_N", len(haut))):
                 sys.exit(f"{src} : chargeur mal place (ld_src, ld_start, ld_end, LD_N)")
             p += [v for _, v in haut]
-        if not haut or re.search(r"^;BOOT_RELOGE", wctext, re.M):
+        if not haut or re.search(r"^;BOOT_RELOCATE", wctext, re.M):
             boot = b"".join(v.to_bytes(3, "big") for v in p)
             open(os.path.splitext(dst)[0] + ".boot", "wb").write(boot)
     with open(os.path.splitext(dst)[0] + "_dsp.i", "w") as f:

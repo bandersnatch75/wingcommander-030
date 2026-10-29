@@ -460,7 +460,7 @@ brief_face:
 ; 0x35b0c : d0.w = mouth, d1.w = eyes : image of a close-up : background (according to [9770] and [165D]), face
 ; [9888] image 0, eyes (image eyes + 0xB at (98A4, 98A6)) and mouth (image mouth + 1 at (98A0,
 ; 98A2)) if > -1, accessory ([9890] image max(165B, 1), 1661), foregrounds [9AE0] (1659 = 5 : image
-; 10 ; 6 : 10 et 11) ; stars first when 165F (0x3b07b)
+; 10 ; 6 : 10 and 11) ; stars first when 165F (0x3b07b)
 brief_face_image:
 	movem.l	d4-d7,-(sp)
 	move.w	d0,d6

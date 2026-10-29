@@ -6,13 +6,13 @@
 ; P:0 copies the loader's body to P:LD (external memory, outside the program to load), then jumps
 ; there. The body receives through the host port Dsp_ExecProg's binary as it is (blocks : type,
 ; address, number of words, words ; P memory only), then type 3 (end) : jump to P:0.
-; Image for Dsp_ExecBoot : tools-py/dsp.py (mark BOOT_RELOGE : the high part is put after the
+; Image for Dsp_ExecBoot : tools-py/dsp.py (mark BOOT_RELOCATE : the high part is put after the
 ; low part, at ld_src).
-;BOOT_RELOGE
+;BOOT_RELOCATE
 ;EXPORT ld_start
 
 PBC	equ	$ffe0
-HSR	equ	$ffe9		; bit 0 : mot recu
+HSR	equ	$ffe9		; bit 0 : word received
 HRX	equ	$ffeb
 LD	equ	$7f00		; (external memory, outside the program to load)
 LD_N	equ	24		; words of the body (ld_end-ld_start, checked by dsp.py)
