@@ -1,32 +1,32 @@
 ; scale.i - images tournees et mises a l'echelle comme SUPERTM.DRV (Wing Commander) :
 ; reduction tournee (echelle < $100, angle hors 0/90/180/270, quatre miroirs), reproduite au pixel
-; pres. Specification : tools-py/wc/scale.py (_rotation_reduite, _ligne_tournee), verifiee
+; pres. Specification : tools-py/wc/scale.py (_rotation_reduced, _line_turned), verifiee
 ; contre le code original ; ce code-ci est verifie contre elle (scripts/scale_test.sh).
 ;
-; A definir avant d'inclure : ECH_BPP (1 : index dans un tampon chunky ; 2 : true color 16 bits,
-; couleur lue dans la table ech_palette de 256 mots), ECH_LIGNE (octets par ligne de la cible).
+; A definir avant d'inclure : SCL_BPP (1 : index dans un tampon chunky ; 2 : true color 16 bits,
+; couleur lue dans la table scl_palette de 256 mots), SCL_LINE (octets par ligne de la cible).
 ;
-; rot_reduite : a0 = image au format prepare (mots : etendues droite, gauche, haut, bas, puis les
+; rot_reduced : a0 = image au format prepare (mots : etendues droite, gauche, haut, bas, puis les
 ; segments dans l'ordre des lignes : n, x, y (mots), n pixels (octets, longueur arrondie a pair) ;
-; n = 0 : fin). Variables : ech_x, ech_y (point chaud), ech_s (echelle 8.8, < $100), ech_angle
-; (0-359, sauf 0, 90, 180, 270), ech_drap (0, $10 miroir horizontal, $20 vertical, $30),
-; ech_clip (x0, y0, x1, y1 compris), ech_etat (indicateur garde d'un appel a l'autre, comme
-; l'original : une variable globale), ech_cible (adresse du pixel (0, 0)), ech_trig (|cos| puis
-; |sin|, 2 x 360 octets, 255 = 1 : tables du pilote du joueur), ech_palette (ECH_BPP = 2).
-; Sortie : ech_nboite = 1 et ech_boite (x0, y0, x1, y1, dans ech_clip) : boite de l'original,
+; n = 0 : fin). Variables : scl_x, scl_y (point chaud), scl_s (echelle 8.8, < $100), scl_angle
+; (0-359, sauf 0, 90, 180, 270), scl_flags (0, $10 miroir horizontal, $20 vertical, $30),
+; scl_clip (x0, y0, x1, y1 compris), scl_state (indicateur garde d'un appel a l'autre, comme
+; l'original : une variable globale), scl_target (adresse du pixel (0, 0)), scl_trig (|cos| puis
+; |sin|, 2 x 360 octets, 255 = 1 : tables du pilote du joueur), scl_palette (SCL_BPP = 2).
+; Sortie : scl_nboite = 1 et scl_box (x0, y0, x1, y1, dans scl_clip) : boite de l'original,
 ; qui contient tous les pixels ecrits ; 0 si l'image est rejetee. Modifie tous les registres
 ; (sauf sp).
 ;
 ; Principe (docs/analysis.md, "Mise a l'echelle des images") : cos' = |cos| x s >> 8, sin' de
 ; meme ; huit gestionnaires (quadrant x drapeaux) qui ne different que par des signes, decrits par
-; la table ech_gest ; d'une ligne de l'image a la suivante, accumulateurs 8 bits (ligne sautee sans
-; retenue) ; dans une ligne, un pixel par retenue (boucles ECH_BOUCLE) ; image qui deborde du
+; la table scl_gest ; d'une ligne de l'image a la suivante, accumulateurs 8 bits (ligne sautee sans
+; retenue) ; dans une ligne, un pixel par retenue (boucles SCL_LOOP) ; image qui deborde du
 ; rectangle : trace decoupe (entree par un bord, compteurs de sortie).
 ; Organisation (docs/prototype.md) : le code execute par ligne et par segment est lu en ST-RAM
 ; (hors du cache de 256 octets) : il est court, en registres, une version par gestionnaire
-; (ECH_RANGS : 16 versions, signes et mode fixes a l'assemblage) ; un segment qui ne franchit
-; aucun bord prend le trace simple, meme quand l'image deborde (ech_dedans) ; les autres, le
-; trace decoupe general (ech_ligne_dec, variables en memoire).
+; (SCL_ROWS : 16 versions, signes et mode fixes a l'assemblage) ; un segment qui ne franchit
+; aucun bord prend le trace simple, meme quand l'image deborde (scl_inside) ; les autres, le
+; trace decoupe general (scl_line_dec, variables en memoire).
 
 ; ecrire le pixel d'index \1 (octet, bits hauts nuls) en (a2)
 SCL_PIX	macro
@@ -69,8 +69,8 @@ SCL_X2	macro
 
 	section	text
 
-; Point d'entree : comme l'entree 0x15e9 de SUPERTM.DRV (echelle < $100 : rot_reduite ; sinon
-; rot_agrandie, 16 bits ; angles 0, 90, 180, 270 : rot_droit).
+; Point d'entree : comme l'entree 0x15e9 de SUPERTM.DRV (echelle < $100 : rot_reduced ; sinon
+; rot_enlarged, 16 bits ; angles 0, 90, 180, 270 : rot_straight).
 scl_draw:
 	clr.w	scl_missing
 	moveq	#0,d0
@@ -83,8 +83,8 @@ scl_draw:
 	bhs	rot_enlarged
 	bra	rot_reduced
 
-; Boite (d0, d1) - (d2, d3) contre ech_clip : Z = 0 si entierement dehors (rien a dessiner) ;
-; sinon Z = 1, d4 = 1 si elle deborde, ech_boite / ech_nboite (boite limitee au rectangle).
+; Boite (d0, d1) - (d2, d3) contre scl_clip : Z = 0 si entierement dehors (rien a dessiner) ;
+; sinon Z = 1, d4 = 1 si elle deborde, scl_box / scl_nboite (boite limitee au rectangle).
 scl_box_rect:
 	lea	scl_clip,a1
 	cmp.w	4(a1),d0
@@ -129,8 +129,8 @@ scl_box_rect:
 	moveq	#1,d0			; Z = 0
 	rts
 
-; Mode "boite seule" (ech_seule <> 0, SUPERTM entrees 1 et 2) : boite (d0, d1) - (d2, d3) non
-; decoupee -> ech_brute, ech_nboite = 0 si elle est entierement hors du rectangle, 1 sinon ; rien
+; Mode "boite seule" (scl_single <> 0, SUPERTM entrees 1 et 2) : boite (d0, d1) - (d2, d3) non
+; decoupee -> scl_raw, scl_nboite = 0 si elle est entierement hors du rectangle, 1 sinon ; rien
 ; n'est dessine.
 scl_raw_restore:
 	lea	scl_raw,a1
@@ -148,7 +148,7 @@ scl_raw_restore:
 	move.w	#1,scl_nboite
 .f:	rts
 
-; ech_angle, ech_drap -> d0 = angle (0-179 : demi-tour = deux miroirs), d1 = gestionnaire
+; scl_angle, scl_flags -> d0 = angle (0-179 : demi-tour = deux miroirs), d1 = gestionnaire
 ; (quadrant 91-179 : +4, + drapeaux / $10).
 scl_handler:
 	move.w	scl_angle,d0
@@ -343,7 +343,7 @@ rot_reduced:
 	move.w	d0,ev_sy
 	muls	#SCL_LINE,d0
 	move.l	d0,ev_pasy
-	; registres des lignes de l'image (ECH_RANGS)
+	; registres des lignes de l'image (SCL_ROWS)
 	move.l	ev_img,a0
 	lea	8(a0),a6		; segments
 	move.w	4(a0),d5
@@ -447,7 +447,7 @@ scl_line_dec:
 	ble.s	.sorties
 	moveq	#8,d1
 .yent:	or.w	d1,d2
-	exg	d3,d4			; (ech_saut lit la fraction dans d3)
+	exg	d3,d4			; (scl_skip lit la fraction dans d3)
 	move.w	ev_ch,d1
 	bsr	scl_skip
 	exg	d3,d4
@@ -485,7 +485,7 @@ scl_line_dec:
 	mulu	ev_cl,d0
 	add.w	d3,d0
 	lsr.w	#8,d0
-	add.w	d5,d0			; fin_x
+	add.w	d5,d0			; end_x
 	cmp.w	(a0),d0
 	blt	.ret
 	cmp.w	4(a0),d0
@@ -503,7 +503,7 @@ scl_line_dec:
 	add.w	d3,d0
 	lsr.w	#8,d0
 	neg.w	d0
-	add.w	d5,d0			; fin_x
+	add.w	d5,d0			; end_x
 	cmp.w	4(a0),d0
 	bgt	.ret
 	cmp.w	(a0),d0
@@ -522,7 +522,7 @@ scl_line_dec:
 	mulu	ev_ch,d0
 	add.w	d4,d0
 	lsr.w	#8,d0
-	add.w	d6,d0			; fin_y
+	add.w	d6,d0			; end_y
 	cmp.w	2(a0),d0
 	blt	.ret
 	cmp.w	6(a0),d0
@@ -540,7 +540,7 @@ scl_line_dec:
 	add.w	d4,d0
 	lsr.w	#8,d0
 	neg.w	d0
-	add.w	d6,d0			; fin_y
+	add.w	d6,d0			; end_y
 	cmp.w	6(a0),d0
 	bgt	.ret
 	cmp.w	2(a0),d0
@@ -826,7 +826,7 @@ SCL_ROWS	macro
 	rts
 	endm
 
-; Un segment (a6 : n, x, y, pixels) dans le sens (\1 sx, \2 sy), registres d'ECH_RANGS (gardes).
+; Un segment (a6 : n, x, y, pixels) dans le sens (\1 sx, \2 sy), registres d'SCL_ROWS (gardes).
 SCL_SEG	macro
 	movem.l	d3-d4/d6-d7,-(sp)
 	lea	6(a6),a1		; pixels
@@ -908,7 +908,7 @@ scl_inside:
 	move.w	d6,d5
 	tst.w	ev_sx
 	bpl.s	.xp
-	sub.w	d0,d5			; fin_x (a gauche)
+	sub.w	d0,d5			; end_x (a gauche)
 	cmp.w	(a2),d5
 	blt.s	.non
 	cmp.w	4(a2),d6
@@ -995,7 +995,7 @@ scl_state:	ds.w	1
 scl_target:	ds.l	1
 scl_trig:	ds.l	1
 scl_palette:	ds.l	1
-scl_single:	ds.w	1		; boite seule (ech_brute_rend)
+scl_single:	ds.w	1		; boite seule (scl_raw_restore)
 scl_raw:	ds.w	4		; boite non decoupee
 scl_nboite:	ds.w	1
 scl_missing:	ds.w	1

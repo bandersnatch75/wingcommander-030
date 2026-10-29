@@ -1,8 +1,8 @@
 ; flight_game.s - boucle du vol de Wing Commander sur le Falcon (VOL.PRG) : la logique 68030 (flight.i,
 ; ia.i, combat.i, loop.i, au bit pres comme l'original) tourne a 25 pas par seconde sur
-; horloge50 (un tour de boucle 0x6ec3 tous les deux ticks de 50 Hz, 4 au plus rattrapes), avec
+;  (un tour de boucle 0x6ec3 tous les deux ticks de 50 Hz, 4 au plus rattrapes), avec
 ; les commandes du joueur (clavier, souris : inputs.i, a la maniere du module 0xcfc). Depart :
-; la tete d'une etape du TrainSim construite depuis le WC.EXE du joueur (build/data/vol_etat.bin,
+; la tete d'une etape du TrainSim construite depuis le WC.EXE du joueur (build/data/flight_state.bin,
 ; make_vol.py ; donnees de la mission : mission.bin, make_mission.py) ; adversaire choisi par les
 ; touches 1 a 4 dans les deux premieres secondes (1 Salthi, 2 Dralthi, 3 Krant, 4 Gratha), ou 5 :
 ; premiere mission de la campagne (Enyo 1 ; -DCAMPAGNE : forcee) ; puis preparation de la mission
@@ -14,10 +14,10 @@
 ; pixels changes) ; images, polices et tables tirees des fichiers du joueur (images.bin,
 ; make_images.py) ; flammes des reacteurs : sans effet (R4).
 ; -DSANS_AFFICHAGE : rendu minimal, separe de la logique : les objets projetes par le tour
-; (ECRAN_X ACC4, AD44, echelle B8F6) en carres colores, le curseur de la souris, le temps du
+; (SCREEN_X ACC4, AD44, echelle B8F6) en carres colores, le curseur de la souris, le temps du
 ; TrainSim (9D96), le nom de la mission (barre) pendant le lancement.
 ; Ecran true color 320x200 (falcon.i par defaut).
-; -DBENCH=1 (VOLB) : commandes simulees, BENCH_TOURS tours d'affilee sans attendre la VBL ; temps
+; -DBENCH=1 (VOLB) : commandes simulees, BENCH_TURNS tours d'affilee sans attendre la VBL ; temps
 ; moyen d'un tour (logique et dessin en index) et de la conversion, sur la console (MESURE).
 ;
 ; Commandes (celles de l'original, codes PC) : fleches / pave numerique = manche, Espace = tir,
@@ -51,7 +51,7 @@ BENCH_TURNS	equ	300
 	include	"diag.i"
 
 TURNS_MAX	equ	8		; tours rattrapes au plus par image (tous sans image sauf le
-					;  dernier : aff_sauter ; 68030 : logique ~30 ms par tour)
+					;  dernier : disp_skip ; 68030 : logique ~30 ms par tour)
 CX		equ	160		; centre de la vue a l'ecran
 CY		equ	90
 
@@ -72,7 +72,7 @@ main:
 	dbra	d0,.ps
 	endc
 	ifd	ECRAN16
-	move.l	palette_addr,a0		; bord de l'ecran au noir (bord_noir) ; registres du bureau
+	move.l	palette_addr,a0		; bord de l'ecran au noir (black_border) ; registres du bureau
 	move.l	(a0),old_border	; gardes, rendus a la sortie
 	tst.w	machine_tt
 	bne.s	.bt
@@ -420,8 +420,8 @@ copier:	move.b	(a1)+,(a0)+		; chaine a1 -> a0 (sans le 0)
 	rts
 
 	ifd	DISPLAY
-; Briefing de la mission (briefing.i) : repliques jouees pas a pas (brief_pas : un pas de l'original
-; = un retour de balayage du VGA, 70 Hz ; ici 7 pas tous les 5 VBL de 50 Hz, horloge50) ; apres les
+; Briefing de la mission (briefing.i) : repliques jouees pas a pas (brief_step : un pas de l'original
+; = un retour de balayage du VGA, 70 Hz ; ici 7 pas tous les 5 VBL de 50 Hz, ) ; apres les
 ; pas d'une VBL, l'ecran est montre s'il a change (le dernier etat ; les pas sans image comptent
 ; aussi : gestes du commandant). Espace : replique suivante, Echap : fin.
 briefing_play:
@@ -436,7 +436,7 @@ briefing_play:
 	bra.s	replies_loop
 .f:	rts
 ; Boucle des repliques (briefing, debriefing du commandant) : a0 = replique brief_k prete (logique ;
-; -> d0 = 1, 0 a la fin), puis ses pas (brief_pas) ; Espace : replique suivante, Echap : fin.
+; -> d0 = 1, 0 a la fin), puis ses pas (brief_step) ; Espace : replique suivante, Echap : fin.
 replies_loop:
 	move.l	a0,rb_un
 	clr.l	brief_credit
@@ -498,7 +498,7 @@ replies_loop:
 	bne.s	.f
 	rts
 
-; Image d'une cinematique (crochet_image : pilote automatique, 120 pas montres pendant un tour de
+; Image d'une cinematique (hook_image : pilote automatique, 120 pas montres pendant un tour de
 ; boucle) : ecran converti et montre, puis attente de son tick (un pas tous les deux ticks de 50 Hz,
 ; comme les tours) ; la boucle repart ensuite de maintenant (derniere).
 image_cine:
@@ -524,7 +524,7 @@ image_cine:
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-; Attente du debriefing (crochet_attente, 0x7adb) : d0.w = ticks de 60 Hz, ou une touche nouvellement
+; Attente du debriefing (hook_wait, 0x7adb) : d0.w = ticks de 60 Hz, ou une touche nouvellement
 ; appuyee (les touches deja tenues, ou celles de l'autotest, ne comptent pas) ; image montree d'abord.
 wait_db:
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -558,7 +558,7 @@ wait_db:
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
-; Fondu de la mort (crochet_fondu, 0xee9b) : d0 = couleur cible ; un pas par VBL de 70 Hz comme
+; Fondu de la mort (hook_fade, 0xee9b) : d0 = couleur cible ; un pas par VBL de 70 Hz comme
 ; l'original (attente du retour de balayage, port 3DA) : 7 pas tous les 5 ticks de 50 Hz, ecran
 ; converti et montre apres ceux de chaque tick.
 fade_screen:
@@ -599,7 +599,7 @@ fade_screen:
 	rts
 
 	section	bss
-fd_t:		ds.l	1		; horloge50 du dernier pas
+fd_t:		ds.l	1		;  du dernier pas
 fd_credit:	ds.w	1		; pas de 70 Hz dus, x 5
 	section	text
 
@@ -829,7 +829,7 @@ title_menu:
 	rts
 
 ; Funerailles (0x3a385, funeral.i) : d0.w = p (1 : le joueur, 0 : un ailier) ; eloges joues par
-; repliques_boucle (debrief_un) -> d0 = -1 si une branche n'est pas modelisee.
+; replies_loop (debrief_un) -> d0 = -1 si une branche n'est pas modelisee.
 funeral:
 	move.w	d0,fu_arg
 	bsr	clock50
@@ -854,7 +854,7 @@ funeral:
 .begin:	move.w	fu_arg,d0
 	bra	fu_start
 
-; (logique) replique du debriefing a partir de brief_k (conditions : debrief_replique) prete -> d0 = 1
+; (logique) replique du debriefing a partir de brief_k (conditions : debrief_reply) prete -> d0 = 1
 ; (brief_k = la replique jouee), 0 a la fin
 debrief_un:
 	move.w	brief_k,d0
@@ -867,7 +867,7 @@ debrief_un:
 .f:	moveq	#0,d0
 	rts
 
-; (logique) replique brief_k prete (brief_jouer) ; avant la premiere : mission, points de navigation,
+; (logique) replique brief_k prete (brief_play) ; avant la premiere : mission, points de navigation,
 ; ecran efface -> d0 = 1, 0 a la fin
 brief_un:
 	tst.w	brief_k			; (avant la premiere replique : mission et points de navigation)
@@ -899,7 +899,7 @@ mission_start:
 	bra	F_mission_start
 
 ; The flight loop (0x6e29's turns) until its end -> d0.l = AE, or -1 (a branch not done : its code in
-; nm_code) : a turn every two ticks of 50 Hz (TOURS_MAX caught up at most), the image after them.
+; nm_code) : a turn every two ticks of 50 Hz (TURNS_MAX caught up at most), the image after them.
 fly:
 	bsr	clock50
 	move.l	d0,last
@@ -929,7 +929,7 @@ fly:
 	sne	disp_skip
 	else
 	tst.w	d1			; (d'autres tours suivent : celui-ci sans image ; le
-	sne	disp_skip		;  dernier dessine : cockpit.i, aff_crochet)
+	sne	disp_skip		;  dernier dessine : cockpit.i, disp_hook)
 	endc
 	endc
 	bsr	one_turn
@@ -1000,7 +1000,7 @@ new_campaign:
 	move.l	#F_stage_end,launch_end
 	move.w	#LAUNCH_STEP,lancement
 	bsr	logique
-	cmp.l	#-1,d0			; (F_etape_debut leaves d0 : only -1 counts)
+	cmp.l	#-1,d0			; (F_stage_start leaves d0 : only -1 counts)
 	beq	.r
 	bsr	fly
 	lea	travail,a5
@@ -1166,7 +1166,7 @@ barracks_play:
 	dc.l	0
 .over:	rts
 
-; d0.w = k : the bar's conversation k (bar_talk_start ; replies played by repliques_boucle, with
+; d0.w = k : the bar's conversation k (bar_talk_start ; replies played by replies_loop, with
 ; their conditions : debrief_un ; bar_talk_end), or 3 : the killboard (bar_killboard, shown until a
 ; new key or click : 0x79fe ; bar_killboard_end) -> d0.l = -1 if a branch is not done.
 bar_talk:
@@ -1668,7 +1668,7 @@ autotest:
 	endc
 
 	ifd	BENCH
-; BENCH_TOURS tours d'affilee (lancement compris) : Timer C (200 Hz) cumule pendant les tours et
+; BENCH_TURNS tours d'affilee (lancement compris) : Timer C (200 Hz) cumule pendant les tours et
 ; pendant les conversions -> msg (MESURE, centiemes de ms par tour). d0 = 0 (ou fin du vol).
 mesurer:
 	move.l	screen_front,a0		; (adresse donnee au Videl : voir .rendu de main)
@@ -1698,7 +1698,7 @@ mesurer:
 	add.l	d1,b_conv
 	subq.w	#1,b_n
 	bpl.s	.t
-	move.l	turns,b_div		; puis BENCH_TOURS tours sans image (logique seule, rattrapage)
+	move.l	turns,b_div		; puis BENCH_TURNS tours sans image (logique seule, rattrapage)
 	move.l	turns,b_n1
 	clr.l	b_skip
 	st	disp_skip
@@ -2233,8 +2233,8 @@ sums:		ds.l	2000
 sums_n:	ds.l	1
 	endc
 screen_front:	ds.l	1		; affiche
-rb_un:		ds.l	1		; replique suivante prete (repliques_boucle : brief_un, debrief_un)
-db_played:	ds.w	1		; debriefing du commandant joue (fm_avant_debrief)
+rb_un:		ds.l	1		; replique suivante prete (replies_loop : brief_un, debrief_un)
+db_played:	ds.w	1		; debriefing du commandant joue (fm_before_debrief)
 fu_arg:		ds.w	1		; funerailles : 1 le joueur, 0 un ailier (funerailles)
 tmn_held:	ds.b	128		; title menu : keys held (a press counts once)
 kb_held:	ds.b	128		; keys held (kb_next)
@@ -2249,12 +2249,12 @@ tmn_buttons:	ds.b	1		; mouse buttons last seen
 tmn_show:	ds.b	1		; cursor moved or screen changed : to be shown
 	even
 tmn_clean:	ds.b	64000		; the menu screen without the cursor
-at_held:	ds.b	128		; touches tenues au debut de l'attente du debriefing (attente_db)
+at_held:	ds.b	128		; touches tenues au debut de l'attente du debriefing (wait_db)
 screen_back:	ds.l	1		; en cours de dessin
-last:	ds.l	1		; horloge50 du dernier tour (pas de 2 ticks)
+last:	ds.l	1		;  du dernier tour (pas de 2 ticks)
 turns:		ds.l	1		; tours joues (lancement compris)
-launch_step:	ds.l	1		; pas du lancement (TrainSim : F_3b4ee_pas ; campagne : F_3c0bb_pas)
-launch_end:	ds.l	1		; fin du lancement et de l'etape (F_etape_fin, F_mission_fin)
+launch_step:	ds.l	1		; pas du lancement (TrainSim : F_3b4ee_step ; campagne : F_3c0bb_step)
+launch_end:	ds.l	1		; fin du lancement et de l'etape (F_stage_end, F_mission_end)
 brief_m:	ds.l	1		; briefing : donnees de la mission, replique en cours
 brief_k:	ds.w	1
 brief_credit:	ds.l	1		; pas de 70 Hz dus, x 5
@@ -2277,7 +2277,7 @@ screen_idx:	ds.b	64000		; ecran du jeu en index (VGA du PC)
 view_idx:	ds.b	320*200		; tampon de la vue (lignes de 320 octets ; Hornet : 105 lignes ; plein
 					;  ecran du pilote automatique : 128, de la mort : 200 ; table FE70)
 heap_far:	ds.b	$10000		; tas lointain (segments $8000-$8FFF)
-map_pc:	ds.w	$10000		; place de chaque octet du PC dans a5 (pc_mot)
+map_pc:	ds.w	$10000		; place de chaque octet du PC dans a5 (pc_word)
 	endc
 	ifd	DIAG
 diag_v:		ds.l	1

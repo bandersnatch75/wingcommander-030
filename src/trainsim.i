@@ -2,8 +2,8 @@
 ; wave forced at the start of a new campaign, ts_forced_wave : mission.i) : "Victory" (0x3b5c1, fireworks) and "Game Over"
 ; (0x3b755), the squadron high score table (9DB2) and the reset of a new campaign (0x37869), the
 ; name entry (0x411be) and the high score screen (0x412d2 ; drawn straight into the screen cut to the
-; text area of the cockpit, as the model). To include after mission.i, cockpit.i (aff_scaled_text),
-; death.i (m_image_cine, m_remplir), debriefing.i (F_74e5) and text.i.
+; text area of the cockpit, as the model). To include after mission.i, cockpit.i (disp_scaled_text),
+; death.i (m_image_cine, m_fill), debriefing.i (F_74e5) and text.i.
 
 TS_SPARKS	equ	$9B1E		; 30 sparks of 12 bytes : frame (-1 : free), x, y, colour, sound (long)
 TS_TABLE	equ	$9DB2		; 6 entries of 5 bytes : pilot (8 : the player), score (long)

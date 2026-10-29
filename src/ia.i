@@ -8,10 +8,10 @@
 ; adresses) ; resultat dans d0 (mot, etendu en mot long) ; d0-d3 et a0-a1 detruits ; d4-d7,
 ; a2-a4 et a6 gardes ; a5 = etat du vol (flight.i). Variables locales dans la pile (link a6) : les
 ; degats, explosions et collisions s'appellent en cascade.
-; Hors modele (crochets fournis par le programme) : pilote du son (crochet_son : d0 = son, d1 =
-; objet, d2 = priorite, d3 = volume -> d0 = poignee), affichages du cockpit (crochet_affichage :
-; d0 = offset de la fonction de l'original -> d0), branches non modelisees (vol_non_modelise :
-; d0 = code ; retour a nm_retour, pile nm_sp).
+; Hors modele (crochets fournis par le programme) : pilote du son (hook_sound : d0 = son, d1 =
+; objet, d2 = priorite, d3 = volume -> d0 = poignee), affichages du cockpit (hook_display :
+; d0 = offset de la fonction de l'original -> d0), branches non modelisees (flight_not_modelled :
+; d0 = code ; retour a nm_return, pile nm_sp).
 
 ; --- tableaux et variables de l'original (DGROUP) ------------------------------------------------
 O_RADIUS		equ	$C3B0		; mots par objet
@@ -183,9 +183,9 @@ m_fmul:	tst.b	flight_fast
 	bsr	flight_fmul
 	movem.l	(sp)+,d4-d6
 	rts
-; vol_fmul_r sans registre a garder (68030 / 68040 : mulu.l 64 bits) : d0 x d1 >> 8 -> d0 ;
+; flight_fmul_r sans registre a garder (68030 / 68040 : mulu.l 64 bits) : d0 x d1 >> 8 -> d0 ;
 ; detruit d1-d3.
-fm_r:	muls.l	d1,d3:d0		; (comme FM_SOMME)
+fm_r:	muls.l	d1,d3:d0		; (comme FM_SUM)
 	bpl.s	.p
 	add.l	#255,d0
 	bcc.s	.p
@@ -193,12 +193,12 @@ fm_r:	muls.l	d1,d3:d0		; (comme FM_SOMME)
 .p:	move.b	d3,d0
 	ror.l	#8,d0
 	rts
-m_fdiv:	tst.b	flight_fast		; (68030 / 68040 : divu.l 64 bits, comme vol_fdiv_r, sans
+m_fdiv:	tst.b	flight_fast		; (68030 / 68040 : divu.l 64 bits, comme flight_fdiv_r, sans
 	beq.s	.l			;  registre a garder ; b nul ou quotient de plus de 32 bits :
 	tst.l	d1			;  la division de l'original)
 	beq.s	.l
 	movem.l	d0-d1,-(sp)
-	move.l	d0,d3			; (divs.l 64 bits : comme vol_fdiv_r)
+	move.l	d0,d3			; (divs.l 64 bits : comme flight_fdiv_r)
 	moveq	#24,d2
 	asr.l	d2,d3
 	lsl.l	#8,d0
@@ -254,7 +254,7 @@ m_norm:	tst.b	fac_ready		; a0 normalise sur place ; d0 = 0 si nul
 	bsr	flight_normalise
 	movem.l	(sp)+,d4-d7/a0
 	rts
-.r:	bsr	flight_length_r		; (68030 / 68040, table des facteurs : comme vol_normaliser,
+.r:	bsr	flight_length_r		; (68030 / 68040, table des facteurs : comme flight_normalise,
 	tst.l	d0			;  sans registre a garder ; d0-d3 detruits)
 	beq.s	.f
 	move.l	d0,-(sp)		; (longueur)
@@ -444,8 +444,8 @@ v_frame:
 	move.l	d0,8(a3)
 	movem.l	(sp)+,d4/a2-a4
 	rts
-; v_repere sur 68030 / 68040 : les trois m_scal ecrits sur place (FM_SOMME), deux registres
-; gardes au lieu de quatre (memoire). Comme v_repere : a0 garde, a1 sur le troisieme axe.
+; v_frame sur 68030 / 68040 : les trois m_scal ecrits sur place (FM_SUM), deux registres
+; gardes au lieu de quatre (memoire). Comme v_frame : a0 garde, a1 sur le troisieme axe.
 v_frame_r:
 	movem.l	d4/a2,-(sp)
 	move.l	a1,a2			; sortie
@@ -795,7 +795,7 @@ F_44f12:
 	bne	.w
 	move.l	#$7fbc,d0
 	bra	.f
-.w:	move.l	d0,d1			; T = en_mot(fdiv(L, W))
+.w:	move.l	d0,d1			; T = en_word(fdiv(L, W))
 	move.l	d7,d0
 	bsr	m_fdiv
 	bsr	en_word
@@ -832,7 +832,7 @@ F_44f12:
 .kf:	move.w	d4,d0
 	ext.l	d0
 .f:	LEAVE_L
-.closest:				; d0.w = k -> en_mot(longueur(d + v x (k << 8)))
+.closest:				; d0.w = k -> en_word(longueur(d + v x (k << 8)))
 	ext.l	d0
 	asl.l	#8,d0
 	move.l	d0,-(sp)
@@ -1620,7 +1620,7 @@ F_4260f:
 
 G_GROUP	equ	$AE3C		; groupe : chef et ses ailiers (octets, fin -1)
 
-; d0.w = i : groupe de i dans G_GROUPE : i, puis les vaisseaux dont il est le chef (0x455ef).
+; d0.w = i : groupe de i dans G_GROUP : i, puis les vaisseaux dont il est le chef (0x455ef).
 F_455ef:
 	lea	G_GROUP(a5),a0
 	move.b	d0,(a0)+

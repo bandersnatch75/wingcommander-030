@@ -1,28 +1,28 @@
-; text.i - textes de Wing Commander en 68030 (polices, printf du jeu, paragraphes), au pixel pres
-; comme le modele tools-py/wc/wctext.py. A inclure apres pilots.i.
+; text.i - Wing Commander's texts in 68030 (fonts, the game's printf, paragraphs), to the pixel
+; like the model tools-py/wc/wctext.py. To include after pilots.i.
 ;
-; Contexte du texte courant : [0x80CC] = adresse dans le DGROUP de : +0 descripteur, +2 x, +4 y,
-; +6 police (pointeur lointain), +$A / +$B couleurs 1 et 2, +$C tampon d'une chaine, +$E sa fin,
-; +$10 alignement. Police (octets du PC) : +0 hauteur (mot petit-boutiste), +2 / +3 couleurs du
-; dessin, +4 + c largeur du caractere c, +$104 + c / +$204 + c octets bas / haut de la position de
-; son dessin. Table de recoloriage des caracteres de TM.DRV : aff_recol (256 octets, images.bin).
+; Context of the current text : [0x80CC] = address in the DGROUP of : +0 descriptor, +2 x, +4 y,
+; +6 font (far pointer), +$A / +$B colours 1 and 2, +$C buffer of a string, +$E its end,
+; +$10 alignment. Font (PC bytes) : +0 height (little-endian word), +2 / +3 colours of the
+; drawing, +4 + c width of character c, +$104 + c / +$204 + c low / high bytes of the position of
+; its drawing. Recolouring table of the characters of TM.DRV : disp_recol (256 bytes, images.bin).
 ;
-; printf (txt_printf) : a0 = format (octets, 0 a la fin), arguments dans txt_args (mots longs : un
-; mot par argument du PC ; %s : decalage dans le DGROUP, ou adresse 68030 avec le bit 31) ; sortie :
-; txt_sortie = 0 l'ecran (caracteres), 1 le tampon du contexte (0x109b2).
+; printf (txt_printf) : a0 = format (bytes, 0 at the end), arguments in txt_args (longs : one
+; word per argument on the PC ; %s : offset in the DGROUP, or 68030 address with bit 31) ; output :
+; txt_output = 0 the screen (characters), 1 the context's buffer (0x109b2).
 
 TX_CTX		equ	$80CC
-TX_WIDTH		equ	$80DE		; mot ajoute a x pour le test du bord droit (0xd91e)
+TX_WIDTH		equ	$80DE		; word added to x for the right edge test (0xd91e)
 
 	section	text
 
-; contexte -> a1 (adresse), police -> a2 (adresse). Modifie d0-d1/a0.
+; context -> a1 (address), font -> a2 (address). Modifies d0-d1/a0.
 tx_ctx:
 	moveq	#0,d0
 	move.w	TX_CTX(a5),d0
 	lea	(a5,d0.l),a1
 	move.l	6(a1),d0
-	cmp.l	tx_pol_key,d0		; (meme police que la fois precedente : adresse gardee)
+	cmp.l	tx_pol_key,d0		; (same font as the previous time : address kept)
 	bne.s	.c
 	move.l	tx_pol_addr,a2
 	rts
@@ -32,7 +32,7 @@ tx_ctx:
 	move.l	a0,tx_pol_addr
 	rts
 
-; hauteur de la police a2 -> d0.w
+; height of font a2 -> d0.w
 tx_top:
 	moveq	#0,d0
 	move.b	1(a2),d0
@@ -40,7 +40,7 @@ tx_top:
 	move.b	(a2),d0
 	rts
 
-; descripteur du contexte a1 -> a0 (garde d0)
+; descriptor of context a1 -> a0 (keeps d0)
 tx_desc:
 	move.l	d0,-(sp)
 	moveq	#0,d0
@@ -49,7 +49,7 @@ tx_desc:
 	move.l	(sp)+,d0
 	rts
 
-; 0xd948 : x = x0 du descripteur
+; 0xd948 : x = x0 of the descriptor
 tx_return:
 	move.l	a1,-(sp)
 	moveq	#0,d0
@@ -60,7 +60,7 @@ tx_return:
 	move.l	(sp)+,a1
 	rts
 
-; 0xd955 : x = x0 ; y += hauteur (bas de la zone atteint : defilement, non modelise)
+; 0xd955 : x = x0 ; y += height (bottom of the area reached : scrolling, not modelled)
 tx_line:
 	movem.l	d2/a1-a2,-(sp)
 	bsr	tx_return
@@ -76,7 +76,7 @@ tx_line:
 .nm:	movem.l	(sp)+,d2/a1-a2
 	NONMOD	63
 
-; 0xd8f2 : caractere d0.b (13 : retour, 10 : ligne suivante). Garde d2-d7/a2-a6.
+; 0xd8f2 : character d0.b (13 : return, 10 : next line). Keeps d2-d7/a2-a6.
 tx_chr:
 	and.w	#$ff,d0
 	cmp.w	#13,d0
@@ -84,8 +84,8 @@ tx_chr:
 	cmp.w	#10,d0
 	beq	tx_line
 	movem.l	d2/d4-d7/a2-a4,-(sp)
-	move.w	d0,d7			; caractere
-.r:	moveq	#0,d0			; (tx_ctx sur place quand la police est la meme)
+	move.w	d0,d7			; character
+.r:	moveq	#0,d0			; (tx_ctx in place when the font is the same)
 	move.w	TX_CTX(a5),d0
 	lea	(a5,d0.l),a1
 	move.l	6(a1),d0
@@ -104,29 +104,29 @@ tx_chr:
 	ble.s	.ok
 	bsr	tx_line
 	bra.s	.r
-.ok:	moveq	#0,d0			; (tx_haut)
+.ok:	moveq	#0,d0			; (tx_top)
 	move.b	1(a2),d0
 	lsl.w	#8,d0
 	move.b	(a2),d0
-	move.w	d0,d6			; hauteur
+	move.w	d0,d6			; height
 	move.w	4(a1),d5		; y
 	add.w	d5,d0
 	cmp.w	$a(a0),d0
 	bgt	.f
-	; glyphe (TM entree 0, 0x4925)
+	; glyph (TM entry 0, 0x4925)
 	move.w	(a1),p_desc
 	clr.w	p_dclip
-	move.l	a1,a4			; (surface ne change que d0-d1/a0-a1)
+	move.l	a1,a4			; (surface only changes d0-d1/a0-a1)
 	bsr	surface
 	move.l	a4,a1
 	moveq	#0,d4
-	move.b	4(a2,d7.w),d4		; largeur
-	subq.w	#1,d6			; (hauteur - 1)
+	move.b	4(a2,d7.w),d4		; width
+	subq.w	#1,d6			; (height - 1)
 	bmi	.x
-	tst.b	s_kind		; zone du caractere a marquer : lignes y a y + h - 1, colonnes
-	beq.s	.mf			; x a x + largeur - 1 (display.i, recopie de la vue) ; reunie
-	move.w	d5,d1			; a la marque en attente si memes lignes et colonnes contigues
-	add.w	d6,d1			; (txm_vider)
+	tst.b	s_kind		; area of the character to mark : lines y to y + h - 1, columns
+	beq.s	.mf			; x to x + width - 1 (display.i, copy of the view) ; merged
+	move.w	d5,d1			; with the pending mark if same lines and adjacent columns
+	add.w	d6,d1			; (txm_clear)
 	move.w	2(a1),d2
 	move.w	d2,d0
 	add.w	d4,d0
@@ -139,9 +139,9 @@ tx_chr:
 	bne.s	.mv
 	move.w	txm_x1,a0
 	addq.w	#1,a0
-	cmp.w	a0,d2			; (debut au plus a la colonne qui suit la marque
+	cmp.w	a0,d2			; (start at most at the column after the mark
 	bgt.s	.mv
-	move.w	txm_x0,a0		;  et fin au moins a la colonne qui la precede)
+	move.w	txm_x0,a0		;  and end at least at the column before it)
 	subq.w	#1,a0
 	cmp.w	a0,d0
 	blt.s	.mv
@@ -160,9 +160,9 @@ tx_chr:
 	move.w	d0,txm_x1
 	st	txm_n
 .mf:
-	move.w	$a(a1),d0		; glyphe compile deja la ? (jeu police / couleurs, puis
-	cmp.l	txg_derp,a2		;  caractere ; sans sauvegarde de registres) ; meme jeu que
-	bne.s	.gc			;  le caractere precedent : ses pointeurs
+	move.w	$a(a1),d0		; glyph already compiled ? (set font / colours, then
+	cmp.l	txg_derp,a2		;  character ; without saving registers) ; same set as
+	bne.s	.gc			;  the previous character : its pointers
 	cmp.w	txg_derc,d0
 	bne.s	.gc
 	move.l	txg_dert,a3
@@ -188,24 +188,24 @@ tx_chr:
 	beq.s	.gl
 	move.l	d1,a3
 	bra.s	.gd
-.gl:	bsr	tx_glyph		; -> a3 : glyphe compile (points opaques, ligne par ligne)
+.gl:	bsr	tx_glyph		; -> a3 : compiled glyph (opaque points, line by line)
 .gd:
 	moveq	#0,d0
 	move.l	s_table,a0
 	move.w	(a0,d5.w*2),d0
-	add.w	2(a1),d0		; (comme pixel_adr : decalage 16 bits)
+	add.w	2(a1),d0		; (like pixel_addr : 16-bit offset)
 	move.l	s_base,a0
-	add.l	d0,a0			; premiere ligne ; les suivantes a PAS octets (tables lineaires)
+	add.l	d0,a0			; first line ; the next ones STEP bytes apart (linear tables)
 	moveq	#0,d2
-.row:	move.w	(a3)+,d1		; nombre de points opaques de la ligne
+.row:	move.w	(a3)+,d1		; number of opaque points of the line
 	bra.s	.p2
-.p:	move.b	(a3)+,d2		; colonne, puis couleur
+.p:	move.b	(a3)+,d2		; column, then colour
 	move.b	(a3)+,(a0,d2.w)
 .p2:	dbra	d1,.p
 	lea	STEP(a0),a0
 	addq.w	#1,d5
 	dbra	d6,.row
-.x:	move.w	2(a1),d0		; x += largeur, borne a x1
+.x:	move.w	2(a1),d0		; x += width, bounded by x1
 	add.w	d4,d0
 	moveq	#0,d1			; (tx_desc)
 	move.w	(a1),d1
@@ -217,21 +217,21 @@ tx_chr:
 .f:	movem.l	(sp)+,d2/d4-d7/a2-a4
 	rts
 
-; Glyphes compiles (memoire : le vrai 030 paie chaque acces) : pour une police, deux couleurs de
-; contexte et un caractere, les seuls points opaques, ligne par ligne : (nombre, puis colonne << 8 |
-; couleur par point), en mots. Couleur : celle de la police si les couleurs du contexte sont celles
-; de la police (copie directe, tous les points), sinon la table de recoloriage de TM.DRV (couleurs
-; 1 et 2 de la police remplacees, $FF transparent), comme 0x4925 : memes points par construction.
-; TXG_JEUX jeux (police, couleurs) gardes, remplaces tour a tour ; reserve TXG_RESERVE octets (tout
-; efface quand elle est pleine).
+; Compiled glyphs (memory : the real 030 pays for each access) : for a font, two context
+; colours and a character, only the opaque points, line by line : (number, then column << 8 |
+; colour per point), in words. Colour : the font's if the context's colours are those
+; of the font (direct copy, all the points), else the recolouring table of TM.DRV (colours
+; 1 and 2 of the font replaced, $FF transparent), like 0x4925 : same points by construction.
+; TXG_SETS sets (font, colours) kept, replaced in turn ; reserve of TXG_RESERVE bytes (all
+; cleared when it is full).
 TXG_SETS	equ	4
 TXG_RESERVE	equ	32768
 
-; a1 = contexte, a2 = police, d7.w = caractere, d4.w = largeur, d6.w = hauteur - 1 -> a3 = glyphe
-; compile. Garde les autres registres.
+; a1 = context, a2 = font, d7.w = character, d4.w = width, d6.w = height - 1 -> a3 = compiled
+; glyph. Keeps the other registers.
 tx_glyph:
 	movem.l	d0-d7/a0-a2/a4,-(sp)
-.deb:	move.w	$a(a1),d0		; couleurs du contexte
+.deb:	move.w	$a(a1),d0		; colours of the context
 	lea	txg_sets,a4
 	moveq	#TXG_SETS-1,d1
 .j:	cmp.l	(a4),a2
@@ -240,8 +240,8 @@ tx_glyph:
 	beq.s	.jt
 .jn:	addq.l	#8,a4
 	dbra	d1,.j
-	bsr	txg_new		; -> a4 : jeu (police, couleurs) neuf
-.jt:	move.l	a4,d1			; jeu k : pointeurs txg_ptrs + 1024 k, table txg_tables + 256 k
+	bsr	txg_new		; -> a4 : new set (font, colours)
+.jt:	move.l	a4,d1			; set k : pointers txg_ptrs + 1024 k, table txg_tables + 256 k
 	sub.l	#txg_sets,d1
 	move.l	d1,d2
 	lsl.l	#7,d1
@@ -250,7 +250,7 @@ tx_glyph:
 	add.l	d1,a3
 	move.l	(a3,d7.w*4),d3
 	bne	.ok
-	move.l	txg_free,a0		; compiler : place pour (1 + largeur) x hauteur mots au plus
+	move.l	txg_free,a0		; compile : room for (1 + width) x height words at most
 	move.w	d4,d1
 	addq.w	#1,d1
 	move.w	d6,d0
@@ -260,22 +260,22 @@ tx_glyph:
 	add.l	a0,d1
 	cmp.l	#txg_reserve+TXG_RESERVE,d1
 	bls.s	.place
-	bsr	txg_clear		; (reserve pleine : tout recommence)
+	bsr	txg_clear		; (reserve full : everything starts again)
 	bra	.deb
 .place:	move.l	a0,(a3,d7.w*4)
 	move.l	a0,d3
 	lea	txg_tables,a3
-	add.l	d2,a3			; table de recoloriage du jeu
-	moveq	#0,d0			; dessin du caractere dans la police
+	add.l	d2,a3			; recolouring table of the set
+	moveq	#0,d0			; drawing of the character in the font
 	move.b	$204(a2,d7.w),d0
 	lsl.w	#8,d0
 	move.b	$104(a2,d7.w),d0
 	lea	(a2,d0.l),a1
-	move.w	6(a4),d5		; 1 : copie directe
-.l:	move.l	a0,a2			; (nombre de points de la ligne, rempli a la fin)
+	move.w	6(a4),d5		; 1 : direct copy
+.l:	move.l	a0,a2			; (number of points of the line, filled in at the end)
 	addq.l	#2,a0
-	moveq	#0,d2			; compte
-	moveq	#0,d7			; colonne
+	moveq	#0,d2			; count
+	moveq	#0,d7			; column
 	bra.s	.c2
 .c:	moveq	#0,d0
 	move.b	(a1)+,d0
@@ -300,27 +300,27 @@ tx_glyph:
 	move.l	txg_res,a3
 	rts
 
-; nouveau jeu (police a2, couleurs du contexte a1) a la place suivante -> a4. Detruit d0-d1/a0.
+; new set (font a2, colours of context a1) at the next place -> a4. Destroys d0-d1/a0.
 txg_new:
 	moveq	#0,d0
 	move.w	txg_turn,d0
 	addq.w	#1,txg_turn
 	and.w	#TXG_SETS-1,txg_turn
-	clr.l	txg_derp		; (jeu remplace)
+	clr.l	txg_derp		; (set replaced)
 	move.l	d0,d1
 	lsl.l	#3,d0
 	lea	txg_sets,a4
 	add.l	d0,a4
 	move.l	a2,(a4)
 	move.w	$a(a1),4(a4)
-	lsl.l	#7,d0			; (8 k << 7 = 1024 k) : pointeurs du jeu effaces
+	lsl.l	#7,d0			; (8 k << 7 = 1024 k) : pointers of the set cleared
 	lea	txg_ptrs,a0
 	add.l	d0,a0
 	move.w	#256-1,d0
 .z:	clr.l	(a0)+
 	dbra	d0,.z
-	lsl.l	#8,d1			; table de recoloriage : celle de TM.DRV, couleurs 1 et 2 de la
-	lea	txg_tables,a0		; police remplacees par celles du contexte
+	lsl.l	#8,d1			; recolouring table : TM.DRV's, colours 1 and 2 of the
+	lea	txg_tables,a0		; font replaced by those of the context
 	add.l	d1,a0
 	move.l	a0,-(sp)
 	lea	disp_recol,a3
@@ -334,7 +334,7 @@ txg_new:
 	moveq	#0,d0
 	move.b	3(a2),d0
 	move.b	$b(a1),(a0,d0.w)
-	clr.w	6(a4)			; copie directe si les couleurs sont celles de la police
+	clr.w	6(a4)			; direct copy if the colours are the font's
 	move.b	$a(a1),d0
 	cmp.b	2(a2),d0
 	bne.s	.f
@@ -344,7 +344,7 @@ txg_new:
 	move.w	#1,6(a4)
 .f:	rts
 
-; tous les jeux et la reserve effaces (init_affichage, reserve pleine). Garde les registres.
+; all the sets and the reserve cleared (init_display, reserve full). Keeps the registers.
 txg_clear:
 	movem.l	d0/a0,-(sp)
 	lea	txg_sets,a0
@@ -357,7 +357,7 @@ txg_clear:
 	movem.l	(sp)+,d0/a0
 	rts
 
-; caractere d0.b ajoute au tampon du contexte (0xd8bc). Garde les registres sauf d0.
+; character d0.b added to the context's buffer (0xd8bc). Keeps the registers except d0.
 tx_buffer:
 	movem.l	d1/a0-a1,-(sp)
 	moveq	#0,d1
@@ -372,13 +372,13 @@ tx_buffer:
 	movem.l	(sp)+,d1/a0-a1
 	rts
 
-; sortie d'un caractere d0.b selon txt_sortie
+; output of a character d0.b according to txt_output
 tx_output:
 	tst.w	txt_output
 	bne	tx_buffer
 	bra	tx_chr
 
-; chaine d'octets a0 (0 a la fin) vers la sortie
+; string of bytes a0 (0 at the end) to the output
 tx_string:
 	move.l	a0,-(sp)
 .c:	move.l	(sp),a0
@@ -390,14 +390,14 @@ tx_string:
 .f:	addq.l	#4,sp
 	rts
 
-; argument suivant -> d0.l (txt_parg)
+; next argument -> d0.l (txt_parg)
 tx_arg:
 	move.l	txt_parg,a0
 	move.l	(a0)+,d0
 	move.l	a0,txt_parg
 	rts
 
-; d0.l = valeur, d1.w = 1 : signee -> chaine decimale dans txt_nombre, a0 = son debut
+; d0.l = value, d1.w = 1 : signed -> decimal string in txt_number, a0 = its start
 tx_dec:
 	lea	txt_number+16,a0
 	clr.b	-(a0)
@@ -418,7 +418,7 @@ tx_dec:
 	move.b	#'-',-(a0)
 .f:	rts
 
-; d0.w -> chaine hexadecimale (majuscules) dans txt_nombre, a0
+; d0.w -> hexadecimal string (upper case) in txt_number, a0
 tx_hex:
 	lea	txt_number+16,a0
 	clr.b	-(a0)
@@ -431,7 +431,7 @@ tx_hex:
 	rts
 .chiffres:	dc.b	"0123456789ABCDEF"
 
-; 0x1074e : format a0, arguments txt_args. Garde d2-d7/a2-a6.
+; 0x1074e : format a0, arguments txt_args. Keeps d2-d7/a2-a6.
 txt_printf:
 	movem.l	d2-d7/a2-a4,-(sp)
 	move.l	#txt_args,txt_parg
@@ -445,7 +445,7 @@ txt_printf:
 .pc:	move.b	(a3)+,d3		; code
 	moveq	#0,d0
 	move.w	TX_CTX(a5),d0
-	lea	(a5,d0.l),a4		; contexte
+	lea	(a5,d0.l),a4		; context
 	cmp.b	#'X',d3
 	bne.s	.y
 	bsr	tx_arg
@@ -545,7 +545,7 @@ txt_printf:
 .f:	movem.l	(sp)+,d2-d7/a2-a4
 	rts
 
-; 0x109b2 : comme txt_printf, vers le tampon du contexte (+$C, fin en +$E)
+; 0x109b2 : like txt_printf, to the context's buffer (+$C, end at +$E)
 txt_buffer:
 	movem.l	d0/a1,-(sp)
 	moveq	#0,d0
@@ -558,7 +558,7 @@ txt_buffer:
 	clr.w	txt_output
 	rts
 
-; largeur du caractere d0.b de la police du contexte -> d0.w
+; width of character d0.b of the context's font -> d0.w
 tx_width_chr:
 	movem.l	d1/a0-a2,-(sp)
 	move.w	d0,-(sp)
@@ -570,22 +570,22 @@ tx_width_chr:
 	movem.l	(sp)+,d1/a0-a2
 	rts
 
-; 0xd596 / 0xd5a9 : paragraphe, chaine d0.l (pointeur lointain) ; alignement [ctx + $10] : 0
-; gauche, 1 droite, 2 centre, autre : non modelise. Variables de l'original (DGROUP) : 80E2
-; (chaine), 80E6 (position), 80E8 / 80EA (ligne), 80EC / 80EE (x0, x1), 80F0 (alignement), 80F3
-; (place), 80F5 (largeur).
+; 0xd596 / 0xd5a9 : paragraph, string d0.l (far pointer) ; alignment [ctx + $10] : 0
+; left, 1 right, 2 centre, other : not modelled. Variables of the original (DGROUP) : 80E2
+; (string), 80E6 (position), 80E8 / 80EA (line), 80EC / 80EE (x0, x1), 80F0 (alignment), 80F3
+; (room), 80F5 (width).
 txt_paragraph:
 	movem.l	d2-d7/a2-a4,-(sp)
-	move.w	d0,$80E2(a5)		; (deux mots du PC : decalage, segment)
+	move.w	d0,$80E2(a5)		; (two PC words : offset, segment)
 	swap	d0
 	move.w	d0,$80E4(a5)
 	swap	d0
 	bsr	far_addr
-	move.l	a0,a3			; chaine (octets)
+	move.l	a0,a3			; string (bytes)
 	clr.w	$80E6(a5)
 	moveq	#0,d0
 	move.w	TX_CTX(a5),d0
-	lea	(a5,d0.l),a4		; contexte
+	lea	(a5,d0.l),a4		; context
 	move.b	$10(a4),$80F0(a5)
 	moveq	#0,d0
 	move.w	(a4),d0
@@ -625,11 +625,11 @@ txt_paragraph:
 	bra.s	.pl
 .over:	addq.w	#1,d6
 	move.w	d6,$80EA(a5)
-.pl:	move.w	$80EE(a5),d0		; place = x1 - x + 1
+.pl:	move.w	$80EE(a5),d0		; room = x1 - x + 1
 	sub.w	2(a4),d0
 	addq.w	#1,d0
 	move.w	d0,$80F3(a5)
-	moveq	#0,d5			; largeur de la ligne
+	moveq	#0,d5			; width of the line
 	moveq	#0,d6
 	move.w	$80E8(a5),d6
 .lg:	cmp.w	$80EA(a5),d6
@@ -641,11 +641,11 @@ txt_paragraph:
 	bra.s	.lg
 .lg2:	move.w	d5,$80F5(a5)
 	moveq	#0,d6
-	move.w	$80E8(a5),d6		; debut
+	move.w	$80E8(a5),d6		; start
 	move.b	$80F0(a5),d0
 	cmp.b	#1,d0
 	bne.s	.c2
-	tst.b	(a3,d6.l)		; droite
+	tst.b	(a3,d6.l)		; right
 	beq.s	.d0
 	move.w	$80F5(a5),d1
 	cmp.w	$80F3(a5),d1
@@ -672,7 +672,7 @@ txt_paragraph:
 	bra.s	.tr
 .c0:	tst.b	d0
 	bne.s	.nm
-.tr:	cmp.w	$80EA(a5),d6		; caracteres de la ligne
+.tr:	cmp.w	$80EA(a5),d6		; characters of the line
 	bhs.s	.tf
 	move.b	(a3,d6.l),d0
 	beq.s	.tf
@@ -698,8 +698,8 @@ txt_paragraph:
 .nm:	movem.l	(sp)+,d2-d7/a2-a4
 	NONMOD	64
 
-; 0x7597 : paragraphe d'une chaine du DGROUP d0.w au contexte d1.w en (d2.w, d3.w), alignement
-; d4.b ; +$C et +$10 du contexte rendus ensuite.
+; 0x7597 : paragraph of a string of the DGROUP d0.w with context d1.w at (d2.w, d3.w), alignment
+; d4.b ; +$C and +$10 of the context given back afterwards.
 txt_7597:
 	movem.l	d2-d7/a2-a4,-(sp)
 	moveq	#0,d5
@@ -721,7 +721,7 @@ txt_7597:
 	movem.l	(sp)+,d2-d7/a2-a4
 	rts
 
-; 0x32b1 : d0.w signe -> chaine decimale au DGROUP d1.w (0 a la fin) -> d0.w = d1
+; 0x32b1 : signed d0.w -> decimal string in the DGROUP d1.w (0 at the end) -> d0.w = d1
 txt_itoa:
 	movem.l	d1-d2/a0-a1,-(sp)
 	ext.l	d0
@@ -743,21 +743,21 @@ txt_parg:	ds.l	1
 txt_output:	ds.w	1
 txt_number:	ds.b	16
 tx_table:	ds.b	256
-tx_key_p:	ds.l	1		; police et couleurs de tx_table
+tx_key_p:	ds.l	1		; font and colours of tx_table
 tx_key_c:	ds.w	1
-txg_sets:	ds.l	TXG_SETS*2	; (police.l, couleurs.w, copie.w) par jeu
-txg_derp:	ds.l	1		; dernier jeu trouve par tx_car : police (0 : aucun),
-txg_dert:	ds.l	1		;  ses pointeurs, ses couleurs
+txg_sets:	ds.l	TXG_SETS*2	; (font.l, colours.w, copy.w) per set
+txg_derp:	ds.l	1		; last set found by tx_chr : font (0 : none),
+txg_dert:	ds.l	1		;  its pointers, its colours
 txg_derc:	ds.w	1
-txg_ptrs:	ds.l	TXG_SETS*256	; glyphe compile de chaque caractere (0 : pas encore)
-txg_tables:	ds.b	TXG_SETS*256	; table de recoloriage de chaque jeu
+txg_ptrs:	ds.l	TXG_SETS*256	; compiled glyph of each character (0 : not yet)
+txg_tables:	ds.b	TXG_SETS*256	; recolouring table of each set
 txg_free:	ds.l	1
 txg_res:	ds.l	1
 txg_turn:	ds.w	1
 txg_reserve:	ds.b	TXG_RESERVE
 	even
-tx_pol_key:	ds.l	1		; police (pointeur lointain) et son adresse (tx_ctx)
+tx_pol_key:	ds.l	1		; font (far pointer) and its address (tx_ctx)
 tx_pol_addr:	ds.l	1
-disp_recol:	ds.b	256		; recoloriage des caracteres (TM.DRV cs:0x4819)
+disp_recol:	ds.b	256		; recolouring of the characters (TM.DRV cs:0x4819)
 	even
 	section	text

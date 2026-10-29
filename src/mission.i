@@ -6,7 +6,7 @@
 ; d'images = poignees non nulles ((fichier | 0x100) << 16 | bloc + 1), budget d'images de la machine de
 ; reference, geometrie de la vue dans le fichier du cockpit. A inclure apres flight.i, ia.i,
 ; combat.i, loop.i.
-; Donnees (tools-py/wc/make_mission.py, depuis la copie du joueur), a l'etiquette donnees_mission :
+; Donnees (tools-py/wc/make_mission.py, depuis la copie du joueur), a l'etiquette data_mission :
 ;   +0 : 4 mots longs, decalages des parties : missions, cockpits, tailles des blocs, decor ;
 ;   missions : mot (nombre), par mission : serie, numero, 6 blocs : destination, taille (mots),
 ;   octets (pairs) ; cockpits : nombre, par cockpit : classe, destination, taille, octets ;
@@ -1342,8 +1342,8 @@ F_6d7d:					; pas, ecran recopie (B0 <= 1), rendu -> d0
 .r:	bra	F_6b06
 
 ; Lancement (0x3b4ee) : 40 pas (0x6d7d), le nom de la mission grossissant (0x3e516, 0x53bb :
-; affichage) ; en trois temps pour qu'un programme puisse montrer chaque pas : F_3b4ee_debut,
-; F_3b4ee_pas (40 fois), F_3b4ee_fin.
+; affichage) ; en trois temps pour qu'un programme puisse montrer chaque pas : F_3b4ee_start,
+; F_3b4ee_step (40 fois), F_3b4ee_end.
 LAUNCH_STEP	equ	$28
 F_3b4ee:
 	move.l	d4,-(sp)
@@ -1421,8 +1421,8 @@ F_3c0bb:
 	dbra	d4,.l
 	move.l	(sp)+,d4
 	bra	F_3c0bb_end
-; (en trois temps, pour qu'un programme puisse montrer chaque pas : F_3c0bb_debut, F_3c0bb_pas
-; 25 fois, F_3c0bb_fin)
+; (en trois temps, pour qu'un programme puisse montrer chaque pas : F_3c0bb_start, F_3c0bb_step
+; 25 fois, F_3c0bb_end)
 F_3c0bb_start:
 	move.l	#$7eeb,d0
 	bsr	call_display
@@ -1453,7 +1453,7 @@ F_3c0bb_step:
 	lea	tube_v,a2
 	moveq	#4-1,d0
 .t:	move.w	d0,-(sp)
-	move.w	(a2),tube_n		; (tube a la distance tube_n : aff_3c000, cockpit.i)
+	move.w	(a2),tube_n		; (tube a la distance tube_n : disp_3c000, cockpit.i)
 	move.l	#$3c000,d0
 	bsr	call_display
 	move.w	tube_step,d0
@@ -1482,8 +1482,8 @@ F_3c0bb_end:
 	bra	call_display
 
 ; d0.w = a, d1.w = b : mission b de la serie a de la campagne (0x40514 : a = C256, b = C255) :
-; preparation, lancement, debut de la boucle (0x6e29(-1)) ; en trois temps aussi : F_mission_debut
-; (d0, d1 : preparation, debut du lancement), F_3c0bb_pas (25 fois), F_mission_fin.
+; preparation, lancement, debut de la boucle (0x6e29(-1)) ; en trois temps aussi : F_mission_start
+; (d0, d1 : preparation, debut du lancement), F_3c0bb_step (25 fois), F_mission_end.
 ; d0.w = serie, d1.w = mission : etat de la campagne avant la mission (l'original : chargement de la
 ; partie) : table des series (mission.bin, cle $200 : CAMP.000 bloc 1) en DFCE (9A88), C256, C255.
 ; Garde d0-d1.
@@ -1520,7 +1520,7 @@ F_mission_end:
 	bra	F_loop_start
 
 ; Une etape du TrainSim (0x41adb), jusqu'au premier tour de la boucle ; en trois temps aussi :
-; F_etape_debut (preparation, debut du lancement), F_3b4ee_pas (40 fois), F_etape_fin.
+; F_stage_start (preparation, debut du lancement), F_3b4ee_step (40 fois), F_stage_end.
 F_stage_trainsim:
 	move.l	d4,-(sp)
 	bsr	F_stage_start
@@ -1573,5 +1573,5 @@ launch_size: ds.w	1		; taille du nom de la mission (400 a 100)
 tube_v:		ds.w	4		; lancement de la campagne : distances du tube (0x3c0bb)
 tube_step:	ds.w	1
 tube_k:		ds.w	1		; (numero du pas du lancement)
-tube_n:		ds.w	1		; (distance passee a l'affichage du tube : aff_3c000)
+tube_n:		ds.w	1		; (distance passee a l'affichage du tube : disp_3c000)
 	section	text

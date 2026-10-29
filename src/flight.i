@@ -6,7 +6,7 @@
 ; l'original (DGROUP), mais en ordre 68000 (mots et mots longs grand-boutistes). Tables lues dans
 ; le WC.EXE du joueur : cosinus (3C92), arc cosinus (3D48), arbre des hypotenuses (3F54, 4008,
 ; 4060, 40BC, 416E). Pas d'instruction absente du 68060 (mulu.l / divu.l 64 bits), sauf dans les
-; chemins rapides de vol_fmul / vol_fdiv, pris seulement si vol_rapide (mis par le programme sur
+; chemins rapides de flight_fmul / flight_fdiv, pris seulement si flight_fast (mis par le programme sur
 ; 68030 / 68040 ; meme resultat au bit pres : 200 000 cas, bords compris, 2026-10-24).
 ;
 ; Conventions : arguments et resultat dans d0 / d1 (vecteurs : a0, a1 ; sortie a2) ; d2-d6
@@ -15,8 +15,8 @@
 T_COS		equ	$3C92		; 91 mots : cos 0..90 degres (256 = 1)
 T_ACOS		equ	$3D48		; 257 mots : arc cosinus de 0 a 1 (8.8), degres
 T_LINKS		equ	$3F54		; octets : fils gauche / droit des noeuds (2 par noeud)
-T_ROOT	equ	$3F4A		; somme 64 bits de vol_hypot (laissee a 0)
-T_ROOT_N	equ	$3F52		; nombre d'appels de vol_hypot
+T_ROOT	equ	$3F4A		; somme 64 bits de flight_hypot (laissee a 0)
+T_ROOT_N	equ	$3F52		; nombre d'appels de flight_hypot
 T_KEYS		equ	$4008		; mots : cles des noeuds
 T_CLE0		equ	$4060		; cle du noeud de depart (0x2A)
 T_FACTORS	equ	$40BC		; mots : facteurs (8.8) des noeuds
@@ -109,9 +109,9 @@ flight_fdiv_l:
 	neg.l	d0
 .f:	rts
 
-; vol_fmul par muls.l 64 bits (68030 / 68040) : produit d5:d0, bits 8 a 39.
+; flight_fmul par muls.l 64 bits (68030 / 68040) : produit d5:d0, bits 8 a 39.
 flight_fmul_r:
-	muls.l	d1,d5:d0		; (produit signe 64 bits : FM_SOMME, ia.i)
+	muls.l	d1,d5:d0		; (produit signe 64 bits : FM_SUM, ia.i)
 	bpl.s	.p
 	add.l	#255,d0
 	bcc.s	.p
@@ -120,9 +120,9 @@ flight_fmul_r:
 	ror.l	#8,d0
 	rts
 
-; vol_fdiv par divs.l 64 bits (68030 / 68040) : (a << 8) / b tronque vers zero = signe x
+; flight_fdiv par divs.l 64 bits (68030 / 68040) : (a << 8) / b tronque vers zero = signe x
 ; (|a| << 8) / |b| de l'original ; b nul ou quotient hors de 32 bits signes : la division de
-; l'original (vol_fdiv_l), avec les arguments d'origine.
+; l'original (flight_fdiv_l), avec les arguments d'origine.
 flight_fdiv_r:
 	tst.l	d1
 	beq	flight_fdiv_l
@@ -177,7 +177,7 @@ flight_factor:
 	beq	flight_factor_f0
 	and.l	#$ffff,d1
 	divu.w	d0,d1			; q = B / A (A < 2^16, B < 2^16)
-	tst.b	fac_ready		; (table des 65 536 quotients : vol_facteurs_prets)
+	tst.b	fac_ready		; (table des 65 536 quotients : flight_factors_ready)
 	beq.s	fac_tree
 	moveq	#0,d0
 	move.w	d1,d0
@@ -221,12 +221,12 @@ fac_tree:
 	move.w	T_FACTORS(a5,d5.w),d0
 	rts
 
-; Table des facteurs pour les 65 536 quotients (fac_arbre de chacun), une fois au lancement (tables
-; de l'arbre dans a5) : vol_facteur n'y fait plus qu'une lecture. Meme resultat par construction.
+; Table des facteurs pour les 65 536 quotients (fac_tree de chacun), une fois au lancement (tables
+; de l'arbre dans a5) : flight_factor n'y fait plus qu'une lecture. Meme resultat par construction.
 flight_factors_ready:
 	movem.l	d0-d7/a0,-(sp)
 	lea	fac_table,a0
-	moveq	#0,d7			; (fac_arbre detruit d2-d6)
+	moveq	#0,d7			; (fac_tree detruit d2-d6)
 .q:	move.w	d7,d1
 	move.l	a0,-(sp)
 	bsr	fac_tree
@@ -257,7 +257,7 @@ mul32x16_8:
 ; a0 -> vecteur (3 mots longs) ; d0 = longueur approchee (0x8e41) : hypotenuses successives
 ; depuis la plus grande composante (x max : z puis y ; y max : x puis z ; z max : x puis y).
 flight_length:
-	tst.b	fac_ready		; (table des facteurs : vol_longueur_r, qui garde plus de
+	tst.b	fac_ready		; (table des facteurs : flight_length_r, qui garde plus de
 	bne	flight_length_r		;  registres que celle-ci)
 	movem.l	d7/a1,-(sp)
 	move.l	(a0),d0
@@ -299,7 +299,7 @@ flight_length:
 	movem.l	(sp)+,d7/a1
 	rts
 
-; vol_longueur avec la table des facteurs (fac_pret) : meme calcul, sans sauvegarde de registres
+; flight_length avec la table des facteurs (fac_ready) : meme calcul, sans sauvegarde de registres
 ; ni appel de mul32x16_8 (memoire : chaque mot de bus compte sur le vrai 030). Garde d4-d7/a0-a1 ;
 ; d0-d3 detruits. (m_long, m_norm.)
 MUL16_8	macro				; d0 x d1.w >> 8 -> d0 (comme mul32x16_8) ; detruit d2
@@ -311,8 +311,8 @@ MUL16_8	macro				; d0 x d1.w >> 8 -> d0 (comme mul32x16_8) ; detruit d2
 	lsl.l	#8,d0
 	add.l	d2,d0
 	endm
-; vol_facteur sur place, table des facteurs prete (fac_pret) : d0 = A, d1 = B -> d0.l = facteur ;
-; detruit d1-d3 (memes etapes que vol_facteur).
+; flight_factor sur place, table des facteurs prete (fac_ready) : d0 = A, d1 = B -> d0.l = facteur ;
+; detruit d1-d3 (memes etapes que flight_factor).
 FACTOR_R	macro
 	moveq	#8,d2
 	move.l	d0,d3
@@ -470,7 +470,7 @@ flight_normalise:
 	moveq	#1,d0
 .nul:	rts
 
-; d0.w = n (non signe) -> d0.w = nombre de 0 a n (0x86b6 : registre a decalage, E_HASARD).
+; d0.w = n (non signe) -> d0.w = nombre de 0 a n (0x86b6 : registre a decalage, E_RANDOM).
 flight_random:
 	and.l	#$ffff,d0
 	beq.s	.f
@@ -499,7 +499,7 @@ flight_random:
 .f:	rts
 
 ; d0 = a, d1 = b (24.8) -> d0 = racine entiere de a^2 + b^2 (0x8cd1 : somme 64 bits, racine par
-; paires de bits, reste garde 32 bits comme l'original) ; T_RACINE laissee a 0, T_RACINE_N + 1.
+; paires de bits, reste garde 32 bits comme l'original) ; T_ROOT laissee a 0, T_ROOT_N + 1.
 flight_hypot:
 	movem.l	d7/a0,-(sp)
 	bsr.s	.carre			; d0 -> d3:d2 = d0^2
@@ -576,7 +576,7 @@ flight_hypot:
 	move.l	(sp)+,d1
 	rts
 
-; d0.w = angle (degres, -360..359) -> d0.w = cosinus (256 = 1) (0x8b45) ; vol_sin : sinus (0x8ae9).
+; d0.w = angle (degres, -360..359) -> d0.w = cosinus (256 = 1) (0x8b45) ; flight_sin : sinus (0x8ae9).
 flight_cos:
 	ext.l	d0
 	bpl.s	.p
@@ -627,7 +627,7 @@ flight_table:
 	ext.l	d0
 	rts
 
-; d0 = x (24.8 ; mot bas utilise) -> d0.w = arc cosinus (degres, 0x8bcb) ; vol_asin : arc sinus
+; d0 = x (24.8 ; mot bas utilise) -> d0.w = arc cosinus (degres, 0x8bcb) ; flight_asin : arc sinus
 ; (0x8ba1). |x| > 1 : |x| rendu tel quel.
 flight_acos:
 	moveq	#0,d1
@@ -694,7 +694,7 @@ CLASSES		equ	$49DC		; fiches des classes, 0x6F octets
 G_SOUND_PC	equ	$9152		; poignee du son de la postcombustion (mot long)
 G_ACC		equ	$BB82		; pas d'acceleration du joueur (vecteur)
 
-; d0.w = objet -> vo_i, et pointeurs vo_pos, vo_vit, vo_droite, vo_haut, vo_avant ; a4 = fiche
+; d0.w = objet -> vo_i, et pointeurs vo_pos, vo_speed, vo_right, vo_top, vo_front ; a4 = fiche
 ; de la classe. Detruit d0, d1.
 flight_object:
 	move.w	d0,vo_i
@@ -739,7 +739,7 @@ flight_rotate:
 	move.w	(sp)+,d0
 	bsr	flight_sin
 	move.l	d0,vt_s
-	moveq	#0,d7			; (composante ; vol_fmul garde d7)
+	moveq	#0,d7			; (composante ; flight_fmul garde d7)
 .k:	move.l	(a0,d7.w),d0		; a.c
 	move.l	vt_c,d1
 	bsr	flight_fmul
@@ -1279,9 +1279,9 @@ flight_hold:
 
 	section	bss
 flight_fast:	ds.b	1		; 1 : mulu.l / divu.l 64 bits (68030, 68040 ; pas le 68060)
-fac_ready:	ds.b	1		; 1 : fac_table remplie (vol_facteurs_prets)
+fac_ready:	ds.b	1		; 1 : fac_table remplie (flight_factors_ready)
 	even
-fac_table:	ds.w	$10000		; facteur de chaque quotient (vol_facteur)
+fac_table:	ds.w	$10000		; facteur de chaque quotient (flight_factor)
 	even
 vo_i:		ds.w	1
 vo_pos:		ds.l	1

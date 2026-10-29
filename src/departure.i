@@ -1,8 +1,8 @@
 ; departure.i - affichage du debut d'une etape en 68030 : ecran et contextes de texte poses au
-; demarrage du jeu (init_ecran : 0x3fd1b, curseur 0xe3cb), chargement du cockpit (0x3f068 : images,
+; demarrage du jeu (init_screen : 0x3fd1b, curseur 0xe3cb), chargement du cockpit (0x3f068 : images,
 ; table des vues, descripteurs, contextes, champs, tampons), cockpit a l'ecran (0x3ea73), couleurs
 ; (0x3e9f7) ; frontieres a la maniere du Falcon (world.py : poignees, tas proche dans le DGROUP,
-; tas lointain, tampon de la vue). pc_mot : mot du PC a une adresse quelconque du DGROUP (carte).
+; tas lointain, tampon de la vue). pc_word : mot du PC a une adresse quelconque du DGROUP (carte).
 ; Au pixel pres comme le modele (cockpit.py, instruments.py, world.py). A inclure apres
 ; instruments.i.
 
@@ -33,8 +33,8 @@ alloc_far:
 	clr.w	d0
 	rts
 
-; 0xdc35 : tampon de la vue (descripteur A812, decoupe deja posee) : segment VUE_SEG, table des
-; lignes TABLE_VUE (PAS octets par ligne), rempli du fond
+; 0xdc35 : tampon de la vue (descripteur A812, decoupe deja posee) : segment VIEW_SEG, table des
+; lignes TABLE_VIEW (PAS octets par ligne), rempli du fond
 alloc_view:
 	lea	C_VIEW(a5),a0
 	move.w	#VIEW_SEG,(a0)
@@ -693,7 +693,7 @@ disp_3ea73:
 
 ; --- mot du PC a une adresse quelconque (carte) -------------------------------------------------
 ; d0.w = adresse dans le DGROUP -> d0.w = mot petit-boutiste du PC qui y est (les champs de la
-; carte sont en ordre 68000 : aff_carte donne, pour chaque octet du PC, sa place dans a5)
+; carte sont en ordre 68000 : disp_map donne, pour chaque octet du PC, sa place dans a5)
 pc_word:
 	movem.l	d1/a0,-(sp)
 	move.l	disp_map,a0
@@ -711,7 +711,7 @@ pc_word:
 	movem.l	(sp)+,d1/a0
 	rts
 
-; aff_carte (64 K mots) depuis la carte d'images.bin (fichier $FFFF, bloc 2 : (adresse, nombre,
+; disp_map (64 K mots) depuis la carte d'images.bin (fichier $FFFF, bloc 2 : (adresse, nombre,
 ; taille) en mots, fin 0)
 init_map:
 	move.l	disp_map,a0
@@ -769,7 +769,7 @@ images_block:
 	add.l	d0,a0
 	rts
 
-; Affichage pret : images.bin en aff_images, tampons aff_ecran / aff_vue / aff_tas, aff_carte
+; Affichage pret : images.bin en disp_images, tampons disp_screen / disp_view / disp_heap, disp_map
 ; (128 Ko) ; table de recoloriage, palette de depart, trigonometrie de SUPERTM, carte.
 init_display:
 	movem.l	d2-d4/a2,-(sp)

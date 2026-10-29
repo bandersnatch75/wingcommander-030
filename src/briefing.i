@@ -2,12 +2,12 @@
 ; repliques de BRIEFING.000, scenes (salle, commandant, gros plans, plan de navigation) et leurs
 ; animations, sous-titres. Sous-titre comme l'original (check_briefing.py : 24 repliques sur 24 au
 ; pixel pres) : police 0 de FONTS.FNT (gardee en 9EB4), paragraphe centre en y = 160, couleur du
-; parleur (table 2E34), codes remplaces (0x355e4). Animations (check_anim.py) : brief_pas, un pas par
+; parleur (table 2E34), codes remplaces (0x355e4). Animations (check_anim.py) : brief_step, un pas par
 ; retour de balayage du VGA de l'original (70 Hz), durees en ticks de 60 Hz (pas = duree x 7 / 6).
 ; Donnees : mission.bin, 6e partie (make_mission.py) : par mission, serie, numero, nombre de
 ; repliques, taille des chaines (octets) ; repliques de 12 octets (scene, parleur, c, 0, duree en
 ; ticks de 60 Hz, decalages du texte, de la phonetique, de l'animation) ; chaines. A inclure apres
-; cockpit.i (LOCAUX, CHIFFRES) et ia.i (m_hasard).
+; cockpit.i (LOCAUX, CHIFFRES) et ia.i (m_random).
 
 BR_Y		equ	160		; haut du sous-titre
 BR_END		equ	254		; scene de fin
@@ -89,7 +89,7 @@ brief_start:
 .cf:	rts
 .desc:	dc.w	$A000,TABLE_VGA+48,0,0,319,127,0,$A000
 
-; a0 = briefing, d0.w = k : replique k prete a etre jouee (brief_pas ; scene de la precedente : -1
+; a0 = briefing, d0.w = k : replique k prete a etre jouee (brief_step ; scene de la precedente : -1
 ; pour la premiere)
 brief_play:
 	movem.l	d4/a3,-(sp)
@@ -565,7 +565,7 @@ debrief_start:
 	LEAVE
 
 ; d0.w = k -> d0.w = replique jouee (conditions : brief_condition, sauts sans jouer), -1 a la fin ;
-; la replique est prete (brief_jouer).
+; la replique est prete (brief_play).
 debrief_reply:
 	ENTER
 	move.w	d0,d4
@@ -1195,12 +1195,12 @@ brief_dec:
 
 ; --- animations (modele : briefing.jouer ; check_anim.py) ----------------------------------------
 
-BR_IMAGE	equ	2		; brief_pas : image a montrer
+BR_IMAGE	equ	2		; brief_step : image a montrer
 BR_STEP		equ	1		; pas sans image
 BR_LMAX		equ	128		; elements d'une liste (phonetique, animation : 67 au plus)
 
-; Un pas de la replique preparee par brief_jouer (l'original : un retour de balayage du VGA, 70 Hz)
-; -> d0 = BR_IMAGE, BR_PAS, ou 0 (replique finie). Premier pas : 1659, fin du plan, scene preparee si
+; Un pas de la replique preparee par brief_play (l'original : un retour de balayage du VGA, 70 Hz)
+; -> d0 = BR_IMAGE, BR_STEP, ou 0 (replique finie). Premier pas : 1659, fin du plan, scene preparee si
 ; elle change (gros plans, commandant, salle : image montree), sous-titre ; puis l'animation de la
 ; scene ; enfin l'attente de la duree (0x7adb).
 brief_step:
@@ -1758,14 +1758,14 @@ br_lpas:
 brief_digits:	ds.b	8
 brief_desc:	ds.b	16		; (descripteur de la scene garde pendant le plan)
 	even
-br_rep:		ds.l	1		; replique en cours (brief_jouer)
+br_rep:		ds.l	1		; replique en cours (brief_play)
 br_txt:		ds.l	1		; son texte, sa phonetique, son animation
 br_phon:	ds.l	1
 br_anim:	ds.l	1
 br_scene:	ds.w	1
 br_prev:	ds.w	1		; scene de la precedente (-1 : premiere)
-br_last_scene:	ds.w	1		; scene de la derniere replique jouee (brief_jouer)
-db_m:		ds.l	1		; repliques du debriefing (debrief_debut)
+br_last_scene:	ds.w	1		; scene de la derniere replique jouee (brief_play)
+db_m:		ds.l	1		; repliques du debriefing (debrief_start)
 br_duration:	ds.w	1		; duree en pas de 70 Hz
 br_phase:	ds.w	1		; 0 debut, 1 animation, 2 attente, 3 finie
 br_n:		ds.w	1		; trame, ou pas d'attente restants

@@ -316,8 +316,8 @@ jauge:
 
 ; Images des jauges (decoupe du descripteur A854, sur l'ecran) : une image sautee si cette case
 ; (jauge x 2 + partie) l'a deja dessinee avec le meme descripteur (decoupe comprise), la meme
-; position, la meme image, et que rien d'autre n'a ecrit dans sa decoupe depuis (jg_salir, appele
-; par marquer_zone, pixel_adr et su_recopier) : memes operations de peinture sur la meme zone, memes
+; position, la meme image, et que rien d'autre n'a ecrit dans sa decoupe depuis (jg_dirty, appele
+; par mark_zone, pixel_addr et su_copy) : memes operations de peinture sur la meme zone, memes
 ; points. d0.w = case (< 0 : tm_image) ; jg_image1 : partie 1.
 JG_N		equ	16
 JG_T		equ	24		; descripteur (12 octets), p_x/p_y, p_img, p_idx, valide, sale
@@ -391,7 +391,7 @@ jg_clear:
 	move.w	#JG_N*JG_T/2-1,d0
 .z:	clr.w	(a0)+
 	dbra	d0,.z
-	lea	jg_cells+10,a0		; y1 des cases vides = -$8000 (jg_salir : jamais touchees)
+	lea	jg_cells+10,a0		; y1 des cases vides = -$8000 (jg_dirty : jamais touchees)
 	moveq	#JG_N-1,d0
 .y:	move.w	#-$8000,(a0)
 	lea	JG_T(a0),a0
@@ -717,7 +717,7 @@ light_24217:
 	rts
 
 ; --- champs de texte ------------------------------------------------------------------------------
-; 0x215e6 : rectangle (d0, d1) - (d2, d3) de l'ecran rempli de p_coul (TM 11 sur une copie du
+; 0x215e6 : rectangle (d0, d1) - (d2, d3) de l'ecran rempli de p_col (TM 11 sur une copie du
 ; descripteur), s'il n'est pas vide
 rect_215e6:
 	cmp.w	d2,d0
@@ -1643,7 +1643,7 @@ disp_24bba:
 	bra	end_249ea
 .nm2:	NONMOD	95
 
-; Tour sans image (aff_sauter : rattrapage de VOL.PRG) : de 0x24bba, ce qui change l'etat du jeu
+; Tour sans image (disp_skip : rattrapage de VOL.PRG) : de 0x24bba, ce qui change l'etat du jeu
 ; seulement (world.py, instruments.F_24bba_logique) : cible, pannes, points de navigation, et en vue
 ; du cockpit : alarme, distance du radar (0x230d2), suivi du point choisi (ecran de droite deja en
 ; mode 5), voyant AUTO, communications ; fin de mission.
@@ -2174,7 +2174,7 @@ end_249ea:
 	section	bss
 jg_cells:	ds.b	JG_N*JG_T	; (jg_image)
 jg_owner:	ds.l	1		; case en train de dessiner (0 : aucune)
-jg_bx0:		ds.w	1		; boite des cases (jg_salir ; vide : jg_vider)
+jg_bx0:		ds.w	1		; boite des cases (jg_dirty ; vide : jg_clear)
 jg_by0:		ds.w	1
 jg_bx1:		ds.w	1
 jg_by1:		ds.w	1

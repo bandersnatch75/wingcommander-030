@@ -2,7 +2,7 @@
 ; effacement 0x8897), viseur et marques de la cible (0x23c9e, 0x23753, 0x23de7) avec le
 ; verrouillage des missiles (0x234a7), textes du TrainSim (0x6bfa), vue recopiee a l'ecran
 ; (0x53bb), "Get Ready" (0x3e516), aiguillage des affichages appeles par la logique
-; (aff_crochet : offset dans d0, comme appel_affichage). Au pixel pres comme le modele (view.py,
+; (disp_hook : offset dans d0, comme call_display). Au pixel pres comme le modele (view.py,
 ; cockpit.py, world.py). A inclure apres pilots.i, text.i ; instruments : instruments.i.
 ; Conventions de ia.i (d0-d3/a0-a1 detruits, d4-d7/a2-a4 gardes, a5 = DGROUP).
 
@@ -30,7 +30,7 @@ C_TEAM	equ	$BE94
 
 	section	text
 
-; p_coul = couleur du fond de la vue
+; p_col = couleur du fond de la vue
 col_bg:
 	moveq	#0,d0
 	move.b	C_BG(a5),d0
@@ -94,7 +94,7 @@ disp_8818:
 ; (0x8818 de l'original : tant qu'il en reste, la plus grande profondeur parmi les 64 objets non
 ; pris, a egalite le plus petit indice ; fin a profondeur nulle : 4 096 lectures au pire. Ici un
 ; seul passage et un tri par insertion des profondeurs non nulles : meme liste, memes marques
-; V_PRIS ; vrai 030 : 2,15 ms par tour, 5,7 fois Hatari, 2026-10-24.)
+; V_TAKEN ; vrai 030 : 2,15 ms par tour, 5,7 fois Hatari, 2026-10-24.)
 
 ; parametres de l'objet bx = d4 (vue, angle, echelle, drapeaux, image)
 param_object:
@@ -206,7 +206,7 @@ disp_53bb:
 ; 0x6cd6 : bande du haut de la vue remplie du fond (TM 17), sous les textes du TrainSim.
 disp_strip:
 	ifd	SCORE_SCREEN
-	rts				; (variante : score hors de la vue, aff_6bae)
+	rts				; (variante : score hors de la vue, disp_6bae)
 	endc
 	move.w	#C_VIEW,p_desc
 	clr.w	p_dclip
@@ -222,7 +222,7 @@ ch_ds:	and.l	#$ffff,d0
 	lea	(a5,d0.l),a0
 	rts
 
-; sprintf "%0ld" / "%ld" du mot long d0 -> aff_nb (chaine), a0 = aff_nb
+; sprintf "%0ld" / "%ld" du mot long d0 -> disp_nb (chaine), a0 = disp_nb
 disp_ld:
 	movem.l	d1-d2/a1,-(sp)
 	moveq	#1,d1
@@ -240,7 +240,7 @@ disp_ld:
 ; Variante Performance (comme Beast) : la ligne est ecrite sur l'ecran, centree sur le mur au-dessus
 ; du cadre de la vue (meme police, bande a elle remplie une fois), et seule la fin changee du
 ; score et du temps est refaite a chaque image (positions par la table des largeurs de la police).
-; Une autre ecriture dans la bande (sc_salir : marquer_zone, pixel_adr, su_recopier) la fait
+; Une autre ecriture dans la bande (sc_dirty : mark_zone, pixel_addr, su_copy) la fait
 ; refaire entiere. Plus de bande ni de texte dans la vue ; le contexte du texte est laisse comme
 ; l'original le laisse (la vue, apres "1 UP", y = 10).
 SC_DX		equ	44		; decalage de la ligne (10 - fin de "1 UP" ~222 : centree sur 160)
@@ -935,7 +935,7 @@ disp_234a7:
 .r:	LEAVE
 
 ; cos / sin de l'original (0x8b45 / 0x8ae9) : d0.w = angle -> d0.w ; hors de 0..359 (apres + 360
-; une fois) : mot du PC lu hors de la table, comme l'original (pc_mot).
+; une fois) : mot du PC lu hors de la table, comme l'original (pc_word).
 disp_cos:
 	tst.w	d0
 	bpl.s	.a
@@ -991,8 +991,8 @@ disp_sin:
 	add.w	#$3C92,d0
 	bra	pc_word
 
-; 0x23753 : marques autour de l'objet o. Arguments : am_coul, am_obj (octet), am_cadre,
-; am_verrou, am_marge, am_rect (DGROUP : 4 mots, x0 = $8001 : aucune marque).
+; 0x23753 : marques autour de l'objet o. Arguments : am_col, am_obj (octet), am_frame,
+; am_lock, am_margin, am_rect (DGROUP : 4 mots, x0 = $8001 : aucune marque).
 disp_23753:
 	ENTER
 	move.b	am_obj+1,d0
@@ -1180,7 +1180,7 @@ disp_23753:
 	move.w	#-$7fff,(a2)
 	LEAVE
 
-; segment (d0, d1) - (d2, a3.w) de la vue a la couleur p_coul
+; segment (d0, d1) - (d2, a3.w) de la vue a la couleur p_col
 am_line:
 	move.w	d0,p_x
 	move.w	d1,p_y
@@ -1640,13 +1640,13 @@ disp_221a9:
 	clr.w	$CA48(a5)
 	rts
 
-; --- aiguillage des affichages (crochet_affichage) -----------------------------------------------
+; --- aiguillage des affichages (hook_display) -----------------------------------------------
 ; d0 = offset de la fonction de l'original -> d0 (0)
 disp_hook:
 	tst.b	disp_skip
 	bne	.skip
-.t:	move.l	d0,d1			; entree de la table de hachage (aff_hache_init) : une lecture
-	lsr.l	#5,d1			; au lieu de parcourir aff_table (memoire : le vrai 030 paie
+.t:	move.l	d0,d1			; entree de la table de hachage (disp_hash_init) : une lecture
+	lsr.l	#5,d1			; au lieu de parcourir disp_table (memoire : le vrai 030 paie
 	eor.l	d0,d1			; chaque acces)
 	and.w	#63,d1
 	lsl.w	#4,d1
@@ -1657,7 +1657,7 @@ disp_hook:
 	move.l	4(a0),a1
 	movem.l	d4-d7/a2-a4,-(sp)
 	ifd	BENCH
-	move.w	8(a0),-(sp)		; (mesure : Timer C cumule par affichage, aff_prof)
+	move.w	8(a0),-(sp)		; (mesure : Timer C cumule par affichage, disp_prof)
 	move.l	$4ba.w,-(sp)
 	jsr	(a1)
 	move.l	$4ba.w,d0
@@ -1672,8 +1672,8 @@ disp_hook:
 .z:	moveq	#0,d0
 	rts
 
-; tour sans image (aff_sauter, flight_game.s : rattrapage) : les affichages qui ne font que dessiner
-; sont sautes ; les instruments sont reduits a ce qui change l'etat du jeu (aff_24bba_logique :
+; tour sans image (disp_skip, flight_game.s : rattrapage) : les affichages qui ne font que dessiner
+; sont sautes ; les instruments sont reduits a ce qui change l'etat du jeu (disp_24bba_logic :
 ; cible, pannes ; campagne : navigation, alarme, AUTO, communications, fin de mission),
 ; 0x23c9e au verrouillage (0x234a7, minuterie 6638) : ce qu'ils changent de l'etat du jeu (world.py,
 ; 1 000 tours, 4 adversaires, une image sur 2, 3 ou 4 : logique identique). Le reste passe.
@@ -1700,10 +1700,10 @@ disp_hook:
 	moveq	#0,d0
 	rts
 
-; (crochet_rapide, ia.i) comme aff_crochet, mais garde lui-meme d1-d3/a0-a1 (appel_affichage n'a
+; (hook_fast, ia.i) comme disp_hook, mais garde lui-meme d1-d3/a0-a1 (call_display n'a
 ; plus rien a sauver) : rien pour un affichage saute ou sans effet, tout pour un vrai affichage.
 disp_hook_r:
-	movem.l	d1/a0,-(sp)		; entree de la table de hachage (aff_hache_init)
+	movem.l	d1/a0,-(sp)		; entree de la table de hachage (disp_hash_init)
 	move.l	d0,d1
 	lsr.l	#5,d1
 	eor.l	d0,d1
@@ -1730,7 +1730,7 @@ disp_nothing:
 	rts
 
 ; table de hachage des affichages (64 entrees de 16 octets : offset, routine, rang * 8 dans
-; aff_table ; vide : 0), cle (offset ^ offset >> 5) & 63, sans collision pour aff_table (verifie ici :
+; disp_table ; vide : 0), cle (offset ^ offset >> 5) & 63, sans collision pour disp_table (verifie ici :
 ; collision -> NONMOD 200).
 disp_hash_init:
 	lea	disp_hash,a0
@@ -1753,7 +1753,7 @@ disp_hash_init:
 	move.l	d0,(a0)
 	move.l	4(a1),4(a0)
 	move.w	d2,8(a0)
-	movem.l	a1,-(sp)		; (sautee dans un tour sans image : dans aff_sautes)
+	movem.l	a1,-(sp)		; (sautee dans un tour sans image : dans disp_skipped)
 	lea	disp_skipped,a1
 .sa:	move.l	(a1)+,d1
 	beq.s	.sa2
@@ -1819,8 +1819,8 @@ am_loc:		ds.w	4
 disp_nb:		ds.b	16
 disp_skip:	ds.b	1		; 1 : tour sans image (flight_game.s)
 	even
-disp_hash:	ds.l	64*4		; (aff_hache_init)
+disp_hash:	ds.l	64*4		; (disp_hash_init)
 	ifd	BENCH
-disp_prof:	ds.l	2*32		; (mesure : ticks du Timer C par entree d'aff_table, 1 sur 2)
+disp_prof:	ds.l	2*32		; (mesure : ticks du Timer C par entree d'disp_table, 1 sur 2)
 	endc
 	section	text

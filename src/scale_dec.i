@@ -3,9 +3,9 @@
 ; classe par trace : tete, routine, phases ; noms des variables de l'original : c559 / c558
 ; pixels d'ecran restants du pixel courant, c56f / c571 place restante en x / y, dra bords
 ; franchis 1 gauche 2 haut 4 droite 8 bas, x565 / y567 pas sautes a l'entree).
-; Entree (agr_segment) : d0 = decalage en y, d1 = decalage en x (signes par la famille), d3 =
+; Entree (enl_segment) : d0 = decalage en y, d1 = decalage en x (signes par la famille), d3 =
 ; f4a6, d4 = f4a7, a6 = segment. Phases en registres : d1 = bl, d2 = bh, d3 = dl, d4 = ch,
-; d5 = dh, d6 = ah, d7 = cl, a0 = ech_clip, a1 = pixel, a2 = (Xd, Yd), a3 = palette, a5 = X,
+; d5 = dh, d6 = ah, d7 = cl, a0 = scl_clip, a1 = pixel, a2 = (Xd, Yd), a3 = palette, a5 = X,
 ; a6 = couleur ; mots hauts : d5 = -c56f, d6 = -c571, d7 = -c559 / -c558 (d5 a d7 n'y servent
 ; qu'en octets ; decompte add.l #$10000, encore > 0 : bmi), d1 a d3 : pixel suivant (DC_PREP).
 ; Retour dans la routine non decoupee (routine + 4) quand plus aucun bord n'est a craindre.
@@ -254,7 +254,7 @@ DC_REGS	macro
 	endm
 
 ; colonnes : d0.w = c571, a2 = Y de l'adresse -> mot haut de d6, a2 = (X, Y), a5 = X, a1 =
-; pixels, a3 = palette (a5 = ech_vars a l'entree)
+; pixels, a3 = palette (a5 = scl_vars a l'entree)
 dc_reg_c:
 	neg.w	d0
 	swap	d6

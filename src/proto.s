@@ -326,7 +326,7 @@ ships:
 	lea	payload+P_ANGLES,a0
 	move.w	(a0,d0.l),scl_angle
 	ifd	ANGLE0
-	clr.w	scl_angle		; (mesure : sans rotation, par rot_droit)
+	clr.w	scl_angle		; (mesure : sans rotation, par rot_straight)
 	endc
 	move.l	target,scl_target
 	lea	payload+P_IMAGES_R,a0
@@ -567,7 +567,7 @@ cockpit_strip:
 DIRTY_MAX	equ	8
 SLOT_T		equ	6+DIRTY_MAX*8
 
-; -> sale_cour : emplacement de l'ecran cible (adresse.l, nombre.w, rectangles x0, y0, x1, y1)
+; -> dirty_cur : emplacement de l'ecran cible (adresse.l, nombre.w, rectangles x0, y0, x1, y1)
 dirty_slot:
 	lea	dirty_slots,a0
 	move.l	target,d0
@@ -636,7 +636,7 @@ note_rect:
 	move.w	#STRIP_Y1,(a0)
 	rts
 
-; Boite d'un vaisseau droit (dessiner_vaisseau) : (a2) = x, y, echelle, image ; X0 = x - (G x s
+; Boite d'un vaisseau droit (draw_ship) : (a2) = x, y, echelle, image ; X0 = x - (G x s
 ; >> 8), largeur (L x s >> 8) + 1, de meme en y ; limitee a la bande. Garde les registres.
 box_right:
 	movem.l	d0-d7/a0,-(sp)
@@ -1031,7 +1031,7 @@ last:	ds.l	1
 rest:		ds.l	1		; tick de 50 Hz pas encore consomme (pas de 2 ticks)
 step:		ds.w	1		; etat : pas du scenario
 c2p_n:		ds.w	1
-v_s:		ds.w	1		; (dessiner_vaisseau) echelle 8.8
+v_s:		ds.w	1		; (draw_ship) echelle 8.8
 v_x0:		ds.w	1
 v_accx:		ds.b	1
 		even

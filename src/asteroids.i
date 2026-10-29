@@ -1,21 +1,21 @@
-; asteroids.i - champs d'asteroides et de mines (overlay 0x48610 ; modele : tools-py/wc/asteroids.py)
-; Zones enregistrees par une vague (0x49150 : table CDF6, 0x14 octets : type 0x16 asteroides / 0x17
-; mines, centre, rayon (+0xE, +0x10), nombre (+0x12) ; BFF6 zones), zone ou se trouve le joueur (C362,
-; 0x49196, tous les 16 pas), objets crees autour de lui et remplaces au fil du vol (0x490b7, depuis le
-; decor 0x2a9a6 : 20 places 6610, objets 10-60), rendus quand il s'eloigne (0x48fcb). Mines (classe
-; 0x21) : elles foncent sur le joueur (0x48f3e). Asteroide touche : eclats (classe 0x28, 0x2b816).
+; asteroids.i - asteroid and mine fields (overlay 0x48610 ; model : tools-py/wc/asteroids.py)
+; Areas recorded by a wave (0x49150 : table CDF6, 0x14 bytes : type 0x16 asteroids / 0x17
+; mines, centre, radius (+0xE, +0x10), number (+0x12) ; BFF6 areas), area where the player is (C362,
+; 0x49196, every 16 steps), objects created around him and replaced along the flight (0x490b7, from
+; the scenery 0x2a9a6 : 20 places 6610, objects 10-60), given back when he moves away (0x48fcb). Mines (class
+; 0x21) : they rush at the player (0x48f3e). Asteroid hit : fragments (class 0x28, 0x2b816).
 
 A_ZONES		equ	$CDF6
 A_NZONES	equ	$BFF6
 A_ZONE		equ	$C362
-A_PLACES	equ	$6610		; 20 octets : objets du champ (-1 : libre)
-A_SPEED	equ	$39A2		; vitesse du joueur (0x2d1ed)
-A_NUMBER	equ	$39A4		; objets du champ
-A_O3F		equ	$3F		; objet de calcul (place d'un nouvel objet)
+A_PLACES	equ	$6610		; 20 bytes : objects of the field (-1 : free)
+A_SPEED	equ	$39A2		; speed of the player (0x2d1ed)
+A_NUMBER	equ	$39A4		; objects of the field
+A_O3F		equ	$3F		; computation object (place of a new object)
 
 	section	text
 
-; d0.w = type, a0 = centre, d1.w = rayon, d2.w = nombre : zone de la vague (0x49150 ; 7 au plus).
+; d0.w = type, a0 = centre, d1.w = radius, d2.w = number : area of the wave (0x49150 ; 7 at most).
 F_49150:
 	move.w	A_NZONES(a5),d3
 	cmp.w	#7,d3
@@ -32,7 +32,7 @@ F_49150:
 	addq.w	#1,A_NZONES(a5)
 .f:	rts
 
-; d0.w = s : objet du champ rendu (0x4879a).
+; d0.w = s : object of the field given back (0x4879a).
 F_4879a:
 	bsr	F_286e6
 	move.w	A_NUMBER(a5),d0
@@ -42,7 +42,7 @@ F_4879a:
 .p:	move.w	d0,A_NUMBER(a5)
 	rts
 
-; zone quittee : objets du champ rendus (0x487be).
+; area left : objects of the field given back (0x487be).
 F_487be:
 	move.l	d4,-(sp)
 	moveq	#0,d4
@@ -57,7 +57,7 @@ F_487be:
 	move.l	(sp)+,d4
 	rts
 
-; -> d0 = |0x19 - vitesse| x 2 (0x487e5).
+; -> d0 = |0x19 - speed| x 2 (0x487e5).
 F_487e5:
 	moveq	#$19,d0
 	sub.w	A_SPEED(a5),d0
@@ -66,7 +66,7 @@ F_487e5:
 .p:	add.w	d0,d0
 	rts
 
-; -> d0 = min(0x14, hasard(7) + 10) (0x487f8).
+; -> d0 = min(0x14, random(7) + 10) (0x487f8).
 F_487f8:
 	moveq	#7,d0
 	bsr	m_random
@@ -76,8 +76,8 @@ F_487f8:
 	moveq	#$14,d0
 .f:	rts
 
-; d0.w = s, d1.w = retourner : axes de s permutes au hasard (une chance sur deux dans chaque sens),
-; avant retourne une fois sur deux si demande (0x48818).
+; d0.w = s, d1.w = flip : axes of s permuted at random (one chance in two in each direction),
+; front flipped one time in two if asked (0x48818).
 F_48818:
 	ENTER_L 12
 	move.w	d0,d4
@@ -122,7 +122,7 @@ F_48818:
 	bsr	v_neg
 .f:	LEAVE_L
 
-; a0 = mot : ramene a un multiple de d0.w (reste signe) (0x48964).
+; a0 = word : brought to a multiple of d0.w (signed remainder) (0x48964).
 F_48964:
 	move.w	(a0),d1
 	ext.l	d1
@@ -131,7 +131,7 @@ F_48964:
 	sub.w	d1,(a0)
 	rts
 
-; a0 = centre, a1 = point, d0.w = r -> d0 = 1 si le point est a moins de r du centre (0x2840a).
+; a0 = centre, a1 = point, d0.w = r -> d0 = 1 if the point is less than r from the centre (0x2840a).
 a_in:
 	move.w	d0,-(sp)
 	move.l	a1,d1
@@ -146,22 +146,22 @@ a_in:
 	move.w	(sp)+,d0
 	bra	F_8ee0
 
-; a0 = zone, a1 = point -> d0 = 1 si le point est dans la zone + 0x10CC (0x48c7b).
+; a0 = area, a1 = point -> d0 = 1 if the point is inside the area + 0x10CC (0x48c7b).
 F_48c7b:
 	move.w	$e(a0),d0
 	add.w	#$10cc,d0
 	addq.l	#2,a0
 	bra.s	a_in
 
-; d0.w = s, a0 = point, d1.w = devant : nouvel objet s du champ en a0 (0x4897a) : asteroide (classe
-; 0x22-0x26 au hasard) ou mine (0x21). devant : cap vers la position future du joueur, vitesse pour
-; l'y rencontrer ; sinon cap vers le centre de la zone, axes au hasard, recule d'au plus 1000 x avant.
+; d0.w = s, a0 = point, d1.w = ahead : new object s of the field at a0 (0x4897a) : asteroid (class
+; 0x22-0x26 at random) or mine (0x21). ahead : heading towards the future position of the player, speed to
+; meet him there ; else heading towards the centre of the area, random axes, moved back by at most 1000 x front.
 F_4897a:
 	ENTER_L 12
 	move.w	d0,d4
-	move.w	d1,d6			; devant
+	move.w	d1,d6			; ahead
 	move.l	a0,a3
-	moveq	#$21,d5			; classe
+	moveq	#$21,d5			; class
 	move.w	A_ZONE(a5),d0
 	cmp.w	#$16,(a5,d0.l)
 	bne.s	.c
@@ -178,18 +178,18 @@ F_4897a:
 	bsr	v_copy
 	cmp.w	#$21,d5
 	bne.s	.a
-	moveq	#0,d6			; mine : cap sur le joueur, axes au hasard
+	moveq	#0,d6			; mine : heading at the player, random axes
 	move.w	d4,d0
 	lea	O_POS(a5),a0
 	bsr	p_orient
 	move.w	d4,d0
 	moveq	#1,d1
 	bsr	F_48818
-	moveq	#2,d7			; (vitesse)
+	moveq	#2,d7			; (speed)
 	bra	.v
 .a:	tst.w	d6
 	beq	.z
-	moveq	#$f,d0			; devant le joueur
+	moveq	#$f,d0			; ahead of the player
 	bsr	m_random
 	move.w	d0,d3
 	move.b	$bff4(a5),d1
@@ -211,7 +211,7 @@ F_4897a:
 .a2:	cmp.w	d0,d7
 	bge.s	.a3
 	move.w	d0,d7
-.a3:	lea	O_SPEED(a5),a0		; p = position future du joueur
+.a3:	lea	O_SPEED(a5),a0		; p = future position of the player
 	lea	-12(a6),a1
 	bsr	v_copy
 	move.l	a1,a0
@@ -225,7 +225,7 @@ F_4897a:
 	move.w	d4,d0
 	lea	-12(a6),a0
 	bsr	p_orient
-	OV	O_POS,d4,a0,d0		; distance de p a s (0x27db2)
+	OV	O_POS,d4,a0,d0		; distance from p to s (0x27db2)
 	lea	a_tmp,a1
 	move.l	(a0),(a1)
 	move.l	4(a0),4(a1)
@@ -250,7 +250,7 @@ F_4897a:
 	divs	d1,d0
 	move.w	d0,d7
 	bra.s	.v
-.z:	move.w	A_ZONE(a5),d0		; vers le centre de la zone
+.z:	move.w	A_ZONE(a5),d0		; towards the centre of the area
 	lea	2(a5,d0.l),a0
 	move.w	d4,d0
 	bsr	p_orient
@@ -263,10 +263,10 @@ F_4897a:
 	blt.s	.v
 	bsr	F_487f8
 	move.w	d0,d7
-.v:	bsr	a_enemy_16000		; (ennemi a moins de 16 000 : immobile)
+.v:	bsr	a_enemy_16000		; (enemy closer than 16 000 : still)
 	beq.s	.v1
 	moveq	#0,d7
-.v1:	OV	O_FRONT,d4,a0,d0	; vitesse = avant x di
+.v1:	OV	O_FRONT,d4,a0,d0	; speed = front x di
 	OV	O_SPEED,d4,a1,d0
 	bsr	v_copy
 	move.l	a1,a0
@@ -276,7 +276,7 @@ F_4897a:
 	bsr	v_times
 	tst.w	d6
 	bne.s	.m
-	move.w	#$3e8,d0		; recule : position - avant x (hasard(1000) << 8, 16 bits)
+	move.w	#$3e8,d0		; moved back : position - front x (random(1000) << 8, 16 bits)
 	bsr	m_random
 	lsl.w	#8,d0
 	ext.l	d0
@@ -292,7 +292,7 @@ F_4897a:
 	bsr	v_minus
 .m:	cmp.w	#$21,d5
 	bne.s	.f
-	OV	O_POS,d4,a2,d0		; mine : mots bas des coordonnees multiples de 200
+	OV	O_POS,d4,a2,d0		; mine : low words of the coordinates multiples of 200
 	moveq	#3-1,d7
 .m1:	lea	2(a2),a0
 	move.w	#200,d0
@@ -304,7 +304,7 @@ F_4897a:
 	addq.w	#1,A_NUMBER(a5)
 	LEAVE_L
 
-; -> Z = 0 (d0 = 1) si un ennemi (vaisseau de l'equipe 1) est a moins de 16 000 du joueur
+; -> Z = 0 (d0 = 1) if an enemy (ship of team 1) is closer than 16 000 to the player
 ; (0x21bfa (0, 16 000)).
 a_enemy_16000:
 	move.l	d4,-(sp)
@@ -329,9 +329,9 @@ a_enemy_16000:
 	tst.w	d0
 	rts
 
-; -> d0 = 1 si une place est trouvee (a_point), d1 = devant (0x48cb9) : devant le joueur (objet 0x3F :
-; ses axes, tournes au hasard et selon ses vitesses de rotation), a 0xBEA ; hors de 3000 de lui et dans
-; la zone ; devant : cone de la classe du joueur (39AA) ou cadre 5-20, au hasard -> rencontre.
+; -> d0 = 1 if a place is found (a_point), d1 = ahead (0x48cb9) : ahead of the player (object 0x3F :
+; his axes, turned at random and according to his rotation speeds), at 0xBEA ; beyond 3000 from him and inside
+; the area ; ahead : cone of the player's class (39AA) or frame 5-20, at random -> encounter.
 F_48cb9:
 	ENTER
 	moveq	#0,d0
@@ -346,7 +346,7 @@ F_48cb9:
 	moveq	#$23,d0
 	bsr	F_44de3
 	move.w	d0,d5			; di
-	moveq	#0,d6			; devant
+	moveq	#0,d6			; ahead
 	move.w	d5,d7			; |di|
 	bpl.s	.ad
 	neg.w	d7
@@ -387,7 +387,7 @@ F_48cb9:
 	cmp.w	#$1e,d0
 	bge.s	.r
 	moveq	#1,d6
-.r:	move.w	$bf42(a5),d2		; tournes selon les vitesses de rotation (0x46435)
+.r:	move.w	$bf42(a5),d2		; turned according to the rotation speeds (0x46435)
 	lea	.borne(pc),a0
 	bsr	F_46435
 	add.w	d0,d4
@@ -395,7 +395,7 @@ F_48cb9:
 	lea	.borne(pc),a0
 	bsr	F_46435
 	add.w	d0,d5
-	move.w	d5,d0			; lacet (0x277cc), puis tangage (0x27641)
+	move.w	d5,d0			; yaw (0x277cc), then pitch (0x27641)
 	lea	O_RIGHT+12*A_O3F(a5),a0
 	lea	O_FRONT+12*A_O3F(a5),a1
 	moveq	#1,d1
@@ -405,20 +405,20 @@ F_48cb9:
 	lea	O_FRONT+12*A_O3F(a5),a1
 	moveq	#0,d1
 	bsr	m_rotate
-	lea	O_POS+12*A_O3F(a5),a0	; point a 0xBEA devant
+	lea	O_POS+12*A_O3F(a5),a0	; point at 0xBEA ahead
 	lea	a_point,a1
 	bsr	v_copy
 	move.l	a1,a0
 	lea	O_FRONT+12*A_O3F(a5),a1
 	move.w	#$bea,d0
 	bsr	v_shift
-	lea	O_POS(a5),a0		; hors de 3000 du joueur
+	lea	O_POS(a5),a0		; beyond 3000 from the player
 	lea	a_point,a1
 	move.w	#$bb8,d0
 	bsr	a_in
 	tst.w	d0
 	bne.s	.non
-	move.w	A_ZONE(a5),d0		; dans la zone
+	move.w	A_ZONE(a5),d0		; inside the area
 	lea	(a5,d0.l),a0
 	move.w	$e(a0),d0
 	addq.l	#2,a0
@@ -433,7 +433,7 @@ F_48cb9:
 	LEAVE
 .borne:	dc.w	-15,15,-150,150
 
-; -> d0 = nouvel objet du champ, -1 sinon (0x48ed8).
+; -> d0 = new object of the field, -1 else (0x48ed8).
 F_48ed8:
 	move.l	d4,-(sp)
 	bsr	F_286b8
@@ -452,7 +452,7 @@ F_48ed8:
 .f:	move.l	(sp)+,d4
 	rts
 
-; d0.w = s -> d0 = 1 si s est encore assez pres du joueur (0x48ea0 ; rayon 0x48e80 hors ecran).
+; d0.w = s -> d0 = 1 if s is still close enough to the player (0x48ea0 ; radius 0x48e80 off screen).
 F_48ea0:
 	OV	O_POS,d0,a1,d1
 	add.w	d0,d0
@@ -470,7 +470,7 @@ F_48ea0:
 	bra	a_in
 .borne:	dc.w	0,$14,$10cc,$c1c
 
-; d0.w = s : mine, cap sur la position future du joueur, accelere (0x48f3e).
+; d0.w = s : mine, heading at the future position of the player, accelerates (0x48f3e).
 F_48f3e:
 	ENTER_L 12
 	move.w	d0,d4
@@ -492,8 +492,8 @@ F_48f3e:
 	bsr	v_add_times
 	LEAVE_L
 
-; d0.w = s, d1.w = place k (0x48fcb) : une fois toutes les 20 images (C752), rendu s'il est trop
-; loin ; mine a l'ecran assez grosse (B862 > 1500) et lente : cap sur le joueur.
+; d0.w = s, d1.w = place k (0x48fcb) : once every 20 frames (C752), given back if it is too
+; far ; mine on screen big enough (B862 > 1500) and slow : heading at the player.
 F_48fcb:
 	movem.l	d4-d5,-(sp)
 	move.w	d0,d4
@@ -527,14 +527,14 @@ F_48fcb:
 .f:	movem.l	(sp)+,d4-d5
 	rts
 
-; chaque image du decor dans une zone (0x490b7) : places du champ suivies (0x48fcb) ; une place
-; libre : nouvel objet, d'autant plus souvent que le joueur va vite.
+; each scenery frame inside an area (0x490b7) : places of the field followed (0x48fcb) ; a free
+; place : new object, all the more often as the player goes fast.
 F_490b7:
 	movem.l	d4-d5,-(sp)
 	moveq	#-1,d5
 	tst.w	$660e(a5)
 	beq.s	.v
-	NONMOD	144			; champ d'asteroides, 660E (0x49033)
+	NONMOD	144			; asteroid field, 660E (0x49033)
 .v:	moveq	#0,d0
 	bsr	F_2d1ed
 	move.w	d0,A_SPEED(a5)
@@ -563,7 +563,7 @@ F_490b7:
 .f:	movem.l	(sp)+,d4-d5
 	rts
 
-; d0.w = k : entree dans la zone k (0x49123) : trois premiers objets (places 1 a 3).
+; d0.w = k : entering area k (0x49123) : first three objects (places 1 to 3).
 F_49123:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -580,7 +580,7 @@ F_49123:
 	move.l	(sp)+,d4
 	rts
 
-; tous les 16 pas (0x49196) : entree dans une zone (0x49123), ou sortie de la zone (0x487be).
+; every 16 steps (0x49196) : entering an area (0x49123), or leaving the area (0x487be).
 F_49196:
 	move.l	d4,-(sp)
 	tst.w	$660e(a5)
@@ -611,7 +611,7 @@ F_49196:
 .f:	move.l	(sp)+,d4
 	rts
 
-; d0.w = s : dans une zone, la poussiere (type 4) s'efface (0x48f22).
+; d0.w = s : inside an area, the dust (type 4) fades out (0x48f22).
 F_48f22:
 	add.w	d0,d0
 	cmp.w	#4,O_TYPE(a5,d0.w)
@@ -619,9 +619,9 @@ F_48f22:
 	clr.w	O_TYPE(a5,d0.w)
 .f:	rts
 
-; d0.w = j, a0 = direction : eclat (classe 0x28) de l'asteroide j, tire par j (0x4868f) : au bord de
-; j dans la direction (demi rayon), cap tourne au hasard (lacet puis tangage, +-20), vitesse de j +
-; 0 a 5.
+; d0.w = j, a0 = direction : fragment (class 0x28) of asteroid j, shot by j (0x4868f) : at the edge of
+; j in the direction (half radius), heading turned at random (yaw then pitch, +-20), speed of j +
+; 0 to 5.
 F_4868f:
 	ENTER_L 12
 	move.w	d0,d4
@@ -637,7 +637,7 @@ F_4868f:
 	bsr	F_2cacc
 	OWS	O_BB8E,d5,#$28,d0
 	move.b	d4,O_SHOOTER(a5,d5.w)
-	lea	-12(a6),a0		; v = direction de longueur rayon(j) / 2 (0x283ee)
+	lea	-12(a6),a0		; v = direction of length radius(j) / 2 (0x283ee)
 	move.w	d4,d0
 	add.w	d0,d0
 	move.w	O_RADIUS(a5,d0.w),d6
@@ -657,13 +657,13 @@ F_4868f:
 	bsr	F_44de3
 	move.w	d0,d1
 	move.w	d5,d0
-	moveq	#1,d2			; lacet
+	moveq	#1,d2			; yaw
 	bsr	p_rotate_object
 	moveq	#$14,d0
 	bsr	F_44de3
 	move.w	d0,d1
 	move.w	d5,d0
-	moveq	#0,d2			; tangage
+	moveq	#0,d2			; pitch
 	bsr	p_rotate_object
 	OV	O_FRONT,d5,a0,d0
 	OV	O_SPEED,d5,a1,d0
@@ -679,7 +679,7 @@ F_4868f:
 	bsr	a_length
 .f:	LEAVE_L
 
-; a0 = vecteur, d6.w = n : ramene a la longueur n (0x283ee : normalise, puis x n). Garde a0.
+; a0 = vector, d6.w = n : brought to length n (0x283ee : normalised, then x n). Keeps a0.
 a_length:
 	movem.l	d1-d7/a0,-(sp)
 	bsr	flight_normalise
@@ -689,8 +689,8 @@ a_length:
 	lsl.l	#8,d0
 	bra	v_times
 
-; d0.w = j, d1.w = n : asteroide j touche (0x2b816) : une chance sur n, il eclate en 2 ou 3 eclats
-; (vitesse de j) et explose ; sinon une chance sur 8, un eclat (le long du choc C6B2).
+; d0.w = j, d1.w = n : asteroid j hit (0x2b816) : one chance in n, it breaks into 2 or 3 fragments
+; (speed of j) and explodes ; else one chance in 8, one fragment (along the impact C6B2).
 F_2b816:
 	movem.l	d4-d5,-(sp)
 	move.w	d0,d4
@@ -724,5 +724,5 @@ F_2b816:
 
 	section	bss
 a_tmp:		ds.l	3
-a_point:	ds.l	3		; place d'un nouvel objet (0x48cb9)
+a_point:	ds.l	3		; place of a new object (0x48cb9)
 	section	text

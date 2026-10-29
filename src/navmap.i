@@ -1,14 +1,14 @@
-; navmap.i - plan de navigation (overlay 0x31940 de WC.EXE ; modele : tools-py/wc/navmap.py, verifie
-; au pixel pres contre l'original par check_map.py) : celui du briefing (scene 4). Tampon 9ED6 :
-; cadre et etoiles (COCKPIT.VGA bloc 2, [117C]), zones d'asteroides et de mines des vagues, points de
-; navigation (symbole du type : table 1118), noms places sans chevauchement, panneau de textes.
-; A inclure apres instruments.i (nav_22848) et mission.i.
+; navmap.i - navigation map (overlay 0x31940 of WC.EXE ; model : tools-py/wc/navmap.py, checked
+; to the pixel against the original by check_map.py) : the briefing's (scene 4). Buffer 9ED6 :
+; frame and stars (COCKPIT.VGA block 2, [117C]), asteroid and mine areas of the waves, navigation
+; points (symbol of the type : table 1118), names placed without overlapping, text panel.
+; To include after instruments.i (nav_22848) and mission.i.
 
-CT_BUFFER	equ	$9ED6		; descripteur du plan
-CT_NAMES		equ	$9692		; contexte des noms (police 2)
-CT_PANEL	equ	$96A4		; contexte du panneau (police 1)
-CT_BOXES	equ	$95F2		; rectangles occupes (x0, y0, x1, y1)
-CT_NN		equ	$96B6		; noms (x, y, couleur, texte)
+CT_BUFFER	equ	$9ED6		; descriptor of the map
+CT_NAMES		equ	$9692		; context of the names (font 2)
+CT_PANEL	equ	$96A4		; context of the panel (font 1)
+CT_BOXES	equ	$95F2		; occupied rectangles (x0, y0, x1, y1)
+CT_NN		equ	$96B6		; names (x, y, colour, text)
 CT_NB_BOXES	equ	$1182
 CT_NB_NAMES	equ	$1180
 CT_SCALE	equ	$1116
@@ -17,7 +17,7 @@ CT_CY		equ	$95C8
 
 	section	text
 
-; 0x319c3 : d0.w = x, d1.w = y du plan -> tampon : x / e + 0x4B, 0x43 - y / e (centre 95C6 / 95C8)
+; 0x319c3 : d0.w = x, d1.w = y of the map -> buffer : x / e + 0x4B, 0x43 - y / e (centre 95C6 / 95C8)
 map_319c3:
 	move.w	d2,-(sp)
 	move.w	CT_SCALE(a5),d2
@@ -33,7 +33,7 @@ map_319c3:
 	move.w	(sp)+,d2
 	rts
 
-; 0x319f2 : d0.l = x, d1.l = z -> d0.w = (x / 100) >> 8, d1.w = (z / 100) >> 8 ; a l'echelle si 1114
+; 0x319f2 : d0.l = x, d1.l = z -> d0.w = (x / 100) >> 8, d1.w = (z / 100) >> 8 ; to scale if 1114
 map_319f2:
 	divs.l	#100,d0
 	asr.l	#8,d0
@@ -43,7 +43,7 @@ map_319f2:
 	bne.s	map_319c3
 	rts
 
-; 0x31a4b : etendue (95EE, 95EA, 95F0, 95EC) etendue au point d0.w, d1.w
+; 0x31a4b : extent (95EE, 95EA, 95F0, 95EC) extended to the point d0.w, d1.w
 map_extend:
 	cmp.w	$95EE(a5),d0
 	bge.s	.a
@@ -59,8 +59,8 @@ map_extend:
 	move.w	d1,$95EC(a5)
 .d:	rts
 
-; 0x31ac5 : etendue des points et du joueur, centre et echelle du plan (150 x 135, marge de 50 % ;
-; 100 si nulle) ; points de vaisseau a la position du vaisseau en vol
+; 0x31ac5 : extent of the points and of the player, centre and scale of the map (150 x 135, margin of 50 % ;
+; 100 if zero) ; ship points at the position of the ship in flight
 map_31ac5:
 	ENTER
 	clr.w	$1114(a5)
@@ -77,7 +77,7 @@ map_31ac5:
 	bge.s	.p
 	move.w	d4,d6
 	mulu	#$19,d6
-	move.w	$D25B(a5,d6.l),d0	; (0x22fc2 : types 1 a 4)
+	move.w	$D25B(a5,d6.l),d0	; (0x22fc2 : types 1 to 4)
 	beq.s	.x
 	cmp.w	#4,d0
 	bhi.s	.x
@@ -137,8 +137,8 @@ map_31ac5:
 	move.w	#1,$1114(a5)
 	LEAVE
 
-; 0x31e2c : d0.w x, d1.w y, d2.w l, d3.w h -> d0 = 1 si dans le plan (x, y > 0, x + l < 0x96,
-; y + h < 0x87). Garde d1-d3.
+; 0x31e2c : d0.w x, d1.w y, d2.w w, d3.w h -> d0 = 1 if inside the map (x, y > 0, x + w < 0x96,
+; y + h < 0x87). Keeps d1-d3.
 map_31e2c:
 	tst.w	d0
 	ble.s	.n
@@ -156,8 +156,8 @@ map_31e2c:
 .n:	moveq	#0,d0
 	rts
 
-; 0x31e5a : d0.w x, d1.w y, d2.w l, d3.w h -> d0 = 1 si place libre (dans le plan, aucun point d'un
-; rectangle occupe)
+; 0x31e5a : d0.w x, d1.w y, d2.w w, d3.w h -> d0 = 1 if the place is free (inside the map, no point of an
+; occupied rectangle)
 map_31e5a:
 	ENTER
 	movem.w	d0-d3,-(sp)
@@ -165,7 +165,7 @@ map_31e5a:
 	movem.w	(sp)+,d4-d7		; x, y, l, h
 	cmp.w	#1,d0
 	bne.s	.f
-	moveq	#0,d3			; boite k
+	moveq	#0,d3			; box k
 	lea	CT_BOXES(a5),a2
 .k:	cmp.w	CT_NB_BOXES(a5),d3
 	bge.s	.o
@@ -199,7 +199,7 @@ map_31e5a:
 .o:	moveq	#1,d0
 .f:	LEAVE
 
-; 0x31eec : d0.w x, d1.w y, d2.w l, d3.w h : rectangle occupe ajoute. Modifie a0.
+; 0x31eec : d0.w x, d1.w y, d2.w w, d3.w h : occupied rectangle added. Modifies a0.
 map_31eec:
 	move.l	d4,-(sp)
 	move.w	CT_NB_BOXES(a5),d4
@@ -217,8 +217,8 @@ map_31eec:
 	move.l	(sp)+,d4
 	rts
 
-; 0x31f4a : d0.w x, d1.w y, d2.w l, d3.w force -> d0 = 1 : nom en (x, y) (place libre, ou dans le plan
-; si force) ; position gardee dans le nom en cours
+; 0x31f4a : d0.w x, d1.w y, d2.w w, d3.w force -> d0 = 1 : name at (x, y) (free place, or inside the map
+; if force) ; position kept in the current name
 map_31f4a:
 	movem.l	d4-d7,-(sp)
 	move.w	d0,d4
@@ -247,8 +247,8 @@ map_31f4a:
 .f:	movem.l	(sp)+,d4-d7
 	rts
 
-; 0x31fae : d0.w x, d1.w y, d2.w couleur, d3.w texte (DGROUP) : nom pres de (x, y) (a droite, dessous,
-; a gauche, dessous aligne, dessus, de plus en plus loin ; 12 essais, au dernier meme occupe)
+; 0x31fae : d0.w x, d1.w y, d2.w colour, d3.w text (DGROUP) : name near (x, y) (to the right, below,
+; to the left, below aligned, above, further and further ; 12 tries, at the last one even if occupied)
 map_31fae:
 	ENTER
 	move.w	d0,d4			; x
@@ -261,20 +261,20 @@ map_31fae:
 	tst.b	(a0)+
 	bne.s	.n
 	lsl.w	#2,d6
-	addq.w	#2,d6			; l = longueur x 4 + 2
+	addq.w	#2,d6			; w = length x 4 + 2
 	move.w	CT_NB_NAMES(a5),d0
 	lsl.w	#3,d0
 	lea	CT_NN(a5,d0.w),a2
 	move.w	d2,4(a2)
 	move.w	d3,6(a2)
-	moveq	#-1,d7			; essai
+	moveq	#-1,d7			; try
 .l:	addq.w	#1,d7
-	moveq	#0,d3			; (force au 12e essai)
+	moveq	#0,d3			; (force at the 12th try)
 	cmp.w	#$C,d7
 	bne.s	.f0
 	moveq	#1,d3
 .f0:	move.w	d3,a3
-	move.w	d4,d0			; a droite
+	move.w	d4,d0			; to the right
 	add.w	d7,d0
 	addq.w	#4,d0
 	move.w	d5,d1
@@ -283,7 +283,7 @@ map_31fae:
 	bsr	map_31f4a
 	tst.w	d0
 	bne	.ok
-	move.w	d6,d0			; dessous, centre
+	move.w	d6,d0			; below, centred
 	asr.w	#1,d0
 	neg.w	d0
 	add.w	d4,d0
@@ -295,7 +295,7 @@ map_31fae:
 	bsr	map_31f4a
 	tst.w	d0
 	bne.s	.ok
-	move.w	d4,d0			; a gauche
+	move.w	d4,d0			; to the left
 	sub.w	d6,d0
 	subq.w	#3,d0
 	sub.w	d7,d0
@@ -305,7 +305,7 @@ map_31fae:
 	bsr	map_31f4a
 	tst.w	d0
 	bne.s	.ok
-	move.w	d4,d0			; dessous
+	move.w	d4,d0			; below
 	move.w	d5,d1
 	add.w	d7,d1
 	addq.w	#5,d1
@@ -314,7 +314,7 @@ map_31fae:
 	bsr	map_31f4a
 	tst.w	d0
 	bne.s	.ok
-	move.w	d6,d0			; dessus, centre
+	move.w	d6,d0			; above, centred
 	asr.w	#1,d0
 	neg.w	d0
 	add.w	d4,d0
@@ -336,7 +336,7 @@ map_31fae:
 	addq.w	#1,CT_NB_NAMES(a5)
 	LEAVE
 
-; 0x321ca : noms dessines ("%X%Y%F%s", contexte courant)
+; 0x321ca : names drawn ("%X%Y%F%s", current context)
 map_321ca:
 	movem.l	d4/a2,-(sp)
 	moveq	#0,d4
@@ -360,7 +360,7 @@ map_321ca:
 .f:	movem.l	(sp)+,d4/a2
 	rts
 
-; --- symboles : d0.w x, d1.w y, d2.w r, d3.w couleur ; rectangle occupe ajoute si r < 5 ----------
+; --- symbols : d0.w x, d1.w y, d2.w r, d3.w colour ; occupied rectangle added if r < 5 ------------
 map_occupy:
 	cmp.w	#5,d2
 	bge.s	.f
@@ -374,13 +374,13 @@ map_occupy:
 	movem.w	(sp)+,d0-d3
 .f:	rts
 
-map_param:				; p_desc = [9692], p_coul = d3
+map_param:				; p_desc = [9692], p_col = d3
 	move.w	CT_NAMES(a5),p_desc
 	clr.w	p_dclip
 	move.w	d3,p_col
 	rts
 
-; 0x32219 : cercle (ellipse r x r 7 / 8, entree 19)
+; 0x32219 : circle (ellipse r x r 7 / 8, entry 19)
 map_circle:
 	movem.w	d0-d3,-(sp)
 	bsr	map_param
@@ -395,7 +395,7 @@ map_circle:
 	movem.w	(sp)+,d0-d3
 	bra.s	map_occupy
 
-; 0x322c9 : carre (4 points si r = 0, contour sinon)
+; 0x322c9 : square (4 points if r = 0, outline else)
 map_square:
 	move.l	d4,-(sp)
 	movem.w	d0-d3,-(sp)
@@ -430,7 +430,7 @@ map_square:
 	move.l	(sp)+,d4
 	bra	map_occupy
 
-; segment (d4.w, d5.w) - (d6.w, d7.w) (p_desc, p_coul poses)
+; segment (d4.w, d5.w) - (d6.w, d7.w) (p_desc, p_col set)
 map_seg:
 	move.w	d4,p_x
 	move.w	d5,p_y
@@ -438,7 +438,7 @@ map_seg:
 	move.w	d7,p_y2
 	bra	tm_line
 
-; 0x323e5 : triangle, pointe en haut
+; 0x323e5 : triangle, point upwards
 map_triangle:
 	movem.l	d4-d7,-(sp)
 	movem.w	d0-d3,-(sp)
@@ -473,7 +473,7 @@ map_triangle:
 	movem.l	(sp)+,d4-d7
 	bra	map_occupy
 
-; 0x3242f : croix (deux diagonales)
+; 0x3242f : cross (two diagonals)
 map_cross:
 	movem.l	d4-d7,-(sp)
 	movem.w	d0-d3,-(sp)
@@ -501,17 +501,17 @@ map_cross:
 	movem.l	(sp)+,d4-d7
 	bra	map_occupy
 
-; 0x2357e / 0x324af : decoupe du plan (d0.w x0, d1.w y0, d2.w x1, d3.w y1)
+; 0x2357e / 0x324af : clipping of the map (d0.w x0, d1.w y0, d2.w x1, d3.w y1)
 map_324af:
 	movem.w	d0-d3,CT_BUFFER+4(a5)
 	rts
 
-; 0x324cc : zone d'une vague : a0 = point de la vague, a1 = decalage du pilote (vecteurs), d0.w =
-; rayon, d1.w = couleur, d2.w = nom : cercle de rayon r / (100 x echelle) en a + b, nom
+; 0x324cc : area of a wave : a0 = point of the wave, a1 = offset of the pilot (vectors), d0.w =
+; radius, d1.w = colour, d2.w = name : circle of radius r / (100 x scale) at a + b, name
 map_zone:
 	ENTER
-	move.w	d1,d6			; couleur
-	move.w	d2,d7			; nom
+	move.w	d1,d6			; colour
+	move.w	d2,d7			; name
 	ext.l	d0
 	move.w	CT_SCALE(a5),d1
 	muls	#100,d1
@@ -534,8 +534,8 @@ map_zone:
 	bsr	map_31fae
 	LEAVE
 
-; 0x3259c : plan (sans le joueur : briefing) : cadre et etoiles, noms (police 2), zones des vagues,
-; points de navigation (symbole du type ; vaisseau perdu, point vu (2) ou a sauter : non), noms
+; 0x3259c : map (without the player : briefing) : frame and stars, names (font 2), areas of the waves,
+; navigation points (symbol of the type ; ship lost, point seen (2) or to skip : not), names
 map_3259c:
 	ENTER
 	moveq	#1,d0
@@ -566,7 +566,7 @@ map_3259c:
 	clr.w	CT_NB_NAMES(a5)
 	clr.w	CT_NB_BOXES(a5)
 	bsr	map_31ac5
-	lea	$687C(a5),a2		; vagues : zones (asteroides 0x16, mines 0x17)
+	lea	$687C(a5),a2		; waves : areas (asteroids 0x16, mines 0x17)
 .v:	tst.b	$1E(a2)
 	beq.s	.vf
 	moveq	#0,d4
@@ -596,7 +596,7 @@ map_3259c:
 	blt.s	.k
 	lea	$4D(a2),a2
 	bra.s	.v
-.vf:	moveq	#0,d4			; points de navigation
+.vf:	moveq	#0,d4			; navigation points
 .n:	move.b	NAV_N(a5),d0
 	ext.w	d0
 	cmp.w	d0,d4
@@ -612,7 +612,7 @@ map_3259c:
 	mulu	#$2A,d0
 	tst.b	$6EA6(a5,d0.l)
 	bne	.nn
-	btst	#1,$D25E(a5,d6.l)	; (0x227ac : drapeau 2)
+	btst	#1,$D25E(a5,d6.l)	; (0x227ac : flag 2)
 	bne	.nn
 .n1:	move.w	$D256(a5,d6.l),d0
 	move.w	$D258(a5,d6.l),d1
@@ -625,8 +625,8 @@ map_3259c:
 	bne	.nn
 	move.w	$D25B(a5,d6.l),d0
 	mulu	#$A,d0
-	lea	$1118(a5,d0.l),a3	; symbole du type
-	btst	#0,$D25E(a5,d6.l)	; (0x22789 : pas encore vu : point)
+	lea	$1118(a5,d0.l),a3	; symbol of the type
+	btst	#0,$D25E(a5,d6.l)	; (0x22789 : not seen yet : point)
 	bne.s	.s
 	move.w	#CT_BUFFER,p_desc
 	clr.w	p_dclip
@@ -661,7 +661,7 @@ map_3259c:
 .s4:	cmp.w	#4,a0
 	bne.s	.sf
 	bsr	map_cross
-.sf:	moveq	#0,d2			; couleur du nom (2E19 : point choisi)
+.sf:	moveq	#0,d2			; colour of the name (2E19 : chosen point)
 	move.b	$2E19(a5),d2
 	move.b	$660D(a5),d0
 	ext.w	d0
@@ -673,7 +673,7 @@ map_3259c:
 .c:	move.w	d4,d0
 	add.w	d0,d0
 	move.w	CT_NB_NAMES(a5),$95CA(a5,d0.w)
-	move.b	$D25D(a5,d6.l),d1	; (0x320ef : nom une fois par vaisseau)
+	move.b	$D25D(a5,d6.l),d1	; (0x320ef : name once per ship)
 	ext.w	d1
 	cmp.w	#-1,d1
 	beq.s	.t
@@ -704,8 +704,8 @@ map_3259c:
 	bsr	map_324af
 	LEAVE
 
-; panneau : d0.w alignement, d1.w couleur, d2.w format (DGROUP), arguments dans txt_args : printf
-; dans le tampon du contexte puis paragraphe (0x31940)
+; panel : d0.w alignment, d1.w colour, d2.w format (DGROUP), arguments in txt_args : printf
+; into the context's buffer then paragraph (0x31940)
 map_text:
 	moveq	#0,d3
 	move.w	TX_CTX(a5),d3
@@ -722,8 +722,8 @@ map_text:
 	move.w	$c(a5,d3.l),d0
 	bra	txt_paragraph
 
-; 0x32a62 : d0.w = titre : plan complet (sans le joueur) : fond 2E16, panneau a droite (decoupe
-; 0x9B-0x103, police 1 : titre, secteur, systeme, aile, ordre, notes du point choisi), plan
+; 0x32a62 : d0.w = title : full map (without the player) : background 2E16, panel on the right (clipping
+; 0x9B-0x103, font 1 : title, sector, system, wing, order, notes of the chosen point), map
 map_32a62:
 	ENTER
 	move.w	d0,d7
@@ -749,7 +749,7 @@ map_32a62:
 	clr.w	CT_PANEL+2(a5)
 	clr.w	CT_PANEL+4(a5)
 	moveq	#0,d6
-	move.b	$2E22(a5),d6		; couleur
+	move.b	$2E22(a5),d6		; colour
 	moveq	#0,d0
 	move.w	d6,d1
 	move.w	#$1250,d2
@@ -776,7 +776,7 @@ map_32a62:
 	move.w	d6,d1
 	move.w	#$1270,d2
 	bsr	map_text
-	move.w	$9560(a5),d0		; ordre du joueur (table 1192)
+	move.w	$9560(a5),d0		; order of the player (table 1192)
 	mulu	#$2A,d0
 	move.w	$6E86(a5,d0.l),d0
 	add.w	d0,d0
@@ -791,7 +791,7 @@ map_32a62:
 	move.w	d6,d1
 	move.w	#$1280,d2
 	bsr	map_text
-	move.b	$660D(a5),d0		; (0x32a29 : note du point choisi, sans le '?' de tete)
+	move.b	$660D(a5),d0		; (0x32a29 : note of the chosen point, without the leading '?')
 	ext.w	d0
 	muls	#$19,d0
 	moveq	#0,d1

@@ -1579,7 +1579,7 @@ p_collision_ship:
 	bsr	v_times
 	lea	G_COLLISION(a5),a0
 	bsr	v_neg
-	lea	G_COLLISION(a5),a0	; (copie : p_couple_choc lit le point puis la force)
+	lea	G_COLLISION(a5),a0	; (copie : p_torque_impact lit le point puis la force)
 	lea	-24(a6),a1
 	bsr	v_copy
 	lea	-24(a6),a0
@@ -4949,7 +4949,7 @@ F_4a68d:
 	move.w	d1,$9e9e(a5)
 	bra	F_4a3b0
 .f:	rts
-p_actuator_camera:			; (0x29800 : vol_asservir sur les rotations de la camera)
+p_actuator_camera:			; (0x29800 : flight_servo sur les rotations de la camera)
 	movem.l	d4-d7/a2,-(sp)
 	lea	.axes(pc),a2
 	moveq	#0,d7			; effort

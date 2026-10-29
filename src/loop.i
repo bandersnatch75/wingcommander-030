@@ -3,9 +3,9 @@
 ; tir, consigne, postcombustion), rendu minimal (0x6b06 : projection 0x28d7b, vues des vaisseaux,
 ; decor qui suit la camera 0x2a9a6 / 0x2a893, temps du TrainSim 0x6bfa / 0x6ca0) et tour de
 ; boucle (0x6ec3). A inclure apres flight.i, ia.i, combat.i (memes conventions).
-; Hors modele, par crochets du programme : module d'entrees (crochet_entree : d0 = genre, d1 / d2
+; Hors modele, par crochets du programme : module d'entrees (hook_entry : d0 = genre, d1 / d2
 ; = arguments, a0 = evenement a remplir (8 mots : classe, code, ecart y, temps (mot long),
-; boutons, x, y) -> d0), dessin et cockpit (crochet_affichage), sons (crochet_son). Flammes des
+; boutons, x, y) -> d0), dessin et cockpit (hook_display), sons (hook_sound). Flammes des
 ; moteurs (0x2f8ea, 0x2fab7) : appels d'affichage, a faire avec le vrai rendu (la poussiere
 ; d'espace, 0x2a9a6, tire au hasard : modelisee).
 
@@ -1120,7 +1120,7 @@ F_28d7b:
 	cmp.w	#1,d5
 	beq	.cache
 	OV	O_POS,d4,a0,d0		; v (-12) : position, moins la camera (ac9e) sauf types 2, 3
-	cmp.w	#2,d5			; (v_copie, v_moins de l'original, ecrits sur place)
+	cmp.w	#2,d5			; (v_copy, v_minus de l'original, ecrits sur place)
 	beq.s	.v0
 	cmp.w	#3,d5
 	beq.s	.v0
@@ -1264,7 +1264,7 @@ F_28d7b:
 ; F_28d7b avec la projection sur le DSP (commande 7 de geom.a56, docs/dsp_geometry.md) : passe A
 ; (objet par objet, memes tests que l'original) : type, v, rayon, taille envoyes ; passe B (dans
 ; l'ordre des objets, entrelacee avec A des qu'un resultat est arrive) : toutes les ecritures de
-; l'original, dans le meme ordre (F_29246 et p_vue_objet n'ecrivent que dans l'objet i et l'objet
+; l'original, dans le meme ordre (F_29246 et p_view_object n'ecrivent que dans l'objet i et l'objet
 ; 63 : les entrees des objets suivants, lues plus tot par la passe A, sont les memes).
 ; Entree de la liste : i, type, sur le DSP (0 : type 1, cache), 0, v (3 mots longs).
 PL_T	equ	20
