@@ -487,7 +487,7 @@ def main():
             nm = stats.setdefault(("not modelled", str(e)), [0, 0, None])
             nm[0] += 1
             if nm[0] == 1 and "DEBUG" in __import__("os").environ:
-                print("  (", hex(off), "displays releves :", [hex(x[0]) for x in disps[a0:a0 + 30]], ")")
+                print("  (", hex(off), "recorded displays :", [hex(x[0]) for x in disps[a0:a0 + 30]], ")")
             return
         limit = (sp - 0x1000) & 0xFFFF
         diff = [x for x in range(limit) if m.d[x] != after[x] and not any(d <= x < f for d, f in OUT)]
@@ -794,7 +794,7 @@ def main():
         b.tick()
     print(f"{b.step - p0} steps" + (f" (end of the program : {b.done})" if b.done is not None else "") + f", {b.ticks - t0} ticks")
     if wait_disp or before_site or wait_ent:
-        print("  releves restes ouverts :", [(hex(k), hex(v[0])) for k, v in wait_disp.items()],
+        print("  records left open :", [(hex(k), hex(v[0])) for k, v in wait_disp.items()],
               [hex(k) for k in before_site], [(hex(k), v[0]) for k, v in wait_ent.items()])
     for off, (n, wrong, ex) in stats.items():
         if isinstance(off, tuple):

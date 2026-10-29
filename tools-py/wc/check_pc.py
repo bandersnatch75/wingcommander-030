@@ -152,7 +152,7 @@ def main():
             st[2] += 1
             st[3] = st[3] or str(e)
             if "boundary" in str(e):
-                print(f"  {name} : boundaries relevees {[(hex(f[0]), len(f[1]), hex(f[2])) for f in fronts[f0:]]}"
+                print(f"  {name} : recorded boundaries {[(hex(f[0]), len(f[1]), hex(f[2])) for f in fronts[f0:]]}"
                       f" A812 {struct.unpack_from('<6H', ram0, ds * 16 + 0xA812)} -> "
                       f"{struct.unpack_from('<6H', ram1, ds * 16 + 0xA812)} C2 {struct.unpack_from('<h', ram1, ds * 16 + 0xC2)}")
             return True
