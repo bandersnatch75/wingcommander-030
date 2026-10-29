@@ -150,7 +150,7 @@ class World(boundaries.Falcon, pc.MemPC):
     def sound(self, *args):
         """The Falcon's sound effects : handle 0 ; logged (aff68 : against the 68030's calls)."""
         if args:
-            self.snd_log.append(tuple(x & 0xFFFF for x in args))
+            self.snd_log.append((0x8465,) + tuple(x & 0xFFFF for x in args))
         return 0
 
     def turn(self, inputs_):
@@ -168,6 +168,8 @@ class World(boundaries.Falcon, pc.MemPC):
         return v, ev
 
     def display(self, off, *args):
+        if off in SOUND_CALLS:                    # (the sound's calls : logged, aff68 against the 68030's)
+            self.snd_log.append((off,) + tuple(x & 0xFFFF for x in args))
         if getattr(self, "skip", False):        # turn without a frame (VOL.PRG : catching up)
             if off == 0x24BBA:                   # instruments : what changes the state of the game
                 instruments.F_24bba_logic(self, self.si_6e29)
@@ -187,6 +189,9 @@ class World(boundaries.Falcon, pc.MemPC):
         if f is not None:
             return f(self, *args) or 0
         return super().display_l(off, *args)
+
+
+SOUND_CALLS = (0x7EEB, 0x8494, 0xB4CE)          # (logged with their arguments ; and 0x8465 : sound)
 
 
 def _key_left(m):
@@ -358,6 +363,7 @@ DISPLAYS = {
     0x5490: lambda m: _5490(m),
     0x7ADB: lambda m, *a: 0,                  # (wait : VOL.PRG)
     0x7F4F: lambda m: 0,
+    0x7F2E: lambda m: 1 if m.w(0x772C) not in (0, 3) else 0,   # (a card : the piece over at once ; aff68's)
     0xEA79: lambda m, *a: 0,
     # radio (radio.py): screen 1 in mode 4 (the other modes : no effect here, as before)
     0x24C6D: lambda m, *a: radio.F_24c6d(m, *a) if a == (1, 4) or a == (1, 5) and ia.F_22029(m, 1) == 5

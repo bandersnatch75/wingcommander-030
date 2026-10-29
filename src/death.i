@@ -154,15 +154,13 @@ F_3b300:
 	bsr	F_3f459
 	move.l	#$7f11,d0		; (music, sounds : no effect here)
 	bsr	call_display
-	move.l	#$7eeb,d0
-	bsr	call_display
 	SND	$7f11			; the music of the death
 	SND	$7eeb,#$20,#2,#1
 	handle	#2,#0,d6		; explosion
 	move.b	$9d64(a5),d1
 	ext.w	d1
 	handle	d1,#3,d7		; broken cockpit
-	bsr	disp_sound
+	SFX	#$536,#0,#$7f,#$40,#$1e,#$a
 	moveq	#9,d0
 	moveq	#0,d1
 	bsr	F_2a1bd

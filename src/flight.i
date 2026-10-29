@@ -1100,6 +1100,17 @@ flight_motion:
 	IW	d1
 	cmp.w	#-1,O_STATE(a5,d1.w)
 	bne.s	.player
+	tst.l	G_SOUND_PC(a5)
+	beq.s	.player
+	movem.l	d0-d3,-(sp)		; (its sound released : 0x8494, id 0)
+	move.l	#$8494,d0
+	moveq	#0,d1
+	move.w	G_SOUND_PC+2(a5),d1
+	moveq	#0,d2
+	move.w	G_SOUND_PC(a5),d2
+	moveq	#0,d3
+	bsr	call_snd
+	movem.l	(sp)+,d0-d3
 	clr.l	G_SOUND_PC(a5)
 .player:
 	tst.w	vo_i			; player : acceleration step kept
@@ -1277,7 +1288,18 @@ flight_hold:
 .c:	sub.w	#10,d0
 .f:	rts
 
+; The sound (VOL.PRG : sound.i, a Roland MT-32) : d0 = the original's function (0x7eeb, 0x8465...), its
+; arguments in d1-d5, a0 -> d0 ; the other registers kept ; without a player (hook_snd = 0) : no
+; effect, 0.
+call_snd:
+	move.l	hook_snd,-(sp)
+	bne.s	.h
+	addq.l	#4,sp
+	moveq	#0,d0
+.h:	rts
+
 	section	bss
+hook_snd:	ds.l	1		; the sound player (0 : none)
 flight_fast:	ds.b	1		; 1 : 64-bit mulu.l / divu.l (68030, 68040 ; not the 68060)
 fac_ready:	ds.b	1		; 1 : fac_table filled (flight_factors_ready)
 	even

@@ -48,7 +48,8 @@ FOLDER = ROOT / "build/u68"
 MODULES = ["flight.i", "ia.i", "combat.i", "loop.i", "mission.i", "asteroids.i", "scale.i", "pilots.i",
            "text.i", "cockpit.i", "instruments.i", "departure.i", "navmap.i", "briefing.i", "autopilot.i", "death.i", "ejection.i", "landing.i", "debriefing.i", "mission_end.i", "funeral.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i", "intro.i", "attract.i"]
 SYMS = ["disp_cine", "disp_fade_seen", "disp_images", "disp_screen", "disp_view", "disp_heap", "disp_map", "disp_dac", "si_6e29",
-        "nm_code", "disp_script", "disp_near", "disp_far", "disp_skip", "flight_fast", "map_request"]
+        "nm_code", "disp_script", "disp_near", "disp_far", "disp_skip", "flight_fast", "map_request",
+        "snd_n68", "snd_log68"]
 DGROUP, SCREEN, VIEW, HEAP, MAP, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0xA00000)
 STACK, RETURN = 0xFFFF0, 0xF00
@@ -83,6 +84,7 @@ disp_entry:
 	move.l	#.r,nm_return
 	clr.w	nm_code
 	move.l	#.sound,hook_sound
+	move.l	#.snd,hook_snd
 	move.l	#disp_hook,hook_display
 	move.l	#disp_hook_r,hook_fast
 	move.l	#disp_cine,hook_image
@@ -186,6 +188,27 @@ disp_entry:
 .r:	rts
 .sound:	moveq	#0,d0
 	rts
+.snd:	movem.l	d6/a1,-(sp)		; (the sound's calls logged : d0-d5, a0 ; handle 0 ; 0x8465 if 654)
+	cmp.l	#$8465,d0
+	bne.s	.sl
+	tst.w	$654(a5)
+	beq.s	.sn
+.sl:	move.l	snd_n68,d6
+	cmp.l	#512,d6
+	bhs.s	.sn
+	lsl.l	#5,d6
+	lea	snd_log68,a1
+	add.l	d6,a1
+	movem.l	d0-d5/a0,(a1)
+	addq.l	#1,snd_n68
+.sn:	movem.l	(sp)+,d6/a1
+	cmp.l	#$7f2e,d0		; (with a card : the piece over at once, like the world)
+	bne.s	.s0
+	moveq	#1,d0
+	tst.w	$772c(a5)
+	bne.s	.s1
+.s0:	moveq	#0,d0
+.s1:	rts
 .ent:	move.l	disp_script,a1		; (like IAT : scripted inputs)
 	cmp.w	#ENT_KEYBOARD,d0
 	bne.s	.p
@@ -228,7 +251,7 @@ def no_sections(f, bss):
 
 def assemble():
     FOLDER.mkdir(parents=True, exist_ok=True)
-    bss = ["disp_script:\tds.l\t1"]
+    bss = ["disp_script:\tds.l\t1", "snd_n68:\tds.l\t1", "snd_log68:\tds.b\t512*32"]
     body = []
     for m in MODULES:
         body += no_sections(ROOT / "src" / m, bss)
@@ -546,6 +569,9 @@ def play_map(m, u, t, rnd):
     return True
 
 
+SOUNDS = [0]                            # (sound calls compared)
+
+
 def compare(m, u, when, views=False):
     """Gaps between the Python world m and the 68030 u (68030 / Python) ; views : state68.convert."""
     s = []
@@ -564,6 +590,20 @@ def compare(m, u, when, views=False):
     t = world.HEAP_FAR * 16
     gaps("tas lointain", u.read(HEAP, 0x10000), bytes(m.ram[t:t + 0x10000]), s, base=t)
     gaps("DAC", u.read(u.addr["disp_dac"], 768), bytes(m.dac), s)
+    n = struct.unpack(">L", u.read(u.addr["snd_n68"], 4))[0]    # the sound's calls
+    got68 = []
+    for k in range(min(n, 512)):
+        r = struct.unpack(">7L", u.read(u.addr["snd_log68"] + 32 * k, 28))
+        if r[0] == 0x8465:
+            got68.append((0x8465,) + tuple(x & 0xFFFF for x in r[1:7]))
+        elif r[0] in world.SOUND_CALLS:
+            got68.append((r[0],) + tuple(x & 0xFFFF for x in r[1:1 + {0x7EEB: 3, 0x8494: 3, 0xB4CE: 4}[r[0]]]))
+    if got68 != m.snd_log:
+        s.append(f"sound : 68030 {[tuple(hex(x) for x in c) for c in got68[:6]]}, python "
+                 f"{[tuple(hex(x) for x in c) for c in m.snd_log[:6]]} ({len(got68)} / {len(m.snd_log)})")
+    SOUNDS[0] += len(got68)
+    u.mu.mem_write(u.addr["snd_n68"], bytes(4))
+    m.snd_log.clear()
     if s:
         print(f"{when} :")
         print("\n".join(s))
@@ -592,6 +632,9 @@ def main():
     m = world.World(start_state.state_falcon(exe, opp), flight.Tables.from_exe(exe))
     u = Aff68(state68.convert(bytes(m.d[:0x10000])))
     world.init_screen(m)
+    if __import__("os").environ.get("SOUND"):        # SOUND=1 : 772C = 1 (a card : the sound's calls)
+        m.sw(0x772C, 1)
+        u.mu.mem_write(DGROUP + 0x772C, struct.pack(">h", 1))
     m.si_6e29 = m.w(0x8501) & 0xFFFF
     nm = u.call("init")
     if nm or not compare(m, u, "init"):
@@ -826,7 +869,7 @@ def main():
                     return 1
                 print("ejection : 0 gap")
             break
-    print(f"{t + 1} turns : 0 differences" + (f" ({u.dsp.n} objects projected by the model of the DSP)" if hasattr(u, "dsp") else ""))
+    print(f"{t + 1} turns : 0 differences" + (f", {SOUNDS[0]} sound calls" if SOUNDS[0] else "") + (f" ({u.dsp.n} objects projected by the model of the DSP)" if hasattr(u, "dsp") else ""))
     if image:
         from PIL import Image
         im = Image.frombytes("P", (320, 200), u.read(SCREEN, 64000))

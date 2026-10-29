@@ -183,7 +183,7 @@ barracks_step:
 	move.w	br_tick,d0		; the drop
 	ext.l	d0
 	cmp.l	d5,d0
-	beq.s	.dr
+	beq	.dr
 	move.w	d5,br_tick
 	subq.w	#1,br_wait
 	bne.s	.w
@@ -199,7 +199,7 @@ barracks_step:
 	move.w	#-99,br_drop_y
 	move.w	#$25,br_splash
 	move.w	#$14,br_wait
-	bsr	disp_sound			; (sound 0x62e)
+	SFX	#$62e,#0,#$7f,#$78,#1,#$a
 .dr:	move.w	br_drop_y,d1
 	cmp.w	#-99,d1
 	beq.s	.sp

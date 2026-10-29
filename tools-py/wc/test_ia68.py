@@ -20,6 +20,7 @@ import ia
 import state68
 import start_state
 import boundaries
+import world
 import mission
 import test_flight
 
@@ -50,6 +51,8 @@ class MemT(ia.Mem):
         f = boundaries.BOUNDARIES.get(off)
         if f:                            # (boundaries done by the Falcon : mission.i)
             return f(self, *args) or 0
+        if off in world.SOUND_CALLS:     # (the sound : call_snd on the 68030, without effect in IAT.PRG)
+            return 0
         self.log.append(off)
         return (len(self.log) - 1 + self.num) & 1
 

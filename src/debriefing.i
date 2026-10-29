@@ -253,8 +253,6 @@ F_39c55:
 	ext.w	d4
 	move.l	#$3f764,d0		; (sounds of the card, music, inputs : no effect here)
 	bsr	call_display
-	move.l	#$7eeb,d0
-	bsr	call_display
 	SND	$7eeb,#$1d,#2,#1	; the music
 	bsr	db_542b
 	add.w	d4,d4			; (2 g)
@@ -336,7 +334,7 @@ F_39c55:
 	subq.w	#2,$9aba(a5)
 	subq.w	#2,$9ace(a5)
 	dbra	d7,.a
-	SND	$8494,db_snd,#0		; (released)
+	SND	$8494,db_snd,#0,#0	; (released)
 	move.w	$9ab8(a5),d0		; mechanic
 	add.w	#$b4,d0
 	move.w	d0,$9aec(a5)
@@ -379,7 +377,7 @@ F_39c55:
 .b5:	addq.w	#1,d7
 	cmp.w	#$1e,d7
 	blt	.b
-	SND	$8494,db_snd,#0
+	SND	$8494,db_snd,#0,#0
 	move.w	#$a98e,p_desc		; subtitle (0x109b2 : "%X%Y%F%s%P")
 	clr.w	p_dclip
 	moveq	#0,d0

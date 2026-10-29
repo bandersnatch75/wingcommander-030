@@ -124,7 +124,8 @@ Old (French) names -> new : `docs/english-names.txt`.
   AUTOTEST) : `src/sound.i` (772C = 1, the MIDI ACIA by interrupt, Timer A at 60 Hz, the MT-32's start ;
   the game's sound calls : `call_snd` / macros `SND`, `SFX` of ia.i ; data `make_music.py` ->
   `build/data/music.bin`) ; `VOLMU.PRG` (`-DDEBUG_MEM`) : counters at `$3e0` and the bytes sent
-  (`scripts/memtrace.sh`) ;
+  (`scripts/memtrace.sh`) ; `SOUND=1 aff68.py ...` : 772C = 1, the sound's calls of the 68030 compared
+  with the model's ;
   `-DSTART_MISSION` : VOL.PRG starts with mission 1, without briefing) ;
   keys 1 to 4 : TrainSim against opponent n ; Esc : exit ; `MENU=1 aff68.py` : menu compared
   with the model `title_menu.py`) ; without display : opponent chosen by 1 to 4 in the first 2

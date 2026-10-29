@@ -234,12 +234,9 @@ F_2fe2e:
 	bsr	o_setpoint
 	move.l	(sp)+,d4
 	rts
-sound_failure:				; (sound of the damaged command, 0x18:0x7a5)
-	move.w	#$52e,d0
-	moveq	#-1,d1
-	moveq	#0,d2
-	moveq	#$7f,d3
-	bra	call_sound
+sound_failure:				; (sound of the damaged command, 0x8465)
+	SFX	#$52e,#0,#$7f,#$40,#1,#1
+	rts
 ; Tab : afterburner of the player (0x2fe88).
 F_2fe88:
 	tst.l	O_ENERGY(a5)
@@ -262,11 +259,7 @@ F_2fe88:
 	beq	.s
 	tst.w	G_STEP(a5)
 	bne	.f
-.s:	move.w	#$576,d0		; sound of the afterburner
-	moveq	#-1,d1
-	moveq	#0,d2
-	moveq	#$7f,d3
-	bsr	call_sound
+.s:	SFX	#$576,#0,#$7f,#$40,#0,#1	; sound of the afterburner
 	move.l	d0,G_SOUND_PC(a5)
 .f:	rts
 ; d0 = x, d1 = y (cursor) -> d0 = notch x, d1 = notch y (flight.stick_mouse : thresholds DGROUP:00D1
@@ -640,11 +633,7 @@ F_6347:
 	bra	.ts
 .ej:	tst.w	$654(a5)
 	beq	.ts
-	moveq	#0,d0
-	moveq	#0,d1
-	moveq	#0,d2
-	moveq	#0,d3
-	bsr	call_sound
+	SFX	#$60e,#0,#$7f,#$64,#1,#1	; (0x2229e : the failure)
 	bra	.ts
 .tk0:
 	ifd	DISPLAY
@@ -796,7 +785,7 @@ F_6347:
 	bsr	F_222c0
 	tst.w	d0
 	bne.s	.nmn
-	bsr	disp_sound
+	SFX	#$5de,#0,#$7f,#1,#1,#1	; (0x24c6d(1, 5) : its sound, pan i = 1)
 	st	map_request
 	bra	.ts
 .nmn:	NONMOD	222			; (screen damaged : 0x222fa)

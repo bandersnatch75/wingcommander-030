@@ -114,7 +114,7 @@ target_240b1:
 	tst.w	d0
 	beq.s	.b
 	clr.w	$6641(a5)
-	bsr	disp_sound			; (0x2229e)
+	SFX	#$60e,#0,#$7f,#$64,#1,#1	; (0x2229e)
 .b:	cmp.w	#-1,d4
 	beq.s	.c
 	move.w	d4,d0
@@ -455,7 +455,7 @@ gauges_21e3e:
 ; alarm of the shields (campaign, end of 0x21e3e) : light 3, sound (8D98)
 alarm:
 	tst.w	$3077(a5)
-	bne.s	.f
+	bne	.f
 	bsr	damage_6f38
 	cmp.w	#3,d0
 	blt.s	.ar
@@ -474,14 +474,12 @@ alarm:
 	swap	d0
 	tst.w	d0
 	bne.s	.f
-.s:	moveq	#0,d0
-	tst.w	$654(a5)
-	beq.s	.s0
-	bsr	disp_sound
-.s0:	move.l	d0,$8D98(a5)
+.s:	SFX	#$616,#0,#$7f,#$40,#1,#1	; the shields' alarm
+	move.l	d0,$8D98(a5)
 	rts
 .ar:	tst.l	$8D98(a5)		; (sound stopped : 0x8494)
 	beq.s	.f
+	SNDREL	$8D98,#1
 	clr.l	$8D98(a5)
 	clr.b	$8D91(a5)
 .f:	rts
@@ -1534,7 +1532,13 @@ messages_2472c:
 	rts
 .b:	tst.w	$767(a5)
 	bne.s	.c
-	bsr	disp_sound
+	move.l	d4,-(sp)
+	move.w	$8D3E(a5),d4		; (pan : 2 x / 5)
+	add.w	d4,d4
+	ext.l	d4
+	divs.w	#5,d4
+	SFX	#$5ee,#0,#$7f,d4,#3,#1
+	move.l	(sp)+,d4
 .c:	addq.w	#1,$767(a5)
 	cmp.w	#3,$767(a5)
 	beq.s	.nm2

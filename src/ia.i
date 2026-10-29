@@ -140,6 +140,17 @@ SND	macro				; the sound (call_snd) : \1 = the original's function, \2-\4 : its
 	bsr	call_snd
 	movem.l	(sp)+,d0-d3
 	endm
+SNDREL	macro				; 0x8494 : the sound of the handle at \1 (long, DGROUP) released, id \2
+	movem.l	d0-d3,-(sp)
+	move.l	#$8494,d0
+	moveq	#0,d1
+	move.w	\1+2(a5),d1		; (offset, segment)
+	moveq	#0,d2
+	move.w	\1(a5),d2
+	move.l	\2,d3
+	bsr	call_snd
+	movem.l	(sp)+,d0-d3
+	endm
 SFX	macro				; a sound effect (0x8465, if 654) : \1 record (DGROUP offset), \2 flags,
 	movem.l	d1-d5/a0,-(sp)		;  \3 volume, \4 pan, \5 id, \6 priority (operands) -> d0.l = its
 	move.l	#$8465,d0		;  handle (0 : none) ; the other registers kept
@@ -192,12 +203,6 @@ flight_not_modelled:
 call_sound:
 	move.l	hook_sound,a0
 	jmp	(a0)
-call_snd:			; the sound (the original's offset d0 ; arguments d1-d5, a0) -> d0 ; the other
-	move.l	hook_snd,-(sp)		;  registers kept ; without a player : no effect, 0
-	bne.s	.h
-	addq.l	#4,sp
-	moveq	#0,d0
-.h:	rts
 call_display:			; d0 = offset ; registers d1-d7/a2-a6 kept
 	tst.l	hook_fast		; (hook that keeps d1-d3/a0-a1 itself : direct jump)
 	beq.s	.l
@@ -5166,7 +5171,6 @@ F_44d53:				; d0.w = k : named pilot killed
 
 	section	bss
 hook_sound:		ds.l	1	; sound driver (outside the model)
-hook_snd:		ds.l	1	; the sound player (VOL.PRG : sound.i ; 0 : none)
 hook_display:	ds.l	1	; displays of the cockpit (outside the model)
 hook_fast:	ds.l	1		; (0, or hook that keeps d1-d3/a0-a1 itself)
 nm_sp:			ds.l	1	; branch not modelled : stack and return

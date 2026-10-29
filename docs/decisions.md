@@ -1126,3 +1126,29 @@ in `CLAUDE.md` (Architecture decisions).
 - Trap : the `handle` macro gives the block + 1 (an image's handle : never 0) ; `snd_c8aa` takes 1 off.
 - To listen under Hatari : an MT-32 emulator (Munt) and Hatari's MIDI (`--midi on`, PortMidi : the output
   port chosen in hatari.cfg, `sMidiOutPortName`).
+
+## 2026-10-29 : the flight's sound (the director, the sound effects)
+- **Original** : each flight step ends with **0x8247** (the sound's director, outside the model until
+  now) : the music (**0x814d** : TrainSim 0x14 ; in combat (658), every 16 steps or when the piece is over :
+  3 aimed at by a ship of type 11 (0x45589), 1 an enemy behind the player (0x4549b), 2 the player behind
+  his target (0x4555b), else by the damage (0x6f38 : 4 / 5 / 0) ; the combat over (0x45299(1)) : 658 = 0 ;
+  without combat : **0x80db** (by the order AE4C : 0x12, 0x11, 0x10, 0xF ; the point reached : 0xC, 0xD /
+  0xE if its objective is done, **0x463c0**), the combat starts (0x45299(2)) ; always 0x7eeb mode 1 :
+  after the current piece) ; ships of type 9 : sound 6 ; one fighter at a time passing by the camera :
+  sound 2 (its record 0x526 changed). The sound effects : **0x84b2** (record 0x516 + 8 n, volume by the
+  distance, pan 0x40 - rel.B192 / 4, id s, guns 0x40 + a bit) and 0x8465 (record, flags, volume, pan, id,
+  priority : 36 call sites) ; releases 0x8494 (the afterburner's at its end, the shields' alarm in another
+  view, the landing's, the sparks').
+- Model (`ia.py` : `F_8247`, `F_814d`, `F_80db`, `F_463c0`, `F_4555b`, `snd`, `F_84b2`'s pan ; the
+  launch's piece ; the victories' pieces 6 to 0xB). **Checked** : check_ia now compares the arguments of
+  each sound effect (the bench records them at 0xb343 : `ia.Handle.args`) and of 0x7eeb / 0x8494 (the
+  displays' arguments) ; 7A01 (the piece over, written by the original's interrupt) replayed at each
+  0x814d (`m.music_over`). TrainSim 300 steps, campaign 600 steps : 0 gap (the two old "not modelled" of
+  the TrainSim gone).
+- **68030** : `combat.i` (`F_8247`, `F_814d`, `F_80db`, `F_463c0`, `F_4555b`, `F_84b2`'s pan), the 0x8465
+  sites (macro `SFX`, `SNDREL` for 0x8494) in loop.i, cockpit.i, instruments.i, radio.i, navmap.i,
+  mission.i (the launch and its piece), death.i, ejection.i, landing.i (0xb4ce : the pan follows the
+  camera), funeral.i, barracks.i ; `call_snd` moved to flight.i. **Checked** : aff68 compares the sound's
+  calls of the 68030 with the model's (`world.snd_log`) ; `SOUND=1` : 772C = 1 on both sides (the sound
+  paths) : TrainSim 200 turns 235 calls, campaign 300 turns 333 calls, 0 gap. Hatari : a TrainSim flight
+  with the MT-32.

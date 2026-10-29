@@ -638,8 +638,10 @@ F_22029:				; d0.w = i -> mode of the screen (BF32 + 8 i + 2 x byte D1A0)
 	move.w	$bf32(a5,d0.w),d0
 	ext.l	d0
 	rts
-; d0.w = sound, d1.w = s, d2.w = priority : sound effect for object s, volume according to the distance to the
-; camera (nothing below 10) ; handle of the sound driver stored at 8A8C + 4 s (0x84b2).
+; d0.w = sound, d1.w = s, d2.w = priority : sound effect for object s (record 0x516 + 8 sound), volume
+; according to the distance to the camera (nothing below 10), pan by the axis B192 (0x40 - rel.B192 / 4,
+; rel normalised), id s (guns : 0x40 + a counter's bit) ; handle of the sound driver stored at 8A8C + 4 s
+; (0x84b2 ; call_snd : 0x8465).
 F_84b2:
 	tst.w	$772c(a5)
 	beq	.r
@@ -658,7 +660,6 @@ F_84b2:
 	bsr	v_minus
 	move.l	sp,a0
 	bsr	m_long
-	lea	12(sp),sp
 	divs.l	#500,d0
 	asr.l	#8,d0
 	moveq	#$7f,d7
@@ -667,16 +668,43 @@ F_84b2:
 	moveq	#0,d7			; volume
 .v:	cmp.w	#10,d7
 	blt	.f
+	move.w	d5,a2			; id : s
 	cmp.w	#8,d4
 	bne	.s
-	addq.w	#1,$8a82(a5)		; guns : two channels
-.s:	move.w	d4,d0
-	move.w	d5,d1
-	move.w	d6,d2
-	move.w	d7,d3
-	bsr	call_sound
+	move.w	$8a82(a5),d0		; guns : two channels
+	and.w	#1,d0
+	add.w	#$40,d0
+	move.w	d0,a2
+	addq.w	#1,$8a82(a5)
+.s:	move.l	sp,a0			; pan
+	bsr	m_norm
+	move.l	sp,a0
+	lea	$b192(a5),a1
+	bsr	m_scal
+	lsl.l	#6,d0
+	asr.l	#8,d0
+	moveq	#$40,d3
+	sub.w	d0,d3
+	move.w	d3,-(sp)
+	move.l	#$8465,d0
+	move.w	d4,d1			; record
+	ext.w	d1
+	lsl.w	#3,d1
+	add.w	#$516,d1
+	and.l	#$ffff,d1
+	moveq	#0,d2
+	move.w	d7,d3			; volume
+	move.w	(sp)+,d4		; pan
+	move.w	a2,d0			; (id)
+	move.w	d5,-(sp)
+	move.w	d0,d5
+	move.w	d6,a0			; priority
+	move.l	#$8465,d0
+	bsr	call_snd
+	move.w	(sp)+,d5
 	OLS	$8a8c,d5,d0,d1
-.f:	LEAVE
+.f:	lea	12(sp),sp
+	LEAVE
 .r:	rts
 ; d0.w = i, d1.w = k, d2.w = class, d3.w = delay -> d0 = missile launched (free object 10-60, axes
 ; of the shooter, starting point of the weapon ; the weapon is removed), or -1 (0x2f782).
@@ -3209,9 +3237,7 @@ F_7fff:
 	cmp.w	$d3e6(a5),d0
 	bne.s	.m
 	moveq	#$b,d1
-.m:	move.l	#$7eeb,d0
-	bsr	call_display
-	SND	$7eeb,d1,#3,#0
+.m:	SND	$7eeb,d1,#3,#0
 .f:	movem.l	(sp)+,d4-d5
 .r:	rts
 ; d0.w = t, d1.w = s : victory of t over s (music ; opponents : radio, points, counters).
@@ -4016,8 +4042,6 @@ F_312dd:
 	ENTER
 	tst.w	G_TRAINSIM(a5)
 	beq	.a
-	move.l	#$7eeb,d0
-	bsr	call_display
 	SND	$7eeb,#$15,#2,#0	; the TrainSim's music
 	move.w	#$1e,d0
 	cmp.w	#-1,$660b(a5)
@@ -4229,9 +4253,11 @@ F_55be:
 	cmp.w	#6,d4
 	blt	.v
 	bra	.f
-.b:	tst.l	$8d98(a5)
+.b:	tst.l	$8d98(a5)		; (another view : the shields' alarm stopped, 0x8494)
 	beq	.f
-	NONMOD	82
+	SNDREL	$8d98,#1
+	clr.l	$8d98(a5)
+	clr.b	$8d91(a5)
 .f:	move.l	(sp)+,d4
 	rts
 F_450da:
@@ -5411,13 +5437,250 @@ p_view_chase:
 	lea	O_POS+12*CAMERA_OBJECT(a5),a1
 	bsr	v_plus
 	LEAVE_L
-; A flight step : upkeep, lifetime, objects, camera, sound (outside the model), counter (0x5515).
+; A flight step : upkeep, lifetime, objects, camera, the sound's director, counter (0x5515).
 F_5515:
 	bsr	F_55be
 	bsr	F_2acf9
 	bsr	F_2b06b
 	bsr	F_2988d
-	move.l	#$8247,d0
-	bsr	call_display
+	bsr	F_8247
 	addq.w	#1,G_STEP(a5)
+	rts
+
+; --- the sound's director of the flight (0x8247 ; music : 0x814d, 0x80db) ---------------------------
+; The sound's director (each step) : the music (0x814d) ; ships of type 9 at rest (B862 = 0) and more
+; than 100 away (C8C2) : sound 6 if theirs is over ; one fighter (types 0xC, 0xD) on screen, closer than
+; 0x4F6, passing by (its position in 20 ticks against the camera : dot < 0xDD) : the fly-by's sound (2 :
+; record 0x526 changed : note 0, time 1, target 0x7F ; 65E, 660).
+F_8247:
+	tst.w	$772c(a5)
+	beq	.r
+	ENTER
+	bsr	F_814d
+	tst.w	$654(a5)
+	beq	.x
+	moveq	#0,d4			; si
+.l:	cmp.w	$65e(a5),d4
+	bne.s	.t
+	move.w	#-1,$65e(a5)
+.t:	move.w	d4,d5
+	add.w	d5,d5
+	move.w	O_TYPE(a5,d5.w),d1
+	cmp.w	#9,d1
+	bne.s	.c
+	tst.w	O_B862(a5,d5.w)
+	bne	.n
+	cmp.w	#$64,$c8c2(a5,d5.w)
+	bls	.n
+	move.w	d4,d0
+	lsl.w	#2,d0
+	move.l	$8a8c(a5,d0.w),d1	; (its sound over : no handle, or no channel)
+	beq.s	.p6
+	and.l	#$ffff,d1
+	tst.b	1(a5,d1.l)
+	bne	.n
+.p6:	moveq	#6,d0
+	move.w	d4,d1
+	moveq	#1,d2
+	bsr	F_84b2
+	bra	.n
+.c:	cmp.w	#$c,d1
+	beq.s	.c1
+	cmp.w	#$d,d1
+	bne	.n
+.c1:	cmp.w	#-$7fff,O_SCREEN_X(a5,d5.w)
+	beq	.n
+	cmp.w	#$4f6,O_B862(a5,d5.w)
+	bhs	.n
+	cmp.w	#-1,$65e(a5)
+	bne	.e
+	lea	-24(sp),sp
+	OV	O_SPEED,d4,a0,d0	; its position in 20 ticks against the camera
+	move.l	sp,a1
+	bsr	v_copy
+	move.l	sp,a0
+	move.l	#$1400,d0
+	bsr	v_times
+	OV	O_POS,d4,a0,d0
+	move.l	sp,a1
+	bsr	v_plus
+	lea	$ac9e(a5),a0
+	move.l	sp,a1
+	bsr	v_minus
+	OV	O_POS,d4,a0,d0		; its position against the camera
+	lea	12(sp),a1
+	bsr	v_copy
+	lea	$ac9e(a5),a0
+	lea	12(sp),a1
+	bsr	v_minus
+	move.l	sp,a0
+	lea	12(sp),a1
+	bsr	m_scal
+	lea	24(sp),sp
+	cmp.l	#$dd,d0
+	bge.s	.n
+	move.w	d4,$65e(a5)
+	move.w	#$a,$660(a5)
+	clr.b	$528(a5)		; (the record 0x526 : bytes of the PC, little-endian)
+	move.b	#1,$52a(a5)
+	clr.b	$52b(a5)
+	move.b	#$7f,$52c(a5)
+	moveq	#2,d0
+	move.w	d4,d1
+	moveq	#8,d2
+	bsr	F_84b2
+	bra.s	.n
+.e:	cmp.w	$65e(a5),d4
+	bne.s	.n
+	subq.w	#1,$660(a5)
+	bne.s	.n
+	move.w	#-1,$65e(a5)
+.n:	addq.w	#1,d4
+	cmp.w	#$40,d4
+	blt	.l
+.x:	LEAVE
+.r:	rts
+
+; The music of the flight (0x814d ; 0x7eeb after the current piece) : TrainSim 0x14 ; in combat (658)
+; every 16 steps or at the piece's end : 3 aimed at by a big ship, 1 / 2 by the situation (0x4549b,
+; 0x4555b), else by the enemies (0x6f38 : 2 or more 4, 1 : 5, 0 : 0) ; the end of the combat (0x45299(1)
+; false : 658 = 0) ; without combat : 0x80db, the combat starts (0x45299(2)).
+F_814d:
+	ENTER
+	move.w	$7a01(a5),d6		; (the piece over : 7A01, read at the entry)
+	tst.w	$65a(a5)
+	beq	.x
+	tst.w	G_TRAINSIM(a5)
+	beq.s	.c
+	SND	$7eeb,#$14,#1,#0
+	bra	.x
+.c:	moveq	#-1,d5			; the piece
+	move.w	G_STEP(a5),d0
+	and.w	#$f,d0
+	beq.s	.go
+	tst.w	d6
+	beq	.m
+.go:	tst.w	$658(a5)
+	beq.s	.nc
+	clr.w	$656(a5)
+	moveq	#0,d0
+	bsr	F_45589
+	moveq	#3,d5
+	tst.w	d0
+	bne.s	.e
+	moveq	#0,d0
+	bsr	F_4549b
+	moveq	#1,d5
+	tst.w	d0
+	bne.s	.e
+	moveq	#0,d0
+	bsr	F_4555b
+	moveq	#2,d5
+	tst.w	d0
+	bne.s	.e
+	bsr	F_6f38
+	moveq	#4,d5
+	cmp.w	#2,d0
+	bge.s	.e
+	moveq	#5,d5
+	cmp.w	#1,d0
+	beq.s	.e
+	moveq	#0,d5
+.e:	moveq	#1,d0
+	bsr	F_45299
+	tst.w	d0
+	bne.s	.m
+	clr.w	$658(a5)
+	bra.s	.m
+.nc:	bsr	F_80db
+	move.w	d0,d5
+	moveq	#2,d0
+	bsr	F_45299
+	tst.w	d0
+	beq.s	.m
+	move.w	#1,$658(a5)
+.m:	ext.l	d5
+	SND	$7eeb,d5,#1,#0
+.x:	LEAVE
+
+; -> d0.w = the piece of the flight without enemies (0x80db) : by the order AE4C (1 : 0x12, 2 : 0x11, 3 and
+; 9 : 0x10, else 0xF) ; the point reached (D25B + 0x19 [660D] = 1) : 0xC, or 0xD / 0xE if its objective is
+; done (0x463c0(0)).
+F_80db:
+	move.l	d4,-(sp)
+	move.w	O_ORDER(a5),d0
+	moveq	#$f,d4
+	cmp.w	#1,d0
+	bne.s	.a
+	moveq	#$12,d4
+	bra.s	.t
+.a:	cmp.w	#2,d0
+	bne.s	.b
+	moveq	#$11,d4
+	bra.s	.t
+.b:	cmp.w	#3,d0
+	beq.s	.c
+	cmp.w	#9,d0
+	bne.s	.t
+.c:	moveq	#$10,d4
+.t:	move.b	$660d(a5),d0
+	ext.w	d0
+	muls.w	#$19,d0
+	cmp.w	#1,$d25b(a5,d0.l)
+	bne.s	.f
+	moveq	#0,d0
+	bsr	F_463c0
+	moveq	#$c,d4
+	tst.w	d0
+	beq.s	.f
+	moveq	#$d,d4
+	tst.w	O_ORDER(a5)
+	beq.s	.f
+	moveq	#$e,d4
+.f:	move.w	d4,d0
+	move.l	(sp)+,d4
+	rts
+
+; d0.w = k -> d0.w = 1 if the objective of ship k is done (0x463c0 : by its order AE4C + 2 k : 0 always ;
+; 1, 3, 4 : its group's record D3E6 + 2 k present ; 2 : missing or destroyed, 0x45f74 ; else 0)
+F_463c0:
+	add.w	d0,d0
+	move.w	O_ORDER(a5,d0.w),d1
+	beq.s	.one
+	cmp.w	#2,d1
+	beq.s	.two
+	cmp.w	#4,d1
+	bhi.s	.zero
+	move.w	O_GROUP(a5,d0.w),d0
+	bsr	F_45f74
+	tst.w	d0
+	seq	d0
+	and.w	#1,d0
+	rts
+.two:	move.w	O_GROUP(a5,d0.w),d0
+	bra	F_45f74
+.one:	moveq	#1,d0
+	rts
+.zero:	moveq	#0,d0
+	rts
+
+; d0.w = j -> d0.w = 1 if the player's target (C284) is behind j, its nose on him (0x4555b)
+F_4555b:
+	movem.l	d4-d5,-(sp)
+	move.w	d0,d5
+	move.b	$c284(a5),d4
+	ext.w	d4
+	move.w	d4,d0
+	bsr	F_451dd
+	tst.w	d0
+	bne.s	.z
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_4546b
+	tst.w	d0
+	beq.s	.z
+	moveq	#1,d0
+	bra.s	.f
+.z:	moveq	#0,d0
+.f:	movem.l	(sp)+,d4-d5
 	rts

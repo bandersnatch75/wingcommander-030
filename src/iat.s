@@ -40,6 +40,7 @@ main:
 	move.l	#-1,num_case
 	move.l	#out_buf,pos_output
 	move.l	#c_sound,hook_sound
+	move.l	#c_snd,hook_snd
 	move.l	#c_display,hook_display
 	move.l	#c_entry,hook_entry
 .case:	tst.l	number
@@ -208,6 +209,13 @@ c_sound:	addq.w	#1,nsons
 	moveq	#0,d0
 	move.w	nsons,d0
 	rts
+c_snd:	cmp.l	#$8465,d0		; (call_snd : a sound effect if 654 -> handles 1, 2, 3... ; else 0)
+	bne.s	.z
+	tst.w	$654(a5)
+	beq.s	.z
+	bra.s	c_sound
+.z:	moveq	#0,d0
+	rts
 c_display:				; (returns the call's parity + the case's number)
 	moveq	#0,d1
 	move.w	naff,d1
@@ -344,6 +352,10 @@ render:	move.l	d0,value
 	include	"loop.i"
 	include	"mission.i"
 	include	"asteroids.i"
+F_4549b:				; (radio.i, debriefing.i : not here ; the sound's director, which
+F_6f38:					;  calls them, does nothing without a card : 772C = 0)
+	moveq	#0,d0
+	rts
 
 	section	data
 name:	dc.b	"IAT.BIN",0

@@ -106,6 +106,14 @@ ap_su_view:
 	bra	su_draw
 
 ; Landing (0x3c22e) : d0.w = s (the carrier).
+ap_pan:					; d6.w = x -> ap_pn = 2 x / 5 (the sounds' pan)
+	move.w	d6,d0
+	add.w	d0,d0
+	ext.l	d0
+	divs.w	#5,d0
+	ext.l	d0
+	move.l	d0,ap_pn
+	rts
 F_3c22e:
 	ENTER
 	sf	disp_skip		; (images of the cinematic all drawn)
@@ -127,8 +135,6 @@ F_3c22e:
 	move.l	#$83f6,d0
 	bsr	call_display
 	move.l	#$3f764,d0		; (sounds of the card, music : no effect here)
-	bsr	call_display
-	move.l	#$7eeb,d0
 	bsr	call_display
 	SND	$b76f			; (0x83f6 : the sound effects stopped)
 	SND	$7eeb,#$1c,#2,#1	; the music
@@ -257,7 +263,8 @@ F_3c22e:
 	lea	.l4(pc),a0
 	move.l	ap_hangar,d0
 	bsr	F_39424
-	bsr	disp_sound			; (sound 0x5a6 ; handle : 0 here, no follow-up)
+	SFX	#$5a6,#1,#$7f,#0,#0,#$a	; (stereo : its pan follows the camera)
+	move.l	d0,ap_snd
 	move.w	#$3c,ap_bx
 	move.w	#$a,ap_by
 	clr.w	ap_q
@@ -279,7 +286,18 @@ F_3c22e:
 	subq.w	#1,ap_n
 	subq.w	#2,d6
 	addq.w	#1,d7
-	bsr	m_image_cine
+	tst.l	ap_snd			; (0xb4ce : its pan 4 si)
+	beq.s	.b3
+	movem.l	d0-d4,-(sp)
+	move.w	d4,d3
+	lsl.w	#2,d3
+	move.l	ap_snd,d1
+	moveq	#$a,d2
+	moveq	#0,d4
+	move.l	#$b4ce,d0
+	bsr	call_snd
+	movem.l	(sp)+,d0-d4
+.b3:	bsr	m_image_cine
 	addq.w	#1,d4
 	cmp.w	#$23,d4
 	blt.s	.b
@@ -301,13 +319,25 @@ F_3c22e:
 	bge.s	.c3
 	cmp.w	#9,d4
 	bne.s	.c4
-	bsr	disp_sound			; (sound 0x56e)
+	bsr	ap_pan
+	SFX	#$56e,#0,#$7f,ap_pn,#0,#$a
+	move.l	d0,ap_snd
 .c4:	move.w	d4,d0
 	add.w	d0,d0
 	add.w	$261c(a5,d0.w),d7
 .c3:	cmp.w	#$17,d4
 	bne.s	.c5
-	bsr	disp_sound			; (sound 0x5ae ; 0x8494 : no effect here)
+	movem.l	d0-d3,-(sp)		; (the previous one released)
+	move.l	#$8494,d0
+	moveq	#0,d1
+	move.w	ap_snd+2,d1
+	moveq	#0,d2
+	move.w	ap_snd,d2
+	moveq	#0,d3
+	bsr	call_snd
+	movem.l	(sp)+,d0-d3
+	bsr	ap_pan
+	SFX	#$5ae,#0,#$7f,ap_pn,#1,#$a
 .c5:	addq.w	#1,ap_bx
 	moveq	#0,d0
 	move.w	d4,d0
@@ -459,6 +489,8 @@ ap_place:
 	endc
 
 	section	bss
+ap_snd:		ds.l	1		; handle of the landing's sound
+ap_pn:		ds.l	1		; its pan
 ap_deck:	ds.l	1		; images : deck (SCRAMBLE.VGA block 8), hangar (block 4), fighter
 ap_hangar:	ds.l	1
 ap_img:		ds.l	1

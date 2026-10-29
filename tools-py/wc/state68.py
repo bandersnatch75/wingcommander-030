@@ -130,6 +130,7 @@ GLOBALS = (
     (0x2383, 28, 2), (0x24D2, 33, 2), (0x9C86, 16 * 4, 2), (0x9D06, 10 * 3, 2), (0x9D42, 2, 2),
     (0x9D56, 1, 2), (0x9A8C, 2, 2), (0x9AA8, 2, 2), (0x9AB0, 4, 2), (0x9AF0, 7 * 2, 2), (0x9B0C, 2, 2),
     (0x9B16, 2, 2), (0x7732, 1, 2), (0x652, 1, 2), (0x9886, 1, 2),
+    (0x65E, 1, 2), (0x660, 1, 2), (0x7A01, 1, 2),         # (the sound's director : the fly-by ; the piece over)
     # title menu (title_menu.py): buttons (2797: 3 entries of 5 words, end -1), 27D1, mouse (84A4, 84A6),
     # Secret Missions installed (9A8A)
     (0x2797, 16, 2), (0x27D1, 1, 2), (0x84A4, 2, 2), (0x9A8A, 1, 2),

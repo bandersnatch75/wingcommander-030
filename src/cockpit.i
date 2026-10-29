@@ -844,16 +844,19 @@ disp_233a8:
 	add.w	#10,d0
 	neg.w	d0
 	move.w	d0,$6638(a5)
-	bsr	disp_sound
+	SFX	#$54e,#0,#$7f,#$40,#2,#-1
 	moveq	#1,d0
 .f:	rts
 
 ; 0x233f9 : d0.w = distance (x of the target) -> d0
 disp_233f9:
 	move.l	d4,-(sp)
+	add.w	d0,d0			; (the sounds' pan : 2 x / 5)
+	ext.l	d0
+	divs.w	#5,d0
 	move.w	d0,d4
 	tst.w	$6638(a5)
-	ble.s	.z
+	ble	.z
 	moveq	#5,d0
 	bsr	F_222c0
 	tst.w	d0
@@ -866,7 +869,7 @@ disp_233f9:
 	bsr	disp_233a8
 	tst.w	d0
 	bne.s	.u
-	bsr	disp_sound
+	SFX	#$5c6,#0,#$7f,d4,#2,#-1
 	move.w	$77D(a5),d0		; (0x21bac : message 77D)
 	move.w	#SEG_DS,d1
 	moveq	#0,d2
@@ -874,7 +877,7 @@ disp_233f9:
 	moveq	#2,d3
 	bsr	msg_21bac
 	bra.s	.u
-.so:	bsr	disp_sound
+.so:	SFX	#$5be,#0,#$7f,d4,#2,#-1
 .u:	moveq	#1,d0
 	bra.s	.f
 .z:	moveq	#0,d0

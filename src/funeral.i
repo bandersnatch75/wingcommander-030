@@ -120,6 +120,7 @@ fu_ceremony:
 	moveq	#0,d1
 	bsr	fu_text
 	moveq	#$a,d0
+	move.w	#$636,d1		; ("Atten-SHUN!")
 	bsr	fu_images_sound
 	move.w	#3,$9ab6(a5)
 	moveq	#$a,d0
@@ -134,6 +135,7 @@ fu_ceremony:
 	bsr	fu_images
 	move.w	#5,$9ab0(a5)
 	moveq	#$a,d0
+	move.w	#$60e,d1
 	bsr	fu_images_sound
 	move.l	fu_m2,db_m
 	move.w	#3,$9770(a5)
@@ -160,7 +162,7 @@ fu_volleys:
 	bsr	fu_text
 	cmp.w	#1,d4
 	bne.s	.q1
-	bsr	disp_sound			; (sound 0x606)
+	SFX	#$606,#0,#$7f,#$64,#2,#$a
 .q1:	move.w	#1,$b0(a5)
 	moveq	#$a-1,d5
 .a:	bsr	fu_image_cine
@@ -182,7 +184,7 @@ fu_volleys:
 	addq.w	#4,d0
 	cmp.w	#7*4,d0
 	blt.s	.t
-	bsr	disp_sound			; (sound 0x5fe)
+	SFX	#$5fe,#0,#$7f,#$64,#1,#$a
 	move.w	#1,$b0(a5)
 	moveq	#$18-1,d5
 .b:	bsr	fu_image_cine
@@ -276,18 +278,20 @@ fu_images:
 	movem.l	(sp)+,d4
 	rts
 
-; d0.w = n : like fu_images, with a sound after the first.
+; d0.w = n, d1.w = record : like fu_images, with a sound after the first (pan 0x64, id 1).
 fu_images_sound:
-	movem.l	d4,-(sp)
+	movem.l	d4-d5,-(sp)
 	move.w	d0,d4
+	moveq	#0,d5
+	move.w	d1,d5
 	move.w	#1,$b0(a5)
 	bsr	fu_image_cine
-	bsr	disp_sound
+	SFX	d5,#0,#$7f,#$64,#1,#$a
 	subq.w	#1,d4
 	bra.s	.t
 .l:	bsr	fu_image_cine
 .t:	dbra	d4,.l
-	movem.l	(sp)+,d4
+	movem.l	(sp)+,d4-d5
 	rts
 
 ; F_3a15e, image done shown (hook_image).

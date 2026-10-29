@@ -101,7 +101,7 @@ rd_24c6d:
 	bsr	F_222c0
 	tst.w	d0
 	bne	.nm
-	bsr	disp_sound			; (sound 0x5de)
+	SFX	#$5de,#0,#$7f,#1,#1,#1	; (i = 1 : the pan)
 	moveq	#1,d0
 	bsr	F_22029
 	cmp.w	#4,d0
@@ -477,7 +477,7 @@ rd_25e36:
 rd_25ed8:
 	ENTER
 	move.w	d0,d4
-	bsr	disp_sound
+	SFX	#$5de,#0,#$7f,#0,#1,#1
 	move.b	RD_VALUES(a5,d4.w),d5
 	ext.w	d5			; v
 	move.b	RD_STATE(a5),d0

@@ -18,8 +18,6 @@ F_3b960:
 	bsr	F_3f459
 	move.l	#$3f764,d0		; (sounds of the card, music : no effect here)
 	bsr	call_display
-	move.l	#$7eeb,d0
-	bsr	call_display
 	SND	$7eeb,#$1f,#2,#1	; the music
 	moveq	#9,d0
 	moveq	#0,d1
@@ -28,7 +26,7 @@ F_3b960:
 	ext.w	d1
 	handle	d1,#3,d6		; cockpit without its canopy
 	handle	#2,#1,d7		; pilote
-	bsr	disp_sound
+	SFX	#$61e,#0,#$7f,#$40,#1,#$a
 	move.w	#$c7,d5			; y
 	move.w	#4,ej_step
 	move.w	#1,$b0(a5)
@@ -132,7 +130,7 @@ F_3b960:
 	ext.w	d1
 	handle	d1,#0,d6		; the capsule's cockpit
 	handle	d1,#5,d7
-	bsr	disp_sound
+	SFX	#$626,#0,#$7f,#$40,#1,#$a
 	moveq	#$28,d5			; y
 	move.w	#1,$b0(a5)
 	moveq	#10-1,d4
@@ -202,7 +200,7 @@ F_3b960:
 	bne.s	.d3
 	moveq	#0,d0			; the abandoned fighter explodes
 	bsr	F_2e449
-	bsr	disp_sound
+	SFX	#$536,#0,#$7f,#$40,#$1f,#$c
 .d3:	addq.w	#1,d4
 	bsr	m_image_cine
 	cmp.w	#$c8,d4

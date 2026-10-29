@@ -238,7 +238,7 @@ snd_hook:
 snd_table:
 	dc.l	$7eeb,snd_7eeb,$7f11,snd_7f11,$7f2e,snd_7f2e,$c942,snd_c942,$c8aa,snd_c8aa
 	dc.l	$c2ee,snd_c2ee,$8a88,snd_8a88,$b76f,mu_b76f,$b724,snd_b724,$8494,snd_8494
-	dc.l	$83f6,snd_83f6,$8465,snd_8465,$3f764,snd_none,$3f7b4,snd_none
+	dc.l	$83f6,snd_83f6,$8465,snd_8465,$b4ce,snd_b4ce,$3f764,snd_none,$3f7b4,snd_none
 	dc.l	0
 
 snd_none:
@@ -349,10 +349,21 @@ snd_b724:				; 0xb724 : d1.l = slot (DGROUP offset, 0 : all), d2.w = id
 	move.w	d2,d1
 	bra	mu_b724
 
-snd_8494:				; 0x8494 : d1.l = slot (0 : none), d2.w = id
-	tst.l	d1
-	bne.s	snd_b724
-	rts
+snd_8494:				; 0x8494 : d1.w = slot (DGROUP offset ; 0 : none), d2.w = its segment,
+	and.l	#$ffff,d1		;  d3.w = id
+	beq.s	.f
+	move.l	d1,d0
+	move.w	d3,d1
+	bra	mu_b724
+.f:	rts
+
+snd_b4ce:				; 0xb4ce : d1.l = slot, d2.w = controller, d3.w = value, d4.w = id
+	move.l	d1,d0
+	and.l	#$ffff,d0
+	move.w	d2,d1
+	move.w	d3,d2
+	move.w	d4,d3
+	bra	mu_b4ce
 
 snd_83f6:				; 0x83f6 : the sound effects stopped, the handles of the flight cleared
 	bsr	mu_b76f

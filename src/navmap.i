@@ -1255,7 +1255,7 @@ map_fl_draw:
 	cmp.b	mf_prev,d0
 	beq.s	.s
 	move.b	d0,mf_prev
-	bsr	disp_sound
+	SFX	#$5de,#0,#$7f,#$40,#1,#1
 	bsr	map_32e2e
 .s:	move.w	#C_SCREEN,d0
 	moveq	#$20,d1
@@ -1411,7 +1411,7 @@ map_fl_finish:
 	bsr	F_229d5
 .a:	clr.w	CT_BUFFER(a5)		; (0xe101)
 	move.w	#$A890,TX_CTX(a5)
-	bsr	disp_sound
+	SFX	#$5de,#0,#$7f,#$40,#1,#1
 	lea	mf_inputs,a0
 	lea	$84EE(a5),a1
 	moveq	#$1A/2-1,d0

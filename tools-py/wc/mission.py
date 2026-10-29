@@ -1041,7 +1041,7 @@ def F_3c22e(m, s):
                 sound = cockpit.sound(m, 0x56E, ds, 0, 0x7F, int(2 * x / 5), 0, 0xA)
             di = m16(di + m.w(0x261C + 2 * k))
         if k == 0x17:
-            m.display(0x8494, sound, 0)
+            m.display(0x8494, sound & 0xFFFF, (sound >> 16) & 0xFFFF, 0)
             cockpit.sound(m, 0x5AE, ds, 0, 0x7F, int(2 * x / 5), 1, 0xA)
         bx += 1
         if k % 7 == 0:
@@ -1199,7 +1199,7 @@ def F_39c55(m, g):
         F_394d3(m)
         m.sw(0x9ABA, m.w(0x9ABA) - 2)
         m.sw(0x9ACE, m.w(0x9ACE) - 2)
-    m.display(0x8494, sound, 0)
+    m.display(0x8494, sound & 0xFFFF, (sound >> 16) & 0xFFFF, 0)
     m.sw(0x9AEC, m.w(0x9AB8) + 0xB4)
     m.sw(0x9AEE, m.w(0x9ABA) + 0x32)
     p = m.w(0x237B + 2 * g) & 0xFFFF
@@ -1220,7 +1220,7 @@ def F_39c55(m, g):
         if si > 6 and m.d[p] != 0x40:
             m.sw(0x9AE4, _s8(m.d[p]))
             p += 1
-    m.display(0x8494, sound, 0)
+    m.display(0x8494, sound & 0xFFFF, (sound >> 16) & 0xFFFF, 0)
     if hasattr(m, "ram"):
         import pilots as P
         P.tm_fill(m, 0xA98E, m.b(0x2E16) & 0xFF)

@@ -1455,22 +1455,20 @@ F_3c0bb:
 ; (in three parts, so that a program can show each step : F_3c0bb_start, F_3c0bb_step
 ; 25 times, F_3c0bb_end)
 F_3c0bb_start:
-	move.l	#$7eeb,d0
-	bsr	call_display
+	move.l	d4,-(sp)		; the music (0x80db's piece, after the current one)
+	bsr	F_80db
+	moveq	#0,d4
+	move.w	d0,d4
+	SND	$7eeb,d4,#1,#0
+	move.l	(sp)+,d4
 	handle	#1,#7,d0
 	move.l	d0,$9d58(a5)
 	move.w	#1,$ac(a5)
 	moveq	#0,d0
 	moveq	#0,d1
 	bsr	F_2a1a4
-	tst.w	$654(a5)
-	beq	.s
-	moveq	#0,d0
-	moveq	#0,d1
-	moveq	#$7f,d2
-	moveq	#$40,d3
-	bsr	call_sound
-.s:	move.w	#1,$b0(a5)
+	SFX	#$5b6,#0,#$7f,#$40,#0,#$a	; the launch
+	move.w	#1,$b0(a5)
 	move.l	$25ba(a5),tube_v	; (local copy of the 4 words of 25BA ; growing step)
 	move.l	$25be(a5),tube_v+4
 	move.w	#1,tube_step

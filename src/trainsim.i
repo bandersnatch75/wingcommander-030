@@ -58,7 +58,8 @@ ts_3ae00:
 	move.l	#$8494,d0		; its sound released
 	moveq	#0,d1
 	move.w	8(a2),d1
-	move.w	d5,d2
+	move.w	$a(a2),d2
+	move.w	d5,d3
 	bsr	call_snd
 	bra	.n
 .s:	cmp.w	#1,(a2)
