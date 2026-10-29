@@ -1555,8 +1555,17 @@ captures toutes les 60 ticks).
   `9EAC`), sous-titres `0x54aa`, ecran rempli de 2E16, RECROOM.VGA bloc 1 (fonds des gros plans) en
   `988C`, **`0x34b2e(2, [9A6A + 4 k], [9A76 + 4 k])`** (repliques : BRIEFING.000 parties 4 Shotglass,
   8 le pilote 1, 6 le pilote 2 ; `0x35f33`) ; ensuite `988C` rendu, decoupe de l'ecran entier, vitre et
-  ses etoiles (6), decor recharge, ecran rempli de 2E16, le pas suivant redessine tout (`[bp-0x17]`) ; 3 : `0x375d5` (tableau des victoires, si `[84C0]` ticks ont passe) ; 4, 5 :
-  sortie. Fin : images rendues, decor (`0x3ef82`), police, fondu, musique.
+  ses etoiles (6), decor recharge, ecran rempli de 2E16, le pas suivant redessine tout (`[bp-0x17]`) ;
+  3 : **tableau des victoires `0x375d5`** (fait : `bar.killboard`, au pixel pres contre l'original, avec
+  un ailier mort), si plus de `[84C0]` ticks (delai du double clic, 20) ont passe depuis le dernier :
+  ordre `1BBC` (9 pilotes, 8 = le joueur) trie (cle : victoires `+0x22` x 1000 + 1 - sorties `+0x20`
+  de la fiche `9912 + 0x26 p` ; chaque pilote echange avec un suivant de cle plus grande) ; `1BB8` = le
+  long en `[9558]` (la date) ; RECROOM.VGA bloc 2 a l'ecran (A83C) ; contexte local (police 3, couleurs
+  2E17 / FF, paragraphe 2) : "CARRIER - TIGER'S CLAW" centre en y 0xA, "PILOT" (0x3C, 0x18), "SORTIES
+  KILLS" (0xB9, 0x18) ; par pilote, de y 0x2E par 0x10 : grade (`[17BE + 2 rang]`) et nom en
+  majuscules (`0x3d35`) en x 0xA, sorties en 0xE6 et victoires en 0x118, ou "KIA" (ailier mort,
+  `C260`) ; police rendue, attente d'une touche (`0x79fe`) ; puis 9ED6 rempli de 2E16, le pas suivant
+  redessine tout ; 4, 5 : sortie. Fin : images rendues, decor (`0x3ef82`), police, fondu, musique.
 - **Chambree `0x38a1d`** (overlay `0x379c0`, 0x13B2 octets ; faite : `barracks.py`, au pixel pres
   contre le banc, 748 pas sur 749 : le seul ecart est le curseur au premier pas) -> rend 7 (la mission :
   "Mission Hangar"), 8 ("Return to the Bar" : `0x40514` refait le bar) ou 6 (menu ; une partie

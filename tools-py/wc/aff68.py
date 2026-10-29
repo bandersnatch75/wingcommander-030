@@ -900,6 +900,31 @@ def bar_case(m, u):
         u.fonction("bar_step")
         if not comparer(m, u, f"bar : talk {k}, end and a step"):
             return 1
+    rnd = random.Random(5)               # the killboard : records shuffled, a wingman dead
+    for p in range(9):
+        r = 0x9912 + 0x26 * p
+        for a, v in ((r + 0x20, rnd.randrange(60)), (r + 0x22, rnd.randrange(8) * 5)):
+            m.sw(a, v)
+            u.mu.mem_write(DGROUP + a, struct.pack(">h", v))
+    for a, v in ((0xC260 + 2 * 3, 5),):
+        m.sw(a, v)
+        u.mu.mem_write(DGROUP + a, struct.pack(">h", v))
+    for clock in (5000, 5010):           # (the second : within the double click's delay)
+        m.sl(0x84B4, clock)
+        u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", clock))
+        r = BAR.killboard(m, s)
+        r68 = u.fonction("bar_killboard") & 0xFFFF
+        if r68 != int(r) or not comparer(m, u, f"bar : killboard ({clock})"):
+            print("killboard : 68030", r68, "model", r)
+            return 1
+        if r:
+            BAR.killboard_end(m, s)
+            u.fonction("bar_killboard_end")
+            BAR.step(m, s)
+            u.fonction("bar_step")
+            if not comparer(m, u, "bar : killboard, end and a step"):
+                return 1
+    print("  (killboard :", [m.w(BAR.ORDER + 2 * k) for k in range(9)], ")")
     BAR.finish(m, s)
     u.fonction("bar_finish")
     if not comparer(m, u, "bar : finish"):

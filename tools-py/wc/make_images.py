@@ -50,7 +50,7 @@ BLOCS = {
                          #  (corps, tetes), salle du debriefing, funerailles (funerailles.py)
     6: None,             # TALKING.VGA : visages (commandant, pilotes, joueur, Shotglass ; bloc 0xB :
                          #  accessoires)
-    5: [0, 1] + list(range(3, 13)),   # RECROOM.VGA : bar (decor ; fonds des gros plans 1 ; pilotes
+    5: list(range(0, 13)),         # RECROOM.VGA : bar (decor ; fonds des gros plans 1 ; tableau 2 ; pilotes
                                       #  0-7 : blocs 3-10 ; Shotglass 0xB), chambree 0xC
     # mort du joueur (0x3b300 : mission.F_3b300), ejection (0x3b960 : mission.F_3b960)
     2: [0, 1, 2],        # PILOTANM.VGA : explosion du cockpit, pilote qui s'ejecte, capsule

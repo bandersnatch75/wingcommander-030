@@ -871,3 +871,17 @@ dans `CLAUDE.md` (Decisions d'architecture).
   du bar : 0 ecart ; Hatari : conversation de Shotglass, Espace, retour au bar anime. Echap envoye par
   `keyseq.sh` n'a pas arrete la conversation (Espace, oui) : a essayer a la main.
 - **Suite** : tableau des victoires (`0x375d5`), parties sauvees (`0x38943`), medailles.
+
+## 2026-10-29 : tableau des victoires du bar (0x375d5)
+- Modele `bar.killboard` / `killboard_end` : tri de l'ordre `1BBC` (persistant, comme l'original),
+  tableau noir (RECROOM.VGA bloc 2), police 3, grades, noms en majuscules, sorties et victoires ou
+  "KIA" ; delai du double clic (`[84C0]`) entre deux affichages. Contexte de texte : LOCAUX (FC00 ;
+  l'original : sa pile).
+- **Verifie** contre l'original (banc : `campagne.txt` jusqu'au bar, clic sur le tableau ; etat du banc
+  donne au modele) : identique au pixel, et avec un ailier marque mort (`C260`) : "KIA" identique.
+- **Fait (68030)** : `bar_killboard`, `bar_killboard_end` (bar.i) ; VOL.PRG : un clic sur le tableau
+  l'affiche jusqu'a une touche ou un clic nouveaux, puis le bar reprend. `images.bin` : RECROOM.VGA
+  blocs 0-12. `etat68` : `1BB8`, `1BBC`. `-DSTART_BOARD` (avec `-DSTART_BAR`) : souris sur le tableau.
+- **Verifie** : `BAR=1 aff68.py` (fiches tirees au hasard, un ailier mort, deux appels dont le second
+  trop tot, la fin et un pas du bar) : 0 ecart ; Hatari : tableau, Espace, retour au bar.
+- **Suite** : parties sauvees (`0x38943`, SAVEGAME.WLD), medailles, retour au bar apres les missions.

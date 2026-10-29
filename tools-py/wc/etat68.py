@@ -137,7 +137,7 @@ GLOBALES = (
     # the fireworks (frame, x, y, colour, sound handle), their images 9B1A
     (0x9DCC, 1, 4), (0x300E, 8, 2), (0x301E, 4, 2), (0x9DE2, 8, 2), (0x9DF2, 8, 2), (0x9E02, 8, 2),
     (0xFC80, 8, 2), (0xFC90, 8, 2), (0x9B1A, 1, 4), (0x3039, 6, 2),   # (names of pilots 9-14: 3027 + 2 id)
-    (0xC282, 1, 2), (0x9D92, 1, 2), (0x1BB6, 1, 2),
+    (0xC282, 1, 2), (0x9D92, 1, 2), (0x1BB6, 1, 2), (0x1BB8, 2, 2), (0x1BBC, 9, 2),   # (killboard : date, order)
     # the bar (bar.py): scripts' table, places, zones, texts (near words of far pointers), default
     # text, status line (98F6-98FE), descriptors (status 98B8, window 9D46)
     (0x1B28, 13, 2), (0x1B42, 8, 2), (0x1B52, 31, 2), (0x1B98, 3, 2), (0x1B9E, 12, 2), (0x17BA, 2, 2),

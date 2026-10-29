@@ -17,9 +17,11 @@ BAR_TEXTS	equ	$1B9E		; text of each zone (far pointers : the near words used)
 BAR_DEFAULT	equ	$17BA		; " "
 BAR_CLIP_A	equ	$FC80		; (the original : descriptors on its stack)
 BAR_CLIP_B	equ	$FC90
+BAR_KILLBOARD	equ	3
 BAR_DOOR	equ	4
 BAR_TRAINSIM	equ	5
 POIGNEE_BAR	equ	$01050001	; RECROOM.VGA (file 5), block 0 ; + block
+BAR_ORDER	equ	$1BBC		; the killboard's order : 9 pilots (8 : the player)
 
 	section	text
 
@@ -506,8 +508,7 @@ status_text:
 	SORTIE
 
 ; d0.w = x, d1.w = y : a click, Enter or Space (0x3693e : the first zone holding it) -> d0.w = 4 the
-; door, 5 the TrainSim, 0-2 a conversation (Shotglass, a pilot, if there), else -1 (the scores : not
-; done yet)
+; door, 5 the TrainSim, 3 the killboard, 0-2 a conversation (Shotglass, a pilot, if there), else -1
 bar_click:
 	lea	BAR_ZONES(a5),a0
 	moveq	#0,d2
@@ -521,7 +522,7 @@ bar_click:
 	blt.s	.n
 	cmp.w	8(a0),d1
 	bgt.s	.n
-	cmp.w	#BAR_DOOR,d2
+	cmp.w	#BAR_KILLBOARD,d2
 	bge.s	.r
 	cmp.w	#3,d2			; (0-2 : the character there)
 	bge.s	.no
@@ -561,6 +562,149 @@ bar_3ef82:
 	cmp.w	#4,d4
 	blt.s	.d
 	movem.l	(sp)+,d4-d5
+	rts
+
+; 0x375d5 if the double click's delay ([84C0] ticks of [84B4]) has passed since the last one (model :
+; bar.killboard) : the order 1BBC sorted (key : kills x 1000 + 1 - sorties ; each pilot swapped with
+; any later one of a greater key) ; 1BB8 = the long at [9558] ; RECROOM.VGA block 2 on the screen ; a
+; text context (LOCAUX : font 3, colours 2E17 / FF, paragraph 2) : title, headers, each pilot's rank
+; and name in capitals, sorties and kills or "KIA" (a dead wingman : C260) ; font released, context
+; back. -> d0.w = 1 shown (then a key, bar_killboard_end), 0 not.
+bar_killboard:
+	ENTREE
+	move.l	$84b4(a5),d0
+	sub.l	bar_kb_time,d0
+	cmp.l	$84c0(a5),d0
+	bgt.s	.go
+	moveq	#0,d0
+	SORTIE
+.go:	moveq	#0,d6			; i
+.i:	move.w	d6,d7			; j
+.j:	move.w	BAR_ORDER(a5,d7.w*2),d0
+	bsr	.key
+	move.l	d0,d4
+	move.w	BAR_ORDER(a5,d6.w*2),d0
+	bsr	.key
+	cmp.l	d0,d4
+	ble.s	.n
+	move.w	BAR_ORDER(a5,d7.w*2),d0
+	move.w	BAR_ORDER(a5,d6.w*2),BAR_ORDER(a5,d7.w*2)
+	move.w	d0,BAR_ORDER(a5,d6.w*2)
+.n:	addq.w	#1,d7
+	cmp.w	#9,d7
+	blt.s	.j
+	addq.w	#1,d6
+	cmp.w	#9,d6
+	blt.s	.i
+	moveq	#0,d0
+	move.w	$9558(a5),d0
+	move.l	(a5,d0.l),$1bb8(a5)
+	move.w	TX_CTX(a5),d5		; (context kept)
+	lea	LOCAUX(a5),a0
+	move.w	#$a83c,(a0)
+	moveq	#3,d0
+	move.b	$2e17(a5),d1
+	moveq	#-1,d2
+	bsr	F_74e5
+	move.w	#$a8a6,LOCAUX+$c(a5)
+	moveq	#0,d0
+	moveq	#0,d1
+	move.l	#POIGNEE_BAR+2,d2
+	moveq	#0,d3
+	move.w	#$a83c,d4
+	bsr	bar_image
+	move.b	#2,LOCAUX+$10(a5)
+	move.w	#LOCAUX,TX_CTX(a5)
+	lea	txt_args,a1
+	clr.l	(a1)+
+	move.l	#$a,(a1)+
+	move.w	#$1cb4,d0		; "CARRIER - TIGER'S CLAW", centred
+	bsr	ch_ds
+	bsr	txt_tampon
+	move.w	#$1cd1,d0		; "PILOT"
+	move.l	#$3c,d1
+	bsr	.head
+	move.w	#$1cdb,d0		; "SORTIES KILLS"
+	move.l	#$b9,d1
+	bsr	.head
+	moveq	#$2e,d6			; y
+	moveq	#0,d7			; k
+.p:	move.w	BAR_ORDER(a5,d7.w*2),d4	; p
+	move.w	d4,d0
+	mulu	#$26,d0
+	lea	$9912(a5,d0.l),a2	; its record
+	lea	bar_kb_name,a1		; name in capitals
+	move.l	a2,a0
+.c:	move.b	(a0)+,d0
+	cmp.b	#'a',d0
+	blo.s	.c1
+	cmp.b	#'z',d0
+	bhi.s	.c1
+	sub.b	#$20,d0
+.c1:	move.b	d0,(a1)+
+	bne.s	.c
+	lea	txt_args,a1
+	move.l	#$a,(a1)+
+	move.l	d6,(a1)+
+	move.w	$1e(a2),d0		; rank
+	moveq	#0,d1
+	move.w	$17be(a5,d0.w*2),d1
+	move.l	d1,(a1)+
+	move.l	#bar_kb_name,d0
+	bset	#31,d0
+	move.l	d0,(a1)+
+	move.w	#$1ced,d0		; "%X%Y%s %s"
+	bsr	ch_ds
+	bsr	txt_printf
+	lea	txt_args,a1
+	move.l	#$e6,(a1)+
+	move.l	d6,(a1)+
+	cmp.w	#8,d4
+	beq.s	.al
+	tst.w	$c260(a5,d4.w*2)
+	beq.s	.al
+	move.l	#$1d0e,(a1)+		; "KIA"
+	move.w	#$1d02,d0
+	bra.s	.pr
+.al:	moveq	#0,d0
+	move.w	$20(a2),d0
+	move.l	d0,(a1)+		; sorties
+	move.l	#$118,(a1)+
+	move.w	$22(a2),d0
+	move.l	d0,(a1)+		; kills
+	move.w	#$1cf7,d0		; "%X%Y%d%X%d"
+.pr:	bsr	ch_ds
+	bsr	txt_printf
+	add.w	#$10,d6
+	addq.w	#1,d7
+	cmp.w	#9,d7
+	blt	.p
+	move.w	d5,TX_CTX(a5)		; (font 3 released, 0x7550 : nothing here)
+	moveq	#1,d0
+	SORTIE
+.head:	lea	txt_args,a1		; d0.w = format, d1.l = x ; y 0x18
+	move.l	d1,(a1)+
+	move.l	#$18,(a1)+
+	bsr	ch_ds
+	bra	txt_printf
+.key:	mulu	#$26,d0			; d0.w = p -> d0.l = kills x 1000 + 1 - sorties
+	lea	$9912(a5,d0.l),a0
+	move.w	$22(a0),d0
+	ext.l	d0
+	muls.l	#1000,d0
+	addq.l	#1,d0
+	move.w	$20(a0),d1
+	ext.l	d1
+	sub.l	d1,d0
+	rts
+
+; after the key : screen filled with 2E16, the time kept ; the next step redraws everything
+bar_killboard_end:
+	move.w	#C_ECRAN,d0
+	move.b	$2e16(a5),d1
+	bsr	m_remplir
+	move.l	$84b4(a5),bar_kb_time
+	st	bar_first
 	rts
 
 ; d0.w = k : before the conversation k (0x37301 ; model : bar.talk_start) : the stars' images and the
@@ -642,4 +786,6 @@ bar_y:		ds.w	1
 bar_cur:	ds.l	1
 bar_first:	ds.b	1
 	even
+bar_kb_time:	ds.l	1		; [84B4] at the killboard's last end
+bar_kb_name:	ds.b	32		; (a name in capitals)
 	section	text

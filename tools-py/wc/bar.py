@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# The bar (0x36a71; the pilot scores, 0x375d5, come later):
+# The bar (0x36a71):
 # background (file 5 block 0), Shotglass and the two pilots of the mission at their tables (file 5
 # blocks 0xB and pilot + 3), animated by scripts of bytes, stars behind the window; status line (the
-# text of the zone under the mouse); a click, Enter or Space on a zone: 0-2 a conversation (talk), 4
-# the door (barracks), 5 the TrainSim. The original draws into a buffer off the screen (9ED6, 0xdc35) and copies pieces of it;
+# text of the zone under the mouse); a click, Enter or Space on a zone: 0-2 a conversation (talk), 3
+# the killboard, 4 the door (barracks), 5 the TrainSim. The original draws into a buffer off the screen (9ED6, 0xdc35) and copies pieces of it;
 # here the scene is the screen itself (same drawings, same clips: same pixels). Same conventions as
 # mission.py (Mem: DGROUP little-endian; boundaries: m.affichage). Without a screen (bench), drawing
 # is skipped.
@@ -34,7 +34,9 @@ TALK1, TALK2 = 0x1C35, 0x1C4C            # "Talk to %s." of the two pilots
 TEXTS = 0x1B9E          # text of each zone (far pointers; [1B98], [1B9A], [1B9C] for 0-2)
 DEFAULT_TEXT = 0x17BA   # far pointer: " "
 CLIP_A, CLIP_B = 0xFC80, 0xFC90          # (the original: descriptors on its stack)
-DOOR, TRAINSIM = 4, 5
+KILLBOARD, DOOR, TRAINSIM = 3, 4, 5
+ORDER = 0x1BBC          # the killboard's order: 9 pilots (8: the player), sorted each time
+KB_CTX = 0xFC00         # (the original: its text context on the stack)
 TALK_PARTS = (4, 8, 6)  # BRIEFING.000 part of the replies of Shotglass, pilot 1, pilot 2 (0x35f33)
 
 
@@ -147,6 +149,7 @@ def start(m):
             s.pilots_rect = r if s.pilots_rect is None else _union(s.pilots_rect, r)
     s.shotglass_rect = _rect(m, s.img[0], m.b(s.script[0]) & 0xFF, m.w(PLACES), m.w(PLACES + 2))
     s.first = True
+    s.kb_time = 0
     return s
 
 
@@ -236,17 +239,86 @@ def zone_at(m, x, y):
 
 
 def click(m, s, x, y):
-    """A click, Enter or Space at (x, y) (0x3693e: the first zone holding it) -> DOOR, TRAINSIM, 0-2
-    (a conversation: Shotglass, a pilot, if there), or None (the scores: not done yet)."""
+    """A click, Enter or Space at (x, y) (0x3693e: the first zone holding it) -> KILLBOARD, DOOR,
+    TRAINSIM, 0-2 (a conversation: Shotglass, a pilot, if there), or None."""
     k = 0
     while m.w(ZONES + 10 * k) != -1:
         e = ZONES + 10 * k + 2
         if m.w(e) <= x <= m.w(e + 4) and m.w(e + 2) <= y <= m.w(e + 6):
-            if k in (DOOR, TRAINSIM) or k < 3 and s.img[k]:
+            if k in (KILLBOARD, DOOR, TRAINSIM) or k < 3 and s.img[k]:
                 return k
             return None
         k += 1
     return None
+
+
+def _record(p):                          # a pilot's record (9912 + 0x26 p ; 8: the player, 9A42)
+    return 0x9912 + 0x26 * p
+
+
+def _kb_value(m, p):                     # kills x 1000 + 1 - sorties (the order's key)
+    r = _record(p)
+    return 1000 * m.w(r + 0x22) + 1 - m.w(r + 0x20)
+
+
+def killboard(m, s):
+    """0x375d5 if the double click's delay ([84C0] ticks of [84B4]) has passed since the last one
+    (else False): the order sorted (kills, then sorties: each pilot swapped with any later one of a
+    greater key) ; 1BB8 = the long at [9558] ; RECROOM.VGA block 2 drawn on the screen (A83C) ; a text
+    context (font 3, colours 2E17 / FF, paragraph 2): "CARRIER - TIGER'S CLAW" centred at y 0xA,
+    "PILOT" (0x3C, 0x18), "SORTIES KILLS" (0xB9, 0x18) ; each pilot from y 0x2E by 0x10: rank and
+    name in capitals at x 0xA ; sorties at 0xE6 and kills at 0x118, or "KIA" (a dead wingman: C260) ;
+    font released, context back. (Then a key: 0x79fe ; killboard_end.) -> True."""
+    if ia.s32(m.l(0x84B4) - s.kb_time) <= ia.s32(m.l(0x84C0)):
+        return False
+    for i in range(9):
+        for j in range(i, 9):
+            a, b = m.w(ORDER + 2 * j), m.w(ORDER + 2 * i)
+            if _kb_value(m, a) > _kb_value(m, b):
+                m.sw(ORDER + 2 * j, b)
+                m.sw(ORDER + 2 * i, a)
+    q = m.w(0x9558) & 0xFFFF
+    m.sw(0x1BB8, m.w(q))
+    m.sw(0x1BBA, m.w(q + 2))
+    img = m.affichage_l(0x72DB, BAR_FILE, 2, 0)
+    ctx0 = m.w(0x80CC)
+    m.sw(KB_CTX, 0xA83C)
+    cockpit.F_74e5(m, KB_CTX, 3, m.b(0x2E17) & 0xFF, 0xFF)
+    m.sw(KB_CTX + 0xC, 0xA8A6)
+    if _has_screen(m):
+        P.tm_image(m, 0xA83C, 0, 0, img, 0)
+    m.sb(KB_CTX + 0x10, 2)
+    T.F_d820(m, KB_CTX)
+    out = T.F_109b2 if _has_screen(m) else (lambda m_, f, *a: m_.affichage(0x109B2, f, *a))
+    put = T.F_10990 if _has_screen(m) else (lambda m_, f, *a: m_.affichage(0x10990, f, *a))
+    out(m, cockpit.chaine_ds(m, 0x1CB4), 0, 0xA)
+    put(m, cockpit.chaine_ds(m, 0x1CD1), 0x3C, 0x18)
+    put(m, cockpit.chaine_ds(m, 0x1CDB), 0xB9, 0x18)
+    y = 0x2E
+    for k in range(9):
+        p = m.w(ORDER + 2 * k)
+        r = _record(p)
+        name = T.chaine_proche(m, r).upper()
+        rank = m.w(0x17BE + 2 * m.w(r + 0x1E)) & 0xFFFF
+        put(m, cockpit.chaine_ds(m, 0x1CED), 0xA, y, rank, name)
+        if p == 8 or m.w(0xC260 + 2 * p) == 0:
+            put(m, cockpit.chaine_ds(m, 0x1CF7), 0xE6, y, m.w(r + 0x20), 0x118, m.w(r + 0x22))
+        else:
+            put(m, cockpit.chaine_ds(m, 0x1D02), 0xE6, y, 0x1D0E)
+        y += 0x10
+    m.affichage(0x7550, 3)
+    m.affichage(0x10612, img)
+    m.sw(0x80CC, ctx0)
+    return True
+
+
+def killboard_end(m, s):
+    """After the key: the bar's scene filled with 2E16 (the screen here), the time kept ; the next
+    step redraws everything."""
+    if _has_screen(m):
+        P.tm_remplir(m, SCREEN, m.b(0x2E16) & 0xFF)
+    s.kb_time = m.l(0x84B4) & 0xFFFFFFFF
+    s.first = True
 
 
 def talk_start(m, s, k):

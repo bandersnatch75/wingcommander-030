@@ -1147,7 +1147,7 @@ bar_play:
 	bra	scene_play
 .tab:	dc.l	bar_start,bar_step,bar_status,bar_click,bar_finish
 	dc.w	45			; (9 ticks of 60 Hz)
-	dc.l	bar_talk		; (clicks 0-2 : a conversation)
+	dc.l	bar_talk		; (clicks 0-2 : a conversation, 3 : the killboard)
 
 ; The barracks (barracks.i), interactive : a step every 2 ticks of 60 Hz. -> d0.l = BR_MISSION,
 ; BR_BACK, BR_QUIT, or -1 (Esc, or a branch not done).
@@ -1160,8 +1160,11 @@ barracks_play:
 .fin:	rts
 
 ; d0.w = k : the bar's conversation k (bar_talk_start ; replies played by repliques_boucle, with
-; their conditions : debrief_un ; bar_talk_end) -> d0.l = -1 if a branch is not done.
+; their conditions : debrief_un ; bar_talk_end), or 3 : the killboard (bar_killboard, shown until a
+; new key or click : 0x79fe ; bar_killboard_end) -> d0.l = -1 if a branch is not done.
 bar_talk:
+	cmp.w	#BAR_KILLBOARD,d0
+	beq.s	.kb
 	move.w	d0,bt_k
 	lea	.start(pc),a0
 	bsr	logique
@@ -1177,10 +1180,32 @@ bar_talk:
 .f:	rts
 .start:	move.w	bt_k,d0
 	bra	bar_talk_start
+.kb:	lea	bar_killboard,a0
+	bsr	logique
+	tst.l	d0
+	ble.s	.kf			; (not shown : too soon ; or a branch not done)
+	move.w	#1,aff_dac_change
+	bsr	screen_show
+	bsr	kb_reset
+	move.b	souris_boutons,tmn_buttons
+.kw:	bsr	vsync
+	bsr	kb_next
+	tst.w	d0
+	bne.s	.ke
+	move.b	souris_boutons,d0
+	move.b	tmn_buttons,d1
+	move.b	d0,tmn_buttons
+	not.b	d1
+	and.b	d1,d0
+	beq.s	.kw
+.ke:	lea	bar_killboard_end,a0
+	bsr	logique
+	move.w	#1,aff_dac_change
+.kf:	rts
 
 ; A scene with zones, interactive (a0 = its routines : start, step, status line, click (d0.w = x, d1.w
 ; = y -> d0.w = a result, or -1), finish ; then the step's period in units of 1/300 s ; then a routine
-; for the results 0-2, after which the scene goes on : d0.w = the result, or 0 : none) : a step each
+; for the results 0-3, after which the scene goes on : d0.w = the result, or 0 : none) : a step each
 ; period (the clock 84B4 : ticks of 60 Hz) ; the mouse (relative moves of ikbd.i) : status line and
 ; cursor (bar_cursor) ; a click (left button), Enter or Space on a zone ; Esc : quit. -> d0.l = the
 ; click's result, or -1 (Esc).
@@ -1195,6 +1220,10 @@ scene_play:
 	ifd	START_BAR
 	move.w	#112,$84ee(a5)
 	move.w	#77,$84f0(a5)
+	ifd	START_BOARD
+	move.w	#215,$84ee(a5)		; (the mouse on the killboard)
+	move.w	#62,$84f0(a5)
+	endc
 	endc
 	move.w	#1,aff_dac_change	; (screen converted whole)
 	bsr	kb_reset
@@ -1256,7 +1285,7 @@ scene_play:
 	jsr	(a0)
 	tst.w	d0
 	bmi	.l
-	cmp.w	#3,d0			; (0-2 : the scene's routine, then on)
+	cmp.w	#4,d0			; (0-3 : the scene's routine, then on)
 	bge.s	.c2
 	move.l	scene_tab,a0
 	move.l	22(a0),d1
