@@ -99,6 +99,8 @@ class Bench:
         self.dac_l = 0
         self.dac_r = 0
         self.port60 = 0
+        self.mpu = []               # MPU-401 (Roland) : (tick, byte) written to 330h
+        self.mpu_ack = 0            # a command written to 331h : 0xFE to read at 330h
         self.p64 = 0x1C             # state of the keyboard controller (bit 0 : byte to read)
         self.pit = 0xFFFF           # counter of channel 0 : goes down at each read (waits)
         self.pit_byte = 0
@@ -283,6 +285,11 @@ class Bench:
             return v
         if port == 0x201:                       # joystick absent
             return 0xFF
+        if port == 0x331:                       # MPU-401 status : ready to write (bit 6 = 0),
+            return 0x00 if self.mpu_ack else 0x80   # a byte to read (bit 7 = 0) after a command
+        if port == 0x330:
+            self.mpu_ack = 0
+            return 0xFE
         if port == 0x3C9:
             v = self.dac[self.dac_l % 768]
             self.dac_l += 1
@@ -302,6 +309,10 @@ class Bench:
             self.dac_i += 1
         elif port == 0x43:
             self.pit_byte = 0
+        elif port == 0x331:
+            self.mpu_ack = 1
+        elif port == 0x330:
+            self.mpu.append((self.ticks, value & 0xFF))
         elif port in (0x388, 0x389, 0x20, 0x21, 0xA0, 0xA1, 0x40, 0x41, 0x42, 0x61, 0x3C4, 0x3C5,
                       0x3CE, 0x3CF, 0x3D4, 0x3D5, 0x3C2, 0x3C0, 0x201):
             pass

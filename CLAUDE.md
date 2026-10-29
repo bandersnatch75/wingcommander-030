@@ -117,7 +117,9 @@ Old (French) names -> new : `docs/english-names.txt`.
   (`src/intro.i`, model `intro.py`, `check_intro.py [-n]` against the original, `INTRO=1 aff68.py 0 1` ;
   `-DNO_INTRO` : without), then the attract demo (`src/attract.i`, model `attract.py`, `DEMO=n aff68.py 0 1` :
   a key at the n-th check ; `check_ia.py -q -s tools-py/wc/scripts/demo.txt N` against the original) ; `KEYS="t:code,..." aff68.py` : keys at turn t ; `check_ia.py -r "step:key"`,
-  `check_pc.py -k "step:key"` (bench.KEYS : f1-f12...) ;
+  `check_pc.py -k "step:key"` (bench.KEYS : f1-f12...) ; the sound on a Roland MT-32 : model
+  `tools-py/wc/music.py` (the sequencer and the sound effects of WC.EXE, the Roland driver of STRAX.DRV),
+  `check_music.py [-s SCRIPT] TICKS` against the original (the bench's MPU-401, `BENCH_CFG="v r904 z"`) ;
   `-DSTART_MISSION` : VOL.PRG starts with mission 1, without briefing) ;
   keys 1 to 4 : TrainSim against opponent n ; Esc : exit ; `MENU=1 aff68.py` : menu compared
   with the model `title_menu.py`) ; without display : opponent chosen by 1 to 4 in the first 2

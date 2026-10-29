@@ -1066,3 +1066,30 @@ in `CLAUDE.md` (Architecture decisions).
   to 0x2D ; `images.bin` : TITLE.VGA block 0 ; `mission.bin` : sizes of the list 27BF's blocks.
 - Without a sound card on the Falcon (772C = 0) : no wait for the music's end between two cycles.
 - **Next** : the music (MIDI / MT-32, perhaps the DSP) : the intro's position 7730, the demo's end of music.
+
+## 2026-10-29 : the music and the sound effects on a Roland MT-32 (model)
+- **Original** : one sound system for every card (WC.EXE, segment 0x9c5, file `0xae50`-`0xcb00`), a
+  driver per card (`STRAX.DRV` : block 0 Roland MT-32 / MPU-401, 1 AdLib, 2 PC speaker ; `WINGCMDR.CFG` :
+  `r` / `a` / `p` -> `772C` = 1 / 2 / 3 ; timbres `WINGLDR.TIM`, same blocks). **Music** : `MUSIC.MID`, 41
+  standard MIDI files (format 1, 480 ticks per quarter note, Roland programs) with Origin's events `FE type
+  length data` : 0 loop back (no piece queued), 1 end (a piece queued), 2 jump (a piece queued), **3 the
+  position 7730**, 4 / 5 branch on the game's choice `7732` (differs / equals) ; read by the 60 Hz
+  interrupt `0xc129` (fade `773C`/`773E`, events due while the time `7963` < 1 tick, the time of a MIDI tick
+  `795F` from the tempo, in 1/65536 of a 60 Hz tick ; the next piece `7744` at the end). **Sound effects**
+  (`0xb343` : the "sound driver" of the flight) : 32 slots (`774C`, 14 bytes) playing envelopes (records of
+  8 bytes : program, note, velocity, time, glide) as MIDI notes on channels 2-9, taken from the music by
+  priority (lists `7938`, owner `7952`) and given back (program, volume, pan). On the MT-32 : the music and the
+  sound effects are MIDI ; the start sends 76 sysex (the display, 37 timbres and patches : 10 179 bytes,
+  240 ms after each : 18 s). The Roland driver : messages without running status, MPU command D0h first.
+- **Choice** : the faithful path is the MT-32 one (MIDI port of the Falcon : the original's bytes, at
+  the original's ticks) ; the DSP later (a synthesis of the same MIDI stream).
+- Model `tools-py/wc/music.py` (every function of the segment that the game calls, the driver's
+  messages, the start's sysex : `start_messages`). **Checked** : `check_music.py` (the bench with an
+  MPU-401 : 330h / 331h, `bench.mpu` ; each call of the game into the segment, the introduction's notes
+  sent to the driver itself, each 60 Hz interrupt replayed on the model : MIDI bytes and state 772C-7A04,
+  D400-D57F compared ; the interrupt held while the sound's code runs, as on the Falcon) : introduction and
+  demo 9 000 ticks (9 139 events, 376 sound effects, 22 566 bytes), campaign to tick 20 000 (menus, bar,
+  barracks, briefing, take-off, flight : 19 815 events), TrainSim : **0 gap** ; the start's sysex : the
+  10 179 bytes identical. Not reached yet : `0xb4ce` (controller of a sound effect), `0xc9cf` (Ctrl S).
+- **Next** : the game's side (`0x7eeb` / `0x7cc4` : the pieces in two buffers, `0x3f764`, `0x7f11`,
+  `0x7f2e`, `0x8247`, `0x84b2`...), then the 68030 (sequencer at 60 Hz, the MIDI ACIA).
