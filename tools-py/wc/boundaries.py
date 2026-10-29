@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-# Frontieres de la preparation d'une mission telles que le Falcon les fera (docs/decisions.md,
-# stage C) : au place de rejouer les ecritures relevees sur l'original, chaque function d'images,
-# de cockpit ou de files fait ce dont la logique a besoin. Les pointeurs lointains du PC (images
-# chargees) deviennent des poignees non nulles (fname, block) : la logique ne fait que les tester
-# a zero et les recopier. Le budget de memoire des images de 0x3e96f est celui de la machine de
-# reference ([9D7E], DOSBox de GOG : ce que l'original y loaded, et donc les classes voisines qu'il
-# prend, en depend). La geometrie de la view vient du fname du cockpit (block 6). Les displays,
-# sounds et ecrans sont without effet.
+# Boundaries of the preparation of a mission as the Falcon will do them (docs/decisions.md,
+# stage C) : instead of replaying the writes recorded on the original, each function of images,
+# of cockpit or of files does what the logic needs. The far pointers of the PC (loaded
+# images) become non-zero handles (file, block) : the logic only tests them
+# for zero and copies them. The memory budget of the images of 0x3e96f is that of the reference
+# machine ([9D7E], DOSBox of GOG : what the original loads there, and thus the neighbouring classes it
+# takes, depends on it). The geometry of the view comes from the cockpit's file (block 6). The displays,
+# sounds and screens are without effect.
 import struct
 
 import ia
@@ -14,14 +14,14 @@ import mission
 
 
 def handle(fname, block):
-    """Valeur non nulle d'un pointeur d'images (fname, block) : segment 0x100 + fname (jamais
-    nul, meme pour le fname 0 des polices), offset block + 1."""
+    """Non-zero value of an image pointer (file, block) : segment 0x100 + file (never
+    zero, even for file 0 of the fonts), offset block + 1."""
     return (((fname & 0xFF) | 0x100) << 16) | ((block + 1) & 0xFFFF)
 
 
 def size_block(m, fname, block):
-    """Taille d'un block pour le budget de 0x3e96f (0x113e1) : block raw, sa length ; block LZW,
-    la size decompressee (4 premiers raw)."""
+    """Size of a block for the budget of 0x3e96f (0x113e1) : raw block, its length ; LZW block,
+    the decompressed size (first 4 bytes)."""
     import container
     d = (mission.GAMEDAT / mission.fname(m, fname).upper()).read_bytes()
     ent = container.read(d)
@@ -32,7 +32,7 @@ def size_block(m, fname, block):
 
 
 class Falcon:
-    """Mixin d'une memoire du model (ia.Mem) : boundaries faites a la maniere du Falcon."""
+    """Mixin of a memory of the model (ia.Mem) : boundaries done the Falcon's way."""
     falcon = True
 
     def display(self, off, *args):
@@ -57,13 +57,13 @@ class MemFalcon(Falcon, ia.Mem):
     pass
 
 
-# --- files et images -----------------------------------------------------------------------------
-def f_72db(m, fname=0, block=0, *_):         # chargement d'un block : handle
+# --- files and images ---------------------------------------------------------------------------------
+def f_72db(m, fname=0, block=0, *_):         # loading of a block : handle
     return handle(fname, block)
 
 
 def f_3e8f0(m, lst, _, default):
-    """Liste d'images (pointeur du field, fname (-1 : default), block ; over 0) : chargees."""
+    """List of images (pointer of the field, file (-1 : default), block ; end 0) : loaded."""
     si = lst
     while m.w(si):
         p, f, b = (m.w(si + 2 * k) & 0xFFFF for k in range(3))
@@ -74,7 +74,7 @@ def f_3e8f0(m, lst, _, default):
 
 
 def f_3e96f(m, lst, _, budget):
-    """Comme 0x3e8f0, inside la limit de budget (size des blocks) ; rend ce qu'il en rest."""
+    """Like 0x3e8f0, within the budget limit (size of the blocks) ; returns what is left of it."""
     si = lst
     while m.w(si):
         p, f, b = (m.w(si + 2 * k) & 0xFFFF for k in range(3))
@@ -88,8 +88,8 @@ def f_3e96f(m, lst, _, budget):
 
 
 def f_3ede9(m, e, k):
-    """Objet de scenery k (type 3) de l'entree e (image de PLANETS.VGA, yaw, pitch, roll) : a
-    0x753000 ahead, inside la direction donnee par les trois angles (axes de l'objet 63)."""
+    """Scenery object k (type 3) of entry e (image of PLANETS.VGA, yaw, pitch, roll) :
+    0x753000 ahead, in the direction given by the three angles (axes of object 63)."""
     m.so(ia.TYPE, k, 3)
     ia.F_27ae2(m, 0x3F)
     ia._rotate_object(m, 0x3F, -e[1], "yaw")
@@ -104,9 +104,9 @@ def f_3ede9(m, e, k):
 
 
 def f_3eeda(m, a):
-    """Images des planetes ; campagne (series a > 0) : jusqu'a 4 objects de scenery de la series (table
-    de CAMP.000, block 0, chargee par l'original inside le tas near : [9A68] ; 4 entrees de 8
-    raw par series, -1 : aucune), objects inside 2E08."""
+    """Images of the planets ; campaign (series a > 0) : up to 4 scenery objects of the series (table
+    of CAMP.000, block 0, loaded by the original in the near heap : [9A68] ; 4 entries of 8
+    bytes per series, -1 : none), objects in 2E08."""
     if m.l(0x9F46) != 0:
         return
     m.sl(0x9F46, handle(0xC, 0))
@@ -137,11 +137,11 @@ def f_3f587(m):
 
 
 def f_307f9(m, c, place):
-    """Images de la ship_class c inside la place (C13A + 0xD place : ship_class, 3 pointeurs)."""
+    """Images of ship_class c in the place (C13A + 0xD place : ship_class, 3 pointers)."""
     if c == -1:
         return
     if c >= 0x3A or c < -1:
-        raise ia.NonModelise("ship_class %d outside de la table (0x307f9)" % c)
+        raise ia.NonModelise("ship_class %d outside the table (0x307f9)" % c)
     r = 0xC13A + 0xD * place
     if m.l(r + 1):
         return
@@ -149,7 +149,7 @@ def f_307f9(m, c, place):
     m.sb(0x955A, c + 0x16)
     f = (c + 0x16) & 0xFF
     cl = 0x49DC + 0x6F * c
-    if c == 0x16:                        # asteroids : fname 3 (classes 0x22 a 0x28)
+    if c == 0x16:                        # asteroids : file 3 (classes 0x22 to 0x28)
         h = handle(3, 0xD)
         m.sl(0x5B9B, h)
         h = handle(3, 0x10)
@@ -176,7 +176,7 @@ def f_307f9(m, c, place):
                 m.sl(0xC754 + 4 * s, m.l(r + 1))
         return
     if m.w(0x7680):
-        raise ia.NonModelise("images en memoire paginee (0x307f9, [7680])")
+        raise ia.NonModelise("images in paged memory (0x307f9, [7680])")
     h = handle(f, 0x25)
     m.sl(r + 9, h)
     m.sl(cl + 0x6B, h)
@@ -186,20 +186,20 @@ def f_307f9(m, c, place):
             m.so(0xBFE0, s, -1)
 
 
-def f_70c4(m, p):                         # memoire rendue : pointeur nul (None : pointeur de la stack)
+def f_70c4(m, p):                         # memory freed : null pointer (None : pointer of the stack)
     if p is not None:
         m.sl(p, 0)
 
 
-# --- cockpit et view -----------------------------------------------------------------------------------
-def f_22048(m, scrn, mode):             # mode d'un scrn du cockpit (stack remise a 0)
+# --- cockpit and view ---------------------------------------------------------------------------------
+def f_22048(m, scrn, mode):             # mode of a cockpit screen (stack reset)
     m.sb(0xD1A0 + scrn, 0)
     m.sw(0xBF32 + 8 * scrn + 2 * m.b(0xD1A0 + scrn), mode)
 
 
 def f_3f068(m, cls):
-    """Cockpit de la ship_class cls : fname (ship_class + 0x11), table des views (block 6, rangee inside le
-    DGROUP comme l'original : E464), modes des ecrans (0x3efc2), points d'accroche (470C, 4734)."""
+    """Cockpit of ship_class cls : file (ship_class + 0x11), table of the views (block 6, stored in the
+    DGROUP like the original : E464), modes of the screens (0x3efc2), attachment points (470C, 4734)."""
     if m.w(0x2E10) == 1:
         if m.b(0xBFF4) == cls:
             return
@@ -226,9 +226,9 @@ def f_3f068(m, cls):
 
 
 def F_87c1(m, v):
-    """Geometrie de la view v : table des views du cockpit ([9EB2] : decalage de l'entree v en
-    +2 + 2 v), ou 3BEF / 3BFF (views 4, 5) ; 3BE0 width (3BE4 la moitie), 3BE2 hauteur (3BE6),
-    3BE8, 3BEA ; 3BEC l'entree."""
+    """Geometry of view v : table of the views of the cockpit ([9EB2] : offset of entry v at
+    +2 + 2 v), or 3BEF / 3BFF (views 4, 5) ; 3BE0 width (3BE4 half of it), 3BE2 height (3BE6),
+    3BE8, 3BEA ; 3BEC the entry."""
     m.sb(0x3BEE, v)
     if v == 5:
         si = 0x3BFF
@@ -247,8 +247,8 @@ def F_87c1(m, v):
 
 
 def f_3ea73(m, v):
-    """Vue v du cockpit : geometrie (0x87c1), rectangle de la view (A816..A81C), view 0 : departure des
-    armes (8DE6 / 8DE8 : 9F3A / 9F3C + table 64CE de la ship_class)."""
+    """View v of the cockpit : geometry (0x87c1), rectangle of the view (A816..A81C), view 0 : start of the
+    weapons (8DE6 / 8DE8 : 9F3A / 9F3C + table 64CE of the ship_class)."""
     if m.b(0x3BEE) == v:
         return
     m.sb(0x3BEE, v)
@@ -257,8 +257,8 @@ def f_3ea73(m, v):
         c = m.b(0xBFF4)
         m.sw(0x8DE6, m.w(0x9F3A) + m.w(0x64CE + 4 * c))
         m.sw(0x8DE8, m.w(0x9F3C) + m.w(0x64D0 + 4 * c))
-    if v not in (0, 1, 2, 3, 4, 6):      # (4 : full scrn 320 x 128, frame 2E06 : display seul ;
-        raise ia.NonModelise("view %d (0x3ea73)" % v)       #  6 : full scrn 320 x 200, geometrie 5)
+    if v not in (0, 1, 2, 3, 4, 6):      # (4 : full screen 320 x 128, frame 2E06 : display only ;
+        raise ia.NonModelise("view %d (0x3ea73)" % v)       #  6 : full screen 320 x 200, geometry 5)
     F_87c1(m, 5 if v == 6 else v)
     m.sw(0xC2, 1)
     for k, val in enumerate((0, 0, m.w(0x3BE0) - 1, m.w(0x3BE2) - 1)):
@@ -266,15 +266,15 @@ def f_3ea73(m, v):
 
 
 def f_30afb(m, place):
-    """Images de la ship_class de la place (C13A + 0xD place) rendues : ship_class de type 0xD (0x307ab :
-    images des ships de la ship_class, 9 = r + 9) ; puis, si chargees (r + 1), les trois pointeurs
-    et ceux de la fiche de la ship_class (+0x67, +0x18, +0x6B), et ceux des ships de type >= 0xB de
-    la ship_class ; 0x16 : outside model, 0x17 : rien de plus."""
+    """Images of the ship_class of the place (C13A + 0xD place) freed : ship_class of type 0xD (0x307ab :
+    images of the ships of the ship_class, 9 = r + 9) ; then, if loaded (r + 1), the three pointers
+    and those of the record of the ship_class (+0x67, +0x18, +0x6B), and those of the ships of type >= 0xB of
+    the ship_class ; 0x16 : outside the model, 0x17 : nothing more."""
     r = 0xC13A + 0xD * place
     c = m.b(r)
     c = c - 256 if c > 127 else c
     if c >= 0x3A or c < 0:
-        raise ia.NonModelise("ship_class %d outside de la table (0x30afb)" % c)
+        raise ia.NonModelise("ship_class %d outside the table (0x30afb)" % c)
     cl = 0x49DC + 0x6F * c
     if m.w(cl + 2) == 0xD:
         for s in range(1, 10):           # 0x307ab
@@ -282,13 +282,13 @@ def f_30afb(m, place):
                 m.sl(0xC754 + 4 * s, 0)
                 m.so(0xBFE0, s, -1)
         if m.w(0x7680):
-            raise ia.NonModelise("images en memoire paginee (0x30afb, [7680])")
+            raise ia.NonModelise("images in paged memory (0x30afb, [7680])")
         m.sl(r + 9, 0)
         m.sl(cl + 0x6B, 0)
     if m.l(r + 1) == 0:
         return
     m.sl(r + 1, 0)
-    if c == 0x16:                        # asteroids : images des classes 0x22 a 0x28 rendues
+    if c == 0x16:                        # asteroids : images of the classes 0x22 to 0x28 freed
         for a in (0x5B9B, 0x5970, 0x5B2C, 0x5ABD, 0x5A4E, 0x59DF, 0x5901):
             m.sl(a, 0)
         for s in range(10, 0x3D):

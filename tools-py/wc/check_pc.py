@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-# Verifie les modeles de l'display du flight (cockpit, textes, instruments : cockpit.py) contre
-# l'original execute inside le bench (bench.py). Un "site" = un morceau de code de l'original, de sound
-# entree a sa output (call d'une function : de l'instruction d'call a celle qui follow ; ou function
-# entiere, de sound entree a sound retour). A l'entree, le first Mo entier est copy inside une memoire
-# du model (pc.MemPC) et le model du site l'execute ; a la output, la memoire de l'original doit
-# etre la meme : le DGROUP (outside stack et outside state du pilote du sound, change par les interruptions),
-# l'scrn VGA, et whole octet que le model a written. Etat de la rotation de SUPERTM : cs:[0x4aa].
-# Usage : check_pc.py [-p] [-t] [-w] [-n] [-r] [-s SCRIPT] [-i FOLDER] [ADVERSAIRE] [STEP [GRAINE]] [SITE...]
-# (-s tools-py/wc/scripts/campaign.txt : premiere mission de la campagne ; -n : every les 100 step,
-# player place near du point de navigation choisi (660D) : arrivee 0x22bb7 ; -r : every les 60 step,
-# message radio en waiting (D236 + k, 0 a 10) pour un ship k au random : 0x26230)
+# Checks the models of the display of the flight (cockpit, texts, instruments : cockpit.py) against
+# the original executed in the bench (bench.py). A "site" = a piece of code of the original, from its
+# entry to its exit (call of a function : from the call instruction to the one that follows ; or whole
+# function, from its entry to its return). At the entry, the whole first MB is copied into a memory
+# of the model (pc.MemPC) and the model of the site executes it ; at the exit, the memory of the original must
+# be the same : the DGROUP (outside the stack and the state of the sound driver, changed by the interrupts),
+# the VGA screen, and every byte the model has written. State of the rotation of SUPERTM : cs:[0x4aa].
+# Usage : check_pc.py [-p] [-t] [-w] [-n] [-r] [-s SCRIPT] [-i FOLDER] [OPPONENT] [STEP [SEED]] [SITE...]
+# (-s tools-py/wc/scripts/campaign.txt : first mission of the campaign ; -n : every 100 steps,
+# player placed near the chosen navigation point (660D) : arrival 0x22bb7 ; -r : every 60 steps,
+# radio message waiting (D236 + k, 0 to 10) for a random ship k : 0x26230)
 import random
 import struct
 import sys
@@ -27,10 +27,10 @@ import check_ia  # noqa: E402
 
 ENEMIES = {"salthi": (72, 45), "dralthi": (72, 150), "krant": (250, 45), "gratha": (250, 150)}
 VGA = (0xA0000, 0xA0000 + 64000)
-# raw du DGROUP changes par les interruptions (horloge, music, souris) pendant un site
+# bytes of the DGROUP changed by the interrupts (clock, music, mouse) during a site
 NOISE = set(range(0x7700, 0x7A39)) | set(range(0x84B0, 0x84BC)) | set(range(0xD400, 0xD580))   # (D500..D57F :
-# music, interpretee par l'interruption de l'horloge : 0xc04f ; 79B9..7A38 : touches enfoncees, par code
-# de touche, ecrites par l'interruption du keyboard)
+# music, interpreted by the interrupt of the clock : 0xc04f ; 79B9..7A38 : keys held, by key
+# code, written by the interrupt of the keyboard)
 
 
 def main():
@@ -39,13 +39,13 @@ def main():
     shot = prep = pause = nav = radio = False
     fname = None
     while a[:1] in (["-t"], ["-p"], ["-w"], ["-s"], ["-n"], ["-r"]):
-        if a[0] == "-s":                 # other parcours (scripts/campaign.txt : flight de la campagne)
+        if a[0] == "-s":                 # other path (scripts/campaign.txt : flight of the campaign)
             fname = a[1]
             a = a[2:]
             continue
-        shot = shot or a[0] == "-t"        # la souris aimed l'objet 1 et tire
-        prep = prep or a[0] == "-p"      # depuis la preparation de la mission
-        pause = pause or a[0] == "-w"    # pause between les vagues forcee (C4 = 40) every les 150 step
+        shot = shot or a[0] == "-t"        # the mouse aims at object 1 and fires
+        prep = prep or a[0] == "-p"      # from the preparation of the mission
+        pause = pause or a[0] == "-w"    # pause between the waves forced (C4 = 40) every 150 steps
         nav = nav or a[0] == "-n"
         radio = radio or a[0] == "-r"
         a = a[1:]
@@ -65,20 +65,20 @@ def main():
     k_click = [k for k, x in enumerate(lines) if "click 72 45" in x][0]
     if fname:
         lc = Path(fname).read_text().splitlines()
-        if prep:                         # (campagne : jusqu'au clic sur "Mission Hangar")
+        if prep:                         # (campaign : up to the click on "Mission Hangar")
             lc = lc[:[k for k, x in enumerate(lc) if "click 300 50" in x][0]]
         b.play("\n".join(lc))
-    elif prep:                           # (hooks placed before le clic sur l'opponent)
+    elif prep:                           # (hooks placed before the click on the opponent)
         b.play("\n".join(lines[:k_click]))
     else:
         b.play(script.replace("click 72 45", "click %d %d" % ENEMIES[enemy]))
     mu = b.mu
     ds = b.base + bench.DGROUP
-    # state du pilote STRAX (sound, music : gestionnaire de l'horloge, int 8), change a chaque tick :
-    # outside des releves et des comparaisons
+    # state of the driver STRAX (sound, music : handler of the clock, int 8), changed at each tick :
+    # outside the recordings and the comparisons
     pil = b.vector(8)[1] * 16
     noise_lin = range(pil, pil + 0x400)
-    stats = {name: [0, 0, 0, None, 0] for name in choice}  # calls, gaps, non modelises, exemple, music
+    stats = {name: [0, 0, 0, None, 0] for name in choice}  # calls, gaps, not modelled, example, music
     waiting = {}
 
     def state_addr(ram):
@@ -90,13 +90,13 @@ def main():
         expected = check_ia.EXE[off_:off_ + 16]
 
         def f(mu_, addr, size, _):
-            if off_ >= 0x20BC0 and check_code:   # (overlay deplace : other code ici ?)
+            if off_ >= 0x20BC0 and check_code:   # (overlay moved : other code here ?)
                 seen = bytes(mu.mem_read(addr, 16))
                 if any(k and seen[j] != expected[j] for j, k in enumerate(msq)):
                     return
             ram = bytearray(mu.mem_read(0, 0x100000))
             sp = b.r('sp')
-            if cockpit.SITES[name][0] >= 0x20BC0 or len(cockpit.SITES[name]) > 3:   # function entiere
+            if cockpit.SITES[name][0] >= 0x20BC0 or len(cockpit.SITES[name]) > 3:   # whole function
                 ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
                 output = cs * 16 + ip
                 args = struct.unpack("<8h", mu.mem_read(b.r('ss') * 16 + sp + 4, 16))
@@ -118,9 +118,9 @@ def main():
         compare(name, ram0, args, sp, ss, n0, regs, f0, dac0)
 
     def compare(name, ram0, args, sp, ss, n0, regs, f0, dac0):
-        """Le site rejoue par le model ; l'horloge 84B4 (ticks de 60 Hz, interruption) qui a change
-        pendant le site : rejoue avec chacune de ses valeurs (le model la lit a un moment de sound
-        choice), le first without gap retenu."""
+        """The site replayed by the model ; the clock 84B4 (ticks of 60 Hz, interrupt) that changed
+        during the site : replayed with each of its values (the model reads it at a moment of its
+        choice), the first one without a gap kept."""
         ram1 = bytes(mu.mem_read(0, 0x100000))
         h0 = struct.unpack_from("<I", ram0, ds * 16 + 0x84B4)[0]
         h1 = struct.unpack_from("<I", ram1, ds * 16 + 0x84B4)[0]
@@ -155,8 +155,8 @@ def main():
         bas, haut = ss * 16 + ((sp - 0x800) & 0xFFFF), ss * 16 + sp + 0x40
         gaps = [x for x in range(ds * 16, ds * 16 + 0x10000)
                   if r[x] != ram1[x] and x - ds * 16 not in NOISE and not bas <= x < haut]
-        # pointeurs to des variables locales (contexte de wctext 80CC, wctext en cours 80E2 : 0x235b0) :
-        # stack de l'original, zone LOCALS du model
+        # pointers to local variables (text context 80CC, current text 80E2 : 0x235b0) :
+        # stack of the original, area LOCALS of the model
         for a in (0x80CC, 0x80E2):
             vo = struct.unpack_from("<H", ram1, ds * 16 + a)[0]
             vm = struct.unpack_from("<H", r, ds * 16 + a)[0]
@@ -171,8 +171,8 @@ def main():
                    and x not in noise_lin]
         gaps += [int(x) for x in np.nonzero(mo[VGA[0]:VGA[1]] != v[VGA[0]:VGA[1]])[0] + VGA[0]
                    if not (mo[x] != av[x])]
-        if getattr(m, "musics", None):   # (pilote de la music : boundary ; seules les ecritures
-            st[4] += 1                      # du model sont comparees)
+        if getattr(m, "musics", None):   # (driver of the music : boundary ; only the writes
+            st[4] += 1                      #  of the model are compared)
             gaps = [x for x in gaps if r[x] != ram0[x]]
         if m.dac != list(b.dac):
             gaps.append("dac")
@@ -188,8 +188,8 @@ def main():
                          else (hex(x) if isinstance(x, int) else x),
                          ram1[x] if isinstance(x, int) else "", r[x] if isinstance(x, int) else "")
                         for x in gaps[:10]]
-                print(f"  {name} (step {b.step}) : {len(gaps)} raw d'gap (address, original, model) {desc}"
-                      f" ; sounds joues par le model : {len(sounds[n0:]) - len(list(m.sounds))}")
+                print(f"  {name} (step {b.step}) : {len(gaps)} bytes with a gap (address, original, model) {desc}"
+                      f" ; sounds played by the model : {len(sounds[n0:]) - len(list(m.sounds))}")
                 if folder:
                     from PIL import Image
                     pal = bytes(min(255, v_ * 4 + v_ // 16) for v_ in b.dac)
@@ -201,7 +201,7 @@ def main():
 
     hooks = {}
     placed = set()
-    sounds, att_sound = [], set()               # poignees rendues par le pilote du sound (0xb343)
+    sounds, att_sound = [], set()               # handles returned by the sound driver (0xb343)
 
     def sound_entry(mu_, addr, size, _):
         sp = b.r('sp')
@@ -215,11 +215,11 @@ def main():
         if (addr, b.r('sp')) in att_sound:
             att_sound.discard((addr, b.r('sp')))
             sounds.append(ia.s32((b.r('dx') << 16) | b.r('ax')))
-    fronts, att_fr = [], {}                 # boundaries rejouees : (off, ecritures, dx:ax)
+    fronts, att_fr = [], {}                 # boundaries replayed : (off, writes, dx:ax)
 
     def fr_entry(off):
         def f(mu_, addr, size, _):
-            if att_fr:                      # (appelee par une other boundary : inside sound releve)
+            if att_fr:                      # (called by another boundary : in its recording)
                 return
             sp = b.r('sp')
             ip, cs = struct.unpack("<HH", mu.mem_read(b.r('ss') * 16 + sp, 4))
@@ -231,13 +231,13 @@ def main():
 
     def fr_return(mu_, addr, size, _):
         if addr not in att_fr or not 4 <= ((b.r('sp') - att_fr[addr][2]) & 0xFFFF) <= 0x20:
-            return                          # (retf ou retf n)
+            return                          # (retf or retf n)
         off, before, _ = att_fr.pop(addr)
         after = bytes(mu.mem_read(0, 0x100000))
         a0 = np.frombuffer(before, np.uint8)
         a1 = np.frombuffer(after, np.uint8)
         scr = [(int(x), int(a1[x])) for x in np.nonzero(a0 != a1)[0]
-               if x >= ds * 16 and x not in noise_lin]   # (en dessous : code et state des interruptions)
+               if x >= ds * 16 and x not in noise_lin]   # (below : code and state of the interrupts)
         fronts.append((off, scr, (b.r('dx') << 16) | b.r('ax')))
     for off in cockpit.BOUNDARIES:
         if off < 0x20BC0:
@@ -258,8 +258,8 @@ def main():
     fr_set = set()
 
     def stub(off):
-        """Adresse lineaire du point d'entree resident (stub de VROOMM) de la function off d'un
-        overlay : passage oblige des calls lointains, a une address fixe."""
+        """Linear address of the resident entry point (VROOMM stub) of the function off of an
+        overlay : mandatory passage of the far calls, at a fixed address."""
         for o in check_ia.OVS:
             for k, e in enumerate(o["entrees"]):
                 if o["fname"] + e == off:
@@ -275,7 +275,7 @@ def main():
 
     def hook():
         check_ia._LOADED.clear()
-        for off in cockpit.BOUNDARIES:        # (boundaries inside un overlay)
+        for off in cockpit.BOUNDARIES:        # (boundaries in an overlay)
             if off >= 0x20BC0:
                 try:
                     addr = check_ia.address(b, off)
@@ -298,8 +298,8 @@ def main():
     hook()
     b.after_read.append(lambda b_, path, *_: hook() if "WC.EXE" in str(path).upper() else None)
     if prep:
-        # pendant la preparation, les overlays se chargent et se deplacent : leurs fonctions
-        # (sites et boundaries) sont reconnues a chaque instruction, jusqu'au first turn (0x6ec4)
+        # during the preparation, the overlays load and move : their functions
+        # (sites and boundaries) are recognised at each instruction, up to the first turn (0x6ec4)
         signes = {}
         functions_ovl = {n for n in choice if cockpit.SITES[n][0] >= 0x20BC0}
         for off, f in ([(cockpit.SITES[n][0], entree(n, check_code=False)) for n in choice]
@@ -309,7 +309,7 @@ def main():
                     (check_ia.EXE[off:off + 24], check_ia._mask(off), f))
 
         def everywhere(mu_, addr, size, x):
-            sp_ = b.r('sp')                 # retours (address corrigee si l'overlay a bouge : stack)
+            sp_ = b.r('sp')                 # returns (address corrected if the overlay moved : stack)
             for key, v in list(waiting.items()):
                 if v[0] in functions_ovl and 4 <= ((sp_ - v[3]) & 0xFFFF) <= 0x20:
                     del waiting[key]
@@ -323,7 +323,7 @@ def main():
                 lu = mu_.mem_read(addr, 24)
                 if all(lu[k] == sig[k] for k in range(24) if mask[k]):
                     f(mu_, addr, size, x)
-        if fname:                      # (campagne : hooks everywhere after le briefing)
+        if fname:                      # (campaign : hooks everywhere after the briefing)
             b.click(300, 50)
             while b.ticks < check_ia.PREP_CAMPAIGN:
                 b.tick()
@@ -358,7 +358,7 @@ def main():
             if 0 <= n_ < d[0xBD18]:
                 x_, y_, z_ = struct.unpack_from("<3i", d, 0xD263 + 0x19 * n_)
                 mu.mem_write(ds * 16 + ia.pv(0), struct.pack("<3i", x_, y_, z_ - 800))
-                print(f"  (step {b.step} : player au point {n_})")
+                print(f"  (step {b.step} : player at point {n_})")
         if radio and b.step % 60 == 30 and last_r[0] != b.step and not waiting:
             last_r[0] = b.step
             d = b.dgroup()
@@ -386,8 +386,8 @@ def main():
         b.tick()
     print(f"{enemy} : {b.step - p0} step")
     for name, (n, f, nm, ex, mus) in stats.items():
-        print(f"  {name:<14} {n:5d} calls, {f} avec gap" + (f", {nm} non modelises ({ex})" if nm else "")
-              + (f", {mus} avec la music" if mus else ""))
+        print(f"  {name:<14} {n:5d} calls, {f} with a gap" + (f", {nm} not modelled ({ex})" if nm else "")
+              + (f", {mus} with the music" if mus else ""))
     import pilots
     print("  pilots :", dict(pilots.COUNT))
 
