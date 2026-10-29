@@ -1,910 +1,917 @@
-# Journal des decisions
+# Log of the decisions
 
-Chaque decision structurante, datee, avec ses raisons et les mesures qui l'ont motivee (et les
-essais abandonnes : ils evitent de refaire le meme chemin). Les plus importantes sont reprises
-dans `CLAUDE.md` (Decisions d'architecture).
+Each structuring decision, dated, with its reasons and the measures that motivated it (and the
+abandoned trials : they avoid going down the same path again). The most important ones are repeated
+in `CLAUDE.md` (Architecture decisions).
 
-## AAAA-MM-JJ : titre
-- Contexte :
-- Options mesurees :
+## YYYY-MM-DD : title
+- Context :
+- Options measured :
 - Decision :
-- Consequences / portes laissees ouvertes :
+- Consequences / doors left open :
 
-## 2026-10-20 : creation du projet
-- Contexte : nouveau portage, cree par `new-port.sh` (kit v0.2), outils copies de
-  `tempest-falcon` ; programme `WINGCOM.PRG` (7 lettres : nom court, cf. piege TOS 1.62 des
-  chemins longs) ; squelette verifie (`DEMO.PRG` a 400 VBL : degrade + carre).
-- Ouvert (au proprietaire) : version de reference (PC DOS ou Amiga CD32, voir `docs/analysis.md`),
-  copie de l'original dans `orig/`, moteur (8 bits plans + chunky->plans, ou true color 16 bits :
-  a mesurer sur un prototype du combat), cadence de la logique (l'original PC n'a peut-etre pas
-  d'horloge fixe).
+## 2026-10-20 : creation of the project
+- Context : new port, created by `new-port.sh` (kit v0.2), tools copied from
+  `tempest-falcon` ; program `WINGCOM.PRG` (7 letters : short name, see the TOS 1.62 trap of the
+  long paths) ; skeleton checked (`DEMO.PRG` at 400 VBLs : gradient + square).
+- Open (for the owner) : reference version (PC DOS or Amiga CD32, see `docs/analysis.md`),
+  copy of the original in `orig/`, engine (8 bits planes + chunky->planes, or 16-bit true colour :
+  to measure on a prototype of the combat), rate of the logic (the PC original may have no
+  fixed clock).
 
-## 2026-10-20 : version PC (GOG) de reference, le joueur apporte sa copie
-- Contexte : choix du proprietaire. Contrairement aux portages precedents (donnees converties sur le
-  Mac et livrees avec le jeu, donc non distribuables), le portage doit pouvoir se diffuser : **le
-  programme ne contient aucune donnee ni aucun code de l'original** ; le joueur copie sa version
-  achetee sur GOG sur le disque du Falcon et le programme en tire ce qu'il lui faut (modele de
-  ScummVM, OpenRCT2, devilutionX). Ce n'est pas un avis juridique : c'est le modele courant de ces
-  projets ; noms et logos d'Origin/EA a ne pas reprendre dans nos ecrans.
-- Ce que fournit le joueur : le dossier `game` de GOG (`WC.EXE`, `SM2.EXE`, `GAMEDAT\` : 85
-  fichiers, 6,9 Mo, noms 8.3), copie tel quel a cote de `WINGCOM.PRG` (proposition, a confirmer).
+## 2026-10-20 : PC (GOG) version as the reference, the player brings his copy
+- Context : choice of the owner. Unlike the previous ports (data converted on the
+  Mac and delivered with the game, hence not distributable), the port must be distributable : **the
+  program contains no data nor any code of the original** ; the player copies his version
+  bought on GOG onto the disk of the Falcon and the program takes from it what it needs (model of
+  ScummVM, OpenRCT2, devilutionX). This is not legal advice : it is the usual model of these
+  projects ; names and logos of Origin/EA not to be used on our screens.
+- What the player provides : the `game` folder of GOG (`WC.EXE`, `SM2.EXE`, `GAMEDAT\` : 85
+  files, 6.9 MB, 8.3 names), copied as it is next to `WINGCOM.PRG` (proposal, to confirm).
 - Consequences :
-  1. **Reconnaissance de la version** : manifeste versionne `data/gog_manifest.txt` (nom, taille,
-     md5 : des empreintes, pas de donnees ; `tools-py/wc/manifest.py`). Sur le Falcon : tailles +
-     somme de controle rapide (md5 trop lent sur 6,9 Mo ? a mesurer), table generee depuis le
-     manifeste ; version inconnue -> message clair, pas de plantage. `SAVEGAME.WLD` et les `.CFG`
-     changent chez le joueur : hors verification.
-  2. **Conversion sur le Falcon** : ce que le kit fait d'habitude en Python (`make_assets.py` ->
-     `.DAT`) doit tourner en 68030, au premier lancement (installation qui ecrit nos `.DAT`
-     compresses, avec un ecran de progression) ou au chargement. Le Python reste le **modele de
-     reference** : le convertisseur 68030 doit produire des fichiers identiques octet pour octet
-     (comparaison md5 sous Hatari, comme le journal du replay de Tempest).
-  3. **Tables du jeu** (caracteristiques des vaisseaux, textes, IA...) : lues dans les fichiers du
-     joueur (y compris `WC.EXE` si elles y sont), jamais recopiees dans nos sources ; nos sources
-     n'ont que des offsets et des formats.
-  4. **Logique reecrite** d'apres l'analyse (le code x86 ne peut pas tourner sur le 68030) ; pas de
-     transcription du desassemblage dans les sources distribuees : on decrit le comportement dans
-     `docs/analysis.md`, on le reimplemente.
-  5. **Version Amiga (CD32)** : aide a l'analyse seulement (code 68000 plus lisible pour nous, a
-     verifier : memes formats de donnees ? memes algorithmes ?), jamais executee ni livree, puisque
-     le joueur fournit la version PC.
-  6. Diffusion : le kit (`scripts/kit-test.sh`) et l'archive ne contiennent que nos programmes ;
-     `readme.txt` explique ou trouver les fichiers (installation GOG Windows ou Mac,
-     `innoextract` pour l'installeur hors ligne : a verifier).
-  7. Memoire : 6,9 Mo bruts ; la variante 4 Mo impose de lire les donnees a la demande (le PC le
-     faisait aussi, sur 640 Ko).
-- Ouvert : moteur (prototype du combat), cadence de la logique (horloge du PC a trouver).
+  1. **Recognition of the version** : versioned manifest `data/gog_manifest.txt` (name, size,
+     md5 : fingerprints, no data ; `tools-py/wc/manifest.py`). On the Falcon : sizes +
+     fast checksum (md5 too slow over 6.9 MB ? to measure), table generated from the
+     manifest ; unknown version -> clear message, no crash. `SAVEGAME.WLD` and the `.CFG`
+     change at the player's : outside the check.
+  2. **Conversion on the Falcon** : what the kit usually does in Python (`make_assets.py` ->
+     `.DAT`) must run in 68030, at the first launch (installation that writes our compressed
+     `.DAT`, with a progress screen) or at loading time. The Python stays the **reference
+     model** : the 68030 converter must produce files identical byte for byte
+     (md5 comparison under Hatari, like the log of the replay of Tempest).
+  3. **Tables of the game** (characteristics of the ships, texts, AI...) : read from the files of the
+     player (including `WC.EXE` if they are there), never copied into our sources ; our sources
+     only have offsets and formats.
+  4. **Logic rewritten** from the analysis (the x86 code cannot run on the 68030) ; no
+     transcription of the disassembly in the distributed sources : the behaviour is described in
+     `docs/analysis.md`, and reimplemented.
+  5. **Amiga version (CD32)** : analysis help only (68000 code more readable for us, to
+     check : same data formats ? same algorithms ?), never executed nor delivered, since
+     the player provides the PC version.
+  6. Distribution : the kit (`scripts/kit-test.sh`) and the archive only contain our programs ;
+     `readme.txt` explains where to find the files (GOG installation on Windows or Mac,
+     `innoextract` for the offline installer : to check).
+  7. Memory : 6.9 MB raw ; the 4 MB variant requires reading the data on demand (the PC
+     did it too, in 640 KB).
+- Open : engine (prototype of the combat), rate of the logic (clock of the PC to find).
 
-## 2026-10-21 : cadence du vol, 25 pas/s fixes
-- Contexte : la boucle du vol de l'original (`0x6ec3`, `docs/analysis.md` "Boucle du vol") avance
-  d'un pas par image, sans attente ni horloge : sa vitesse depend du processeur. Mesure dans le
-  DOSBox de GOG a `cycles=4000` (reglage de GOG, ~ un PC de 1990) : 11 a 35 pas/s selon la charge,
-  ~23 en moyenne (compteur Time du simulateur, `tools-py/wc/zmbv.py`) ; a 8000 cycles le jeu va
-  nettement plus vite (observe par le proprietaire). Il n'y a donc pas de cadence "officielle".
-- Options : un pas par tick (50 pas/s : deux fois trop rapide) ; un pas tous les 2 ticks (25 pas/s) ;
-  tous les 3 ticks (16,7 pas/s : plus lent que la moyenne) ; cadence variable imitant l'original
-  (contraire a la decision 1, irreguliere).
-- **Decision (proprietaire) : 25 pas/s fixes, un pas tous les 2 ticks de 50 Hz.** Proche de la
-  moyenne mesuree, regulier (pas de ralentissement dans les melees, ou l'original descendait a
-  11-20 pas/s) ; compatible avec la decision 1 (logique sur `clock50`).
+## 2026-10-21 : rate of the flight, 25 fixed steps/s
+- Context : the flight loop of the original (`0x6ec3`, `docs/analysis.md` "Flight loop") advances
+  by one step per frame, without waiting or a clock : its speed depends on the processor. Measured in
+  GOG's DOSBox at `cycles=4000` (setting of GOG, ~ a PC of 1990) : 11 to 35 steps/s according to the load,
+  ~23 on average (Time counter of the simulator, `tools-py/wc/zmbv.py`) ; at 8000 cycles the game goes
+  clearly faster (seen by the owner). There is therefore no "official" rate.
+- Options : one step per tick (50 steps/s : twice too fast) ; one step every 2 ticks (25 steps/s) ;
+  every 3 ticks (16.7 steps/s : slower than the average) ; variable rate imitating the original
+  (contrary to decision 1, irregular).
+- **Decision (owner) : 25 fixed steps/s, one step every 2 ticks of 50 Hz.** Close to the
+  measured average, regular (no slowdown in the dogfights, where the original went down to
+  11-20 steps/s) ; compatible with decision 1 (logic on `clock50`).
 - Consequences :
-  - valeurs par pas de l'original reprises telles quelles (vitesses, rotations, durees comptees en
-    pas, compteur Time du simulateur) ;
-  - durees de l'original comptees en ticks de 60 Hz (compteur `[0x84B4]`/`[0x84B8]` : interface,
-    messages, clignotements a 20 Hz, double clic de 20 ticks) : converties en ticks de 50 Hz
-    (x 5/6) pour garder leur duree reelle ;
-  - rendu : 25 img/s vises (une image par pas) ; si le Falcon ne tient pas, la logique reste a
-    25 pas/s et le rendu saute des images (decision 2) ; une variante 50 img/s pourrait interpoler
-    plus tard ;
-  - le "Quality" de reference = l'original a 25 pas/s : les captures figees (`-DFREEZE`) comptent en
-    pas.
+  - values per step of the original kept as they are (speeds, rotations, durations counted in
+    steps, Time counter of the simulator) ;
+  - durations of the original counted in ticks of 60 Hz (counter `[0x84B4]`/`[0x84B8]` : interface,
+    messages, blinking at 20 Hz, double click of 20 ticks) : converted to ticks of 50 Hz
+    (x 5/6) to keep their real duration ;
+  - rendering : 25 fps aimed at (one frame per step) ; if the Falcon does not keep up, the logic stays at
+    25 steps/s and the rendering skips frames (decision 2) ; a 50 fps variant could interpolate
+    later ;
+  - the reference "Quality" = the original at 25 steps/s : the frozen captures (`-DFREEZE`) count in
+    steps.
 
-## 2026-10-21 : prototype du moteur du vol (decision en attente du vrai Falcon)
-- Contexte : pire ecran du vol (cockpit avant, 6 vaisseaux dont un a l'echelle 2,2 qui remplit la
-  vue, 100 etoiles ; bande des vitres de 320x105 redessinee a chaque image), budget 40 ms
-  (25 img/s). Details et chiffres : `docs/prototype.md`.
-- Mesure (Hatari, pire pas) : 8 bits + conversion en plans 83,4 ms (la conversion seule : 66 ms) ;
-  **true color 16 bits direct 25,4 ms** ; chunky + conversion 16 bits 31,6 ms.
-- Ecarte : le 8 bits en plans avec conversion complete (12 img/s au pire).
-- Recommande (a valider) : true color 16 bits en dessin direct, la variante chunky gardee pour le
-  TT (plans) et la CT60 ; **a confirmer sur vrai Falcon** (`docs/hardware-tests.md` P1-P5) :
-  Hatari n'emule pas le vol de bus du Videl, plus lourd en true color.
+## 2026-10-21 : prototype of the flight engine (decision waiting for the real Falcon)
+- Context : worst screen of the flight (front cockpit, 6 ships including one at scale 2.2 filling the
+  view, 100 stars ; 320x105 strip of the windows redrawn at each frame), budget 40 ms
+  (25 fps). Details and figures : `docs/prototype.md`.
+- Measure (Hatari, worst step) : 8 bits + conversion to planes 83.4 ms (the conversion alone : 66 ms) ;
+  **direct 16-bit true colour 25.4 ms** ; chunky + 16-bit conversion 31.6 ms.
+- Discarded : the 8 bits in planes with a full conversion (12 fps at worst).
+- Recommended (to validate) : 16-bit true colour with direct drawing, the chunky variant kept for the
+  TT (planes) and the CT60 ; **to confirm on a real Falcon** (`docs/hardware-tests.md` P1-P5) :
+  Hatari does not emulate the bus stealing of the Videl, heavier in true colour.
 
-## 2026-10-21 : moteur du vol en true color 16 bits (decision provisoire)
-- Decision du proprietaire, sans vrai Falcon pour l'instant : **true color 16 bits (RGB565),
-  dessin direct** dans l'ecran (`ENGINE=16` du prototype ; 25,4 ms au pire pas sous Hatari).
-- **Provisoire** : a revoir des que les tests P1-P5 (`docs/hardware-tests.md`) auront ete faits sur
-  un vrai Falcon (vol de bus du Videl en true color, non emule par Hatari). Si la marge disparait :
-  nouveau prototype 8 bits sans conversion complete (`docs/prototype.md`, Recommandation).
-- Portes laissees ouvertes : le dessin garde une variante chunky (index dans un tampon : option
-  `CHUNKY`) pour le TT (pas de true color : plans) et la CT60 (tampon en memoire rapide) ; donnees
-  en index de palette (couleurs converties par une table de 256 mots au dessin).
+## 2026-10-21 : flight engine in 16-bit true colour (provisional decision)
+- Decision of the owner, without a real Falcon for now : **16-bit true colour (RGB565),
+  direct drawing** into the screen (`ENGINE=16` of the prototype ; 25.4 ms at the worst step under Hatari).
+- **Provisional** : to review as soon as the tests P1-P5 (`docs/hardware-tests.md`) have been done on
+  a real Falcon (bus stealing of the Videl in true colour, not emulated by Hatari). If the margin disappears :
+  new 8-bit prototype without a full conversion (`docs/prototype.md`, Recommendation).
+- Doors left open : the drawing keeps a chunky variant (index in a buffer : option
+  `CHUNKY`) for the TT (no true colour : planes) and the CT60 (buffer in fast memory) ; data
+  in palette index (colours converted by a table of 256 words when drawing).
 
-## 2026-10-23 : portage de la logique du vol en 68030, verifie contre le modele Python
-- Contexte : le modele Python (`tools-py/wc/flight.py`, `ia.py`) rejoue le pas complet de l'original
-  (`0x5515`) au bit pres (`docs/analysis.md` "Pas complet") ; il devient la reference du portage.
-- **Etat du vol** : un bloc de 64 Ko aux memes adresses que le segment des donnees de l'original
-  (DGROUP), en ordre 68000 (grand-boutiste). Le code 68030 suit le modele adresse par adresse ;
-  `tools-py/wc/state68.py` convertit un DGROUP de l'original (carte des tailles des champs, a
-  completer au fil du portage). Tables (cosinus, arc cosinus, arbre des hypotenuses : 90 noeuds)
-  lues dans le `WC.EXE` du joueur, jamais diffusees.
-- **Exactitude** : chaque routine reproduit l'algorithme de l'original, debordements compris (ex. :
-  division longue de `0x89ec`, reste de 32 bits de la racine `0x8cd1`). Pas d'instruction absente
-  du 68060 (produits 64 bits en mots de 16 bits, divisions bit a bit).
-- **Cadence** : inchangee (decision du 2026-10-21) : la logique tourne sur `clock50`, un pas de
-  l'original tous les 2 ticks (25 pas/s), separee du rendu.
-- **Verification** : `scripts/flight68_test.sh [N [GRAINE]]` : Python tire N cas par routine
-  (`build/data/volt.bin`), `VOLT.PRG` les calcule dans Hatari, Python compare au modele. Premiere
-  etape (`src/flight.i`) : fmul, fdiv, facteur d'hypotenuse, longueur, hasard, racine, cosinus /
-  sinus, arc cosinus / sinus, produits scalaire et vectoriel, normalisation : 33 000 cas, 0 ecart.
-- Effet de bord utile : le test a montre que le modele Python de `0x8cd1` (racine exacte) se
-  trompait de 1 ou 2 sur les grandes valeurs ; l'original, appele dans le banc, donne les valeurs
-  du 68030 (reste de 32 bits). Modele corrige ; pas complet toujours a 0 ecart.
-- Deuxieme etape (meme jour) : **fonctions d'un objet** (`src/flight.i`) : rotations (`0x2b155`),
-  mouvement (`0x2b1e0`, etats 1, 3, 5, 6 ; son de la postcombustion, pas d'acceleration du
-  joueur), actionneur (`0x2ceb6`, etat 8), consigne (`0x2d09b`, `0x2d124`), postcombustion
-  (`0x2f80d`). Verifiees sur des **etats de parties reelles** : `scripts/flight68_object.sh [GRAINE]`
-  (`STATES=n` : n instantanes par adversaire captures dans le banc, le joueur tirant) ; chaque
-  fonction appliquee a chaque objet concerne, plus des variantes forcees (etat, minuteur, roulis,
-  `C364`) pour les branches rares ; champs de l'objet et etat global touches compares : 48 etats,
-  2 378 cas, 0 ecart.
-- Carte de l'etat (`state68.py`) : copie brute du segment (octets justes), puis mots et mots longs
-  retournes ; **taille de chaque tableau** a respecter (62 objets, camera comprise ; 10 pour les
-  tableaux des vaisseaux : etat, minuteur, angles vises, drapeaux, vitesse maximale, pilote,
-  energie, `C364`) : un tableau trop long retourne deux fois le debut du suivant.
-- Pieges du 68030 rencontres : index mot (`.w`) etendu en signe (adresses >= 0x8000 : index en mot
-  long) ; `flight_fmul` detruit d2-d6 (compteurs de boucle en d7).
-- Troisieme etape (2026-10-24) : **IA et combats** (`src/ia.i`, `src/combat.i`) : tout `ia.py`
-  utilise par le pas du vol : perception, menaces, cibles, situation, choix et execution des 47
-  manoeuvres, ordres 2, 4, 5, formations, tirs, missiles, leurres, collisions, degats (boucliers,
-  blindage, systemes des ennemis et du joueur), destruction, victoire, debris, duree de vie,
-  nouvelle vague, camera, et le **pas complet `0x5515`**.
-  - Conventions : arguments dans d0-d3 (objets : mots signes, -1 compris), a0-a1 (vecteurs) ;
-    d4-d7, a2-a4, a6 gardes ; variables locales dans la pile (`link a6`), car degats, explosions
-    et collisions s'appellent en cascade. Primitives de `flight.i` enveloppees (`m_fmul`...).
-  - Hors modele, par crochets du programme : pilote du son (son, objet, priorite, volume ->
-    poignee), affichages du cockpit (offset de la fonction de l'original -> valeur), branches
-    non modelisees (`flight_not_modelled` : code, retour a `nm_return`, pile `nm_sp`).
-  - Verification : `scripts/ia68_test.sh [GRAINE [OPS]]` : 133 etats (16 parties du banc,
-    `capture_combat.py`, dont la moitie avec chocs forces, plus un quart de ceux de VOLO), 20
-    operations (racines, sous-fonctions, pas complet) ; etats reels et variantes forcees avec les
-    fonctions du modele (vaisseaux clones : escortes, chef, ailier, poursuite ; objets crees :
-    tirs, missiles, leurres, mines, epaves ; mode de visee, pilotes, generateurs au hasard...),
-    toujours coherentes avec l'original (un forcage impossible fait deborder des tableaux) ;
-    cas que le modele ne termine pas ecartes. Compares : DGROUP entier, valeur rendue, sons,
-    affichages, branche non modelisee. Graines 1 et 2 : ~30 000 cas chacune, 0 ecart.
-    Couverture du modele : toutes les lignes utilisees par le pas sauf une quinzaine (bornes
-    d'arc cosinus hors table, distance exactement egale...) ; inaccessibles dans l'original
-    (`0x444c9` au-dela des vaisseaux, manoeuvre 39 sans cible) ou non modelisees : notees.
-  - Lots : les etats (64 Ko) et les cas ne tiennent pas en memoire en une fois : un lot de 6 Mo au
-    plus par lancement de Hatari, qui s'arrete a la fin (NatFeats `NF_SHUTDOWN`, `--natfeats on`,
-    `-DARRET_HATARI`) : ~8 min pour 30 000 cas.
-- **Carte de l'etat** refaite (`state68.py`) : **tableaux par objet de 64 entrees** (pas 62 : la
-  table suivante commence a `base + 64 x size`), 10 pour les vaisseaux ; scripts d'animation
-  (pointes par le champ +0x18 des classes, lus dans WC.EXE) ; fiches des classes, des pilotes
-  (0x2A) et des vagues / points de navigation (0x4D) ; variables. Construite sans chevauchement.
-  `test_ia68.py` verifie que chaque mot et mot long lu ou ecrit par le modele y est.
-- **Debordements de l'original** (`docs/analysis.md`, "Pas complet") : sans effet en ordre 68000
-  quand la valeur ne change pas (relectures du modele), reproduits sinon : mot bas du mot long
-  +0xC des classes lu en mot (+0xE en 68000) ; equipe de l'objet -1 (mot haut de l'energie du
-  vaisseau 9) ; equipe des objets 10-14 (octets des etapes des manoeuvres, lus a l'envers) ;
-  octet ecrit apres une liste de 10 armes (dans le vaisseau suivant).
-- Quatrieme etape (2026-10-24) : **pas complet en continu** (operation 21 de IAT.PRG) : depuis
-  chaque etat reel, 500 pas `0x5515` d'affilee en 68030, chaque pas enregistre (changements du
-  DGROUP, affichages, sons) et compare au modele qui joue la meme partie : 133 etats, avec et sans
-  generateurs au hasard modifies, 266 parties, **132 262 pas, 0 ecart** (`STEP=500
-  scripts/ia68_test.sh 1 21`, ~16 min ; `PAS=n` : length). Une branche non modelisee arrete la
-  partie des deux cotes (3 parties). Sans rendu ni commandes : le joueur vole droit, les champs
-  ecrits par le dessin (position a l'ecran `ACC4`, vecteurs vus de la camera `CE9A`) gardent leur
-  valeur de depart. Trouve : un tir qui touche le joueur avec un vecteur camera nul (`0x27262`
-  n'ecrit alors ni azimut ni elevation : variables non initialisees de l'original) : branche non
-  modelisee, dans le modele comme en 68030.
-- Suite : brancher la logique sur la boucle du jeu (cadence, commandes du joueur, rendu qui tient
-  a jour `ACC4` et `CE9A`).
+## 2026-10-23 : port of the flight logic to 68030, checked against the Python model
+- Context : the Python model (`tools-py/wc/flight.py`, `ia.py`) replays the full step of the original
+  (`0x5515`) to the bit (`docs/analysis.md` "Full step") ; it becomes the reference of the port.
+- **Flight state** : a block of 64 KB at the same addresses as the data segment of the original
+  (DGROUP), in 68000 order (big-endian). The 68030 code follows the model address by address ;
+  `tools-py/wc/state68.py` converts a DGROUP of the original (map of the sizes of the fields, to
+  complete along the port). Tables (cosine, arc cosine, tree of the hypotenuses : 90 nodes)
+  read from the player's `WC.EXE`, never distributed.
+- **Exactness** : each routine reproduces the algorithm of the original, overflows included (e.g. :
+  long division of `0x89ec`, 32-bit remainder of the root `0x8cd1`). No instruction missing
+  from the 68060 (64-bit products in 16-bit words, bit-by-bit divisions).
+- **Rate** : unchanged (decision of 2026-10-21) : the logic runs on `clock50`, one step of
+  the original every 2 ticks (25 steps/s), separate from the rendering.
+- **Check** : `scripts/flight68_test.sh [N [SEED]]` : Python draws N cases per routine
+  (`build/data/volt.bin`), `VOLT.PRG` computes them in Hatari, Python compares with the model. First
+  stage (`src/flight.i`) : fmul, fdiv, hypotenuse factor, length, random, root, cosine /
+  sine, arc cosine / sine, scalar and vector products, normalisation : 33 000 cases, 0 gap.
+- Useful side effect : the test showed that the Python model of `0x8cd1` (exact root) was
+  wrong by 1 or 2 on the big values ; the original, called in the bench, gives the values
+  of the 68030 (32-bit remainder). Model fixed ; full step still at 0 gap.
+- Second stage (same day) : **functions of an object** (`src/flight.i`) : rotations (`0x2b155`),
+  motion (`0x2b1e0`, states 1, 3, 5, 6 ; sound of the afterburner, acceleration step of the
+  player), actuator (`0x2ceb6`, state 8), set point (`0x2d09b`, `0x2d124`), afterburner
+  (`0x2f80d`). Checked on **states of real games** : `scripts/flight68_object.sh [SEED]`
+  (`STATES=n` : n snapshots per opponent captured in the bench, the player firing) ; each
+  function applied to each object concerned, plus forced variants (state, timer, roll,
+  `C364`) for the rare branches ; fields of the object and global state touched compared : 48 states,
+  2 378 cases, 0 gap.
+- Map of the state (`state68.py`) : raw copy of the segment (right bytes), then words and longs
+  swapped ; **size of each array** to respect (62 objects, camera included ; 10 for the
+  arrays of the ships : state, timer, aimed angles, flags, maximum speed, pilot,
+  energy, `C364`) : an array too long swaps the start of the next one twice.
+- Traps of the 68030 met : word index (`.w`) sign extended (addresses >= 0x8000 : long
+  index) ; `flight_fmul` destroys d2-d6 (loop counters in d7).
+- Third stage (2026-10-24) : **AI and combats** (`src/ia.i`, `src/combat.i`) : all of `ia.py`
+  used by the flight step : perception, threats, targets, situation, choice and execution of the 47
+  manoeuvres, orders 2, 4, 5, formations, shots, missiles, decoys, collisions, damage (shields,
+  armour, systems of the enemies and of the player), destruction, victory, debris, lifetime,
+  new wave, camera, and the **full step `0x5515`**.
+  - Conventions : arguments in d0-d3 (objects : signed words, -1 included), a0-a1 (vectors) ;
+    d4-d7, a2-a4, a6 kept ; local variables on the stack (`link a6`), because damage, explosions
+    and collisions call each other in cascade. Primitives of `flight.i` wrapped (`m_fmul`...).
+  - Outside the model, by hooks of the program : sound driver (sound, object, priority, volume ->
+    handle), displays of the cockpit (offset of the original's function -> value), branches
+    not modelled (`flight_not_modelled` : code, return to `nm_return`, stack `nm_sp`).
+  - Check : `scripts/ia68_test.sh [SEED [OPS]]` : 133 states (16 games of the bench,
+    `capture_combat.py`, half of them with forced impacts, plus a quarter of those of VOLO), 20
+    operations (roots, subfunctions, full step) ; real states and forced variants with the
+    functions of the model (cloned ships : escorts, leader, wingman, chase ; objects created :
+    shots, missiles, decoys, mines, wrecks ; aiming mode, pilots, random generators...),
+    always consistent with the original (an impossible forcing makes arrays overflow) ;
+    cases the model does not finish discarded. Compared : whole DGROUP, value returned, sounds,
+    displays, branch not modelled. Seeds 1 and 2 : ~30 000 cases each, 0 gap.
+    Coverage of the model : all the lines used by the step except about fifteen (bounds
+    of the arc cosine outside the table, distance exactly equal...) ; unreachable in the original
+    (`0x444c9` beyond the ships, manoeuvre 39 without a target) or not modelled : noted.
+  - Lots : the states (64 KB) and the cases do not fit in memory at once : a lot of 6 MB at
+    most per run of Hatari, which stops at the end (NatFeats `NF_SHUTDOWN`, `--natfeats on`,
+    `-DARRET_HATARI`) : ~8 min for 30 000 cases.
+- **Map of the state** redone (`state68.py`) : **arrays per object of 64 entries** (not 62 : the
+  next table starts at `base + 64 x size`), 10 for the ships ; animation scripts
+  (pointed to by the field +0x18 of the classes, read from WC.EXE) ; records of the classes, of the pilots
+  (0x2A) and of the waves / navigation points (0x4D) ; variables. Built without overlapping.
+  `test_ia68.py` checks that each word and long read or written by the model is in it.
+- **Overflows of the original** (`docs/analysis.md`, "Full step") : without effect in 68000 order
+  when the value does not change (reads again by the model), reproduced else : low word of the long
+  +0xC of the classes read as a word (+0xE in 68000) ; team of object -1 (high word of the energy of
+  ship 9) ; team of the objects 10-14 (bytes of the stages of the manoeuvres, read backwards) ;
+  byte written after a list of 10 weapons (in the next ship).
+- Fourth stage (2026-10-24) : **continuous full step** (operation 21 of IAT.PRG) : from
+  each real state, 500 steps `0x5515` in a row in 68030, each step recorded (changes of the
+  DGROUP, displays, sounds) and compared with the model playing the same game : 133 states, with and without
+  modified random generators, 266 games, **132 262 steps, 0 gap** (`STEP=500
+  scripts/ia68_test.sh 1 21`, ~16 min ; `STEP=n` : length). A branch not modelled stops the
+  game on both sides (3 games). Without rendering or commands : the player flies straight, the fields
+  written by the drawing (position on the screen `ACC4`, vectors seen from the camera `CE9A`) keep their
+  starting value. Found : a shot hitting the player with a zero camera vector (`0x27262`
+  then writes neither azimuth nor elevation : uninitialised variables of the original) : branch not
+  modelled, in the model as in 68030.
+- Next : plug the logic into the loop of the game (rate, commands of the player, rendering that keeps
+  `ACC4` and `CE9A` up to date).
 
-## 2026-10-24 : boucle du vol en 68030 sur le Falcon (VOL.PRG)
+## 2026-10-24 : flight loop in 68030 on the Falcon (VOL.PRG)
 
-- **Boucle** (`src/loop.i`, memes noms que le modele `ia.py`) : tour `0x6ec3` = commandes
-  `0x6347` (file d'evenements `0x5aed`, manche clavier `0x5725` et souris, vitesses de rotation
-  `0x5a2e`, tir `0x59ea` / `0x2f726`, consigne `0x2fe2e`, postcombustion `0x2fe88`, leurre), pas
-  `0x5515`, rendu minimal `0x6ca0` / `0x6b06` (secousse `0x556c`, projection `0x28d7b` : `ACC4`,
-  `AD44`, `CE9A`, `B862`, `B8F6`, vues des vaisseaux `0x29178` / `0x29246`), temps du TrainSim
-  `0x6bfa`. Hors modele, par crochets : module d'entrees (`hook_entry`), dessin et cockpit,
-  sons. Poussiere d'espace et flammes des moteurs (`0x2a9a6`, `0x2f8ea`, `0x2fab7`) lisent des
-  donnees hors du DGROUP : restent des frontieres, a faire avec le vrai rendu.
-- **Leurre du joueur** et **choix de l'arme** (`0x2244c`, `0x24fad`) modelises (ils etaient
-  hors modele) : 0 ecart contre l'original (`check_ia.py -k`, 3 adversaires ; le 4e, Dralthi,
-  s'arrete dans le banc, avec ou sans eux, sur un saut hors du code a ff40:0b60 : cause a chercher).
-- **Verification** (operation 22 de IAT.PRG) : chaque etat reel joue N tours d'affilee avec des
-  entrees scriptees (souris dans et hors de la vue, boutons, double clics, touches du vol tenues et
-  relachees, Ctrl / Alt / Maj, etats des commandes), DGROUP entier, valeur, sons et affichages
-  compares au modele a chaque tour : 133 parties x 50 tours, **6 650 tours, 0 ecart**, aucune
-  branche non modelisee ; suite complete (graine 1) : 133 parties x 300 tours, **39 900 tours, 0
-  ecart**, et toutes les autres operations a 0 ecart (~20 min). Le module d'entrees, lui, est
-  une frontiere (le script remplace celui de l'original des deux cotes).
-- **Module d'entrees du Falcon** (`src/inputs.i`) : refait la file a chaque tour comme `0xcfc`
-  (desassemble, `docs/analysis.md`) depuis `keys` et la souris d'`ikbd.i` (paquets relatifs,
-  `enable_mouse` : la commande joystick `$14` coupe la souris). Codes du PC = codes Atari pour
-  les touches du vol, sauf le pave numerique (table `pc_atari`). Temps a 60 tops/s (horloge50 x
-  6 / 5 : delai du double clic). Joystick (classe 6) : pas encore.
-- **Cadence** : un tour tous les deux ticks de `clock50` (25 pas/s, decision du 2026-10-21), 4
-  tours rattrapes au plus ; rendu a chaque VBL, separe (il lit `ACC4`, `AD44`, `B8F6`, le manche,
-  le temps). Etat de depart : un etat du TrainSim capture dans l'original (`make_vol.py`) ; plus
-  tard : l'etat construit par le lancement du jeu.
-- Mesures (Hatari) : `VOLA.PRG` joue 400 tours (tir, manche, vitesse, roulis), Echap au tour 400
-  : "Fin du vol : AE = 5, tours : 401" ; touches verifiees par `keytest.sh` (temoin A : manche au
-  centre ; haut : tangage 9 ; droite : lacet 8 ; Suppr : roulis). Souris : essayee a la main
-  dans Hatari en fenetre (`scripts/run.sh VOL.PRG`) par le proprietaire : correcte ; reste la vraie machine
+- **Loop** (`src/loop.i`, same names as the model `ia.py`) : turn `0x6ec3` = commands
+  `0x6347` (event queue `0x5aed`, keyboard stick `0x5725` and mouse, rotation speeds
+  `0x5a2e`, firing `0x59ea` / `0x2f726`, set point `0x2fe2e`, afterburner `0x2fe88`, decoy), step
+  `0x5515`, minimal rendering `0x6ca0` / `0x6b06` (shaking `0x556c`, projection `0x28d7b` : `ACC4`,
+  `AD44`, `CE9A`, `B862`, `B8F6`, views of the ships `0x29178` / `0x29246`), time of the TrainSim
+  `0x6bfa`. Outside the model, by hooks : input module (`hook_entry`), drawing and cockpit,
+  sounds. Space dust and flames of the engines (`0x2a9a6`, `0x2f8ea`, `0x2fab7`) read
+  data outside the DGROUP : they stay boundaries, to do with the real rendering.
+- **Decoy of the player** and **choice of the weapon** (`0x2244c`, `0x24fad`) modelled (they were
+  outside the model) : 0 gap against the original (`check_ia.py -k`, 3 opponents ; the 4th, Dralthi,
+  stops in the bench, with or without them, on a jump outside the code at ff40:0b60 : cause to find).
+- **Check** (operation 22 of IAT.PRG) : each real state plays N turns in a row with
+  scripted inputs (mouse inside and outside the view, buttons, double clicks, flight keys held and
+  released, Ctrl / Alt / Shift, states of the commands), whole DGROUP, value, sounds and displays
+  compared with the model at each turn : 133 games x 50 turns, **6 650 turns, 0 gap**, no
+  branch not modelled ; full suite (seed 1) : 133 games x 300 turns, **39 900 turns, 0
+  gap**, and all the other operations at 0 gap (~20 min). The input module itself is
+  a boundary (the script replaces that of the original on both sides).
+- **Input module of the Falcon** (`src/inputs.i`) : rebuilds the queue at each turn like `0xcfc`
+  (disassembled, `docs/analysis.md`) from `keys` and the mouse of `ikbd.i` (relative packets,
+  `enable_mouse` : the joystick command `$14` turns the mouse off). PC codes = Atari codes for
+  the flight keys, except the numeric keypad (table `pc_atari`). Time at 60 ticks/s (clock50 x
+  6 / 5 : delay of the double click). Joystick (class 6) : not yet.
+- **Rate** : one turn every two ticks of `clock50` (25 steps/s, decision of 2026-10-21), 4
+  turns caught up at most ; rendering at each VBL, separate (it reads `ACC4`, `AD44`, `B8F6`, the stick,
+  the time). Starting state : a TrainSim state captured in the original (`make_vol.py`) ; later :
+  the state built by the launch of the game.
+- Measures (Hatari) : `VOLA.PRG` plays 400 turns (firing, stick, speed, roll), Esc at turn 400
+  : "End of the flight : AE = 5, turns : 401" ; keys checked by `keytest.sh` (control A : stick at the
+  centre ; up : pitch 9 ; right : yaw 8 ; Del : roll). Mouse : tried by hand
+  in Hatari in a window (`scripts/run.sh VOL.PRG`) by the owner : correct ; the real machine remains
   (`docs/hardware-tests.md` F4).
 
-## 2026-10-24 : preparation d'une mission du TrainSim modelisee (etape A)
+## 2026-10-24 : preparation of a TrainSim mission modelled (stage A)
 
-- But : que le Falcon construise l'etat du premier tour au lieu d'un etat capture. Etape A :
-  modele Python (`tools-py/wc/mission.py`) de ce que l'original fait de la tete d'une etape du
-  TrainSim (`0x41adb`) au premier tour de la boucle : preparation (`0x305c7` : fichier des
-  missions, objets remis a zero, vaisseaux, points de navigation), lancement (`0x3b4ee`, 40 pas),
-  debut de la boucle (`0x30e9f`, vue `0x2a1bd`, decor `0x2a893`). `docs/analysis.md`.
-- **Frontieres** (ecritures relevees sur l'original puis rejouees, comme les affichages) :
-  chargement des blocs des fichiers (`0x72db`, `0x10612`), images des classes et du cockpit
-  (`0x307f9`, `0x30afb`, `0x3eeda`, `0x3f587`, `0x3e96f`, `0x3f068`, `0x3ea73`), memoire
-  (`0x70c4`), ecran (`0x5415`, `0x3e516`), son (`0x83f6`), carte de navigation (`0x229d5`). Le
-  modele lit les donnees de la mission dans le fichier du joueur (`GAMEDAT/MODULE.000`).
-- **Verification** (`check_ia.py -p`) : les crochets sont poses avant le clic sur l'adversaire.
-  Les overlays se chargent et se deplacent pendant la preparation : leurs fonctions y sont
-  reconnues a chaque instruction (24 octets, sans le segment des appels lointains, reloge), et
-  leurs retours au pointeur de pile (l'adresse de retour est corrigee quand l'overlay bouge).
-  Controle d'ensemble : DGROUP a la tete de l'etape et au premier tour, compare au modele joue
-  d'un bloc (`mission.F_stage_trainsim`). **0 octet d'ecart contre les 4 adversaires** ; chaque
-  fonction aussi (`0x305c7`, `0x3601a`, `0x3f51e`, `0x30627`, `0x31c3e`, `0x3b4ee`, 40 x `0x6d7d`,
+- Goal : have the Falcon build the state of the first turn instead of a captured state. Stage A :
+  Python model (`tools-py/wc/mission.py`) of what the original does from the head of a TrainSim
+  stage (`0x41adb`) to the first turn of the loop : preparation (`0x305c7` : missions
+  file, objects reset, ships, navigation points), launch (`0x3b4ee`, 40 steps),
+  start of the loop (`0x30e9f`, view `0x2a1bd`, scenery `0x2a893`). `docs/analysis.md`.
+- **Boundaries** (writes recorded on the original then replayed, like the displays) :
+  loading of the blocks of the files (`0x72db`, `0x10612`), images of the classes and of the cockpit
+  (`0x307f9`, `0x30afb`, `0x3eeda`, `0x3f587`, `0x3e96f`, `0x3f068`, `0x3ea73`), memory
+  (`0x70c4`), screen (`0x5415`, `0x3e516`), sound (`0x83f6`), navigation map (`0x229d5`). The
+  model reads the data of the mission from the player's file (`GAMEDAT/MODULE.000`).
+- **Check** (`check_ia.py -p`) : the hooks are placed before the click on the opponent.
+  The overlays load and move during the preparation : their functions are
+  recognised there at each instruction (24 bytes, without the segment of the far calls, relocated), and
+  their returns by the stack pointer (the return address is corrected when the overlay moves).
+  Overall check : DGROUP at the head of the stage and at the first turn, compared with the model played
+  in one go (`mission.F_stage_trainsim`). **0 byte of gap against the 4 opponents** ; each
+  function too (`0x305c7`, `0x3601a`, `0x3f51e`, `0x30627`, `0x31c3e`, `0x3b4ee`, 40 x `0x6d7d`,
   `0x30e9f`, `0x2a1bd`, `0x2a893`).
-- `ia.F_30dfc` (debut d'une vague, en vol aussi) : les escortes ne sont plus une branche non
-  modelisee (dechargement `0x30afb`, chargement `0x307f9` : frontieres).
-- Reste : seule la premiere etape est controlee (les suivantes demandent de gagner la
-  precedente) ; etape B : l'etat d'avant le choix de l'adversaire (menus, vol du debut de
-  campagne) ; etape C : portage 68030, et les champs des frontieres lus par la boucle (vue,
-  cockpit, images des classes) a fournir par le Falcon.
+- `ia.F_30dfc` (start of a wave, in flight too) : the escorts are no longer a branch not
+  modelled (unloading `0x30afb`, loading `0x307f9` : boundaries).
+- Remaining : only the first stage is checked (the next ones require winning the
+  previous one) ; stage B : the state before the choice of the opponent (menus, flight of the start of the
+  campaign) ; stage C : 68030 port, and the fields of the boundaries read by the loop (view,
+  cockpit, images of the classes) to be provided by the Falcon.
 
-## 2026-10-24 : etat d'avant l'etape du TrainSim (etape B)
+## 2026-10-24 : state before the TrainSim stage (stage B)
 
-- Question : de l'etat laisse par les menus et le vol du debut de campagne, que lisent la
-  preparation de la mission et la boucle ? Mesure (`tools-py/wc/start_state.py`, etat de la tete
-  de l'etape releve par `STAGE=f.pkl check_ia.py -p`) : le modele joue l'etape puis 400 tours
-  (entrees scriptees) dans une memoire qui note chaque octet **lu avant d'avoir ete ecrit** :
-  3 710 octets, dont 3 287 egaux au DGROUP de WC.EXE (fichier ; zone non initialisee `D6B0..` a
-  0 ; aucune relocation en jeu), 423 differents.
-- Les 423, essayes famille par famille (remis a leur valeur du fichier, partie rejouee) :
-  - **sans effet** sur 300 a 400 tours : restes d'anciens objets, `8A82`, `AE60`, `B84C`,
+- Question : of the state left by the menus and the flight of the start of the campaign, what do the
+  preparation of the mission and the loop read ? Measure (`tools-py/wc/start_state.py`, state of the head
+  of the stage recorded by `STAGE=f.pkl check_ia.py -p`) : the model plays the stage then 400 turns
+  (scripted inputs) in a memory that notes each byte **read before being written** :
+  3 710 bytes, of which 3 287 equal to the DGROUP of WC.EXE (file ; uninitialised area `D6B0..` at
+  0 ; no relocation involved), 423 different.
+- The 423, tried family by family (put back to their value of the file, game replayed) :
+  - **without effect** over 300 to 400 turns : leftovers of old objects, `8A82`, `AE60`, `B84C`,
     `BB90`, `C310`... ;
-  - **`8CF4`** seulement : `0x30627` cherche la premiere fiche de pilote de type 8 au-dela des 32
-    de la mission (debordement de l'original) ; sans usage dans le TrainSim ;
-  - **dependants de ce qui a ete joue avant** : vecteurs de vue de l'image precedente
-    (`9F5A..A52A`, lus par `0x29246`), reste de la racine (`3F4A..`) : ils donnent l'angle d'image
-    `BEB2` d'un vaisseau, qui entre ensuite dans son vol (Krant : ecart au tour ~357, Gratha
-    ~49). L'original depend ici du vol scripte du debut de campagne (ou d'une mission jouee
-    avant). **Decision : pris a 0**, comme dans un programme qui vient d'etre charge ; la
-    logique reste exacte, seul le point de depart differe ;
-  - **necessaires** : l'adversaire choisi (`3079` : 0 Salthi, 1 Dralthi, 2 Krant, 3 Gratha ; une
-    etape gagnee passe au suivant), les graines des trois generateurs au hasard (`3BD0`, `7728`,
-    `87F2` : libres), et sept valeurs du PC, du module d'entrees et du cockpit : mode video
-    `80F8` = 0x13, delai du double clic `84C0` = 20, manette absente `76D6` = -1, echelle de
-    projection `3BE0` = 0xE8, rectangle de la vue `A816..A81C` = (0, 0, 231, 80), decalage du
-    cockpit `8DE6` / `8DE8` = (0x30, 0x8E), mode de l'ecran `BF32` = 1 (les quatre dernieres sont
-    ecrites par les fonctions du cockpit `0x3ea73` / `0x3f068` : a calculer par le Falcon,
-    etape C) ; plus le nom du fichier des missions (le Falcon lit `MODULE.000` lui-meme).
-- **Controle** : `start_state.state_initial(exe, opponent, seeds)` (WC.EXE + ces champs) contre
-  l'original dont les restes d'historique sont remis a 0 : aucun octet lu avant ecriture ne
-  differe, memes parties (401, 401, 401, 315 tours ; les 4 adversaires) ; seuls different, au
-  tour 0, des octets pas encore reecrits.
-- Suite : etape C, le portage 68030 (etat initial depuis WC.EXE, preparation, lancement), et les
-  valeurs du cockpit calculees au lieu d'etre relevees.
+  - **`8CF4`** only : `0x30627` looks for the first pilot record of type 8 beyond the 32
+    of the mission (overflow of the original) ; no use in the TrainSim ;
+  - **depending on what was played before** : view vectors of the previous image
+    (`9F5A..A52A`, read by `0x29246`), rest of the root (`3F4A..`) : they give the image angle
+    `BEB2` of a ship, which then enters its flight (Krant : gap at turn ~357, Gratha
+    ~49). The original depends here on the scripted flight of the start of the campaign (or of a mission played
+    before). **Decision : set to 0**, as in a program just loaded ; the
+    logic stays exact, only the starting point differs ;
+  - **necessary** : the chosen opponent (`3079` : 0 Salthi, 1 Dralthi, 2 Krant, 3 Gratha ; a
+    stage won goes to the next one), the seeds of the three random generators (`3BD0`, `7728`,
+    `87F2` : free), and seven values of the PC, of the input module and of the cockpit : video mode
+    `80F8` = 0x13, delay of the double click `84C0` = 20, joystick absent `76D6` = -1, scale of the
+    projection `3BE0` = 0xE8, rectangle of the view `A816..A81C` = (0, 0, 231, 80), offset of the
+    cockpit `8DE6` / `8DE8` = (0x30, 0x8E), mode of the screen `BF32` = 1 (the last four are
+    written by the functions of the cockpit `0x3ea73` / `0x3f068` : to be computed by the Falcon,
+    stage C) ; plus the name of the missions file (the Falcon reads `MODULE.000` itself).
+- **Check** : `start_state.state_initial(exe, opponent, seeds)` (WC.EXE + these fields) against
+  the original whose history leftovers are reset to 0 : no byte read before being written
+  differs, same games (401, 401, 401, 315 turns ; the 4 opponents) ; the only differences, at
+  turn 0, are bytes not yet rewritten.
+- Next : stage C, the 68030 port (initial state from WC.EXE, preparation, launch), and the
+  values of the cockpit computed instead of recorded.
 
-## 2026-10-24 : l'etape du TrainSim construite et jouee par le Falcon (etape C)
+## 2026-10-24 : the TrainSim stage built and played by the Falcon (stage C)
 
-- **Poussiere d'espace** (`0x2a9a6`, a chaque image rendue) : elle tire au hasard (generateurs
-  `3BD0`, `7728`) et replace les objets de decor 0x22-0x30 ; laissee en frontiere, le hasard du
-  Falcon divergeait des le premier tour. Modelisee (`ia.F_2a9a6`, avec `0x2a78b` et le decor
-  initial `0x2a893`) : 0 ecart contre l'original (4 adversaires, ~3 600 appels en vol, 640 au
-  lancement), puis en 68030 (`loop.i`).
-- **Frontieres a la maniere du Falcon** (`tools-py/wc/boundaries.py`, `src/mission.i`) : les
-  fonctions d'images, de cockpit et de fichiers font ce dont la logique a besoin. Pointeurs
-  lointains du PC (images chargees) -> poignees non nulles (fichier << 16 | bloc + 1) : la
-  logique ne fait que les tester a zero (`0x2cacc` : classe voisine si l'image manque) et les
-  recopier. Les images de la liste `2D22` sont chargees dans la limite de la memoire libre du PC
-  (`[9D7E]` = 36 555 octets dans le DOSBox de GOG) : seules les deux premieres (classes 57, 49)
-  tiennent ; reproduit tel quel (constante de la machine de reference, comme le mode video).
-  Geometrie de la vue (`3BE0`.., rectangle `A816`..) lue dans la table des vues du cockpit
-  (`PCSHIP.V04`, bloc 6, `0x87c1`), depart des armes (`8DE6`) depuis les tables `470C` / `64CE`,
-  modes des ecrans (`0x3efc2`).
-- **Etat initial** (`start_state.state_falcon`) : le DGROUP de WC.EXE, l'adversaire, les graines,
-  et quatre constantes de la machine de reference (mode video, double clic, pas de manette,
-  memoire libre). Controle : l'etape et 400 tours joues par le modele depuis cet etat, avec ces
-  frontieres, contre l'original (restes d'historique a 0) : memes parties (4 adversaires, memes
-  longueurs), memes champs de logique ; seuls different les pointeurs, l'affichage et l'etat
-  propre au module d'entrees.
-- **Ecart assume** : `8CF4` (premiere fiche de pilote de type 8) : l'original la cherche au-dela
-  des 32 fiches de la mission, jusqu'a faire le tour du segment (des milliers de mots, dont
-  l'ordre des octets differe entre le PC et le 68030) ; sans usage dans le TrainSim. Le Falcon la
-  cherche parmi les 32 (-1 sinon).
-- **68030** (`src/mission.i`, donnees `make_mission.py` -> `build/data/mission.bin` : les blocs
-  de MODULE.000 des 4 missions, la table des vues, la taille des blocs d'images, deja dans l'ordre
-  du 68000) : operation 23 de IAT.PRG (etat construit depuis WC.EXE, 4 adversaires x 2 graines :
-  l'etape puis des tours de boucle, DGROUP entier compare au modele a chaque tour) : 0 ecart.
-- **VOL.PRG** part de cet etat (`make_vol.py`), adversaire choisi par 1 a 4 au lancement,
-  preparation, lancement de 40 pas montre (un par tour), puis la boucle.
+- **Space dust** (`0x2a9a6`, at each rendered frame) : it draws at random (generators
+  `3BD0`, `7728`) and puts back the scenery objects 0x22-0x30 ; left as a boundary, the random of the
+  Falcon diverged from the first turn. Modelled (`ia.F_2a9a6`, with `0x2a78b` and the initial
+  scenery `0x2a893`) : 0 gap against the original (4 opponents, ~3 600 calls in flight, 640 at the
+  launch), then in 68030 (`loop.i`).
+- **Boundaries the Falcon's way** (`tools-py/wc/boundaries.py`, `src/mission.i`) : the
+  functions of images, of cockpit and of files do what the logic needs. Far pointers
+  of the PC (loaded images) -> non-zero handles (file << 16 | block + 1) : the
+  logic only tests them for zero (`0x2cacc` : neighbouring class if the image is missing) and
+  copies them. The images of list `2D22` are loaded within the limit of the free memory of the PC
+  (`[9D7E]` = 36 555 bytes in GOG's DOSBox) : only the first two (classes 57, 49)
+  fit ; reproduced as it is (constant of the reference machine, like the video mode).
+  Geometry of the view (`3BE0`.., rectangle `A816`..) read from the table of the views of the cockpit
+  (`PCSHIP.V04`, block 6, `0x87c1`), start of the weapons (`8DE6`) from the tables `470C` / `64CE`,
+  modes of the screens (`0x3efc2`).
+- **Initial state** (`start_state.state_falcon`) : the DGROUP of WC.EXE, the opponent, the seeds,
+  and four constants of the reference machine (video mode, double click, no joystick,
+  free memory). Check : the stage and 400 turns played by the model from this state, with these
+  boundaries, against the original (history leftovers at 0) : same games (4 opponents, same
+  lengths), same fields of the logic ; the only differences are the pointers, the display and the state
+  specific to the input module.
+- **Accepted gap** : `8CF4` (first pilot record of type 8) : the original looks for it beyond
+  the 32 records of the mission, until it wraps around the segment (thousands of words, whose
+  byte order differs between the PC and the 68030) ; no use in the TrainSim. The Falcon looks for it
+  among the 32 (-1 else).
+- **68030** (`src/mission.i`, data `make_mission.py` -> `build/data/mission.bin` : the blocks
+  of MODULE.000 of the 4 missions, the table of the views, the size of the image blocks, already in
+  68000 order) : operation 23 of IAT.PRG (state built from WC.EXE, 4 opponents x 2 seeds :
+  the stage then loop turns, whole DGROUP compared with the model at each turn) : 0 gap.
+- **VOL.PRG** starts from this state (`make_vol.py`), opponent chosen by 1 to 4 at the launch,
+  preparation, launch of 40 steps shown (one per turn), then the loop.
 
-## 2026-10-24 : affichage de l'original en 68030 dans VOL.PRG (R3)
-- **Rendu en index comme le PC** : vue (232 x 81) et ecran (320 x 200) en tampons d'un octet par
-  pixel, lignes de 320 octets, memes descripteurs, tables de lignes et pointeurs lointains que
-  l'original (segments du PC traduits par `far_addr` : A000 -> ecran, VUE_SEG -> vue, 8000-8FFF
-  -> tas lointain, DGROUP -> a5, poignees -> images.bin). Les routines de l'affichage sont des
-  ports des fonctions de WC.EXE et des pilotes (SUPERTM, TM), au pixel pres, sur l'etat du jeu en
-  ordre 68000 ; un mot du PC lu a une adresse quelconque (cos / sin hors de leur table, comme
-  l'original) passe par `pc_word` et la carte des octets.
-- **Reference** : le monde du Falcon en Python (`world.py`, lui-meme egal a l'original dans le
-  banc) ; le 68030 lui est compare dans Unicorn (`aff68.py`), etat entier et pixels, a chaque tour.
-- **Affichage true color** par conversion des lignes marquees (copie d'ombre, palette du DAC),
-  un seul ecran comme le VGA ; recopie de la vue limitee aux lignes changees. 39 ms par tour sous
-  Hatari (budget 40) : marge a confirmer sur vrai Falcon (test V1 ; si elle manque : ecran 8 bits,
+## 2026-10-24 : display of the original in 68030 in VOL.PRG (R3)
+- **Rendering in index like the PC** : view (232 x 81) and screen (320 x 200) in buffers of one byte per
+  pixel, lines of 320 bytes, same descriptors, tables of lines and far pointers as
+  the original (segments of the PC translated by `far_addr` : A000 -> screen, VIEW_SEG -> view, 8000-8FFF
+  -> far heap, DGROUP -> a5, handles -> images.bin). The routines of the display are
+  ports of the functions of WC.EXE and of the drivers (SUPERTM, TM), to the pixel, on the state of the game in
+  68000 order ; a PC word read at any address (cos / sin outside their table, like
+  the original) goes through `pc_word` and the map of the bytes.
+- **Reference** : the world of the Falcon in Python (`world.py`, itself equal to the original in the
+  bench) ; the 68030 is compared with it in Unicorn (`aff68.py`), whole state and pixels, at each turn.
+- **True colour display** by conversion of the marked lines (shadow copy, palette of the DAC),
+  a single screen like the VGA ; copy of the view limited to the changed lines. 39 ms per turn under
+  Hatari (budget 40) : margin to confirm on a real Falcon (test V1 ; if it is missing : 8-bit screen,
   `docs/prototype.md`).
 
-## 2026-10-24 : images sautees quand le dessin ne tient pas (VOL.PRG)
-- Vrai 68030 : ~81 ms par tour dessine pour 40 ms (25 tours par seconde) ; 68060 : ~28 ms. Choix
-  du proprietaire : la logique garde ses 25 tours par seconde, l'image est sautee si besoin (le
-  68030 « acceptable », le 68060 reference haute), puis on optimise le dessin.
-- Quand plusieurs tours sont dus (`flight_game.s`, jusqu'a `TURNS_MAX` = 8), tous sauf le dernier
-  passent sans image (`disp_skip`, `cockpit.i` / `disp_hook`) : les affichages qui ne font que
-  dessiner sont sautes (vue, objets, etoiles, textes, recopie, bande) ; trois affichages changent
-  pourtant l'etat du jeu et en gardent cette part : les instruments `0x24bba` (choix de la cible
-  `0x240b1`, pannes `0x2deda`, qui tirent au hasard) et `0x23c9e` (verrouillage du missile
-  `0x234a7` : minuterie `6638`, perception qui laisse `G_COS_J` lu ensuite par la logique).
-- Verifie : `world.py` (`m.skip`) 1 000 tours, 4 adversaires, une image sur 2, 3 ou 4 : etat du
-  jeu identique aux tours tous dessines ; `aff68.py` avec `SKIP=n` : 68030 = Python. A l'ecran
-  (`-DIMAGE_EVERY=n` : une image tous les n tours, imposee), cockpit correct ; meme fin de partie.
+## 2026-10-24 : skipped frames when the drawing does not keep up (VOL.PRG)
+- Real 68030 : ~81 ms per drawn turn for 40 ms (25 turns per second) ; 68060 : ~28 ms. Choice
+  of the owner : the logic keeps its 25 turns per second, the frame is skipped if needed (the
+  68030 "acceptable", the 68060 the high reference), then the drawing is optimised.
+- When several turns are due (`flight_game.s`, up to `TURNS_MAX` = 8), all but the last
+  pass without a frame (`disp_skip`, `cockpit.i` / `disp_hook`) : the displays that only
+  draw are skipped (view, objects, stars, texts, copy, strip) ; three displays nevertheless change
+  the state of the game and keep that part : the instruments `0x24bba` (choice of the target
+  `0x240b1`, damage `0x2deda`, which draw at random) and `0x23c9e` (locking of the missile
+  `0x234a7` : timer `6638`, perception leaving `G_COS_J` read afterwards by the logic).
+- Checked : `world.py` (`m.skip`) 1 000 turns, 4 opponents, one frame in 2, 3 or 4 : state of the
+  game identical to the turns all drawn ; `aff68.py` with `SKIP=n` : 68030 = Python. On the screen
+  (`-DIMAGE_EVERY=n` : one frame every n turns, imposed), cockpit correct ; same end of the game.
 
-## 2026-10-25 : etat de depart d'une mission de la campagne (Enyo 1)
+## 2026-10-25 : starting state of a campaign mission (Enyo 1)
 
-- Meme methode que l'etape B du TrainSim : etat de la tete releve sur l'original
-  (`STAGE=emu/stages/campagne_1_0.pkl check_ia.py -p -s tools-py/wc/scripts/campaign.txt 1` : la tete
-  est l'entree de `0x305c7(1, 0)`, appelee par `0x40514`), puis `start_state.py` : la preparation, le
-  lancement (`0x3c0bb`), le debut de la boucle et 400 tours (entrees scriptees : 2 000 tours jouent
-  sans branche non modelisee) lisent avant de l'ecrire 2 328 octets, dont 204 different du WC.EXE
-  charge. Essayes famille par famille (remis a la valeur du fichier, 1 000 tours, 2 graines) :
-  - **sans effet** : restes de la racine (3F53), 660B, 8A82, restes d'anciens objets (AE60..,
+- Same method as stage B of the TrainSim : state of the head recorded on the original
+  (`STAGE=emu/stages/campagne_1_0.pkl check_ia.py -p -s tools-py/wc/scripts/campaign.txt 1` : the head
+  is the entry of `0x305c7(1, 0)`, called by `0x40514`), then `start_state.py` : the preparation, the
+  launch (`0x3c0bb`), the start of the loop and 400 turns (scripted inputs : 2 000 turns play
+  without a branch not modelled) read before writing them 2 328 bytes, of which 204 differ from the loaded
+  WC.EXE. Tried family by family (put back to the value of the file, 1 000 turns, 2 seeds) :
+  - **without effect** : leftovers of the root (3F53), 660B, 8A82, leftovers of old objects (AE60..,
     B8FC, B9FB.., BE22, C3B4.., C68C, C6D7..) ;
-  - **restes du jeu d'avant** (le vol scripte du debut de campagne) : vecteurs de vue de l'image
-    precedente (9F5A..A52A) et delais de tir des objets 1 a 4 (BB8E + 2 i) : **pris a 0**, comme pour
-    le TrainSim ;
-  - **necessaires** : les graines, les constantes de la machine (`MACHINE`), la table des fichiers ;
-    la mission (serie, numero) est un argument de `mission.F_mission`, pas un champ de l'etat.
-  `start_state.state_falcon(exe, None, seeds)` : la tete d'une mission de la campagne.
-- **Nouveau pour le Falcon** (fait par l'original dans des fonctions hors modele) : les objets de
-  decor de la serie (`0x3eeda` en campagne : jusqu'a 4 planetes / soleils, table de CAMP.000 bloc 0,
-  chargee par l'original dans le tas proche ; `boundaries.f_3eeda`, `f_3ede9` : memes ecritures que
-  l'original, aux pointeurs d'images pres) ; le choix du point de navigation (`0x229d5`,
-  `0x228ee`, `0x230d2`) passe dans le modele (`mission.py`), verifie contre l'original par l'etape
-  (0 octet d'ecart).
-- **Controle** (`tools-py/wc/falcon_control.py STAGE.pkl [TURNS]`) : l'original (restes a 0,
-  frontieres relevees) et le Falcon (frontieres du Falcon, affichages muets) jouent les memes 400
-  tours, mais le Falcon diverge des le premier pas du lancement : en campagne, des fonctions
-  d'affichage ecrivent dans l'etat du jeu (instruments `0x24bba` : hasard des pannes a chaque pas ;
-  verrouillage `0x23aa2` : objet 7A6 ; etoiles `0x8818` : 3C25). Le Falcon les fait (world.py,
-  instruments.i...), le controle d'ensemble se fera donc avec le monde du Falcon et ses affichages
-  de la campagne. IAT (68030 contre le modele, affichages simules) n'en depend pas.
+  - **leftovers of the previous game** (the scripted flight of the start of the campaign) : view vectors of the
+    previous image (9F5A..A52A) and shot delays of the objects 1 to 4 (BB8E + 2 i) : **set to 0**, as for
+    the TrainSim ;
+  - **necessary** : the seeds, the constants of the machine (`MACHINE`), the table of the files ;
+    the mission (series, number) is an argument of `mission.F_mission`, not a field of the state.
+  `start_state.state_falcon(exe, None, seeds)` : the head of a campaign mission.
+- **New for the Falcon** (done by the original in functions outside the model) : the scenery
+  objects of the series (`0x3eeda` in the campaign : up to 4 planets / suns, table of CAMP.000 block 0,
+  loaded by the original in the near heap ; `boundaries.f_3eeda`, `f_3ede9` : same writes as
+  the original, except for the image pointers) ; the choice of the navigation point (`0x229d5`,
+  `0x228ee`, `0x230d2`) moves into the model (`mission.py`), checked against the original by the stage
+  (0 byte of gap).
+- **Check** (`tools-py/wc/falcon_control.py STAGE.pkl [TURNS]`) : the original (leftovers at 0,
+  boundaries recorded) and the Falcon (boundaries of the Falcon, silent displays) play the same 400
+  turns, but the Falcon diverges from the first step of the launch : in the campaign, display
+  functions write into the state of the game (instruments `0x24bba` : random damage at each step ;
+  locking `0x23aa2` : object 7A6 ; stars `0x8818` : 3C25). The Falcon does them (world.py,
+  instruments.i...), the overall check will therefore be done with the world of the Falcon and its displays
+  of the campaign. IAT (68030 against the model, simulated displays) does not depend on it.
 
-## 2026-10-26 : la mission 1 de la campagne en 68030 (logique, IAT)
+## 2026-10-26 : mission 1 of the campaign in 68030 (logic, IAT)
 
-- **68030** : `mission.i` : `F_mission` (`0x305c7(a, b)` pour toute mission des donnees, lancement
-  `F_3c0bb`, debut de la boucle) ; objets de decor de la serie (`f_3eeda`, `f_3ede9`) ; choix du
-  point de navigation (`F_229d5`, `F_228ee`, `F_230d2`) ; table des vues du cockpit selon la classe
-  (`views_cockpit` : Hornet, PCSHIP.V00, 3 704 octets ; aussi pour `departure.i`). `ia.i` : ailier
-  (ordre 4 de l'equipe 0 : `F_42466`, formation `F_422ac`, virage `F_423f4`, `F_42261`, `F_27f36`),
-  ordre 3 (`F_42ee7`, `F_42ea2`, `F_45d23`, `F_4590e`, `F_282c9`), messages radio de la situation,
-  grands vaisseaux (`F_4334e`). `combat.i` : entretien `F_6e09` (debut d'une vague a l'approche).
-  `loop.i` : touches de la campagne (`F_6347`), images d'un grand vaisseau (`images_type13`).
-- **Donnees** (`make_mission.py`) : missions reperees par (serie, numero) : les 4 du TrainSim et
-  Enyo 1 ; tables des vues des deux cockpits ; objets de decor (CAMP.000, bloc 0).
-- **Carte de l'etat** (`state68.py`) : les fiches des points de navigation (9156) ne sont des mots
-  qu'en +0 et +2 (le texte suit : retourne en mots, il etait melange en 68030) ; champ +0x2B des
-  vagues ; table des vues du Hornet selon le cockpit charge ; cache d'images des classes (D94) ;
-  2E08, C686, 9D58, C0, 7680, 6645, droite de l'objet -1. **Piege** : le nombre de points de
-  navigation est l'octet BD18 de l'original, dans le mot BD18 (type de l'objet -1) : en 68030,
-  l'octet bas est en BD19 (`NAV_N`).
-- **Verification** : IAT, operation 24 (mission depuis WC.EXE, puis 300 tours, 2 graines) : 602 pas,
-  **0 ecart** ; etats du vol de la campagne joues par le modele (`states_campaign`, 10 instantanes)
-  avec des cas forces de l'ailier (modes 8 et 9, compte, rupture, pilotes), de l'ordre 3 (modes,
-  vaisseau designe, compteur) et des grands vaisseaux : suite complete, 35 808 cas et toutes les
-  parties, **0 ecart** ; TrainSim inchange (operation 23 ; aff68 : 0 ecart).
-- **VOL.PRG** (suite, meme jour) : touche 5 au demarrage (ou `-DCAMPAIGN`, variante `VOLAC.PRG`
-  avec les commandes simulees) : la mission 1 de la campagne jouee sur le Falcon, lancement montre
-  pas a pas comme celui du TrainSim (`F_mission_start`, `F_3c0bb_step` x 25, `F_mission_end` ;
-  `F_mission`, `F_3c0bb` en sont faits) ; Hatari : tube de lancement, puis vol dans le cockpit du
-  Hornet, COMP NAVIGATION vers Nav 1, distance qui decroit, Tiger's Claw. aff68 (c, 300 tours ; 0,
-  200 tours) : 0 ecart apres le decoupage.
-- Reste (avant la ligne VOL.PRG ci-dessus) : le monde du Falcon et ses affichages de la campagne
-  (cockpit du Hornet, ecran de navigation, radio ; les instruments tirent au hasard et ecrivent
-  dans l'etat du jeu : `falcon_control.py`), puis VOL.PRG avec la mission ; un briefing minimal ;
-  la suite de la mission (pilote automatique, carte, points de navigation, appontage).
+- **68030** : `mission.i` : `F_mission` (`0x305c7(a, b)` for any mission of the data, launch
+  `F_3c0bb`, start of the loop) ; scenery objects of the series (`f_3eeda`, `f_3ede9`) ; choice of the
+  navigation point (`F_229d5`, `F_228ee`, `F_230d2`) ; table of the views of the cockpit according to the class
+  (`views_cockpit` : Hornet, PCSHIP.V00, 3 704 bytes ; also for `departure.i`). `ia.i` : wingman
+  (order 4 of team 0 : `F_42466`, formation `F_422ac`, turn `F_423f4`, `F_42261`, `F_27f36`),
+  order 3 (`F_42ee7`, `F_42ea2`, `F_45d23`, `F_4590e`, `F_282c9`), radio messages of the situation,
+  big ships (`F_4334e`). `combat.i` : upkeep `F_6e09` (start of a wave when approaching).
+  `loop.i` : keys of the campaign (`F_6347`), images of a big ship (`images_type13`).
+- **Data** (`make_mission.py`) : missions identified by (series, number) : the 4 of the TrainSim and
+  Enyo 1 ; tables of the views of both cockpits ; scenery objects (CAMP.000, block 0).
+- **Map of the state** (`state68.py`) : the records of the navigation points (9156) are only words
+  at +0 and +2 (the text follows : swapped as words, it was scrambled in 68030) ; field +0x2B of the
+  waves ; table of the views of the Hornet according to the loaded cockpit ; image cache of the classes (D94) ;
+  2E08, C686, 9D58, C0, 7680, 6645, right of object -1. **Trap** : the number of navigation
+  points is the byte BD18 of the original, in the word BD18 (type of object -1) : in 68030,
+  the low byte is at BD19 (`NAV_N`).
+- **Check** : IAT, operation 24 (mission from WC.EXE, then 300 turns, 2 seeds) : 602 steps,
+  **0 gap** ; flight states of the campaign played by the model (`states_campaign`, 10 snapshots)
+  with forced cases of the wingman (modes 8 and 9, count, break, pilots), of order 3 (modes,
+  designated ship, counter) and of the big ships : full suite, 35 808 cases and all the
+  games, **0 gap** ; TrainSim unchanged (operation 23 ; aff68 : 0 gap).
+- **VOL.PRG** (continued, same day) : key 5 at the start (or `-DCAMPAIGN`, variant `VOLAC.PRG`
+  with the simulated commands) : mission 1 of the campaign played on the Falcon, launch shown
+  step by step like that of the TrainSim (`F_mission_start`, `F_3c0bb_step` x 25, `F_mission_end` ;
+  `F_mission`, `F_3c0bb` are made of them) ; Hatari : launch tube, then flight in the cockpit of the
+  Hornet, COMP NAVIGATION towards Nav 1, distance decreasing, Tiger's Claw. aff68 (c, 300 turns ; 0,
+  200 turns) : 0 gap after the splitting.
+- Remaining (before the VOL.PRG line above) : the world of the Falcon and its displays of the campaign
+  (cockpit of the Hornet, navigation screen, radio ; the instruments draw at random and write
+  into the state of the game : `falcon_control.py`), then VOL.PRG with the mission ; a minimal briefing ;
+  the rest of the mission (autopilot, map, navigation points, landing).
 
-## 2026-10-26 : arrivee aux points de navigation et messages radio (modele, 68030, VOL.PRG)
+## 2026-10-26 : arrival at the navigation points and radio messages (model, 68030, VOL.PRG)
 
-- **Modele** (`instruments.py`, `cockpit.py` ; detail : `docs/analysis.md`, "Points de navigation et
-  radio") : arrivee `0x22bb7` (messages "Objective Reached", "Already Visited", "Wait for ...",
-  objectif suivant `0x22ab4`, `0x22a5f`), messages des ecrans du cockpit (`0x219d1`, `0x21aa4`,
-  `0x21b11` ; le message du verrouillage `77D`, avant hors modele, en profite), radio `0x26230`
-  (texte de `COMMUNIC.DAT`, codes `$C $N $P $R`, texte coupe dans la vue `0x235b0`, fin `0x26004`,
-  effacement `0x2372e`). Contre l'original : `check_pc.py -n -r` (nouveaux forcages : joueur au
-  point, message en attente), 600 pas de campagne et 600 de TrainSim avec tir : **0 ecart**.
+- **Model** (`instruments.py`, `cockpit.py` ; detail : `docs/analysis.md`, "Navigation points and
+  radio") : arrival `0x22bb7` (messages "Objective Reached", "Already Visited", "Wait for ...",
+  next objective `0x22ab4`, `0x22a5f`), messages of the screens of the cockpit (`0x219d1`, `0x21aa4`,
+  `0x21b11` ; the message of the locking `77D`, before outside the model, benefits from it), radio `0x26230`
+  (text of `COMMUNIC.DAT`, codes `$C $N $P $R`, text cut in the view `0x235b0`, end `0x26004`,
+  clearing `0x2372e`). Against the original : `check_pc.py -n -r` (new forcings : player at the
+  point, message waiting), 600 steps of campaign and 600 of TrainSim with firing : **0 gap**.
 - **68030** : `cockpit.i` (`msg_*`, `radio_*`), `instruments.i` (`nav_22bb7`, `nav_22ab4`...),
-  `departure.i` (`texts_radio` : `COMMUNIC.DAT` dans `mission.bin`, 5e partie ; textes dans le tas
-  lointain). Variables locales de l'original : zone `LOCALS` = `FC00` du DGROUP, dans la carte de
-  l'etat (contexte, cadre). `aff68.py` : `NAV=n`, `RADIO=n` (forcages), `NAV_CASE=n` (arrivees
-  forcees appelees directement, puis les ecrans) ; horloge 84B4 comme VOL.PRG. Campagne 1 000 tours
-  (avec radio, une image sur 2), 2 000 arrivees forcees, TrainSim 4 adversaires : **0 ecart**.
-- **Etat de depart** (`start_state.record_player`) : fiches des 8 pilotes (fichier `180C` -> `9912`,
-  `98CA`) et du joueur (`C240` = `9A42` : nom et indicatif par defaut de l'original, "Blair" /
-  "Maverick" ; dans l'original, le joueur les donne a la fin du premier simulateur de vol) ; aussi dans l'etat du TrainSim (VOL.PRG en part pour
-  la campagne). Sans elles, `$R` lisait un grade quelconque et la copie sans fin ecrasait le DGROUP.
-- **Horloge 84B4** (ticks de 60 Hz, interruption de l'original : clignotements) : VOL.PRG la tient
-  a tours x 12 / 5 (25 tours/s).
-- **Corrections trouvees en route** : `F_46068` (68030 : mot haut de d2 non efface, adresse
-  fausse si l'appelant y laissait quelque chose ; meme motif corrige plus bas dans `mission.i`) ;
-  **tampon de la vue de VOL.PRG** (`view_idx`) de 81 lignes : la vue du Hornet en a 105, son
-  remplissage debordait sur le tas lointain (sauvegardes du cockpit, puis textes radio).
-- **VOL.PRG** (`VOLAC.PRG`) : message radio force au tour 100 ("SPIRIT: My honor is to obey." en
-  haut de la vue), joueur place au point au tour 300 ("Objective Reached", destination Nav 2).
-  Juste apres, la vague du point commence et s'arrete sur les images des escortes (`0x30afb`,
-  NONMOD 124) : prochain morceau de la campagne.
-- Reste : vagues des points de navigation (`0x30afb`, `0x307f9`), visages de la radio, defilement
-  d'un message trop long (`0xd996`), pilote automatique, carte, touches de la radio, appontage.
+  `departure.i` (`texts_radio` : `COMMUNIC.DAT` in `mission.bin`, 5th part ; texts in the far
+  heap). Local variables of the original : area `LOCALS` = `FC00` of the DGROUP, in the map of the
+  state (context, frame). `aff68.py` : `NAV=n`, `RADIO=n` (forcings), `NAV_CASE=n` (forced
+  arrivals called directly, then the screens) ; clock 84B4 like VOL.PRG. Campaign 1 000 turns
+  (with radio, one frame in 2), 2 000 forced arrivals, TrainSim 4 opponents : **0 gap**.
+- **Starting state** (`start_state.record_player`) : records of the 8 pilots (file `180C` -> `9912`,
+  `98CA`) and of the player (`C240` = `9A42` : default name and callsign of the original, "Blair" /
+  "Maverick" ; in the original, the player gives them at the end of the first flight simulator) ; also in the state of the TrainSim (VOL.PRG starts from it for
+  the campaign). Without them, `$R` read any rank and the endless copy overwrote the DGROUP.
+- **Clock 84B4** (ticks of 60 Hz, interrupt of the original : blinking) : VOL.PRG keeps it
+  at turns x 12 / 5 (25 turns/s).
+- **Fixes found on the way** : `F_46068` (68030 : high word of d2 not cleared, wrong
+  address if the caller left something there ; same pattern fixed further in `mission.i`) ;
+  **buffer of the view of VOL.PRG** (`view_idx`) of 81 lines : the view of the Hornet has 105, its
+  filling overflowed into the far heap (saves of the cockpit, then radio texts).
+- **VOL.PRG** (`VOLAC.PRG`) : radio message forced at turn 100 ("SPIRIT: My honor is to obey." at the
+  top of the view), player placed at the point at turn 300 ("Objective Reached", destination Nav 2).
+  Just after, the wave of the point starts and stops on the images of the escorts (`0x30afb`,
+  NONMOD 124) : next piece of the campaign.
+- Remaining : waves of the navigation points (`0x30afb`, `0x307f9`), faces of the radio, scrolling
+  of a message too long (`0xd996`), autopilot, map, keys of the radio, landing.
 
-## 2026-10-26 : briefing minimal de la mission (VOL.PRG)
+## 2026-10-26 : minimal briefing of the mission (VOL.PRG)
 
-- **Choix** : les repliques de `BRIEFING.000` en sous-titres sur un ecran noir, sans les scenes
-  (salle, plan de navigation, visages animes) ; le sous-titre est celui de l'original au pixel pres
-  (`check_briefing.py` : 24 sur 24 dans le banc, codes `$C $T $D` compris), la cadence est approchee
-  (max(duree du fichier, 2 ticks de 60 Hz par lettre de la phonetique), x 5/6 en VBL de 50 Hz) ;
-  Espace : replique suivante, Echap : fin du briefing. Detail : `docs/analysis.md`, "Briefing".
-- **Modele** `tools-py/wc/briefing.py` ; **68030** `src/briefing.i` (`brief_mission`,
-  `brief_subtitle`, `brief_codes` : codes A et W non modelises) ; donnees : `mission.bin`, 6e partie
-  (repliques et textes des missions de la campagne, duree calculee par `briefing.duration`) ; VOL.PRG :
-  `briefing_play` avant la mission de la campagne (touche 5) ; `VOLBR.PRG` : avec `-DAUTOTEST`
-  (VOLAC sans briefing, ses reperes de temps inchanges). `aff68.py` `BRIEFING=1` : 24 repliques,
-  **0 ecart** ; Hatari : titre "Mission Briefing, Enyo System, 06:00 hours, 2654.110.", "Maverick,
-  you're leading Alpha wing.", fin, puis le vol.
-- **Etat de depart** : date et heure de la campagne (fichier `17FC` -> `C274`, pointeurs `9556`,
+- **Choice** : the lines of `BRIEFING.000` as subtitles on a black screen, without the scenes
+  (room, navigation map, animated faces) ; the subtitle is that of the original to the pixel
+  (`check_briefing.py` : 24 out of 24 in the bench, codes `$C $T $D` included), the rate is approximated
+  (max(duration of the file, 2 ticks of 60 Hz per letter of the phonetics), x 5/6 in VBLs of 50 Hz) ;
+  Space : next line, Esc : end of the briefing. Detail : `docs/analysis.md`, "Briefing".
+- **Model** `tools-py/wc/briefing.py` ; **68030** `src/briefing.i` (`brief_mission`,
+  `brief_subtitle`, `brief_codes` : codes A and W not modelled) ; data : `mission.bin`, 6th part
+  (lines and texts of the missions of the campaign, duration computed by `briefing.duration`) ; VOL.PRG :
+  `briefing_play` before the mission of the campaign (key 5) ; `VOLBR.PRG` : with `-DAUTOTEST`
+  (VOLAC without briefing, its time marks unchanged). `aff68.py` `BRIEFING=1` : 24 lines,
+  **0 gap** ; Hatari : title "Mission Briefing, Enyo System, 06:00 hours, 2654.110.", "Maverick,
+  you're leading Alpha wing.", end, then the flight.
+- **Starting state** : date and time of the campaign (file `17FC` -> `C274`, pointers `9556`,
   `9558`).
-- Reste du briefing : scenes et visages (images de `BRIEFING.VGA`... a etudier), plan de navigation
-  ("Briefing Nav Map"), cadence exacte (animation des levres).
+- Remaining for the briefing : scenes and faces (images of `BRIEFING.VGA`... to study), navigation map
+  ("Briefing Nav Map"), exact rate (animation of the lips).
 
-## 2026-10-26 : scenes du briefing, premiere image (etape A)
+## 2026-10-26 : scenes of the briefing, first image (stage A)
 
-- **Choix** : chaque scene du briefing montree par sa premiere image, fixe (les animations : ecran
-  mural, tetes du public, gestes, yeux et bouches, travelling, viendront ensuite) ; elle est
-  redessinee quand la scene change, comme le fait le repartiteur de l'original. Salle et public (0, 1,
-  5), commandant devant l'ecran (2, 3), gros plans (20-30) : **16 scenes sur 16 identiques a
-  l'original** (`check_scenes.py`, pixels dessines). Plan de navigation (4) : etape B (l'image d'avant
-  reste).
-- **Falcon** : tampon de la scene = l'ecran a partir de la ligne 24 (descripteur 9ED6 : table des
-  lignes `TABLE_VGA + 48`) au lieu d'un tampon hors ecran recopie ; images dans `images.bin`
-  (BRIEFING.VGA blocs 0, 1, 2, 4, 5 ; TALKING.VGA 0, 1, 9) ; tetes du public par `su_draw`
-  (SUPERTM, echelle et angle). `pilots.i` : marques des lignes a convertir decalees de la premiere
-  ligne de la table d'une surface de l'ecran (`s_dy`), sinon les lignes 128-151 restaient sans
-  conversion en true color. `aff68.py BRIEFING=1` (scenes et sous-titres) : 0 ecart ;
-  `BRIEFING_PNG=folder` : l'ecran du 68030 par replique.
+- **Choice** : each scene of the briefing shown by its first image, fixed (the animations : wall
+  screen, heads of the audience, gestures, eyes and mouths, tracking shot, will come next) ; it is
+  redrawn when the scene changes, as the dispatcher of the original does. Room and audience (0, 1,
+  5), commander in front of the screen (2, 3), close-ups (20-30) : **16 scenes out of 16 identical to
+  the original** (`check_scenes.py`, drawn pixels). Navigation map (4) : stage B (the previous image
+  stays).
+- **Falcon** : buffer of the scene = the screen from line 24 (descriptor 9ED6 : table of the
+  lines `TABLE_VGA + 48`) instead of a copied off-screen buffer ; images in `images.bin`
+  (BRIEFING.VGA blocks 0, 1, 2, 4, 5 ; TALKING.VGA 0, 1, 9) ; heads of the audience by `su_draw`
+  (SUPERTM, scale and angle). `pilots.i` : marks of the lines to convert shifted by the first
+  line of the table of a surface of the screen (`s_dy`), otherwise the lines 128-151 stayed without
+  conversion to true colour. `aff68.py BRIEFING=1` (scenes and subtitles) : 0 gap ;
+  `BRIEFING_PNG=folder` : the screen of the 68030 per line.
 
-## 2026-10-26 : plan de navigation du briefing (etape B)
+## 2026-10-26 : navigation map of the briefing (stage B)
 
-- **Modele** `tools-py/wc/navmap.py` (overlay `0x31940` : echelle, zones des vagues, symboles des
-  points, noms sans chevauchement, panneau) et ellipse de TM.DRV (`pilots.tm_ellipse`) :
-  **identique a l'original au pixel pres** (`check_map.py`). Le meme code fera la carte en vol.
+- **Model** `tools-py/wc/navmap.py` (overlay `0x31940` : scale, areas of the waves, symbols of the
+  points, names without overlapping, panel) and ellipse of TM.DRV (`pilots.tm_ellipse`) :
+  **identical to the original to the pixel** (`check_map.py`). The same code will do the map in flight.
 - **68030** : `src/navmap.i`, `pilots.i` (`tm_ellipse`) ; `briefing.i` : `brief_plan` (scene 4,
-  redessinee a chaque replique : le point choisi suit `[1659]`), `brief_prepare` (comme l'original au
-  debut du briefing : mission `0x3601a` et points de navigation `0x31c3e`, que le plan montre ; la
-  preparation de la mission les refait ensuite). Le plan est dessine a l'ecran a partir de la ligne 4
-  (l'original : tampon hors ecran recopie en y = 4) ; le remplissage final du tampon de la scene par
-  l'original n'est pas refait (il effacerait le plan a l'ecran). `aff68.py BRIEFING=1` : 24
-  repliques (scenes, plan, sous-titres), **0 ecart** ; Hatari : les trois etats du plan (Nav 1, aucun
-  point, Tiger's Claw) comme l'original.
-- Reste du briefing : animations (ecran mural, tetes du public, gestes, yeux et bouches, travelling),
-  cadence exacte (levres), gros plans avec zoom ou accessoire (`[1659]` = 2, 8 ; `1661`).
+  redrawn at each line : the chosen point follows `[1659]`), `brief_prepare` (like the original at the
+  start of the briefing : mission `0x3601a` and navigation points `0x31c3e`, which the map shows ; the
+  preparation of the mission redoes them afterwards). The map is drawn on the screen from line 4
+  (the original : off-screen buffer copied at y = 4) ; the final filling of the buffer of the scene by
+  the original is not redone (it would clear the map on the screen). `aff68.py BRIEFING=1` : 24
+  lines (scenes, map, subtitles), **0 gap** ; Hatari : the three states of the map (Nav 1, no
+  point, Tiger's Claw) like the original.
+- Remaining for the briefing : animations (wall screen, heads of the audience, gestures, eyes and mouths, tracking shot),
+  exact rate (lips), close-ups with zoom or accessory (`[1659]` = 2, 8 ; `1661`).
 
-## 2026-10-26 : animations du briefing
+## 2026-10-26 : animations of the briefing
 
-- **Choix** : les animations de l'original pas a pas : ecran mural et tetes du public (scene 0),
-  gestes du commandant (2), travelling (3), public qui se leve (5), bouches et yeux des gros plans
-  (20-30) ; **identiques a l'original image par image** (`check_anim.py` : 21 repliques, 2 557
-  images). Un pas de l'original est un retour de balayage du VGA (70 Hz) ; les durees des repliques
-  sont des ticks de 60 Hz, convertis en pas (x 7 / 6) : la logique reste a cadence fixe.
-- **Falcon** : `brief_step` (`briefing.i`) fait un pas -> image, pas sans image, ou fin ; VOL.PRG
-  (`briefing_play`) en fait 7 toutes les 5 VBL (`clock50`, credit de pas ; rattrapage de 10 VBL
-  au plus) et montre l'ecran apres les pas d'une VBL s'il a change (le dernier etat ; les gestes du
-  commandant se cumulent sur l'ecran, chaque pas est donc execute). Remplace la cadence approchee
-  (`briefing.duration`, retiree). `mission.bin` : repliques de 12 octets (texte, phonetique,
-  animation) ; `images.bin` : BRIEFING.VGA bloc 3 (gestes). `aff68.py BRIEFING=1` : 24 repliques,
-  2 390 images, **0 ecart** (meme suite de pas). Hatari (`VOLBR.PRG`) : briefing complet anime en
-  ~3 400 VBL (~7 % de plus que les 4 381 pas x 5 / 7 du modele : rattrapage plafonne pendant les
-  chargements et les pas couteux) ; une capture prise pendant la conversion de l'ecran montre deux
-  images (un seul ecran, comme en vol).
+- **Choice** : the animations of the original step by step : wall screen and heads of the audience (scene 0),
+  gestures of the commander (2), tracking shot (3), audience standing up (5), mouths and eyes of the close-ups
+  (20-30) ; **identical to the original image by image** (`check_anim.py` : 21 lines, 2 557
+  images). A step of the original is a vertical retrace of the VGA (70 Hz) ; the durations of the lines
+  are ticks of 60 Hz, converted into steps (x 7 / 6) : the logic stays at a fixed rate.
+- **Falcon** : `brief_step` (`briefing.i`) does a step -> image, step without image, or end ; VOL.PRG
+  (`briefing_play`) does 7 of them every 5 VBLs (`clock50`, credit of steps ; catching up of 10 VBLs
+  at most) and shows the screen after the steps of a VBL if it has changed (the last state ; the gestures of the
+  commander accumulate on the screen, each step is therefore executed). Replaces the approximate rate
+  (`briefing.duration`, removed). `mission.bin` : lines of 12 bytes (text, phonetics,
+  animation) ; `images.bin` : BRIEFING.VGA block 3 (gestures). `aff68.py BRIEFING=1` : 24 lines,
+  2 390 images, **0 gap** (same sequence of steps). Hatari (`VOLBR.PRG`) : whole animated briefing in
+  ~3 400 VBLs (~7 % more than the 4 381 steps x 5 / 7 of the model : catching up capped during the
+  loadings and the expensive steps) ; a capture taken during the conversion of the screen shows two
+  images (a single screen, as in flight).
 
-## 2026-10-27 : vagues des points de navigation (escortes, ordre 0)
+## 2026-10-27 : waves of the navigation points (escorts, order 0)
 
-- **Fait** : escortes rendues au debut d'une vague (`0x30afb`, `f_30afb`), ordre 0 de l'IA (attaque :
-  `0x427bb`, patrouille et attaque `0x4264a`, le groupe s'egaille `0x4567e`, mode 9 `0x421cd`, aussi
-  pour l'ordre 4). Modele `ia.py`, `boundaries.py` ; 68030 `ia.i`, `mission.i`. Contre l'original
-  (`check_ia.py -s`, parcours de la campagne avec le pilote automatique : `A` apres le decollage) :
-  0 ecart ; `0x4567e` / `0x421cd` jamais atteints par l'original dans ces parcours, a confirmer.
-  `aff68.py c NAV=50` : 0 ecart jusqu'au tour 102 (deux arrivees et leurs vagues, groupe qui
-  s'egaille) ; `VOLAC.PRG` : passe "Objective Reached" jusqu'a la fin prevue (Echap, tour 400).
-- **En route** : `_record_ship` (modele) recopiait les armes de la classe par une tranche : au-dela
-  de 0xFFFF la source etait vide et la memoire raccourcie (cas de vague de l'IAT, masques jusqu'ici
-  par le NONMOD de `0x30afb`) : recopie sur 16 bits. Classe hors de la table (>= 0x3A, etat68) dans
-  `0x307f9` / `0x30afb` : non modelisee des deux cotes (NONMOD 143 ; cas forces de l'IAT seulement).
-  IAT : 24 operations, 0 ecart.
-- **Suite** : le champ d'asteroides (classe 0x16, `0x307f9` : images du fichier 3, objets 10 a 60 de
-  type 9), au tour 103 de `aff68.py c` (NAV=50).
+- **Done** : escorts freed at the start of a wave (`0x30afb`, `f_30afb`), order 0 of the AI (attack :
+  `0x427bb`, patrol and attack `0x4264a`, the group scatters `0x4567e`, mode 9 `0x421cd`, also
+  for order 4). Model `ia.py`, `boundaries.py` ; 68030 `ia.i`, `mission.i`. Against the original
+  (`check_ia.py -s`, path of the campaign with the autopilot : `A` after the take-off) :
+  0 gap ; `0x4567e` / `0x421cd` never reached by the original in these paths, to confirm.
+  `aff68.py c NAV=50` : 0 gap up to turn 102 (two arrivals and their waves, group that
+  scatters) ; `VOLAC.PRG` : goes past "Objective Reached" up to the planned end (Esc, turn 400).
+- **On the way** : `_record_ship` (model) copied the weapons of the class by a slice : beyond
+  0xFFFF the source was empty and the memory shortened (wave cases of the IAT, masked until now
+  by the NONMOD of `0x30afb`) : copy on 16 bits. Class outside the table (>= 0x3A, state68) in
+  `0x307f9` / `0x30afb` : not modelled on both sides (NONMOD 143 ; forced cases of the IAT only).
+  IAT : 24 operations, 0 gap.
+- **Next** : the asteroid field (class 0x16, `0x307f9` : images of file 3, objects 10 to 60 of
+  type 9), at turn 103 of `aff68.py c` (NAV=50).
 
-## 2026-10-27 : champs d'asteroides
+## 2026-10-27 : asteroid fields
 
-- **Fait** : zones de la vague (`0x49150`), entree et sortie (`0x49196`), objets crees et suivis
-  autour du joueur (`0x490b7` et l'overlay `0x48610`), eclats et collisions (`0x2b816`, `0x4868f`,
-  type 9), images de la classe 0x16 (`0x307f9`, `0x30afb`). Modele `tools-py/wc/asteroids.py` (aussi
-  `0x487be` / `0x4879a`, auparavant dans `mission.py`) ; 68030 `src/asteroids.i` (inclus par VOL.PRG,
-  IAT.PRG, aff68). Carte 68000 : zones `CDF6`, vitesse `39A2`.
-- **Verifie** contre l'original (`check_ia.py -s`, campagne avec pilote automatique jusqu'a Nav 2) :
-  0 ecart sur 1 500 pas dans le champ, entree dans la zone, tirs (`-k`) ; `aff68.py c 1000` (NAV=50) :
-  326 tours, 0 ecart, du decollage a la destruction du joueur (AE = 4). Mines (`0x48f3e`) et `660E`
-  (`0x49033`, NONMOD 144) : pas rencontres, a confirmer.
+- **Done** : areas of the wave (`0x49150`), entry and exit (`0x49196`), objects created and followed
+  around the player (`0x490b7` and the overlay `0x48610`), fragments and collisions (`0x2b816`, `0x4868f`,
+  type 9), images of class 0x16 (`0x307f9`, `0x30afb`). Model `tools-py/wc/asteroids.py` (also
+  `0x487be` / `0x4879a`, before in `mission.py`) ; 68030 `src/asteroids.i` (included by VOL.PRG,
+  IAT.PRG, aff68). 68000 map : areas `CDF6`, speed `39A2`.
+- **Checked** against the original (`check_ia.py -s`, campaign with the autopilot up to Nav 2) :
+  0 gap over 1 500 steps in the field, entry into the area, shots (`-k`) ; `aff68.py c 1000` (NAV=50) :
+  326 turns, 0 gap, from the take-off to the destruction of the player (AE = 4). Mines (`0x48f3e`) and `660E`
+  (`0x49033`, NONMOD 144) : not met, to confirm.
 
-## 2026-10-27 : pilote automatique (touche A) et ordre de depart 8
+## 2026-10-27 : autopilot (key A) and starting order 8
 
-- **Fait** : le pilote automatique (`0x210be`, `tools-py/wc/ia.py` ; 68030 `src/autopilot.i`,
-  avec AFFICHAGE : VOL.PRG, aff68) : refus et son message, suiveurs, cinematique de 120 pas en vue 12
-  (vue 4 plein ecran, cadre "WING / COMMANDER"), saut, arrivee ; ordre de depart 8 (vaisseaux
-  scriptes, `0x3e769`) et 7, 10 (`0x31763`). Detail : `docs/analysis.md`, "Pilote automatique".
-- **Falcon** : la cinematique tourne a l'interieur d'un tour de boucle, comme l'original ; apres
-  chaque image, `hook_image` (VOL.PRG : `image_cine`, flight_game.s) convertit et montre l'ecran et
-  attend son tick (un pas tous les deux ticks de 50 Hz), puis la boucle repart de maintenant ;
-  pendant la cinematique toutes les images sont dessinees (`disp_skip` / `skip` a 0, modele et
-  68030). Vue plein ecran : tampon de la vue de 128 lignes (`view_idx`, table FF00), recopie par
-  `tm_copy` (TM [7A5A], pilots.i / pilots.py). Carte 68000 : tables 3BEF / 3BFF (geometrie des vues
-  4 et 5), `2E06`, `9D76`, table des lignes de la vue sur 128 mots.
-- **Verifie** : contre l'original, 0 ecart (`check_ia.py -a 20`, voir analyse) ; `AUTO=30 aff68.py c
-  300` : 300 turns, 0 gap, et les 120 images de la cinematique identiques au model (aff68 compare
-  maintenant l'ecran a chaque image d'une cinematique ; `CINE=folder` : une sur dix en PNG). Hatari :
-  `VOLAU.PRG` (touche A au tour 30). Correction en route : ordre 0, etape 11, cible perdue sans
-  nouvelle cible : le 68030 engageait la manoeuvre 10 au lieu de finir la manoeuvre (0x45821).
-- **Suite** : les cinematiques en `[AC]` = 2 (`0x3cb5a`, `0x3d7fc`, `0x3de42`) et leurs vaisseaux
-  scriptes (`0x3e81e`).
+- **Done** : the autopilot (`0x210be`, `tools-py/wc/ia.py` ; 68030 `src/autopilot.i`,
+  with DISPLAY : VOL.PRG, aff68) : refusal and its message, followers, cinematic of 120 steps in view 12
+  (full screen view 4, frame "WING / COMMANDER"), jump, arrival ; starting order 8 (scripted
+  ships, `0x3e769`) and 7, 10 (`0x31763`). Detail : `docs/analysis.md`, "Autopilot".
+- **Falcon** : the cinematic runs inside a loop turn, like the original ; after
+  each image, `hook_image` (VOL.PRG : `image_cine`, flight_game.s) converts and shows the screen and
+  waits for its tick (one step every two ticks of 50 Hz), then the loop starts again from now ;
+  during the cinematic all the images are drawn (`disp_skip` / `skip` at 0, model and
+  68030). Full screen view : buffer of the view of 128 lines (`view_idx`, table FF00), copy by
+  `tm_copy` (TM [7A5A], pilots.i / pilots.py). 68000 map : tables 3BEF / 3BFF (geometry of the views
+  4 and 5), `2E06`, `9D76`, table of the lines of the view on 128 words.
+- **Checked** : against the original, 0 gap (`check_ia.py -a 20`, see the analysis) ; `AUTO=30 aff68.py c
+  300` : 300 turns, 0 gap, and the 120 images of the cinematic identical to the model (aff68 now compares
+  the screen at each image of a cinematic ; `CINE=folder` : one in ten as PNG). Hatari :
+  `VOLAU.PRG` (key A at turn 30). Fix on the way : order 0, stage 11, target lost without a
+  new target : the 68030 started manoeuvre 10 instead of finishing the manoeuvre (0x45821).
+- **Next** : the cinematics with `[AC]` = 2 (`0x3cb5a`, `0x3d7fc`, `0x3de42`) and their scripted
+  ships (`0x3e81e`).
 
-## 2026-10-27 : mort du joueur (cinematique 0x3b300, jusqu'a l'ecran noir)
+## 2026-10-27 : death of the player (cinematic 0x3b300, up to the black screen)
 
-- **Fait** : `0x3b300` et ses dependances (cockpit rendu `0x3f459`, images des escortes `0x30cea` /
-  `0x30d29`, vues 9 et 4 de `0x2a1bd` / `0x2988d`, fondu `0xee9b`) : modele `mission.F_3b300`,
-  `mission.fade` ; 68030 `src/death.i` (avec AFFICHAGE). VOL.PRG : en campagne, a la fin du vol avec
-  AE = 4, la cinematique puis l'ecran noir, avant le message de sortie. Detail : `docs/analysis.md`,
-  "Mort du joueur".
-- **Falcon** : images montrees par `hook_image` (comme le pilote automatique) ; le fondu
-  (`hook_fade` : `fade_screen`, flight_game.s) fait les pas de l'original (attente du retour de
-  balayage du VGA, 70 Hz) a 7 pas tous les 5 ticks de 50 Hz, l'ecran converti et montre apres ceux de
-  chaque tick ; il travaille sur `disp_dac` (gardee, puis rendue a la fin : `0xcc00`). Vue plein ecran
-  de 200 lignes : la table des lignes de la vue passe de FF00 (128 lignes) a **FE70** (200 lignes,
-  jusqu'a FFFF : en FF00, les lignes 128 et suivantes revenaient en DS:0 dans le modele, comme sur le
-  8086, et sortaient du DGROUP sur le 68030) ; `view_idx` 320 x 200. `images.bin` : PILOTANM.VGA
-  bloc 0 (2,19 Mo ; aff68 : script deplace en $600000, il recouvrait la fin des images).
-- **Verifie** : `NAV=50 aff68.py c 1000` (le joueur meurt au tour 325) : la mort, 68 images identiques
-  au modele, l'etat ensuite, et les 63 pas du fondu du 68030 compares a `mission.fade` (lui-meme
-  identique a l'original pas a pas, banc) : 0 ecart. Hatari : `VOLMO.PRG` (AE = 4 force au tour 200 ;
-  `scripts/series.sh VOLMO.PRG 600 24 25`) : cockpit, pilote, poursuite et explosion, fondu, ecran noir.
-  La table des vues du Hornet rendue par `0x3f459` reste en place dans l'ordre du 68030 :
-  `state68.convert(views=True)` pour la comparer apres la mort.
-- **Suite** : l'ejection (touche E), l'appontage (AE = 1 : `0x3c22e`, debriefing `0x39c55`), la fin
-  de mission et les funerailles (`0x3a385`).
+- **Done** : `0x3b300` and its dependencies (cockpit freed `0x3f459`, images of the escorts `0x30cea` /
+  `0x30d29`, views 9 and 4 of `0x2a1bd` / `0x2988d`, fade `0xee9b`) : model `mission.F_3b300`,
+  `mission.fade` ; 68030 `src/death.i` (with DISPLAY). VOL.PRG : in the campaign, at the end of the flight with
+  AE = 4, the cinematic then the black screen, before the exit message. Detail : `docs/analysis.md`,
+  "Death of the player".
+- **Falcon** : images shown by `hook_image` (like the autopilot) ; the fade
+  (`hook_fade` : `fade_screen`, flight_game.s) does the steps of the original (wait for the vertical
+  retrace of the VGA, 70 Hz) at 7 steps every 5 ticks of 50 Hz, the screen converted and shown after those of
+  each tick ; it works on `disp_dac` (kept, then given back at the end : `0xcc00`). Full screen view
+  of 200 lines : the table of the lines of the view moves from FF00 (128 lines) to **FE70** (200 lines,
+  up to FFFF : at FF00, the lines 128 and following wrapped to DS:0 in the model, as on the
+  8086, and went out of the DGROUP on the 68030) ; `view_idx` 320 x 200. `images.bin` : PILOTANM.VGA
+  block 0 (2.19 MB ; aff68 : script moved to $600000, it covered the end of the images).
+- **Checked** : `NAV=50 aff68.py c 1000` (the player dies at turn 325) : the death, 68 images identical
+  to the model, the state afterwards, and the 63 steps of the fade of the 68030 compared with `mission.fade` (itself
+  identical to the original step by step, bench) : 0 gap. Hatari : `VOLMO.PRG` (AE = 4 forced at turn 200 ;
+  `scripts/series.sh VOLMO.PRG 600 24 25`) : cockpit, pilot, chase and explosion, fade, black screen.
+  The table of the views of the Hornet freed by `0x3f459` stays in place in the order of the 68030 :
+  `state68.convert(views=True)` to compare it after the death.
+- **Next** : the ejection (key E), the landing (AE = 1 : `0x3c22e`, debriefing `0x39c55`), the end
+  of the mission and the funeral (`0x3a385`).
 
-## 2026-10-27 : ejection (Ctrl E), capsule, pilote perdu
+## 2026-10-27 : ejection (Ctrl E), pod, pilot lost
 
-- **Fait** : Ctrl E (`0x64c0`), l'ejection `0x3b960`, `0x249ea`, le pilote perdu `0x3be82` et leurs
-  dependances (camera scriptee `0x4a3b0` / `0x4a6e5` / `0x4a68d`, vues 10, 11, 13 de `0x2a1bd` /
-  `0x2988d`, vue 7 du cockpit, texte centre `0x3e665`) : modele `mission.F_3b960`, `F_249ea`,
-  `F_3be82`, `ia.F_4a6e5`... ; 68030 `src/ejection.i` (cinematiques), `combat.i` (camera scriptee,
-  vues), `loop.i` (Ctrl E), `departure.i` (vue 7). VOL.PRG : en campagne, AE = 2 -> ejection, puis
-  `0x249ea`, et AE = 3 -> pilote perdu, avant le message de sortie. Detail : `docs/analysis.md`,
+- **Done** : Ctrl E (`0x64c0`), the ejection `0x3b960`, `0x249ea`, the pilot lost `0x3be82` and their
+  dependencies (scripted camera `0x4a3b0` / `0x4a6e5` / `0x4a68d`, views 10, 11, 13 of `0x2a1bd` /
+  `0x2988d`, view 7 of the cockpit, centred text `0x3e665`) : model `mission.F_3b960`, `F_249ea`,
+  `F_3be82`, `ia.F_4a6e5`... ; 68030 `src/ejection.i` (cinematics), `combat.i` (scripted camera,
+  views), `loop.i` (Ctrl E), `departure.i` (view 7). VOL.PRG : in the campaign, AE = 2 -> ejection, then
+  `0x249ea`, and AE = 3 -> pilot lost, before the exit message. Detail : `docs/analysis.md`,
   "Ejection".
-- **Appels lointains des overlays** : leurs segments sont des selecteurs (table des segments de
-  l'en-tete FBOV) : `overlays.py WC.EXE calls ADR` les resout tous (avant : relevees dynamiques).
-- **Falcon** : la table des vues de la capsule (COCKPIT.VGA bloc 8, 938 octets, des mots) est dans
-  `mission.bin` (cle 0x108, avec les tables des cockpits) et copiee dans le tas proche (`alloc_near`,
-  comme le malloc `0x4adf` de l'original) ; `state68` : tables du pilote (`2530`, `253A`), script de la
-  camera (`2544`), `255A`, `9E9E`, `3BCC`, `6628`, `9D7A` en ordre 68000 (sans cela : indices
-  d'images faux, NONMOD 60). `images.bin` : PILOTANM blocs 1 (pilote) et 2 (capsule).
-- **Verifie** : contre l'original (`check_ia.py -g -q -e 20`, nouvelle option `-e N` : Ctrl E au pas
-  N) : 0 ecart sur toutes les fonctions de l'ejection (pilote recupere). 68030 contre modele
-  (`EJECT=30 aff68.py c 100` ; `LOST=1` : AE = 3 force apres `0x249ea`) : 221 images (621 avec le
-  pilote perdu), 0 differente, etat identique. Hatari : `VOLEJ.PRG` (AE = 2 force au tour 200 ;
-  `scripts/series.sh VOLEJ.PRG 600 48 40`) : pilote, Hornet abandonne qui explose, capsule ("BEACON
-  ACTIVE"), poursuite, fondu, "Fin du vol : AE = 2".
-- **Non verifie contre l'original** : le pilote perdu (il faut le porte-avions detruit) ; une touche
-  pendant la cinematique (l'abrege : hors modele, comme la mort).
-- **Suite** : l'appontage (AE = 1 : `0x3c22e`, debriefing `0x39c55`), la fin de mission (et ce qui
-  suit le pilote recupere), les funerailles (`0x3a385`).
+- **Far calls of the overlays** : their segments are selectors (table of the segments of
+  the header FBOV) : `overlays.py WC.EXE calls ADR` resolves them all (before : recorded dynamically).
+- **Falcon** : the table of the views of the pod (COCKPIT.VGA block 8, 938 bytes, words) is in
+  `mission.bin` (key 0x108, with the tables of the cockpits) and copied into the near heap (`alloc_near`,
+  like the malloc `0x4adf` of the original) ; `state68` : tables of the pilot (`2530`, `253A`), script of the
+  camera (`2544`), `255A`, `9E9E`, `3BCC`, `6628`, `9D7A` in 68000 order (without this : wrong image
+  indices, NONMOD 60). `images.bin` : PILOTANM blocks 1 (pilot) and 2 (pod).
+- **Checked** : against the original (`check_ia.py -g -q -e 20`, new option `-e N` : Ctrl E at step
+  N) : 0 gap on all the functions of the ejection (pilot rescued). 68030 against the model
+  (`EJECT=30 aff68.py c 100` ; `LOST=1` : AE = 3 forced after `0x249ea`) : 221 images (621 with the
+  pilot lost), 0 different, identical state. Hatari : `VOLEJ.PRG` (AE = 2 forced at turn 200 ;
+  `scripts/series.sh VOLEJ.PRG 600 48 40`) : pilot, abandoned Hornet exploding, pod ("BEACON
+  ACTIVE"), chase, fade, "End of the flight : AE = 2".
+- **Not checked against the original** : the pilot lost (the carrier must be destroyed) ; a key
+  during the cinematic (shortens it : outside the model, like the death).
+- **Next** : the landing (AE = 1 : `0x3c22e`, debriefing `0x39c55`), the end of the mission (and what
+  follows the rescued pilot), the funeral (`0x3a385`).
 
-## 2026-10-28 : appontage (AE = 1)
+## 2026-10-28 : landing (AE = 1)
 
-- **Fait** : `0x3c22e` (approche au-dessus du pont, hangar), lutins des scenes (`0x39424`, `0x392a5`),
-  `0x30d62`, commandes 0, 1, 2, 9-12 de la camera scriptee, vue 15 : modele `mission.F_3c22e`...,
-  68030 `src/landing.i`, `combat.i` (commandes, vue 15), `mission.i`. VOL.PRG : en campagne, AE = 1
-  -> `0x3f459`, `0x3c22e`, avant le message de sortie (le debriefing `0x39c55` : a faire).
-- **Echelle (68030)** : les tables d'axes des angles droits (`scale_straight.i`, `dr_tx`...) avaient
-  256 entrees ; le pont (SCRAMBLE.VGA bloc 8 : 296 et 320 pixels de large) debordait d'une table sur
-  l'autre (morceau du pont a gauche de l'ecran) : 512 entrees. `scale68.py` (2 000 cas) : 0 ecart.
-- **VOL.PRG** : au debut d'une cinematique de fin de vol, premiere image convertie en entier
-  (`disp_dac_change`) : l'ombre de la conversion pouvait differer de l'ecran montre (bande de l'ancien
-  cockpit au-dessus de la vue de l'appontage, sous Hatari ; le DGROUP et l'ecran du PC etaient justes).
-- **etat68** : lutins (`2042`, 5 x 0x16), `9AAE`, `9AE6`, `9AE8`, tables `25C2`, `260A`-`2649` (260A et
-  261C se recouvrent : une seule plage), script `264A`.
-- **Verifie** : contre l'original (`check_ia.py -g -q -l 20`, nouvelle option `-l N` : joueur devant
-  le porte-avions au pas N) : 0 ecart sur les fonctions de l'appontage ; 68030 contre modele
-  (`LANDING=30 aff68.py c 100`) : 185 images, 0 differente, etat identique. Hatari : `VOLAN.PRG`
-  (`scripts/series.sh VOLAN.PRG 600 40 40`) : approche au-dessus du pont, hangar, "Fin du vol : AE = 1".
-- **Suite** : le debriefing (`0x39c55` : scene du hangar, "You got away pretty clean, sir!"), la fin
-  de mission, les funerailles (`0x3a385`).
+- **Done** : `0x3c22e` (approach above the deck, hangar), sprites of the scenes (`0x39424`, `0x392a5`),
+  `0x30d62`, commands 0, 1, 2, 9-12 of the scripted camera, view 15 : model `mission.F_3c22e`...,
+  68030 `src/landing.i`, `combat.i` (commands, view 15), `mission.i`. VOL.PRG : in the campaign, AE = 1
+  -> `0x3f459`, `0x3c22e`, before the exit message (the debriefing `0x39c55` : to do).
+- **Scale (68030)** : the axis tables of the right angles (`scale_straight.i`, `dr_tx`...) had
+  256 entries ; the deck (SCRAMBLE.VGA block 8 : 296 and 320 pixels wide) overflowed from one table into
+  the other (piece of the deck on the left of the screen) : 512 entries. `scale68.py` (2 000 cases) : 0 gap.
+- **VOL.PRG** : at the start of an end-of-flight cinematic, first image converted entirely
+  (`disp_dac_change`) : the shadow of the conversion could differ from the screen shown (strip of the old
+  cockpit above the view of the landing, under Hatari ; the DGROUP and the screen of the PC were right).
+- **state68** : sprites (`2042`, 5 x 0x16), `9AAE`, `9AE6`, `9AE8`, tables `25C2`, `260A`-`2649` (260A and
+  261C overlap : a single range), script `264A`.
+- **Checked** : against the original (`check_ia.py -g -q -l 20`, new option `-l N` : player in front of
+  the carrier at step N) : 0 gap on the functions of the landing ; 68030 against the model
+  (`LANDING=30 aff68.py c 100`) : 185 images, 0 different, identical state. Hatari : `VOLAN.PRG`
+  (`scripts/series.sh VOLAN.PRG 600 40 40`) : approach above the deck, hangar, "End of the flight : AE = 1".
+- **Next** : the debriefing (`0x39c55` : scene of the hangar, "You got away pretty clean, sir!"), the end
+  of the mission, the funeral (`0x3a385`).
 
-## 2026-10-28 : debriefing dans le hangar
+## 2026-10-28 : debriefing in the hangar
 
-- **Fait** : `0x39c55`, `0x394d3`, `0x6f38`, `0x54aa`, `0x74e5` : modele `mission.F_39c55`... ; 68030
-  `src/debriefing.i` ; VOL.PRG : apres l'appontage, AE = 0, `662E` = -1, debriefing (`F_landing`).
-  `0x3f63c` (fin de la mission, avant le debriefing dans l'original) : a faire.
-- **Falcon** : comme le briefing, le tampon de la scene (`9ED6`) est l'ecran a partir de la ligne 24
-  (l'original : tampon hors ecran recopie par `0x54f8` ; `world.py` : `0x542b`, `0x54f8`, `0x5490`) ;
-  attente `0x7adb` : `hook_wait` (flight_game.s : `wait_db`, 300 ticks de 60 Hz ou une touche
-  nouvellement appuyee : les touches tenues, ou celles de l'autotest, ne comptent pas). `state68` :
-  `A98E`, `A82A`, places du debriefing, images, tables `2330`, `2338`, `237B`, degats (`20B0`).
-  `images.bin` : SCRAMBLE.VGA blocs 1, 3, 5, 6, 9.
-- **Verifie** : contre l'original : `0x6f38` et les lutins, 0 ecart ; `0x394d3`, `0x54aa`, `0x74e5`
-  non releves par `check_ia` (appels proches de frontieres) : verifies par les images (banc) et
-  aff68. 68030 contre modele (`LANDING=30 aff68.py c 100`) : 245 images (appontage et
-  debriefing), 0 differente, etat et ecran final identiques. Hatari : `VOLAN.PRG` (`scripts/series.sh
-  VOLAN.PRG 1500 16 40`) : hangar, mecanicien, sub-title 5 s, comme l'original (bench).
-- **Suite** : la fin de mission (`0x3f63c`, ce qui suit le debriefing), les funerailles (`0x3a385`).
+- **Done** : `0x39c55`, `0x394d3`, `0x6f38`, `0x54aa`, `0x74e5` : model `mission.F_39c55`... ; 68030
+  `src/debriefing.i` ; VOL.PRG : after the landing, AE = 0, `662E` = -1, debriefing (`F_landing`).
+  `0x3f63c` (end of the mission, before the debriefing in the original) : to do.
+- **Falcon** : like the briefing, the buffer of the scene (`9ED6`) is the screen from line 24
+  (the original : off-screen buffer copied by `0x54f8` ; `world.py` : `0x542b`, `0x54f8`, `0x5490`) ;
+  wait `0x7adb` : `hook_wait` (flight_game.s : `wait_db`, 300 ticks of 60 Hz or a key
+  newly pressed : the keys held, or those of the autotest, do not count). `state68` :
+  `A98E`, `A82A`, places of the debriefing, images, tables `2330`, `2338`, `237B`, damage (`20B0`).
+  `images.bin` : SCRAMBLE.VGA blocks 1, 3, 5, 6, 9.
+- **Checked** : against the original : `0x6f38` and the sprites, 0 gap ; `0x394d3`, `0x54aa`, `0x74e5`
+  not recorded by `check_ia` (near calls of boundaries) : checked by the images (bench) and
+  aff68. 68030 against the model (`LANDING=30 aff68.py c 100`) : 245 images (landing and
+  debriefing), 0 different, identical state and final screen. Hatari : `VOLAN.PRG` (`scripts/series.sh
+  VOLAN.PRG 1500 16 40`) : hangar, mechanic, subtitle 5 s, like the original (bench).
+- **Next** : the end of the mission (`0x3f63c`, what follows the debriefing), the funeral (`0x3a385`).
 
-## 2026-10-28 : fin de la mission (liberation, fiches, bilan)
+## 2026-10-28 : end of the mission (release, records, summary)
 
-- **Fait** : `0x3f63c` (avant le debriefing, comme l'original : l'etat du chasseur `0x6f38` est lu
-  apres), `0x40143`, `0x40301` : modele `mission.F_3f63c`, `F_40143`, `F_40301`... ; 68030
-  `src/mission_end.i` ; VOL.PRG : appontage, liberation, debriefing, fiches, bilan.
-- **Etat de la campagne** : l'original charge la table des series (CAMP.000 bloc 1) dans le tas proche
-  (`DFCE`, `9A88`) au debut de la partie, hors du vol ; ici `campaign_state` (`mission.py`, `mission.i`)
-  la pose au debut de la mission (`mission.bin`, cle 0x200, deja dans l'ordre du 68000), avec `C256`
-  (serie) et `C255` (mission). `state68` : fiches des pilotes (+0x1E, +0x20, +0x22), `9A88`, `C280`,
-  `2FFA`-`2FFE`, `3000`/`3002`, `3006`-`300A`, champs de la table des series.
-- **Verifie** : contre l'original (`check_ia.py -g -q -l 20`) : `0x40143`, `0x40120` (8 appels),
-  `0x40301`, `0x4026e`, `0x402af` : 0 ecart ; `0x3f63c` non releve (ses appels a `0x70c4` ne se
-  rejouent pas ; `0x286e6`, `0x487be` verifies par ailleurs). 68030 contre modele (`LANDING=30 aff68.py
-  c 100` ; `SERIES_END=n` : last mission de la series, n points) : mission suivante, series perdue
-  (serie 3), serie gagnee (serie 2, classe 2) : 0 ecart.
-- **Suite** : les scenes apres le bilan (`0x35cf8`, ceremonies `0x33511`, cinematiques de fin,
-  funerailles `0x3a385`, retour au bar `0x40c66`).
+- **Done** : `0x3f63c` (before the debriefing, like the original : the state of the fighter `0x6f38` is read
+  after), `0x40143`, `0x40301` : model `mission.F_3f63c`, `F_40143`, `F_40301`... ; 68030
+  `src/mission_end.i` ; VOL.PRG : landing, release, debriefing, records, summary.
+- **State of the campaign** : the original loads the table of the series (CAMP.000 block 1) into the near heap
+  (`DFCE`, `9A88`) at the start of the game, outside the flight ; here `campaign_state` (`mission.py`, `mission.i`)
+  sets it at the start of the mission (`mission.bin`, key 0x200, already in 68000 order), with `C256`
+  (series) and `C255` (mission). `state68` : records of the pilots (+0x1E, +0x20, +0x22), `9A88`, `C280`,
+  `2FFA`-`2FFE`, `3000`/`3002`, `3006`-`300A`, fields of the table of the series.
+- **Checked** : against the original (`check_ia.py -g -q -l 20`) : `0x40143`, `0x40120` (8 calls),
+  `0x40301`, `0x4026e`, `0x402af` : 0 gap ; `0x3f63c` not recorded (its calls to `0x70c4` are not
+  replayed ; `0x286e6`, `0x487be` checked elsewhere). 68030 against the model (`LANDING=30 aff68.py
+  c 100` ; `SERIES_END=n` : last mission of the series, n points) : next mission, series lost
+  (series 3), series won (series 2, class 2) : 0 gap.
+- **Next** : the scenes after the summary (`0x35cf8`, ceremonies `0x33511`, end cinematics,
+  funeral `0x3a385`, return to the bar `0x40c66`).
 
-## 2026-10-28 : debriefing du commandant (conditions des repliques)
+## 2026-10-28 : debriefing of the commander (conditions of the lines)
 
-- **Fait** : promotion (`0x406fa`), `0x35cf8`, conditions des repliques (`0x3455c`), scenes 10 et 11 du
-  debriefing : modele `briefing.condition`, `rest`, `debriefing_start` / `_fin`, `promotion`,
+- **Done** : promotion (`0x406fa`), `0x35cf8`, conditions of the lines (`0x3455c`), scenes 10 and 11 of the
+  debriefing : model `briefing.condition`, `rest`, `debriefing_start` / `_end`, `promotion`,
   `mission.end_before_debrief` / `end_after_debrief` ; 68030 `briefing.i` (`brief_condition`,
-  `debrief_start`, `debrief_reply`, `debrief_end`, scenes 10 et 11 dans `brief_step`),
-  `mission_end.i` (`fm_before_debrief`, `fm_after_debrief`), `flight_game.s` (`replies_loop` commune
-  au briefing et au debriefing, `debriefing_cdr` apres l'appontage).
-- **Donnees** : `mission.bin` : missions de la serie 1 (Enyo 1 et 2) ; repliques de 14 octets (+ decalage de la condition), septieme partie
-  : les debriefings (`debrief_mission`) ; `images.bin` : BRIEFING.VGA bloc 6. La scene precedente d'une
-  replique est celle de la derniere jouee (`br_last_scene` : les conditions sautent des repliques).
-- **Verifie** : contre l'original : ordre des repliques et 13 sous-titres sur 13 (`check_briefing.py
-  -d`, nouvelle option) ; 68030 contre model (`LANDING=30 aff68.py c 100`) : 1 841 images, 0 gap ;
-  Hatari (`VOLAN.PRG`, `scripts/series.sh VOLAN.PRG 1900 32 120`) : salle, gros plans, sous-titres,
-  comme l'original.
-- **Suite** : ceremonies (`0x33511`), cinematiques de fin de campagne, funerailles (`0x3a385`),
-  retour au bar (`0x40c66`).
+  `debrief_start`, `debrief_reply`, `debrief_end`, scenes 10 and 11 in `brief_step`),
+  `mission_end.i` (`fm_before_debrief`, `fm_after_debrief`), `flight_game.s` (`replies_loop` shared
+  by the briefing and the debriefing, `debriefing_cdr` after the landing).
+- **Data** : `mission.bin` : missions of series 1 (Enyo 1 and 2) ; lines of 14 bytes (+ offset of the condition), seventh part
+  : the debriefings (`debrief_mission`) ; `images.bin` : BRIEFING.VGA block 6. The previous scene of a
+  line is that of the last one played (`br_last_scene` : the conditions skip lines).
+- **Checked** : against the original : order of the lines and 13 subtitles out of 13 (`check_briefing.py
+  -d`, new option) ; 68030 against the model (`LANDING=30 aff68.py c 100`) : 1 841 images, 0 gap ;
+  Hatari (`VOLAN.PRG`, `scripts/series.sh VOLAN.PRG 1900 32 120`) : room, close-ups, subtitles,
+  like the original.
+- **Next** : ceremonies (`0x33511`), end cinematics of the campaign, funeral (`0x3a385`),
+  return to the bar (`0x40c66`).
 
-## 2026-10-28 : funerailles (0x3a385)
+## 2026-10-28 : funeral (0x3a385)
 
-- **Fait** : funerailles du joueur (apres la mort : `0x3b300`, `0x3f63c`, `0x3a385(1)`) et d'un ailier
-  mort pendant la mission (`9E42`, apres le debriefing du commandant, si la campagne continue :
-  `0x3a385(0)`) : modele `tools-py/wc/funeral.py` (champ d'etoiles `0x3af36` / `0x3b07b`, image de
-  la ceremonie `0x3a15e`, deroulement), `briefing.py` (scene 17 `0x3a314` ; scene au-dela de 0x3b, 255 :
-  la precedente continue ; couleur du parleur gardee en `9886`, 0xff : celle du precedent) ; 68030
-  `src/funeral.i`, `briefing.i` (`brief_play`, `brief_subtitle`, scene 17 dans `brief_step`),
-  `flight_game.s` (`funeral` : eloges par `replies_loop`). `ej_text` prend le tampon (d1) :
-  "THE END" dans la scene.
-- **Ordre de la fin de mission** : la serie et la mission suivantes ne sont remises (`0x4082a`) qu'apres
-  les funerailles de l'ailier, dont les conditions (operation 30 : ailier mort pendant cette mission)
-  lisent celles de la mission jouee : `fm_after_debrief` (grade) et `fm_next` / `mission.end_next`
-  (remise) separes.
-- **Donnees** : `mission.bin`, 8e partie : les 7 listes d'eloges de BRIEFING.000 bloc 0 (cle (0, i) :
-  decalages 8 i et 8 i + 4 de l'en-tete ; joueur : 1 + [239D + 2 serie], puis 0 ; ailier : 6, puis 5) ;
-  `images.bin` : BRIEFING.VGA bloc 9. `state68` : tables `2383`, `24D2`-`2512`, etoiles `9C86`, `9D06`,
-  etat de la ceremonie (`9A8C`... `9B18`), `23B9`, `7732`, `652`, `9886`.
-- **Falcon** : `772C` = 0 (pas de carte son) : la derniere boucle finit apres 160 images, comme l'original
-  sans musique (avec musique : a la fin de celle-ci, `0x7f2e` : NONMOD 203). L'original passe ensuite a
-  l'introduction et au generique ; VOL.PRG revient au bureau.
-- **Verifie** : contre l'original (captures du banc, scenario de la mort) : les sous-titres sans nom
-  propre ("It is always sad...", "He died...", "Fire!"...) identiques au pixel, les autres ne different
-  que par le nom du pilote ; deroulement et images conformes. 68030 contre modele : `NAV=50 aff68.py c
-  1000` (mort au turn 325, puis funeral du player : 1 476 images, fade 63 step) et `LANDING=30
-  WINGMAN_DEAD=1 aff68.py c 100` (funeral de Hunter : eulogy 5 a 8 et sound adieu) : 0 gap. Hatari :
-  `scripts/series.sh VOLMO.PRG 900 40 50` : mort, ceremonie, eloges, salut, salves, "THE END", fondu.
-- **Suite** : ceremonies (`0x33511`), `0x35e33`, cinematiques de fin de campagne, retour au bar (`0x40c66`).
+- **Done** : funeral of the player (after the death : `0x3b300`, `0x3f63c`, `0x3a385(1)`) and of a wingman
+  dead during the mission (`9E42`, after the debriefing of the commander, if the campaign goes on :
+  `0x3a385(0)`) : model `tools-py/wc/funeral.py` (star field `0x3af36` / `0x3b07b`, image of
+  the ceremony `0x3a15e`, course), `briefing.py` (scene 17 `0x3a314` ; scene beyond 0x3b, 255 :
+  the previous one goes on ; colour of the speaker kept at `9886`, 0xff : that of the previous one) ; 68030
+  `src/funeral.i`, `briefing.i` (`brief_play`, `brief_subtitle`, scene 17 in `brief_step`),
+  `flight_game.s` (`funeral` : eulogies by `replies_loop`). `ej_text` takes the buffer (d1) :
+  "THE END" in the scene.
+- **Order of the end of the mission** : the next series and mission are only set (`0x4082a`) after
+  the funeral of the wingman, whose conditions (operation 30 : wingman dead during this mission)
+  read those of the mission played : `fm_after_debrief` (rank) and `fm_next` / `mission.end_next`
+  (setting) separated.
+- **Data** : `mission.bin`, 8th part : the 7 lists of eulogies of BRIEFING.000 block 0 (key (0, i) :
+  offsets 8 i and 8 i + 4 of the header ; player : 1 + [239D + 2 series], then 0 ; wingman : 6, then 5) ;
+  `images.bin` : BRIEFING.VGA block 9. `state68` : tables `2383`, `24D2`-`2512`, stars `9C86`, `9D06`,
+  state of the ceremony (`9A8C`... `9B18`), `23B9`, `7732`, `652`, `9886`.
+- **Falcon** : `772C` = 0 (no sound card) : the last loop ends after 160 images, like the original
+  without music (with music : at its end, `0x7f2e` : NONMOD 203). The original then goes on to
+  the introduction and the credits ; VOL.PRG goes back to the desktop.
+- **Checked** : against the original (captures of the bench, scenario of the death) : the subtitles without a proper
+  name ("It is always sad...", "He died...", "Fire!"...) identical to the pixel, the others only differ
+  by the name of the pilot ; course and images matching. 68030 against the model : `NAV=50 aff68.py c
+  1000` (death at turn 325, then funeral of the player : 1 476 images, fade 63 steps) and `LANDING=30
+  WINGMAN_DEAD=1 aff68.py c 100` (funeral of Hunter : eulogy 5 to 8 and farewell sound) : 0 gap. Hatari :
+  `scripts/series.sh VOLMO.PRG 900 40 50` : death, ceremony, eulogies, salute, volleys, "THE END", fade.
+- **Next** : ceremonies (`0x33511`), `0x35e33`, end cinematics of the campaign, return to the bar (`0x40c66`).
 
-## 2026-10-28 : menu du titre (0x3cb5a, seconde partie)
+## 2026-10-28 : title menu (0x3cb5a, second part)
 
-- **Fait** : le menu (boutons de TITLE.VGA bloc 4, curseur de la souris d'ARROW.VGA bloc 0 : image 1
-  sur un bouton, choix par clic, S, C, Entree, Espace ; message des Secret Missions) : modele
-  `tools-py/wc/title_menu.py`, 68030 `src/title_menu.i` (premier code ecrit en anglais), boucle
-  interactive `title_menu` dans `flight_game.s` : VOL.PRG demarre sur le menu (avec l'affichage, hors
-  AUTOTEST) ; "Start Vega Campaign" -> la mission 1 d'Enyo (briefing) ; touches 1 a 4 -> le
-  TrainSim contre l'adversaire n (essai, en attendant le bar) ; Echap : sortie.
-- **Choix** : sans sauvegarde (pas encore de sauvegarde sur le Falcon), deux boutons ; les Secret
-  Missions ne sont pas portees : `9A8A` = 0, leur message, comme l'original sans l'option `z` de
-  WINGCMDR.CFG (celle de GOG : "v a904 z" -> trois boutons, "Continue" meme sans sauvegarde). La
-  demo d'attente avant le menu (combat scripte, logo, generique) et le calibrage du joystick (touche
-  J) : pas faits.
-- **Falcon** : curseur dessine sur une copie propre de l'ecran, montre quand il bouge ; souris
-  relative d'`ikbd.i` (un pixel par unite) ; une touche compte a l'appui (tenue avant : non).
-- **Banc** : `BENCH_NO=F1,F2` (fichiers retires de GAMEDAT), `BENCH_CFG="v a904"` (WINGCMDR.CFG
-  remplace).
-- **Verifie** : contre l'original (banc) : menu a trois boutons et curseur, menu a deux boutons, message
-  des Secret Missions, menu redessine : identiques au pixel. 68030 contre modele (`MENU=1 aff68.py`) :
-  quatre cas (Start, Continue, Secret Missions installees ou non : message ; touches et clics hors
-  boutons ; fondu de 63 pas) : 0 ecart (le texte du message, 280 octets, deborde du tampon A8A6 sur
-  A98E... comme dans l'original). Hatari (`scripts/shot.sh VOL.PRG 500`, `keytest.sh VOL.PRG 31 / 57
-  / 30`) : menu, campagne, message, without effet.
-- **Suite** : la nouvelle campagne (`0x404c3` : TrainSim scripte, Game Over, nom, scores), le bar et la
-  chambree.
+- **Done** : the menu (buttons of TITLE.VGA block 4, mouse cursor of ARROW.VGA block 0 : image 1
+  on a button, choice by click, S, C, Enter, Space ; message of the Secret Missions) : model
+  `tools-py/wc/title_menu.py`, 68030 `src/title_menu.i` (first code written in English), interactive
+  loop `title_menu` in `flight_game.s` : VOL.PRG starts on the menu (with the display, outside
+  AUTOTEST) ; "Start Vega Campaign" -> mission 1 of Enyo (briefing) ; keys 1 to 4 -> the
+  TrainSim against opponent n (trial, waiting for the bar) ; Esc : exit.
+- **Choice** : without saved game (no saving on the Falcon yet), two buttons ; the Secret
+  Missions are not ported : `9A8A` = 0, their message, like the original without the option `z` of
+  WINGCMDR.CFG (that of GOG : "v a904 z" -> three buttons, "Continue" even without a saved game). The
+  attract demo before the menu (scripted combat, logo, credits) and the calibration of the joystick (key
+  J) : not done.
+- **Falcon** : cursor drawn on a clean copy of the screen, shown when it moves ; relative mouse
+  of `ikbd.i` (one pixel per unit) ; a key counts when pressed (held before : no).
+- **Bench** : `BENCH_NO=F1,F2` (files removed from GAMEDAT), `BENCH_CFG="v a904"` (WINGCMDR.CFG
+  replaced).
+- **Checked** : against the original (bench) : menu with three buttons and cursor, menu with two buttons, message
+  of the Secret Missions, menu redrawn : identical to the pixel. 68030 against the model (`MENU=1 aff68.py`) :
+  four cases (Start, Continue, Secret Missions installed or not : message ; keys and clicks outside the
+  buttons ; fade of 63 steps) : 0 gap (the text of the message, 280 bytes, overflows from the buffer A8A6 into
+  A98E... as in the original). Hatari (`scripts/shot.sh VOL.PRG 500`, `keytest.sh VOL.PRG 31 / 57
+  / 30`) : menu, campaign, message, without effect.
+- **Next** : the new campaign (`0x404c3` : scripted TrainSim, Game Over, name, scores), the bar and the
+  barracks.
 
-## 2026-10-28 : score du TrainSim au-dessus de la vue dans toutes les versions
+## 2026-10-28 : score of the TrainSim above the view in all the versions
 
-- **Decision** (proprietaire) : la variante Performance du score du TrainSim (2026-10-25,
-  `docs/prototype.md` : "Score / Time / 1 UP" sur le mur au-dessus de la vue, seules les fins changees
-  refaites ; ~44 -> ~40 ms par tour dessine, estime) devient le defaut de VOL.PRG et de toutes ses
-  variantes : `SCORE_SCREEN` pose par `flight_game.s` ; `-DSCORE_VIEW` : dans la vue, comme l'original
-  (`VOLBV.PRG`, la mesure de reference du test V8). Rien n'est perdu en fidelite : meme texte, meme
-  police, juste au-dessus du cadre. VOLP / VOLAP / VOLBP retires (VOL / VOLA / VOLB le sont).
-- aff68 et memprof68 assemblent les modules sans `flight_game.s` : rendu de reference (score dans la vue),
-  compare au modele ; `DEFS=SCORE_SCREEN` pour la variante.
-- **Verifie** : Hatari `VOLA.PRG` (score au-dessus du cockpit), `VOLAC.PRG` (campagne : inchangee).
+- **Decision** (owner) : the Performance variant of the score of the TrainSim (2026-10-25,
+  `docs/prototype.md` : "Score / Time / 1 UP" on the wall above the view, only the changed ends
+  redone ; ~44 -> ~40 ms per drawn turn, estimated) becomes the default of VOL.PRG and of all its
+  variants : `SCORE_SCREEN` set by `flight_game.s` ; `-DSCORE_VIEW` : in the view, like the original
+  (`VOLBV.PRG`, the reference measure of test V8). Nothing is lost in faithfulness : same text, same
+  font, just above the frame. VOLP / VOLAP / VOLBP removed (VOL / VOLA / VOLB are them).
+- aff68 and memprof68 assemble the modules without `flight_game.s` : reference rendering (score in the view),
+  compared with the model ; `DEFS=SCORE_SCREEN` for the variant.
+- **Checked** : Hatari `VOLA.PRG` (score above the cockpit), `VOLAC.PRG` (campaign : unchanged).
 
-## 2026-10-28 : nouvelle campagne, debut (TrainSim impose, Game Over) - en cours
+## 2026-10-28 : new campaign, start (TrainSim imposed, Game Over) - in progress
 
-- **Fait (modele)** : `tools-py/wc/trainsim.py` : vague imposee de la nouvelle campagne (`3004`, appelee
-  par `mission.F_stage_trainsim`), "Victory" (`0x3b5c1`, feu d'artifice `0x3ade0` / `0x3ae00`), "Game
-  Over" (`0x3b755`). Analyse de la saisie du nom et du tableau des scores : `docs/analysis.md`.
-- **verif_ia** : un releve ouvert dont l'appel est fini (pile remontee au-dessus de son entree ; un
-  site, appel du pilote graphique, d'un pas precedent) est purge : sinon, un retour manque (overlay
-  deplace) cachait toutes les frontieres suivantes. `ia.Mem.display` : le message dit la frontiere
-  attendue par le releve.
-- **Verifie** contre l'original (`check_ia.py -g -q -s nc.txt 400 1 ...`, parcours : Echap x 3, "Start
-  Vega Campaign") : `0x312dd` (vague imposee) et `0x3b755` (Game Over, 80 pas) : 0 ecart. "Victory" :
-  pas sur ce parcours (le temps s'ecoule a l'etape 3), a verifier.
-- **Fait ensuite (modele)** : remise a zero de la campagne (`0x37869`, table initiale `0x40ba8`, place du
-  score `0x40b68`...), saisie du nom et de l'indicatif (`name_entry` : `0x411be`, `0x410cf`, editeur
-  `0x40e8a`), ecran des scores (`hs_start`, `hs_table`, `hs_scroll_start`, `hs_scroll_step`, `hs_end` :
-  `0x412d2`, `0x408e8`, `0x40955`). L'original dessine le tableau et la bande "SQUADRON: TRAINSIM" dans
-  des tampons hors ecran (`0xdc35`) recopies dans la zone de texte du cockpit (`301E`) ; ici, dessines
-  directement a l'ecran decoupe a cette zone (memes pixels ; descripteurs `9E02`, `9DE2` : l'ecran
-  decoupe) ; tampons de travail en `FC80` / `FC90` / `FCA0` (l'original : sa pile).
-- **Verifie** contre l'original : fonctions de la table (verif_ia) : 0 ecart ; saisie (frappe, nom valide,
-  indicatif, Retour arriere) : zone identique au pixel (banc, captures) ; tableau : ecran entier identique ;
-  defilement de la bande : identique a deux instants (pas 32 et 46).
-- **Fait (68030)** : `src/trainsim.i` (Victory, Game Over, table des scores, remise a zero, saisie par
-  touches : `ts_ne_start` puis `ts_ne_key`, ecran des scores : `ts_hs_*`), `ts_forced_wave` dans
-  `mission.i` ; VOL.PRG : la boucle du vol en sous-routine (`fly`) ; "Start Vega Campaign" ->
-  `new_campaign` : remise a zero, etapes du TrainSim (lancement, vol), "Victory" / "Game Over", fin
-  des etapes (0x30cea, 0x3f459, 0x3f63c), score place, nom et indicatif au clavier (caracteres :
-  tables du clavier du TOS, Keytbl), ecran des scores (12 s, puis la bande toutes les 3 ticks de 60
-  Hz, jusqu'a une touche), puis la campagne (briefing d'Enyo 1, en attendant le bar).
-- **C178 = 0x10** au debut de la nouvelle campagne : l'original y a la valeur laissee par l'ecran du
-  titre (`0x30e9f(0x10)`) ; la vague imposee (`0x312dd`, fiche 660B + C178) ne trouve alors pas de
-  vague et le temps s'ecoule jusqu'a la mort (banc : vague finie au pas 101, mort au pas 125) ; avec 0,
-  la vague 2 viendrait et l'etape serait gagnee. Avec 0x10 : identique (aff68 : AE = 4 en 55 tours).
-- **Falcon** : apres une cinematique, ecran converti en entier (`disp_dac_change`) : la vue y est
-  montree directement en true color. `images.bin` : TITLE.VGA bloc 0x11 (feu d'artifice).
-  `state68` : champs de la table des scores (mots longs a des adresses impaires), contextes 9DA0 /
-  9DD0, descripteurs, etincelles, pointeurs des noms des pilotes 9-14 (3039...), `MIRRORS` : modeles
-  recopies (17C8 -> C240, 180C -> 9912) cartographies comme leur copie.
-- **Verifie** : 68030 contre modele (aff68) : `NEW_CAMPAIGN=1` (remise a zero, place du score, saisie
-  touche par touche avec Retour arriere, Echap, espace ; ecran des scores, 91 pas de la bande) ;
-  `FORCED=1` (etape 2 imposee) ; `FORCED=1 TS_END=victory` / `game_over` (80 images chacune) : 0
-  ecart. Hatari (`scripts/keyseq.sh VOL.PRG "12:31 30:46 ..." 500 26 100 shots/nc`, nouveau script :
-  touches a des instants donnes) : menu, Get Ready, Game Over, saisie, scores, briefing. "Victory"
-  contre l'original : toujours pas verifie (une etape 3 gagnee).
-- **Suite** : le bar et la chambree (`0x36a71`, `0x38a1d`) ; l'ecran des scores hors nouvelle campagne
+- **Done (model)** : `tools-py/wc/trainsim.py` : forced wave of the new campaign (`3004`, called
+  by `mission.F_stage_trainsim`), "Victory" (`0x3b5c1`, fireworks `0x3ade0` / `0x3ae00`), "Game
+  Over" (`0x3b755`). Analysis of the name entry and of the high score table : `docs/analysis.md`.
+- **check_ia** : an open record whose call is finished (stack gone up above its entry ; a
+  site, call of the graphics driver, of a previous step) is purged : otherwise, a missed return (overlay
+  moved) hid all the following boundaries. `ia.Mem.display` : the message tells the boundary
+  expected by the record.
+- **Checked** against the original (`check_ia.py -g -q -s nc.txt 400 1 ...`, path : Esc x 3, "Start
+  Vega Campaign") : `0x312dd` (forced wave) and `0x3b755` (Game Over, 80 steps) : 0 gap. "Victory" :
+  not on this path (the time runs out at stage 3), to check.
+- **Done next (model)** : reset of the campaign (`0x37869`, initial table `0x40ba8`, place of the
+  score `0x40b68`...), entry of the name and callsign (`name_entry` : `0x411be`, `0x410cf`, editor
+  `0x40e8a`), high score screen (`hs_start`, `hs_table`, `hs_scroll_start`, `hs_scroll_step`, `hs_end` :
+  `0x412d2`, `0x408e8`, `0x40955`). The original draws the table and the strip "SQUADRON: TRAINSIM" into
+  off-screen buffers (`0xdc35`) copied into the text area of the cockpit (`301E`) ; here, drawn
+  directly on the screen clipped to that area (same pixels ; descriptors `9E02`, `9DE2` : the screen
+  clipped) ; work buffers at `FC80` / `FC90` / `FCA0` (the original : its stack).
+- **Checked** against the original : functions of the table (check_ia) : 0 gap ; entry (typing, valid name,
+  callsign, Backspace) : area identical to the pixel (bench, captures) ; table : whole screen identical ;
+  scrolling of the strip : identical at two moments (steps 32 and 46).
+- **Done (68030)** : `src/trainsim.i` (Victory, Game Over, high score table, reset, entry by
+  keys : `ts_ne_start` then `ts_ne_key`, high score screen : `ts_hs_*`), `ts_forced_wave` in
+  `mission.i` ; VOL.PRG : the flight loop as a subroutine (`fly`) ; "Start Vega Campaign" ->
+  `new_campaign` : reset, stages of the TrainSim (launch, flight), "Victory" / "Game Over", end
+  of the stages (0x30cea, 0x3f459, 0x3f63c), score placed, name and callsign on the keyboard (characters :
+  keyboard tables of the TOS, Keytbl), high score screen (12 s, then the strip every 3 ticks of 60
+  Hz, until a key), then the campaign (briefing of Enyo 1, waiting for the bar).
+- **C178 = 0x10** at the start of the new campaign : the original has there the value left by the title
+  screen (`0x30e9f(0x10)`) ; the forced wave (`0x312dd`, record 660B + C178) then finds no
+  wave and the time runs out until the death (bench : wave finished at step 101, death at step 125) ; with 0,
+  wave 2 would come and the stage would be won. With 0x10 : identical (aff68 : AE = 4 in 55 turns).
+- **Falcon** : after a cinematic, screen converted entirely (`disp_dac_change`) : the view is
+  shown there directly in true colour. `images.bin` : TITLE.VGA block 0x11 (fireworks).
+  `state68` : fields of the high score table (longs at odd addresses), contexts 9DA0 /
+  9DD0, descriptors, sparks, pointers of the names of the pilots 9-14 (3039...), `MIRRORS` : templates
+  copied (17C8 -> C240, 180C -> 9912) mapped as their copy.
+- **Checked** : 68030 against the model (aff68) : `NEW_CAMPAIGN=1` (reset, place of the score, entry
+  key by key with Backspace, Esc, space ; high score screen, 91 steps of the strip) ;
+  `FORCED=1` (stage 2 imposed) ; `FORCED=1 TS_END=victory` / `game_over` (80 images each) : 0
+  gap. Hatari (`scripts/keyseq.sh VOL.PRG "12:31 30:46 ..." 500 26 100 shots/nc`, new script :
+  keys at given moments) : menu, Get Ready, Game Over, entry, scores, briefing. "Victory"
+  against the original : still not checked (a stage 3 won).
+- **Next** : the bar and the barracks (`0x36a71`, `0x38a1d`) ; the high score screen outside the new campaign
   (message `0x3113` / `0x3157`).
 
-## 2026-10-29 : le bar, la scene et ses sorties (modele)
+## 2026-10-29 : the bar, the scene and its exits (model)
 
-- **Fait (modele)** : `tools-py/wc/bar.py` : `start` (0x36a71 jusqu'a sa boucle), `step` (un pas de
-  l'animation, toutes les 9 ticks de 60 Hz : partie des pilotes redessinee, Shotglass avec les
-  etoiles derriere la vitre, les pilotes ; scripts d'octets, gestes d'attente de Shotglass tires au
-  hasard), `status` (ligne d'etat : texte de la zone sous la souris, comme 0x7038, sinon " "),
-  `click` (porte 4, TrainSim 5 ; Shotglass, pilotes, scores : plus tard), `finish`. L'original dessine
-  dans un tampon hors ecran (9ED6, `0xdc35`) et en recopie des morceaux ; ici la scene est l'ecran
-  (memes dessins, memes decoupes). Les deux pilotes du bar : lus dans CAMP.000 bloc 2 (l'original le
-  charge en `9A86` dans le tas proche et le rend aussitot ; le monde du Falcon ne rend pas son tas).
-- `pilots.tm_image` : image au-dela du bloc (une etoile de sorte 15 : `[24F2 + 2 x 15]` lit la table
-  voisine) : rien, comme `image_addr` du 68030 (le modele s'arretait).
-- **Verifie** contre l'original (banc : nouvelle campagne puis Entree au tableau des scores ; etat du
-  banc donne au modele) : six images de l'animation identiques au pixel (curseur compris) ; survol
-  (TrainSim, porte, tableau des victoires : texte d'etat, curseur) identique.
-- **Fait (68030)** : `src/bar.i` (`bar_start`, `bar_step`, `bar_status`, `bar_click`, `bar_finish`) ;
-  VOL.PRG : `bar_play` (un pas toutes les 9 ticks de 60 Hz, souris : ligne d'etat et curseur, clic,
-  Entree, Espace ; Echap : sortie) apres la nouvelle campagne ; la porte -> la mission (en attendant
-  la chambree), le TrainSim -> un vol contre le premier adversaire (en attendant son choix).
-  `mission.bin`, 9e partie : CAMP.000 bloc 2 ; `images.bin` : RECROOM.VGA blocs 0, 3-11.
-- Modele corrige : la fin d'un script (octet 0xFF) n'etait jamais vue (`m.b` signe).
-- **Verifie** : 68030 contre modele (`BAR=1 aff68.py`) : depart, 40 pas (souris sur chaque zone, gestes
-  tires au hasard), clics, fin : 0 ecart ; contre l'original (banc) : 58 pas identiques au pixel ;
-  Hatari (`keyseq.sh`) : nouvelle campagne puis le bar anime.
-- **Suite** : la chambree et "Mission Hangar" (`0x38a1d`).
+- **Done (model)** : `tools-py/wc/bar.py` : `start` (0x36a71 up to its loop), `step` (a step of
+  the animation, every 9 ticks of 60 Hz : part of the pilots redrawn, Shotglass with the
+  stars behind the window, the pilots ; scripts of bytes, idle gestures of Shotglass drawn at
+  random), `status` (status line : text of the zone under the mouse, like 0x7038, else " "),
+  `click` (door 4, TrainSim 5 ; Shotglass, pilots, scores : later), `finish`. The original draws
+  into an off-screen buffer (9ED6, `0xdc35`) and copies pieces of it ; here the scene is the screen
+  (same drawings, same clippings). The two pilots of the bar : read from CAMP.000 block 2 (the original
+  loads it at `9A86` in the near heap and frees it at once ; the world of the Falcon does not free its heap).
+- `pilots.tm_image` : image beyond the block (a star of kind 15 : `[24F2 + 2 x 15]` reads the neighbouring
+  table) : nothing, like `image_addr` of the 68030 (the model stopped).
+- **Checked** against the original (bench : new campaign then Enter at the high score table ; state of the
+  bench given to the model) : six images of the animation identical to the pixel (cursor included) ; hovering
+  (TrainSim, door, killboard : status text, cursor) identical.
+- **Done (68030)** : `src/bar.i` (`bar_start`, `bar_step`, `bar_status`, `bar_click`, `bar_finish`) ;
+  VOL.PRG : `bar_play` (a step every 9 ticks of 60 Hz, mouse : status line and cursor, click,
+  Enter, Space ; Esc : exit) after the new campaign ; the door -> the mission (waiting for
+  the barracks), the TrainSim -> a flight against the first opponent (waiting for its choice).
+  `mission.bin`, 9th part : CAMP.000 block 2 ; `images.bin` : RECROOM.VGA blocks 0, 3-11.
+- Model fixed : the end of a script (byte 0xFF) was never seen (signed `m.b`).
+- **Checked** : 68030 against the model (`BAR=1 aff68.py`) : start, 40 steps (mouse on each zone, gestures
+  drawn at random), clicks, end : 0 gap ; against the original (bench) : 58 steps identical to the pixel ;
+  Hatari (`keyseq.sh`) : new campaign then the animated bar.
+- **Next** : the barracks and "Mission Hangar" (`0x38a1d`).
 
-## 2026-10-29 : la chambree (0x38a1d)
-- Modele `tools-py/wc/barracks.py` (nouveau code en anglais) : `start` (decor RECROOM.VGA bloc 0xC,
-  emplacements, ligne d'etat, etat de l'animation tire au hasard comme `0x37d83`), `step` (`0x389f0` :
-  voyants, goutte du robinet, eclaboussure, lampe, ligne d'etat ; horloge `[84B4]`), `status`,
-  `click` (7 "Mission Hangar", 8 "Return to the Bar", "Exit to DOS" : sortie ; emplacements,
-  medailles, "Load a game first." : plus tard), `finish`. Pas encore de parties sauvees sur le
-  Falcon : les 8 emplacements sont vides (comme le SAVEGAME.WLD que l'original fabrique s'il manque).
-- **Verifie** contre l'original (banc : `campaign.txt` jusqu'a la porte du bar ; DGROUP du banc a
-  l'entree de `0x38a1d` donne au modele ; a chaque `0x389f0` l'horloge relevee, l'ecran pris a sa
-  fin) : 748 pas sur 749 identiques au pixel, la souris passant sur toutes les zones (textes d'etat) ;
-  le seul ecart : le curseur au premier pas (le Falcon dessine le sien). Piege du banc : un crochet a
-  l'adresse d'un overlay se declenche aussi quand un autre overlay occupe la place (octets controles).
-- **Fait (68030)** : `src/barracks.i` (`barracks_start`, `barracks_step`, `barracks_status`,
-  `barracks_click`) ; `bar.i` : `zone_at_a0` et `status_text` partages. VOL.PRG : `scene_play`
-  (boucle commune du bar et de la chambree : table de routines et periode ; horloge `84B4` tiree de
-  `clock50` avant chaque pas) ; la porte du bar -> la chambree -> "Mission Hangar" : briefing et
-  mission ; "Return to the Bar" : le bar ; "Exit to DOS", Echap : sortie. `300C` = 1 a la nouvelle
-  campagne (comme `0x404c3`). Curseur : seules ses lignes sont sauvees, remises et reconverties (avant :
-  l'ecran entier a chaque pas ; la chambree fait 30 pas/s). `-DSTART_BARRACKS` : VOL.PRG commence
-  dans la chambree (test sous Hatari). `state68` : zones `1D12`, places `1DE4`, textes `1E04`-`1E5B`,
-  `300C`. `images.bin` : RECROOM.VGA bloc 0xC.
-- **Verifie** : 68030 contre modele (`BARRACKS=1 aff68.py`) : depart, 400 pas (horloge + 2 ticks par
-  pas, souris sur chaque zone), clics avec et sans partie : 0 ecart ; Hatari (`-DSTART_BARRACKS`) :
-  scene animee (goutte, eclaboussure, lampe), environ 25 changements d'ecran par seconde.
-- **Suite** : conversations du bar (`0x34b2e` mode 2), tableau des victoires (`0x375d5`), parties
-  sauvees (`0x38943`, SAVEGAME.WLD), medailles.
+## 2026-10-29 : the barracks (0x38a1d)
+- Model `tools-py/wc/barracks.py` (new code in English) : `start` (scenery RECROOM.VGA block 0xC,
+  slots, status line, state of the animation drawn at random like `0x37d83`), `step` (`0x389f0` :
+  lights, drop of the tap, splash, lamp, status line ; clock `[84B4]`), `status`,
+  `click` (7 "Mission Hangar", 8 "Return to the Bar", "Exit to DOS" : exit ; slots,
+  medals, "Load a game first." : later), `finish`. No saved games on the
+  Falcon yet : the 8 slots are empty (like the SAVEGAME.WLD the original makes if it is missing).
+- **Checked** against the original (bench : `campaign.txt` up to the door of the bar ; DGROUP of the bench at
+  the entry of `0x38a1d` given to the model ; at each `0x389f0` the clock recorded, the screen taken at its
+  end) : 748 steps out of 749 identical to the pixel, the mouse going over all the zones (status texts) ;
+  the only gap : the cursor at the first step (the Falcon draws its own). Trap of the bench : a hook at
+  the address of an overlay also fires when another overlay takes the place (bytes checked).
+- **Done (68030)** : `src/barracks.i` (`barracks_start`, `barracks_step`, `barracks_status`,
+  `barracks_click`) ; `bar.i` : `zone_at_a0` and `status_text` shared. VOL.PRG : `scene_play`
+  (loop shared by the bar and the barracks : table of routines and period ; clock `84B4` taken from
+  `clock50` before each step) ; the door of the bar -> the barracks -> "Mission Hangar" : briefing and
+  mission ; "Return to the Bar" : the bar ; "Exit to DOS", Esc : exit. `300C` = 1 at the new
+  campaign (like `0x404c3`). Cursor : only its lines are saved, put back and converted again (before :
+  the whole screen at each step ; the barracks do 30 steps/s). `-DSTART_BARRACKS` : VOL.PRG starts
+  in the barracks (test under Hatari). `state68` : zones `1D12`, places `1DE4`, texts `1E04`-`1E5B`,
+  `300C`. `images.bin` : RECROOM.VGA block 0xC.
+- **Checked** : 68030 against the model (`BARRACKS=1 aff68.py`) : start, 400 steps (clock + 2 ticks per
+  step, mouse on each zone), clicks with and without a game : 0 gap ; Hatari (`-DSTART_BARRACKS`) :
+  animated scene (drop, splash, lamp), about 25 screen changes per second.
+- **Next** : conversations of the bar (`0x34b2e` mode 2), killboard (`0x375d5`), saved
+  games (`0x38943`, SAVEGAME.WLD), medals.
 
-## 2026-10-29 : conversations du bar (0x34b2e mode 2)
-- Le moteur des repliques (briefing.py / briefing.i, deja verifie sur le briefing et les funerailles)
-  joue aussi les conversations du bar ; complements : scene masquee sur 6 bits, accessoire (bit 0x40,
-  `1661`), fonds 2 et 8 des gros plans (champ d'etoiles derriere le personnage, `165F`), compteur
-  `B0` / `B2` des gros plans (`0x3595f`). Modele `bar.talk` (`talk_start`, `talk_end`).
-- **Verifie** contre l'original : `check_anim.py -b k` (banc : `campaign.txt` jusqu'au bar, clic sur
-  le personnage ; l'etat de l'original pris a l'appel de `0x3af36` par la scene, pour comparer aussi sa
-  mise en place) : Shotglass 8 repliques sur 8, pilote 1 10 sur 10, pilote 2 7 sur 7 identiques image
-  par image ; le briefing toujours 21 sur 21. Pieges de l'outil : les repliques se numerotent depuis le
-  debut de la liste (`[9A6A + 4 k]`), pas depuis la premiere vue (le clic du banc abrege la premiere) ;
-  la recopie doit etre accrochee avant le clic.
-- **Fait (68030)** : briefing.i (memes complements), bar.i (`bar_talk_start`, `bar_talk_end`,
-  `bar_3ef82`, `bar_click` rend 0-2), `mission.bin` parties 9-11 (les trois listes, format des
-  briefings), `images.bin` : RECROOM.VGA bloc 1, TALKING.VGA en entier. VOL.PRG : `scene_play` appelle
-  la routine de la scene pour les resultats 0-2 (`bar_talk` : `replies_loop` avec les conditions,
-  Espace : replique suivante) puis reprend. `-DSTART_BAR` : VOL.PRG commence au bar (serie 1, mission
-  0), souris sur Shotglass (Hatari : Entree lance la conversation). aff68 : SCRIPT deplace en
-  0xA00000 (images.bin depasse 3 Mo).
-- **Verifie** : `BAR=1 aff68.py` : les trois conversations pas a pas (4 824 images), la fin et un pas
-  du bar : 0 ecart ; Hatari : conversation de Shotglass, Espace, retour au bar anime. Echap envoye par
-  `keyseq.sh` n'a pas arrete la conversation (Espace, oui) : a essayer a la main.
-- **Suite** : tableau des victoires (`0x375d5`), parties sauvees (`0x38943`), medailles.
+## 2026-10-29 : conversations of the bar (0x34b2e mode 2)
+- The engine of the lines (briefing.py / briefing.i, already checked on the briefing and the funeral)
+  also plays the conversations of the bar ; additions : scene masked on 6 bits, accessory (bit 0x40,
+  `1661`), backgrounds 2 and 8 of the close-ups (star field behind the character, `165F`), counter
+  `B0` / `B2` of the close-ups (`0x3595f`). Model `bar.talk` (`talk_start`, `talk_end`).
+- **Checked** against the original : `check_anim.py -b k` (bench : `campaign.txt` up to the bar, click on
+  the character ; the state of the original taken at the call of `0x3af36` by the scene, to compare also its
+  set-up) : Shotglass 8 lines out of 8, pilot 1 10 out of 10, pilot 2 7 out of 7 identical image
+  by image ; the briefing still 21 out of 21. Traps of the tool : the lines are numbered from the
+  start of the list (`[9A6A + 4 k]`), not from the first one seen (the click of the bench shortens the first one) ;
+  the copy must be hooked before the click.
+- **Done (68030)** : briefing.i (same additions), bar.i (`bar_talk_start`, `bar_talk_end`,
+  `bar_3ef82`, `bar_click` returns 0-2), `mission.bin` parts 9-11 (the three lists, format of the
+  briefings), `images.bin` : RECROOM.VGA block 1, TALKING.VGA entirely. VOL.PRG : `scene_play` calls
+  the routine of the scene for the results 0-2 (`bar_talk` : `replies_loop` with the conditions,
+  Space : next line) then goes on. `-DSTART_BAR` : VOL.PRG starts in the bar (series 1, mission
+  0), mouse on Shotglass (Hatari : Enter starts the conversation). aff68 : SCRIPT moved to
+  0xA00000 (images.bin exceeds 3 MB).
+- **Checked** : `BAR=1 aff68.py` : the three conversations step by step (4 824 images), the end and a step
+  of the bar : 0 gap ; Hatari : conversation of Shotglass, Space, back to the animated bar. Esc sent by
+  `keyseq.sh` did not stop the conversation (Space did) : to try by hand.
+- **Next** : killboard (`0x375d5`), saved games (`0x38943`), medals.
 
-## 2026-10-29 : tableau des victoires du bar (0x375d5)
-- Modele `bar.killboard` / `killboard_end` : tri de l'ordre `1BBC` (persistant, comme l'original),
-  tableau noir (RECROOM.VGA bloc 2), police 3, grades, noms en majuscules, sorties et victoires ou
-  "KIA" ; delai du double clic (`[84C0]`) entre deux affichages. Contexte de texte : LOCAUX (FC00 ;
-  l'original : sa pile).
-- **Verifie** contre l'original (banc : `campaign.txt` jusqu'au bar, clic sur le tableau ; etat du banc
-  donne au modele) : identique au pixel, et avec un ailier marque mort (`C260`) : "KIA" identique.
-- **Fait (68030)** : `bar_killboard`, `bar_killboard_end` (bar.i) ; VOL.PRG : un clic sur le tableau
-  l'affiche jusqu'a une touche ou un clic nouveaux, puis le bar reprend. `images.bin` : RECROOM.VGA
-  blocs 0-12. `state68` : `1BB8`, `1BBC`. `-DSTART_BOARD` (avec `-DSTART_BAR`) : souris sur le tableau.
-- **Verifie** : `BAR=1 aff68.py` (fiches tirees au hasard, un ailier mort, deux appels dont le second
-  trop tot, la fin et un pas du bar) : 0 ecart ; Hatari : tableau, Espace, retour au bar.
-- **Suite** : parties sauvees (`0x38943`, SAVEGAME.WLD), medailles, retour au bar apres les missions.
+## 2026-10-29 : killboard of the bar (0x375d5)
+- Model `bar.killboard` / `killboard_end` : sort of the order `1BBC` (persistent, like the original),
+  black board (RECROOM.VGA block 2), font 3, ranks, names in capitals, sorties and kills or
+  "KIA" ; delay of the double click (`[84C0]`) between two displays. Text context : LOCALS (FC00 ;
+  the original : its stack).
+- **Checked** against the original (bench : `campaign.txt` up to the bar, click on the board ; state of the bench
+  given to the model) : identical to the pixel, and with a wingman marked dead (`C260`) : "KIA" identical.
+- **Done (68030)** : `bar_killboard`, `bar_killboard_end` (bar.i) ; VOL.PRG : a click on the board
+  shows it until a new key or click, then the bar goes on. `images.bin` : RECROOM.VGA
+  blocks 0-12. `state68` : `1BB8`, `1BBC`. `-DSTART_BOARD` (with `-DSTART_BAR`) : mouse on the board.
+- **Checked** : `BAR=1 aff68.py` (records drawn at random, a dead wingman, two calls of which the second
+  too soon, the end and a step of the bar) : 0 gap ; Hatari : board, Space, back to the bar.
+- **Next** : saved games (`0x38943`, SAVEGAME.WLD), medals, return to the bar after the missions.
 
-## 2026-10-29 : la radio (VID-COM, touches C et 1-9)
-- Modele `tools-py/wc/radio.py` : piles des modes des ecrans, `0x24c6d(1, 4)`, menu (destinataire,
-  message : `0x25aea`, `0x25bdc`, `0x25dc4`, `0x25e36`, `0x25ed8`), effet des messages (`0x267f7`) ;
-  `ia.F_6347` : C et 1-9 ; `instruments.F_24a1f` : mode 4 de l'ecran de droite ; dans le monde du
-  Falcon, `0x24c6d` n'agit que pour (1, 4) (les autres modes : sans effet, comme avant). Non faits
-  (branches non modelisees) : panne de la radio (`0x222fa`), demande d'appontage (`0x26470`),
-  retour a la base pour le role 9, et l'ailier qui rentre ensuite (`0x41ea8`).
-- **Verifie** contre l'original : `check_ia.py -q -s campaign.txt -r "step:touche,..."` (nouvelle
-  option -r : touches au pas N) : `0x25ed8`, `0x267f7`, `0x6347` sans ecart au decollage (4 messages)
-  et en combat (pilote automatique, cible). Un ecart trouve et corrige : apres "Break and attack",
-  `6645` reste a 1.
-- **Fait (68030)** : `src/radio.i` ; loop.i (`F_6347` : C, 1-9, avec AFFICHAGE), instruments.i
-  (mode 4 ; tours sans image : menu refait). `state68` : `8EC8`, `8E4A`, `AD8`-`ADB`, `AE1` (noms des
-  as), `AE9` (textes des messages). Les descripteurs de travail du bar et du TrainSim passent de
-  FC80 / FC90 a FD40 / FD50 : FC80 est dans la copie du texte du cockpit (`LOCALS + 0x74`), que la
-  reponse radio ecrit.
-- **Verifie** : aff68 (`KEYS="t:code,..."`, nouvelle variable : touches au tour t) en campagne, avec
-  le joueur aux points de navigation : 420 tours, messages 10, 7, 11, 9, 7 : 0 ecart ; Hatari
-  (`-DSTART_MISSION` : la mission 1 sans briefing) : menu "VID-COM SYSTEM / To: SPIRIT", choix, reponse
-  de Spirit dans la vue. Piege : `keyseq.sh` (hatari-event keydown) envoie la touche suivante pour 1-9
-  (et Echap : rien) ; releve en memoire (`$3e0`) pour le voir.
-- **Suite** : les autres touches de la campagne (vues F1-F9, carte N, S, H, V, B, M, F12).
+## 2026-10-29 : the radio (VID-COM, keys C and 1-9)
+- Model `tools-py/wc/radio.py` : mode stacks of the screens, `0x24c6d(1, 4)`, menu (recipient,
+  message : `0x25aea`, `0x25bdc`, `0x25dc4`, `0x25e36`, `0x25ed8`), effect of the messages (`0x267f7`) ;
+  `ia.F_6347` : C and 1-9 ; `instruments.F_24a1f` : mode 4 of the right screen ; in the world of the
+  Falcon, `0x24c6d` only acts for (1, 4) (the other modes : without effect, as before). Not done
+  (branches not modelled) : damaged radio (`0x222fa`), landing request (`0x26470`),
+  return to base for role 9, and the wingman going back afterwards (`0x41ea8`).
+- **Checked** against the original : `check_ia.py -q -s campaign.txt -r "step:key,..."` (new
+  option -r : keys at step N) : `0x25ed8`, `0x267f7`, `0x6347` without gap at the take-off (4 messages)
+  and in combat (autopilot, target). A gap found and fixed : after "Break and attack",
+  `6645` stays at 1.
+- **Done (68030)** : `src/radio.i` ; loop.i (`F_6347` : C, 1-9, with DISPLAY), instruments.i
+  (mode 4 ; turns without a frame : menu redone). `state68` : `8EC8`, `8E4A`, `AD8`-`ADB`, `AE1` (names of the
+  aces), `AE9` (texts of the messages). The work descriptors of the bar and of the TrainSim move from
+  FC80 / FC90 to FD40 / FD50 : FC80 is in the copy of the text of the cockpit (`LOCALS + 0x74`), which the
+  radio answer writes.
+- **Checked** : aff68 (`KEYS="t:code,..."`, new variable : keys at turn t) in the campaign, with
+  the player at the navigation points : 420 turns, messages 10, 7, 11, 9, 7 : 0 gap ; Hatari
+  (`-DSTART_MISSION` : mission 1 without briefing) : menu "VID-COM SYSTEM / To: SPIRIT", choice, answer
+  of Spirit in the view. Trap : `keyseq.sh` (hatari-event keydown) sends the next key for 1-9
+  (and Esc : nothing) ; recorded in memory (`$3e0`) to see it.
+- **Next** : the other keys of the campaign (views F1-F9, map N, S, H, V, B, M, F12).
+
+## 2026-10-29 : the source code in English
+- **Decision** (owner) : the whole project in English : code (identifiers, comments, messages), docs,
+  file names, READMEs ; explanations to the owner in French. The binaries stay identical to the bit
+  (only the displayed messages change) ; the regression tests pass. Old names -> new :
+  `docs/english-names.txt` (applied by the kit's `migrate/rename.py`). Falcon-side file names (PRG,
+  DAT, BIN, TXT) keep their names.
