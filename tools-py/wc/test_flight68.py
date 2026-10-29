@@ -4,7 +4,7 @@
 #     en order 68000 : tables du WC.EXE du player, jamais diffuse ; puis les case)
 #   test_flight68.py compare : lit emu/hd/VOLT.BIN (written par VOLT.PRG inside Hatari), compare au
 #     model case par case.
-# Lance par scripts/vol68_test.sh.
+# Lance par scripts/flight68_test.sh.
 import random
 import struct
 import sys

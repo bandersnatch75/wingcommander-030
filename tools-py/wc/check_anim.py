@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Verifie les animations du briefing (briefing.play) contre l'original, image par image : le bench
-# played le briefing de la campagne (scripts/campagne.txt) et releve chaque recopie du buffer de la
+# played le briefing de la campagne (scripts/campaign.txt) et releve chaque recopie du buffer de la
 # scene (9ED6) a l'scrn (TM.DRV [7A5A]) avec la reply en cours (pointeur [bp-4] du repartiteur
 # 0x34b2e) ; pour chaque reply, le model la played sur une copy de la memoire de l'original prise
 # a la last recopie before elle, outside plan (meme state : images, random 3BD0), et ses images
@@ -55,7 +55,7 @@ class MemAnim(MemOrig):
 
 
 def main():
-    lines = (bench.ROOT / "tools-py/wc/scripts/campagne.txt").read_text().splitlines()
+    lines = (bench.ROOT / "tools-py/wc/scripts/campaign.txt").read_text().splitlines()
     talk = int(sys.argv[sys.argv.index("-b") + 1]) if "-b" in sys.argv else None
     if talk is None:
         k = [i for i, l in enumerate(lines) if "click 300 50" in l][0]

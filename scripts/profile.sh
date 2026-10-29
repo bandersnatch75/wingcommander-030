@@ -2,7 +2,7 @@
 # Profil du rendu d'un pas du prototype (profileur de Hatari, VBL 1000 a 2000 : pas le demarrage
 # d'EmuTOS) : le pas PAS rendu sans fin (-DPROFIL_PAS) ; cycles, instructions et defauts du cache
 # d'instructions par routine (tools-py/profile_symbols.py), puis les N adresses les plus couteuses.
-# Usage : scripts/profil.sh [PAS [N]] ; OPTS : options d'assemblage (defaut : 16 bits, ROT, SALE).
+# Usage : scripts/profile.sh [PAS [N]] ; OPTS : options d'assemblage (defaut : 16 bits, ROT, SALE).
 # GARDE=fichier : copie du profil complet (adresses).
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1

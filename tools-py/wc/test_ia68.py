@@ -24,7 +24,7 @@ import mission
 import test_flight
 
 ROOT = Path(__file__).resolve().parents[2]
-STATES = [ROOT / "build/data/etats_combat.npz", ROOT / "build/data/etats_reels.npz"]
+STATES = [ROOT / "build/data/states_combat.npz", ROOT / "build/data/states_real.npz"]
 CASE = ROOT / "build/data/iat.bin"
 OUTPUT = ROOT / "emu/hd/IAT.BIN"
 TABLES = test_flight.TABLES

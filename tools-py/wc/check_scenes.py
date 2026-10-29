@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Verifie la premiere image des scenes du briefing (briefing.scene) contre l'original : le bench played
-# le briefing de la campagne (scripts/campagne.txt) ; a la premiere recopie du buffer de la scene
+# le briefing de la campagne (scripts/campaign.txt) ; a la premiere recopie du buffer de la scene
 # (9ED6) a l'scrn (TM.DRV [7A5A]) faite par une routine de scene (stack : retour inside 0x34b2e), le
 # model dessine la meme scene sur une copy de la memoire de l'original, buffer d'abord rempli d'une
 # colour temoin ; pixels dessines identiques attendus (320 x 128 ; les pixels qu'aucune image ne
@@ -51,7 +51,7 @@ def buffer(ram, ds):
 
 
 def main():
-    lines = (bench.ROOT / "tools-py/wc/scripts/campagne.txt").read_text().splitlines()
+    lines = (bench.ROOT / "tools-py/wc/scripts/campaign.txt").read_text().splitlines()
     k = [i for i, l in enumerate(lines) if "click 300 50" in l][0]
     b = bench.Bench()
     b.play("\n".join(lines[:k + 1]))

@@ -54,7 +54,7 @@ build/tests/PROTO8.PRG build/tests/PROTO16.PRG build/tests/PROTO816.PRG build/te
 build/data/proto.i: tools-py/make_proto.py tools-py/wc/images.py tools-py/wc/container.py tools-py/wc/test_scale.py
 	$(PY) tools-py/make_proto.py build/data
 
-# Test de src/scale.i contre le modele Python (scripts/echelle_test.sh) : cas tires de la copie
+# Test de src/scale.i contre le modele Python (scripts/scale_test.sh) : cas tires de la copie
 # GOG (build/data/echt.bin, jamais diffuse) ; ECHT16 : sortie 16 bits ; ECHB : mesure.
 ECHT_DEPS := src/scale_t.s $(ECH_SRC) src/falcon.i build/data/echt.bin
 build/tests/ECHT.PRG: $(ECHT_DEPS)
@@ -65,12 +65,12 @@ build/tests/ECHB.PRG: $(ECHT_DEPS)
 build/data/echt.bin:
 	$(PY) tools-py/wc/test_scale.py case $(ECHT_N) $(ECHT_GRAINE)
 
-# Test de src/flight.i (logique du vol, 68030) contre le modele Python (scripts/vol68_test.sh) : cas
+# Test de src/flight.i (logique du vol, 68030) contre le modele Python (scripts/flight68_test.sh) : cas
 # et tables tires du WC.EXE de la copie GOG (build/data/volt.bin, jamais diffuse).
 build/tests/VOLT.PRG: src/flight_t.s src/flight.i src/falcon.i build/data/volt.bin
 build/data/volt.bin:
 	$(PY) tools-py/wc/test_flight68.py case 500 1
-# Etude du DSP en coprocesseur (scripts/geom_test.sh, docs/dsp_geometrie.md) : geom.a56 contre le
+# Etude du DSP en coprocesseur (scripts/geom_test.sh, docs/dsp_geometry.md) : geom.a56 contre le
 # modele et flight.i (temps de chacun)
 build/tests/DSPT.PRG: src/dspt.s src/flight.i src/falcon.i build/data/volt.bin build/data/dspt.bin \
 	build/data/geom.dsp build/data/loader.boot
@@ -83,7 +83,7 @@ build/data/%.dsp: src/%.a56 tools-py/dsp.py
 	$(PY) tools-py/dsp.py $< $@
 build/data/%.boot: build/data/%.dsp	# (ecrite par dsp.py avec le .dsp)
 	@test -f $@
-# Fonctions d'un objet sur des etats de parties reelles (scripts/vol68_objet.sh)
+# Fonctions d'un objet sur des etats de parties reelles (scripts/flight68_object.sh)
 build/tests/VOLO.PRG: src/flight_o.s src/flight.i src/falcon.i build/data/volo.bin
 build/data/volo.bin:
 	$(PY) tools-py/wc/test_objet68.py states 6
@@ -132,7 +132,7 @@ build/tests/VOLBD.PRG: OPTS := -DBENCH=1 -DDIAG=1
 build/tests/VOLBD.PRG: $(VOL_DEPS) src/diag.i src/diag_code.i
 build/tests/VOLB8.PRG: $(VOL_DEPS)
 build/tests/VOLD.PRG: $(VOL_DEPS) src/diag.i src/diag_code.i
-# projection sur le DSP (-DDSP_GEOM, docs/dsp_geometrie.md)
+# projection sur le DSP (-DDSP_GEOM, docs/dsp_geometry.md)
 GEOM_DEPS := $(VOL_DEPS) build/data/geom.dsp build/data/loader.boot build/data/geom_tab.bin
 build/tests/VOLG.PRG: OPTS := -DDSP_GEOM=1
 build/tests/VOLG.PRG: $(GEOM_DEPS)
@@ -154,10 +154,10 @@ build/data/images.bin: tools-py/wc/make_images.py tools-py/wc/state68.py
 	$(PY) tools-py/wc/make_images.py
 build/data/flight_state.bin: tools-py/wc/make_vol.py tools-py/wc/state68.py tools-py/wc/start_state.py
 	$(PY) tools-py/wc/make_vol.py $(VOL_ETAT)
-build/data/iat.bin: | build/data/etats_combat.npz
+build/data/iat.bin: | build/data/states_combat.npz
 	$(PY) tools-py/wc/test_ia68.py case 1
 	cp build/data/iat_lots/LOT0.BIN $@
-build/data/etats_combat.npz:
+build/data/states_combat.npz:
 	$(PY) tools-py/wc/capture_combat.py 8 1000
 
 # Outils de test sur vraie machine (docs/hardware-tests.md, sections M et R)

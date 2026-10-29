@@ -50,7 +50,7 @@ lancement) et conversations, campagne a embranchements selon les resultats.
   processeur (**a confirmer** : chercher une horloge (PIT, int 8) dans le code ; decide la
   conversion en ticks de 50 Hz).
 - Copie dans `orig/gog` ; manifeste (91 fichiers hors PDF et configuration DOSBox, 7 812 380
-  octets) : `data/gog_manifeste.txt`. Tous les noms sont en 8.3 (copiables tels quels sur le Falcon).
+  octets) : `data/gog_manifest.txt`. Tous les noms sont en 8.3 (copiables tels quels sur le Falcon).
 - Manuel et cartes de reference en PDF (`manual.pdf`, `Ships Blueprints.pdf`...).
 
 ### Amiga CD32
@@ -464,7 +464,7 @@ image VGA de reference). Observe : intro, menus, bar, TrainSim et combat identiq
   pas (`-p states.npz`, `tools-py/wc/state.py`). **Compteur Time du TrainSim : DGROUP:9D96**, -1 a
   chaque pas (confirme sur tous les pas : le point d'arret compte bien les pas) ; ~20 pas/s de
   jeu, comme DOSBox.
-- **Parcours vers le combat** (`tools-py/wc/scripts/simulateur.txt`, 2 370 ticks, ~8 s de calcul) :
+- **Parcours vers le combat** (`tools-py/wc/scripts/simulator.txt`, 2 370 ticks, ~8 s de calcul) :
   Echap x 3 (intro), clic "Start Vega Campaign" (170, 55) : **une nouvelle campagne commence au
   TrainSim** (explosion et "Game Over" scriptes, comme le dit le manuel), nom et indicatif au
   clavier, tableau des scores, Entree -> bar ; TrainSim a gauche (50, 120) ; "SELECT ENEMY" : Salthi
@@ -656,7 +656,7 @@ en DGROUP `84A4..8510`) :
 ### Preparation d'une mission du TrainSim (2026-10-24, banc : en cours)
 Pour que le Falcon construise lui-meme l'etat du premier pas (au lieu d'un etat capture), il faut
 ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce qu'il a fait avant.
-- **Ecarts mesures** (banc, `scripts/simulateur.txt`, DGROUP compare) : fichier WC.EXE -> programme
+- **Ecarts mesures** (banc, `scripts/simulator.txt`, DGROUP compare) : fichier WC.EXE -> programme
   charge : 37 zones (pointeurs de segment reloges, zone non initialisee `D6B0-FFFF`, pile) ;
   charge -> ecran du choix de l'adversaire : 8 779 octets (menus, campagne, et le vol scripte du
   debut de campagne : explosion et "Game Over") ; choix -> premier pas : 4 436 octets. Parmi les
@@ -712,7 +712,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   teste a zero et recopie par la logique ; `0x3f587`, `0x307f9`, `0x3e96f`).
 
 ### Premiere mission de la campagne (2026-10-25)
-- **Parcours** (`tools-py/wc/scripts/campagne.txt`, banc) : comme le TrainSim jusqu'au bar, puis la
+- **Parcours** (`tools-py/wc/scripts/campaign.txt`, banc) : comme le TrainSim jusqu'au bar, puis la
   chambree (porte du fond a droite, 295, 70), "Mission Hangar" (300, 50) : briefing de la mission 1
   du systeme Enyo (Halcyon, Spirit en ailiere, 3 points de navigation ; ~6 000 ticks), decollage
   (SCRAMBLE), vol (premier pas au tick 8 620 ; cockpit du Hornet, `PCSHIP.V00`).
@@ -798,7 +798,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
 - **Grands vaisseaux** (type 13, Tiger's Claw : classe 8) : decision `0x4334e` (sequenceur, puis
   l'ordre ; -1 : rien, sauf la classe 0x15) ; images (`0x294c0`) : quand l'image change (`BFE0`),
   pointeur pris dans le cache de la classe (`D94 + 0x94 k`) ou lu dans le fichier `0x16 + ship_class`.
-- **Verification** (`check_ia.py -s tools-py/wc/scripts/campagne.txt 400`) : **400 pas sur 400
+- **Verification** (`check_ia.py -s tools-py/wc/scripts/campaign.txt 400`) : **400 pas sur 400
   identiques** (`0x5515` et toutes les fonctions modelisees, 0 ecart, aucune branche non
   modelisee) ; `-p -s` : la preparation, le lancement et le debut de la boucle
   (`mission.F_mission(1, 0)`) contre l'original, pile reellement utilisee exclue.
@@ -842,7 +842,7 @@ ce que l'original fait entre le choix de l'adversaire et le premier pas, et ce q
   `SPIRIT`...) sont recopiees du DGROUP du fichier (`180C`) en `9912`, adresses en `98CA` ; le
   joueur en `9A42` (`[C240]`) : nom, indicatif (+0xE), grade (+0x1E), donnes par le joueur a la fin
   du premier simulateur de vol (valeurs par defaut de l'original : Blair / Maverick).
-- **Verification** : `check_pc.py -n -r -s campagne.txt 600` (joueur place au point choisi tous les
+- **Verification** : `check_pc.py -n -r -s campaign.txt 600` (joueur place au point choisi tous les
   100 pas, message radio force tous les 60) : tous les sites 0 ecart, aucune branche non
   modelisee ; l'horloge `84B4` changee pendant un site est rejouee avec chacune de ses valeurs ;
   table des touches (`79B9 + code`) ecrite par l'interruption du clavier : hors comparaison.

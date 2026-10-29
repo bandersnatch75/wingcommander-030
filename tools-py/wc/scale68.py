@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # src/scale.i (68030) execute inside Unicorn (68040, sur l'hote) et compare au model scale.py :
 # des milliers de case en quelques secondes, without Hatari (verification fast pendant l'ecriture ;
-# le test de reference rest scripts/echelle_test.sh, inside Hatari). La routine est assemblee en
+# le test de reference rest scripts/scale_test.sh, inside Hatari). La routine est assemblee en
 # binary raw (une seule section, a $1000) inside build/u68/.
 #   scale68.py [N [GRAINE [BPP [SMIN SMAX [DROITS]]]]] (scales 8.8 de SMIN a SMAX - 1 ; DROITS = 1 :
 #   angles 0, 90, 180, 270 aussi)

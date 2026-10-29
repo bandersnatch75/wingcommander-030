@@ -29,7 +29,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - Ce que fournit le joueur : le dossier `game` de GOG (`WC.EXE`, `SM2.EXE`, `GAMEDAT\` : 85
   fichiers, 6,9 Mo, noms 8.3), copie tel quel a cote de `WINGCOM.PRG` (proposition, a confirmer).
 - Consequences :
-  1. **Reconnaissance de la version** : manifeste versionne `data/gog_manifeste.txt` (nom, taille,
+  1. **Reconnaissance de la version** : manifeste versionne `data/gog_manifest.txt` (nom, taille,
      md5 : des empreintes, pas de donnees ; `tools-py/wc/manifest.py`). Sur le Falcon : tailles +
      somme de controle rapide (md5 trop lent sur 6,9 Mo ? a mesurer), table generee depuis le
      manifeste ; version inconnue -> message clair, pas de plantage. `SAVEGAME.WLD` et les `.CFG`
@@ -113,7 +113,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
   du 68060 (produits 64 bits en mots de 16 bits, divisions bit a bit).
 - **Cadence** : inchangee (decision du 2026-10-21) : la logique tourne sur `clock50`, un pas de
   l'original tous les 2 ticks (25 pas/s), separee du rendu.
-- **Verification** : `scripts/vol68_test.sh [N [GRAINE]]` : Python tire N cas par routine
+- **Verification** : `scripts/flight68_test.sh [N [GRAINE]]` : Python tire N cas par routine
   (`build/data/volt.bin`), `VOLT.PRG` les calcule dans Hatari, Python compare au modele. Premiere
   etape (`src/flight.i`) : fmul, fdiv, facteur d'hypotenuse, longueur, hasard, racine, cosinus /
   sinus, arc cosinus / sinus, produits scalaire et vectoriel, normalisation : 33 000 cas, 0 ecart.
@@ -123,7 +123,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
 - Deuxieme etape (meme jour) : **fonctions d'un objet** (`src/flight.i`) : rotations (`0x2b155`),
   mouvement (`0x2b1e0`, etats 1, 3, 5, 6 ; son de la postcombustion, pas d'acceleration du
   joueur), actionneur (`0x2ceb6`, etat 8), consigne (`0x2d09b`, `0x2d124`), postcombustion
-  (`0x2f80d`). Verifiees sur des **etats de parties reelles** : `scripts/vol68_objet.sh [GRAINE]`
+  (`0x2f80d`). Verifiees sur des **etats de parties reelles** : `scripts/flight68_object.sh [GRAINE]`
   (`STATES=n` : n instantanes par adversaire captures dans le banc, le joueur tirant) ; chaque
   fonction appliquee a chaque objet concerne, plus des variantes forcees (etat, minuteur, roulis,
   `C364`) pour les branches rares ; champs de l'objet et etat global touches compares : 48 etats,
@@ -344,7 +344,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
 ## 2026-10-25 : etat de depart d'une mission de la campagne (Enyo 1)
 
 - Meme methode que l'etape B du TrainSim : etat de la tete releve sur l'original
-  (`STAGE=emu/stages/campagne_1_0.pkl check_ia.py -p -s tools-py/wc/scripts/campagne.txt 1` : la tete
+  (`STAGE=emu/stages/campagne_1_0.pkl check_ia.py -p -s tools-py/wc/scripts/campaign.txt 1` : la tete
   est l'entree de `0x305c7(1, 0)`, appelee par `0x40514`), puis `start_state.py` : la preparation, le
   lancement (`0x3c0bb`), le debut de la boucle et 400 tours (entrees scriptees : 2 000 tours jouent
   sans branche non modelisee) lisent avant de l'ecrire 2 328 octets, dont 204 different du WC.EXE
@@ -829,7 +829,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
   `click` (7 "Mission Hangar", 8 "Return to the Bar", "Exit to DOS" : sortie ; emplacements,
   medailles, "Load a game first." : plus tard), `finish`. Pas encore de parties sauvees sur le
   Falcon : les 8 emplacements sont vides (comme le SAVEGAME.WLD que l'original fabrique s'il manque).
-- **Verifie** contre l'original (banc : `campagne.txt` jusqu'a la porte du bar ; DGROUP du banc a
+- **Verifie** contre l'original (banc : `campaign.txt` jusqu'a la porte du bar ; DGROUP du banc a
   l'entree de `0x38a1d` donne au modele ; a chaque `0x389f0` l'horloge relevee, l'ecran pris a sa
   fin) : 748 pas sur 749 identiques au pixel, la souris passant sur toutes les zones (textes d'etat) ;
   le seul ecart : le curseur au premier pas (le Falcon dessine le sien). Piege du banc : un crochet a
@@ -854,7 +854,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
   joue aussi les conversations du bar ; complements : scene masquee sur 6 bits, accessoire (bit 0x40,
   `1661`), fonds 2 et 8 des gros plans (champ d'etoiles derriere le personnage, `165F`), compteur
   `B0` / `B2` des gros plans (`0x3595f`). Modele `bar.talk` (`talk_start`, `talk_end`).
-- **Verifie** contre l'original : `check_anim.py -b k` (banc : `campagne.txt` jusqu'au bar, clic sur
+- **Verifie** contre l'original : `check_anim.py -b k` (banc : `campaign.txt` jusqu'au bar, clic sur
   le personnage ; l'etat de l'original pris a l'appel de `0x3af36` par la scene, pour comparer aussi sa
   mise en place) : Shotglass 8 repliques sur 8, pilote 1 10 sur 10, pilote 2 7 sur 7 identiques image
   par image ; le briefing toujours 21 sur 21. Pieges de l'outil : les repliques se numerotent depuis le
@@ -877,7 +877,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
   tableau noir (RECROOM.VGA bloc 2), police 3, grades, noms en majuscules, sorties et victoires ou
   "KIA" ; delai du double clic (`[84C0]`) entre deux affichages. Contexte de texte : LOCAUX (FC00 ;
   l'original : sa pile).
-- **Verifie** contre l'original (banc : `campagne.txt` jusqu'au bar, clic sur le tableau ; etat du banc
+- **Verifie** contre l'original (banc : `campaign.txt` jusqu'au bar, clic sur le tableau ; etat du banc
   donne au modele) : identique au pixel, et avec un ailier marque mort (`C260`) : "KIA" identique.
 - **Fait (68030)** : `bar_killboard`, `bar_killboard_end` (bar.i) ; VOL.PRG : un clic sur le tableau
   l'affiche jusqu'a une touche ou un clic nouveaux, puis le bar reprend. `images.bin` : RECROOM.VGA
@@ -893,7 +893,7 @@ dans `CLAUDE.md` (Decisions d'architecture).
   Falcon, `0x24c6d` n'agit que pour (1, 4) (les autres modes : sans effet, comme avant). Non faits
   (branches non modelisees) : panne de la radio (`0x222fa`), demande d'appontage (`0x26470`),
   retour a la base pour le role 9, et l'ailier qui rentre ensuite (`0x41ea8`).
-- **Verifie** contre l'original : `check_ia.py -q -s campagne.txt -r "step:touche,..."` (nouvelle
+- **Verifie** contre l'original : `check_ia.py -q -s campaign.txt -r "step:touche,..."` (nouvelle
   option -r : touches au pas N) : `0x25ed8`, `0x267f7`, `0x6347` sans ecart au decollage (4 messages)
   et en combat (pilote automatique, cible). Un ecart trouve et corrige : apres "Break and attack",
   `6645` reste a 1.

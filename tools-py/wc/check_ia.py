@@ -12,7 +12,7 @@
 # le porte-avions (rayon + 400), face a lui, B8 / C9C = 1 (landing) ; -g : fonctions des overlays
 # reconnues a chaque instruction (slow ; overlays deplaces after leur read) ; -q : ni touches ni souris au random (le parcours du script) ; -p : hooks placed before
 # le clic sur l'opponent (preparation de la mission, 0x305c7, puis STEP step) ; -s SCRIPT : other
-# parcours jusqu'au flight (scripts/campagne.txt : premiere mission de la campagne).
+# parcours jusqu'au flight (scripts/campaign.txt : premiere mission de la campagne).
 import random
 import struct
 import sys
@@ -213,7 +213,7 @@ LONGS = {0x4868F: (1, 2, 3), 0x2D09B: (1,), 0x2D124: (1,), 0x8CD1: (0, 1), 0x8BA
          0x44018: (2,), 0x39424: (4,), 0x40B68: (1,), 0x40A69: (2,)}   # arguments 32 bits (indices des arguments longs)
 
 
-# campagne (scripts/campagne.txt) : tick d'before la preparation de la mission (after le briefing)
+# campagne (scripts/campaign.txt) : tick d'before la preparation de la mission (after le briefing)
 PREP_CAMPAIGN = 8300
 
 # scrn "SELECT ENEMY" du TrainSim
@@ -290,7 +290,7 @@ def main():
         elif a[0] == "-q":               # step de touches au random (cinematiques : une touche abrege)
             quiet = True
             a = a[1:]
-        elif a[0] == "-s":                 # other parcours (scripts/campagne.txt : flight de la campagne)
+        elif a[0] == "-s":                 # other parcours (scripts/campaign.txt : flight de la campagne)
             fname = a[1]
             a = a[2:]
         elif a[0] == "-p":                 # preparation de la mission comprise
@@ -317,7 +317,7 @@ def main():
     if force is not None and 0x477E8 not in choice:
         choice.append(0x477E8)
     b = bench.Bench()
-    script = (bench.ROOT / "tools-py/wc/scripts/simulateur.txt").read_text()
+    script = (bench.ROOT / "tools-py/wc/scripts/simulator.txt").read_text()
     if fname and prep:                 # (campagne : jusqu'au clic sur "Mission Hangar")
         lines = Path(fname).read_text().splitlines()
         b.play("\n".join(lines[:[k for k, x in enumerate(lines) if "click 300 50" in x][0]]))

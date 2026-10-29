@@ -1261,7 +1261,7 @@ F_28d7b:
 	LEAVE_L
 ;
 	ifd	DSP_GEOM
-; F_28d7b avec la projection sur le DSP (commande 7 de geom.a56, docs/dsp_geometrie.md) : passe A
+; F_28d7b avec la projection sur le DSP (commande 7 de geom.a56, docs/dsp_geometry.md) : passe A
 ; (objet par objet, memes tests que l'original) : type, v, rayon, taille envoyes ; passe B (dans
 ; l'ordre des objets, entrelacee avec A des qu'un resultat est arrive) : toutes les ecritures de
 ; l'original, dans le meme ordre (F_29246 et p_vue_objet n'ecrivent que dans l'objet i et l'objet

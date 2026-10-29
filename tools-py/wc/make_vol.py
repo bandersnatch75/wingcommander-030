@@ -22,7 +22,7 @@ def main():
     output = ROOT / "build/data/flight_state.bin"
     if a[:1] == ["capture"]:
         n = int(a[1]) if len(a) > 1 else 0
-        states = np.load(ROOT / "build/data/etats_combat.npz")["dgroup"]
+        states = np.load(ROOT / "build/data/states_combat.npz")["dgroup"]
         output.write_bytes(state68.convert(bytes(states[n])))
         print(f"state capture {n} sur {len(states)} -> {output.relative_to(ROOT)}")
         return

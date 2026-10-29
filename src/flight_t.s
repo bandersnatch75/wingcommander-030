@@ -1,6 +1,6 @@
 ; flight_t.s - test de src/flight.i (logique du vol, 68030) contre le modele Python : les cas de
 ; build/data/volt.bin (tools-py/wc/test_flight68.py cas) sont calcules un par un, les resultats
-; ecrits dans C:\VOLT.BIN ; puis test_flight68.py comparer (scripts/vol68_test.sh).
+; ecrits dans C:\VOLT.BIN ; puis test_flight68.py comparer (scripts/flight68_test.sh).
 ; volt.bin : etat du vol (64 Ko, tables comprises, ordre 68000), nombre de cas (mot), puis par
 ; cas : operation (mot), 0 (mot), 6 mots longs d'entree. Sortie : 4 mots longs par cas.
 

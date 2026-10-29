@@ -25,7 +25,7 @@
 ; manche (bouton gauche : tir, droit : roulis), Echap = fin.
 ; Sortie : message (fin du vol et AE, ou branche non modelisee et son code ; nombre de tours).
 ; -DAUTOTEST=1 (VOLT... ) : commandes simulees (captures sans intervention), Echap au tour 400
-; (-DPROFIL : sans fin, scripts/profil_vol.sh).
+; (-DPROFIL : sans fin, scripts/profile_flight.sh).
 
 	ifnd	SANS_AFFICHAGE
 DISPLAY	equ	1
@@ -2166,7 +2166,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"diag_code.i"
 	ifd	DSP_GEOM
 ; DSP : chargeur par Dsp_ExecBoot (remet le DSP a zero), geom.a56 par le port hote, type 3 (fin),
-; puis les tables des facteurs (commande 4 ; docs/dsp_geometrie.md)
+; puis les tables des facteurs (commande 4 ; docs/dsp_geometry.md)
 dg_load:
 	movem.l	d0-d2/a0-a2,-(sp)
 	clr.w	-(sp)

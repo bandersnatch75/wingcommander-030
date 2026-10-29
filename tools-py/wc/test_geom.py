@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Etude du DSP en coprocesseur (docs/dsp_geometrie.md) : src/geom.a56 (fmul, fdiv, length au bit
+# Etude du DSP en coprocesseur (docs/dsp_geometry.md) : src/geom.a56 (fmul, fdiv, length au bit
 # near) contre le model (flight.py), et time du DSP (aller-retour par le port hote) et du 68030 (flight.i)
 # sur les memes case. scripts/geom_test.sh.
 #   test_geom.py case [N [GRAINE]] : N case par operation -> build/data/dspt.bin ; tables des facteurs

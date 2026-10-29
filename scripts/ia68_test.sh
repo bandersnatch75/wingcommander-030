@@ -9,7 +9,7 @@
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1
 PY=tools/venv/bin/python
-if [ -n "$STATES" ] || [ ! -f build/data/etats_combat.npz ]; then
+if [ -n "$STATES" ] || [ ! -f build/data/states_combat.npz ]; then
   $PY tools-py/wc/capture_combat.py 8 1000 || exit 1
 fi
 $PY tools-py/wc/test_ia68.py case "${1:-1}" ${2:+"$2"} || exit 1

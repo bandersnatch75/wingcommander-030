@@ -99,7 +99,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   routine generique pour les huit gestionnaires de l'original (table `scl_gest` : ils ne different
   que par des signes) ; sortie 8 bits (index) ou 16 bits (couleur par la palette).
 - **Verification, 0 ecart** contre le modele `tools-py/wc/scale.py` (lui-meme verifie contre le
-  code original) : dans Hatari, `scripts/echelle_test.sh` (ECHT.PRG / ECHT16.PRG : 1 300 cas
+  code original) : dans Hatari, `scripts/scale_test.sh` (ECHT.PRG / ECHT16.PRG : 1 300 cas
   tires, 8 et 16 bits, decoupes pres des bords) ; sur l'hote, `tools-py/wc/scale68.py` (la
   routine dans Unicorn : 10 000 cas en quelques secondes). Le test detecte des erreurs
   volontaires (rebouchage du coin oublie, comparaison non signee, compteur de sortie ignore : 7 a
@@ -155,7 +155,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   prochaine retenue depuis la fraction f, M[c][j] = j x c) ; a chaque evenement, k = min(T[cos'][fx],
   T[sin'][fy]), les k - 1 pixels sans retenue sautes d'un coup. Exact (0 ecart, saut force partout
   ou jamais ; erreur volontaire detectee : 55 % des cas faux), mais **pas plus rapide** :
-  `scripts/echelle_mesure.sh` (us par image, Hatari, 150 cas par plage, table faite hors mesure) :
+  `scripts/scale_measure.sh` (us par image, Hatari, 150 cas par plage, table faite hors mesure) :
 
 | echelles (8.8) | sans saut | saut, seuil 48 | saut, seuil 96 |
 |---|---|---|---|
@@ -190,7 +190,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   pas 125, les memes pixels etaient traites plusieurs fois (40,1 ms au lieu de 36,9). Les etoiles
   sous le cockpit opaque sont retirees des donnees (jamais visibles, mais plus recouvertes a chaque
   image) : 75 au lieu de 100.
-- **Rendu identique** : `scripts/sale_verif.sh` rend les pas 0 a n a la suite dans les deux ecrans
+- **Rendu identique** : `scripts/dirty_check.sh` rend les pas 0 a n a la suite dans les deux ecrans
   (`-DFREEZE=n -DSUITE=1`), avec et sans `SALE` : 0 pixel d'ecart aux pas 3, 51, 125, 200, 249.
 
 | ms par image (Hatari, 16 bits, rotation) | avant | rectangles sales |
@@ -217,12 +217,12 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   (voir plus bas).
 - Verification, **0 ecart** : Unicorn (`tools-py/wc/scale68.py`, plus de 40 000 cas : chaque
   famille decoupee seule, segments et colonnes ; angles droits en 8 et 16 bits ; 54 cas du defaut
-  des 128 pixels) ; Hatari (`scripts/echelle_test.sh`, `S="2 1024 1"` : 1 600 cas). Erreurs
+  des 128 pixels) ; Hatari (`scripts/scale_test.sh`, `S="2 1024 1"` : 1 600 cas). Erreurs
   volontaires detectees. Le 68030 a revele une inexactitude du **modele Python** : a x = -1,
   l'original ecrit a la fin de la ligne precedente (adresse lineaire), le modele ecrivait en
   (319, y) ; corrige (`scale.py`), le modele reste a 0 ecart contre l'original.
 - Rectangles sales : boite de l'original + 1 pixel (et toute la largeur au bord de l'ecran : ce
-  pixel en x = -1) ; `scripts/sale_verif.sh` : 0 ecart.
+  pixel en x = -1) ; `scripts/dirty_check.sh` : 0 ecart.
 - **Mesure** (Hatari, 16 bits, `-DROT=1` : tous les vaisseaux tournes, le vaisseau 0 agrandi
   compris) :
 
@@ -241,7 +241,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   a chaque ligne d'ecran, pas de chemin rapide).
 
 ### Optimisation guidee par le profileur de Hatari (2026-10-22)
-- `scripts/profil.sh [STEP [N]]` : le pas PAS rendu sans fin (`-DPROFIL_PAS`), profil de Hatari
+- `scripts/profile.sh [STEP [N]]` : le pas PAS rendu sans fin (`-DPROFIL_PAS`), profil de Hatari
   (cycles et defauts du cache d'instructions par adresse). Lecon : **le cache d'instructions
   (256 octets) decide**. Au pas 125, 17 % des instructions ratent le cache, chaque defaut coutant
   une lecture en ST-RAM.
@@ -272,13 +272,13 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   mesures seulement : le TOS ne change plus l'ecran) : **~0,5 ms de gain seulement** (rectangles
   sales : moyenne 41,0 -> 40,5 ms, pire pas 48,9 -> 48,3 ms). Les ~13 % de cycles vus dans la ROM
   du TOS etaient un artefact : le profil comptait le demarrage d'EmuTOS (qui interroge la
-  disquette) ; `scripts/profil.sh` ne profile plus que les VBL 1000 a 2000. Les mesures du
+  disquette) ; `scripts/profile.sh` ne profile plus que les VBL 1000 a 2000. Les mesures du
   prototype representent donc bien le jeu. **Vraie marge : environ 0 en moyenne, 8 ms qui manquent
   au pire pas.**
 - Profil corrige du pire pas (125, rectangles sales) : effacement des vitres dans les rectangles
   9 %, cockpit recopie 6,5 % (le grand vaisseau couvre presque toute la bande), puis les ecritures
   de pixels des vaisseaux et les tetes de segment.
-- `tools-py/profile_symbols.py` (appele par `scripts/profil.sh`) : profil regroupe par routine
+- `tools-py/profile_symbols.py` (appele par `scripts/profile.sh`) : profil regroupe par routine
   (cycles, instructions, cycles par instruction, defauts du cache). Au pas 125 : phases de
   `dec_s5e` 28 % (1,5 cycle par instruction), mais les chemins par segment et par ligne
   (boucle des lignes de `rot_enlarged`, `dc_tete*`, `dc_registres`, `enl_advance`,
@@ -313,7 +313,7 @@ ms par image ; moyenne sur les 250 pas du scenario, et pire pas (125) repete 100
   **Pire pas 46,2 -> 45,7 ms, moyenne 39,9 -> 39,3 ms** ; `dec_s5e` 27,6 -> 26,1 % des cycles ;
   0 ecart (familles decoupees, echelle68, echelle_test, sale_verif 3 / 51 / 125 / 200).
 - **Preparation des traces decoupes en registres** (2026-10-22). Profil par instruction
-  (`GARDE=fname scripts/profil.sh`) : au pas 125, la preparation de chaque segment (tete
+  (`GARDE=fname scripts/profile.sh`) : au pas 125, la preparation de chaque segment (tete
   `dc_tete*`, entrees, fins en x / y, `dc_registres`) coutait ~1 130 cycles (138 segments par
   image : ~9,8 ms). Executee une fois par segment, elle n'est jamais dans le cache
   d'instructions : ~7 cycles par mot long de code, le cout suit le nombre d'octets executes. La
@@ -373,7 +373,7 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
   les ecritures deviennent `move.b (a3),(a4)+` (macros `SCL_COUL6`, `SCL_ECRP`, `SCL_SCR`, pas en x
   par `SCL_BPP`, second ajout de x `SCL_X2`) : aucun registre a liberer dans les boucles.
 - **0 ecart** : `scale68.py` (Unicorn) 10 000 cas en 8 bits (echelles 2 a 2048, angles droits
-  compris, 70 % pres d'un bord : traces decoupes), `echelle_test.sh` (Hatari) 800 agrandissements
+  compris, 70 % pres d'un bord : traces decoupes), `scale_test.sh` (Hatari) 800 agrandissements
   en 8 bits et 600 cas en 16 bits (pas de regression).
 
 ## Affichage du vol en 68030 : le vrai cockpit dans VOL.PRG (R3, 2026-10-24)
@@ -415,7 +415,7 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
   | conversion en true color | 16,8 | 9,8 | 7,8 | **7,5** |
   | **total** | 51,7 | 43,7 | 40,1 | **39,0** |
 
-  Profil en vol (`scripts/profil_vol.sh`, VBL 600-1100, apres le lancement) : 15 % d'attente de la
+  Profil en vol (`scripts/profile_flight.sh`, VBL 600-1100, apres le lancement) : 15 % d'attente de la
   VBL, conversion 12 %, recopie de la vue 9 %, caracteres 8 % ; logique du vol ~25 %.
 - **Limite** : Hatari n'emule pas le vol de bus du Videl ; en true color 320x200 il lit 6,4 Mo/s en
   ST-RAM : la vraie machine sera plus lente (test V1, `docs/hardware-tests.md`). Pistes si le
@@ -453,9 +453,9 @@ a revoir apres les tests P1-P5 sur vrai Falcon.
   reference haute (25 tours/s tenus), le 68030 a rendre acceptable.
 
 ## Optimisation du vol, lot 1 (2026-10-24, sous Hatari)
-Profileur de Hatari (`scripts/profil_vol.sh`, `-DIMAGE_SUR=1`), exactitude gardee : `aff68.py`
+Profileur de Hatari (`scripts/profile_flight.sh`, `-DIMAGE_SUR=1`), exactitude gardee : `aff68.py`
 (ecran en index, avec `SAUT=n`), `-DVERIF_TC` (image true color = ecran en index, 0 pixel faux ;
-une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
+une erreur volontaire est bien vue), `flight68_test.sh`, `ia68_test.sh 1 23`.
 - Recopie de la vue directe en true color (`su_copy`, `disp_tc`) : chaque groupe de 4 pixels
   compare a l'ecran en index, ecrit (index et RGB565) s'il a change ; ces lignes ne passent plus
   par la conversion : conversion 7,3 -> 3,0 ms.
@@ -465,7 +465,7 @@ une erreur volontaire est bien vue), `vol68_test.sh`, `ia68_test.sh 1 23`.
 - `surface` gardee tant que le descripteur ne change pas (12 octets compares).
 - `flight_fmul` / `flight_fdiv` par `mulu.l` / `divu.l` 64 bits sur 68030 / 68040 (`flight_fast`, pas
   sur 68060) ; division de l'original gardee pour b = 0 et les quotients de plus de 32 bits ; 0
-  ecart sur 200 000 cas (Unicorn, modele 68030) et `vol68_test.sh`. Sous Hatari : fdiv 0,59 ->
+  ecart sur 200 000 cas (Unicorn, modele 68030) et `flight68_test.sh`. Sous Hatari : fdiv 0,59 ->
   0,37 ms ; fmul egal (Hatari compte peu les `mulu.w` ; le vrai 030 non).
 - Hatari : tour dessine 38,8 -> ~33,5 ms ; tour sans image ~10 ms. Hatari est deja en mode exact
   (`--cpu-exact`, `--data-cache` : memes chiffres) ; sur le vrai Falcon la logique coute ~3 fois

@@ -2,11 +2,11 @@
 # Test des fonctions d'un objet de src/flight.i (rotations 0x2b155, motion 0x2b1e0, actuator
 # 0x2ceb6, setpoint 0x2d09b / 0x2d124, afterburner 0x2f80d) contre le model (ia.py, flight.py),
 # sur des states tires de parties reelles du bench (les four adversaires, le player tirant) :
-#   test_objet68.py states [PAR_ADVERSAIRE] : capture -> build/data/etats_reels.npz (DGROUP)
+#   test_objet68.py states [PAR_ADVERSAIRE] : capture -> build/data/states_real.npz (DGROUP)
 #   test_objet68.py case [GRAINE] : case -> build/data/volo.bin (states en order 68000 : jamais diffuse)
 #   test_objet68.py compare : emu/hd/VOLO.BIN (VOLO.PRG inside Hatari) contre le model.
 # Variantes : state ou timer de l'objet forced (afterburner, states 3, 5, 6, 8) pour couvrir les
-# branches rares. Lance par scripts/vol68_objet.sh.
+# branches rares. Lance par scripts/flight68_object.sh.
 import random
 import struct
 import sys
@@ -18,7 +18,7 @@ import state68
 import test_flight
 
 ROOT = Path(__file__).resolve().parents[2]
-STATES = ROOT / "build/data/etats_reels.npz"
+STATES = ROOT / "build/data/states_real.npz"
 CASE = ROOT / "build/data/volo.bin"
 LEAVE = ROOT / "emu/hd/VOLO.BIN"
 NO = 0x7FFF
@@ -41,7 +41,7 @@ def capture(by_opp):
     states = []
     for name, (x, y) in check_ia.ENEMIES.items():
         b = bench.Bench()
-        b.play((bench.ROOT / "tools-py/wc/scripts/simulateur.txt").read_text()
+        b.play((bench.ROOT / "tools-py/wc/scripts/simulator.txt").read_text()
                 .replace("click 72 45", "click %d %d" % (x, y)))
         rnd = random.Random(len(states) + 3)
         p0, t0, latest = b.step, b.ticks, None

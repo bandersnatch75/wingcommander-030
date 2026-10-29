@@ -7,7 +7,7 @@
 # etre la meme : le DGROUP (outside stack et outside state du pilote du sound, change par les interruptions),
 # l'scrn VGA, et whole octet que le model a written. Etat de la rotation de SUPERTM : cs:[0x4aa].
 # Usage : check_pc.py [-p] [-t] [-w] [-n] [-r] [-s SCRIPT] [-i FOLDER] [ADVERSAIRE] [STEP [GRAINE]] [SITE...]
-# (-s tools-py/wc/scripts/campagne.txt : premiere mission de la campagne ; -n : every les 100 step,
+# (-s tools-py/wc/scripts/campaign.txt : premiere mission de la campagne ; -n : every les 100 step,
 # player place near du point de navigation choisi (660D) : arrivee 0x22bb7 ; -r : every les 60 step,
 # message radio en waiting (D236 + k, 0 a 10) pour un ship k au random : 0x26230)
 import random
@@ -39,7 +39,7 @@ def main():
     shot = prep = pause = nav = radio = False
     fname = None
     while a[:1] in (["-t"], ["-p"], ["-w"], ["-s"], ["-n"], ["-r"]):
-        if a[0] == "-s":                 # other parcours (scripts/campagne.txt : flight de la campagne)
+        if a[0] == "-s":                 # other parcours (scripts/campaign.txt : flight de la campagne)
             fname = a[1]
             a = a[2:]
             continue
@@ -60,7 +60,7 @@ def main():
     rnd = random.Random(int(a.pop(0)) if a and a[0].isdigit() else 1)
     choice = a or list(cockpit.SITES)
     b = bench.Bench()
-    script = (bench.ROOT / "tools-py/wc/scripts/simulateur.txt").read_text()
+    script = (bench.ROOT / "tools-py/wc/scripts/simulator.txt").read_text()
     lines = script.splitlines()
     k_click = [k for k, x in enumerate(lines) if "click 72 45" in x][0]
     if fname:

@@ -8,7 +8,7 @@
 # Usage : bench.py [TICKS] [-s script] [-i dossier_images] [-p states.npz]
 #   TICKS : ticks de 60 Hz after le script ; -s : entrees (Bench.play ; tools-py/wc/scripts/) ;
 #   -i : une capture PNG toutes les 60 ticks ; -p : DGROUP a l'entree de chaque step du flight
-#   (read : state.py). Exemple : bench.py -s tools-py/wc/scripts/simulateur.txt -p states.npz
+#   (read : state.py). Exemple : bench.py -s tools-py/wc/scripts/simulator.txt -p states.npz
 import atexit
 import os
 import struct

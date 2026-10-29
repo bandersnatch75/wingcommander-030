@@ -3,7 +3,7 @@
 #   test_scale.py case [N] [GRAINE] [SMIN SMAX [DROITS]] : tire N case (scales de SMIN a SMAX - 1 ;
 #     DROITS = 1 : 30 % d'angles 0, 90, 180, 270) de reduction tournee (images de la copy GOG,
 #     scales, angles, miroirs, decoupes, state) -> build/data/echt.bin (inclus par ECHT.PRG,
-#     jamais diffuse) et build/data/echt_cas.json ;
+#     jamais diffuse) et build/data/scale_t_cases.json ;
 #   test_scale.py compare [BPP] : lit emu/hd/ECHT.BIN (written par ECHT.PRG : par case, le buffer
 #     puis l'state) et compare case par case au model.
 # Format de echt.bin (gros-boutiste) : number de case (word), |cos| puis |sin| (2 x 360 raw),
@@ -95,7 +95,7 @@ def write_case(n, seed, smin=2, smax=256, rights=0):
         body += words(c["x"], c["y"], c["s"], c["angle"], c["flags"], *c["clip"], c["state"])
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "echt.bin").write_bytes(head + body + imgs)
-    (DATA / "echt_cas.json").write_text(json.dumps(case))
+    (DATA / "scale_t_cases.json").write_text(json.dumps(case))
     print(f"{len(case)} case, {len(offs)} images, {len(head + body + imgs)} raw")
 
 
@@ -108,7 +108,7 @@ def expected(c, bls):
 
 
 def compare(bpp=1):
-    case = json.loads((DATA / "echt_cas.json").read_text())
+    case = json.loads((DATA / "scale_t_cases.json").read_text())
     bls = images()
     raw = (ROOT / "emu/hd/ECHT.BIN").read_bytes()
     size = L * H * bpp + 2

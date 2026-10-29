@@ -3,7 +3,7 @@
 # le bench contre les four adversaires, le player visant et tirant, plus longues que celles de
 # test_objet68.py (victoires, nouvelles vagues, explosions) ; une part sur deux avec un impact de
 # ships force every les 60 step (comme check_ia.py -c).
-#   capture_combat.py [PAR_PARTIE [PAS_MAX]] -> build/data/etats_combat.npz (DGROUP ; jamais diffuse)
+#   capture_combat.py [PAR_PARTIE [PAS_MAX]] -> build/data/states_combat.npz (DGROUP ; jamais diffuse)
 # (step captures au random between 20 et PAS_MAX, 240 avec les chocs : le player y meurt vite ; deux
 # parties par opponent et par mode, de seeds differentes)
 import random
@@ -17,12 +17,12 @@ import ia
 import check_ia
 
 ROOT = Path(__file__).resolve().parents[2]
-LEAVE = ROOT / "build/data/etats_combat.npz"
+LEAVE = ROOT / "build/data/states_combat.npz"
 
 
 def part(name, x, y, per_part, step_max, impact, seed):
     b = bench.Bench()
-    b.play((bench.ROOT / "tools-py/wc/scripts/simulateur.txt").read_text()
+    b.play((bench.ROOT / "tools-py/wc/scripts/simulator.txt").read_text()
             .replace("click 72 45", "click %d %d" % (x, y)))
     ds = (b.base + bench.DGROUP) * 16
     rnd = random.Random(seed)

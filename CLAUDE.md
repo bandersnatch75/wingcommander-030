@@ -36,7 +36,7 @@ francais.
   comme GOG) ; C: = `emu/dosbox/c` (copie de travail), captures dans `emu/dosbox/capture`
   (Ctrl+Option+F5 : AVI) ; Ctrl+F11/F12 : cycles -/+ 1000.
 - `tools-py/wc/manifest.py FOLDER [output]` : noms, tailles, md5 d'une copie du jeu ->
-  `data/gog_manifeste.txt` (versionne : empreintes seulement).
+  `data/gog_manifest.txt` (versionne : empreintes seulement).
 - Analyse de la version PC (`tools-py/wc/`, details dans `docs/analysis.md`) : `container.py FILE...`
   (blocs ; `-x FOLDER` : extraction), `lzw.py` (LZW d'Origin), `images.py FILE [sheet.png]`
   (images RLE -> planche PNG, palette `GAME.PAL`), `x86.py FILE DEBUT LONGUEUR` (desassemblage
@@ -57,7 +57,7 @@ francais.
   **`bench.py [TICKS] [-s script] [-p states.npz] [-i folder]`** : WC.EXE entier dans Unicorn
   (DOS/BIOS minimaux, horloge 60 Hz deterministe, clavier et souris scriptes, captures VGA) ;
   `-p` : DGROUP a chaque pas du vol, lu par `state.py states.npz [STEP...]` ; parcours jusqu'au
-  combat du TrainSim : `-s tools-py/wc/scripts/simulateur.txt` (docs/analysis.md "Banc de
+  combat du TrainSim : `-s tools-py/wc/scripts/simulator.txt` (docs/analysis.md "Banc de
   l'original"). Disque : copie neuve de `orig/gog` dans `emu/bench/c` a chaque lancement.
   Logique du vol : `flight.py` (modele du mouvement, virgule fixe au bit pres), **`test_flight.py [N
   [PAS [GRAINE]]]`** (~15 s : fonctions originales appelees inside le bench + step reels du combat du
@@ -70,7 +70,7 @@ francais.
   fonction modelisee compares a l'original, 0 ecart attendu ; poignees du pilote du son `0xb343`
   relevees puis rendues au modele ; `-p` : crochets poses avant le clic sur l'adversaire,
   preparation de la mission et lancement compris (`tools-py/wc/mission.py`), plus le controle
-  d'ensemble de l'etape du TrainSim jusqu'au premier tour, ~15 s ; **`-s tools-py/wc/scripts/campagne.txt
+  d'ensemble de l'etape du TrainSim jusqu'au premier tour, ~15 s ; **`-s tools-py/wc/scripts/campaign.txt
   [-p]`** : premiere mission de la campagne (Enyo 1, series 1 mission 0 : briefing, decollage, flight ;
   ~4 min pour 400 pas ; avec `-p` : preparation, lancement `0x3c0bb` et debut de la boucle
   compares a `mission.F_mission`, le vol se verifie sans `-p`) ; `STAGE=f.pkl` : etat de la
@@ -79,9 +79,9 @@ francais.
   `start_state.state_initial(exe, opponent, seeds)` : etat de la tete de l'etape construit
   depuis WC.EXE (docs/decisions.md, etape B).
   **Portage 68030 de la logique** (`src/flight.i`, etat du vol en ordre 68000 aux adresses du DGROUP :
-  `state68.py`) : **`scripts/vol68_test.sh [N [GRAINE]]`** (VOLT.PRG dans Hatari, cas tires par
+  `state68.py`) : **`scripts/flight68_test.sh [N [GRAINE]]`** (VOLT.PRG dans Hatari, cas tires par
   `test_flight68.py`, compares au modele : 0 ecart attendu ; `docs/decisions.md` 2026-10-23) ;
-  **`scripts/vol68_objet.sh [GRAINE]`** (VOLO.PRG : fonctions d'un objet sur des etats de parties
+  **`scripts/flight68_object.sh [GRAINE]`** (VOLO.PRG : fonctions d'un objet sur des etats de parties
   reelles, `STATES=n` : recapturer n etats par adversaire) ; **`scripts/ia68_test.sh [GRAINE
   [OPS]]`** (~8 min ; IAT.PRG : IA et combats, `src/ia.i`, `src/combat.i`, step complet compris,
   sur les etats de `capture_combat.py` et des variantes forcees ; DGROUP entier compare au
@@ -148,13 +148,13 @@ francais.
   seules les fins changees refaites (`SCORE_SCREEN`, pose par flight_game.s) ; `-DSCORE_VUE` : dans la vue comme
   l'original (`VOLBV.PRG` : mesure) ; aff68 / memprof68 assemblent sans (rendu de reference compare au
   modele) : `DEFS=SCORE_SCREEN` pour la variante.
-  Projection sur le DSP (`-DDSP_GEOM`, `src/geom.a56` charge par `src/loader.a56`, docs/dsp_geometrie.md) :
+  Projection sur le DSP (`-DDSP_GEOM`, `src/geom.a56` charge par `src/loader.a56`, docs/dsp_geometry.md) :
   `VOLG.PRG`, `VOLAG.PRG`, `VOLBG.PRG` ; `scripts/geom_test.sh [N]` (DSPT.PRG : calculs et projection du DSP
-  contre le modele, temps), `scripts/geom_bout.sh` (sommes du DGROUP par tour, avec / sans DSP, `-DSOMME_ETAT`),
+  contre le modele, temps), `scripts/geom_tip.sh` (sommes du DGROUP par tour, avec / sans DSP, `-DSOMME_ETAT`),
   `DEFS=DSP_GEOM aff68.py` (port hote emule par le modele). a56 : `jclr #n,x:addr` en adresse courte.
   Relance (DSP par Dsp_ExecBoot, commande 8 d'arret en sortie) : `RELVOLG.PRG` (deux fois `VOLRG.PRG`,
   `-DSANS_ATTENTE`). P interne du DSP : routines chaudes avant `end_int` (< $200, verifie par dsp.py).
-  `scripts/profil_vol.sh [DEBUT [END [N]]]` : profileur de Hatari en vol (`-DPROFIL`).
+  `scripts/profile_flight.sh [DEBUT [END [N]]]` : profileur de Hatari en vol (`-DPROFIL`).
   **Affichage 68030 contre le monde du Falcon en Python** : `tools-py/wc/aff68.py [ADVERSAIRE
   [TOURS [GRAINE]]] [-i FICHIER.png]` (Unicorn, ~15 s pour 1 000 turns : DGROUP, scrn, view, tas,
   DAC compares a `world.py` apres l'etape et chaque tour ; `GARDE=begin-over` : ecritures dans le
@@ -177,9 +177,9 @@ francais.
   dessinee par le code original (SUPERTM.DRV dans Unicorn). Donnees : `tools-py/make_proto.py` (copie GOG).
   `-DROT=1` (`PROT16R`, `PROT16RB`) : vaisseaux reduits tournes par `src/scale.i` ; `-DSALE=1`
   (`PROT16S`, `PROT16SB`, 16 bits) : rectangles sales (effacement et cockpit limites aux vaisseaux) ;
-  **verification : `scripts/sale_verif.sh [STEP...]`** (pas 0 a n rendus a la suite, `-DSUITE=1`,
+  **verification : `scripts/dirty_check.sh [STEP...]`** (pas 0 a n rendus a la suite, `-DSUITE=1`,
   captures avec et sans SALE identiques attendues).
-- Profil : `scripts/profil.sh [STEP [N]]` (profileur de Hatari sur le pas PAS rendu sans fin,
+- Profil : `scripts/profile.sh [STEP [N]]` (profileur de Hatari sur le pas PAS rendu sans fin,
   `-DPROFIL_PAS`, `OPTS` : variante ; cycles et defauts du cache d'instructions par adresse).
   **Profiler avec lui avant d'optimiser** : le cache d'instructions de 256 octets decide souvent.
   Prototype, mesures sans le TOS a la VBL : `-DSANS_DISQUETTE=1` (`flock`), `-DVBL_NU=1` (VBL
@@ -188,12 +188,12 @@ francais.
   SUPERTM ; `rot_reduced` ; `scale_enl.i` + `scale_dec.i` : agrandissement tourne et ses traces
   decoupes, 16 bits ; `scale_straight.i` : 0/90/180/270 ; `SCL_BPP` 1 ou 2 ; `-DECH_PROFIL=1` : sans
   les boucles de pixels de la reduction). Prototype : `-DANGLE0=1` (angle 0 par `rot_straight`).
-  **Verification : `scripts/echelle_test.sh [N [GRAINE]]`** (Hatari : `ECHT.PRG`, `BPP=2` :
+  **Verification : `scripts/scale_test.sh [N [GRAINE]]`** (Hatari : `ECHT.PRG`, `BPP=2` :
   `ECHT16.PRG` ; cas tires par `tools-py/wc/test_scale.py`, compares a `scale.py`, 0 ecart
   attendu ; `S="SMIN SMAX [1]"` : plage d'echelles, angles droits) ; rapide, sur l'hote :
   `tools-py/wc/scale68.py [N [GRAINE [BPP [SMIN SMAX [DROITS]]]]]` (la routine dans
   Unicorn ; `ECH_SRC=fname` : une autre version). Mesure : `scripts/bench.sh ECHB.PRG` ; par plage
-  d'echelles : `scripts/echelle_mesure.sh ["8 48,48 128"]` (`OPTS=-D...` : variante ; cas tires par
+  d'echelles : `scripts/scale_measure.sh ["8 48,48 128"]` (`OPTS=-D...` : variante ; cas tires par
   `test_scale.py case N GRAINE SMIN SMAX`).
   **Noms des programmes en 8.3** : un nom de 9 lettres est tronque par le GEMDOS (autre programme
   lance).
@@ -286,7 +286,7 @@ moteur rend chaque image en logiciel ; le reste se verifie sur vrai materiel (`R
 - Donnees par tableau (`.DAT` compresses, `lzb.i`), lues pendant les ecrans de chargement comme
   l'original ; le code y accede par des pointeurs.
 - make compare les dates a la seconde : un fichier regenere dans la meme seconde que sa cible
-  ne la fait pas refaire (`scripts/echelle_test.sh` efface ses .PRG apres avoir tire les cas).
+  ne la fait pas refaire (`scripts/scale_test.sh` efface ses .PRG apres avoir tire les cas).
 - vasm : **ne pas utiliser `elseif`** (toujours pris comme vrai) ; une expression de plusieurs
   symboles definis plus loin peut etre mal calculee (verifier dans un listing `-L`) ; eviter les
   labels qui sont des directives (`image`...) ; verifier qu'une variante differe (`md5` des .PRG).

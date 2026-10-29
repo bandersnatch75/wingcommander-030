@@ -1,7 +1,7 @@
 ; scale.i - images tournees et mises a l'echelle comme SUPERTM.DRV (Wing Commander) :
 ; reduction tournee (echelle < $100, angle hors 0/90/180/270, quatre miroirs), reproduite au pixel
 ; pres. Specification : tools-py/wc/scale.py (_rotation_reduite, _ligne_tournee), verifiee
-; contre le code original ; ce code-ci est verifie contre elle (scripts/echelle_test.sh).
+; contre le code original ; ce code-ci est verifie contre elle (scripts/scale_test.sh).
 ;
 ; A definir avant d'inclure : ECH_BPP (1 : index dans un tampon chunky ; 2 : true color 16 bits,
 ; couleur lue dans la table ech_palette de 256 mots), ECH_LIGNE (octets par ligne de la cible).

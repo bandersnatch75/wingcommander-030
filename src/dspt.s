@@ -1,4 +1,4 @@
-; dspt.s - etude du DSP en coprocesseur (docs/dsp_geometrie.md) : les cas de build/data/dspt.bin
+; dspt.s - etude du DSP en coprocesseur (docs/dsp_geometry.md) : les cas de build/data/dspt.bin
 ; (tools-py/wc/test_geom.py cas) sont calcules par src/geom.a56 (un aller-retour par le port hote
 ; par cas), puis par flight.i (68030), temps de chacun en tics de 200 Hz ; tout est ecrit dans
 ; C:\DSPT.BIN (test_geom.py comparer ; scripts/geom_test.sh).

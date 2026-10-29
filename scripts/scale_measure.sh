@@ -1,7 +1,7 @@
 #!/bin/bash
 # Mesure de src/scale.i (reduction tournee, 16 bits, ECHB) par plage d'echelles : pour chaque
 # plage, N cas tires (tools-py/wc/test_scale.py), temps moyen par image (us, Hatari).
-# Usage : scripts/echelle_mesure.sh ["PLAGES"] (defaut "8 48,48 128,128 256" ; echelle 8.8) ;
+# Usage : scripts/scale_measure.sh ["PLAGES"] (defaut "8 48,48 128,128 256" ; echelle 8.8) ;
 # OPTS : options de plus pour l'assemblage (variante a comparer).
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1

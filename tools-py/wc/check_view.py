@@ -7,7 +7,7 @@
 # written par ces fonctions (ZONES) et whole ce que le model written (les interruptions de l'horloge et
 # de la music changent d'others raw pendant l'call).
 # Usage : check_view.py [-i FOLDER] [-s SCRIPT] [ADVERSAIRE] [STEP] [GRAINE]   (-i : images PNG model /
-# original ; -s tools-py/wc/scripts/campagne.txt : flight de la campagne)
+# original ; -s tools-py/wc/scripts/campaign.txt : flight de la campagne)
 import random
 import struct
 import sys
@@ -35,7 +35,7 @@ def main():
         folder.mkdir(parents=True, exist_ok=True)
         a = a[2:]
     fname = None
-    if a[:1] == ["-s"]:                  # other parcours (scripts/campagne.txt : flight de la campagne)
+    if a[:1] == ["-s"]:                  # other parcours (scripts/campaign.txt : flight de la campagne)
         fname = a[1]
         a = a[2:]
     enemy = a.pop(0) if a and a[0] in ENEMIES else "salthi"
@@ -45,7 +45,7 @@ def main():
     if fname:
         b.play(Path(fname).read_text())
     else:
-        b.play((bench.ROOT / "tools-py/wc/scripts/simulateur.txt").read_text()
+        b.play((bench.ROOT / "tools-py/wc/scripts/simulator.txt").read_text()
                 .replace("click 72 45", "click %d %d" % ENEMIES[enemy]))
     mu = b.mu
     ds = (b.base + bench.DGROUP) * 16

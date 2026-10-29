@@ -383,7 +383,7 @@ def main():
     npas = int(sys.argv[2]) if len(sys.argv) > 2 else 200
     rnd = random.Random(int(sys.argv[3]) if len(sys.argv) > 3 else 1)
     b = bench.Bench()
-    b.play((bench.ROOT / "tools-py/wc/scripts/simulateur.txt").read_text())
+    b.play((bench.ROOT / "tools-py/wc/scripts/simulator.txt").read_text())
     t = TABLES
     for name, (k, wrong, ex) in primitives(b, t, n, rnd).items():
         print(f"{name:24s} {k:6d} case, {wrong} gap(s)" + (f"  ex. {ex}" if ex else ""))

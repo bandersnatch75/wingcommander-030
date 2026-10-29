@@ -1,7 +1,7 @@
 #!/bin/bash
 # Verifie les rectangles sales du prototype (-DSALE=1) : pour chaque pas n, les pas 0 a n sont
 # rendus a la suite dans les deux ecrans (-DFIGE=n -DSUITE=1), avec et sans SALE ; captures
-# comparees au pixel pres (identiques attendues). Usage : scripts/sale_verif.sh [PAS...]
+# comparees au pixel pres (identiques attendues). Usage : scripts/dirty_check.sh [PAS...]
 # OPTS : options communes (defaut : -DMOTEUR=16 -DROT=1).
 source "$(dirname "$0")/hatari-common.sh"
 cd "$ROOT" || exit 1

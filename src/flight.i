@@ -1,6 +1,6 @@
 ; flight.i - logique du vol de Wing Commander : primitives en virgule fixe 24.8, au bit pres comme
 ; l'original (modele : tools-py/wc/flight.py et ia.py ; docs/analysis.md "Logique du vol", "IA").
-; Verifie contre le modele Python par build/tests/VOLT.PRG (scripts/vol68_test.sh).
+; Verifie contre le modele Python par build/tests/VOLT.PRG (scripts/flight68_test.sh).
 ;
 ; Etat du vol : bloc de 64 Ko pointe par a5, aux memes adresses que le segment des donnees de
 ; l'original (DGROUP), mais en ordre 68000 (mots et mots longs grand-boutistes). Tables lues dans

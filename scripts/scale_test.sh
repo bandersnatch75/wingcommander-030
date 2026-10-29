@@ -1,7 +1,7 @@
 #!/bin/bash
 # Test de src/scale.i (68030) contre tools-py/wc/scale.py : ECHT.PRG (ou ECHT16.PRG avec
 # BPP=2) dessine les cas de build/data/echt.bin dans Hatari et ecrit C:\ECHT.BIN, compare ensuite
-# cas par cas au modele. Usage : scripts/echelle_test.sh [N [GRAINE]] (nouveaux cas : N tires) ;
+# cas par cas au modele. Usage : scripts/scale_test.sh [N [GRAINE]] (nouveaux cas : N tires) ;
 # BPP=2 : sortie 16 bits (agrandissement compris) ; S="SMIN SMAX" : plage d'echelles des cas tires
 # (8.8, ex. S="256 1024" : agrandissement) ; VBL : duree maximale (defaut 6000).
 source "$(dirname "$0")/hatari-common.sh"

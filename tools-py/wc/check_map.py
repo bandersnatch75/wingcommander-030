@@ -27,7 +27,7 @@ def buffer(ram, ds):
 
 
 def main():
-    lines = (bench.ROOT / "tools-py/wc/scripts/campagne.txt").read_text().splitlines()
+    lines = (bench.ROOT / "tools-py/wc/scripts/campaign.txt").read_text().splitlines()
     k = [i for i, l in enumerate(lines) if "click 300 50" in l][0]
     b = bench.Bench()
     b.play("\n".join(lines[:k + 1]))

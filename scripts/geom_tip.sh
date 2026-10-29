@@ -1,5 +1,5 @@
 #!/bin/bash
-# Projection sur le DSP (docs/dsp_geometrie.md), de bout en bout dans Hatari : VOLA (commandes
+# Projection sur le DSP (docs/dsp_geometry.md), de bout en bout dans Hatari : VOLA (commandes
 # simulees, une image tous les IMG tours, defaut 2) sans puis avec -DDSP_GEOM, somme du DGROUP apres
 # chaque tour (-DSOMME_ETAT -> C:\SOMME.BIN) : les deux suites doivent etre identiques.
 source "$(dirname "$0")/hatari-common.sh"

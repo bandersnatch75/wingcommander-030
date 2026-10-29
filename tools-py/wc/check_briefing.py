@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Verifie le sub-title du briefing (briefing.subtitle) contre l'original : le bench played le
-# parcours de la campagne (scripts/campagne.txt) jusqu'au briefing ; a chaque nouveau sub-title a
+# parcours de la campagne (scripts/campaign.txt) jusqu'au briefing ; a chaque nouveau sub-title a
 # l'scrn (lines 160-199), le model dessine la reply suivante sur une copy de la memoire de
 # l'original (memes codes $C, $T, $D... ; font 0 retrouvee inside sa memoire) ; zone du sub-title
 # identique attendue (les scenes ne sont step modelisees : seule la colour du wctext est comparee).
@@ -29,7 +29,7 @@ def main():
     reps = briefing.replies(series, number, briefing.DEBRIEFING if debrief else briefing.BRIEFING)
     import mission
     font = mission.block("FONTS.FNT", 0)[:64]
-    lines = (bench.ROOT / "tools-py/wc/scripts/campagne.txt").read_text().splitlines()
+    lines = (bench.ROOT / "tools-py/wc/scripts/campaign.txt").read_text().splitlines()
     k = [i for i, l in enumerate(lines) if "click 300 50" in l][0]
     b = bench.Bench()
     b.play("\n".join(lines if debrief else lines[:k + 1]))

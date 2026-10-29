@@ -1,5 +1,5 @@
 # Du lancement de WC.EXE au premier vol de la campagne (bench.py -s ; ticks de 60 Hz) : comme
-# simulateur.txt jusqu'au bar, puis la chambree (porte du fond a droite du bar), "Mission Hangar"
+# simulator.txt jusqu'au bar, puis la chambree (porte du fond a droite du bar), "Mission Hangar"
 # (300, 50) : briefing de la mission 1 du systeme Enyo (Halcyon, Spirit en ailier, patrouille de 3
 # points de navigation), decollage (SCRAMBLE), puis le vol (premier pas au tick 8 620).
 400 key esc

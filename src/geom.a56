@@ -1,4 +1,4 @@
-; geom.a56 - calculs du vol de l'original sur le DSP56001 (etude : docs/dsp_geometrie.md) :
+; geom.a56 - calculs du vol de l'original sur le DSP56001 (etude : docs/dsp_geometry.md) :
 ; produit et division 24.8 (fmul, fdiv) et longueur approchee de tools-py/wc/flight.py, au bit pres.
 ; Entiers de 32 bits dans un accumulateur : a1:a0 (48 bits signes, a2 extension du signe).
 ;

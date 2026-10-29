@@ -104,7 +104,7 @@ Cout estime : 2 a 3 jours. Gain : ~4,5 ms par paire de tours sur 030 (a confirme
    projections** (tous les etats : rejete, repere seul, visible, echelle).
 2. Cote 68030 et ordre des ecritures : `DEFS=DSP_GEOM aff68.py` (port hote emule, modele du DSP) :
    **0 ecart**, 4 adversaires, SAUT 1 et 3, 200 tours (~5 000 objets projetes chacun).
-3. De bout en bout, vrai DSP (Hatari) : `scripts/geom_bout.sh` (VOLA sans / avec, somme du DGROUP
+3. De bout en bout, vrai DSP (Hatari) : `scripts/geom_tip.sh` (VOLA sans / avec, somme du DGROUP
    apres chaque tour, `-DSOMME_ETAT`) : **identique a chacun des 401 tours**, une image par tour, sur 2
    et sur 3. VERIF_TC 0.
 

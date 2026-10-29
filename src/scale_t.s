@@ -1,7 +1,7 @@
 ; scale_t.s - test de src/scale.i (reduction tournee) contre le modele Python :
 ; les cas de build/data/echt.bin (tools-py/wc/test_scale.py cas) sont dessines un par un dans un
 ; tampon (fond $ff, ou $00ff en 16 bits avec une palette identite), ecrit avec l'etat final dans
-; C:\ECHT.BIN ; puis test_scale.py comparer (scripts/echelle_test.sh).
+; C:\ECHT.BIN ; puis test_scale.py comparer (scripts/scale_test.sh).
 ; -DECH_BPP=2 : sortie 16 bits ; -DBENCH=1 : mesure (16 bits, dans l'ecran, sans fichier) : tous
 ; les cas REPET fois, temps par cas sur la console.
 
