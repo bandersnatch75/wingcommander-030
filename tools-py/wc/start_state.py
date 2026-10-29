@@ -127,9 +127,9 @@ def stage_play(m, stage):
 
 
 def reads(stage, turns, seed):
-    before, after, sounds, disps, entrees = stage[:5]
+    before, after, sounds, disps, inputs_ = stage[:5]
     m = MemSuivie(before, test_flight.TABLES)
-    m.sounds, m.displays, m.entrees = iter(sounds), iter(disps), iter(entrees)
+    m.sounds, m.displays, m.inputs = iter(sounds), iter(disps), iter(inputs_)
     stage_play(m, stage)
     assert bytes(m.d) == bytes(bytearray(after)[:len(m.d)]) or True
     prep = set(m.read)
@@ -199,9 +199,9 @@ if __name__ == "__main__":
 def play(stage, departure, turns, seed):
     """Stage + turns from the starting state (boundaries and inputs of the stage) -> states after
     the stage then after each turn (stops at a branch not modelled)."""
-    _, _, sounds, disps, entrees = stage[:5]
+    _, _, sounds, disps, inputs_ = stage[:5]
     m = MemSuivie(departure, test_flight.TABLES)
-    m.sounds, m.displays, m.entrees = iter(sounds), iter(disps), iter(entrees)
+    m.sounds, m.displays, m.inputs = iter(sounds), iter(disps), iter(inputs_)
     states = []
     try:
         stage_play(m, stage)

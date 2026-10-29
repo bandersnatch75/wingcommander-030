@@ -96,7 +96,7 @@ def main():
     for d, over in HISTORY:
         before[d:over] = bytes(over - d)
     mo = MemOrig(bytes(before), test_flight.TABLES)
-    mo.sounds, mo.displays, mo.entrees = iter(stage[2]), iter(stage[3]), iter(stage[4])
+    mo.sounds, mo.displays, mo.inputs = iter(stage[2]), iter(stage[3]), iter(stage[4])
     ref = play(mo, stage, turns, seed)
     exe = (ROOT / "orig/gog/WC.EXE").read_bytes()
     opp = None if len(stage) > 5 else struct_word(stage[0], 0x3079)

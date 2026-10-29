@@ -1,48 +1,48 @@
 #!/usr/bin/env python3
-# Modele de l'IA des ships de l'original (docs/analysis.md, "IA des ships") : fonctions de
-# decision ecrites d'after le code, sur une copy du segment des payload (DGROUP) ; verifiees une
-# a une contre l'original sur des step reels (tools-py/wc/check_ia.py : DGROUP entier et value
-# rendue identiques). Les names F_xxxxx renvoient a l'offset de la function inside WC.EXE.
+# Model of the AI of the ships of the original (docs/analysis.md, "AI of the ships") : decision
+# functions written from the code, on a copy of the data segment (DGROUP) ; checked one
+# by one against the original on real steps (tools-py/wc/check_ia.py : whole DGROUP and value
+# returned identical). The names F_xxxxx refer to the offset of the function in WC.EXE.
 import struct
 import flight
 from flight import fmul, fdiv, s32, m16, div16
 
-# tableaux par objet (DGROUP)
+# arrays per object (DGROUP)
 POS, SPEED, RIGHT, TOP, FRONT = 0xA9C2, 0xCAE2, 0xAEB6, 0xB1B6, 0xB4B6
 TYPE, STATE, CLASS, RADIUS, SCREEN_X = 0xBD1A, 0xCA56, 0xBFF8, 0xC3B0, 0xACC4
 SETPOINT, TIMER, FLAG_BITS = 0xB9F6, 0xC68A, 0xC38C
 AIMED_PITCH, AIMED_YAW, AIMED_ROLL = 0xC6BE, 0xC378, 0xB8E2
-VEC_TMP, DIR_TMP = 0xBAF6, 0x913E        # vector to la target, direction normalisee
+VEC_TMP, DIR_TMP = 0xBAF6, 0x913E        # vector towards the target, normalised direction
 DIST, COS_I, COS_J = 0xCE96, 0xB854, 0xACC2
-THREAT, DELAY_THREAT = 0x9E2E, 0x9E18    # par objet : menace la plus near, delay (step)
+THREAT, DELAY_THREAT = 0x9E2E, 0x9E18    # per object : closest threat, delay (steps)
 
 
 class Mem:
-    """Copie du segment des payload ; words / words longs / raw signes, vecteurs."""
+    """Copy of the data segment ; signed words / longs / bytes, vectors."""
 
     def __init__(self, d, tables):
         self.d = bytearray(d)
         self.t = tables                  # flight.Tables (WC.EXE)
-        self.sounds = None                 # poignees rendues par le pilote du sound (iterateur)
-        self.displays = None           # ecritures des fonctions d'display (iterateur)
-        self.entrees = None              # rendus du module d'entrees (iterateur)
-        self.keyboard = (0, 0, 0)         # Ctrl, Alt, Maj (table des touches de l'int 9)
+        self.sounds = None                 # handles returned by the sound driver (iterator)
+        self.displays = None           # writes of the display functions (iterator)
+        self.inputs = None              # returns of the input module (iterator)
+        self.keyboard = (0, 0, 0)         # Ctrl, Alt, Shift (table of the keys of int 9)
 
     def entree(self, kind):
-        """Module d'entrees de l'original (0xcfc : file d'evenements, states des commandes, cursor ;
-        outside model) : enregistrement following, du kind expected ; ses ecritures en memoire (sound
-        state) sont rejouees ; rend (value, evenement). Genres : keyboard, peek (0xcfc:0x7d0),
+        """Input module of the original (0xcfc : event queue, states of the commands, cursor ;
+        outside the model) : next record, of the expected kind ; its writes into memory (its
+        state) are replayed ; returns (value, event). Kinds : keyboard, peek (0xcfc:0x7d0),
         poll (0xd8e:0xa), state (0xcfc:0x795), d8d (0xd8d:0), cursor (0xb87:6)."""
-        e = next(self.entrees, None) if self.entrees is not None else None
+        e = next(self.inputs, None) if self.inputs is not None else None
         if e is None or e[0] != kind:
-            raise NonModelise("entree %s" % kind)
+            raise NonModelise("input %s" % kind)
         for a, v in e[1]:
             self.d[a] = v
         return e[2], e[3]
 
     def display(self, off, *args):
-        """Fonction d'display du cockpit (wctext, voyants, voix : outside model) : ses ecritures
-        en memoire, relevees sur l'original, sont rejouees ; rend sa value."""
+        """Display function of the cockpit (text, lights, voices : outside the model) : its writes
+        into memory, recorded on the original, are replayed ; returns its value."""
         e = next(self.displays, None) if self.displays is not None else None
         if e is None or e[0] != off:
             raise NonModelise("display 0x%x" % off + (" (releve : 0x%x)" % e[0] if e else " (releve done)"))
@@ -52,16 +52,16 @@ class Mem:
         return e[2]
 
     def display_l(self, off, *args):
-        """Comme display, pour une function qui rend un word long (dx:ax)."""
+        """Like display, for a function returning a long (dx:ax)."""
         ax = self.display(off, *args)
         return ((self.dx_display & 0xFFFF) << 16) | (ax & 0xFFFF)
 
     def sound(self):
-        """Poignee rendue par le pilote du sound (0xb343, outside model : il n'written que inside sound
+        """Handle returned by the sound driver (0xb343, outside the model : it only writes into its
         state, DGROUP:7700-79FF)."""
         v = next(self.sounds, None) if self.sounds is not None else None
         if v is None:
-            raise NonModelise("pilote du sound")
+            raise NonModelise("sound driver")
         return v
 
     def w(self, a):
@@ -89,10 +89,10 @@ class Mem:
         struct.pack_into("<3I", self.d, a & 0xFFFF, *[c & 0xFFFFFFFF for c in v])
 
     def image(self):
-        """Image d'une cinematique (pilote automatique : after chaque 0x6ca0) ; sur le Falcon,
-        montree a sa cadence (hook_image)."""
+        """Image of a cinematic (autopilot : after each 0x6ca0) ; on the Falcon,
+        shown at its rate (hook_image)."""
 
-    # tableaux par objet
+    # arrays per object
     def o(self, base, i):
         return self.w(base + 2 * i)
 
@@ -104,7 +104,7 @@ def pv(i):
     return POS + 12 * i
 
 
-# --- primitives sur la memoire --------------------------------------------------------------
+# --- primitives on the memory -------------------------------------------------------------------------
 def v_minus(m, a, b, out):               # 0x27038 : out = b - a
     va, vb = m.vec(a), m.vec(b)
     m.svec(out, [s32(vb[k] - va[k]) for k in range(3)])
@@ -127,7 +127,7 @@ def v_long(m, a):                        # 0x8e41
     return m.t.length(m.vec(a))
 
 
-def v_norm(m, a):                        # 0x2754f : 1 si normalise, 0 si nul
+def v_norm(m, a):                        # 0x2754f : 1 if normalised, 0 if zero
     v = m.vec(a)
     n = s32(m.t.length(v))
     if n == 0:
@@ -140,7 +140,7 @@ def v_neg(m, a):                         # 0x26f69
     m.svec(a, [s32(-c) for c in m.vec(a)])
 
 
-def en_word(x):                           # 0x26d7c : 24.8 -> entier 16 bits sature
+def en_word(x):                           # 0x26d7c : 24.8 -> saturated 16-bit integer
     x = s32(x)
     if x < -0x7FFF00:
         return -0x7FFF
@@ -153,7 +153,7 @@ def sign(x):                            # 0x26e6d : -256, 0, 256 (24.8)
     return -256 if x < 0 else (256 if x > 0 else 0)
 
 
-def angle180(a):                         # 0x26ea1 (rest du C : sign du dividende)
+def angle180(a):                         # 0x26ea1 (remainder of C : sign of the dividend)
     r = a - int(a / 360) * 360
     if r < -180:
         r += 360
@@ -180,21 +180,21 @@ def random(m, n):                        # 0x86b6 (state DGROUP:3BD0 / 3BD2)
 
 # --- perception (110B) -----------------------------------------------------------------------
 def F_27de1(m, i, p):
-    """Vecteur de l'objet i au point p (address d'un vector) -> VEC_TMP ; rend la distance
-    (entier) moins le rayon de i."""
-    pt = m.vec(p) if isinstance(p, int) else p      # (address, ou vector)
+    """Vector from object i to point p (address of a vector) -> VEC_TMP ; returns the distance
+    (integer) minus the radius of i."""
+    pt = m.vec(p) if isinstance(p, int) else p      # (address, or vector)
     m.svec(VEC_TMP, [s32(b - a) for a, b in zip(m.vec(pv(i)), pt)])
     return m16(en_word(v_long(m, VEC_TMP)) - m.o(RADIUS, i))
 
 
 def F_27e1d(m, i, j):
-    """Distance between i et j, rayons deduits."""
+    """Distance between i and j, radii subtracted."""
     return m16(F_27de1(m, i, pv(j)) - m.o(RADIUS, j))
 
 
 def F_27e41(m, i, p):
-    """Vers le point p : DIST = distance - 2 rayons de i (sic), DIR_TMP = direction normalisee,
-    COS_I = cos(before de i, direction) x 100 (16 bits, >> 8 arithmetique)."""
+    """Towards point p : DIST = distance - 2 radii of i (sic), DIR_TMP = normalised direction,
+    COS_I = cos(front of i, direction) x 100 (16 bits, >> 8 arithmetic)."""
     m.sw(DIST, m16(F_27de1(m, i, p) - m.o(RADIUS, i)))
     m.svec(DIR_TMP, m.vec(VEC_TMP))
     v_norm(m, DIR_TMP)
@@ -202,15 +202,15 @@ def F_27e41(m, i, p):
 
 
 def F_27ead(m, i, j):
-    """Perception de la target j par i : comme 0x27e41 to j, DIST - rayon de j, puis COS_J =
-    cos(before de j, direction de j to i) x 100."""
+    """Perception of target j by i : like 0x27e41 towards j, DIST - radius of j, then COS_J =
+    cos(front of j, direction from j to i) x 100."""
     F_27e41(m, i, pv(j))
     m.sw(DIST, m16(m.w(DIST) - m.o(RADIUS, j)))
     v_neg(m, DIR_TMP)
     m.sw(COS_J, m16(m16(v_scal(m, DIR_TMP, FRONT + 12 * j)) * 100) >> 8)
 
 
-# --- flags, states (11E9) -------------------------------------------------------------------
+# --- flags, states (11E9) -----------------------------------------------------------------------------
 def F_44df8(m, i, mask):
     return 1 if m.o(FLAG_BITS, i) & mask else 0
 
@@ -239,7 +239,7 @@ def F_2d1c9(m, i):
 
 
 def F_44e62(m, i, j):
-    """Reaction a la menace j : nouvelle menace -> angles vises remis a 0 ; mode BE26 = 3,
+    """Reaction to threat j : new threat -> aimed angles reset to 0 ; mode BE26 = 3,
     flag 1, timer 0, state -1 (0x4588f)."""
     if m.b(0xC854 + i) != j:
         m.sb(0xC854 + i, j)
@@ -250,11 +250,11 @@ def F_44e62(m, i, j):
     F_4588f(m, i, -1)
 
 
-# --- menaces (11E9) ---------------------------------------------------------------------------
+# --- threats (11E9) -----------------------------------------------------------------------------------
 def F_44f12(m, i, s):
-    """Delai (step) before que s passe a moins de R = rayons + 30 de i ; 0x7FFF trop far
-    (> R + 1500), 0x7FBC without speed relative, 25 / 0x7D00 si le point le plus near au delay
-    estime rest outside de R ; sinon recherche par dichotomie."""
+    """Delay (steps) before s comes within R = radii + 30 of i ; 0x7FFF too far
+    (> R + 1500), 0x7FBC without relative speed, 25 / 0x7D00 if the closest point at the estimated
+    delay stays outside R ; else search by bisection."""
     R = m16(m.o(RADIUS, i) + m.o(RADIUS, s) + 30)
     d = [s32(b - a) for a, b in zip(m.vec(pv(i)), m.vec(pv(s)))]
     L = s32(m.t.length(d))
@@ -293,8 +293,8 @@ def F_450f5(m, i, s):
 
 
 def F_45162(m, i):
-    """Menace la plus near (delay < 30) parmi les objects de type >= 9 sauf 11 : rangee en
-    THREAT / DELAY_THREAT ; rend sound number ou -1."""
+    """Closest threat (delay < 30) among the objects of type >= 9 except 11 : stored at
+    THREAT / DELAY_THREAT ; returns its number or -1."""
     best, delay = -1, 30
     for s in range(61):
         if s == i or m.o(TYPE, s) < 9 or m.o(TYPE, s) == 11:
@@ -309,8 +309,8 @@ def F_45162(m, i):
 
 
 def F_45353(m, j):
-    """Premier ship (0-9) en flight (type >= 12 et state != 9, ou type 1) dont la target
-    (DGROUP:C974 + 2 i) est j ; rend sound number ou -1 (aussi en DGROUP:9E14)."""
+    """First ship (0-9) in flight (type >= 12 and state != 9, or type 1) whose target
+    (DGROUP:C974 + 2 i) is j ; returns its number or -1 (also at DGROUP:9E14)."""
     m.sw(0x9E14, -1)
     if j == -1:
         return -1
@@ -323,19 +323,19 @@ def F_45353(m, j):
     return m.w(0x9E14)
 
 
-# --- setpoint (1135) --------------------------------------------------------------------------
+# --- set point (1135) ---------------------------------------------------------------------------------
 def F_2d09b(m, i, delta):
     m.sl(SETPOINT + 4 * i, flight.change_setpoint(m.l(SETPOINT + 4 * i), delta, m.o(0xAE60, i)))
 
 
 def F_2d124(m, i, wanted):
-    """Consigne to la speed wanted (24.8), d'au plus l'acceleration de la ship_class (x 2 si le
-    flag 1 est leve)."""
+    """Set point towards the wanted speed (24.8), by at most the acceleration of the ship_class (x 2 if
+    flag 1 is set)."""
     a = flight.acceleration(m.t, i, m.o(CLASS, i), m.b(0xD1A2 + i))
     d = s32(wanted - m.l(SETPOINT + 4 * i))
     if F_44df8(m, i, 1):
         a = s32(a * 2)
-    if m16(abs(m16(d))) > a:                # (value absolue du word bas)
+    if m16(abs(m16(d))) > a:                # (absolute value of the low word)
         d = fmul(sign(d), a)
     F_2d09b(m, i, d)
 
@@ -344,12 +344,12 @@ def F_2d1ed(m, i):
     return en_word(m.t.length(m.vec(SPEED + 12 * i)))
 
 
-# --- speed wanted (11E9), virages ------------------------------------------------------------
-def F_4596c(m, i):                       # setpoint to la speed maximale
+# --- wanted speed (11E9), turns -----------------------------------------------------------------------
+def F_4596c(m, i):                       # setpoint towards the maximum speed
     F_2d124(m, i, s32(m.o(0xAE60, i) << 8))
 
 
-def F_458e1(m, i):                       # setpoint to 0
+def F_458e1(m, i):                       # setpoint towards 0
     F_2d124(m, i, 0)
 
 
@@ -362,18 +362,18 @@ def F_44eb2(m, i):
 
 
 def F_44ee4(m, i):
-    """Vrai si l'state n'est step 1 et |speed| <= speed maximale."""
+    """True if the state is not 1 and |speed| <= maximum speed."""
     if m.o(STATE, i) == 1:
         return 0
     return 1 if F_2d1ed(m, i) <= m.o(0xAE60, i) else 0
 
 
-def F_45440(m, i):                       # true si les trois angles vises sont nuls
+def F_45440(m, i):                       # true if the three aimed angles are zero
     return 1 if (m.o(AIMED_ROLL, i) | m.o(AIMED_YAW, i) | m.o(AIMED_PITCH, i)) == 0 else 0
 
 
 def F_43ed8(m, i, a):
-    """Virage au random : yaw a, yaw -a, pitch a, pitch -a."""
+    """Random turn : yaw a, yaw -a, pitch a, pitch -a."""
     r = random(m, 3)
     if r == 0:
         m.so(AIMED_YAW, i, a)
@@ -385,7 +385,7 @@ def F_43ed8(m, i, a):
         m.so(AIMED_PITCH, i, -a)
 
 
-def F_27cc0(m, rel, out, i):             # repere de l'objet i (camera)
+def F_27cc0(m, rel, out, i):             # frame of object i (camera)
     v = m.vec(rel)
     m.svec(out, [flight.dot(v, m.vec(a + 12 * i)) for a in (RIGHT, TOP, FRONT)])
 
@@ -396,8 +396,8 @@ def _frame(m, i, p):
 
 
 def F_43bc7(m, i, j, k, a):
-    """Virage par rapport a la position de j predite a k step, view de i : gap surtout
-    vertical (|y| > |x|) -> yaw = a (-a si x < 0) ; sinon pitch = a (-a si y > 0)."""
+    """Turn relative to the position of j predicted k steps ahead, seen from i : gap mostly
+    vertical (|y| > |x|) -> yaw = a (-a if x < 0) ; else pitch = a (-a if y > 0)."""
     m.so(AIMED_ROLL, i, 0)
     p = [s32(c + fmul(v, s32(k << 8))) for c, v in zip(m.vec(pv(j)), m.vec(SPEED + 12 * j))]
     x, y, z = _frame(m, i, p)
@@ -408,8 +408,8 @@ def F_43bc7(m, i, j, k, a):
 
 
 def F_43af5(m, i, j, a):
-    """Comme 0x43bc7 a un step, axes echanges : |x| < |y| -> yaw = a (-a si x > 0) ; sinon
-    pitch = a (-a si y > 0)."""
+    """Like 0x43bc7 one step ahead, axes swapped : |x| < |y| -> yaw = a (-a if x > 0) ; else
+    pitch = a (-a if y > 0)."""
     m.so(AIMED_ROLL, i, 0)
     p = [s32(c + v) for c, v in zip(m.vec(pv(j)), m.vec(SPEED + 12 * j))]
     x, y, z = _frame(m, i, p)
@@ -427,11 +427,11 @@ def F_2f80d(m, i, n):                    # afterburner (flight.afterburner)
     m.so(TIMER, i, o["timer"])
 
 
-# --- reaction, esquive, sequenceur (11DF) ------------------------------------------------------
+# --- reaction, dodge, sequencer (11DF) ----------------------------------------------------------------
 def F_43cb3(m, i):
-    """Esquive de la menace (octet C854 + i) : plus de menace -> flags effaces ; delay >= 30
-    -> speed maximale et decompte BE26 ; sinon selon les cosine : fuir en freinant, accelerer
-    ou afterburner, puis virage (0x43ed8 si la menace arrive de face, sinon 0x43bc7)."""
+    """Dodge of the threat (byte C854 + i) : no more threat -> flags cleared ; delay >= 30
+    -> maximum speed and countdown BE26 ; else according to the cosines : flee braking, accelerate
+    or afterburner, then turn (0x43ed8 if the threat comes head-on, else 0x43bc7)."""
     j = m.b(0xC854 + i)
     if j == -1:
         F_44e3f(m, i)
@@ -469,8 +469,8 @@ def F_43db7(m, i):
 
 
 def F_43e01(m, i):
-    """Sequenceur : 1 si occupe (state 9, reaction en cours, manoeuvre step done : octet C9B0 + i
-    decompte) ; 0 when une nouvelle decision est due (C236 + i + 1, C9B0 recharge de CA4C)."""
+    """Sequencer : 1 if busy (state 9, reaction in progress, manoeuvre not finished : byte C9B0 + i
+    counts down) ; 0 when a new decision is due (C236 + i + 1, C9B0 reloaded from CA4C)."""
     if m.o(STATE, i) == 9:
         return 1
     if m.o(TYPE, i) != 13 and F_43db7(m, i):
@@ -484,17 +484,17 @@ def F_43e01(m, i):
 
 
 class NonModelise(Exception):
-    """Branche de l'original step encore modelisee (rencontree : comptee a part par check_ia)."""
+    """Branch of the original not modelled yet (met : counted apart by check_ia)."""
 
 
-# --- random du runtime C, sante, interpolation ------------------------------------------------
+# --- random of the C runtime, health, interpolation ---------------------------------------------------
 TARGET, TEAM, MANOEUVRE, PILOT = 0xC284, 0xBE94, 0xC69E, 0xC94C
 AGGRESSION, SITUATION = 0xBE4E, 0x31C4
 
 
 def c_rand(m):
-    """rand() de Turbo C (0x2276) : seed 32 bits DGROUP:87F2 (bas) / 87F4 (haut) x 0x015A4E35
-    + 1 ; rend le word haut & 0x7FFF."""
+    """rand() of Turbo C (0x2276) : 32-bit seed DGROUP:87F2 (low) / 87F4 (high) x 0x015A4E35
+    + 1 ; returns the high word & 0x7FFF."""
     g = ((m.w(0x87F4) & 0xFFFF) << 16) | (m.w(0x87F2) & 0xFFFF)
     g = (g * 0x015A4E35 + 1) & 0xFFFFFFFF
     m.sw(0x87F2, g)
@@ -507,8 +507,8 @@ def percent(m):                         # (rand() x 100) / 0x8000
 
 
 def F_4646e(m, i):
-    """Sante (pourcentage) : boucliers et blindage (DGROUP:C85E + 8 i, 4 words) ponderes par la
-    ship_class (+0x5F, +0x61, +0x63, +0x65), plus 26 - degats (octet D22C + i) x 26 / (+0x10)."""
+    """Health (percentage) : shields and armour (DGROUP:C85E + 8 i, 4 words) weighted by the
+    ship_class (+0x5F, +0x61, +0x63, +0x65), plus 26 - damage (byte D22C + i) x 26 / (+0x10)."""
     if m.o(TYPE, i) < 12:
         return 100
     rec = 0x49DC + 0x6F * m.o(CLASS, i)
@@ -519,7 +519,7 @@ def F_4646e(m, i):
     return m16(s + 26 - div16(m16(m.b(0xD22C + i) * 26), c(0x10)))
 
 
-def F_46435(m, x0, x1, x, y0, y1):       # interpolation lineaire bornee
+def F_46435(m, x0, x1, x, y0, y1):       # bounded linear interpolation
     if x < x0:
         return y0
     if x > x1:
@@ -527,8 +527,8 @@ def F_46435(m, x0, x1, x, y0, y1):       # interpolation lineaire bornee
     return m16(div16(m16(m16(y1 - y0) * m16(x - x0)), m16(x1 - x0)) + y0)
 
 
-# --- states des manoeuvres (11E9) ---------------------------------------------------------------
-def F_45841(m, i, man):                  # engage la manoeuvre man
+# --- states of the manoeuvres (11E9) ------------------------------------------------------------------
+def F_45841(m, i, man):                  # starts manoeuvre man
     m.so(MANOEUVRE, i, man)
     m.sb(0xBEA8 + i, 0)
     m.so(0xC34E, i, 0)
@@ -540,20 +540,20 @@ def F_457fa(m, i, v):
     m.sb(TARGET + i, -1)
 
 
-def F_457a6(m, i, mode):                 # change de mode tactique
+def F_457a6(m, i, mode):                 # changes the tactical mode
     F_2d1c9(m, i)
     F_457fa(m, i, -1)
     m.so(0xCDE2, i, mode)
 
 
-def F_45589(m, j):                       # un ship de type 11 aimed-t-il j ?
+def F_45589(m, j):                       # does a ship of type 11 aim at j ?
     for s in range(10):
         if m.o(TYPE, s) == 11 and m.b(TARGET + s) == j:
             return 1
     return 0
 
 
-def F_451dd(m, j):                       # target absente, step un chasseur, ou en manoeuvre 9
+def F_451dd(m, j):                       # target absent, not a fighter, or in manoeuvre 9
     if j == -1 or m.o(TYPE, j) < 12 or m.o(MANOEUVRE, j) == 9:
         return 1
     return 0
@@ -581,7 +581,7 @@ def _enemy_alive(m, s, i):
     return m.o(TYPE, s) >= 12 and m.o(STATE, s) != 9 and m.o(TEAM, s) != m.o(TEAM, i)
 
 
-def F_45afa(m, i, dmax):                 # un enemy a moins de dmax ?
+def F_45afa(m, i, dmax):                 # an enemy closer than dmax ?
     m.sw(0xCA4A, -1)
     for s in range(10):
         if _enemy_alive(m, s, i):
@@ -593,7 +593,7 @@ def F_45afa(m, i, dmax):                 # un enemy a moins de dmax ?
     return 0
 
 
-def F_45cb9(m, j, dmax):                 # un enemy de j le aimed a moins de dmax (non sign) ?
+def F_45cb9(m, j, dmax):                 # an enemy of j aiming at it closer than dmax (unsigned) ?
     for s in range(10):
         if _enemy_alive(m, s, j) and m.b(TARGET + s) == j:
             d = F_27e1d(m, s, j)
@@ -605,7 +605,7 @@ def F_45cb9(m, j, dmax):                 # un enemy de j le aimed a moins de dma
     return 0
 
 
-def F_45a56(m, i, dmax):                 # enemy le plus near (distance non signee < dmax)
+def F_45a56(m, i, dmax):                 # closest enemy (unsigned distance < dmax)
     m.sw(DIST, 0)
     m.sw(0xCA4A, -1)
     for s in range(10):
@@ -622,19 +622,19 @@ def F_45a56(m, i, dmax):                 # enemy le plus near (distance non sign
     return m.w(0xCA4A)
 
 
-def F_4546b(m, a, b):                    # b est derriere a, le nez sur lui, a moins de 7 000
+def F_4546b(m, a, b):                    # b is behind a, the nose on him, closer than 7 000
     F_27ead(m, a, b)
     return 1 if m.w(COS_I) < -60 and m.w(COS_J) > 85 and m.w(DIST) < 7000 else 0
 
 
-def F_45500(m, j):                       # un enemy de j le prend en chasse ?
+def F_45500(m, j):                       # an enemy of j chasing it ?
     for s in range(10):
         if _enemy_alive(m, s, j) and m.b(TARGET + s) == j and F_4546b(m, j, s):
             return s
     return -1
 
 
-def F_46388(m, i):                       # la target rest-t-elle valable ?
+def F_46388(m, i):                       # does the target stay valid ?
     c = m.b(TARGET + i)
     if F_451dd(m, c) == 0 and m.o(TEAM, c) != m.o(TEAM, i):
         return 1
@@ -642,8 +642,8 @@ def F_46388(m, i):                       # la target rest-t-elle valable ?
 
 
 def F_43e60(m, i):
-    """Nouvelle target : equipe 1, une fois sur deux, le player s'il est a moins de 5 000 et que
-    personne ne le serre deja ; sinon l'enemy le plus near a moins de 16 000."""
+    """New target : team 1, one time in two, the player if he is closer than 5 000 and
+    nobody is already on him ; else the closest enemy within 16 000."""
     if m.o(TEAM, i) == 1 and percent(m) < 50 and not F_45cb9(m, 0, 16000) \
             and F_27e1d(m, i, 0) < 5000:
         m.sb(TARGET + i, 0)
@@ -661,8 +661,8 @@ def F_42069(m, i):
 
 
 def F_420b3(m, i):
-    """Choix de la target (order 2) : celle du leader (DGROUP:D3E6 + 2 i, par 0x45353) si la sante
-    le permet, sinon 0x42069."""
+    """Choice of the target (order 2) : that of the leader (DGROUP:D3E6 + 2 i, by 0x45353) if the health
+    allows it, else 0x42069."""
     p = F_45353(m, m.o(0xD3E6, i))
     if p == -1:
         m.sb(TARGET + i, F_42069(m, i))
@@ -684,13 +684,13 @@ def F_420b3(m, i):
     return m.b(TARGET + i)
 
 
-# --- choice de la manoeuvre (11DF) ---------------------------------------------------------------
-def F_44541(m, i):                       # agressivite (octet BE4E + i) en 3 niveaux
+# --- choice of the manoeuvre (11DF) -------------------------------------------------------------------
+def F_44541(m, i):                       # aggressiveness (byte BE4E + i) in 3 levels
     a = m.b(AGGRESSION + i)
     return 0 if a < 15 else (1 if a < 30 else 2)
 
 
-def F_44565(m, i):                       # manoeuvre au random inside la lst du pilote
+def F_44565(m, i):                       # random manoeuvre from the list of the pilot
     p = m.w(0x3200 + 2 * m.o(PILOT, i)) & 0xFFFF
     n = 0
     while m.d[(p + n) & 0xFFFF] != 0xFF:
@@ -699,9 +699,9 @@ def F_44565(m, i):                       # manoeuvre au random inside la lst du 
 
 
 def F_44740(m, tab, i):
-    """Ligne de table (3 raw : threshold, manoeuvre A, B) : on kept la manoeuvre en cours si
-    elle est A ou B (sinon 10 % de changer si A et B < 45 ; 5 % de toute facon) ; un changement
-    tire A si random(100) < threshold, sinon B."""
+    """Table row (3 bytes : threshold, manoeuvre A, B) : the current manoeuvre is kept if
+    it is A or B (else 10 % to change if A and B < 45 ; 5 % anyway) ; a change
+    draws A if random(100) < threshold, else B."""
     cur = m.o(MANOEUVRE, i)
     change = cur == -1
     p0, p1, p2 = m.b(tab), m.b(tab + 1), m.b(tab + 2)
@@ -726,7 +726,7 @@ def F_447f2(m, i, sit):
 
 
 def F_44596(m, i, sit):
-    """Manoeuvre d'un pilote without table (pilote -1, equipe != 1) selon la situation."""
+    """Manoeuvre of a pilot without a table (pilot -1, team != 1) according to the situation."""
     new = 1 if random(m, 100) < 3 or m.o(MANOEUVRE, i) == -1 else 0
     if F_44541(m, i) == 2:
         return 0x15
@@ -783,7 +783,7 @@ def _octet(v):
 
 
 def F_448ed(m, i, sit):
-    """Agressivite (octet BE4E + i) selon la situation et la sante."""
+    """Aggressiveness (byte BE4E + i) according to the situation and the health."""
     level = m.o(PILOT, i)
     base = m.b(0x37BC + level)
     a = m.b(AGGRESSION + i)
@@ -830,10 +830,10 @@ def F_444c9(m, i):
 
 
 def F_449d4(m, i):
-    """Situation tactique vis-a-vis de la target (DGROUP:31C4 + 2 i), puis agressivite et
-    manoeuvre : -1 plus de target, 1 target lente, 2 far (> 8 000), 3 elle me colle (cos < -60,
-    sound nez sur me, < 7 000), 4 face a face, 5 je la colle, 6 aimed par un type 11, 7 compteur
-    C942, 8 target en state 9, 0 sinon."""
+    """Tactical situation towards the target (DGROUP:31C4 + 2 i), then aggressiveness and
+    manoeuvre : -1 no more target, 1 slow target, 2 far (> 8 000), 3 it sticks to me (cos < -60,
+    its nose on me, < 7 000), 4 head to head, 5 I stick to it, 6 aimed at by a type 11, 7 counter
+    C942, 8 target in state 9, 0 else."""
     c = m.b(TARGET + i)
     agr0 = m.b(AGGRESSION + i)
     sit, without = -1, 0
@@ -868,8 +868,8 @@ def F_449d4(m, i):
             F_43e60(m, i)
         F_444c9(m, i)
     if i == m.w(0x662C) and m.o(TYPE, 0) == 12 and m.b(0xD236 + m.w(0x662C)) == -1:
-        # (l'ailier designe : message radio when il devient agressif, ou rarement when le
-        # player faiblit)
+        # (the designated wingman : radio message when he becomes aggressive, or rarely when the
+        # player weakens)
         if agr0 < 15 and m.b(AGGRESSION + i) >= 15:
             F_24410(m, i, 4)
         else:
@@ -879,25 +879,25 @@ def F_449d4(m, i):
     m.sw(SITUATION + 2 * i, sit)
 
 
-# --- arithmetique du runtime, angles (residents) ---------------------------------------------
-def lmul(a, b):                          # 0:358d (32 bits gardes)
+# --- arithmetic of the runtime, angles (resident) -----------------------------------------------------
+def lmul(a, b):                          # 0:358d (32 bits kept)
     return s32(a * b)
 
 
-def ldiv(a, b):                          # 0:35c8 (troncature to 0)
+def ldiv(a, b):                          # 0:35c8 (truncation towards 0)
     q = abs(a) // abs(b)
     return s32(q if (a < 0) == (b < 0) else -q)
 
 
-def cdiv(a, b):                          # idiv 16 bits
+def cdiv(a, b):                          # 16-bit idiv
     q = abs(a) // abs(b)
     return m16(q if (a < 0) == (b < 0) else -q)
 
 
 def F_8cd1(m, a, b):
-    """Racine entiere de a^2 + b^2 (total 64 bits) par paires de bits, le rest kept 32 bits
-    comme l'original (grandes valeurs : 1 ou 2 de plus ou de moins que la root exacte) ; laisse
-    0 en DGROUP:3F4A-3F51 (total decalee) et compte les calls en 3F52."""
+    """Integer root of a^2 + b^2 (64-bit total) by pairs of bits, the remainder kept on 32 bits
+    like the original (big values : 1 or 2 more or less than the exact root) ; leaves
+    0 at DGROUP:3F4A-3F51 (shifted total) and counts the calls at 3F52."""
     for k in range(4):
         m.sw(0x3F4A + 2 * k, 0)
     m.sw(0x3F52, m.w(0x3F52) + 1)
@@ -915,7 +915,7 @@ def F_8cd1(m, a, b):
 
 
 def _angle_table(m, x):
-    """Mot bas de x, value absolue ; (indice, negatif) ou None outside table (|x| > 0x100)."""
+    """Low word of x, absolute value ; (index, negative) or None outside the table (|x| > 0x100)."""
     a = m16(x)
     neg = a < 0
     if neg:
@@ -925,7 +925,7 @@ def _angle_table(m, x):
     return a, neg, m.w(0x3D48 + 2 * a)
 
 
-def F_8ba1(m, x):                        # arc sinus (degres) ; |x| > 1 : |x| render tel quel
+def F_8ba1(m, x):                        # arc sine (degrees) ; |x| > 1 : |x| returned as is
     a, neg, t = _angle_table(m, x)
     if t is None:
         return a
@@ -933,15 +933,15 @@ def F_8ba1(m, x):                        # arc sinus (degres) ; |x| > 1 : |x| re
     return m16(360 - r) if neg else r
 
 
-def F_8bcb(m, x):                        # arc cosine (degres)
+def F_8bcb(m, x):                        # arc cosine (degrees)
     a, neg, t = _angle_table(m, x)
     if t is None:
         return a
     return m16(180 - t) if neg else t
 
 
-# --- aim (110B) ------------------------------------------------------------------------------
-def _spherical(m, v):                    # 0x27262 : length, azimut, elevation
+# --- aim (110B) ---------------------------------------------------------------------------------------
+def _spherical(m, v):                    # 0x27262 : length, azimuth, elevation
     L = s32(m.t.length(v))
     if L == 0:
         return L, None, None
@@ -960,8 +960,8 @@ def F_27262(m, v, out):
 
 
 def _aim(m, i, k, v, mode, p_yaw, p_pitch):
-    """0x28026 : angles de yaw et de pitch pour amener le nez de i sur le vector v (world),
-    a k degres near ; mode 1 (octet B84A + i) : par azimut / elevation ; 1 si v est nul."""
+    """0x28026 : yaw and pitch angles to bring the nose of i on the vector v (world),
+    within k degrees ; mode 1 (byte B84A + i) : by azimuth / elevation ; 1 if v is zero."""
     c = [flight.dot(v, m.vec(a + 12 * i)) for a in (RIGHT, TOP, FRONT)]
     if mode == 1:
         L, a, b = _spherical(m, c)
@@ -974,7 +974,7 @@ def _aim(m, i, k, v, mode, p_yaw, p_pitch):
             return 1
         a = F_8ba1(m, fdiv(c[0], F_8cd1(m, c[0], c[2])))
         b = m16(-F_8ba1(m, fdiv(c[1], L)))
-        if c[2] < 0:                     # target derriere
+        if c[2] < 0:                     # target behind
             a = m16(-a)
             b = m16(b + 180) if b > 0 else m16(b - 180)
         b = m16(b - k) if b > 0 else m16(b + k)
@@ -1003,32 +1003,32 @@ def F_28177(m, i, p):
     _aim_point(m, i, m.vec(p))
 
 
-def F_281ac(m, i, j):                    # aim l'objet j
+def F_281ac(m, i, j):                    # aim at object j
     _aim_point(m, i, m.vec(pv(j)))
 
 
-def _shift(m, p, v, k):                # 0x26cb5 : p + v normalise x k (k entier)
+def _shift(m, p, v, k):                # 0x26cb5 : p + v normalised x k (k integer)
     if k == 0:
         return p
     v = flight.normalise(m.t, v)
     return [s32(a + fmul(c, s32(m16(k) << 8))) for a, c in zip(p, v)]
 
 
-def F_28205(m, i, j):                    # aim derriere j (rayon + 500)
+def F_28205(m, i, j):                    # aim behind j (radius + 500)
     _aim_point(m, i, _shift(m, m.vec(pv(j)), m.vec(FRONT + 12 * j),
                                 m16(-m16(m.o(RADIUS, j) + 500))))
 
 
-def F_28268(m, i, j):                    # aim au-dessus de j
+def F_28268(m, i, j):                    # aim above j
     _aim_point(m, i, _shift(m, m.vec(pv(j)), m.vec(TOP + 12 * j), m16(m.o(RADIUS, j) + 500)))
 
 
-# --- execution des manoeuvres (1205, 11E9) ------------------------------------------------------
-def F_465f0(m, d):                       # distance de securite (DGROUP:9E46)
+# --- execution of the manoeuvres (1205, 11E9) ---------------------------------------------------------
+def F_465f0(m, d):                       # safety distance (DGROUP:9E46)
     m.sw(0x9E46, d)
 
 
-def F_465fb(m, i):                       # over de la manoeuvre
+def F_465fb(m, i):                       # end of the manoeuvre
     F_4588f(m, i, -1)
     F_45841(m, i, -1)
 
@@ -1039,20 +1039,20 @@ def F_45865(m, i, man):
         F_2d1c9(m, i)
 
 
-def F_46709(m, i):                       # stage suivante (octet BEA8 + i)
+def F_46709(m, i):                       # next stage (byte BEA8 + i)
     if m.o(MANOEUVRE, i) != -1:
         m.sb(0xBEA8 + i, m.b(0xBEA8 + i) + 1)
 
 
-def F_4593e(m, i):                       # setpoint to la speed de croisiere de la ship_class
+def F_4593e(m, i):                       # setpoint towards the cruise speed of the ship_class
     F_2d124(m, i, s32(m.w(0x49DC + 0x6F * m.o(CLASS, i) + 0x16) << 8))
 
 
-def F_45a3b(m, dmin):                    # la target est near et me tourne le dos
+def F_45a3b(m, dmin):                    # the target is near and turns its back to me
     return 1 if m.w(DIST) < dmin and m.w(COS_J) < -50 else 0
 
 
-def F_44b9c(m, i, d):                    # tenir la distance d (sinon la speed de la target)
+def F_44b9c(m, i, d):                    # keep the distance d (else the speed of the target)
     if m.w(DIST) > d:
         F_4596c(m, i)
     elif m.w(DIST) < d:
@@ -1062,14 +1062,14 @@ def F_44b9c(m, i, d):                    # tenir la distance d (sinon la speed d
 
 
 def F_476b7(m, i, j):
-    """Manoeuvre 2 (degagement) : first step, virage (0x43af5) ; ensuite, au-dela de 3 rayons
-    de j -> virage au random et over ; virage done -> nouveau virage ; afterburner near de la target (ou 1 fois
-    sur 10), sinon speed maximale."""
+    """Manoeuvre 2 (break away) : first step, turn (0x43af5) ; then, beyond 3 radii
+    of j -> random turn and end ; turn done -> new turn ; afterburner near the target (or 1 time
+    in 10), else maximum speed."""
     if m.b(0xBEA8 + i) == 0:
         F_43af5(m, i, j, 40 if m.w(COS_I) > 80 else 10)
         F_46709(m, i)
         return
-    if m16(m.o(RADIUS, j) * 3) < m.w(DIST):     # assez far : virage au random et over
+    if m16(m.o(RADIUS, j) * 3) < m.w(DIST):     # far enough : random turn and end
         F_43ed8(m, i, 8)
         F_465fb(m, i)
         return
@@ -1085,7 +1085,7 @@ def F_476b7(m, i, j):
 
 
 def F_4754c(m, i, j, a):
-    """Lacet de -35 / +35 en alternance (pitch a / -a), cycle de 6 stages ; over a l'stage 12."""
+    """Yaw of -35 / +35 alternately (pitch a / -a), cycle of 6 stages ; end at stage 12."""
     di = 1
     F_4596c(m, i)
     n = m.b(0xBEA8 + i)
@@ -1113,7 +1113,7 @@ def F_47602(m, i, j):                    # manoeuvre 24
 
 
 def F_47304(m, i, j):
-    """Manoeuvre 29 (poursuite) : speed de croisiere ; virage done -> aim j ; shot."""
+    """Manoeuvre 29 (chase) : cruise speed ; turn done -> aim at j ; shot."""
     F_4593e(m, i)
     di = 1 if m.o(AIMED_PITCH, i) == 0 and m.o(AIMED_YAW, i) == 0 else 0
     if di:
@@ -1122,7 +1122,7 @@ def F_47304(m, i, j):
     F_45c3f(m, i, 0 if di else 1)
 
 
-def F_46f4d(m, i, j):                    # manoeuvre 39 : aim j a speed maximale
+def F_46f4d(m, i, j):                    # manoeuvre 39 : aim at j at maximum speed
     if F_451dd(m, j):
         F_465fb(m, i)
         return
@@ -1133,7 +1133,7 @@ def F_46f4d(m, i, j):                    # manoeuvre 39 : aim j a speed maximale
         F_43ed8(m, i, 5)
 
 
-def F_470dc(m, i, j):                    # serrer j (distance rayons) et shoot
+def F_470dc(m, i, j):                    # close in on j (distance radii) and shoot
     if F_45440(m, i):
         F_281ac(m, i, j)
     F_44b9c(m, i, m16(m16(m.o(RADIUS, i) * 6) + m.o(RADIUS, j)) >> 1)
@@ -1141,8 +1141,8 @@ def F_470dc(m, i, j):                    # serrer j (distance rayons) et shoot
 
 
 def F_4712d(m, i, j):
-    """Manoeuvre 40 : derriere j et near -> 0x470dc ; sinon se placer au-dessus (j me fait
-    face) ou derriere lui, a speed maximale."""
+    """Manoeuvre 40 : behind j and near -> 0x470dc ; else get above (j faces
+    me) or behind him, at maximum speed."""
     if F_451dd(m, j):
         F_465fb(m, i)
     elif F_45a3b(m, m16(m.o(RADIUS, j) + 2000)):
@@ -1156,7 +1156,7 @@ def F_4712d(m, i, j):
                 F_28205(m, i, j)
 
 
-def F_46ca9(m, i, j):                    # manoeuvre 12 : afterburner puis demi-turn
+def F_46ca9(m, i, j):                    # manoeuvre 12 : afterburner then half turn
     n = m.b(0xBEA8 + i)
     if n == 0:
         F_2f80d(m, i, 10)
@@ -1169,7 +1169,7 @@ def F_46ca9(m, i, j):                    # manoeuvre 12 : afterburner puis demi-
         F_465fb(m, i)
 
 
-def F_46fab(m, i, j):                    # manoeuvre 17 : quart de turn
+def F_46fab(m, i, j):                    # manoeuvre 17 : quarter turn
     if m.b(0xBEA8 + i) == 0:
         m.so(AIMED_YAW, i, 90)
         F_46709(m, i)
@@ -1177,7 +1177,7 @@ def F_46fab(m, i, j):                    # manoeuvre 17 : quart de turn
         F_465fb(m, i)
 
 
-def F_46902(m, i, j):                    # manoeuvre 8 : deux demi-turns en pitch
+def F_46902(m, i, j):                    # manoeuvre 8 : two half turns in pitch
     F_4593e(m, i)
     n = m.b(0xBEA8 + i)
     if n in (0, 2):
@@ -1194,7 +1194,7 @@ def F_46902(m, i, j):                    # manoeuvre 8 : deux demi-turns en pitc
         F_465fb(m, i)
 
 
-def F_46d0a(m, i, j):                    # manoeuvre 19 : afterburner jusqu'a sound terme
+def F_46d0a(m, i, j):                    # manoeuvre 19 : afterburner until its end
     if m.b(0xBEA8 + i) == 0:
         F_2f80d(m, i, 10)
         F_46709(m, i)
@@ -1210,8 +1210,8 @@ def F_47372(m, i, j):                    # manoeuvres 27, 30, 36, 45
 
 
 def F_47397(m, i, j):
-    """Manoeuvre 18 : contre un type 13, 0x47372 ; sinon aim j, croisiere au-dela de 3 000
-    (sinon setpoint to 0), et shoot."""
+    """Manoeuvre 18 : against a type 13, 0x47372 ; else aim at j, cruise beyond 3 000
+    (else setpoint towards 0), and shoot."""
     if m.o(TYPE, j) == 13:
         F_47372(m, i, j)
         return
@@ -1225,8 +1225,8 @@ def F_47397(m, i, j):
 
 
 def F_474d6(m, i, j):
-    """Manoeuvre 37 : over au-dela de 2 000 ; sub 700, afterburner (si possible), sinon
-    speed maximale ; j ahead -> virage to lui (0x43af5, au plus 20)."""
+    """Manoeuvre 37 : end beyond 2 000 ; below 700, afterburner (if possible), else
+    maximum speed ; j ahead -> turn towards him (0x43af5, at most 20)."""
     if m.w(DIST) > 2000:
         F_465fb(m, i)
         return
@@ -1238,7 +1238,7 @@ def F_474d6(m, i, j):
         F_43af5(m, i, j, mini(20, m.w(COS_I)))
 
 
-def F_46e03(m, i, j):                    # manoeuvre 15 : demi-turn en yaw, d'un cote au random
+def F_46e03(m, i, j):                    # manoeuvre 15 : half turn in yaw, on a random side
     F_4596c(m, i)
     if m.b(0xBEA8 + i) == 0:
         m.so(AIMED_YAW, i, m16((random(m, 2) * 2 - 1) * 180))
@@ -1247,7 +1247,7 @@ def F_46e03(m, i, j):                    # manoeuvre 15 : demi-turn en yaw, d'un
         F_465fb(m, i)
 
 
-def F_473f4(m, i, j):                    # manoeuvre 31 : tonneau (roll 45) en attendant le shot
+def F_473f4(m, i, j):                    # manoeuvre 31 : barrel roll (roll 45) while waiting for the shot
     if m.o(0xBB8E, i) > 0:
         m.so(AIMED_ROLL, i, 45)
     else:
@@ -1255,8 +1255,8 @@ def F_473f4(m, i, j):                    # manoeuvre 31 : tonneau (roll 45) en a
 
 
 def F_47280(m, i, j):
-    """Manoeuvre 41 : virage au random, puis afterburner ; relance du virage tant que j est
-    inside l'axis (cos > 95)."""
+    """Manoeuvre 41 : random turn, then afterburner ; turn started again while j is
+    in the axis (cos > 95)."""
     n = m.b(0xBEA8 + i)
     if n == 0:
         F_43ed8(m, i, 10)
@@ -1273,7 +1273,7 @@ def F_47280(m, i, j):
         F_43ed8(m, i, 10)
 
 
-def F_46fe6(m, i, j):                    # manoeuvre 23 : quart de turn de l'other cote
+def F_46fe6(m, i, j):                    # manoeuvre 23 : quarter turn on the other side
     if m.b(0xBEA8 + i) == 0:
         m.so(AIMED_YAW, i, -90)
         F_46709(m, i)
@@ -1281,7 +1281,7 @@ def F_46fe6(m, i, j):                    # manoeuvre 23 : quart de turn de l'oth
         F_465fb(m, i)
 
 
-def F_2f67e(m, i):                       # shot de la premiere weapon de categorie 11
+def F_2f67e(m, i):                       # shot of the first weapon of category 11
     k = 0
     while k < m.b(_weapon(i, 0)):
         if m.w(_class(m.w(_weapon(i, k) + 1)) + 2) == 11:
@@ -1290,7 +1290,7 @@ def F_2f67e(m, i):                       # shot de la premiere weapon de categor
     return -1
 
 
-def F_2f87d(m, i):                       # state 3 pour 10 step
+def F_2f87d(m, i):                       # state 3 for 10 steps
     m.so(TIMER, i, 10)
     F_4588f(m, i, 3)
 
@@ -1299,14 +1299,14 @@ def F_44de3(m, n):                       # random(2 n) - n
     return m16(random(m, m16(n * 2)) - n)
 
 
-def F_26bda(m, i):                       # word long +0x1C de la ship_class (+1/3 si octet D1A2 > 8)
+def F_26bda(m, i):                       # long +0x1C of the ship_class (+1/3 if byte D1A2 > 8)
     v = m.l(_class(m.o(CLASS, i)) + 0x1C)
     if i < 10 and m.b(0xD1A2 + i) > 8:
         v = s32(v + ldiv(v, 3))
     return v
 
 
-def F_4522e(m, i, lim):                  # angles de yaw et de pitch bornes a +-lim
+def F_4522e(m, i, lim):                  # yaw and pitch angles bounded to +-lim
     for a in (AIMED_YAW, AIMED_PITCH):
         if m.o(a, i) > lim:
             m.so(a, i, lim)
@@ -1314,7 +1314,7 @@ def F_4522e(m, i, lim):                  # angles de yaw et de pitch bornes a +-
             m.so(a, i, -lim)
 
 
-def F_27f90(m, i, j):                    # roll pour aligner le haut de i sur celui de j
+def F_27f90(m, i, j):                    # roll to align the top of i with that of j
     v = flight.normalise(m.t, [flight.dot(m.vec(TOP + 12 * i), m.vec(RIGHT + 12 * j)),
                              flight.dot(m.vec(TOP + 12 * i), m.vec(TOP + 12 * j)), 0])
     a = F_8bcb(m, v[1])
@@ -1324,8 +1324,8 @@ def F_27f90(m, i, j):                    # roll pour aligner le haut de i sur ce
 
 
 def F_44018(m, i, d, c):
-    """Consigne to c (word long) : directement si l'gap est couvert en d / speed step a
-    l'acceleration +0x1C ; sinon step de 0x100 ou de cette acceleration."""
+    """Set point towards c (long) : directly if the gap is covered in d / speed steps at
+    the acceleration +0x1C ; else steps of 0x100 or of this acceleration."""
     q = (d & 0xFFFF) // (maxi(en_word(m.l(SETPOINT + 4 * i)), 1) & 0xFFFF)
     e = lmul(F_26bda(m, i), q)
     h = s32(e - abs(s32(c - m.l(SETPOINT + 4 * i))))
@@ -1337,7 +1337,7 @@ def F_44018(m, i, d, c):
         F_2d09b(m, i, F_26bda(m, i))
 
 
-def _formation(m, i, p, j):              # 0x440ed : p est un vector
+def _formation(m, i, p, j):              # 0x440ed : p is a vector
     flag = 0
     c = maxi(s32(m.l(SETPOINT + 4 * j) - 0x200), 0)
     t1 = [fmul(x, lmul(15, m.l(SETPOINT + 4 * j))) for x in m.vec(FRONT + 12 * j)]
@@ -1357,7 +1357,7 @@ def _formation(m, i, p, j):              # 0x440ed : p est un vector
     if flag:
         _aim_vec(m, i, 0, m.vec(VEC_TMP))
     if m.w(DIST) < 175:
-        if cos1 > 90:                    # en place : axes et speed de j
+        if cos1 > 90:                    # in place : axes and speed of j
             F_27bc4(m, j, i)
             F_2d1c9(m, i)
             F_2d124(m, i, m.l(SETPOINT + 4 * j))
@@ -1371,14 +1371,14 @@ def F_440ed(m, i, p, j):
     _formation(m, i, m.vec(p), j)
 
 
-def F_459ae(m, j, k, out):               # point a k ahead j
+def F_459ae(m, j, k, out):               # point k ahead of j
     m.svec(out, [s32(a + fmul(c, s32((k & 0xFFFF) << 8)))
                  for a, c in zip(m.vec(pv(j)), m.vec(FRONT + 12 * j))])
 
 
 def F_45299(m, case):
-    """Un ami (equipe 1) en flight : 0 whole ami ; 1 ami step en order 5 a moins de 16 000 du player ;
-    2 ami en mode 4 ou 6."""
+    """A friend (team 1) in flight : 0 any friend ; 1 friend not in order 5 within 16 000 of the player ;
+    2 friend in mode 4 or 6."""
     for s in range(10):
         if m.o(TYPE, s) < 12 or m.o(STATE, s) == 9 or m.o(TEAM, s) != 1:
             continue
@@ -1393,7 +1393,7 @@ def F_45299(m, case):
     return 0
 
 
-def F_4573c(m, i, o):                    # nouvel order
+def F_4573c(m, i, o):                    # new order
     if o == 5 and m.o(TEAM, i) == 1:
         F_45299(m, 1)
     F_457a6(m, i, -1)
@@ -1401,8 +1401,8 @@ def F_4573c(m, i, o):                    # nouvel order
 
 
 def F_453a9(m, i):
-    """Fuite (order 5) sauf si l'option 3077 est mise ou qu'un type 13 de l'equipe est la
-    (agressivite 0, over de la manoeuvre) ; rend 1 si elle est ordonnee."""
+    """Flight (order 5) unless option 3077 is set or a type 13 of the team is there
+    (aggressiveness 0, end of the manoeuvre) ; returns 1 if it is ordered."""
     found = m.w(0x3077) != 0 or any(
         m.o(TYPE, s) == 13 and m.o(STATE, s) != 9 and m.o(TEAM, s) == m.o(TEAM, i)
         for s in range(10))
@@ -1416,7 +1416,7 @@ def F_453a9(m, i):
     return 1
 
 
-def F_4680a(m, i, j):                    # manoeuvre 4 : speed maximale, C34E step
+def F_4680a(m, i, j):                    # manoeuvre 4 : maximum speed, C34E steps
     F_4596c(m, i)
     n = m.o(0xC34E, i)
     m.so(0xC34E, i, n - 1)
@@ -1424,7 +1424,7 @@ def F_4680a(m, i, j):                    # manoeuvre 4 : speed maximale, C34E st
         F_465fb(m, i)
 
 
-def F_468c3(m, i, j):                    # manoeuvre 5 : speed de croisiere un step
+def F_468c3(m, i, j):                    # manoeuvre 5 : cruise speed for one step
     F_4593e(m, i)
     if m.o(0xC34E, i) == 0:
         m.so(0xC34E, i, 2)
@@ -1433,7 +1433,7 @@ def F_468c3(m, i, j):                    # manoeuvre 5 : speed de croisiere un s
         F_465fb(m, i)
 
 
-def F_47238(m, i, j):                    # manoeuvre 6 : aim, leurre si j est ahead et near
+def F_47238(m, i, j):                    # manoeuvre 6 : aim, decoy if j is ahead and near
     F_4596c(m, i)
     if F_45440(m, i):
         F_281ac(m, i, j)
@@ -1442,7 +1442,7 @@ def F_47238(m, i, j):                    # manoeuvre 6 : aim, leurre si j est ah
         F_465fb(m, i)
 
 
-def F_46d45(m, i, j):                    # manoeuvres 7, 20 : big virage puis afterburner
+def F_46d45(m, i, j):                    # manoeuvres 7, 20 : wide turn then afterburner
     n = m.b(0xBEA8 + i)
     if n == 0:
         F_43ed8(m, i, 90)
@@ -1457,7 +1457,7 @@ def F_46d45(m, i, j):                    # manoeuvres 7, 20 : big virage puis af
         F_465fb(m, i)
 
 
-def F_46988(m, i, j):                    # manoeuvre 9 : states 5 puis 3
+def F_46988(m, i, j):                    # manoeuvre 9 : states 5 then 3
     di = 1
     n = m.b(0xBEA8 + i)
     if n == 0:
@@ -1476,8 +1476,8 @@ def F_46988(m, i, j):                    # manoeuvre 9 : states 5 puis 3
 
 
 def F_46a25(m, i, j):
-    """Manoeuvre 10 (11 stages) : se placer ahead j (point a 2 x distance sur sound axis), a sa
-    speed ; manoeuvre 43 si far ; tirs ; finit en manoeuvre 14."""
+    """Manoeuvre 10 (11 stages) : get ahead of j (point at 2 x distance on his axis), at his
+    speed ; manoeuvre 43 if far ; shots ; ends in manoeuvre 14."""
     di = 1
     n = m.b(0xBEA8 + i)
     if n == 0:
@@ -1523,8 +1523,8 @@ def F_46a25(m, i, j):
         F_46709(m, i)
 
 
-def F_46bfe(m, i, j):                    # manoeuvre 11 : virage, waiting, aim si j me tourne
-    di = 1                               # le dos (state 5)
+def F_46bfe(m, i, j):                    # manoeuvre 11 : turn, wait, aim if j turns his
+    di = 1                               #  back to me (state 5)
     n = m.b(0xBEA8 + i)
     if n == 0:
         F_43ed8(m, i, 90)
@@ -1545,7 +1545,7 @@ def F_46bfe(m, i, j):                    # manoeuvre 11 : virage, waiting, aim s
         F_46709(m, i)
 
 
-def F_4666f(m, i, j):                    # manoeuvre 13 : 20 step d'gaps au random
+def F_4666f(m, i, j):                    # manoeuvre 13 : 20 steps of random swerves
     m.so(0xC34E, i, m.o(0xC34E, i) + 1)
     if m.o(0xC34E, i) > 20:
         F_465fb(m, i)
@@ -1561,7 +1561,7 @@ def F_4666f(m, i, j):                    # manoeuvre 13 : 20 step d'gaps au rand
             m.so(AIMED_ROLL, i, m16(F_44de3(m, 10) * 5))
 
 
-def F_46db4(m, i, j):                    # manoeuvre 14 : demi-tonneau
+def F_46db4(m, i, j):                    # manoeuvre 14 : half barrel roll
     if m.b(0xBEA8 + i) == 0:
         F_46709(m, i)
         m.so(AIMED_ROLL, i, m16((random(m, 2) * 2 - 1) * 180))
@@ -1571,7 +1571,7 @@ def F_46db4(m, i, j):                    # manoeuvre 14 : demi-tonneau
         F_4596c(m, i)
 
 
-def F_46e55(m, i, j):                    # manoeuvre 16 : virages et postcombustions (6 stages)
+def F_46e55(m, i, j):                    # manoeuvre 16 : turns and afterburners (6 stages)
     di = 1
     n = m.b(0xBEA8 + i)
     if n == 0:
@@ -1599,7 +1599,7 @@ def F_477c6(m, i, j):                    # manoeuvre 21
     F_453a9(m, i)
 
 
-def F_46884(m, i, j):                    # manoeuvre 22 : missile au-dela de 1 500
+def F_46884(m, i, j):                    # manoeuvre 22 : missile beyond 1 500
     k = F_46513(m, i) if m.w(DIST) > 1500 else -1
     if k != -1:
         F_2f228(m, i, k)
@@ -1607,7 +1607,7 @@ def F_46884(m, i, j):                    # manoeuvre 22 : missile au-dela de 1 5
     F_465fb(m, i)
 
 
-def F_47021(m, i, j):                    # manoeuvre 25 : state 5, pitch 15 puis -30
+def F_47021(m, i, j):                    # manoeuvre 25 : state 5, pitch 15 then -30
     n = m.b(0xBEA8 + i)
     if n == 0:
         F_4588f(m, i, 5)
@@ -1626,7 +1626,7 @@ def F_47021(m, i, j):                    # manoeuvre 25 : state 5, pitch 15 puis
                 F_465fb(m, i)
 
 
-def F_471a4(m, i, j):                    # manoeuvre 28 : poursuite, leurre au random
+def F_471a4(m, i, j):                    # manoeuvre 28 : chase, random decoy
     if F_45440(m, i):
         F_281ac(m, i, j)
     F_4593e(m, i)
@@ -1640,7 +1640,7 @@ def F_471a4(m, i, j):                    # manoeuvre 28 : poursuite, leurre au r
         F_465fb(m, i)
 
 
-def F_47420(m, i, j):                    # manoeuvre 32 : riposte a un type 11 qui me aimed
+def F_47420(m, i, j):                    # manoeuvre 32 : retaliation against a type 11 aiming at me
     if not F_45589(m, i):
         F_465fb(m, i)
         return
@@ -1658,7 +1658,7 @@ def F_47420(m, i, j):                    # manoeuvre 32 : riposte a un type 11 q
             F_2ea1d(m, i, m.b(TARGET + i))
 
 
-def F_474ac(m, i, j):                    # manoeuvre 33 : aim j a speed maximale
+def F_474ac(m, i, j):                    # manoeuvre 33 : aim at j at maximum speed
     F_4596c(m, i)
     if F_45440(m, i):
         F_281ac(m, i, j)
@@ -1696,7 +1696,7 @@ def F_46722(m, i, j):                    # manoeuvre 35 (4 stages)
             F_465fb(m, i)
 
 
-def F_4762d(m, i, j):                    # manoeuvre 38 : zigzags de 20 degres, 8 stages
+def F_4762d(m, i, j):                    # manoeuvre 38 : zigzags of 20 degrees, 8 stages
     F_4596c(m, i)
     if F_45440(m, i):
         m.so(0xC34E, i, m.o(0xC34E, i) - 1)
@@ -1716,18 +1716,18 @@ def F_4762d(m, i, j):                    # manoeuvre 38 : zigzags de 20 degres, 
 
 
 def F_4661e(m, i, j):
-    """Manoeuvre 42 : aim j et tonneau complet ; la over (state de j == 9) ne vient jamais :
-    le code compare (state == 0) a 9."""
+    """Manoeuvre 42 : aim at j and full barrel roll ; the end (state of j == 9) never comes :
+    the code compares (state == 0) with 9."""
     if F_45440(m, i):
         _aim_point(m, i, m.vec(pv(j)))
         m.so(AIMED_ROLL, i, 360)
 
 
-def F_46834(m, i, j):                    # manoeuvre 43 : en formation a 900 ahead j
+def F_46834(m, i, j):                    # manoeuvre 43 : in formation 900 ahead of j
     p = [s32(a + fmul(c, 900 << 8)) for a, c in zip(m.vec(pv(j)), m.vec(FRONT + 12 * j))]
     _formation(m, i, p, j)
     if F_45a3b(m, 1000):
-        F_45841(m, i, m.b(0xBEA8 + i))   # (sic : le number de l'stage)
+        F_45841(m, i, m.b(0xBEA8 + i))   # (sic : the number of the stage)
 
 
 def _nothing(m, i, j):                      # manoeuvres 0, 1
@@ -1743,7 +1743,7 @@ def F_4779e(m, i, j):                    # manoeuvre 44
     F_465fb(m, i)
 
 
-# manoeuvre -> function (table de pointeurs DGROUP:38BB, 47 entrees)
+# manoeuvre -> function (table of pointers DGROUP:38BB, 47 entries)
 MANOEUVRES = {0: _nothing, 1: _nothing, 2: F_476b7, 3: _finish, 4: F_4680a, 5: F_468c3, 6: F_47238,
               7: F_46d45, 8: F_46902, 9: F_46988, 10: F_46a25, 11: F_46bfe, 12: F_46ca9,
               13: F_4666f, 14: F_46db4, 15: F_46e03, 16: F_46e55, 17: F_46fab, 18: F_47397,
@@ -1755,8 +1755,8 @@ MANOEUVRES = {0: _nothing, 1: _nothing, 2: F_476b7, 3: _finish, 4: F_4680a, 5: F
 
 
 def F_477e8(m, i):
-    """Execution de la manoeuvre en cours vis-a-vis de la target ; trop near (distance de securite
-    9E46, rayons) -> manoeuvre 2 ; sinon over au random (octet 388C + manoeuvre, en %)."""
+    """Execution of the current manoeuvre towards the target ; too near (safety distance
+    9E46, radii) -> manoeuvre 2 ; else random end (byte 388C + manoeuvre, in %)."""
     c = m.b(TARGET + i)
     old = m.o(MANOEUVRE, i)
     m.sb(0x9E44, m.b(0x388C + old))
@@ -1782,23 +1782,23 @@ def F_477e8(m, i):
         F_465fb(m, i)
 
 
-# --- shot (1135, 110B) ---------------------------------------------------------------------------
-def _weapon(i, k):                         # emplacement k de i : +1 type, +3 point de departure, +5 ready
+# --- shots (1135, 110B) -------------------------------------------------------------------------------
+def _weapon(i, k):                         # slot k of i : +1 type, +3 starting point, +5 ready
     return 0xC472 + 0x33 * i + 5 * k
 
 
-def _class(typ):                        # fiche de la ship_class (DGROUP:49DC, 0x6F raw)
+def _class(typ):                        # record of the ship_class (DGROUP:49DC, 0x6F bytes)
     return 0x49DC + 0x6F * typ
 
 
-def F_2e92d(m, a, t):                    # first objet (< 0x40) tire par a, de type t
+def F_2e92d(m, a, t):                    # first object (< 0x40) fired by a, of type t
     for s in range(0x40):
         if m.b(0xC30E + s) == a and m.o(TYPE, s) == t:
             return s
     return -1
 
 
-def F_2e960(m, a, t, c):                 # idem parmi 0-9, de target c (-1 : toute)
+def F_2e960(m, a, t, c):                 # the same among 0-9, with target c (-1 : any)
     for s in range(10):
         if m.b(0xC30E + s) == a and m.o(TYPE, s) == t and (c == -1 or m.b(TARGET + s) == c):
             return s
@@ -1820,9 +1820,9 @@ def F_27c33(m, i):
         m.svec(x + 12 * i, v)
 
 
-def _orient(m, s, p):                  # 0x26c3a : nez de s to le point p
+def _orient(m, s, p):                  # 0x26c3a : nose of s towards point p
     v = [s32(a - b) for a, b in zip(p, m.vec(pv(s)))]
-    while True:                          # 0x8fd6 : moities jusqu'a |c| <= 0xF00
+    while True:                          # 0x8fd6 : halves until |c| <= 0xF00
         v = [c >> 1 for c in v]
         if all(-0xF00 <= c <= 0xF00 for c in v):
             break
@@ -1830,7 +1830,7 @@ def _orient(m, s, p):                  # 0x26c3a : nez de s to le point p
     F_27c33(m, s)
 
 
-def F_27ae2(m, i):                       # axes du world, rotations nulles
+def F_27ae2(m, i):                       # axes of the world, rotations zero
     m.svec(RIGHT + 12 * i, [256, 0, 0])
     m.svec(TOP + 12 * i, [0, 256, 0])
     m.svec(FRONT + 12 * i, [0, 0, 256])
@@ -1838,13 +1838,13 @@ def F_27ae2(m, i):                       # axes du world, rotations nulles
         m.so(a, i, 0)
 
 
-def F_27bc4(m, i, s):                    # axes de s = axes de i
+def F_27bc4(m, i, s):                    # axes of s = axes of i
     for a in (RIGHT, TOP, FRONT):
         m.svec(a + 12 * s, m.vec(a + 12 * i))
 
 
 def F_284c7(m, i, n, p):
-    """Point de departure n (DGROUP:6302, 3 words) inside le repere de i -> p (produits entiers)."""
+    """Starting point n (DGROUP:6302, 3 words) in the frame of i -> p (integer products)."""
     o = [m.w(0x6302 + 6 * n + 2 * k) for k in range(3)]
     ax = [m.vec(a + 12 * i) for a in (RIGHT, TOP, FRONT)]
     m.svec(p, [s32(c + sum(lmul(o[k], ax[k][x]) for k in range(3)))
@@ -1856,7 +1856,7 @@ def F_28668(m, n, s, i):
     m.sb(0xC30E + s, i)                  # shooter
 
 
-def F_26ad0(m, s):                       # speed de la ship_class (+1/3 si octet D1A2 > 8)
+def F_26ad0(m, s):                       # speed of the ship_class (+1/3 if byte D1A2 > 8)
     v = m.w(_class(m.o(CLASS, s)) + 0x14)
     if s < 10 and m.b(0xD1A2 + s) > 8:
         v = m16(v + cdiv(v, 3))
@@ -1868,12 +1868,12 @@ REPLACEMENTS = {0x23: 0x22, 0x25: 0x24, 0x27: 0x26, 0x2B: 0x29, 0x2C: 0x2F, 0x31
 
 
 def F_2cacc(m, s, typ, shooter):
-    """Fiche de l'objet s d'after la ship_class typ (projectiles : types 8 et 11)."""
+    """Record of object s from the ship_class typ (projectiles : types 8 and 11)."""
     if typ == 0x3B:
         m.so(CLASS, s, 0x3B)
         m.so(TYPE, s, 4)
         return
-    if m.l(_class(typ) + 0x67) == 0:   # (word long +0x67 nul : ship_class voisine)
+    if m.l(_class(typ) + 0x67) == 0:   # (long +0x67 zero : neighbouring ship_class)
         typ = REPLACEMENTS.get(typ, typ)
     rec = _class(typ)
     m.so(CLASS, s, typ)
@@ -1903,8 +1903,8 @@ def F_2cacc(m, s, typ, shooter):
 
 
 def F_286e6(m, s):
-    """Fin de l'objet s : retire de l'scrn et des lists (DGROUP:7A6, ailier 662C, table 6610
-    de 20 raw) ; un ship (0-9) est aussi remis a zero (equipe 2, pilote, manoeuvre,
+    """End of object s : removed from the screen and from the lists (DGROUP:7A6, wingman 662C, table 6610
+    of 20 bytes) ; a ship (0-9) is also reset (team 2, pilot, manoeuvre,
     flags) ; type 0."""
     if s == -1:
         return
@@ -1918,7 +1918,7 @@ def F_286e6(m, s):
             m.sb(0x6610 + k, -1)
             break
     if s < 10:
-        if m.o(TYPE, s) == 13:           # (images du type 13 rendues, pointeur nul ou non)
+        if m.o(TYPE, s) == 13:           # (images of type 13 freed, pointer null or not)
             m.display(0x70C4, 0xC754 + 4 * s)
         m.so(TEAM, s, 2)
         m.sb(0xD1A2 + s, -1)
@@ -1931,9 +1931,9 @@ def F_286e6(m, s):
 
 
 def F_2b534(m, s):
-    """Pas du script d'animation de s (word +0x18 de la ship_class ; un step every les +0x22, compteur
-    C28E, indice B976) : 0x9xxx skip (bruitage 0xD pour les classes 0x2B / 0x2C a l'scrn),
-    0xAxxx over de l'objet (0x286e6) ; sinon bits 10-11 : size C6D2 +- size / 64 x (bits 0-5), sinon
+    """Step of the animation script of s (word +0x18 of the ship_class ; one step every +0x22, counter
+    C28E, index B976) : 0x9xxx jump (sound effect 0xD for the classes 0x2B / 0x2C on the screen),
+    0xAxxx end of the object (0x286e6) ; else bits 10-11 : size C6D2 +- size / 64 x (bits 0-5), else
     image BB02 = bits 0-5 ; flags B7CA = bits 6-7 / 4."""
     cl = m.o(CLASS, s)
     script = m.w(_class(cl) + 0x18) & 0xFFFF
@@ -1971,7 +1971,7 @@ def F_2c8b0(m, s, typ, shooter):
     return s
 
 
-def F_2c945(m, typ, shooter):             # objet de type 11 : place free parmi 1-9, equipe 2
+def F_2c945(m, typ, shooter):             # object of type 11 : free place among 1-9, team 2
     s = next((s for s in range(1, 10) if m.o(TYPE, s) == 0), -1)
     m.sw(0x6607, s)
     if s != -1:
@@ -1980,7 +1980,7 @@ def F_2c945(m, typ, shooter):             # objet de type 11 : place free parmi 
     return s
 
 
-def F_2c918(m, typ, shooter):             # projectile : place free parmi 10-60
+def F_2c918(m, typ, shooter):             # projectile : free place among 10-60
     s = -1
     for k in range(10, 61):
         if m.o(TYPE, k) == 0:
@@ -1992,7 +1992,7 @@ def F_2c918(m, typ, shooter):             # projectile : place free parmi 10-60
     return F_2c8b0(m, s, typ, shooter)
 
 
-def F_2c972(m, b, cat):                  # une weapon prete de la categorie cat ?
+def F_2c972(m, b, cat):                  # a ready weapon of category cat ?
     for k in range(max(m.b(b), 0)):
         if m.w(_class(m.w(b + 1 + 5 * k)) + 2) == cat and m.b(b + 5 + 5 * k) == 0:
             return 1
@@ -2000,8 +2000,8 @@ def F_2c972(m, b, cat):                  # une weapon prete de la categorie cat 
 
 
 def F_2c9c0(m, i, k):
-    """Retire l'weapon k de la lst de i ; player : si plus aucune weapon de cette categorie n'est
-    prete, nouvelle selection (0x24f77 canons : outside model ; 0x24fad missiles, leurres)."""
+    """Removes weapon k from the list of i ; player : if no weapon of this category is ready
+    any more, new selection (0x24f77 guns : outside the model ; 0x24fad missiles, decoys)."""
     b = _weapon(i, 0)
     typ = m.w(b + 1 + 5 * k)
     cat = m.w(_class(typ) + 2)
@@ -2025,10 +2025,10 @@ def F_2c9c0(m, i, k):
 
 
 def F_24fad(m, t):
-    """Arme choisie du player (6632) : without choice, la premiere de type t (t = -1 : aucun), sinon
-    la premiere qui n'est step un canon ; avec un choice, la suivante (en loop) qui n'est ni un
-    canon ni du meme type (octet +5 : 1 l'ancienne, 0 la nouvelle) ; display (0x221a9) si
-    l'scrn est en mode 1."""
+    """Chosen weapon of the player (6632) : without a choice, the first of type t (t = -1 : none), else
+    the first that is not a gun ; with a choice, the next one (looping) that is neither a
+    gun nor of the same type (byte +5 : 1 the old one, 0 the new one) ; display (0x221a9) if
+    the screen is in mode 1."""
     n = m.b(_weapon(0, 0))
     j = _octet(m.b(0x6632) + 1)
     if j >= n:
@@ -2069,9 +2069,9 @@ def F_24fad(m, t):
 
 
 def F_2244c(m, k):
-    """Arme k du player lancee : departure de l'weapon au cockpit (8D9E type, 76D image (-1 without
-    cockpit : 769 | 76B = 0), 8CC2 / 8CC4 position : point d'accroche 6452 + 4 x accroche, + 8DE6
-    / 8DE8 ; 76E = 3, 76F = 0), weapon retiree (0x2c9c0), plus d'weapon choisie (6632 = -1)."""
+    """Weapon k of the player launched : departure of the weapon in the cockpit (8D9E type, 76D image (-1 without
+    cockpit : 769 | 76B = 0), 8CC2 / 8CC4 position : attachment point 6452 + 4 x attachment, + 8DE6
+    / 8DE8 ; 76E = 3, 76F = 0), weapon removed (0x2c9c0), no more chosen weapon (6632 = -1)."""
     a = _weapon(0, k)
     typ = m.w(a + 1)
     m.sw(0x8D9E, typ)
@@ -2089,8 +2089,8 @@ def F_2244c(m, k):
 
 
 def F_84b2(m, sound, s, prio):
-    """Bruitage sound pour l'objet s : volume selon la distance a la camera (DGROUP:AC9E ; rien
-    sub 10), panoramique selon l'axis B192 (pour le pilote) ; le pilote (0xb343, outside model) rend une handle, rangee en
+    """Sound effect sound for object s : volume according to the distance to the camera (DGROUP:AC9E ; nothing
+    below 10), panning according to the axis B192 (for the driver) ; the driver (0xb343, outside the model) returns a handle, stored at
     8A8C + 4 s (m.sound)."""
     if m.w(0x772C) == 0 or m.w(0x654) == 0:
         return
@@ -2098,15 +2098,15 @@ def F_84b2(m, sound, s, prio):
     v = maxi(0, m16(0x7F - (ldiv(s32(m.t.length(rel)), 500) >> 8)))
     if v < 10:
         return
-    if sound == 8:                         # canons : deux voies (0x40 + compteur & 1)
+    if sound == 8:                         # guns : two channels (0x40 + counter & 1)
         m.sw(0x8A82, m.w(0x8A82) + 1)
     m.sl(0x8A8C + 4 * s, m.sound())
 
 
 def F_2f782(m, i, k, typ, delay):
-    """Lancement du missile k de i : objet free (10-60) de la ship_class typ, axes du shooter, au
-    point de departure de l'weapon, speed nulle ; delay (BB8E, octet AE75 ; -1 : 20 step) ; l'weapon est
-    retiree de la lst. Rend le number du missile ou -1."""
+    """Launch of missile k of i : free object (10-60) of ship_class typ, axes of the shooter, at the
+    starting point of the weapon, speed zero ; delay (BB8E, byte AE75 ; -1 : 20 steps) ; the weapon is
+    removed from the list. Returns the number of the missile or -1."""
     k = _octet(k)
     s = F_2c918(m, typ, i)
     if s == -1:
@@ -2118,14 +2118,14 @@ def F_2f782(m, i, k, typ, delay):
     m.sb(0xAE75 + s, delay)
     m.so(0xBB8E, s, _octet(delay))
     if i == 0:
-        raise NonModelise("missile du player (0x2244c)")
+        raise NonModelise("missile of the player (0x2244c)")
     F_2c9c0(m, i, k)
     return s
 
 
 def F_2f228(m, i, k):
-    """Tir de l'weapon k de i : projectile cree (type 8 : canon, 11 : leurres, mines...) au point de
-    departure de l'weapon, speed du shooter projetee sur sound axis + speed propre ; rend sound number."""
+    """Shot of weapon k of i : projectile created (type 8 : gun, 11 : decoys, mines...) at the
+    starting point of the weapon, speed of the shooter projected on its axis + own speed ; returns its number."""
     a = _weapon(i, k)
     typ = m.w(a + 1)
     cat = m.w(_class(typ) + 2)
@@ -2142,11 +2142,11 @@ def F_2f228(m, i, k):
     if cat == 8:
         m.so(0xC17A, s, m.w(rec + 0x10))
         speed = m.w(_class(m.o(CLASS, s)) + 0x14)
-        m.so(0xBE3A, i, m.o(0xBE3A, i) - m.w(rec + 0xA))      # energie
+        m.so(0xBE3A, i, m.o(0xBE3A, i) - m.w(rec + 0xA))      # energy
     F_28668(m, m.w(a + 3), s, i)
     m.so(0xBB8E, s, m.w(rec + 0xC))
     m.svec(SPEED + 12 * s, _project(m, m.vec(SPEED + 12 * i), m.vec(FRONT + 12 * s)))
-    if cat == 8:                         # nez to le point a portee ahead le shooter
+    if cat == 8:                         # nose towards the point within range ahead of the shooter
         d = m16(lmul(s32(m.l(rec + 0xC) + 5), m.w(rec + 0x14)))
         _orient(m, s, [s32(p + fmul(c, s32(d << 8)))
                          for p, c in zip(m.vec(pv(i)), m.vec(FRONT + 12 * i))])
@@ -2164,7 +2164,7 @@ def F_2f228(m, i, k):
         m.so(0xC364, s, 1)
         m.so(0xBB8E, s, 5)
         m.sb(0xAE75 + s, 0x14)
-        if typ == 0x1C:                  # guide : aimed la position predite de la target
+        if typ == 0x1C:                  # guided : aims at the predicted position of the target
             F_2d1c9(m, s)
             m.sb(TARGET + s, m.b(TARGET + i))
             m.so(0xBB8E, s, 1)
@@ -2181,7 +2181,7 @@ def F_2f228(m, i, k):
             m.so(0xBB8E, s, 0xF)
             m.sb(TARGET + s, -1)
     if i != 0:
-        m.so(0xBB8E, i, 0xC)             # delay before le shot following
+        m.so(0xBB8E, i, 0xC)             # delay before the next shot
     elif cat == 8:
         m.so(0xBB8E, 0, m.b(0xD42 + typ))
     if 0x18 <= typ <= 0x1F:
@@ -2189,20 +2189,20 @@ def F_2f228(m, i, k):
     return s
 
 
-def _push(m, i, s, v, k):             # 0x2e9a6 : speed de s le long de v (+ k)
+def _push(m, i, s, v, k):             # 0x2e9a6 : speed of s along v (+ k)
     v = flight.normalise(m.t, v)
     w = _project(m, m.vec(SPEED + 12 * i), v)
     m.svec(SPEED + 12 * s, [s32(fmul(c, s32(m16(k) << 8)) + x) for c, x in zip(v, w)])
 
 
-THRESHOLDS_CANNON = {0x18: 70, 0x19: 80, 0x1A: 85, 0x1B: 10}    # cosine mini (x 100)
+THRESHOLDS_CANNON = {0x18: 70, 0x19: 80, 0x1A: 85, 0x1B: 10}    # minimum cosine (x 100)
 
 
 def F_2ea1d(m, i, t):
-    """Tirs de i sur t : chaque weapon a portee (portee de la ship_class, reduite si t s'eloigne) ;
-    canons si le delay BB8E est ecoule et le nez sur t ; type 11 (leurres...) une fois sur 19 et
-    au random selon la distance. Missiles : conditions contradictoires (cos_i >= -50 puis
-    < -50), jamais lances ici."""
+    """Shots of i at t : each weapon within range (range of the ship_class, reduced if t moves away) ;
+    guns if the delay BB8E has elapsed and the nose is on t ; type 11 (decoys...) one time in 19 and
+    at random according to the distance. Missiles : contradictory conditions (cos_i >= -50 then
+    < -50), never launched here."""
     ready = m.o(0xBB8E, i) <= 0
     F_27ead(m, i, t)
     dist = m.w(DIST)
@@ -2243,8 +2243,8 @@ def F_2ea1d(m, i, t):
 
 
 def F_45c3f(m, i, f):
-    """Tir sur la target ; l'ailier designe (DGROUP:662C, pilote != 11) ne tire step when le
-    player est inside sound axis (cos > 80)."""
+    """Shot at the target ; the designated wingman (DGROUP:662C, pilot != 11) does not fire when the
+    player is in his axis (cos > 80)."""
     if i == m.w(0x662C) and m.o(PILOT, i) != 11:
         F_27ead(m, i, 0)
         if m.w(COS_I) > 80:
@@ -2252,23 +2252,23 @@ def F_45c3f(m, i, f):
     F_2ea1d(m, i, m.b(TARGET + i))
 
 
-# --- racines (11CA) ------------------------------------------------------------------------------
-def F_421ac(m, i, c):                    # nouvelle target, situation, manoeuvre
+# --- roots (11CA) -------------------------------------------------------------------------------------
+def F_421ac(m, i, c):                    # new target, situation, manoeuvre
     m.sb(TARGET + i, c)
     F_449d4(m, i)
     F_477e8(m, i)
 
 
 def F_42c7c(m, i):
-    """Chef perdu : order 5 (fuite) si sound group (D3E6 + 2 i) a fui ou ete detruit, sinon
+    """Leader lost : order 5 (flight) if his group (D3E6 + 2 i) has fled or been destroyed, else
     order 0."""
     F_4573c(m, i, 5 if F_45f97(m, m.o(0xD3E6, i)) else 0)
 
 
 def F_41f68(m, i):
-    """Ordre 5, fuite : nez to le haut du world (le bas pour i impair), afterburner une fois
-    sur deux ou s'il rest un enemy a moins de 16 000, sinon speed maximale ; disparait
-    (0x286e6) au-dela de 16 000 du player."""
+    """Order 5, flight : nose towards the top of the world (the bottom for odd i), afterburner one time
+    in two or if an enemy is left within 16 000, else maximum speed ; disappears
+    (0x286e6) beyond 16 000 from the player."""
     c = m.o(0xC960, i)
     if not F_451dd(m, c) and m.o(0xAE4C, c) == 5:
         raise NonModelise("escorte en fuite (0x44473)")
@@ -2284,8 +2284,8 @@ def F_41f68(m, i):
 
 
 def F_42df7(m, i):
-    """Ordre 2 (combat) : leader perdu -> 0x42c7c ; puis selon le mode tactique (CDE2 + 2 i) : -1
-    -> mode 1 ; 4 et 6 -> target (0x420b3) puis 0x421ac ; les others : NonModelise."""
+    """Order 2 (combat) : leader lost -> 0x42c7c ; then according to the tactical mode (CDE2 + 2 i) : -1
+    -> mode 1 ; 4 and 6 -> target (0x420b3) then 0x421ac ; the others : NonModelise."""
     di = F_45353(m, m.o(0xD3E6, i))
     if di == -1 and m.o(TYPE, -1) != 1:
         F_42c7c(m, i)
@@ -2301,14 +2301,14 @@ def F_42df7(m, i):
 
 
 def F_4260f(m, i, dmax, e):
-    """Ennemi le plus near a moins de dmax (0x45a56) -> target ; s'il y en a un : stage e (C364)."""
+    """Closest enemy within dmax (0x45a56) -> target ; if there is one : stage e (C364)."""
     m.sb(TARGET + i, F_45a56(m, i, dmax))
     if m.b(TARGET + i) != -1:
         m.so(0xC364, i, e)
     return 1 if m.b(TARGET + i) != -1 else 0
 
 
-def F_425f3(m, i):                       # distance au point de l'order (ADC4 + 0xC i)
+def F_425f3(m, i):                       # distance to the point of the order (ADC4 + 0xC i)
     return F_27de1(m, i, 0xADC4 + 0xC * i)
 
 
@@ -2317,10 +2317,10 @@ def F_45821(m, i, e):                    # manoeuvre done, stage e
     m.so(0xC364, i, e)
 
 
-GROUP = 0xAE3C                          # lst du leader et de ses ailiers (raw, over -1)
+GROUP = 0xAE3C                          # list of the leader and of his wingmen (bytes, end -1)
 
 
-def F_455ef(m, i):                       # group de i : i, puis les ships dont il est le leader
+def F_455ef(m, i):                       # group of i : i, then the ships of which he is the leader
     k = 0
     m.sb(GROUP, i)
     k += 1
@@ -2333,13 +2333,13 @@ def F_455ef(m, i):                       # group de i : i, puis les ships dont i
 
 
 def F_4567e(m, i):
-    """Le group de i s'egaille (order 0, target a moins de 10 000) : pour chacun, point de fuite
-    CA6A + 0xC s = position + 10 x (position - centre du group), mode tactique 9."""
+    """The group of i scatters (order 0, target within 10 000) : for each one, escape point
+    CA6A + 0xC s = position + 10 x (position - centre of the group), tactical mode 9."""
     F_455ef(m, i)
     n = 0
     while m.b(GROUP + n) != -1:
         n += 1
-    total = [0, 0, 0]                    # (0x45629 : centre, inside la stack)
+    total = [0, 0, 0]                    # (0x45629 : centre, on the stack)
     for k in range(n):
         total = [s32(a + b) for a, b in zip(total, m.vec(pv(m.b(GROUP + k))))]
     c = [fdiv(x, s32(n << 8)) for x in total] if n else total
@@ -2354,10 +2354,10 @@ def F_4567e(m, i):
 
 
 def F_4264a(m, i):
-    """Ordre 0, modes 5 et 8 (patrouille, puis attaque), selon l'stage (C364 + 2 i) : 10 croisiere
-    to le point de l'order (ADC4 + 0xC i), enemy a moins de 14 000 -> stage 11, a plus de 8 000 du
-    point -> 8 ; 8 retour au point (a moins de 3 000 -> 10) ; 11 attaque de la target (perdue :
-    nouvelle, sinon 10 ; a moins de 10 000 : 0x4567e) ; -1 -> 11 ; others : mode -1 (0x41e94)."""
+    """Order 0, modes 5 and 8 (patrol, then attack), according to the stage (C364 + 2 i) : 10 cruise
+    towards the point of the order (ADC4 + 0xC i), enemy within 14 000 -> stage 11, further than 8 000 from the
+    point -> 8 ; 8 back to the point (within 3 000 -> 10) ; 11 attack of the target (lost :
+    a new one, else 10 ; within 10 000 : 0x4567e) ; -1 -> 11 ; others : mode -1 (0x41e94)."""
     di = m.b(TARGET + i)
     e = m.o(0xC364, i)
     p = 0xADC4 + 0xC * i
@@ -2395,9 +2395,9 @@ def F_4264a(m, i):
 
 
 def F_421cd(m, i):
-    """Mode 9 (le group s'egaille) : speed maximale, cap sur le point de fuite (CA6A + 0xC i)
-    when les angles vises sont atteints ; after 10 step (C34E), retour au combat (mode 4 si
-    order 2, sinon 6)."""
+    """Mode 9 (the group scatters) : maximum speed, heading for the escape point (CA6A + 0xC i)
+    when the aimed angles are reached ; after 10 steps (C34E), back to combat (mode 4 if
+    order 2, else 6)."""
     F_4596c(m, i)
     if F_45440(m, i) & 0xFF:
         F_28149(m, i, 0, 0xCA6A + 0xC * i)
@@ -2407,8 +2407,8 @@ def F_421cd(m, i):
 
 
 def F_427bb(m, i):
-    """Ordre 0 (attaque), selon le mode tactique (CDE2 + 2 i) : -1 -> mode 5, C364 = 0xB ; 6 ->
-    target (0x42069) puis 0x421ac ; 5, 8 (0x4264a) ; 9 (0x421cd) ; others : mode -1 (0x41e94)."""
+    """Order 0 (attack), according to the tactical mode (CDE2 + 2 i) : -1 -> mode 5, C364 = 0xB ; 6 ->
+    target (0x42069) then 0x421ac ; 5, 8 (0x4264a) ; 9 (0x421cd) ; others : mode -1 (0x41e94)."""
     mode = m.o(0xCDE2, i)
     if mode == -1:
         m.so(0xCDE2, i, 5)
@@ -2424,8 +2424,8 @@ def F_427bb(m, i):
 
 
 def F_4310f(m, i):
-    """Decision d'un ship a chaque step : sequenceur (0x43e01), puis l'order (AE4C + 2 i) ;
-    decompte de l'octet C942 + i."""
+    """Decision of a ship at each step : sequencer (0x43e01), then the order (AE4C + 2 i) ;
+    countdown of byte C942 + i."""
     if F_43e01(m, i):
         return
     o = m.o(0xAE4C, i)
@@ -2445,31 +2445,31 @@ def F_4310f(m, i):
         m.sb(0xC942 + i, m.b(0xC942 + i) - 1)
 
 
-# --- collisions et degats (110B, 112A, 1135) ---------------------------------------------------
-COLLISION = 0xC6B2                       # vector de l'objet to celui qu'il touche
-CAMERA = 0xCE9A                          # 3 words longs par objet, inside le repere de la camera
+# --- collisions and damage (110B, 112A, 1135) ---------------------------------------------------------
+COLLISION = 0xC6B2                       # vector from the object to the one it hits
+CAMERA = 0xCE9A                          # 3 longs per object, in the frame of the camera
 
 
 def F_8ee0(m, v, r):
-    """Le vector v (address) est-il plus court que r (entier) ? Rayon x 256 range en 4170 ;
-    tests rapides sur |x| et |y| (z n'est step teste : l'original compare deux fois y), puis
-    length approchee (0x8e41) <= r x 256."""
+    """Is the vector v (address) shorter than r (integer) ? Radius x 256 stored at 4170 ;
+    fast tests on |x| and |y| (z is not tested : the original compares y twice), then
+    approximate length (0x8e41) <= r x 256."""
     R = (r & 0xFFFF) << 8
     m.sw(0x4170, R)
     m.sw(0x4172, R >> 16)
-    x, y, z = m.vec(v) if isinstance(v, int) else v        # (address, ou vector)
+    x, y, z = m.vec(v) if isinstance(v, int) else v        # (address, or vector)
     if abs(x) & 0xFFFFFFFF > R or abs(y) & 0xFFFFFFFF > R:
         return 0
     return 1 if m.t.length([x, y, z]) <= R else 0
 
 
-def F_2840a(m, a, b, r):                 # point b a moins de r (entier) du point a ?
+def F_2840a(m, a, b, r):                 # point b closer than r (integer) to point a ?
     return F_8ee0(m, [s32(y - x) for x, y in zip(m.vec(a), m.vec(b))], r)
 
 
 def F_28434(m, i):
-    """Premier objet (0-60, type >= 8, other que i) a moins de la total des rayons (moitie between
-    deux types 12) ; vector en C6B2 ; -1 sinon."""
+    """First object (0-60, type >= 8, other than i) closer than the total of the radii (half between
+    two types 12) ; vector at C6B2 ; -1 else."""
     for s in range(61):
         if s == i or m.o(TYPE, s) < 8:
             continue
@@ -2482,9 +2482,9 @@ def F_28434(m, i):
     return -1
 
 
-# --- duration de vie, explosions (112A, 1135) -------------------------------------------------------
+# --- lifetime, explosions (112A, 1135) ----------------------------------------------------------------
 def F_ae06(m):
-    """Troisieme generateur (DGROUP:7728 bas, 772A haut) : e = 3 e + (bas << 16) ; rend le haut."""
+    """Third generator (DGROUP:7728 low, 772A high) : e = 3 e + (low << 16) ; returns the high part."""
     e = ((m.w(0x772A) & 0xFFFF) << 16) | (m.w(0x7728) & 0xFFFF)
     e = (3 * e + ((e & 0xFFFF) << 16)) & 0xFFFFFFFF
     m.sw(0x7728, e)
@@ -2492,7 +2492,7 @@ def F_ae06(m):
     return e >> 16
 
 
-def F_ae23(m, a, b):                     # entier au random between a et b (bornes comprises)
+def F_ae23(m, a, b):                     # random integer between a and b (bounds included)
     h = F_ae06(m)
     a, b = a & 0xFFFF, b & 0xFFFF
     hi, lo = max(a, b), min(a, b)
@@ -2500,24 +2500,24 @@ def F_ae23(m, a, b):                     # entier au random between a et b (born
     return m16((h % n if n else 0) + lo)
 
 
-def _random_sign(m, a, b):              # 0x27135 (sign au random)
+def _random_sign(m, a, b):              # 0x27135 (random sign)
     r = F_ae23(m, a, b)
     if F_ae23(m, 1, 0):
         r = m16(-r)
     return r
 
 
-def _vector_random(m, n):               # 0x271cc : composantes au random inside +-n (entiers)
+def _vector_random(m, n):               # 0x271cc : random components within +-n (integers)
     return [s32(_random_sign(m, 0, n) << 8) for _ in range(3)]
 
 
-def F_2acd2(m, s):                       # timer BB8E : decompte jusqu'a -1
+def F_2acd2(m, s):                       # timer BB8E : counts down to -1
     if m.o(0xBB8E, s) != -1:
         m.so(0xBB8E, s, m.o(0xBB8E, s) - 1)
     return m.o(0xBB8E, s)
 
 
-def F_286b8(m):                          # first objet free parmi 10-60 (outside scrn)
+def F_286b8(m):                          # first free object among 10-60 (off screen)
     for k in range(10, 61):
         if m.o(TYPE, k) == 0:
             m.so(SCREEN_X, k, -0x7FFF)
@@ -2525,7 +2525,7 @@ def F_286b8(m):                          # first objet free parmi 10-60 (outside
     return -1
 
 
-def F_2e647(m, s):                       # shooter d'origin (en remontant C30E)
+def F_2e647(m, s):                       # original shooter (going up C30E)
     while True:
         if s == -1:
             return -1
@@ -2535,16 +2535,16 @@ def F_2e647(m, s):                       # shooter d'origin (en remontant C30E)
         s = c
 
 
-def F_2e008(m):                         # plus d'ami en flight : vague suivante
+def F_2e008(m):                         # no more friend in flight : next wave
     if m.w(0x660B) != -1:
         if not any(m.o(TYPE, s) == 12 and m.o(TEAM, s) == 1 for s in range(10)):
             F_312dd(m)
 
 
 def F_2e67f(m, s, power):
-    """Souffle de l'explosion s sur les ships 0-9 : degats = power / k^2 (k = 40 au-dela
-    de 750, 30 au-dela de 500, sinon 8 a 25 selon la distance ; aucun au-dela de 1 000) ; au-dela
-    de 1 : poussee (force / mass) et degats (au plus 100) du shooter d'origin."""
+    """Blast of explosion s on the ships 0-9 : damage = power / k^2 (k = 40 beyond
+    750, 30 beyond 500, else 8 to 25 according to the distance ; none beyond 1 000) ; beyond
+    1 : push (force / mass) and damage (at most 100) of the original shooter."""
     for v in range(10):
         if v == s or m.o(TYPE, v) < 12:
             continue
@@ -2561,7 +2561,7 @@ def F_2e67f(m, s, power):
         deg = cdiv(cdiv(power, k), k)
         if v == 0:
             deg = maxi(1, m16(deg * 3) >> 2)
-        if deg > 1:                      # poussee (0x287b1 : / mass) et degats
+        if deg > 1:                      # push (0x287b1 : / mass) and damage
             d = flight.normalise(m.t, d)
             f = [fmul(c, s32(deg << 8)) for c in d]
             mass = s32((m.o(0xC0BA, v) & 0xFFFF) << 8)
@@ -2571,8 +2571,8 @@ def F_2e67f(m, s, power):
 
 
 def F_2e449(m, s):
-    """Debut de l'explosion de s (projectile) : ship_class 0x30 (shot 0x1B, type 9) ou 0x32, souffle,
-    bruitage 4 a l'scrn ; rend s."""
+    """Start of the explosion of s (projectile) : ship_class 0x30 (shot 0x1B, type 9) or 0x32, blast,
+    sound effect 4 on the screen ; returns s."""
     if m.o(TYPE, s) >= 12:
         return _explosion_ship(m, s)
     cl = 0x30 if m.o(CLASS, s) == 0x1B or m.o(TYPE, s) == 9 else 0x32
@@ -2586,12 +2586,12 @@ def F_2e449(m, s):
 
 
 def F_2e7c5(m, src, s):
-    """Destruction de s par src : pilote named (ejection, une fois sur deux), player (over du
-    combat : 9E2C = 1, AE = 4), credit au shooter d'origin (ships), explosion ; rend 1 si
-    detruit."""
+    """Destruction of s by src : named pilot (ejection, one time in two), player (end of the
+    combat : 9E2C = 1, AE = 4), credit to the original shooter (ships), explosion ; returns 1 if
+    destroyed."""
     if s < 10 and m.b(0xD1A2 + s) not in (-1, 8):
         p = m.b(0xD1A2 + s)
-        if p > 8 and F_44d10(m, p - 9, 0x20):      # pilote named : il s'echappe (une fois)
+        if p > 8 and F_44d10(m, p - 9, 0x20):      # named pilot : he escapes (once)
             F_44d2b(m, p - 9, 0x20)
             m.sb(AGGRESSION + s, -25)
             F_45841(m, s, 0x15)
@@ -2618,8 +2618,8 @@ def F_2e7c5(m, src, s):
 
 
 def F_2e03b(m, s):
-    """Mort du ship s : 7 debris animes (classes DGROUP:D1C, une series sur 4 au random) et 8
-    eclats (type 4, ship_class 0x3C), autour de lui, speed au random + la sienne / 2, 40 step."""
+    """Death of ship s : 7 animated debris (classes DGROUP:D1C, one series in 4 at random) and 8
+    fragments (type 4, ship_class 0x3C), around him, random speed + his own / 2, 40 steps."""
     F_286e6(m, s)
     F_2e008(m)
     series = random(m, 3)
@@ -2630,7 +2630,7 @@ def F_2e03b(m, s):
         F_2cacc(m, k, m.w(0xD1C + series * 0xE + 2 * n), -1)
         m.so(0xBB8E, k, 0x28)
         _project_debris(m, s, k)
-    for n in range(8):                   # eclats
+    for n in range(8):                   # fragments
         k = F_286b8(m)
         if k == -1:
             break
@@ -2641,7 +2641,7 @@ def F_2e03b(m, s):
         m.so(0xBB8E, k, 0x28)
 
 
-def _project_debris(m, s, k):           # autour de s, speed au random + celle de s / 2
+def _project_debris(m, s, k):           # around s, random speed + that of s / 2
     m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(s)), _vector_random(m, 50))])
     m.svec(SPEED + 12 * k, _vector_random(m, 25))
     m.svec(SPEED + 12 * k, [s32(fdiv(a, 0x200) + b)
@@ -2649,7 +2649,7 @@ def _project_debris(m, s, k):           # autour de s, speed au random + celle d
 
 
 def F_2acf9(m):
-    """Duree de vie, a chaque step, des objects 0-60 selon leur type (timer BB8E)."""
+    """Lifetime, at each step, of the objects 0-60 according to their type (timer BB8E)."""
     for s in range(61):
         t = m.o(TYPE, s)
         if t == 4:
@@ -2672,7 +2672,7 @@ def F_2acf9(m):
                 m.sb(0xAE75 + s, m.b(0xAE75 + s) - 1)
             if F_2acd2(m, s) == 0:
                 F_2e7c5(m, s, s)
-        elif t == 11:                    # leurres, mines...
+        elif t == 11:                    # decoys, mines...
             m.sb(0xC458 + s, 0)
             if m.b(0xAE75 + s) > 0:
                 m.sb(0xAE75 + s, m.b(0xAE75 + s) - 1)
@@ -2691,7 +2691,7 @@ def F_2acf9(m):
                 if m.o(MANOEUVRE, s) == 1:
                     m.so(0xC6D2, s, (m.o(0xC6D2, s) & 0xFFFF) >> 1)
                 if m.o(STATE, s) == 9 and m.o(TYPE, s) == 13:
-                    raise NonModelise("agonie d'un type 13 (0x2e36e)")
+                    raise NonModelise("agony of a type 13 (0x2e36e)")
             elif m.o(0xBB8E, s) == 0:
                 if m.o(STATE, s) == 9:
                     if m.w(0x662C) != -1 and m.b(0xCA3C + s) == 0 and m.o(TEAM, s) == 1 \
@@ -2717,16 +2717,16 @@ def F_2acf9(m):
                     m.sw(0xAE, 1)
 
 
-# --- shot qui touche : poussee, couple, degats jusqu'au blindage ----------------------------------
-def _in_frame(m, v, j):               # 0x27cc0 sur un vector : composantes sur les axes de j
+# --- shot that hits : push, torque, damage up to the armour -------------------------------------------
+def _in_frame(m, v, j):               # 0x27cc0 on a vector : components on the axes of j
     return [flight.dot(v, m.vec(a + 12 * j)) for a in (RIGHT, TOP, FRONT)]
 
 
-def F_28cc1(m, a):                       # speed de rotation bornee a +-30
+def F_28cc1(m, a):                       # rotation speed bounded to +-30
     m.sw(a, maxi(mini(m.w(a), 30), -30))
 
 
-def F_45fcd(m, i):                       # hold du pilote face aux chocs
+def F_45fcd(m, i):                       # steadiness of the pilot against impacts
     p = m.o(PILOT, i)
     if p <= 4:
         return maxi(2, p)
@@ -2742,8 +2742,8 @@ def F_46036(m, i, x):
 
 
 def F_2cfd7(m, i):
-    """Choc : rotation acquise (total des |vitesses|) / (ship_class +0x20 +0x22 +0x24) ; si le pilote
-    ne tient step (0x46036), state 8 (ebranle) pour 5 a 11 step."""
+    """Shock : rotation acquired (total of the |speeds|) / (ship_class +0x20 +0x22 +0x24) ; if the pilot
+    does not hold (0x46036), state 8 (shaken) for 5 to 11 steps."""
     if i == 0 or m.o(STATE, i) == 9:
         return
     rec = _class(m.o(CLASS, i))
@@ -2757,7 +2757,7 @@ def F_2cfd7(m, i):
 
 
 def _rotate(m, a, b, j, k):
-    """Vitesses de rotation de j += (b x a) / k (point b, force a inside le repere de j), bornees."""
+    """Rotation speeds of j += (b x a) / k (point b, force a in the frame of j), bounded."""
     for addr, (u, v, w, x) in ((0xD1AC, (0, 1, 1, 0)), (0xBD9A, (0, 2, 2, 0)),
                               (0xBF42, (2, 1, 1, 2))):  # roll, yaw, pitch
         t = s32(fmul(b[u], a[v]) - fmul(b[w], a[x]))
@@ -2767,9 +2767,9 @@ def _rotate(m, a, b, j, k):
 
 
 def _push_rotate(m, p, f, j):
-    """0x28802 : impact au point p (to le centre de j) de force f : vitesses de rotation +=
-    (p x f) / inertie (C9BA / rayon), bornees ; speed += f x (0x16a - |p| outside axis) / (mass
-    C0BA x 0x16a) (composantes du repere de j ajoutees telles quelles a la speed)."""
+    """0x28802 : impact at point p (towards the centre of j) of force f : rotation speeds +=
+    (p x f) / inertia (C9BA / radius), bounded ; speed += f x (0x16a - |p| off axis) / (mass
+    C0BA x 0x16a) (components of the frame of j added as they are to the speed)."""
     a, b = _in_frame(m, f, j), _in_frame(m, p, j)
     _rotate(m, a, b, j, fdiv(s32((m.o(0xC9BA, j) & 0xFFFF) << 8), s32(m.o(RADIUS, j) << 8)))
     r1 = fmul(0x16A, s32((m.o(0xC0BA, j) & 0xFFFF) << 8))
@@ -2785,15 +2785,15 @@ def F_28802(m, p, f, j):
     _push_rotate(m, m.vec(p), m.vec(f), j)
 
 
-def F_5537(m):                           # secousse de l'scrn du player
+def F_5537(m):                           # shaking of the player's screen
     if m.w(0x6624) <= 3:
         m.sw(0x9EFC, 0x30)
 
 
 def _damage(m, src, tgt, deg, d):
-    """0x2d349 : degats deg de src sur tgt, direction d (vector unitaire, de tgt to src) :
-    type 11 : compteur C17A ; ships : bouclier before / arriere (C430 + 4 tgt), puis blindage
-    before / arriere / gauche / droite (C85E + 8 tgt) ; au-dela : systemes (non modelise)."""
+    """0x2d349 : damage deg of src on tgt, direction d (unit vector, from tgt to src) :
+    type 11 : counter C17A ; ships : front / rear shield (C430 + 4 tgt), then front / rear /
+    left / right armour (C85E + 8 tgt) ; beyond : systems (not modelled)."""
     if m.w(0xBA) == 0 and tgt == 0:
         return 0
     if deg == 0 or m.o(STATE, tgt) == 9 or m.o(TYPE, tgt) < 11:
@@ -2809,7 +2809,7 @@ def _damage(m, src, tgt, deg, d):
     if tgt == 0:
         F_5537(m)
     if src != -1 and tgt == m.w(0x662C) and m.b(0xC30E + src) == 0:
-        F_24410(m, tgt, 10)              # l'ailier touche par le player
+        F_24410(m, tgt, 10)              # the wingman hit by the player
     shot = src != -1 and m.o(TYPE, src) == 8
     k = 1 if flight.dot(d, m.vec(FRONT + 12 * tgt)) > 0 else 0
     a = 0xC430 + 4 * tgt + 2 * k
@@ -2835,11 +2835,11 @@ def _damage(m, src, tgt, deg, d):
     m.sw(a, 0)
     if m.o(SCREEN_X, tgt) != -0x7FFF and m.o(TYPE, tgt) != 13 and random(m, 1) == 0:
         F_2df6d(m, src, 1)
-    if random(m, 0x63) == 0:             # 1 fois sur 100
+    if random(m, 0x63) == 0:             # once in 100
         if src == 0 or src == m.w(0x662C) or m.o(TYPE, src) != 12:
             if src != -1 and m.o(TYPE, src) >= 12 and m.w(0x662C) != -1:
                 raise NonModelise("variable non initialisee (0x2d349)")
-            return 0                     # (value non initialisee : without effet without ailier)
+            return 0                     # (uninitialised value : without effect without a wingman)
         if m.o(TEAM, src) == 1:
             F_24410(m, src, 6)
         r = F_2e7c5(m, src, tgt)
@@ -2854,10 +2854,10 @@ def F_2d349(m, src, tgt, deg, d):
     return _damage(m, src, tgt, deg, m.vec(d))
 
 
-def _lights(m, i):                      # cote du player touche par i (voyants A868-A886)
+def _lights(m, i):                      # side of the player hit by i (lights A868-A886)
     L, az, el = _spherical(m, m.vec(CAMERA + 12 * i))
-    if L == 0:                           # (0x27262 n'written step azimut et elevation : variables
-        raise NonModelise("voyants : vector nul (0x27262)")   # non initialisees de l'original)
+    if L == 0:                           # (0x27262 does not write azimuth and elevation : uninitialised
+        raise NonModelise("voyants : vector nul (0x27262)")   #  variables of the original)
     if m16(abs(el)) < 45:
         if m16(abs(az)) < 45:
             m.sw(0xA86E, 0x38)
@@ -2874,11 +2874,11 @@ def _lights(m, i):                      # cote du player touche par i (voyants A
 
 
 def F_2b89d(m, i):
-    """Collisions de i (type >= 8) : first objet touche (0x28434) ; shot (type 8) sur un
-    ship : voyants du player, last attaquant (CA3C), compteur C942 + 4, poussee et couple,
-    degats (C17A - timer / 2) ; le shot devient un impact (ship_class 0x33, size x 2, speed de
-    l'objet touche). Missile, leurre, ships : see plus bas ; type 9 (asteroide) : contre un
-    other, il eclate (asteroids.F_2b816)."""
+    """Collisions of i (type >= 8) : first object hit (0x28434) ; shot (type 8) on a
+    ship : lights of the player, last attacker (CA3C), counter C942 + 4, push and torque,
+    damage (C17A - timer / 2) ; the shot becomes an impact (ship_class 0x33, size x 2, speed of
+    the object hit). Missile, decoy, ships : see below ; type 9 (asteroid) : against
+    another one, it breaks (asteroids.F_2b816)."""
     j = F_28434(m, i)
     if j == -1:
         m.sb(0xC078 + i, -1)
@@ -2891,7 +2891,7 @@ def F_2b89d(m, i):
     t = m.o(TYPE, i)
     if not 8 <= t <= 13:
         return
-    if t == 9:                           # (0x2bbb6) asteroide contre asteroide
+    if t == 9:                           # (0x2bbb6) asteroid against asteroid
         if m.o(TYPE, j) == 9:
             import asteroids
             if m.o(SCREEN_X, i) == -0x7FFF:
@@ -2924,16 +2924,16 @@ def F_2b89d(m, i):
     F_2cacc(m, i, 0x33, m.b(0xC30E + i))
     m.so(0xC6D2, i, m16(size << 1))
     m.svec(SPEED + 12 * i, m.vec(SPEED + 12 * j))
-    if m.o(TYPE, j) == 9:                # (asteroide touche)
+    if m.o(TYPE, j) == 9:                # (asteroid hit)
         import asteroids
         asteroids.F_2b816(m, j, 3)
 
 
-# --- degats aux systemes (1135), cockpit (10C8) --------------------------------------------------
-FAILURES = 0xD24C                          # raw : niveau de panne des systemes du player
+# --- damage to the systems (1135), cockpit (10C8) -----------------------------------------------------
+FAILURES = 0xD24C                          # bytes : damage level of the player's systems
 
 
-def F_2df6d(m, src, n):                  # n debris autour de src (classes DGROUP:D54)
+def F_2df6d(m, src, n):                  # n debris around src (classes DGROUP:D54)
     for _ in range(n):
         k = F_286b8(m)
         if k == -1:
@@ -2944,7 +2944,7 @@ def F_2df6d(m, src, n):                  # n debris autour de src (classes DGROU
         m.svec(SPEED + 12 * k, _vector_random(m, 6))
 
 
-def F_2d2b8(m, src, tgt):                # messages radio d'une victoire (ailier)
+def F_2d2b8(m, src, tgt):                # radio messages of a victory (wingman)
     if m.o(TYPE, src) < 12:
         return
     a = m.w(0x662C)
@@ -2956,7 +2956,7 @@ def F_2d2b8(m, src, tgt):                # messages radio d'une victoire (ailier
         F_24410(m, m.b(0xC30E + src), 5)
 
 
-def F_26b0d(m, i):                       # speed maximale selon l'energie et les degats moteur
+def F_26b0d(m, i):                       # maximum speed according to the energy and the engine damage
     v0 = m.o(0xAE60, i)
     if m.l(0xBE6C + 4 * i) <= 0:
         m.so(0xAE60, i, 5)
@@ -2966,18 +2966,18 @@ def F_26b0d(m, i):                       # speed maximale selon l'energie et les
         F_2d09b(m, i, 0)
 
 
-def F_26b7d(m, i, v):                    # energie (word long BE6C) - v
+def F_26b7d(m, i, v):                    # energy (long BE6C) - v
     m.sl(0xBE6C + 4 * i, s32(m.l(0xBE6C + 4 * i) - v))
 
 
-def F_26ba5(m, i, a, b):                 # degats moteur (octet C3A0) + a, borne a [0, b]
+def F_26ba5(m, i, a, b):                 # engine damage (byte C3A0) + a, bounded to [0, b]
     m.sb(0xC3A0 + i, maxi(0, mini(m.b(0xC3A0 + i) + a, b)))
     F_26b0d(m, i)
 
 
 def F_2d5f5(m, i):
-    """Pilot blesse (octet C8B8) : -1 ; a 0, player : over du combat (AE = 4) ; sinon le pilote
-    peut etre ebranle (state 8, 30 a 50 step)."""
+    """Wounded pilot (byte C8B8) : -1 ; at 0, player : end of the combat (AE = 4) ; else the pilot
+    can be shaken (state 8, 30 to 50 steps)."""
     if m.b(0xC8B8 + i) > 0:
         m.sb(0xC8B8 + i, m.b(0xC8B8 + i) - 1)
         if m.b(0xC8B8 + i) == 0:
@@ -2992,15 +2992,15 @@ def F_2d5f5(m, i):
 
 
 def F_2d78b(m, src, tgt, deg, k):
-    """Degats aux systemes d'un ship (k : cote du blindage perce). Coups = degats / 6 (pilote
-    named : / 40, 3 ou 4 au plus) ; chacun au random (sur 9) : pilote blesse, moteur, destruction
-    (arriere), boucliers vides, structure (D22C, au-dela de la ship_class +0x10 : destruction),
-    weapon perdue, BD0E, energie, BFD6."""
+    """Damage to the systems of a ship (k : side of the pierced armour). Hits = damage / 6 (named
+    pilot : / 40, 3 or 4 at most) ; each one at random (out of 9) : wounded pilot, engine, destruction
+    (rear), shields empty, structure (D22C, beyond the ship_class +0x10 : destruction),
+    weapon lost, BD0E, energy, BFD6."""
     if tgt == 0:
         return F_2db23(m, src, deg, k)
     lim = m.w(_class(m.o(CLASS, tgt)) + 0x10)
     if m.o(TYPE, tgt) == 13:
-        raise NonModelise("degats d'un type 13 (0x2d78b)")
+        raise NonModelise("damage of a type 13 (0x2d78b)")
     named = m.b(0xD1A2 + tgt) != -1
     if named:
         x = maxi(1, cdiv(deg, 40))
@@ -3049,20 +3049,20 @@ def F_2d78b(m, src, tgt, deg, k):
     return 0
 
 
-def F_22029(m, i):                       # mode de l'scrn de i (BF32 + 8 i + 2 x octet D1A0)
+def F_22029(m, i):                       # mode of the screen of i (BF32 + 8 i + 2 x byte D1A0)
     return m.w(0xBF32 + 8 * i + 2 * m.b(0xD1A0 + i))
 
 
-def F_222c0(m, sys):                     # panne visible : random(0..15) < niveau^2
+def F_222c0(m, sys):                     # visible damage : random(0..15) < level^2
     h = F_ae23(m, 0, 15) & 0xFFFF
     n = m.b(FAILURES + sys)
     return 1 if h < (m16(n * n) & 0xFFFF) else 0
 
 
 def F_2238c(m, sys, plus, maxi_):
-    """Panne du systeme sys du player : niveau (octet D24C + sys) + plus, borne a maxi_ ;
-    display (voyants, message selon le mode de l'scrn : outside model) ; rend le niveau."""
-    sys, plus, maxi_ = _octet(sys), _octet(plus), _octet(maxi_)   # (raw empiles en words)
+    """Damage of system sys of the player : level (byte D24C + sys) + plus, bounded by maxi_ ;
+    display (lights, message according to the mode of the screen : outside the model) ; returns the level."""
+    sys, plus, maxi_ = _octet(sys), _octet(plus), _octet(maxi_)   # (bytes pushed as words)
     m.sb(FAILURES + sys, mini(m.b(FAILURES + sys) + plus, maxi_))
     if F_222c0(m, sys) and sys == 3:
         m.display(0x222FA)
@@ -3072,16 +3072,16 @@ def F_2238c(m, sys, plus, maxi_):
     return m.b(FAILURES + sys)
 
 
-def F_2daa3(m, i):                       # boucliers maximaux (C988 / C98A) diminues
+def F_2daa3(m, i):                       # maximum shields (C988 / C98A) reduced
     rec = _class(m.o(CLASS, i))
     m.sw(0xC988 + 4 * i, maxi(0, m16(m.w(0xC988 + 4 * i) - (m.w(rec + 0x5B) >> 2))))
     m.sw(0xC98A + 4 * i, maxi(0, m16(m.w(0xC988 + 4 * i) - (m.w(rec + 0x5D) >> 2))))
 
 
 def F_2db23(m, src, deg, k):
-    """Degats aux systemes du player : table de 9 systemes par zone (DGROUP:CB8, zone selon le
-    projectile et le cote), coups = degats / 16, 32 ou 128 ; pannes du cockpit (0x2238c),
-    pilote blesse, moteur, boucliers, structure, energie, armes."""
+    """Damage to the systems of the player : table of 9 systems per area (DGROUP:CB8, area according to the
+    projectile and the side), hits = damage / 16, 32 or 128 ; damage of the cockpit (0x2238c),
+    wounded pilot, engine, shields, structure, energy, weapons."""
     ts = m.o(TYPE, src)
     if ts == 8:
         zone, v = (2 if k == 1 else 0), deg >> 4
@@ -3094,7 +3094,7 @@ def F_2db23(m, src, deg, k):
     pick = _octet(random(m, 10))
     m.so(0xC17A, 0, m.o(0xC17A, 0) + si)
     if si > 1:
-        random(m, 3)                     # (choice de la voix)
+        random(m, 3)                     # (choice of the voice)
         m.display(0x247FE)
     while si > 0:
         si -= 1
@@ -3135,7 +3135,7 @@ def F_2db23(m, src, deg, k):
         elif r == 5:
             if k != 0:
                 si += 1
-            elif m.b(0xC472) > 0:       # weapon perdue
+            elif m.b(0xC472) > 0:       # weapon lost
                 F_2c9c0(m, 0, _octet(random(m, m.b(0xC472) - 1)))
                 m.display(0x2232D)
         elif r == 6:
@@ -3161,10 +3161,10 @@ def F_2db23(m, src, deg, k):
     return 0
 
 
-# --- destruction d'un ship, victoire, radio (1135, 10C8, 114B) --------------------------------
+# --- destruction of a ship, victory, radio (1135, 10C8, 114B) -----------------------------------------
 def F_24410(m, i, msg):
-    """Message radio msg de i (octet D236 + i, dit plus tard par le cockpit) : ships 0-9 a
-    pilote named, de ship_class 8, du group du player ou de l'equipe 1 ; ailier mute (ADE) : -1."""
+    """Radio message msg of i (byte D236 + i, said later by the cockpit) : ships 0-9 with a
+    named pilot, of ship_class 8, of the group of the player or of team 1 ; wingman muted (ADE) : -1."""
     if m.w(0x3077) or m.o(TYPE, i) == 0 or m.w(0xAC):
         return
     a = m.w(0x662C)
@@ -3178,7 +3178,7 @@ def F_24410(m, i, msg):
         m.sb(0xD236 + i, msg)
 
 
-def F_44d10(m, k, bits):                 # flags du pilote named k (octet C270 + k)
+def F_44d10(m, k, bits):                 # flags of named pilot k (byte C270 + k)
     return 1 if m.b(0xC270 + k) & _octet(bits) == _octet(bits) else 0
 
 
@@ -3190,15 +3190,15 @@ def F_44d44(m, k, bits):
     m.sb(0xC270 + k, m.b(0xC270 + k) | _octet(bits))
 
 
-def F_44d53(m, k):                       # pilote named k tue
+def F_44d53(m, k):                       # named pilot k killed
     if F_44d10(m, k, 1):
         F_44d2b(m, k, 1)
         F_44d44(m, k, 2)
 
 
 def F_30447(m, p):
-    """Pilot p tue : equipier (p < 8 : C260 + 2 p = octet C256 x 4 + octet C255 ; C27C - 1) ;
-    pilote named (flags, C27C + 1, C27E + 25)."""
+    """Pilot p killed : teammate (p < 8 : C260 + 2 p = byte C256 x 4 + byte C255 ; C27C - 1) ;
+    named pilot (flags, C27C + 1, C27E + 25)."""
     if p < 8:
         m.sw(0xC260 + 2 * p, m16(m.b(0xC256) * 4 + m.b(0xC255)))
         m.sw(0xC27C, maxi(0, m16(m.w(0xC27C) - 1)))
@@ -3211,7 +3211,7 @@ def F_30447(m, p):
 POINTS = {1: 7, 2: 10, 3: 15, 4: 15, 5: 25, 6: 25, 7: 50, 8: 75, 9: 25, 10: 25, 11: 25}
 
 
-def F_2e213(m, t, k, v):                 # points de la victoire (C27E ; player : 9D94, 9D98)
+def F_2e213(m, t, k, v):                 # points of the victory (C27E ; player : 9D94, 9D98)
     if k == 12:
         pts = m16(v * 2)
     else:
@@ -3222,18 +3222,18 @@ def F_2e213(m, t, k, v):                 # points de la victoire (C27E ; player 
         m.sl(0x9D98, s32(m.l(0x9D98) + m16(pts * 10)))
 
 
-ROW_CLASS = [1, 2, 2, 3, 3, 6, 4, 4, 6, 7, 7, 8, 8]      # classes 9 a 21
+ROW_CLASS = [1, 2, 2, 3, 3, 6, 4, 4, 6, 7, 7, 8, 8]      # classes 9 to 21
 
 
 def F_2e295(m, t, s):
     if m.o(TEAM, s) != 1:
         return
     c = m.o(CLASS, s) - 9
-    k = ROW_CLASS[c] if 0 <= c <= 12 else t   # (others classes : registre si = t)
+    k = ROW_CLASS[c] if 0 <= c <= 12 else t   # (other classes : register si = t)
     F_2e213(m, t, k, -1)
 
 
-def F_7fff(m, t, s):                     # music de la victoire (0x7eeb : outside model)
+def F_7fff(m, t, s):                     # music of the victory (0x7eeb : outside the model)
     if m.w(0x65A) == 0 or m.w(0x3077):
         return
     if m.o(TEAM, s) == 1:
@@ -3252,8 +3252,8 @@ def F_7fff(m, t, s):                     # music de la victoire (0x7eeb : outsid
 
 
 def F_2e30a(m, t, s):
-    """Victoire de t sur s : music ; adversaires : radio, points, compteurs (9E12 player,
-    9E16 ailier)."""
+    """Victory of t over s : music ; opponents : radio, points, counters (9E12 player,
+    9E16 wingman)."""
     enemies = m.o(TEAM, t) != m.o(TEAM, s)
     F_7fff(m, t, s)
     if enemies:
@@ -3266,12 +3266,12 @@ def F_2e30a(m, t, s):
 
 
 def F_2e36e(m, s):
-    """Boule de fire (ship_class 0x31) a la place de s, size de s x la sienne / 256 ; rend sound number."""
+    """Fireball (ship_class 0x31) in place of s, size of s x its own / 256 ; returns its number."""
     t = m.o(0xC6D2, s) & 0xFFFF
     k = F_286b8(m)
     if k == -1:
         if m.o(TYPE, s) == 13:
-            raise NonModelise("memoire d'un type 13 rendue (0x70c4)")
+            raise NonModelise("memory of a type 13 freed (0x70c4)")
         m.so(0xBFE0, s, -1)
         k = s
     else:
@@ -3284,7 +3284,7 @@ def F_2e36e(m, s):
     return k
 
 
-def _explosion_ship(m, s):           # 0x2e449, types 12 et 13
+def _explosion_ship(m, s):           # 0x2e449, types 12 and 13
     group = F_45353(m, s) if m.o(TYPE, s) == 13 else -1
     if s < 10:
         if m.b(0xD1A2 + s) != -1 or (group != -1 and m.o(0xD3E6, s) == group):
@@ -3305,7 +3305,7 @@ def _explosion_ship(m, s):           # 0x2e449, types 12 et 13
     m.so(0xBB8E, s, 8)
     m.sb(0x6EA6 + 0x2A * m.o(0xC974, s), 3)
     if m.o(TYPE, s) == 13:
-        raise NonModelise("explosion d'un type 13 (0x2d666)")
+        raise NonModelise("explosion of a type 13 (0x2d666)")
     r = F_2e36e(m, s)
     F_2e67f(m, s, m.w(_class(m.o(CLASS, s)) + 0x12))
     if m.o(SCREEN_X, s) != -0x7FFF:
@@ -3314,7 +3314,7 @@ def _explosion_ship(m, s):           # 0x2e449, types 12 et 13
 
 
 
-# --- collisions des missiles, leurres et ships (112A, 110B) ------------------------------------
+# --- collisions of the missiles, decoys and ships (112A, 110B) ----------------------------------------
 def F_28ae9(m, p, f, j):
     _rotate(m, _in_frame(m, m.vec(f), j), _in_frame(m, m.vec(p), j), j,
              _inertia_impact(m, j))
@@ -3322,11 +3322,11 @@ def F_28ae9(m, p, f, j):
         F_2cfd7(m, j)
 
 
-def _inertia_impact(m, j):                 # 0x28ae9 : C9BA / (rayon x 0x123c)
+def _inertia_impact(m, j):                 # 0x28ae9 : C9BA / (radius x 0x123c)
     return fdiv(s32((m.o(0xC9BA, j) & 0xFFFF) << 8), fmul(s32(m.o(RADIUS, j) << 8), 0x123C))
 
 
-def _torque_impact(m, p, f, j):            # 0x28ae9 sur des vecteurs
+def _torque_impact(m, p, f, j):            # 0x28ae9 on vectors
     _rotate(m, _in_frame(m, f, j), _in_frame(m, p, j), j, _inertia_impact(m, j))
     if m.o(TYPE, j) == 12:
         F_2cfd7(m, j)
@@ -3336,12 +3336,12 @@ def _collision_missile(m, i, j):         # 0x2bade
     if m.b(0xC30E + i) == j or m.b(0xAE75 + i) > 0:
         return
     if not m.display(0x48610) and (m.w(0x6624) == 0 or j != 0):
-        F_286e6(m, i)                    # (test sur l'image du pilote graphique : outside model)
+        F_286e6(m, i)                    # (test on the image of the graphics driver : outside the model)
     else:
         F_2e7c5(m, i, i)
 
 
-def _collision_decoy(m, i, j):          # 0x2bb31 : poussee (speed x mass), puis explosion
+def _collision_decoy(m, i, j):          # 0x2bb31 : push (speed x mass), then explosion
     if m.b(0xC30E + i) == j and m.b(0xAE75 + i) > 0:
         return
     f = [fmul(c, s32((m.o(0xC0BA, i) & 0xFFFF) << 8)) for c in m.vec(SPEED + 12 * i)]
@@ -3351,15 +3351,15 @@ def _collision_decoy(m, i, j):          # 0x2bb31 : poussee (speed x mass), puis
     m.svec(SPEED + 12 * i, [0, 0, 0])
 
 
-def _bound_ratio(m, num, den):         # (num << 8) / den, borne a [0x40, 0x400]
+def _bound_ratio(m, num, den):         # (num << 8) / den, bounded to [0x40, 0x400]
     return mini(maxi(0x40, ldiv(s32(num << 8), den)), 0x400)
 
 
 def _collision_ship(m, i, j, rel):
-    """0x2bbef : ship i contre j. Type 9 ou missile without shooter : over de j (test sur
-    l'image) ; ships : une fois par contact (C078), j repousse outside des rayons, vitesses le
-    long du impact echangees selon les masses (rapports bornes a [1/4, 4]), couples (0x28ae9) et
-    degats (speed relative^2 / 2) des deux cotes ; type 13 : i recule et prend sa speed."""
+    """0x2bbef : ship i against j. Type 9 or missile without shooter : end of j (test on
+    the image) ; ships : once per contact (C078), j pushed out of the radii, speeds along
+    the impact exchanged according to the masses (ratios bounded to [1/4, 4]), torques (0x28ae9) and
+    damage (relative speed^2 / 2) on both sides ; type 13 : i moves back and takes its speed."""
     tj = m.o(TYPE, j)
     if tj == 9 or (tj == 10 and m.b(0xC30E + j) == -1):
         if not m.display(0x48610) and (m.w(0x6624) == 0 or i != 0):
@@ -3377,7 +3377,7 @@ def _collision_ship(m, i, j, rel):
     q = mini(fdiv(R, L), 0x7D000)
     m.svec(pv(j), [s32(a + fmul(x, q)) for a, x in zip(m.vec(pv(i)), c)])
     vi, vj = m.vec(SPEED + 12 * i), m.vec(SPEED + 12 * j)
-    A = _project(m, vi, c)              # composantes le long du impact
+    A = _project(m, vi, c)              # components along the impact
     B = [s32(x - y) for x, y in zip(vi, A)]
     Cj = _project(m, vj, c)
     D = [s32(x - y) for x, y in zip(A, Cj)]
@@ -3408,11 +3408,11 @@ def _collision_ship(m, i, j, rel):
 
 
 
-# --- creation d'un ship, nouvelle vague (1135, 1150), order 4, modes 1 et 8 (11CA, 11DF) ---------
+# --- creation of a ship, new wave (1135, 1150), order 4, modes 1 and 8 (11CA, 11DF) -------------------
 def _record_ship(m, s, rec):
-    """Fin de 0x2cacc pour un ship (types >= 12) : boucliers (actuels et maximaux), blindage,
-    energie, degats a 0, speed maximale (0x26b0d), pilote (C8B8 = 4), armes de la ship_class ;
-    player : armes selectionnees (6630 canon, 6632 other)."""
+    """End of 0x2cacc for a ship (types >= 12) : shields (current and maximum), armour,
+    energy, damage at 0, maximum speed (0x26b0d), pilot (C8B8 = 4), weapons of the ship_class ;
+    player : selected weapons (6630 gun, 6632 other)."""
     for a in (0xC430, 0xC988):
         m.sw(a + 4 * s, m.w(rec + 0x5B))
         m.sw(a + 2 + 4 * s, m.w(rec + 0x5D))
@@ -3424,7 +3424,7 @@ def _record_ship(m, s, rec):
     F_26b0d(m, s)
     m.sb(0xC8B8 + s, 4)
     b = _weapon(s, 0)
-    src = bytes(m.d[(rec + 0x28 + k) & 0xFFFF] for k in range(0x33))   # (16 bits, comme l'original)
+    src = bytes(m.d[(rec + 0x28 + k) & 0xFFFF] for k in range(0x33))   # (16 bits, like the original)
     for k in range(0x33):
         m.d[(b + k) & 0xFFFF] = src[k]
     if s == 0:
@@ -3440,7 +3440,7 @@ def _record_ship(m, s, rec):
     m.sb(0xCA3C + s, -1)
 
 
-def _rotate_object(m, k, angle, axis):    # 0x27d1f / 0x27d50 / 0x27d81 : puis 0x27c33
+def _rotate_object(m, k, angle, axis):    # 0x27d1f / 0x27d50 / 0x27d81 : then 0x27c33
     d, h, a = (m.vec(x + 12 * k) for x in (RIGHT, TOP, FRONT))
     if axis == "pitch":
         h, a = flight.rotate(m.t, angle, h, a)
@@ -3453,14 +3453,14 @@ def _rotate_object(m, k, angle, axis):    # 0x27d1f / 0x27d50 / 0x27d81 : puis 0
     F_27c33(m, k)
 
 
-def _point(n):                           # point de navigation n de la mission (DGROUP:689B)
+def _point(n):                           # navigation point n of the mission (DGROUP:689B)
     return 0x689B + 0x4D * n
 
 
 def F_3e769(m, k):
-    """Commande suivante du script du ship k (address C670 + 2 k, avancee) -> B7B6 : 0 word
-    BFC2 ; 1 angles vises (yaw, pitch, roll) et setpoint (word << 8) ; 2 destruction ; 3 shot
-    (0x2f726) ; 4 state 1 ; other : rien."""
+    """Next command of the script of ship k (address C670 + 2 k, advanced) -> B7B6 : 0 word
+    BFC2 ; 1 aimed angles (yaw, pitch, roll) and setpoint (word << 8) ; 2 destruction ; 3 shot
+    (0x2f726) ; 4 state 1 ; other : nothing."""
     si = m.o(0xC670, k) & 0xFFFF
     c = m.w(si)
     m.so(0xB7B6, k, c)
@@ -3484,8 +3484,8 @@ def F_3e769(m, k):
 
 
 def F_31763(m, k):
-    """Ordre de departure du ship k : point de navigation (ADC4), selon l'order (AE4C) ; pilote
-    named (octet D1A2) d'after le niveau, agressivite 0."""
+    """Starting order of ship k : navigation point (ADC4), according to the order (AE4C) ; named
+    pilot (byte D1A2) from the level, aggressiveness 0."""
     m.sb(0xC236 + k, 0)
     F_44e3f(m, k)
     m.so(STATE, k, -1)
@@ -3496,16 +3496,16 @@ def F_31763(m, k):
         m.so(0xD3E6, k, di)
     elif o == 6:
         m.svec(0xADC4 + 12 * k, m.vec(_point(di)))
-    elif o == 7:                         # (stage 7, manoeuvre 0 ; outside equipe 1 : comme 10)
+    elif o == 7:                         # (stage 7, manoeuvre 0 ; outside team 1 : like 10)
         m.so(0xC364, k, 7)
         m.so(MANOEUVRE, k, 0)
         if m.o(TEAM, k) != 1:
             import mission
             mission.F_460dc(m, m.w(0x955E), 0xADC4 + 12 * k)
-    elif o == 10:                        # point de l'order : celui du ship [955E] (0x460dc)
+    elif o == 10:                        # point of the order : that of ship [955E] (0x460dc)
         import mission
         mission.F_460dc(m, m.w(0x955E), 0xADC4 + 12 * k)
-    elif o == 8:                         # ship scripte : script a l'address du "pilote"
+    elif o == 8:                         # scripted ship : script at the address of the "pilot"
         m.so(0xC670, k, m.o(PILOT, k))
         m.so(PILOT, k, 2)
         F_3e769(m, k)
@@ -3515,9 +3515,9 @@ def F_31763(m, k):
 
 
 def F_314aa(m, k, p, n):
-    """Vaisseau k d'after la fiche de pilote p (DGROUP:6E80 + 0x2A p) : state remis a zero,
-    position au point de navigation n + decalage, orientation (yaw, pitch, roll), equipe,
-    speed, niveau, order, group, leader."""
+    """Ship k from pilot record p (DGROUP:6E80 + 0x2A p) : state reset,
+    position at navigation point n + offset, orientation (yaw, pitch, roll), team,
+    speed, level, order, group, leader."""
     for a in (0xD236, 0xCA3C):
         m.sb(a + k, -1)
     m.so(0xBFE0, k, -1)
@@ -3547,7 +3547,7 @@ def F_314aa(m, k, p, n):
     F_31763(m, k)
 
 
-def F_3160b(m, k):                       # duration des decisions (CA4C) et decalage (C9B0)
+def F_3160b(m, k):                       # duration of the decisions (CA4C) and offset (C9B0)
     m.sb(0xCA4C + k, m.b(0x10D4 + 2 * m.o(PILOT, k)))
     m.sb(0xC9B0 + k, 1)
     di = 1
@@ -3561,7 +3561,7 @@ def F_3160b(m, k):                       # duration des decisions (CA4C) et deca
         di += 1
 
 
-def F_30598(m, k):                       # order 7 : ship en waiting (type 1)
+def F_30598(m, k):                       # order 7 : ship waiting (type 1)
     if m.o(0xAE4C, k) == 7:
         m.so(0xBB8E, k, m.o(TYPE, k))
         m.so(TYPE, k, 1)
@@ -3571,7 +3571,7 @@ def F_315db(m, p):
     return 1 if p == m.w(0x9560) or any(m.w(0x9562 + 2 * k) == p for k in range(8)) else 0
 
 
-def F_30538(m, x):                       # le pilote x est-il disponible ?
+def F_30538(m, x):                       # is pilot x available ?
     if x <= 4:
         return 1
     if x == 13:
@@ -3584,10 +3584,10 @@ def F_30538(m, x):                       # le pilote x est-il disponible ?
 
 
 def F_3166d(m, p, n, di=None):
-    """Vaisseau de la fiche p (une place parmi 1-9) au point n ; rend sound number ou -1. Fiche de
-    type 0x16 (asteroids) ou 0x17 (mines) : zone (0x49150) au point n + decalage de la fiche,
-    rayon +0x1C + 3000, number +0x20 ; rend alors di, le registre de l'appelant (0x312dd : le
-    number de la fiche inside la vague, comme l'original)."""
+    """Ship of record p (a place among 1-9) at point n ; returns its number or -1. Record of
+    type 0x16 (asteroids) or 0x17 (mines) : area (0x49150) at point n + offset of the record,
+    radius +0x1C + 3000, number +0x20 ; then returns di, the register of the caller (0x312dd : the
+    number of the record in the wave, like the original)."""
     if p == -1:
         return -1
     f = 0x6E80 + 0x2A * p
@@ -3614,7 +3614,7 @@ def F_3166d(m, p, n, di=None):
     return k
 
 
-def F_3121b(m, k, dmin):                 # place free : assez far du player, rien a 2 rayons
+def F_3121b(m, k, dmin):                 # free place : far enough from the player, nothing within 2 radii
     if F_27e1d(m, k, 0) < dmin:
         return 0
     for s in range(0x40):
@@ -3626,7 +3626,7 @@ def F_3121b(m, k, dmin):                 # place free : assez far du player, rie
     return 1
 
 
-def F_312a4(m, k, dmin, dmax):           # placement au random autour du player
+def F_312a4(m, k, dmin, dmax):           # random placement around the player
     if k == -1:
         return
     while not F_3121b(m, k, dmin):
@@ -3635,10 +3635,10 @@ def F_312a4(m, k, dmin, dmax):           # placement au random autour du player
 
 
 def F_30dfc(m, f):
-    """Debut d'une vague (fiche de vague f) : images des types 13 rendues (0x30771), classes des
-    escortes (places 1-2 de C13A, 0xD raw) : celles que la vague n'emploie plus dechargees
-    (0x30afb), les siennes (f + 0x35, 2) chargees a la premiere place free (0x307f9). Memoire et
-    images : outside model."""
+    """Start of a wave (wave record f) : images of the types 13 freed (0x30771), classes of the
+    escorts (places 1-2 of C13A, 0xD bytes) : those the wave no longer uses unloaded
+    (0x30afb), its own (f + 0x35, 2) loaded at the first free place (0x307f9). Memory and
+    images : outside the model."""
     m.display(0x5363)
     for s in range(10):                  # 0x30771
         if m.o(TYPE, s) == 13:
@@ -3658,20 +3658,20 @@ def F_30dfc(m, f):
     m.display(0x5386)
 
 
-def F_6b50(m):                           # bonus de time (word long 9D9C)
+def F_6b50(m):                           # time bonus (long 9D9C)
     a = lmul(m.w(0x307B) + 1, 1000)
     b = lmul(m.w(0x3079), 100)
     c = s32(m16((m.w(0x3079) + 1) * m.w(0x9D96)) * 2)
     m.sl(0x9D9C, s32(a + b + c))
 
 
-def F_6b9b(m):                           # time de la vague (9D96)
+def F_6b9b(m):                           # time of the wave (9D96)
     m.sw(0x9D96, m16(m.w(0x307B) * 400 + 0x960))
 
 
 def F_312dd(m):
-    """Vague suivante : TrainSim (3077) : music, time ; fiche de vague (DGROUP:682F + 0x4D x
-    (660B + C178)) : ships crees (0x3166d) et places between 5 000 et 10 000 du player."""
+    """Next wave : TrainSim (3077) : music, time ; wave record (DGROUP:682F + 0x4D x
+    (660B + C178)) : ships created (0x3166d) and placed between 5 000 and 10 000 from the player."""
     if m.w(0x3077):
         m.display(0x7EEB)
         m.sw(0xC4, 0x3C if m.w(0x660B) == -1 else 0x1E)
@@ -3698,7 +3698,7 @@ def F_45779(m, i, o):
         F_4573c(m, i, o)
 
 
-def F_45eaa(m, i):                       # prend l'order, le group et le point du leader
+def F_45eaa(m, i):                       # takes the order, the group and the point of the leader
     c = m.o(0xC960, i)
     if c != -1 and m.o(TYPE, i) >= 12:
         m.so(0xAE4C, i, m.o(0xAE4C, c))
@@ -3707,7 +3707,7 @@ def F_45eaa(m, i):                       # prend l'order, le group et le point d
         m.so(0xC960, i, -1)
 
 
-def F_45f18(m, i):                       # le leader est perdu : i le remplace
+def F_45f18(m, i):                       # the leader is lost : i replaces him
     c = m.o(0xC960, i)
     if c != -1 and m.o(TYPE, i) >= 12:
         F_45eaa(m, i)
@@ -3731,7 +3731,7 @@ def F_46337(m, i, c, mode):
     m.sb(TARGET + i, c)
 
 
-def _place_formation(m, c, off):         # 0x43fbe : place du leader + decalage + 3 x sa speed
+def _place_formation(m, c, off):         # 0x43fbe : place of the leader + offset + 3 x his speed
     p = m.vec(pv(c))
     for k, axis in ((2, FRONT), (1, TOP), (0, RIGHT)):
         p = _shift(m, p, m.vec(axis + 12 * c), m.w(off + 2 * k))
@@ -3744,9 +3744,9 @@ def F_4432e(m, i, p, c):
 
 
 def _join(m, i, p, c):
-    """0x4432e : rejoindre la place p inside la formation du leader c : rattraper (speed maximale, au-dela de
-    3 000 afterburner), regler la speed (0x44018), ou celle du leader ; en place (< 200) :
-    axes du leader ; virages bornes a 10 et roll aligne a moins de 700."""
+    """0x4432e : join place p in the formation of leader c : catch up (maximum speed, beyond
+    3 000 afterburner), adjust the speed (0x44018), or that of the leader ; in place (< 200) :
+    axes of the leader ; turns bounded to 10 and roll aligned within 700."""
     F_27e41(m, i, [s32(a + b) for a, b in zip(m.vec(pv(i)), m.vec(FRONT + 12 * c))])
     cos1 = m.w(COS_I)
     F_27e41(m, i, p)
@@ -3775,7 +3775,7 @@ def _join(m, i, p, c):
             m.so(AIMED_ROLL, i, F_27f90(m, i, c))
 
 
-def F_44473(m, i):                       # mode 8 : tenir sa place inside la formation
+def F_44473(m, i):                       # mode 8 : keep its place in the formation
     c = m.o(0xC960, i)
     p = _place_formation(m, c, 0xC1FA + 6 * i)
     m.svec(0xCA6A + 12 * i, p)
@@ -3783,8 +3783,8 @@ def F_44473(m, i):                       # mode 8 : tenir sa place inside la for
 
 
 def F_424f2(m, i):
-    """Ordre 4 (escorte du leader C960) : without leader, order 0 ; leader perdu, i le remplace ; mode
-    du leader (4, 6) repris ; puis selon le mode : -1 -> 8, 4 / 6 combat, 8 formation."""
+    """Order 4 (escort of leader C960) : without a leader, order 0 ; leader lost, i replaces him ; mode
+    of the leader (4, 6) taken over ; then according to the mode : -1 -> 8, 4 / 6 combat, 8 formation."""
     c = m.o(0xC960, i)
     if c == -1:
         F_45779(m, i, 0)
@@ -3814,7 +3814,7 @@ def F_425d0(m, i):
     F_424f2(m, i)
 
 
-def F_42250(m):                          # l'ailier rompt la formation (6645) : plus de compte
+def F_42250(m):                          # the wingman breaks the formation (6645) : no more count
     m.sw(0x6645, 1)
     m.sw(0x6647, -1)
 
@@ -3843,20 +3843,20 @@ def F_4549b(m, j):
 
 
 def F_42261(m, k):
-    """Fin du compte de l'ailier (6647) selon sound pilote k : il rompt la formation, ou attend
-    encore (-40) ; pilote 5 : une chance sur deux."""
+    """End of the count of the wingman (6647) according to his pilot k : he breaks the formation, or waits
+    again (-40) ; pilot 5 : one chance in two."""
     if k <= 4 or k in (8, 0xB, 6) or (k == 5 and random(m, 100) < 50):
         F_42250(m)
     else:
         m.sw(0x6647, -40)
 
 
-def F_221c4(m):                          # message de la radio en cours (8D96)
+def F_221c4(m):                          # radio message in progress (8D96)
     return 1 if m.w(0x8D96) > 0 else 0
 
 
 def F_27f36(m, i, p):
-    """Cosinus (x 100) between l'before de i et la direction de i to le point p (B854)."""
+    """Cosine (x 100) between the front of i and the direction from i to point p (B854)."""
     v = [s32(b - a) for a, b in zip(m.vec(pv(i)), m.vec(p))]
     n = s32(m.t.length(v))
     if n != 0:
@@ -3866,14 +3866,14 @@ def F_27f36(m, i, p):
     return c
 
 
-def F_4598f(m, i, j):                    # speed de j
+def F_4598f(m, i, j):                    # speed of j
     F_2d124(m, i, m.l(SETPOINT + 4 * j))
 
 
 def F_422ac(m, i):
-    """Ailier, mode 8 : sa place inside la formation (0x44473) ; si un enemy aimed le leader de
-    near, compte (6647) puis il rompt, ou le dit a la radio ; sinon, un enemy near : message ;
-    far du leader, il le rejoint (afterburner s'il lui tourne le dos et va lentement)."""
+    """Wingman, mode 8 : his place in the formation (0x44473) ; if an enemy aims at the leader from
+    near, count (6647) then he breaks, or says it on the radio ; else, an enemy near : message ;
+    far from the leader, he joins him (afterburner if he turns his back to him and goes slowly)."""
     c = m.o(0xC960, i)
     if c == -1:
         c = i
@@ -3905,8 +3905,8 @@ def F_422ac(m, i):
 
 
 def F_423f4(m, i):
-    """Ailier, mode 9 (stage BEA8) : 0 -> virage impose (angles vises), 1 -> done, combat de sa
-    target ; ensuite remis a 0."""
+    """Wingman, mode 9 (stage BEA8) : 0 -> imposed turn (aimed angles), 1 -> done, combat of his
+    target ; then reset to 0."""
     e = m.b(0xBEA8 + i)
     if e == 0:
         F_2d1c9(m, i)
@@ -3922,8 +3922,8 @@ def F_423f4(m, i):
 
 
 def F_45d23(m, j):
-    """Le ship (types 12-13, step en state 9, d'une other equipe que j) le plus near de ceux
-    qui visent j (CA4A, distance CE96 ; non signee) ; true s'il y en a un."""
+    """The ship (types 12-13, not in state 9, of a team other than j's) closest of those
+    aiming at j (CA4A, distance CE96 ; unsigned) ; true if there is one."""
     m.sw(0xCA4A, -1)
     for s in range(10):
         if m.o(TYPE, s) < 12 or m.o(STATE, s) == 9 or m.o(TEAM, s) == m.o(TEAM, j) \
@@ -3936,11 +3936,11 @@ def F_45d23(m, j):
     return 1 if m.w(0xCA4A) != -1 else 0
 
 
-def F_4590e(m, i):                       # demi-speed de sa ship_class
+def F_4590e(m, i):                       # half speed of its ship_class
     F_2d124(m, i, s32((m.w(0x49F2 + 0x6F * m.o(CLASS, i)) >> 1) << 8))
 
 
-def F_282c9(m, i, p):                    # aim le point p, puis yaw aimed retourne (+-90)
+def F_282c9(m, i, p):                    # aim at point p, then aimed yaw reversed (+-90)
     F_28177(m, i, p)
     v = m.o(AIMED_YAW, i)
     m.so(AIMED_YAW, i, v + 0x5A if v < 0 else v - 0x5A)
@@ -3950,7 +3950,7 @@ def F_282fd(m, i, j):
     F_282c9(m, i, pv(j))
 
 
-def F_42ea2(m, i, j):                    # rejoindre j ; a moins de 5000 : mode 5, se detourner
+def F_42ea2(m, i, j):                    # join j ; within 5000 : mode 5, turn away
     d = F_27e1d(m, i, j)
     F_42caa(m, i, j, d)
     if d < 0x1388:
@@ -3959,9 +3959,9 @@ def F_42ea2(m, i, j):                    # rejoindre j ; a moins de 5000 : mode 
 
 
 def F_42ee7(m, i):
-    """Ordre 3 (attaque du ship designe D3E6) : without lui, order 0 ; every les 10 step, un
-    ship qui le aimed a moins de 6000 -> combat ; parfois far de lui -> mode 1 ; puis selon le
-    mode : -1 -> 5, 1 rejoindre (0x42ea2), 5 enemy near ou demi-speed et detour, 6 combat."""
+    """Order 3 (attack of the designated ship D3E6) : without it, order 0 ; every 10 steps, a
+    ship aiming at it within 6000 -> combat ; sometimes far from it -> mode 1 ; then according to the
+    mode : -1 -> 5, 1 join (0x42ea2), 5 enemy near or half speed and detour, 6 combat."""
     j = F_45353(m, m.o(0xD3E6, i))
     if j == -1:
         F_45779(m, i, 0)
@@ -3992,8 +3992,8 @@ def F_42ee7(m, i):
 
 
 def F_42466(m, i):
-    """Ordre 4 d'un ship de l'equipe 0 (ailier du player) selon sound mode tactique : -1 -> 8,
-    4 / 6 combat, 8 formation (0x422ac), 9 virage (0x423f4), les others -> -1."""
+    """Order 4 of a ship of team 0 (wingman of the player) according to his tactical mode : -1 -> 8,
+    4 / 6 combat, 8 formation (0x422ac), 9 turn (0x423f4), the others -> -1."""
     mode = m.o(0xCDE2, i)
     if mode == -1:
         F_457a6(m, i, 8)
@@ -4009,7 +4009,7 @@ def F_42466(m, i):
         F_457a6(m, i, -1)
 
 
-def F_42caa(m, i, j, d):                 # rejoindre j (aim, rarement virer ; afterburner)
+def F_42caa(m, i, j, d):                 # join j (aim, rarely turn ; afterburner)
     if F_45440(m, i):
         if percent(m) < 95:
             F_281ac(m, i, j)
@@ -4022,8 +4022,8 @@ def F_42caa(m, i, j, d):                 # rejoindre j (aim, rarement virer ; af
 
 
 def F_42d29(m, i, j):
-    """Modes 1 et 8 de l'order 2 : rejoindre le leader j ; enemy near -> le combattre (0x4567e,
-    non modelise) ; a moins de 5 000 : mode 4 (combat)."""
+    """Modes 1 and 8 of order 2 : join the leader j ; enemy near -> fight it (0x4567e,
+    not modelled) ; within 5 000 : mode 4 (combat)."""
     d = F_27e1d(m, i, j) & 0xFFFF
     if m.o(TYPE, j) != 1:
         threshold = m16(70 - 15 * maxi(0, mini(4, m.o(PILOT, i))))
@@ -4032,7 +4032,7 @@ def F_42d29(m, i, j):
             return
     e = F_45a56(m, i, 10000)
     if e != -1 and ((m16(m.w(DIST) * 3) & 0xFFFF) < d or m.o(TYPE, j) == 1):
-        raise NonModelise("combat de group (0x4567e)")
+        raise NonModelise("group combat (0x4567e)")
     if d < 5000:
         F_46337(m, i, j, 4)
     else:
@@ -4041,9 +4041,9 @@ def F_42d29(m, i, j):
 
 
 def F_313b8(m, k, f):
-    """Formation predefinie (octet +0x28 de la fiche f) : place de k par rapport au leader de head
-    (table DGROUP:FE4, 0x30 raw par formation, 6 par place) inside C1FA + 6 k ; sauf leader player
-    (without D92) : axes du leader, position au point de navigation + decalage, speed du leader."""
+    """Predefined formation (byte +0x28 of record f) : place of k relative to the head leader
+    (table DGROUP:FE4, 0x30 bytes per formation, 6 per place) at C1FA + 6 k ; except player leader
+    (without D92) : axes of the leader, position at the navigation point + offset, speed of the leader."""
     if m.b(f + 0x28) == -1:
         return
     si, leader = f, k
@@ -4065,8 +4065,8 @@ def F_313b8(m, k, f):
     m.sl(SETPOINT + 4 * k, s32(m.w(si + 0x1C) << 8))
 
 
-# --- un step complet du flight (0x5515) ---------------------------------------------------------------
-def _read_object(m, i):                   # (champs read par les modeles de flight.py)
+# --- a full flight step (0x5515) ----------------------------------------------------------------------
+def _read_object(m, i):                   # (fields read by the models of flight.py)
     w = lambda a: m.o(a, i)
     return {"i": i, "type": w(TYPE), "state": w(STATE), "c364": w(0xC364), "ship_class": w(CLASS),
             "timer": w(TIMER), "aim_pitch": w(AIMED_PITCH), "aim_yaw": w(AIMED_YAW),
@@ -4089,11 +4089,11 @@ def _rotations(m, i):                    # 0x2b155 (flight.rotations)
 def _motion(m, i):                    # 0x2b1e0 (flight.motion)
     if m.o(TYPE, i) >= 11:
         e = m.o(STATE, i)
-        if e == 5:                       # derive : over une fois sur 10
+        if e == 5:                       # drift : end once in 10
             m.sb(0xC458 + i, 0)
             if random(m, 100) < 10:
                 F_4588f(m, i, -1)
-        elif e == 6:                     # freinage : speed ramenee a la setpoint
+        elif e == 6:                     # braking : speed brought back to the setpoint
             F_458e1(m, i)
             v = flight.normalise(m.t, m.vec(SPEED + 12 * i))
             m.svec(SPEED + 12 * i, [fmul(c, m.l(SETPOINT + 4 * i)) for c in v])
@@ -4103,7 +4103,7 @@ def _motion(m, i):                    # 0x2b1e0 (flight.motion)
     r = flight.motion(m.t, o)
     if o["type"] >= 11 and o["state"] == 1 and o["c364"] != 1 and r["state"] == -1 \
             and m.l(0x9152) != 0:
-        m.sl(0x9152, 0)                  # over de la afterburner : sound arrete (0x8494)
+        m.sl(0x9152, 0)                  # end of the afterburner : sound stopped (0x8494)
     m.svec(SPEED + 12 * i, r["speed"])
     m.svec(pv(i), r["position"])
     m.so(STATE, i, r["state"])
@@ -4116,8 +4116,8 @@ def _motion(m, i):                    # 0x2b1e0 (flight.motion)
 
 
 def _actuator(m, i):                   # 0x2ceb6 (flight.actuator)
-    if m.o(STATE, i) == 8:                # ebranle : reprend si flag 1, ou au random
-        if F_44df8(m, i, 1):             # (timer ecoule et hold du pilote, 0x46036)
+    if m.o(STATE, i) == 8:                # shaken : recovers if flag 1, or at random
+        if F_44df8(m, i, 1):             # (timer elapsed and steadiness of the pilot, 0x46036)
             F_4588f(m, i, -1)
         else:
             if m.o(0xBB8E, i) == -1 and F_46036(m, i, 7):
@@ -4132,14 +4132,14 @@ def _actuator(m, i):                   # 0x2ceb6 (flight.actuator)
 
 
 def F_6d95(m, i, f):
-    """Distance de l'objet i au point de la vague f (+0x1f), entier sature (0x26d7c)."""
+    """Distance from object i to the point of wave f (+0x1f), saturated integer (0x26d7c)."""
     v = [s32(b - a) for a, b in zip(m.vec(pv(i)), m.vec(f + 0x1F))]
     return en_word(m.t.length(v))
 
 
 def F_6dd3(m, i):
-    """Premiere des 16 vagues (687C, 0x4D chacune) en waiting (+0x1e = 1) dont le point est a
-    moins de +0x2b de l'objet i ; sinon la vague current C178."""
+    """First of the 16 waves (687C, 0x4D each) waiting (+0x1e = 1) whose point is
+    closer than +0x2b to object i ; else the current wave C178."""
     for v in range(16):
         f = 0x687C + 0x4D * v
         if m.b(f + 0x1E) == 1 and F_6d95(m, i, f) < m.w(f + 0x2B):
@@ -4148,15 +4148,15 @@ def F_6dd3(m, i):
 
 
 def F_6e09(m):
-    """Entretien outside TrainSim (every les 32 step) : le player arrive a une vague -> begin de la
-    vague (0x30e9f)."""
+    """Upkeep outside the TrainSim (every 32 steps) : the player arrives at a wave -> start of the
+    wave (0x30e9f)."""
     v = F_6dd3(m, 0)
     if v != m.w(0xC178):
         import mission
         mission.F_30e9f(m, v)
 
 
-def F_5549(m, p):                        # voyant du cockpit (A868 + 6 k) qui s'eteint
+def F_5549(m, p):                        # light of the cockpit (A868 + 6 k) going out
     if m.w(p) != 0:
         m.sw(p, m.w(p) - 4)
         m.sw(p + 2, 0)
@@ -4166,8 +4166,8 @@ def F_5549(m, p):                        # voyant du cockpit (A868 + 6 k) qui s'
 
 
 def F_55be(m):
-    """Entretien : outside TrainSim, every les 32 / 16 step (non modelise) ; view cockpit : voyants qui
-    s'eteignent, couleurs envoyees au pilote graphique (outside model)."""
+    """Upkeep : outside the TrainSim, every 32 / 16 steps (not modelled) ; cockpit view : lights
+    going out, colours sent to the graphics driver (outside the model)."""
     if m.w(0xAC) == 0 and m.w(0x3077) == 0:
         if m.w(0xC0B8) & 0x1F == 0:
             F_6e09(m)
@@ -4187,7 +4187,7 @@ def F_450da(m):
         m.so(THREAT, k, -1)
 
 
-def _smoke(m, s):                        # 0x2b67b, type 12 : fumee d'un ship endommage
+def _smoke(m, s):                        # 0x2b67b, type 12 : smoke of a damaged ship
     if m.o(SCREEN_X, s) == -0x7FFF or m.w(0xC752) & 3:
         return
     if m.o(0xC17A, s) < m16((m.w(_class(m.o(CLASS, s)) + 0x10) >> 1) - 1):
@@ -4214,7 +4214,7 @@ def F_2b67b(m, s):
         _smoke(m, s)
 
 
-def F_43536(m, i):                       # missile : explosion near d'un ship
+def F_43536(m, i):                       # missile : explosion near a ship
     if m.o(0xBB8E, i) != -1:
         return
     for s in range(10):
@@ -4226,7 +4226,7 @@ def F_43536(m, i):                       # missile : explosion near d'un ship
             return
 
 
-def F_2d245(m):                          # tri des candidats (D240) par distance (BE58)
+def F_2d245(m):                          # sort of the candidates (D240) by distance (BE58)
     n = m.b(0x6649)
     for di in range(n - 1):
         for si in range(di + 1, n):
@@ -4245,7 +4245,7 @@ def _candidate(m, s):
     m.sb(0x6649, n + 1)
 
 
-def _aim_and_rush(m, i):              # aim VEC_TMP, speed de la ship_class + 10
+def _aim_and_rush(m, i):              # aim at VEC_TMP, speed of the ship_class + 10
     _aim_vec(m, i, 0, m.vec(VEC_TMP))
     _rush(m, i)
 
@@ -4255,9 +4255,9 @@ def _rush(m, i):
 
 
 def F_435b0(m, i):
-    """Leurre 0x1D : follow sa target tant qu'elle est ahead ; sinon cherche le ship le plus
-    near (< 9 000) ahead et qui lui tourne le dos, de preference d'state de dessin 3, 2, 1 ;
-    without target, explose."""
+    """Decoy 0x1D : follows its target while it is ahead ; else looks for the nearest ship
+    (< 9 000) ahead turning its back to it, preferably of drawing state 3, 2, 1 ;
+    without a target, explodes."""
     if m.w(COS_I) >= 0 and m.b(TARGET + i) != -1:
         _aim_and_rush(m, i)
         return
@@ -4286,8 +4286,8 @@ def F_435b0(m, i):
 
 
 def F_436e0(m, i):
-    """Leurre 0x1E : active (C364 = 4), choisit le ship enemy (ou without octet BFD6) le plus
-    near (< 9 000), puis le aimed a pleine speed."""
+    """Decoy 0x1E : active (C364 = 4), chooses the nearest enemy ship (or without byte BFD6)
+    (< 9 000), then aims at it at full speed."""
     if m.o(0xC364, i) != 4:
         return
     if m.b(TARGET + i) == -1:
@@ -4309,23 +4309,23 @@ def F_436e0(m, i):
 
 
 def F_4334e(m, i):
-    """Decision d'un big ship (type 13) : sequenceur, puis l'order ; without order (-1), rien
-    sauf la ship_class 0x15 (non modelisee) ; les others : non modelises."""
+    """Decision of a big ship (type 13) : sequencer, then the order ; without order (-1), nothing
+    except ship_class 0x15 (not modelled) ; the others : not modelled."""
     if F_43e01(m, i):
         return
     o = m.o(0xAE4C, i)
     if o == -1:
         if m.o(CLASS, i) == 0x15:
-            raise NonModelise("type 13 de ship_class 0x15 (0x43323)")
+            raise NonModelise("type 13 of ship_class 0x15 (0x43323)")
     elif o == 5:
         F_41f68(m, i)
     else:
-        raise NonModelise("order %d d'un type 13 (0x4334e)" % o)
+        raise NonModelise("order %d of a type 13 (0x4334e)" % o)
 
 
 def F_2c0d0(m, i):
-    """Decision de l'objet i selon sound type : 12 chasseur (0x4310f), 10 missile, 11 leurre
-    (every les 4 step) ; 1, 13 : non modelises."""
+    """Decision of object i according to its type : 12 fighter (0x4310f), 10 missile, 11 decoy
+    (every 4 steps) ; 1, 13 : not modelled."""
     if m.w(0xAC) == 4:
         return
     if m.w(0xAC) == 2 and m.o(TYPE, i) >= 12:
@@ -4336,7 +4336,7 @@ def F_2c0d0(m, i):
     elif t == 13:
         F_4334e(m, i)
     elif t == 1:
-        raise NonModelise("decision du type %d" % t)
+        raise NonModelise("decision of type %d" % t)
     elif t == 10:
         F_43536(m, i)
     elif t == 11:
@@ -4357,7 +4357,7 @@ def F_2c0d0(m, i):
             _aim_and_rush(m, i)
 
 
-def F_2fd92(m, i):                       # energie (BE3A) qui remonte to 100
+def F_2fd92(m, i):                       # energy (BE3A) going back up towards 100
     if i == 0 and m.b(0xD24D) != 0 and (F_ae23(m, 4, 0) & 0xFFFF) < (m.b(0xD24D) & 0xFFFF):
         return
     if m.o(0xBE3A, i) < 100:
@@ -4366,7 +4366,7 @@ def F_2fd92(m, i):                       # energie (BE3A) qui remonte to 100
         m.so(0xBE3A, i, mini(m.o(0xBE3A, i) + (1 if a < b else 2), 100))
 
 
-def F_2fcbe(m, i):                       # boucliers qui se rechargent (ship_class +0xA step)
+def F_2fcbe(m, i):                       # shields recharging (ship_class +0xA steps)
     if i == 0 and m.b(0xD24D) > 0:
         n = m.b(0xD24D) + 1
         if m.w(0xC0B8) - int(m.w(0xC0B8) / n) * n != 0:
@@ -4381,19 +4381,19 @@ def F_2fcbe(m, i):                       # boucliers qui se rechargent (ship_cla
                 m.sw(a, m.w(a) + 1)
 
 
-def F_2fc93(m, i):                       # energie -5 par step, si la setpoint est positive
+def F_2fc93(m, i):                       # energy -5 per step, if the setpoint is positive
     if m.l(SETPOINT + 4 * i) > 0:
         F_26b7d(m, i, 5)
 
 
 def F_2b06b(m):
-    """Les objects : premiere passe (animation, collisions, rotations, decision, actuator,
-    energie), seconde passe (speed et position, boucliers)."""
+    """The objects : first pass (animation, collisions, rotations, decision, actuator,
+    energy), second pass (speed and position, shields)."""
     F_450da(m)
     for i in range(61):
         t = m.o(TYPE, i)
         if t == 1:
-            raise NonModelise("objet de type 1 (0x434cf)")
+            raise NonModelise("object of type 1 (0x434cf)")
         if t <= 3:
             continue
         F_2b67b(m, i)
@@ -4422,10 +4422,10 @@ def F_2b06b(m):
 CAMERA_OBJECT = 0x3D
 
 
-# --- camera scriptee (overlay 0x4a3b0 ; ejection : script DGROUP:2544) ---------------------------
+# --- scripted camera (overlay 0x4a3b0 ; ejection : script DGROUP:2544) --------------------------------
 def F_4a6e5(m, script):
-    """Debut d'un script de camera (3BCE = 1, 9E9E : words du script) : camera immobile, axes du
-    world, premieres commandes ; distance de coupure C42A = 100."""
+    """Start of a camera script (3BCE = 1, 9E9E : words of the script) : camera still, axes of the
+    world, first commands ; cut-off distance C42A = 100."""
     m.sw(0x3BCE, 1)
     m.svec(SPEED + 12 * CAMERA_OBJECT, [0, 0, 0])   # (0x26f4a)
     F_27ae2(m, CAMERA_OBJECT)
@@ -4435,8 +4435,8 @@ def F_4a6e5(m, script):
 
 
 def F_4a3b0(m):
-    """Commandes du script jusqu'a une waiting : -1 over (3BCC = -1, 3BCE = 0), 0xE n : attendre n
-    step (BC08), 3 v : view v sur l'objet 3BCC ; 0xD : over du batch (waiting des rotations)."""
+    """Commands of the script until a wait : -1 end (3BCC = -1, 3BCE = 0), 0xE n : wait n
+    steps (BC08), 3 v : view v on object 3BCC ; 0xD : end of the batch (wait for the rotations)."""
     import mission
     while True:
         p = m.w(0x9E9E) & 0xFFFF
@@ -4459,36 +4459,36 @@ def F_4a3b0(m):
         def rotate(o):                  # yaw, pitch, roll (0x27d50, 0x27d1f, 0x27d81)
             for axis in ("yaw", "pitch", "roll"):
                 _rotate_object(m, o, arg(), axis)
-        if op == 0:                      # position de la camera (entiers)
+        if op == 0:                      # position of the camera (integers)
             m.svec(pv(k), [s32(arg() << 8) for _ in range(3)])
         elif op == 1:
             rotate(k)
-        elif op == 2:                    # speed = before x n
+        elif op == 2:                    # speed = front x n
             v_times(m, FRONT + 12 * k, s32(arg() << 8), SPEED + 12 * k)
         elif op == 3:
             mission.F_2a1a4(m, arg(), t)
-        elif op == 9:                    # objet 63 aux axes de la camera, tourne ; speed de la
-            F_27bc4(m, k, 0x3F)          #  camera + sound before x n
+        elif op == 9:                    # object 63 at the axes of the camera, turned ; speed of the
+            F_27bc4(m, k, 0x3F)          #  camera + its front x n
             rotate(0x3F)
             n = s32(arg() << 8)
             u = [fmul(c, n) for c in m.vec(FRONT + 12 * 0x3F)]
             m.svec(SPEED + 12 * k, [s32(a + b) for a, b in zip(m.vec(SPEED + 12 * k), u)])
-        elif op == 0xA:                  # speed de 3BCC
+        elif op == 0xA:                  # speed of 3BCC
             m.svec(SPEED + 12 * k, m.vec(SPEED + 12 * t))
-        elif op == 0xB:                  # axes de 3BCC
+        elif op == 0xB:                  # axes of 3BCC
             F_27bc4(m, t, k)
-        elif op == 0xC:                  # position de 3BCC
+        elif op == 0xC:                  # position of 3BCC
             m.svec(pv(k), m.vec(pv(t)))
         elif 0 <= op <= 0x10 and op != 0xD:
-            raise NonModelise("commande %d de la camera scriptee (0x4a3b0)" % op)
+            raise NonModelise("command %d of the scripted camera (0x4a3b0)" % op)
         if m.w(m.w(0x9E9E) & 0xFFFF) == 0xD:
             return
 
 
-def F_4a68d(m):                          # a chaque step (0x2988d, 3BCE = 1) : waiting du script
+def F_4a68d(m):                          # at each step (0x2988d, 3BCE = 1) : wait of the script
     p = m.w(0x9E9E) & 0xFFFF
     op = m.w(p)
-    if op == 0xD:                        # (rotations de la camera finies)
+    if op == 0xD:                        # (rotations of the camera finished)
         done = 1 if (1 if m.w(0xD24A) == m.w(0xCA3A) else 0) == m.w(0xCE98) else 0
         if not done:
             m.sw(0x9E9E, p + 2)
@@ -4501,50 +4501,50 @@ def F_4a68d(m):                          # a chaque step (0x2988d, 3BCE = 1) : w
             F_4a3b0(m)
 
 
-def F_2988d(m):                          # camera (objet 61) selon le mode de view (6624)
+def F_2988d(m):                          # camera (object 61) according to the view mode (6624)
     if m.w(0x3BCE) == 1:
         F_4a68d(m)
     view = m.w(0x6624)
-    if view == 0:                         # cockpit : la camera est le player
+    if view == 0:                         # cockpit : the camera is the player
         F_27bc4(m, 0, CAMERA_OBJECT)
         m.svec(SPEED + 12 * CAMERA_OBJECT, m.vec(SPEED))
         m.svec(pv(CAMERA_OBJECT), m.vec(pv(0)))
     elif view == 4:
         _view_chase(m)
-    elif view == 9:                       # mort du player : camera a sa place, to l'arriere
+    elif view == 9:                       # death of the player : camera at his place, towards the rear
         k = CAMERA_OBJECT
         F_27bc4(m, 0, k)
         v_neg(m, RIGHT + 12 * k)
         v_neg(m, FRONT + 12 * k)
         m.svec(SPEED + 12 * k, m.vec(SPEED))
         m.svec(pv(k), m.vec(POS))
-    elif view == 10:                      # (ejection) inside la capsule : camera = objet 6600
+    elif view == 10:                      # (ejection) inside the pod : camera = object 6600
         t = m.b(0x6600)
         F_27bc4(m, t, CAMERA_OBJECT)
         m.svec(SPEED + 12 * CAMERA_OBJECT, m.vec(SPEED + 12 * t))
         m.svec(pv(CAMERA_OBJECT), m.vec(pv(t)))
-    elif view == 11:                      # (ejection) to l'objet 6600, a 600 au moins
+    elif view == 11:                      # (ejection) towards object 6600, at 600 at least
         k, t = CAMERA_OBJECT, m.b(0x6600)
         d = [s32(b - a) for a, b in zip(m.vec(pv(k)), m.vec(pv(t)))]
         if s32(m.t.length(d)) < 0x25800:
-            n = s32(m.t.length(d))     # (0x2754f : normalise, sauf s'il est nul)
+            n = s32(m.t.length(d))     # (0x2754f : normalised, unless it is zero)
             u = [fdiv(c, n) for c in d] if n else list(d)
             u = [s32(a + fmul(c, -0x25800)) for a, c in zip(d, u)]
             m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), u)])
         m.svec(FRONT + 12 * k, d)
         F_27c33(m, k)
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(SPEED + 12 * k))])
-    elif view == 15:                      # (landing) la camera advance de sa speed, tourne
-        k = CAMERA_OBJECT                 #  (rotations, 0x2b155), to ses consignes (0x29800)
+    elif view == 15:                      # (landing) the camera advances by its speed, turns
+        k = CAMERA_OBJECT                 #  (rotations, 0x2b155), towards its set points (0x29800)
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(SPEED + 12 * k))])
         _rotations(m, k)
         _actuator_camera(m)
-    elif view == 13:                      # (pilote perdu) la camera recule, nez sur le player
+    elif view == 13:                      # (pilot lost) the camera moves back, nose on the player
         k = CAMERA_OBJECT
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(SPEED + 12 * k))])
         _orient(m, k, m.vec(POS))      # (0x26c90(0))
-    elif view == 12:                      # pilote automatique : la camera glisse to sa gauche
-        k = CAMERA_OBJECT                 #  (10 par step) et follow le player
+    elif view == 12:                      # autopilot : the camera slides to its left
+        k = CAMERA_OBJECT                 #  (10 per step) and follows the player
         t = [fmul(c, -0xA00) for c in m.vec(RIGHT + 12 * k)]
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), t)])
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(SPEED + 12 * k))])
@@ -4553,7 +4553,7 @@ def F_2988d(m):                          # camera (objet 61) selon le mode de vi
         raise NonModelise("view %d (0x2988d)" % view)
 
 
-def _actuator_camera(m):               # 0x29800 (flight.servo sur les rotations de la camera)
+def _actuator_camera(m):               # 0x29800 (flight.servo on the rotations of the camera)
     axes = ((0xBFBC, 0xD24A, 0x6601), (0xBE14, 0xCA3A, 0x6603), (0xD226, 0xCE98, 0x6605))
     effort = 0
     for v, c, _ in axes:
@@ -4565,8 +4565,8 @@ def _actuator_camera(m):               # 0x29800 (flight.servo sur les rotations
 
 
 def _view_chase(m):
-    """Vue 4 (after la mort du player) : la camera aimed l'objet 6600 et glisse to un point en
-    arriere de lui (500 ou 700 le long de l'before du player), roll aligne sur le sien."""
+    """View 4 (after the death of the player) : the camera aims at object 6600 and slides towards a point
+    behind him (500 or 700 along the front of the player), roll aligned with his."""
     k = CAMERA_OBJECT
     t = m.b(0x6600)
     if m.o(TYPE, t) != 0:
@@ -4578,7 +4578,7 @@ def _view_chase(m):
         d = [s32(b - a) for a, b in zip(cam, p)]
         slow = s32((7 if m.w(0xC9D) else 25) << 8)
         m.svec(SPEED + 12 * k, [fdiv(c, slow) for c in d])
-        while True:                      # 0x8fd6 : moities jusqu'a |c| <= 0xF00
+        while True:                      # 0x8fd6 : halves until |c| <= 0xF00
             to = [c >> 1 for c in to]
             if all(-0xF00 <= c <= 0xF00 for c in to):
                 break
@@ -4598,7 +4598,7 @@ def _view_chase(m):
 
 
 def F_5515(m):
-    """Un step du flight : entretien, duration de vie, objects, camera, sound (outside model), compteur."""
+    """A flight step : upkeep, lifetime, objects, camera, sound (outside the model), counter."""
     F_55be(m)
     F_2acf9(m)
     F_2b06b(m)
@@ -4607,15 +4607,15 @@ def F_5515(m):
     m.sw(0xC0B8, m.w(0xC0B8) + 1)
 
 
-# --- commandes du player (03BE, 1135) -----------------------------------------------------------
-# Evenement du module d'entrees (8 words) : ship_class (2 button, 3 touche, 5, 6 manette, 13 souris),
-# code (button, touche ; souris : gap x), gap y, time (word long), buttons, x, y.
+# --- commands of the player (03BE, 1135) --------------------------------------------------------------
+# Event of the input module (8 words) : class (2 button, 3 key, 5, 6 joystick, 13 mouse),
+# code (button, key ; mouse : x gap), y gap, time (long), buttons, x, y.
 CLASS_PLAYER = 0xC242
 STICK_T, STICK_L, STICK_R = 0xC3AA, 0xC3AC, 0xC3AE
 
 
 def F_5725(m):
-    """Manche au keyboard (flight.stick_keyboard) ; pave 5 : cursor recentre (0xb87:6)."""
+    """Stick on the keyboard (flight.stick_keyboard) ; keypad 5 : cursor centred again (0xb87:6)."""
     o = {"key": m.b(0x6609), "previous": m.b(0x660A), "shift": m.keyboard[2],
          "stick_pitch": m.w(STICK_T), "stick_yaw": m.w(STICK_L),
          "stick_roll": m.w(STICK_R), "c6": m.w(0xC6)}
@@ -4630,7 +4630,7 @@ def F_5725(m):
 
 
 def F_5a2e(m):
-    """Vitesses de rotation du player depuis le manche (flight.rotations_player)."""
+    """Rotation speeds of the player from the stick (flight.rotations_player)."""
     o = {"ship_class": m.w(CLASS_PLAYER), "stick_pitch": m.w(STICK_T),
          "stick_yaw": m.w(STICK_L), "stick_roll": m.w(STICK_R), "state": m.o(STATE, 0),
          "bb8e": m.o(0xBB8E, 0), "pitch": m.w(0xBF42), "yaw": m.w(0xBD9A),
@@ -4643,7 +4643,7 @@ def F_5a2e(m):
 
 
 def F_2f726(m, i):
-    """Tir de toutes les armes pretes de categorie 8 (canons) de i ; -1 si un shot echoue."""
+    """Firing of all the ready weapons of category 8 (guns) of i ; -1 if a shot fails."""
     k = 0
     while k < m.b(_weapon(i, 0)):
         if m.w(_class(m.w(_weapon(i, k) + 1)) + 2) == 8 and m.b(_weapon(i, k) + 5) == 0:
@@ -4654,7 +4654,7 @@ def F_2f726(m, i):
 
 
 def F_59ea(m):
-    """Tir du player : delay ecoule (BB8E = -1) et energie des canons ; display de la target."""
+    """Firing of the player : delay elapsed (BB8E = -1) and energy of the guns ; display of the target."""
     if m.o(0xBB8E, 0) != -1 or m.o(0xBE3A, 0) <= 0:
         return
     F_2f726(m, 0)
@@ -4663,7 +4663,7 @@ def F_59ea(m):
 
 
 def F_2fe2e(m, d):
-    """Consigne du player + d x 256 (commande en panne : d - 2, et un sound un step sur trois)."""
+    """Set point of the player + d x 256 (command damaged : d - 2, and a sound one step in three)."""
     if F_222c0(m, 0):
         d = m16(d - 2)
         if m.w(0xC0B8) - int(m.w(0xC0B8) / 3) * 3 == 0:
@@ -4672,8 +4672,8 @@ def F_2fe2e(m, d):
 
 
 def F_2fe88(m):
-    """Tab : afterburner du player s'il rest de l'energie (prolongee de 2 si le timer est
-    a 2 ou moins) ; commande en panne : un sound ; sound de la afterburner (9152)."""
+    """Tab : afterburner of the player if there is energy left (extended by 2 if the timer is
+    at 2 or less) ; command damaged : a sound ; sound of the afterburner (9152)."""
     if m.l(0xBE6C) <= 0:
         return
     if F_222c0(m, 0):
@@ -4693,7 +4693,7 @@ def F_2fe88(m):
     m.sl(0x9152, m.sound())
 
 
-def _mouse(m, ev, buttons0):            # 0x5aed, ship_class 13 : cursor -> manche
+def _mouse(m, ev, buttons0):            # 0x5aed, class 13 : cursor -> stick
     rl = 1 if buttons0 & 4 else 0
     if rl and m.o(STATE, 0) == 1:
         rl = 0
@@ -4728,7 +4728,7 @@ def _mouse(m, ev, buttons0):            # 0x5aed, ship_class 13 : cursor -> manc
         m.sw(STICK_T, sy)
 
 
-def _joystick(m):                         # 0x5aed, ship_class 6 : manette (C9, CB axes ; CD buttons)
+def _joystick(m):                         # 0x5aed, class 6 : joystick (C9, CB axes ; CD buttons)
     m.sw(0xCF, 0)
     m.sw(0xC6, 0)
     cd = m.w(0xCD)
@@ -4758,8 +4758,8 @@ def _joystick(m):                         # 0x5aed, ship_class 6 : manette (C9, 
         m.sb(0x6609, 0xF)
 
 
-def _buttons(m, ev):                     # 0x5aed, ship_class 2 : buttons (1 shot, 3 Entree, 2 Tab au
-    code = ev[1]                         # double clic)
+def _buttons(m, ev):                     # 0x5aed, class 2 : buttons (1 shot, 3 Return, 2 Tab on
+    code = ev[1]                         #  double click)
     time = s32((ev[3] & 0xFFFF) | (ev[4] << 16))
     if code == 1:
         m.sb(0x6609, 0x39)
@@ -4780,9 +4780,9 @@ def _buttons(m, ev):                     # 0x5aed, ship_class 2 : buttons (1 sho
 
 
 def F_5aed(m):
-    """File d'evenements -> manche (C3AA pitch, C3AC yaw, C3AE roll), touche du step (6609 ;
-    660A : celle du step precedent) : souris (cursor relatif au centre de la view ; button droit
-    au begin du step : roll et setpoint), buttons, keys (0x5725), manette."""
+    """Event queue -> stick (C3AA pitch, C3AC yaw, C3AE roll), key of the step (6609 ;
+    660A : that of the previous step) : mouse (cursor relative to the centre of the view ; right button
+    at the start of the step : roll and setpoint), buttons, keys (0x5725), joystick."""
     m.sb(0x660A, m.b(0x6609))
     m.sw(0xD19C, m.w(STICK_L))
     m.sw(0xD19A, m.w(STICK_T))
@@ -4826,17 +4826,17 @@ def F_5aed(m):
     m.d[0x89B6:0x89BC] = m.d[0xC9:0xCF]
 
 
-# touches propres a la campagne (0x6392, 3077 = 0 ; table de skip cs 0x3be) : 1-9 (0x6607 : reponses
-# de la radio), E (ejection), A (pilote automatique), S, H, C (radio), V, B, N (navmap), M, F1-F9
-# (views 0x112a:0x61), F12 ; toutes rejoignent ensuite la part commune (0x67a6)
+# keys specific to the campaign (0x6392, 3077 = 0 ; jump table cs 0x3be) : 1-9 (0x6607 : answers
+# of the radio), E (ejection), A (autopilot), S, H, C (radio), V, B, N (map), M, F1-F9
+# (views 0x112a:0x61), F12 ; all then join the common part (0x67a6)
 KEYS_CAMPAIGN = set(range(2, 0xB)) | {0x12, 0x1E, 0x1F, 0x23, 0x2E, 0x2F, 0x30, 0x31, 0x32,
                                          0x58} | set(range(0x3B, 0x44))
 
 
 def F_6347(m):
-    """Commandes du step (TrainSim) : file d'evenements, manche, vitesses de rotation, puis la touche
-    du step : Espace shot, Tab / pave * afterburner, + / - setpoint, Retour arriere setpoint 0,
-    Entree missile ou leurre, Echap over (-1) ; W, G, T, D : displays du cockpit."""
+    """Commands of the step (TrainSim) : event queue, stick, rotation speeds, then the key
+    of the step : Space shot, Tab / keypad * afterburner, + / - setpoint, Backspace setpoint 0,
+    Return missile or decoy, Esc end (-1) ; W, G, T, D : displays of the cockpit."""
     m.keyboard = m.entree("keyboard")[0]
     F_5aed(m)
     F_5a2e(m)
@@ -4845,14 +4845,14 @@ def F_6347(m):
     if m.w(0x6624) == 8:
         raise NonModelise("view 8 (0x5fce)")
     if m.w(0x3077) == 0 and m.b(0x6609) in KEYS_CAMPAIGN:
-        k = m.b(0x6609)                      # (without nouvel appui : rien, comme l'original)
-        if k == 0x12:                        # Ctrl E : ejection (0x64c0), si le siege (systeme 7,
-            if si and ctrl and m.b(0xD253) != 4:   # D253) n'est step detruit : draw, 0 -> AE = 2
+        k = m.b(0x6609)                      # (without a new press : nothing, like the original)
+        if k == 0x12:                        # Ctrl E : ejection (0x64c0), if the seat (system 7,
+            if si and ctrl and m.b(0xD253) != 4:   #  D253) is not destroyed : draw, 0 -> AE = 2
                 if F_ae23(m, m.b(0xD253), 0) == 0:
                     m.sw(0xAE, 2)
                 else:
                     import instruments
-                    instruments.F_2229e(m)   # (sound de l'echec)
+                    instruments.F_2229e(m)   # (sound of the failure)
         elif 2 <= k <= 0xA:                  # 1-9 : the radio's option (0x6607)
             import radio
             if si and F_22029(m, 1) == 4 and m.w(0x6624) == 0 and k <= m.w(0xAD8) + 2:
@@ -4868,16 +4868,16 @@ def F_6347(m):
                 else:
                     radio.close(m)
         elif (si and k != 0x1E) or k in (0x41, 0x58):
-            raise NonModelise("touche %x de la campagne (0x6347)" % k)
+            raise NonModelise("key %x of the campaign (0x6347)" % k)
     k = m.b(0x6609)
     if k in (0x11, 0x14, 0x20, 0x22):        # cockpit (0x24c6d)
         if si:
             m.display(0x24C6D)
-    elif k == 1:                             # Echap : over du TrainSim
+    elif k == 1:                             # Esc : end of the TrainSim
         return -1
     elif k in (0x0C, 0x4A, 0x0D, 0x4E):
         if ctrl:
-            raise NonModelise("Ctrl + / - (cadence du render, 0x630f)")
+                raise NonModelise("Ctrl + / - (rate of the rendering, 0x630f)")
         F_2fe2e(m, -1 if k in (0x0C, 0x4A) else 1)
     elif k == 0x0E:
         m.sl(SETPOINT, 0)
@@ -4888,12 +4888,12 @@ def F_6347(m):
     elif k == 0x1C:
         if si and m.w(0x6632) != -1:
             if m.w(_weapon(0, m.w(0x6632)) + 1) == 0x21:
-                raise NonModelise("missile du player (0x303cf)")
+                raise NonModelise("missile of the player (0x303cf)")
             if m.w(0x6626) == -1:
-                s = F_2f67e(m, 0)            # leurre du player
+                s = F_2f67e(m, 0)            # decoy of the player
                 m.sw(0x6626, s)
                 if m.w(0x6643) == 1 and s != -1:
-                    raise NonModelise("camera sur le leurre (0x2a1bd)")
+                    raise NonModelise("camera on the decoy (0x2a1bd)")
     elif k == 0x26:
         if si:
             raise NonModelise("sound (L, 0x6993)")
@@ -4902,19 +4902,19 @@ def F_6347(m):
             raise NonModelise("Ctrl %x" % k)
     elif k == 0x39:
         F_59ea(m)
-    elif k == 0x1E and m.w(0x3077) == 0:     # A : pilote automatique (scrn de droite : navigation)
+    elif k == 0x1E and m.w(0x3077) == 0:     # A : autopilot (right screen : navigation)
         if si:
             m.sw(0xC6, 0)
             if F_22029(m, 1) != 5:
                 m.display(0x24C6D, 1, 5)
             F_210be(m)
     if m.w(0xB6) and k in (0x32, 0x24, 0x2C, 0x53):
-        raise NonModelise("keys de mise au point (B6)")
+        raise NonModelise("debugging keys (B6)")
     return 0
 
 
-# --- pilote automatique (touche A ; overlay 10C4 : 0x210be) -------------------------------------------
-def F_2d20f(m, s):                       # speed = before x setpoint
+# --- autopilot (key A ; overlay 10C4 : 0x210be) -------------------------------------------------------
+def F_2d20f(m, s):                       # speed = front x setpoint
     m.svec(SPEED + 12 * s, [fmul(c, m.l(SETPOINT + 4 * s)) for c in m.vec(FRONT + 12 * s)])
 
 
@@ -4922,13 +4922,13 @@ def _players_wingman(m, s):             # 0x20f99
     return 1 if s != -1 and m.o(0xC960, s) == 0 else 0
 
 
-def F_20fb7(m, s, v):                    # setpoint v (entier) et speed en consequence
+def F_20fb7(m, s, v):                    # setpoint v (integer) and speed accordingly
     m.sl(SETPOINT + 4 * s, s32(v << 8))
     F_2d20f(m, s)
 
 
 def F_26cfa(m, s_ref, x, y, z):
-    """Point : position de s_ref + x droite + y haut + z before (0x26cb5 : axes normalises)."""
+    """Point : position of s_ref + x right + y up + z front (0x26cb5 : normalised axes)."""
     p = m.vec(pv(s_ref))
     for axis, k in ((RIGHT, x), (TOP, y), (FRONT, z)):
         p = _shift(m, p, m.vec(axis + 12 * s_ref), k)
@@ -4936,9 +4936,9 @@ def F_26cfa(m, s_ref, x, y, z):
 
 
 def F_20fe0(m, s, rank):
-    """Place de s autour du player pendant le skip : un ailier du player a sa place inside la
-    formation (C1FA + 6 s) ; les others en file derriere, alternes a +-650, decales to le haut
-    s'ils gênent l'ailier (662C) -> rank (compteur des places)."""
+    """Place of s around the player during the jump : a wingman of the player at his place in the
+    formation (C1FA + 6 s) ; the others in a line behind, alternated at +-650, shifted upwards
+    if they are in the way of the wingman (662C) -> row (counter of the places)."""
     if _players_wingman(m, s):
         x, y, z = m.w(0xC1FA + 6 * s), m.w(0xC1FC + 6 * s), m.w(0xC1FE + 6 * s)
     else:
@@ -4955,9 +4955,9 @@ def F_20fe0(m, s, rank):
     return rank
 
 
-def F_20f70(m, view, obj, n):             # view imposee, puis n step affiches (0x5515, 0x6ca0)
+def F_20f70(m, view, obj, n):             # view imposed, then n steps shown (0x5515, 0x6ca0)
     import mission
-    if hasattr(m, "skip"):             # (images de la cinematique toutes dessinees)
+    if hasattr(m, "skip"):             # (images of the cinematic all drawn)
         m.skip = False
     mission.F_2a1a4(m, view, obj)
     for _ in range(n):
@@ -4967,12 +4967,12 @@ def F_20f70(m, view, obj, n):             # view imposee, puis n step affiches (
 
 
 def F_210be(m):
-    """Pilot automatique : refuse (message) near du point de navigation, d'un enemy ou inside un
-    field d'asteroids ; sinon les ships de l'equipe 0 suivent le player (ceux qui sont near de
-    lui, places en formation ou en file), les others attendent ; view exterieure 0xC (120 step),
-    puis skip par bonds de 400 to le point choisi (D263 + 0x19 C462[C684]) jusqu'a 1 000 du
-    point, un field, un enemy a moins de 4 000 ou une nouvelle vague (0x45299) ; speed de
-    croisiere commune, view du cockpit."""
+    """Autopilot : refused (message) near the navigation point, an enemy or in an
+    asteroid field ; else the ships of team 0 follow the player (those near
+    him, placed in formation or in a line), the others wait ; outside view 0xC (120 steps),
+    then jump by leaps of 400 towards the chosen point (D263 + 0x19 C462[C684]) until 1 000 from the
+    point, a field, an enemy within 4 000 or a new wave (0x45299) ; common cruise
+    speed, cockpit view."""
     import instruments
     import mission
     ac = m.w(0xAC)
@@ -5065,16 +5065,16 @@ def F_210be(m):
     mission.F_2a1a4(m, 0, 0)
 
 
-# --- render minimal : projection (110B), time du TrainSim (03BE) ----------------------------------
+# --- minimal rendering : projection (110B), time of the TrainSim (03BE) -------------------------------
 CAMERA_TOP = TOP + 12 * CAMERA_OBJECT    # B492
-OBJ63 = 0x3F                               # (objet de travail des views)
+OBJ63 = 0x3F                               # (work object of the views)
 
 
-def _view_object(m, i, v):                 # 0x29178 (type 3) : angle de l'objet seen de la camera
+def _view_object(m, i, v):                 # 0x29178 (type 3) : angle of the object seen from the camera
     v = [s32(-c) for c in v]
     L, az, el = _spherical(m, v)
     if L == 0:
-        raise NonModelise("view d'un objet sur la camera (0x29178)")
+        raise NonModelise("view of an object on the camera (0x29178)")
     F_27ae2(m, OBJ63)
     _rotate_object(m, OBJ63, m16(-az), "yaw")
     _rotate_object(m, OBJ63, m16(-el), "pitch")
@@ -5089,9 +5089,9 @@ def _view_object(m, i, v):                 # 0x29178 (type 3) : angle de l'objet
 
 
 def _images_type13(m, i, img):
-    """Grand ship (0x294c0) : when sound image change (BFE0), pointeur de la nouvelle (C754 +
-    4 i) taken inside le cache de sa ship_class (D94 + 0x94 k, k : emplacement C13A + 0xD k de la ship_class,
-    1 ou 2) ou lu inside le fname (0x72db, fname 0x16 + ship_class) ; memoire, scrn : outside model."""
+    """Big ship (0x294c0) : when its image changes (BFE0), pointer of the new one (C754 +
+    4 i) taken from the cache of its ship_class (D94 + 0x94 k, k : slot C13A + 0xD k of the ship_class,
+    1 or 2) or read from the file (0x72db, file 0x16 + ship_class) ; memory, screen : outside the model."""
     cl = m.o(CLASS, i)
     if m.o(0xBFE0, i) == img:
         return
@@ -5116,15 +5116,15 @@ def _images_type13(m, i, img):
 
 
 def F_29246(m, i, v):
-    """Vue d'un ship (types 11 a 13) : strip d'elevation (30 degres) et direction (12) views
-    de la camera -> view logique (62) ; image BB02 = octet 4174 + view, flags B7CA = octet 422E +
-    view << 4 (jeux +0x3E : type 11 ou ship_class 0x1B ; +0x7C : ship_class 0x15), angle BEB2 (roll seen
-    de la camera, tables des views 9F5A / A242). Type 13 (images chargees) : non modelise."""
+    """View of a ship (types 11 to 13) : elevation band (30 degrees) and direction (12) views
+    of the camera -> logical view (62) ; image BB02 = byte 4174 + view, flags B7CA = byte 422E +
+    view << 4 (sets +0x3E : type 11 or ship_class 0x1B ; +0x7C : ship_class 0x15), angle BEB2 (roll seen
+    from the camera, tables of the views 9F5A / A242). Type 13 (images loaded) : not modelled."""
     A, B, C = m.vec(0xC74), m.vec(0xC80), m.vec(0xC8C)
     v = [s32(-c) for c in v]
     L, az, el = _spherical(m, v)
     if L == 0:
-        raise NonModelise("ship sur la camera (0x29246)")
+        raise NonModelise("ship on the camera (0x29246)")
     A, C = flight.rotate(m.t, m16(-az), A, C, yaw=True)
     B, C = flight.rotate(m.t, m16(-el), B, C)
     B = flight.normalise(m.t, B)
@@ -5133,7 +5133,7 @@ def F_29246(m, i, v):
     w2 = _in_frame(m, m.vec(CAMERA_TOP), i)
     L, a2, e2 = _spherical(m, w1)
     if L == 0:
-        raise NonModelise("view d'un ship (0x29246)")
+        raise NonModelise("view of a ship (0x29246)")
     az, el = a2, e2
     strip = int(el / 30) + 3
     r = el - int(el / 30) * 30
@@ -5183,10 +5183,10 @@ def F_29246(m, i, v):
 
 
 def F_28d7b(m):
-    """Projection des objects 0-60 (render) : vector inside le repere de la camera (CE9A + 12 i),
-    position a l'scrn (ACC4 x, AD44 y ; 0x8001 : non dessine), profondeur (B862 ; precedente
-    C8C2), scale (B8F6) ; types 3, 4, 11-13 : angle, image, flags. Debut : verrouillage de
-    la target du cockpit (0x23aa2, outside model)."""
+    """Projection of the objects 0-60 (rendering) : vector in the frame of the camera (CE9A + 12 i),
+    position on the screen (ACC4 x, AD44 y ; 0x8001 : not drawn), depth (B862 ; previous
+    C8C2), scale (B8F6) ; types 3, 4, 11-13 : angle, image, flags. Start : locking of
+    the target of the cockpit (0x23aa2, outside the model)."""
     m.sw(0x662A, -1)
     m.display(0x23AA2)
     l2 = m.w(0x3BE0) >> 1
@@ -5236,7 +5236,7 @@ def F_28d7b(m):
             F_29246(m, i, v)
 
 
-def F_556c(m):                           # secousse de l'scrn (view cockpit)
+def F_556c(m):                           # shaking of the screen (cockpit view)
     if m.w(0x9EFC) == 0:
         return
     a = m.w(0x80F8)
@@ -5250,12 +5250,12 @@ def F_556c(m):                           # secousse de l'scrn (view cockpit)
 
 
 def F_2a9a6(m):
-    """Decor qui follow la camera (objects 0x22-0x30) : le first sorti de l'scrn (SCREEN_X 0x8001)
-    est replace, un seul par call. Type 2 (au far) : direction au random du cote ou le player
-    tourne (pitch BF42, yaw BD9A), image au random. Type 4 (poussiere) : ahead la camera, a
-    une distance au random (plus far si elle advance to la camera), decalage au random ; deux
-    chances sur huit seulement. Avant, un objet de type 0, 9 ou 0x21 redevient du scenery (0x3B) ; inside
-    une zone d'asteroids (C362), la poussiere s'efface (0x48f22), puis le field follow (0x490b7)."""
+    """Scenery following the camera (objects 0x22-0x30) : the first gone off the screen (SCREEN_X 0x8001)
+    is put back, only one per call. Type 2 (far away) : random direction on the side the player
+    turns to (pitch BF42, yaw BD9A), random image. Type 4 (dust) : ahead of the camera, at
+    a random distance (further if it advances towards the camera), random offset ; two
+    chances in eight only. Before, an object of type 0, 9 or 0x21 becomes scenery again (0x3B) ; in
+    an asteroid area (C362), the dust fades out (0x48f22), then the field follows (0x490b7)."""
     _scenery(m)
     if m.w(0xC362):
         import asteroids
@@ -5266,7 +5266,7 @@ def _scenery(m):
     import asteroids
     zone = m.w(0xC362) != 0
     cam = CAMERA_OBJECT
-    m.svec(0xB856, m.vec(0xBE1A))        # (point de reference de l'image precedente)
+    m.svec(0xB856, m.vec(0xBE1A))        # (reference point of the previous image)
     base = [s32(a + b) for a, b in zip([fmul(c, 0xC800) for c in m.vec(FRONT + 12 * cam)],
                                        [fmul(c, 0x1400) for c in m.vec(SPEED + 12 * cam)])]
     m.svec(0xBE1A, base)
@@ -5322,8 +5322,8 @@ def _scenery(m):
 
 
 def F_2a78b(m, s, p, d, r2, r1):
-    """Objet de scenery s (ship_class 0x3B) : p + d x before + r2 x droite + r1 x haut de la camera
-    (B792, B192, B492), + AC9E ; speed au random (+-2) ; angle au random."""
+    """Scenery object s (ship_class 0x3B) : p + d x front + r2 x right + r1 x top of the camera
+    (B792, B192, B492), + AC9E ; random speed (+-2) ; random angle."""
     F_2cacc(m, s, 0x3B, -1)
     for axis, k in ((0xB792, s32(d << 8)), (0xB192, r2), (0xB492, r1)):
         t = [fmul(c, k) for c in m.vec(axis)]
@@ -5337,9 +5337,9 @@ def F_2a78b(m, s, p, d, r2, r1):
 
 
 def F_6b06(m):
-    """Rendu, une image sur [B2] : secousse, projection ; poussiere (0x2a9a6), flammes des
-    moteurs (0x2f8ea, 0x2fab7), tri et dessin, cockpit : outside model (boundaries). Rend 1 si
-    l'image est rendue."""
+    """Rendering, one frame in [B2] : shaking, projection ; dust (0x2a9a6), flames of the
+    engines (0x2f8ea, 0x2fab7), sort and drawing, cockpit : outside the model (boundaries). Returns 1 if
+    the frame is rendered."""
     F_556c(m)
     m.sw(0xB0, m.w(0xB0) - 1)
     if m.w(0xB0) > 0:
@@ -5356,9 +5356,9 @@ def F_6b06(m):
 
 
 def F_6bfa(m):
-    """TrainSim, une fois par image rendue : time (9D96) - 1 et un point (9D98), over a 0 (AE =
-    4) ; pendant la pause between les vagues (C4 > 0) : display seul (0xd820, 0x6bae, 0x2746,
-    0xd83e, 0x109b2 : outside model)."""
+    """TrainSim, once per rendered frame : time (9D96) - 1 and one point (9D98), end at 0 (AE =
+    4) ; during the pause between the waves (C4 > 0) : display only (0xd820, 0x6bae, 0x2746,
+    0xd83e, 0x109b2 : outside the model)."""
     if m.w(0x3077) == 0:
         return
     m.display(0xD820)
@@ -5374,9 +5374,9 @@ def F_6bfa(m):
 
 
 def F_6ca0(m):
-    """Fin d'un turn de loop : render (0x6b06) ; TrainSim : time (0x6bfa), pause between les vagues
-    (C4) : a sound terme, player ramene au centre s'il est trop far, bonus de time, vague
-    suivante (307B) ou over (AE = 1). Dessin et cockpit : boundaries."""
+    """End of a loop turn : rendering (0x6b06) ; TrainSim : time (0x6bfa), pause between the waves
+    (C4) : at its end, player brought back to the centre if he is too far, time bonus, next
+    wave (307B) or end (AE = 1). Drawing and cockpit : boundaries."""
     if not F_6b06(m):
         return
     m.display(0x221E2)
@@ -5406,8 +5406,8 @@ def F_6ca0(m):
 
 
 def loop_turn(m):
-    """Un turn de la loop du flight (0x6ec3) : commandes, step, render ; cockpit (0x24bba, outside
-    model). Rend 0, ou la nouvelle value de AE (over du flight)."""
+    """A turn of the flight loop (0x6ec3) : commands, step, rendering ; cockpit (0x24bba, outside
+    model). Returns 0, or the new value of AE (end of the flight)."""
     if F_6347(m) == -1:
         m.sw(0xAE, 5)
         return 5
