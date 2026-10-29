@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
-# Affichage du flight en 68030 (src/pilots.i, text.i, cockpit.i, instruments.i, departure.i, avec la
-# logique : flight.i, ia.i, combat.i, loop.i, mission.i, et scale.i en 8 bits) execute inside
-# Unicorn et compare au world du Falcon en Python (world.py) : meme state de departure (WC.EXE du
-# player), memes entrees ; after l'stage du TrainSim puis after chaque turn : DGROUP (order 68000,
-# state68.convert), scrn et buffer de la view (index), tas lointain, DAC.
-#   aff68.py [ADVERSAIRE [TURNS [GRAINE]]] [-i FILE.png] (scrn du 68030 a la over ; ADVERSAIRE :
-#   0 a 3, ou c : mission de la campagne, world.CAMPAIGN) ; SKIP=n : une
-#   image sur n turns (turns without image : m.skip / disp_skip des deux cotes) ; NAV=n : every les n
-#   turns, player place near du point de navigation choisi (660D : arrivee 0x22bb7) ; RADIO=n : every
-#   les n turns, message radio en waiting (D236 + k) pour un ship au random (0x26230). Horloge de
-#   l'original (84B4, ticks de 60 Hz) : 2,4 par turn, comme VOL.PRG. NAV_CASE=n (campagne) : after
-#   l'stage, n arrivees a un point de navigation (0x22bb7) appelees directement sur des states forced
-#   (point, choisi, visites, group, ships du point, mode 10, force), puis l'scrn de droite
-#   redessine (0x24a1f, deux images : clignotement), compares au model. BRIEFING=1 (campagne) : after
-#   l'stage, les replies du briefing (briefing.py), une par une.
-#   Campagne, over du flight avec AE = 4 : la mort (mission.F_3b300 / death.i), ses images, l'state et les step
-#   du fade (mission.fade) compares. CINE=folder : aussi les images differentes (les deux) ;
-#   RANGES=1 : plages des gaps du DGROUP. EJECT=n : Ctrl E au turn n ; over du flight avec AE = 2 :
-#   l'ejection (mission.F_3b960 / ejection.i), 0x249ea, le pilote perdu (AE = 3 : F_3be82), compares ;
-#   LOST=1 : AE = 3 force after 0x249ea (le pilote est perdu). LANDING=n : au turn n, player ahead le
-#   porte-avions (check_ia -l) ; over du flight avec AE = 1 : l'landing (mission.F_3c22e / landing.i),
-#   le debriefing, la over de la mission ; SERIES_END=n : last mission de la series, n points cumules ;
-#   WINGMAN_DEAD=p : ailier p mort pendant la mission (puis ses funeral). Mort du player (AE = 4) :
-#   ensuite la over de la mission (0x3f63c) et les funeral (funeral.py / funeral.i).
-# Binaire raw (une seule section, a $1000) inside build/u68/ ; images.bin : make_images.py.
+# Display of the flight in 68030 (src/pilots.i, text.i, cockpit.i, instruments.i, departure.i, with the
+# logic : flight.i, ia.i, combat.i, loop.i, mission.i, and scale.i in 8 bits) executed in
+# Unicorn and compared with the world of the Falcon in Python (world.py) : same starting state (the player's
+# WC.EXE), same inputs ; after the TrainSim stage then after each turn : DGROUP (68000 order,
+# state68.convert), screen and buffer of the view (index), far heap, DAC.
+#   aff68.py [OPPONENT [TURNS [SEED]]] [-i FILE.png] (screen of the 68030 at the end ; OPPONENT :
+#   0 to 3, or c : campaign mission, world.CAMPAIGN) ; SKIP=n : one
+#   frame every n turns (turns without a frame : m.skip / disp_skip on both sides) ; NAV=n : every n
+#   turns, player placed near the chosen navigation point (660D : arrival 0x22bb7) ; RADIO=n : every
+#   n turns, radio message waiting (D236 + k) for a random ship (0x26230). Clock of
+#   the original (84B4, ticks of 60 Hz) : 2.4 per turn, like VOL.PRG. NAV_CASE=n (campaign) : after
+#   the stage, n arrivals at a navigation point (0x22bb7) called directly on forced states
+#   (point, chosen, visited, group, ships of the point, mode 10, force), then the right screen
+#   redrawn (0x24a1f, two images : blinking), compared with the model. BRIEFING=1 (campaign) : after
+#   the stage, the lines of the briefing (briefing.py), one by one.
+#   Campaign, end of the flight with AE = 4 : the death (mission.F_3b300 / death.i), its images, the state and the steps
+#   of the fade (mission.fade) compared. CINE=folder : also the different images (both) ;
+#   RANGES=1 : ranges of the gaps of the DGROUP. EJECT=n : Ctrl E at turn n ; end of the flight with AE = 2 :
+#   the ejection (mission.F_3b960 / ejection.i), 0x249ea, the pilot lost (AE = 3 : F_3be82), compared ;
+#   LOST=1 : AE = 3 forced after 0x249ea (the pilot is lost). LANDING=n : at turn n, player in front of the
+#   carrier (check_ia -l) ; end of the flight with AE = 1 : the landing (mission.F_3c22e / landing.i),
+#   the debriefing, the end of the mission ; SERIES_END=n : last mission of the series, n accumulated points ;
+#   WINGMAN_DEAD=p : wingman p dead during the mission (then his funeral). Death of the player (AE = 4) :
+#   then the end of the mission (0x3f63c) and the funeral (funeral.py / funeral.i).
+# Raw binary (a single section, at $1000) in build/u68/ ; images.bin : make_images.py.
 import random
 import struct
 import subprocess
@@ -47,8 +47,8 @@ ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "build/u68"
 MODULES = ["flight.i", "ia.i", "combat.i", "loop.i", "mission.i", "asteroids.i", "scale.i", "pilots.i",
            "text.i", "cockpit.i", "instruments.i", "departure.i", "navmap.i", "briefing.i", "autopilot.i", "death.i", "ejection.i", "landing.i", "debriefing.i", "mission_end.i", "funeral.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i"]
-SYMS = ["aff_cine", "aff_fondu_vu", "disp_images", "disp_screen", "disp_view", "disp_heap", "disp_map", "disp_dac", "si_6e29",
-        "nm_code", "aff_script", "disp_near", "disp_far", "disp_skip", "flight_fast"]
+SYMS = ["disp_cine", "disp_fade_seen", "disp_images", "disp_screen", "disp_view", "disp_heap", "disp_map", "disp_dac", "si_6e29",
+        "nm_code", "disp_script", "disp_near", "disp_far", "disp_skip", "flight_fast"]
 DGROUP, SCREEN, VIEW, HEAP, MAP, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0xA00000)
 STACK, RETURN = 0xFFFF0, 0xF00
@@ -60,22 +60,22 @@ ENTRY_CODE = """
 	org	$1000
 	bra.w	disp_entry
 	dc.l	{syms}
-; d0 = operation : 0 init (init_display, init_screen), 1 stage du TrainSim, 2 turn de loop,
-; 3 mission de la campagne (world.CAMPAIGN), 4 reply d1 du briefing de la mission preparee (0 : scrn
-; efface d'abord), 5 un step du briefing (brief_step -> d0)
-aff_cine:				; (image d'une cinematique : CINE=folder)
+; d0 = operation : 0 init (init_display, init_screen), 1 TrainSim stage, 2 loop turn,
+; 3 campaign mission (world.CAMPAIGN), 4 line d1 of the briefing of the prepared mission (0 : screen
+; cleared first), 5 one step of the briefing (brief_step -> d0)
+disp_cine:				; (image of a cinematic : CINE=folder)
 	rts
-aff_fondu:				; (fade de la mort : chaque step compare a mission.fade)
+disp_fade:				; (fade of the death : each step compared with mission.fade)
 	movem.l	d0-d7/a0-a4,-(sp)
 	bsr	fade_start
-	bsr	aff_fondu_vu		; (departure)
+	bsr	disp_fade_seen		; (start)
 .l:	bsr	fade_step
 	beq.s	.f
-	bsr	aff_fondu_vu
+	bsr	disp_fade_seen
 	bra.s	.l
 .f:	movem.l	(sp)+,d0-d7/a0-a4
 	rts
-aff_fondu_vu:
+disp_fade_seen:
 	rts
 disp_entry:
 	move.l	sp,nm_sp
@@ -84,8 +84,8 @@ disp_entry:
 	move.l	#.sound,hook_sound
 	move.l	#disp_hook,hook_display
 	move.l	#disp_hook_r,hook_fast
-	move.l	#aff_cine,hook_image
-	move.l	#aff_fondu,hook_fade
+	move.l	#disp_cine,hook_image
+	move.l	#disp_fade,hook_fade
 	move.l	#.ent,hook_entry
 	tst.w	d0
 	bne.s	.e
@@ -135,10 +135,10 @@ disp_entry:
 	bra	F_landing		; (landing : 0x3f459, 0x3c22e)
 .e8:	cmp.w	#8,d0
 	bne.s	.e7
-	bra	F_3be82			; (pilote perdu)
+	bra	F_3be82			; (pilot lost)
 .e7:	cmp.w	#7,d0
 	bne.s	.e6
-	bsr	F_3b960			; (ejection, puis 0x249ea : pilote recupere ou perdu)
+	bsr	F_3b960			; (ejection, then 0x249ea : pilot rescued or lost)
 	bra	F_249ea
 .e6:	cmp.w	#6,d0
 	bne.s	.e5
@@ -171,7 +171,7 @@ disp_entry:
 .r:	rts
 .sound:	moveq	#0,d0
 	rts
-.ent:	move.l	aff_script,a1		; (comme IAT : entrees scriptees)
+.ent:	move.l	disp_script,a1		; (like IAT : scripted inputs)
 	cmp.w	#ENT_KEYBOARD,d0
 	bne.s	.p
 	move.l	(a1)+,(a0)
@@ -193,7 +193,7 @@ disp_entry:
 	bra.s	.f
 .j:	moveq	#0,d0
 	rts
-.f:	move.l	a1,aff_script
+.f:	move.l	a1,disp_script
 	rts
 """
 
@@ -213,12 +213,12 @@ def no_sections(f, bss):
 
 def assemble():
     FOLDER.mkdir(parents=True, exist_ok=True)
-    bss = ["aff_script:\tds.l\t1"]
+    bss = ["disp_script:\tds.l\t1"]
     body = []
     for m in MODULES:
         body += no_sections(ROOT / "src" / m, bss)
     defs = "".join(f"{d.split('=')[0]}\tequ\t{d.split('=')[1] if '=' in d else 1}\n"
-                   for d in __import__("os").environ.get("DEFS", "").split(",") if d)   # (NOM ou NOM=value)
+                   for d in __import__("os").environ.get("DEFS", "").split(",") if d)   # (NAME or NAME=value)
     src = (defs + "DISPLAY\tequ\t1\nSCL_BPP\tequ\t1\nSCL_LINE\tequ\t320\n"
            + ENTRY_CODE.format(syms=",".join(SYMS), series=world.CAMPAIGN[0], num=world.CAMPAIGN[1]) + "\n".join(body)
            + "\n\tdata\ndata_mission:\n\tincbin\t\"mission.bin\"\n\teven\n" + "\n".join(bss) + "\n\teven\nfin_binaire:\n")
@@ -234,7 +234,7 @@ def assemble():
 
 
 def symbols():
-    """Etiquettes du listing (address, name), par address : pour situer un PC."""
+    """Labels of the listing (address, name), by address : to locate a PC."""
     import re
     t, inside, label = [], False, set()
     for line in (FOLDER / "aff_u.lst").read_text(errors="replace").splitlines():
@@ -243,7 +243,7 @@ def symbols():
         elif inside and len(line) > 9 and line[8] == " ":
             a = int(line[:8], 16)
             if 0x1000 <= a < DGROUP and (line[9:] in label or "." in line[9:]):
-                t.append((a, line[9:]))     # (step les constantes equ de meme value)
+                t.append((a, line[9:]))     # (not the equ constants of the same value)
         elif not inside:
             m = re.search(r"\s\d+: ([A-Za-z_]\w*):", line)
             if m:
@@ -258,8 +258,8 @@ def place(syms, pc):
 
 
 class ModeleDSP:
-    """Port hote du DSP pour DEFS=DSP_GEOM : le programme geom.a56 (commande 7, un turn de projection)
-    remplace par sound model (test_geom.project) ; le 68030 lit et written HOST_ISR / HOST_DATA."""
+    """Host port of the DSP for DEFS=DSP_GEOM : the program geom.a56 (command 7, a projection turn)
+    replaced by its model (test_geom.project) ; the 68030 reads and writes HOST_ISR / HOST_DATA."""
 
     def __init__(self):
         import collections
@@ -268,7 +268,7 @@ class ModeleDSP:
         self.t = test_geom.tables()
         self.output = collections.deque()
         self.words, self.state = [], "cmd"
-        self.n = 0                                  # objects projetes
+        self.n = 0                                  # objects projected
 
     @staticmethod
     def value(h, b):
@@ -284,7 +284,7 @@ class ModeleDSP:
             v = [self.value(self.words[2 * k], self.words[2 * k + 1]) for k in range(12)]
             self.lim, self.k, self.l16, self.cam = v[0], v[1], v[2], v[3:]
             self.state, self.words = "obj", []
-        elif self.state == "obj":                    # (format empaquete : 6 words)
+        elif self.state == "obj":                    # (packed format : 6 words)
             if len(self.words) == 1 and w == 0xFFFFFF:
                 self.state = "cmd"
             elif len(self.words) == 6:
@@ -325,16 +325,16 @@ class Aff68:
         mu.mem_write(0x1000, code)
         self.addr = dict(zip(SYMS, struct.unpack(f">{len(SYMS)}L", code[4:4 + 4 * len(SYMS)])))
         images = (ROOT / "build/data/images.bin").read_bytes()
-        assert IMAGES + len(images) <= SCRIPT, "images.bin deborde sur SCRIPT"
+        assert IMAGES + len(images) <= SCRIPT, "images.bin overflows into SCRIPT"
         mu.mem_write(IMAGES, images)
         for name, v in (("disp_images", IMAGES), ("disp_screen", SCREEN), ("disp_view", VIEW),
                        ("disp_heap", HEAP), ("disp_map", MAP)):
             mu.mem_write(self.addr[name], struct.pack(">L", v))
         mu.mem_write(DGROUP, dgroup68)
-        fast = __import__("os").environ.get("FAST", "1") == "1"   # chemins 64 bits (68030)
+        fast = __import__("os").environ.get("FAST", "1") == "1"   # 64-bit paths (68030)
         mu.mem_write(self.addr["flight_fast"], bytes([1 if fast else 0]))
         mu.mem_write(RETURN, b"\x4e\x71")
-        if "DSP_GEOM" in __import__("os").environ.get("DEFS", ""):     # projection sur le DSP (model)
+        if "DSP_GEOM" in __import__("os").environ.get("DEFS", ""):     # projection on the DSP (model)
             from unicorn import UC_HOOK_MEM_READ
             mu.mem_map(0xFFFFA000, 0x1000)
             self.dsp = ModeleDSP()
@@ -343,8 +343,8 @@ class Aff68:
             dg = {n: a for a, n in symbols()}["dsp_geom"]
             mu.mem_write(dg, b"\x01")
         self.step = 0
-        # images d'une cinematique (pilote automatique) : scrn du 68030 compare a celui du model
-        # (images_model, rempli par World.image) ; CINE=folder : une image sur dix en PNG
+        # images of a cinematic (autopilot) : screen of the 68030 compared with that of the model
+        # (images_model, filled by World.image) ; CINE=folder : one image in ten as PNG
         cine = __import__("os").environ.get("CINE")
         self.images_model, self.cine_gaps = [], []
         from unicorn import UC_HOOK_CODE
@@ -356,7 +356,7 @@ class Aff68:
                 d = sum(1 for a, b in zip(e, self.images_model[n[0]]) if a != b)
                 if d:
                     self.cine_gaps.append((n[0], d))
-                    if cine:                    # (image differente : les deux en PNG)
+                    if cine:                    # (different image : both as PNG)
                         from PIL import Image
                         pal = bytes(min(255, v * 4 + v // 16) for v in self.read(self.addr["disp_dac"], 768))
                         for name, byte_data in (("68", e), ("mod", self.images_model[n[0]])):
@@ -369,8 +369,8 @@ class Aff68:
                 im = Image.frombytes("P", (320, 200), e)
                 im.putpalette(bytes(min(255, v * 4 + v // 16) for v in self.read(self.addr["disp_dac"], 768)))
                 im.save(Path(cine) / f"cine_{n[0]:03d}.png")
-        mu.hook_add(UC_HOOK_CODE, image, None, self.addr["aff_cine"], self.addr["aff_cine"])
-        self.fade = f = {"ref": None, "k": 0, "gaps": 0}     # (fade : step compares au model)
+        mu.hook_add(UC_HOOK_CODE, image, None, self.addr["disp_cine"], self.addr["disp_cine"])
+        self.fade = f = {"ref": None, "k": 0, "gaps": 0}     # (fade : steps compared with the model)
 
         def fade(mu_, addr, size, _):
             dac = self.read(self.addr["disp_dac"], 768)
@@ -382,8 +382,8 @@ class Aff68:
             if f["k"] >= len(f["ref"]) or f["ref"][f["k"]] != dac:
                 f["gaps"] += 1
             f["k"] += 1
-        mu.hook_add(UC_HOOK_CODE, fade, None, self.addr["aff_fondu_vu"], self.addr["aff_fondu_vu"])
-        kept = __import__("os").environ.get("KEEP")       # KEEP=begin-over (DGROUP) : ecritures
+        mu.hook_add(UC_HOOK_CODE, fade, None, self.addr["disp_fade_seen"], self.addr["disp_fade_seen"])
+        kept = __import__("os").environ.get("KEEP")       # KEEP=start-end (DGROUP) : writes
         if kept:
             lo, hi = (int(x, 16) for x in kept.split("-"))
             syms = symbols()
@@ -398,7 +398,7 @@ class Aff68:
         from unicorn.m68k_const import UC_M68K_REG_D1
         mu.reg_write(UC_M68K_REG_D1, d1)
         mu.mem_write(SCRIPT, script + bytes(64))
-        mu.mem_write(self.addr["aff_script"], struct.pack(">L", SCRIPT))
+        mu.mem_write(self.addr["disp_script"], struct.pack(">L", SCRIPT))
         mu.mem_write(STACK, struct.pack(">L", RETURN))
         mu.reg_write(UC_M68K_REG_A7, STACK)
         mu.reg_write(UC_M68K_REG_A5, DGROUP)
@@ -410,7 +410,7 @@ class Aff68:
         return struct.unpack(">h", mu.mem_read(self.addr["nm_code"], 2))[0]
 
     def function(self, name, **regs):
-        """Appel direct d'une routine (registres d0..a6 donnes en words longs) -> d0."""
+        """Direct call of a routine (registers d0..a6 given as longs) -> d0."""
         from unicorn import m68k_const as K
         mu = self.mu
         if not hasattr(self, "syms"):
@@ -439,8 +439,8 @@ def gaps(name, a, b, output, base=0, step=None):
             ex = ", ".join(f"({(k % step)},{k // step}) {a[k]:02x}/{b[k]:02x}" for k in d[:8])
         else:
             ex = ", ".join(f"{base + k:04X} {a[k]:02x}/{b[k]:02x}" for k in d[:12])
-        output.append(f"  {name} : {len(d)} raw ({ex})")
-        if __import__("os").environ.get("RANGES") and not step:     # (RANGES=1 : plages d'gaps)
+        output.append(f"  {name} : {len(d)} bytes ({ex})")
+        if __import__("os").environ.get("RANGES") and not step:     # (RANGES=1 : ranges of the gaps)
             pl = []
             for k in d:
                 if pl and k - pl[-1][1] <= 8:
@@ -452,8 +452,8 @@ def gaps(name, a, b, output, base=0, step=None):
 
 
 def place_landing(m, u):
-    """Joueur ahead le porte-avions (ship_class 8 parmi 0-9) a sound rayon + 400, face a lui, immobile ;
-    B8 / C9C = 1 (comme check_ia -l) : inside le model et inside le 68030 (order 68000)."""
+    """Player in front of the carrier (ship_class 8 among 0-9) at its radius + 400, facing it, still ;
+    B8 / C9C = 1 (like check_ia -l) : in the model and in the 68030 (68000 order)."""
     c = [m.o(ia.CLASS, s) for s in range(10)].index(8)
     av, r = m.vec(ia.FRONT + 12 * c), m.o(ia.RADIUS, c)
     vecs = {ia.POS: [ia.s32(p + x * (r + 400)) for p, x in zip(m.vec(ia.pv(c)), av)],
@@ -469,10 +469,10 @@ def place_landing(m, u):
 
 
 def compare(m, u, when, views=False):
-    """Ecarts between le world Python m et le 68030 u (68030 / Python) ; views : state68.convert."""
+    """Gaps between the Python world m and the 68030 u (68030 / Python) ; views : state68.convert."""
     s = []
     expected = state68.convert(bytes(m.d[:0x10000]), views=views)
-    if views and getattr(m, "views_capsule", None):   # (table des views de la capsule : des words)
+    if views and getattr(m, "views_capsule", None):   # (table of the views of the pod : words)
         a, n = m.views_capsule
         expected = bytearray(expected)
         for k in range(a, a + n, 2):
@@ -489,7 +489,7 @@ def compare(m, u, when, views=False):
     if s:
         print(f"{when} :")
         print("\n".join(s))
-        d = __import__("os").environ.get("DIFF_PNG")     # (DIFF_PNG=folder : les deux ecrans en PNG)
+        d = __import__("os").environ.get("DIFF_PNG")     # (DIFF_PNG=folder : both screens as PNG)
         if d:
             from PIL import Image
             pal = bytes(min(255, x * 4 + x // 16) for x in m.dac)
@@ -503,7 +503,7 @@ def compare(m, u, when, views=False):
 def main():
     a = sys.argv[1:]
     image = None
-    if "-i" in a:                       # -i FILE.png : scrn du 68030 a la over
+    if "-i" in a:                       # -i FILE.png : screen of the 68030 at the end
         k = a.index("-i")
         image = a[k + 1]
         del a[k:k + 2]
@@ -517,7 +517,7 @@ def main():
     m.si_6e29 = m.w(0x8501) & 0xFFFF
     nm = u.call("init")
     if nm or not compare(m, u, "init"):
-        print("init : branche non modelisee", nm) if nm else None
+        print("init : branch not modelled", nm) if nm else None
         return 1
     print("init : 0 gap")
     if __import__("os").environ.get("MENU"):
@@ -536,7 +536,7 @@ def main():
     world.departure(m, opp)
     nm = u.call("stage" if opp is not None else "mission")
     if nm or not compare(m, u, "stage"):
-        print("stage : branche non modelisee", nm) if nm else None
+        print("stage : branch not modelled", nm) if nm else None
         return 1
     print("stage : 0 gap")
     if __import__("os").environ.get("BRIEFING"):
@@ -544,7 +544,7 @@ def main():
     if __import__("os").environ.get("NAV_CASE"):
         return case_nav(m, u, int(__import__("os").environ["NAV_CASE"]), seed)
     script = test_ia68.script_inputs(random.Random(seed), turns)
-    if __import__("os").environ.get("AUTO"):     # AUTO=n : touche A (pilote automatique) au turn n
+    if __import__("os").environ.get("AUTO"):     # AUTO=n : key A (autopilot) at turn n
         n = int(__import__("os").environ["AUTO"])
         for t, code in ((n, 0x1E), (n + 1, 0x9E)):
             if t < turns:
@@ -552,7 +552,7 @@ def main():
                 evs = [e for e in evs if e[0] != 3]
                 evs.insert(0, (3, code, 0, evs[-1][3], evs[-1][4], 0, 160, 80))
                 script[t] = (keyboard, peek, states, evs)
-    if __import__("os").environ.get("EJECT"):    # EJECT=n : Ctrl E (ejection) au turn n
+    if __import__("os").environ.get("EJECT"):    # EJECT=n : Ctrl E (ejection) at turn n
         n = int(__import__("os").environ["EJECT"])
         for t, code in ((n, 0x12), (n + 1, 0x92)):
             if t < turns:
@@ -569,7 +569,7 @@ def main():
                     evs = [e_ for e_ in evs if e_[0] != 3]
                     evs.insert(0, (3, code, 0, evs[-1][3], evs[-1][4], 0, 160, 80))
                     script[t] = ((0, 0, 0), peek, states, evs)
-    jump = int(__import__("os").environ.get("SKIP", "1"))   # SKIP=n : une image sur n turns
+    jump = int(__import__("os").environ.get("SKIP", "1"))   # SKIP=n : one frame every n turns
     env = __import__("os").environ
     nav, radio = int(env.get("NAV", "0")), int(env.get("RADIO", "0"))
     land = int(env["LANDING"]) if env.get("LANDING") else None
@@ -578,15 +578,15 @@ def main():
         h = (t + 1) * 12 // 5
         m.sl(0x84B4, h)
         u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", h))
-        if land is not None and t == land:      # LANDING=n : player ahead le porte-avions
+        if land is not None and t == land:      # LANDING=n : player in front of the carrier
             place_landing(m, u)
-            if env.get("WINGMAN_DEAD"):              # WINGMAN_DEAD=p : ailier p mort pendant la
+            if env.get("WINGMAN_DEAD"):              # WINGMAN_DEAD=p : wingman p dead during the
                 p = int(env["WINGMAN_DEAD"])         #  mission (9E42 ; C260 + 2 p : 4 series + mission)
                 for a, v in ((0x9E42, 1), (0xC260 + 2 * p, m.b(0xC256) * 4 + m.b(0xC255))):
                     m.sw(a, v)
                     u.mu.mem_write(DGROUP + a, struct.pack(">h", v))
-            if env.get("SERIES_END"):                # SERIES_END=n : last mission de la series,
-                series = (m.w(0x9A88) + (m.b(0xC256) - 1) * 0x5A) & 0xFFFF   # n points cumules
+            if env.get("SERIES_END"):                # SERIES_END=n : last mission of the series,
+                series = (m.w(0x9A88) + (m.b(0xC256) - 1) * 0x5A) & 0xFFFF   # n accumulated points
                 m.sb(0xC255, m.b(series + 2) - 1)
                 u.mu.mem_write(DGROUP + 0xC255, bytes([m.d[0xC255]]))
                 m.sw(0xC280, int(env["SERIES_END"]))
@@ -598,7 +598,7 @@ def main():
                 v = [x, y, ia.s32(z - 800)]
                 m.svec(ia.pv(0), v)
                 u.mu.mem_write(DGROUP + ia.pv(0), struct.pack(">3l", *v))
-                print(f"  (turn {t} : player au point {n})")
+                print(f"  (turn {t} : player at point {n})")
         if radio and t % radio == radio // 2:
             ks = [k for k in range(1, 10) if m.w(ia.TYPE + 2 * k) >= 0xC]
             if ks:
@@ -619,15 +619,15 @@ def main():
         u.cine_gaps.clear()
         nm = u.call("turn", test_ia68.encode_script([script[t]]))
         if u.images_model:
-            print(f"  (turn {t} : cinematique, {len(u.images_model)} images,"
-                  f" {len(u.cine_gaps)} differentes)" + (f" : {u.cine_gaps[:4]}" if u.cine_gaps else ""))
+            print(f"  (turn {t} : cinematic, {len(u.images_model)} images,"
+                  f" {len(u.cine_gaps)} different)" + (f" : {u.cine_gaps[:4]}" if u.cine_gaps else ""))
             if u.cine_gaps:
                 return 1
         if nm or not compare(m, u, f"turn {t}"):
-            print(f"turn {t} : branche non modelisee {nm}") if nm else None
+            print(f"turn {t} : branch not modelled {nm}") if nm else None
             return 1
         if r:
-            print("over du flight, AE =", r, "3079 =", m.w(0x3079), "307B =", m.w(0x307B))
+            print("end of the flight, AE =", r, "3079 =", m.w(0x3079), "307B =", m.w(0x307B))
             end_ts = env.get("TS_END")
             if end_ts and opp is not None:   # TS_END=victory / game_over : TrainSim cinematic
                 import trainsim as TS
@@ -640,12 +640,12 @@ def main():
                     print(end_ts, ": model :", e)
                     return 1
                 u.function("ts_victory" if end_ts == "victory" else "ts_game_over")
-                print(f"  ({end_ts} : {len(u.images_model)} images, 68030 {u.cine_n[0]}, {len(u.cine_gaps)} differentes)")
+                print(f"  ({end_ts} : {len(u.images_model)} images, 68030 {u.cine_n[0]}, {len(u.cine_gaps)} different)")
                 if u.cine_gaps or u.cine_n[0] != len(u.images_model) or not compare(m, u, end_ts, views=True):
                     print(f"{end_ts} : gaps {u.cine_gaps[:4]}")
                     return 1
                 print(end_ts, ": 0 gap")
-            if r == 4 and opp is None:       # campagne : mort du player (0x3b300)
+            if r == 4 and opp is None:       # campaign : death of the player (0x3b300)
                 import mission
                 u.images_model.clear()
                 u.cine_n[0] = 0
@@ -656,23 +656,23 @@ def main():
                     print("mort : model :", e)
                     return 1
                 nm = u.call("mort")
-                print(f"  (mort : cinematique, {len(u.images_model)} images,"
-                      f" {len(u.cine_gaps)} differentes)" + (f" : {u.cine_gaps[:4]}" if u.cine_gaps else ""))
+                print(f"  (death : cinematic, {len(u.images_model)} images,"
+                      f" {len(u.cine_gaps)} different)" + (f" : {u.cine_gaps[:4]}" if u.cine_gaps else ""))
                 fd = u.fade
                 fd_ok = fd["ref"] is not None and fd["k"] == len(fd["ref"]) and not fd["gaps"]
-                print(f"  (mort : fade, {fd['k']} step sur {len(fd['ref'] or [])}, {fd['gaps']} differents)")
+                print(f"  (death : fade, {fd['k']} steps of {len(fd['ref'] or [])}, {fd['gaps']} different)")
                 if nm or not compare(m, u, "mort", views=True) or u.cine_gaps or not fd_ok:
-                    print(f"mort : branche non modelisee {nm}") if nm else None
+                    print(f"death : branch not modelled {nm}") if nm else None
                     return 1
                 print("mort : 0 gap")
                 mission.F_3f63c(m)
                 nm = u.call("fm_fin")
-                if nm or not compare(m, u, "over de la mission", views=True):
-                    print(f"over de la mission : branche non modelisee {nm}") if nm else None
+                if nm or not compare(m, u, "end of the mission", views=True):
+                    print(f"end of the mission : branch not modelled {nm}") if nm else None
                     return 1
                 if funeral_case(m, u, 1):
                     return 1
-            if r == 1 and opp is None:       # campagne : landing (0x3f459, 0x3c22e)
+            if r == 1 and opp is None:       # campaign : landing (0x3f459, 0x3c22e)
                 import mission
                 u.images_model.clear()
                 u.cine_n[0] = 0
@@ -691,17 +691,17 @@ def main():
                     print("landing : model :", e)
                     return 1
                 nm = u.call("landing")
-                print(f"  (landing, debriefing, over de la mission : {len(u.images_model)} images, {len(u.cine_gaps)} differentes)"
+                print(f"  (landing, debriefing, end of the mission : {len(u.images_model)} images, {len(u.cine_gaps)} different)"
                       + (f" : {u.cine_gaps[:4]}" if u.cine_gaps else ""))
                 if nm or not compare(m, u, "landing", views=True) or u.cine_gaps:
-                    print(f"landing : branche non modelisee {nm}") if nm else None
+                    print(f"landing : branch not modelled {nm}") if nm else None
                     return 1
                 print(f"  (bilan : series {m.b(0xC256)}, mission {m.b(0xC255)}, ship_class {m.w(0xC242)}, 3008"
                       f" {m.w(0x3008)}, 300A {m.w(0x300A)}, medaille 3006 {m.w(0x3006)}, C27C {m.w(0xC27C)})")
                 print("landing : 0 gap")
                 if debriefing_case(m, u, *a_b):
                     return 1
-            if r == 2 and opp is None:       # campagne : ejection (0x3b960), 0x249ea, pilote perdu
+            if r == 2 and opp is None:       # campaign : ejection (0x3b960), 0x249ea, pilot lost
                 import mission
                 u.images_model.clear()
                 u.cine_n[0] = 0
@@ -713,8 +713,8 @@ def main():
                     print("ejection : model :", e)
                     return 1
                 nm = u.call("ejection")
-                if not nm and __import__("os").environ.get("LOST"):   # LOST=1 : AE = 3 force (porte-
-                    m.sw(0xAE, 3)                                     #  avions detruit) : pilote perdu
+                if not nm and __import__("os").environ.get("LOST"):   # LOST=1 : AE = 3 forced (carrier
+                    m.sw(0xAE, 3)                                     #  destroyed) : pilot lost
                     u.mu.mem_write(DGROUP + 0xAE, b"\x00\x03")
                 if not nm and m.w(0xAE) == 3:
                     try:
@@ -724,13 +724,13 @@ def main():
                         return 1
                     nm = u.call("perdu")
                 print(f"  (ejection : AE = {m.w(0xAE)}, {len(u.images_model)} images,"
-                      f" {len(u.cine_gaps)} differentes)" + (f" : {u.cine_gaps[:4]}" if u.cine_gaps else ""))
+                      f" {len(u.cine_gaps)} different)" + (f" : {u.cine_gaps[:4]}" if u.cine_gaps else ""))
                 if nm or not compare(m, u, "ejection", views=True) or u.cine_gaps:
-                    print(f"ejection : branche non modelisee {nm}") if nm else None
+                    print(f"ejection : branch not modelled {nm}") if nm else None
                     return 1
                 print("ejection : 0 gap")
             break
-    print(f"{t + 1} turns : 0 gap" + (f" ({u.dsp.n} objects projetes par le model du DSP)" if hasattr(u, "dsp") else ""))
+    print(f"{t + 1} turns : 0 differences" + (f" ({u.dsp.n} objects projected by the model of the DSP)" if hasattr(u, "dsp") else ""))
     if image:
         from PIL import Image
         im = Image.frombytes("P", (320, 200), u.read(SCREEN, 64000))
@@ -741,9 +741,9 @@ def main():
 
 
 def briefing_case(m, u):
-    """Briefing de la mission (world.CAMPAIGN) : chaque reply jouee step a step (animations) par le
-    model (briefing.play) et par le 68030 (BRIEFING=1 : brief_play, brief_step), comparees (scrn,
-    DGROUP, tas) a chaque image et a la over de la reply ; meme rest de step attendue."""
+    """Briefing of the mission (world.CAMPAIGN) : each line played step by step (animations) by the
+    model (briefing.play) and by the 68030 (BRIEFING=1 : brief_play, brief_step), compared (screen,
+    DGROUP, heap) at each image and at the end of the line ; same remaining steps expected."""
     import briefing
     from unicorn.m68k_const import UC_M68K_REG_D0
     reps = briefing.replies(*world.CAMPAIGN)
@@ -757,7 +757,7 @@ def briefing_case(m, u):
             briefing.begin(m)
         nm = u.call("briefing", d1=k)
         if nm:
-            print(f"reply {k} : branche non modelisee {nm}")
+            print(f"line {k} : branch not modelled {nm}")
             return 1
         g = briefing.play(m, r, reps[k - 1][0] if k else None)
         n = 0
@@ -772,7 +772,7 @@ def briefing_case(m, u):
             nm = u.call("step")
             d0 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
             if nm or d0 != e:
-                print(f"reply {k}, step {n} : " + (f"branche non modelisee {nm}" if nm else
+                print(f"line {k}, step {n} : " + (f"branch not modelled {nm}" if nm else
                                                       f"68030 {d0}, model {e}"))
                 return 1
             if e != 1 and not compare(m, u, f"reply {k}, step {n}"):
@@ -781,35 +781,35 @@ def briefing_case(m, u):
             n += 1
             if not e:
                 break
-        d = __import__("os").environ.get("BRIEFING_PNG")      # (folder : scrn du 68030 par reply)
+        d = __import__("os").environ.get("BRIEFING_PNG")      # (folder : screen of the 68030 per line)
         if d:
             from PIL import Image
             im = Image.frombytes("P", (320, 200), u.read(SCREEN, 64000))
             im.putpalette(bytes(min(255, v * 4 + v // 16) for v in u.read(u.addr["disp_dac"], 768)))
             im.save(Path(d) / f"replique_{k:02d}.png")
-    print(f"{k} replies ({images} images) : 0 gap")
+    print(f"{k} lines ({images} images) : 0 differences")
     return 0
 
 
 def debriefing_case(m, u, a, b):
-    """Apres le bilan : promotion et debriefing du commandant (0x406e0, 0x35cf8) : chaque reply
-    (order des conditions : le 68030 rend la reply jouee, comparee a briefing.rest) jouee step a
-    step par le model (briefing.play) et le 68030 (debrief_reply, brief_step), comparees a chaque
-    image ; puis la over (grade, series et mission suivantes)."""
+    """After the summary : promotion and debriefing of the commander (0x406e0, 0x35cf8) : each line
+    (order of the conditions : the 68030 returns the line played, compared with briefing.rest) played step by
+    step by the model (briefing.play) and the 68030 (debrief_reply, brief_step), compared at each
+    image ; then the end (rank, next series and mission)."""
     import briefing
     from unicorn.m68k_const import UC_M68K_REG_D0
     ns, nm, played = mission.end_before_debrief(m, a, b)
     nm68 = u.call("fm_avant")
     j68 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
-    if nm68 or j68 != played or not compare(m, u, "before le debriefing", views=True):
-        print(f"before le debriefing : 68030 {j68} (nm {nm68}), model {played}")
+    if nm68 or j68 != played or not compare(m, u, "before the debriefing", views=True):
+        print(f"before the debriefing : 68030 {j68} (nm {nm68}), model {played}")
         return 1
     if played:
         reps = briefing.replies(a, b, briefing.DEBRIEFING)
         briefing.debriefing_start(m, a, b)
         nm68 = u.call("debrief_start", d1=(a << 8) | b)
-        if nm68 or not compare(m, u, "begin du debriefing", views=True):
-            print(f"begin du debriefing : branche non modelisee {nm68}") if nm68 else None
+        if nm68 or not compare(m, u, "start of the debriefing", views=True):
+            print(f"start of the debriefing : branch not modelled {nm68}") if nm68 else None
             return 1
         cont = briefing.cont(m, reps)
         codes = {briefing.IMAGE: 2, briefing.STEP: 1}
@@ -833,7 +833,7 @@ def debriefing_case(m, u, a, b):
                 nm68 = u.call("step")
                 d0 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
                 if nm68 or d0 != e:
-                    print(f"debriefing, reply {j}, step {n} : " + (f"branche non modelisee {nm68}" if nm68
+                    print(f"debriefing, line {j}, step {n} : " + (f"branch not modelled {nm68}" if nm68
                                                                      else f"68030 {d0}, model {e}"))
                     return 1
                 if e != 1 and not compare(m, u, f"debriefing, reply {j}, step {n}", views=True):
@@ -845,22 +845,22 @@ def debriefing_case(m, u, a, b):
             prev, k = briefing.scene_played(reps[j], prev), j + 1
         nm68 = u.call("debrief_rep", d1=k)
         if (u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF) != 0xFFFF:
-            print("debriefing : le 68030 continue after la last reply du model")
+            print("debriefing : the 68030 goes on after the last line of the model")
             return 1
         briefing.debriefing_end(m)
         u.call("debrief_end")
-        print(f"  (debriefing du commandant : replies {cont}, {images} images)")
+        print(f"  (debriefing of the commander : lines {cont}, {images} images)")
     mission.end_after_debrief(m, ns, nm, played)
     u.call("fm_apres", d1=int(played))
-    if not compare(m, u, "after le debriefing", views=True):
+    if not compare(m, u, "after the debriefing", views=True):
         return 1
     print("debriefing : 0 gap")
-    if m.w(0x9E42) and ns != 0xFF:       # ailier mort, campagne step done : ses funeral (before
-        if funeral_case(m, u, 0):     #  la series et la mission suivantes)
+    if m.w(0x9E42) and ns != 0xFF:       # dead wingman, campaign not finished : his funeral (before
+        if funeral_case(m, u, 0):     #  the next series and mission)
             return 1
     mission.end_next(m, ns, nm)
     u.call("fm_suiv")
-    return 0 if compare(m, u, "series et mission suivantes", views=True) else 1
+    return 0 if compare(m, u, "next series and mission", views=True) else 1
 
 
 def bar_case(m, u):
@@ -1116,9 +1116,9 @@ def menu_case(m, u):
 
 
 def replies_case(m, u, reps, name):
-    """Repliques reps (0x34b2e) jouees step a step par le model (briefing.play) et par le 68030
-    (debrief_reply sur db_m, brief_step), comparees a chaque image ; order des conditions : le
-    68030 rend la reply jouee, comparee a briefing.rest. -> (replies, images) ou None."""
+    """Lines reps (0x34b2e) played step by step by the model (briefing.play) and by the 68030
+    (debrief_reply on db_m, brief_step), compared at each image ; order of the conditions : the
+    68030 returns the line played, compared with briefing.rest. -> (lines, images) or None."""
     import briefing
     from unicorn.m68k_const import UC_M68K_REG_D0
     codes = {briefing.IMAGE: 2, briefing.STEP: 1}
@@ -1143,7 +1143,7 @@ def replies_case(m, u, reps, name):
             nm68 = u.call("step")
             d0 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
             if nm68 or d0 != e:
-                print(f"{name}, reply {j}, step {n} : " + (f"branche non modelisee {nm68}" if nm68
+                print(f"{name}, line {j}, step {n} : " + (f"branch not modelled {nm68}" if nm68
                                                             else f"68030 {d0}, model {e}"))
                 return None
             if e != 1 and not compare(m, u, f"{name}, reply {j}, step {n}", views=True):
@@ -1155,14 +1155,14 @@ def replies_case(m, u, reps, name):
         prev, k = briefing.scene_played(reps[j], prev), j + 1
     u.call("debrief_rep", d1=k)
     if (u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF) != 0xFFFF:
-        print(f"{name} : le 68030 continue after la last reply du model")
+        print(f"{name} : the 68030 goes on after the last line of the model")
         return None
     return cont, images
 
 
 def funeral_case(m, u, p):
-    """Funerailles (0x3a385(p) : 1 le player, 0 un ailier) : begin, first eulogy (step a step),
-    ceremony, second eulogy, volleys et over (images de la cinematique et fade compares)."""
+    """Funeral (0x3a385(p) : 1 the player, 0 a wingman) : start, first eulogy (step by step),
+    ceremony, second eulogy, volleys and end (images of the cinematic and fade compared)."""
     import funeral as FU
     stages = []
     try:
@@ -1172,18 +1172,18 @@ def funeral_case(m, u, p):
         print("funeral : model :", e)
         return 1
     nm = u.call("fu_start", d1=p)
-    if nm or not compare(m, u, "begin des funeral", views=True):
-        print(f"funeral : branche non modelisee {nm}") if nm else None
+    if nm or not compare(m, u, "start of the funeral", views=True):
+        print(f"funeral : branch not modelled {nm}") if nm else None
         return 1
     for reps, op, name in ((a, "fu_cer", "first eulogy"), (b, "fu_fin", "second eulogy")):
         r = replies_case(m, u, reps, name)
         if r is None:
             return 1
-        stages.append(f"{name} : replies {r[0]}, {r[1]} images")
+        stages.append(f"{name} : lines {r[0]}, {r[1]} images")
         u.images_model.clear()
         u.cine_n[0] = 0
         u.cine_gaps.clear()
-        u.fade["ref"] = None                # (le fade de la mort : deja passe)
+        u.fade["ref"] = None                # (the fade of the death : already done)
         try:
             FU.eulogy_end(m)
             if op == "fu_cer":
@@ -1195,14 +1195,14 @@ def funeral_case(m, u, p):
             print(f"funeral ({op}) : model : {e}")
             return 1
         nm = u.call(op)
-        stages.append(f"{op} : {len(u.images_model)} images, {len(u.cine_gaps)} differentes")
+        stages.append(f"{op} : {len(u.images_model)} images, {len(u.cine_gaps)} different")
         fd_ok = True
         if op == "fu_fin":
             fd = u.fade
             fd_ok = fd["ref"] is not None and fd["k"] == len(fd["ref"]) and not fd["gaps"]
-            stages.append(f"fade : {fd['k']} step sur {len(fd['ref'] or [])}, {fd['gaps']} differents")
+            stages.append(f"fade : {fd['k']} steps of {len(fd['ref'] or [])}, {fd['gaps']} different")
         if nm or u.cine_gaps or not fd_ok or not compare(m, u, f"funeral ({op})", views=True):
-            print(f"funeral ({op}) : branche non modelisee {nm}" if nm else
+            print(f"funeral ({op}) : branch not modelled {nm}" if nm else
                   f"funeral ({op}) : gaps {u.cine_gaps[:4]}, fade {fd_ok}")
             return 1
     print("  (funeral : " + " ; ".join(stages) + ")")
@@ -1211,8 +1211,8 @@ def funeral_case(m, u, p):
 
 
 def case_nav(m, u, n, seed):
-    """Arrivees forcees (0x22bb7) : state de departure de la mission, champs tires au random, written des
-    deux cotes (DGROUP du 68030 : celui du model converted), call, comparaison ; puis 0x24a1f."""
+    """Forced arrivals (0x22bb7) : starting state of the mission, fields drawn at random, written on both
+    sides (DGROUP of the 68030 : that of the model converted), call, comparison ; then 0x24a1f."""
     import instruments
     import wctext as T
     rnd = random.Random(seed)
@@ -1244,7 +1244,7 @@ def case_nav(m, u, n, seed):
                 m.sb(0xC8AE + s_, rnd.randrange(4))
         if rnd.random() < 0.3:
             m.sb(0x6EA6 + 0x2A * m.w(0xD3E6), 1)
-        if rnd.random() < 0.3:                   # un message deja a l'scrn
+        if rnd.random() < 0.3:                   # a message already on the screen
             import cockpit
             cockpit.F_21b81(m, rnd.choice((0x8F6, 0x8E6)), m.ds, m.b(0x2E19) & 0xFF, rnd.choice((4, 0xFF)))
         force = 1 if rnd.random() < 0.2 else 0
