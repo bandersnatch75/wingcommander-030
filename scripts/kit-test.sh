@@ -31,7 +31,8 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLD.PRG "$ROOT"/build/tests/BORDT.PRG \
    "$ROOT"/build/tests/VOLB8.PRG "$ROOT"/build/tests/VOLBD.PRG \
    "$ROOT"/build/tests/VOLBG.PRG "$ROOT"/build/tests/VOLBV.PRG "$ROOT"/build/tests/VOLG.PRG \
-   "$ROOT"/build/tests/DSPT.PRG "$ROOT"/build/tests/RELVOLG.PRG "$ROOT"/build/tests/VOLRG.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/DSPT.PRG "$ROOT"/build/tests/RELVOLG.PRG "$ROOT"/build/tests/VOLRG.PRG \
+   "$ROOT"/build/tests/VOLBS.PRG "$OUT/WC/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
 Wing Commander - flight of the TrainSim with the real cockpit (tests V of TESTS.TXT)
 Standalone programs (no other file needed), Falcon 14 MB, RGB/TV then VGA.
@@ -44,6 +45,8 @@ V8  The variants, same measure as V7 (note the two MEASURE lines of each one) :
     VOLBG.PRG : projection of the objects computed by the DSP (the 68030 sends, the DSP computes).
     VOLB.PRG : score and time of the TrainSim above the cockpit (default) ; VOLBV.PRG : in the view,
     like the original. Estimate (memprof) : VOLB ~40 ms per drawn turn ; VOLBV ~44.
+V12 VOLBS.PRG : VOLB with the MT-32's player (director, sound effects, Timer A, MIDI) ; same
+    measure as V7, MT-32 plugged in or not. Hatari : turn 22.98 (VOLB) -> 24.25 ms (VOLBS).
 V9  DSPT.PRG : bench of the DSP (nothing on the screen, ~1 to 2 min), goes back to the desktop by itself. Send back
     the file DSPT.BIN written in this folder (exactness and time of the host port of the DSP).
 V10 RELVOLG.PRG : runs the flight with the DSP twice in a row (VOLRG.PRG, simulated commands,
@@ -56,6 +59,12 @@ V2  VOL.PRG : game. Keys 1 to 4 in the first 2 seconds (opponent), Get Ready,
     then fly 1 min : arrows / keypad = stick, Space = fire, + / - = speed,
     Backspace = speed 0, Tab = afterburner, mouse. Esc = end.
     Expected : cockpit, view, texts and instruments like on the PC, no image leftovers.
+    Since the kit of 2026-10-24 (white screen) : show_screen at each frame ; VOL.PRG now runs
+    the introduction, the demo, the title menu, the bar and the barracks before the flight.
+E3  VOL.PRG with a Roland MT-32 (or CM-32L / CM-64) on MIDI OUT : machine screen, "PREPARING
+    THE ROLAND MT-32" 1 to 76 in ~6 s, then the music of the introduction and the sound
+    effects in flight ; Ctrl S / Ctrl M : sound effects / music off and on.
+E3b Without an MT-32 : Esc on the machine screen skips the start. E4, E5 : see TESTS.TXT.
 V3  V7 and V2 on a VGA monitor.
 VOLA.PRG : like VOL.PRG, simulated commands, automatic Esc at turn 400.
 V4  VOLD.PRG : diagnosis of the display (see TESTS.TXT). V5  BORDT.PRG : colour of the border.
