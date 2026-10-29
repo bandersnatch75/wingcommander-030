@@ -193,10 +193,10 @@ def rotate(t, angle, a, b, yaw=False):
     return a2, b2
 
 
-def reorthonormalise(t, droite, haut, before):      # 0x27c33
-    droite = cross(haut, before)
-    haut = cross(before, droite)
-    return normalise(t, droite), normalise(t, haut), normalise(t, before)
+def reorthonormalise(t, right, top, front):      # 0x27c33
+    right = cross(top, front)
+    top = cross(front, right)
+    return normalise(t, right), normalise(t, top), normalise(t, front)
 
 
 # --- an object ----------------------------------------------------------------------------------------
