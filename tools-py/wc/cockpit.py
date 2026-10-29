@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-# Affichage du cockpit pendant le flight (TrainSim d'abord) : view recopiee a l'scrn, viseur, marques
-# de la target, textes, instruments ; model de l'original, function par function, sur la memoire du
-# PC (pc.MemPC) et les pilots graphiques (pilots.py). Verifie par check_pc.py (SITES : pieces
-# de l'original compares au model inside le bench). docs/analysis.md, "Cockpit".
+# Display of the cockpit during the flight (TrainSim first) : view copied to the screen, sight, marks
+# of the target, texts, instruments ; model of the original, function by function, on the memory of the
+# PC (pc.MemPC) and the graphics drivers (pilots.py). Checked by check_pc.py (SITES : pieces
+# of the original compared with the model in the bench). docs/analysis.md, "Cockpit".
 import sys
 from pathlib import Path
 
@@ -11,7 +11,7 @@ import ia  # noqa: E402
 import pilots as P  # noqa: E402
 import wctext as T  # noqa: E402
 
-VIEW, SCREEN = 0xA812, 0x9EA2      # descripteurs : view (232 x 81 inside le TrainSim), scrn VGA
+VIEW, SCREEN = 0xA812, 0x9EA2      # descriptors : view (232 x 81 in the TrainSim), VGA screen
 BG = 0x2E25
 
 
@@ -20,22 +20,22 @@ def octet(m, a):
 
 
 def F_53bb(m):
-    """Vue recopiee a l'scrn (SUPERTM entree 3, par les segments de l'entree [3BEC] de la table des
-    views) ; views 4 et 5 (full scrn) : TM [0x7A5A] ; puis 0x4e82 (textes de mise au point si [BE])."""
+    """View copied to the screen (SUPERTM entry 3, by the segments of entry [3BEC] of the table of the
+    views) ; views 4 and 5 (full screen) : TM [0x7A5A] ; then 0x4e82 (debugging texts if [BE])."""
     v = octet(m, 0x3BEE)
-    if v in (4, 5):                          # full scrn : la view recopiee (TM [7A5A]), en y = 24
-        if v == 4:                           #  pour la 4
+    if v in (4, 5):                          # full screen : the view copied (TM [7A5A]), at y = 24
+        if v == 4:                           #  for the 4
             m.sw(SCREEN + 6, 0x18)
         P.tm_copy(m, VIEW, SCREEN)
         m.sw(SCREEN + 6, 0)
     else:
         P.su_copy(m, VIEW, SCREEN, m.w(0x3BEC) & 0xFFFF)
     if m.w(0xBE):
-        raise ia.NonModelise("textes de mise au point (0x4e82)")
+        raise ia.NonModelise("debugging texts (0x4e82)")
 
 
 def strip_trainsim(m):
-    """0x6cd6 (TrainSim) : strip du haut de la view remplie du bg (TM entree 17), sub les textes."""
+    """0x6cd6 (TrainSim) : top strip of the view filled with the background (TM entry 17), under the texts."""
     P.tm_rectangle(m, VIEW, 10, 10, m.w(0xA81A), 0x11, octet(m, BG))
 
 
@@ -44,14 +44,14 @@ def string_ds(m, a):
 
 
 def F_6bae(m, x, y):
-    """Score, time et "1 UP" du TrainSim (format 0x2c7) : score [9D98] (long, suivi d'un 0)."""
-    buf = T.sprintf(m, None, string_ds(m, 0x2C2), m.w(0x9D98), m.w(0x9D9A))   # (stack de l'original)
+    """Score, time and "1 UP" of the TrainSim (format 0x2c7) : score [9D98] (long, followed by a 0)."""
+    buf = T.sprintf(m, None, string_ds(m, 0x2C2), m.w(0x9D98), m.w(0x9D9A))   # (stack of the original)
     T.F_10990(m, string_ds(m, 0x2C7), x, y, buf, x + 0x82, m.w(0x9D96), x + 0xBE)
 
 
 def F_6bfa(m):
-    """TrainSim, une fois par image rendue : textes (contexte 9EE6), time - 1 et un point ; pause
-    between les vagues (C4 > 0) : wctext de la vague inside le buffer du contexte."""
+    """TrainSim, once per rendered frame : texts (context 9EE6), time - 1 and one point ; pause
+    between the waves (C4 > 0) : text of the wave in the buffer of the context."""
     if m.w(0x3077) == 0:
         return
     T.F_d820(m, 0x9EE6)
@@ -71,8 +71,8 @@ def F_6bfa(m):
         m.sw(0xAE, 4)
 
 
-# --- viseur et marques de la target (0x23c9e, 0x23de7) ---------------------------------------------
-X_SCR, Y_SCR = 0xACC4, 0xAD44       # position des objects a l'scrn (relative au centre ; 0x8001 : non seen)
+# --- sight and marks of the target (0x23c9e, 0x23de7) ----------------------------------------------
+X_SCR, Y_SCR = 0xACC4, 0xAD44       # position of the objects on the screen (relative to the centre ; 0x8001 : not seen)
 TEAM = 0xBE94
 CLASS = 0xBFF8
 
@@ -88,8 +88,8 @@ def s8(v):
 
 
 def cos_8b45(m, a):
-    """0x8b45 : cosine (table de 91 words DGROUP:3C92, 256 = 1) ; a < 0 : + 360 une fois ; a >= 360 :
-    indice outside table (comme l'original)."""
+    """0x8b45 : cosine (table of 91 words DGROUP:3C92, 256 = 1) ; a < 0 : + 360 once ; a >= 360 :
+    index outside the table (like the original)."""
     a &= 0xFFFF
     if a & 0x8000:
         a = (a + 0x168) & 0xFFFF
@@ -103,7 +103,7 @@ def cos_8b45(m, a):
 
 
 def sin_8ae9(m, a):
-    """0x8ae9 : sinus (meme table)."""
+    """0x8ae9 : sine (same table)."""
     a &= 0xFFFF
     if a & 0x8000:
         a = (a + 0x168) & 0xFFFF
@@ -117,7 +117,7 @@ def sin_8ae9(m, a):
 
 
 def sound(m, *args):
-    """0x8465 : un sound (pilote 0xb343 : sa handle, relevee inside le bench), si [654]."""
+    """0x8465 : a sound (driver 0xb343 : its handle, recorded in the bench), if [654]."""
     if m.w(0x654) == 0:
         return 0
     return m.sound()
@@ -131,13 +131,13 @@ def F_215d3(m):
     return 1 if m.w(0x767) < 8 else 0
 
 
-# --- messages des ecrans du cockpit (8D20 : gauche, 8D2F : droite) ---------------------------------
-# Fiche de 15 raw : +0 contexte de wctext, +2 x, +4 y, +6 colour, +8 colour affichee, +A
-# clignotements restants (FF : without over), +B wctext (pointeur lointain, 0 : aucun).
+# --- messages of the screens of the cockpit (8D20 : left, 8D2F : right) -------------------------------
+# Record of 15 bytes : +0 text context, +2 x, +4 y, +6 colour, +8 colour shown, +A
+# blinks left (FF : endless), +B text (far pointer, 0 : none).
 def F_219d1(m, si):
-    """Message si redessine ; clignote (colour du bg 2E16 un tiers du time : horloge 84B4 en ticks
-    de 60 Hz, periodes de 40) ; a chaque retour a la colour, un clignotement de moins (a 0 : colour
-    du bg, efface). Rend 1 si dessine inside la colour du bg (rien en dehors de la view du cockpit)."""
+    """Message si redrawn ; blinks (background colour 2E16 a third of the time : clock 84B4 in ticks
+    of 60 Hz, periods of 40) ; at each return to the colour, one blink less (at 0 : background
+    colour, cleared). Returns 1 if drawn in the background colour (nothing outside the view of the cockpit)."""
     if m.w(0x6624) != 0:
         return 1
     before = m.w(si + 8)
@@ -158,7 +158,7 @@ def F_219d1(m, si):
 
 
 def F_21aa4(m, si):
-    """Message si retire (efface : dessine inside la colour du bg)."""
+    """Message si removed (cleared : drawn in the background colour)."""
     m.sb(si + 0xA, 0)
     if m.l(si + 0xB) != 0:
         F_219d1(m, si)
@@ -166,8 +166,8 @@ def F_21aa4(m, si):
 
 
 def F_21b11(m, si, c, x, y, off, seg, col, n):
-    """Nouveau message si (l'old retire) : wctext seg:off au contexte c en (x, y), colour col,
-    n clignotements."""
+    """New message si (the old one removed) : text seg:off with context c at (x, y), colour col,
+    n blinks."""
     if m.l(si + 0xB) != 0:
         F_21aa4(m, si)
     m.sw(si, c)
@@ -181,12 +181,12 @@ def F_21b11(m, si, c, x, y, off, seg, col, n):
 
 
 def F_21b81(m, off, seg, col, n):
-    """Message de l'scrn de droite (8D2F), en bas de l'scrn (y = [9F54] - 6)."""
+    """Message of the right screen (8D2F), at the bottom of the screen (y = [9F54] - 6)."""
     F_21b11(m, 0x8D2F, 0x9F24, m.w(0x9F4E), s16(m.w(0x9F54) - 6), off, seg, col, n)
 
 
 def F_21b55(m, si):
-    """Message si redessine a chaque image ; retire when il a done de clignoter."""
+    """Message si redrawn at each frame ; removed when it has finished blinking."""
     if m.l(si + 0xB) != 0:
         di = F_219d1(m, si)
         if m.b(si + 0xA) == 0 and di:
@@ -194,7 +194,7 @@ def F_21b55(m, si):
 
 
 def F_23385(m):
-    """Fin du verrouillage : 6636 = 1 s'il etait en cours ; message 77D retire ; 6638 = -1."""
+    """End of the locking : 6636 = 1 if it was in progress ; message 77D removed ; 6638 = -1."""
     if m.w(0x6638) > -1:
         m.sw(0x6636, 1)
     si = 0x8D2F                                   # 0x21be4 -> 0x21aca
@@ -226,13 +226,13 @@ def F_233a8(m):
 
 
 def F_21bac(m, off, seg, col, n):
-    """Message de l'scrn de droite, s'il n'y est step deja."""
+    """Message of the right screen, if it is not there already."""
     if (m.w(0x8D3C) & 0xFFFF) != (seg & 0xFFFF) or m.w(0x8D3A) != s16(off):
         F_21b81(m, off, seg, col, n)
 
 
 def F_233f9(m, dist):
-    """Verrouillage en cours : un step (6638 - 1) ; acquis a 0 (663F) : sound et message 77D."""
+    """Locking in progress : one step (6638 - 1) ; acquired at 0 (663F) : sound and message 77D."""
     if m.w(0x6638) <= 0:
         return 0
     if ia.F_222c0(m, 5):
@@ -250,9 +250,9 @@ def F_233f9(m, dist):
 
 
 def F_234a7(m, o):
-    """Verrouillage d'un missile sur la target o (octet sign, -1 : aucune) : target ennemie near du
-    centre (x^2 + y^2 <= 0xE10, produits 16 bits), weapon 0x1D (missile a head chercheuse : target
-    ahead, COS_J <= -0x41) ou 0x1F ; sinon over (0x23385)."""
+    """Locking of a missile on target o (signed byte, -1 : none) : enemy target near the
+    centre (x^2 + y^2 <= 0xE10, 16-bit products), weapon 0x1D (heat-seeking missile : target
+    ahead, COS_J <= -0x41) or 0x1F ; else end (0x23385)."""
     if o == 0xFF:
         F_23385(m)
         return
@@ -285,12 +285,12 @@ def F_234a7(m, o):
 
 
 def F_23753(m, col, o, frame, lock, margin, rect):
-    """Marques autour de l'objet o inside la view (colour col ; col = bg : effacement des marques
-    precedentes, rect) : box de l'objet (SUPERTM entree 2) elargie de margin ; frame (TM 18) ou
-    coins (TM 14, un sixieme des cotes + 1) ; colour 2E1A d'un enemy -> 2E18 s'il est de l'equipe du
-    player ; lock : symbole du verrouillage (image 1 du block [A84C]) qui tourne autour du centre
-    a la distance 2 x [6638] (angle 663A += BF42 + D1AC), place gardee en 794 / 8D9C. rect : 4 words
-    (x0, y0, x1, y1 ; x0 = 0x8001 : aucune marque)."""
+    """Marks around object o in the view (colour col ; col = background : clearing of the previous
+    marks, rect) : box of the object (SUPERTM entry 2) widened by margin ; frame (TM 18) or
+    corners (TM 14, a sixth of the sides + 1) ; colour 2E1A of an enemy -> 2E18 if it is in the team of the
+    player ; lock : symbol of the locking (image 1 of block [A84C]) turning around the centre
+    at distance 2 x [6638] (angle 663A += BF42 + D1AC), place kept at 794 / 8D9C. rect : 4 words
+    (x0, y0, x1, y1 ; x0 = 0x8001 : no mark)."""
     loc = [0, 0, 0, 0]
     o = o & 0xFF
     os_ = s8(o)
@@ -303,7 +303,7 @@ def F_23753(m, col, o, frame, lock, margin, rect):
         if ok:
             px = s16(m.w(X_SCR + 2 * os_) + m.w(0x3BE4))
             py = s16(m.w(Y_SCR + 2 * os_) + m.w(0x3BE6))
-            tmp = 0xFFF0                       # (rect local de l'original : sur sa stack)
+            tmp = 0xFFF0                       # (local rect of the original : on its stack)
             saved = bytes(m.d[tmp:tmp + 8])
             r = P.su_box(m, VIEW, px, py, m.l(0xC754 + 4 * os_), m.w(0xBB02 + 2 * os_),
                            m.w(0xBEB2 + 2 * os_), m.w(0xB8F6 + 2 * os_), m.w(0xB7CA + 2 * os_), tmp)
@@ -350,13 +350,13 @@ def F_23753(m, col, o, frame, lock, margin, rect):
         m.sw(rect, -0x7FFF)
 
 
-# --- messages radio (0x26230) : wctext inside la view, target des communications (B04) ---------------------
-# Variables locales des fonctions sur la stack de l'original : ici inside le haut du DGROUP (stack de
-# l'original : rien n'y est kept d'un call a l'other ; sur le Falcon, inutilise). Le contexte de
-# wctext de 0x235b0 y rest designe par [80CC] (comme l'original, sur sa stack).
-LOCALS = 0xFC00                  # 0x235b0 : contexte (0x11), frame (0x10), wctext coupe (0x52), copy
-LOCALS_RADIO = LOCALS + 0xD0     # 0x26230 : "name: wctext" (0x5a)
-DIGITS = 0x9772                # (BUFFER des instruments : wctext du message after les $)
+# --- radio messages (0x26230) : text in the view, target of the communications (B04) ---------------------
+# Local variables of the functions on the stack of the original : here at the top of the DGROUP (stack of
+# the original : nothing is kept there from one call to the next ; on the Falcon, unused). The text
+# context of 0x235b0 stays designated there by [80CC] (like the original, on its stack).
+LOCALS = 0xFC00                  # 0x235b0 : context (0x11), frame (0x10), cut text (0x52), copy
+LOCALS_RADIO = LOCALS + 0xD0     # 0x26230 : "name: text" (0x5a)
+DIGITS = 0x9772                # (BUFFER of the instruments : text of the message after the $)
 
 
 def strcpy(m, dst, src):
@@ -365,10 +365,10 @@ def strcpy(m, dst, src):
 
 
 def F_235b0(m, off, seg, col):
-    """Message seg:off en haut de la view (frame [780 + 4 k], k = cockpit BFF4 ; 0x13F - 2 x de large,
-    0x3C de haut), colour col (2E25 : efface), coupe en lines de (width / 6) caracteres (un
-    retour a la line after le last espace : place calculee comme l'original, en before du wctext
-    copy) ; 70E = 70A (message affiche)."""
+    """Message seg:off at the top of the view (frame [780 + 4 k], k = cockpit BFF4 ; 0x13F - 2 x wide,
+    0x3C high), colour col (2E25 : clears), cut into lines of (width / 6) characters (a
+    new line after the last space : place computed like the original, ahead of the copied
+    text) ; 70E = 70A (message shown)."""
     c, rect, dst, src = LOCALS, LOCALS + 0x12, LOCALS + 0x22, LOCALS + 0x74
     t = T.string_far(m, ((seg & 0xFFFF) << 16) | (off & 0xFFFF)) + b"\0"
     m.d[src:src + len(t)] = t
@@ -401,23 +401,23 @@ def F_235b0(m, off, seg, col):
 
 
 def F_26004(m):
-    """Fin du message radio : duration 8D96 a 0 (0x221b9), scrn du visage (mode 6 : outside model),
+    """End of the radio message : duration 8D96 at 0 (0x221b9), screen of the face (mode 6 : outside the model),
     70A = 0."""
     m.sw(0x8D96, 0)
     if ia.F_22029(m, 1) == 6:
-        raise ia.NonModelise("scrn du visage render (0x25fb7)")
+        raise ia.NonModelise("screen of the face freed (0x25fb7)")
     m.sl(0x70A, 0)
 
 
 def F_2372e(m, over):
-    """Message 70E efface (colour du bg de la view) ; over : celui en cours arrete d'abord."""
+    """Message 70E cleared (background colour of the view) ; end : the current one stopped first."""
     if over:
         F_26004(m)
     F_235b0(m, m.w(0x70E), m.w(0x710), octet(m, BG))
 
 
 def F_23ee1(m, off, seg, col, duration):
-    """Nouveau message inside la view (l'old arrete et efface) : 70A, colour 8CB0, duration 8D96."""
+    """New message in the view (the old one stopped and cleared) : 70A, colour 8CB0, duration 8D96."""
     if F_221c4(m):
         F_2372e(m, 1)
     m.sw(0x70A, off)
@@ -427,7 +427,7 @@ def F_23ee1(m, off, seg, col, duration):
 
 
 def F_258c0(p, e):
-    """Parleur des textes radio : pilote named p (0-7 ; 9-12 : -1 si e = 1), sinon 12 (equipe 0) ou
+    """Speaker of the radio texts : named pilot p (0-7 ; 9-12 : -1 if e = 1), else 12 (team 0) or
     13 (Kilrathi)."""
     if p == -1:
         return 0xC if e == 0 else 0xD
@@ -435,8 +435,8 @@ def F_258c0(p, e):
 
 
 def F_26108(m, src):
-    """Texte src (near) avec ses codes remplaces inside DIGITS : $C callsign du player (fiche
-    [C240] + 0xE), $N et $P sound name, $R sound grade (table 17BE ; '.' double evite) ; other : rien."""
+    """Text src (near) with its codes replaced in DIGITS : $C callsign of the player (record
+    [C240] + 0xE), $N and $P his name, $R his rank (table 17BE ; double '.' avoided) ; other : nothing."""
     m.d[DIGITS] = 0
     p = m.w(0xC240) & 0xFFFF
     while True:
@@ -463,10 +463,10 @@ def F_26108(m, src):
 
 
 def F_26230(m, k, msg):
-    """Message radio msg du ship k : target des communications B04 = k, parleur (B06 : pilote
-    named D1A2 + k ; B08 : textes 8ED6 + 0x2C B08, read inside COMMUNIC.DAT) ; "name: wctext" (name : callsign
-    du pilote named, name 9-12 de la table ACF, ou de la ship_class), codes remplaces, inside la view
-    pendant (min(5, length / 2) + 5) x (ADC + 1) turns. Visage (AE0, ADF = 0) : outside model."""
+    """Radio message msg of ship k : target of the communications B04 = k, speaker (B06 : named
+    pilot D1A2 + k ; B08 : texts 8ED6 + 0x2C B08, read from COMMUNIC.DAT) ; "name: text" (name : callsign
+    of the named pilot, name 9-12 of table ACF, or of the ship_class), codes replaced, in the view
+    during (min(5, length / 2) + 5) x (ADC + 1) turns. Face (AE0, ADF = 0) : outside the model."""
     m.sw(0xB04, k)
     p = s8(m.b(0xD1A2 + k))
     m.sw(0xB06, p)
@@ -475,7 +475,7 @@ def F_26230(m, k, msg):
     if q == -1:
         return
     if m.b(0xAE0) != 0 and m.b(0xADF) == 0:
-        raise ia.NonModelise("visage du message radio (0x26058)")
+        raise ia.NonModelise("face of the radio message (0x26058)")
     t = m.l(0x8ED6 + 0x2C * q + 4 * msg)
     if 0 <= p <= 7:
         name = m.w(0x98CA + 2 * p) + 0xE
@@ -494,9 +494,9 @@ def F_26230(m, k, msg):
 
 
 def F_23c9e(m):
-    """Dans la view, after les objects : verrouillage (0x234a7), marques de la target des
-    communications (B04, 2E19) et de la target (C284, 2E1A ; clignotantes tant que 6638 = 0), viseur
-    (image 0 du block [A84C] au centre), message 70A, cursor de la souris (bg saved, TM 7)."""
+    """In the view, after the objects : locking (0x234a7), marks of the target of the
+    communications (B04, 2E19) and of the target (C284, 2E1A ; blinking while 6638 = 0), sight
+    (image 0 of block [A84C] at the centre), message 70A, mouse cursor (background saved, TM 7)."""
     F_234a7(m, octet(m, 0xC284))
     if F_221c4(m) and m.w(0xB04) != -1:
         m.sb(0x8CF6, m.b(0xB04))
@@ -519,8 +519,8 @@ def F_23c9e(m):
 
 
 def F_23de7(m):
-    """Apres la recopie de la view : bg du cursor render (TM 8), marques effacees (colour du
-    bg), message 70E, cursor des ecrans du cockpit (75F, a l'scrn)."""
+    """After the copy of the view : background of the cursor given back (TM 8), marks cleared (background
+    colour), message 70E, cursor of the screens of the cockpit (75F, on the screen)."""
     if m.w(0xC6) == 1:
         P.tm_restore(m, m.w(0x8501), m.l(0x84FD), m.w(0x84EE),
                        m.w(0x84F0), m.l(0x84F7), m.w(0x84FB))
@@ -538,7 +538,7 @@ def F_23de7(m):
 
 
 def F_23dcc(m):
-    """Fond sub le cursor des ecrans du cockpit render (0x246e6, TM 8)."""
+    """Background under the cursor of the screens of the cockpit given back (0x246e6, TM 8)."""
     if F_215d3(m) and m.l(0x75F) != 0 and m.l(0x763) != 0:
         P.tm_restore(m, SCREEN, m.l(0x75F), m.w(0x8D3E), m.w(0x8D40),
                        m.l(0x763), m.w(0x767))
@@ -551,19 +551,19 @@ def F_221e2(m):
             F_26004(m)
 
 
-# --- lancement : "Get Ready" (0x3e516) ---------------------------------------------------------------
+# --- launch : "Get Ready" (0x3e516) -------------------------------------------------------------------
 def _box_letter(m, c, e):
-    tmp = 0xFFF0                               # (rectangle local de l'original : sur sa stack)
+    tmp = 0xFFF0                               # (local rectangle of the original : on its stack)
     saved = bytes(m.d[tmp:tmp + 8])
     if not P.su_box(m, VIEW, 0, 0, m.l(0x9D60), c, 0, e, 0, tmp):
-        raise ia.NonModelise("lettre outside de la view (0x3e490)")
+        raise ia.NonModelise("letter outside the view (0x3e490)")
     x1 = m.w(tmp + 4)
     m.d[tmp:tmp + 8] = saved
     return x1
 
 
 def F_3e490(m, s, e):
-    """Largeur du wctext s (lettres A..z : images du block [9D60], scale e ; espace 6 e / 256)."""
+    """Width of text s (letters A..z : images of block [9D60], scale e ; space 6 e / 256)."""
     si = 0
     for ch in s:
         if ch == 10:
@@ -576,7 +576,7 @@ def F_3e490(m, s, e):
 
 
 def F_3e516(m, string, x, y, e):
-    """Texte (string near) centre en x, a l'scale e (SUPERTM, image = lettre - 'A')."""
+    """Text (near string) centred in x, at scale e (SUPERTM, image = letter - 'A')."""
     s = T.string_near(m, string)
     si = s16(x - int(F_3e490(m, s, e) / 2))
     yy = s16(y - (s16(e << 4) >> 9))
@@ -591,14 +591,14 @@ def F_3e516(m, string, x, y, e):
             si = s16(si + (s16(e * 6) >> 8))
 
 
-# --- wctext centre (0x3e665 : pilote perdu, 0x3be82) --------------------------------------------------
-def _letter_3e665(ch):                     # image du caractere (A..z, '.', ','), ou None
+# --- centred text (0x3e665 : pilot lost, 0x3be82) -----------------------------------------------------
+def _letter_3e665(ch):                     # image of the character (A..z, '.', ','), or None
     if 0x41 <= ch <= 0x7A:
         return ch - 0x41
     return {0x2E: 0x3A, 0x2C: 0x3B}.get(ch)
 
 
-def _width_3e665(m, s, img):             # 0x3e5e6 : width de la line (jusqu'a \n)
+def _width_3e665(m, s, img):             # 0x3e5e6 : width of the line (up to \n)
     import images
     b = m.collection(img)
     si = 0
@@ -606,7 +606,7 @@ def _width_3e665(m, s, img):             # 0x3e5e6 : width de la line (jusqu'a \
         if ch == 10:
             break
         c = _letter_3e665(ch)
-        if c is not None:                  # (0xd565 : etendue droite de l'image, + 2)
+        if c is not None:                  # (0xd565 : right extent of the image, + 2)
             si += images.word(b, images.collection(b)[c], True) + 2
         elif ch == 0x20:
             si += 6
@@ -614,9 +614,9 @@ def _width_3e665(m, s, img):             # 0x3e5e6 : width de la line (jusqu'a \
 
 
 def F_3e665(m, desc, y, string):
-    """Texte (string near) en lines de 16, centrees inside 320 x 128 (y : non lu), lettres du block
-    [9D60] without scale (image = lettre - 'A' ; '.' 0x3A, ',' 0x3B ; step = etendue droite + 2 ;
-    espace 6 ; others caracteres sautes)."""
+    """Text (near string) in lines of 16, centred in 320 x 128 (y : not read), letters of block
+    [9D60] without scale (image = letter - 'A' ; '.' 0x3A, ',' 0x3B ; step = right extent + 2 ;
+    space 6 ; other characters skipped)."""
     import images
     s = T.string_near(m, string)
     img = m.l(0x9D60)
@@ -636,18 +636,18 @@ def F_3e665(m, desc, y, string):
             di += 0x10
 
 
-# --- lancement d'une mission de la campagne : tube (0x3c000) ------------------------------------------
+# --- launch of a campaign mission : tube (0x3c000) ----------------------------------------------------
 def F_3c000(m, n):
-    """Tube de lancement a la distance n (plus de 10) : trois pieces de l'image [9D58] (gauche,
-    centre, droite) inside la view, a l'scale 0x1a00 / n, autour du centre de la view."""
+    """Launch tube at distance n (more than 10) : three pieces of image [9D58] (left,
+    centre, right) in the view, at scale 0x1a00 / n, around the centre of the view."""
     if n <= 0xA:
         return
     si = s16(int(0x1A00 / n))
     x, y = m.w(0x3BE0) >> 1, m.w(0x3BE2) >> 1
-    tmp = 0xFFF0                               # (rectangle local de l'original : sur sa stack)
+    tmp = 0xFFF0                               # (local rectangle of the original : on its stack)
     saved = bytes(m.d[tmp:tmp + 8])
     if not P.su_box(m, VIEW, x, y, m.l(0x9D58), 1, 0, si, 0, tmp):
-        raise ia.NonModelise("tube outside de la view (0x3c000)")
+        raise ia.NonModelise("tube outside the view (0x3c000)")
     x0, x1 = m.w(tmp), m.w(tmp + 4)
     m.d[tmp:tmp + 8] = saved
     P.su_draw(m, VIEW, s16(x0 - 1), y, m.l(0x9D58), 0, 0, si, 0)
@@ -655,11 +655,11 @@ def F_3c000(m, n):
     P.su_draw(m, VIEW, x1, y, m.l(0x9D58), 2, 0, si, 0)
 
 
-# --- au demarrage du jeu (0x3fd1b) ---------------------------------------------------------------
+# --- at the start of the game (0x3fd1b) ---------------------------------------------------------------
 def F_3fd1b(m):
-    """Contextes de wctext placed au demarrage : A890 (scrn entier A83C, font 1, mise au point) et
-    9EE6 (textes de la view A812 : font 1, couleurs [2E1A] / 0xFF, buffer A8A6, centre) ; A83C =
-    copy de 9EA2 (l'scrn, efface a la colour [2E16])."""
+    """Text contexts set at the start : A890 (whole screen A83C, font 1, debugging) and
+    9EE6 (texts of the view A812 : font 1, colours [2E1A] / 0xFF, buffer A8A6, centred) ; A83C =
+    copy of 9EA2 (the screen, cleared to colour [2E16])."""
     P.tm_fill(m, SCREEN, octet(m, 0x2E16))
     m.d[0xA83C:0xA84C] = m.d[0x9EA2:0x9EB2]
     m.sw(0xA890, 0xA83C)
@@ -672,8 +672,8 @@ def F_3fd1b(m):
 
 
 def F_e3cb(m, img):
-    """Curseur de la souris (au demarrage) : image img (block 0 d'ARROW.VGA), buffer de sauvegarde
-    (tas) a la size de la plus grande de ses images (0xd268), image 1 au repos."""
+    """Mouse cursor (at the start) : image img (block 0 of ARROW.VGA), save buffer
+    (heap) of the size of the largest of its images (0xd268), image 1 at rest."""
     from images import collection
     m.sl(0x84F7, img)
     n = max(size_image(m, k, img) for k in range(len(collection(m.collection(img)))))
@@ -681,16 +681,16 @@ def F_e3cb(m, img):
     m.sw(0x84FB, 1)
 
 
-# --- chargement du cockpit (0x3f068) -------------------------------------------------------------
+# --- loading of the cockpit (0x3f068) -----------------------------------------------------------------
 def size_image(m, n, img):
-    """0xd2c2 : raw d'une sauvegarde du rectangle de l'image n (width + 3 sub 12 pixels)."""
+    """0xd2c2 : bytes of a save of the rectangle of image n (width + 3 below 12 pixels)."""
     from images import collection, word
     if (img >> 16) & 0xFFFF == 0:
-        raise ia.NonModelise("block d'images absent (0xd2c2)")
+        raise ia.NonModelise("image block missing (0xd2c2)")
     block = m.collection(img)
     offs = collection(block)
     if n >= len(offs) or 4 * n >= word(block, 4):
-        raise ia.NonModelise("image outside du block (0xd306)")
+        raise ia.NonModelise("image outside the block (0xd306)")
     dr, ga, ha, ba = (word(block, offs[n] + 2 * k, True) for k in range(4))
     w = (dr + ga + 1) & 0xFFFF
     if w < 0xC:
@@ -699,8 +699,8 @@ def size_image(m, n, img):
 
 
 def F_74e5(m, c, font, c1, c2):
-    """Contexte de wctext c : font n (block n du fname 0 = FONTS.FNT, gardee en 9EB4 + 4 n),
-    couleurs 1 et 2 ; contexte courant."""
+    """Text context c : font n (block n of file 0 = FONTS.FNT, kept at 9EB4 + 4 n),
+    colours 1 and 2 ; current context."""
     a = 0x9EB4 + 4 * font
     if m.l(a) == 0:
         m.sl(a, m.boundary(0x72DB, 0, font, 0x10 if font == 1 else 0))
@@ -711,7 +711,7 @@ def F_74e5(m, c, font, c1, c2):
 
 
 def F_3efc2(m):
-    """Ecrans de gauche (9F36, contexte 9F02, mode 1) et de droite (9F4A, 9F24, mode 3 / 5)."""
+    """Left screens (9F36, context 9F02, mode 1) and right screens (9F4A, 9F24, mode 3 / 5)."""
     import boundaries
     m.d[0x9F4A:0x9F5A] = m.d[0x9EA2:0x9EB2]
     m.d[0x9F36:0x9F46] = m.d[0x9F4A:0x9F5A]
@@ -728,8 +728,8 @@ def F_3efc2(m):
 
 
 def list_images(m, lst, default):
-    """0x3e8f0 : images d'une lst (pointeur du field, fname (-1 : default), block ; over 0)
-    chargees (0x72db) si le field est nul."""
+    """0x3e8f0 : images of a list (pointer of the field, file (-1 : default), block ; end 0)
+    loaded (0x72db) if the field is zero."""
     si = lst
     while m.w(si):
         p, f, b = (m.w(si + 2 * k) & 0xFFFF for k in range(3))
@@ -742,10 +742,10 @@ def list_images(m, lst, default):
 
 
 def F_3f068(m, cls):
-    """Cockpit de la ship_class cls (fname ship_class + 0x11) : images (lists 2DD0, 2DB2), table des
-    views (block 6), descripteurs des ecrans et des jauges, contextes de wctext (polices de
-    FONTS.FNT), champs des nombres (vitesses, boucliers), tampons de sauvegarde (tas) ; textes
-    des communications (0x3118d)."""
+    """Cockpit of ship_class cls (file ship_class + 0x11) : images (lists 2DD0, 2DB2), table of the
+    views (block 6), descriptors of the screens and of the gauges, text contexts (fonts of
+    FONTS.FNT), number fields (speeds, shields), save buffers (heap) ; texts
+    of the communications (0x3118d)."""
     import mission
     if m.w(0x2E10) == 1:
         if octet(m, 0xBFF4) == cls & 0xFF:
@@ -761,7 +761,7 @@ def F_3f068(m, cls):
         m.sb(0x8CA8 + i, 0)
         m.sb(0x8D8E + i, 0)
     if F_221c4(m):                            # 0x5363
-        raise ia.NonModelise("over de la target des communications (0x26004)")
+        raise ia.NonModelise("end of the target of the communications (0x26004)")
     if m.w(0xA812) != 0:
         m.boundary(0xE101, 0xA812)
     list_images(m, 0x2DD0, s8(m.b(0x9D64)))
@@ -814,11 +814,11 @@ def F_3f068(m, cls):
         m.sb(0xAE0, 0)
 
 
-# fonctions de l'original outside model, rejouees (pc.MemPC.boundary) : chargement d'un block,
-# memoire rendue, buffer de la view alloue / render
+# functions of the original outside the model, replayed (pc.MemPC.boundary) : loading of a block,
+# memory freed, buffer of the view allocated / freed
 BOUNDARIES = (0x72DB, 0x10612, 0x70C4, 0xDC35, 0xE101, 0x724C, 0x4ADF, 0x1058D, 0x3118D)
 
-# name : (entree, output, model) : morceau de code de l'original (offsets de WC.EXE)
+# name : (entry, exit, model) : piece of code of the original (offsets of WC.EXE)
 SITES = {
     "53bb": (0x6CBC, 0x6CC0, F_53bb),
     "strip": (0x6CD6, 0x6CF4, strip_trainsim),
