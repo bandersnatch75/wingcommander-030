@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# Verifie le model du motion (flight.py) contre le code original, inside le bench (bench.py) mene
-# jusqu'au combat du TrainSim : 1) primitives (fmul, fdiv, sinus, cosine, length, produit
-# cross, normalisation, rotations, reorthonormalisation) appelees sur des arguments tires au
-# random ; 2) step reels : a l'entree et au retour de 0x2b155 (rotations) et 0x2b1e0 (speed,
-# position), pour chaque objet, pendant N step du combat. 0 gap expected.
-# Usage : test_flight.py [N_ALEA [STEP [GRAINE]]]
+# Checks the model of the motion (flight.py) against the original code, in the bench (bench.py) led
+# to the combat of the TrainSim : 1) primitives (fmul, fdiv, sine, cosine, length, cross
+# product, normalisation, rotations, re-orthonormalisation) called on arguments drawn at
+# random ; 2) real steps : at the entry and at the return of 0x2b155 (rotations) and 0x2b1e0 (speed,
+# position), for each object, during N steps of the combat. 0 gap expected.
+# Usage : test_flight.py [N_RANDOM [STEP [SEED]]]
 import random
 import struct
 import sys
@@ -18,21 +18,21 @@ from unicorn.x86_const import UC_X86_REG_EFLAGS
 
 EXE = (bench.ROOT / "orig/gog/WC.EXE").read_bytes()
 M32 = 0xFFFFFFFF
-OVL_110B = 0x26AD0              # code de l'overlay 110B inside WC.EXE (vecteurs, rotations)
-OVL_112A = 0x29800              # 112A (loop des objects)
-TABLES = flight.Tables.from_exe(EXE)      # le model ne lit que WC.EXE
-RETURN = bench.SEG_BIOS * 16 + 0x400   # address de retour des calls (outside des services du BIOS)
+OVL_110B = 0x26AD0              # code of the overlay 110B in WC.EXE (vectors, rotations)
+OVL_112A = 0x29800              # 112A (loop of the objects)
+TABLES = flight.Tables.from_exe(EXE)      # the model only reads WC.EXE
+RETURN = bench.SEG_BIOS * 16 + 0x400   # return address of the calls (outside the services of the BIOS)
 REGS = ['ax', 'bx', 'cx', 'dx', 'si', 'di', 'bp', 'sp', 'cs', 'ds', 'es', 'ss', 'ip', 'fl']
 
 
 def loaded(b, ovl, n=64):
-    """Adresse lineaire ou l'overlay est loaded (comparaison approchee de ses premiers raw)."""
+    """Linear address where the overlay is loaded (approximate comparison of its first bytes)."""
     mem = np.frombuffer(bytes(b.mu.mem_read(0, 0xA0000)), np.uint8)
     w = np.frombuffer(EXE[ovl:ovl + n], np.uint8)
     win = np.lib.stride_tricks.sliding_window_view(mem, n)
     equal = (win == w).sum(axis=1)
     k = int(equal.argmax())
-    assert equal[k] >= n - 8 and (equal >= n - 8).sum() == 1, "overlay introuvable"
+    assert equal[k] >= n - 8 and (equal >= n - 8).sum() == 1, "overlay not found"
     return k
 
 
@@ -48,9 +48,9 @@ class Calls:
         return self.o110 + off - OVL_110B
 
     def call(self, off, words, before=None):
-        """Appel lointain (convention C) de la function off de WC.EXE ; words : arguments (16 bits) ;
-        before(dgroup) : ecritures prealables. Rend (dx:ax, DGROUP after). DGROUP et registres
-        rendus tels quels ensuite."""
+        """Far call (C convention) of the function off of WC.EXE ; words : arguments (16 bits) ;
+        before(dgroup) : prior writes. Returns (dx:ax, DGROUP after). DGROUP and registers
+        given back as they are afterwards."""
         b = self.b
         saved = {r: b.r(r) for r in REGS}
         dg = b.dgroup()
@@ -64,10 +64,10 @@ class Calls:
         b.w('sp', sp)
         b.w('ds', self.ds)
         b.w('es', self.ds)
-        b.w('cs', (a - 0x8000) >> 4)        # (IP to 0x8000 : calls proches de part et d'other)
+        b.w('cs', (a - 0x8000) >> 4)        # (IP at 0x8000 : near calls on both sides)
         b.w('ip', a - ((a - 0x8000) >> 4) * 16)
         b.mu.emu_start(a, RETURN, count=2_000_000)
-        assert b.r('cs') * 16 + b.r('ip') == RETURN, "step de retour"
+        assert b.r('cs') * 16 + b.r('ip') == RETURN, "no return"
         res = (b.r('dx') << 16) | b.r('ax')
         after = b.dgroup()
         b.mu.mem_write(self.ds * 16, dg)
@@ -94,7 +94,7 @@ def primitives(b, t, n, rnd):
     ap = Calls(b)
     gaps = {}
     s32 = flight.s32
-    A, B, C = 0xF000, 0xF00C, 0xF018           # vecteurs de travail inside DGROUP (render after)
+    A, B, C = 0xF000, 0xF00C, 0xF018           # work vectors in the DGROUP (given back afterwards)
 
     def note(name, ok, what):
         e = gaps.setdefault(name, [0, 0, None])
@@ -144,7 +144,7 @@ def primitives(b, t, n, rnd):
             _, d = ap.call(off, [g, A, B], lambda: (ap.write_vec(A, u), ap.write_vec(B, w)))
             m = flight.rotate(t, g, u, w, yaw)
             note(name, (vec(d, A), vec(d, B)) == m, (g, u, w, vec(d, A), vec(d, B), m))
-        # reorthonormalisation des axes de l'objet 60 (rendus ensuite)
+        # re-orthonormalisation of the axes of object 60 (given back afterwards)
         dr, h, av = axis(), axis(), axis()
         _, d = ap.call(0x27C33, [60], lambda: (ap.write_vec(0xAEB6 + 720, dr),
                                                ap.write_vec(0xB1B6 + 720, h),
@@ -152,15 +152,15 @@ def primitives(b, t, n, rnd):
         m = flight.reorthonormalise(t, dr, h, av)
         got = (vec(d, 0xAEB6 + 720), vec(d, 0xB1B6 + 720), vec(d, 0xB4B6 + 720))
         note("reorthonormalise", tuple(got) == tuple(m), (dr, h, av, got, m))
-        # enveloppes (rotation puis reorthonormalisation) : pitch, yaw, roll de l'objet 60
+        # wrappers (rotation then re-orthonormalisation) : pitch, yaw, roll of object 60
         for off, name in ((0x27D1F, "pitch"), (0x27D50, "yaw"), (0x27D81, "roll")):
             o = {"right": dr, "top": h, "front": av, "pitch": 0, "yaw": 0, "roll": 0}
             o[name] = g
             _, d = ap.call(off, [g, 60], lambda: (ap.write_vec(0xAEB6 + 720, dr),
                                                   ap.write_vec(0xB1B6 + 720, h),
                                                   ap.write_vec(0xB4B6 + 720, av)))
-            # (l'enveloppe tourne et reorthonormalise meme pour un angle nul ; c'est 0x2b155 qui
-            # saute les vitesses nulles)
+            # (the wrapper turns and re-orthonormalises even for a zero angle ; it is 0x2b155 that
+            # skips the zero speeds)
             o2 = dict(o)
             o2[name] = g if g else 360
             m = flight.rotations(t, o2)
@@ -183,9 +183,9 @@ def read_object(d, i):
 
 
 def read_commands(b, d):
-    """Etat des commandes du player (DGROUP d)."""
+    """State of the player's commands (DGROUP d)."""
     m = lambda a: struct.unpack_from("<h", d, a)[0]
-    keyboard = (b.base + 0x8EE) * 16          # table des touches du gestionnaire d'int 9
+    keyboard = (b.base + 0x8EE) * 16          # table of the keys of the int 9 handler
     return {"ship_class": m(0xC242), "stick_pitch": m(0xC3AA), "stick_yaw": m(0xC3AC),
             "stick_roll": m(0xC3AE), "state": m(0xCA56), "bb8e": m(0xBB8E),
             "pitch": m(0xBF42), "yaw": m(0xBD9A), "roll": m(0xD1AC), "c6": m(0xC6),
@@ -195,11 +195,11 @@ def read_commands(b, d):
 
 
 def step_real(b, nsteps, seed=7):
-    """Fonctions du flight et des commandes sur les step du combat (le player manoeuvre a la souris
-    et au keyboard) : state a l'entree, resultat au retour, compare au model."""
+    """Functions of the flight and of the commands over the steps of the combat (the player manoeuvres with the mouse
+    and the keyboard) : state at the entry, result at the return, compared with the model."""
     stats = {}
     ds = (b.base + bench.DGROUP) * 16
-    waiting = {}                         # address de retour -> (verification, entree)
+    waiting = {}                         # return address -> (check, entry)
     hooks = {}
     t = TABLES
 
@@ -217,7 +217,7 @@ def step_real(b, nsteps, seed=7):
         sp = b.r('ss') * 16 + b.r('sp')
         return struct.unpack(f"<HH{n}h", b.mu.mem_read(sp, 4 + 2 * n))
 
-    # --- verifications : (entree(d, a) -> e ; retour(e, d)) ---
+    # --- checks : (entry(d, a) -> e ; return(e, d)) ---
     def rot_entry(d, a):
         return read_object(d, a[0])
 
@@ -253,11 +253,11 @@ def step_real(b, nsteps, seed=7):
         after = read_commands(b, d)
         m = flight.rotations_player(t, e)
         ok = all(m[k] == after[k] for k in ("pitch", "yaw", "roll", "state"))
-        note("rotations du player", ok, (e, {k: after[k] for k in ("pitch", "yaw", "roll")}))
+        note("rotations of the player", ok, (e, {k: after[k] for k in ("pitch", "yaw", "roll")}))
         if e["stick_pitch"] or e["stick_yaw"] or e["stick_roll"]:
-            note("rotations du player, manche devie", ok, ())
+            note("rotations of the player, stick moved", ok, ())
         if e["stick_roll"]:
-            note("rotations du player, dont roll", ok, ())
+            note("rotations of the player, with roll", ok, ())
 
     def mc_entry(d, a):
         return read_commands(b, d)
@@ -267,9 +267,9 @@ def step_real(b, nsteps, seed=7):
         m = flight.stick_keyboard(e)
         keys = ("stick_pitch", "stick_yaw", "stick_roll", "c6")
         ok = all(m[k] == after[k] for k in keys) and (m["result"] & 0xFFFF) == b.r('ax')
-        note("manche au keyboard", ok, (e, {k: after[k] for k in keys}, b.r('ax'), m))
+        note("stick on the keyboard", ok, (e, {k: after[k] for k in keys}, b.r('ax'), m))
         if e["shift"]:
-            note("manche au keyboard, dont Maj", ok, ())
+            note("stick on the keyboard, with Shift", ok, ())
 
     def cons_entry(d, a):
         i, lo, hi = a[0], a[1] & 0xFFFF, a[2] & 0xFFFF
@@ -305,10 +305,10 @@ def step_real(b, nsteps, seed=7):
         m = flight.actuator(t, o)
         keys = ("pitch", "yaw", "roll", "aim_pitch", "aim_yaw", "aim_roll")
         ok = all(m[k] == after[k] for k in keys)
-        note("actuator de l'IA", ok, (o["i"], {k: o[k] for k in keys}, {k: after[k] for k in keys},
+        note("actuator of the AI", ok, (o["i"], {k: o[k] for k in keys}, {k: after[k] for k in keys},
                                         {k: m[k] for k in keys}))
         if any(o["aim_" + a] for a in ("pitch", "yaw", "roll")):
-            note("actuator de l'IA, angle aimed non nul", ok, ())
+            note("actuator of the AI, aimed angle not zero", ok, ())
 
     def entree(name, read, check, nargs, off):
         expected = EXE[off:off + 8]
@@ -329,8 +329,8 @@ def step_real(b, nsteps, seed=7):
             check(e, dg())
 
     def souris(button):
-        """Branche souris de 0x5aed : crans calcules (bp-6, di) depuis le cursor (bp-0x12,
-        bp-0x10) ; controle en 0x5d95 (without button) / 0x5d2a (button : roll)."""
+        """Mouse branch of 0x5aed : notches computed (bp-6, di) from the cursor (bp-0x12,
+        bp-0x10) ; check at 0x5d95 (without button) / 0x5d2a (button : roll)."""
         def f(mu, address, size, _):
             bp, ss = b.r('bp'), b.r('ss')
             w = lambda k: struct.unpack("<h", mu.mem_read(ss * 16 + ((bp + k) & 0xFFFF), 2))[0]
@@ -338,7 +338,7 @@ def step_real(b, nsteps, seed=7):
             rect = struct.unpack_from("<4h", d, 0xA816)
             m = flight.stick_mouse(t, w(-0x12), w(-0x10), rect)
             got = (w(-6), struct.unpack("<h", struct.pack("<H", b.r('di')))[0])
-            note("manche a la souris" + (" (button)" if button else ""), got == m,
+            note("stick with the mouse" + (" (button)" if button else ""), got == m,
                  (w(-0x12), w(-0x10), rect, got, m))
         return f
 
@@ -348,8 +348,8 @@ def step_real(b, nsteps, seed=7):
     for a, args_ in (
             (o112 + 0x2B155 - OVL_112A, ("rotations", rot_entry, rot_return, 1, 0x2B155)),
             (o112 + 0x2B1E0 - OVL_112A, ("motion", rot_entry, mvt_return, 1, 0x2B1E0)),
-            (res(0x5A2E), ("rotations du player", rj_entry, rj_return, 0, 0x5A2E)),
-            (res(0x5725), ("manche au keyboard", mc_entry, mc_return, 0, 0x5725)),
+            (res(0x5A2E), ("rotations of the player", rj_entry, rj_return, 0, 0x5A2E)),
+            (res(0x5725), ("stick on the keyboard", mc_entry, mc_return, 0, 0x5725)),
             (o1135 + 0x2D09B - 0x2C8B0, ("setpoint", cons_entry, cons_return, 3, 0x2D09B)),
             (o1135 + 0x2F80D - 0x2C8B0, ("afterburner", pc_entry, pc_return, 2, 0x2F80D)),
             (o1135 + 0x2CEB6 - 0x2C8B0, ("actuator", rot_entry, act_return, 1, 0x2CEB6))):
@@ -357,8 +357,8 @@ def step_real(b, nsteps, seed=7):
     for off, button in ((0x5D95, False), (0x5D2A, True)):
         b.mu.hook_add(UC_HOOK_CODE, souris(button), None, res(off), res(off))
 
-    # le player manoeuvre : souris au random (button droit : roll), touches du manche, de la
-    # speed et de la afterburner
+    # the player manoeuvres : random mouse (right button : roll), keys of the stick, of the
+    # speed and of the afterburner
     p0 = b.step
     rnd = random.Random(seed)
     keys = ["top", "bas", "gauche", "right", ".", ",", "inser", "suppr", "pave5", "pave7",
@@ -374,7 +374,7 @@ def step_real(b, nsteps, seed=7):
             b.press(rnd.choice(keys), rnd.randint(4, 40))
         b.tick()
     b.scrn()[0].save(bench.ROOT / "shots/test_vol_fin.png")
-    stats["(step du combat verifies)"] = [b.step - p0, 0, None]
+    stats["(steps of the combat checked)"] = [b.step - p0, 0, None]
     return stats
 
 
