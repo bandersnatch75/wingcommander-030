@@ -423,9 +423,10 @@ bar_step:
 	bra	bar_clip
 
 ; d0.w = x, d1.w = y -> d0.w = the last zone holding the point (bounds included), or -1. Modifies
-; d1-d3/a0.
+; d1-d3/a0. zone_at_a0 : in the table at a0 (10 bytes an entry : value, x0, y0, x1, y1 ; end -1).
 bar_zone_at:
 	lea	BAR_ZONES(a5),a0
+zone_at_a0:
 	moveq	#0,d2			; k
 	moveq	#-1,d3			; found
 .l:	cmp.w	#-1,(a0)
@@ -476,7 +477,13 @@ bar_status:
 .d:	tst.w	d1
 	bne.s	.t
 	move.w	BAR_DEFAULT(a5),d1
-.t:	and.l	#$ffff,d1
+.t:	bsr	status_text
+	SORTIE
+
+; d1.w = a text (DGROUP) : written on the status line, centred at y 0xBC (context 9900, "%X%Y%s%P")
+status_text:
+	ENTREE
+	and.l	#$ffff,d1
 	lea	(a5,d1.l),a0		; text -> 9772 (0x40 bytes : the text, then zeros)
 	lea	$9772(a5),a1
 	moveq	#$40-1,d0

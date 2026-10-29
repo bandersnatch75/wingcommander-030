@@ -821,3 +821,30 @@ dans `CLAUDE.md` (Decisions d'architecture).
   tires au hasard), clics, fin : 0 ecart ; contre l'original (banc) : 58 pas identiques au pixel ;
   Hatari (`keyseq.sh`) : nouvelle campagne puis le bar anime.
 - **Suite** : la chambree et "Mission Hangar" (`0x38a1d`).
+
+## 2026-10-29 : la chambree (0x38a1d)
+- Modele `tools-py/wc/barracks.py` (nouveau code en anglais) : `start` (decor RECROOM.VGA bloc 0xC,
+  emplacements, ligne d'etat, etat de l'animation tire au hasard comme `0x37d83`), `step` (`0x389f0` :
+  voyants, goutte du robinet, eclaboussure, lampe, ligne d'etat ; horloge `[84B4]`), `status`,
+  `click` (7 "Mission Hangar", 8 "Return to the Bar", "Exit to DOS" : sortie ; emplacements,
+  medailles, "Load a game first." : plus tard), `finish`. Pas encore de parties sauvees sur le
+  Falcon : les 8 emplacements sont vides (comme le SAVEGAME.WLD que l'original fabrique s'il manque).
+- **Verifie** contre l'original (banc : `campagne.txt` jusqu'a la porte du bar ; DGROUP du banc a
+  l'entree de `0x38a1d` donne au modele ; a chaque `0x389f0` l'horloge relevee, l'ecran pris a sa
+  fin) : 748 pas sur 749 identiques au pixel, la souris passant sur toutes les zones (textes d'etat) ;
+  le seul ecart : le curseur au premier pas (le Falcon dessine le sien). Piege du banc : un crochet a
+  l'adresse d'un overlay se declenche aussi quand un autre overlay occupe la place (octets controles).
+- **Fait (68030)** : `src/barracks.i` (`barracks_start`, `barracks_step`, `barracks_status`,
+  `barracks_click`) ; `bar.i` : `zone_at_a0` et `status_text` partages. VOL.PRG : `scene_play`
+  (boucle commune du bar et de la chambree : table de routines et periode ; horloge `84B4` tiree de
+  `horloge50` avant chaque pas) ; la porte du bar -> la chambree -> "Mission Hangar" : briefing et
+  mission ; "Return to the Bar" : le bar ; "Exit to DOS", Echap : sortie. `300C` = 1 a la nouvelle
+  campagne (comme `0x404c3`). Curseur : seules ses lignes sont sauvees, remises et reconverties (avant :
+  l'ecran entier a chaque pas ; la chambree fait 30 pas/s). `-DSTART_BARRACKS` : VOL.PRG commence
+  dans la chambree (test sous Hatari). `etat68` : zones `1D12`, places `1DE4`, textes `1E04`-`1E5B`,
+  `300C`. `images.bin` : RECROOM.VGA bloc 0xC.
+- **Verifie** : 68030 contre modele (`BARRACKS=1 aff68.py`) : depart, 400 pas (horloge + 2 ticks par
+  pas, souris sur chaque zone), clics avec et sans partie : 0 ecart ; Hatari (`-DSTART_BARRACKS`) :
+  scene animee (goutte, eclaboussure, lampe), environ 25 changements d'ecran par seconde.
+- **Suite** : conversations du bar (`0x34b2e` mode 2), tableau des victoires (`0x375d5`), parties
+  sauvees (`0x38943`, SAVEGAME.WLD), medailles.

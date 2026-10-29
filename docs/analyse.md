@@ -1522,7 +1522,7 @@ captures toutes les 60 ticks).
 - **Une mission `0x40514`** (debut) : `0x104e8(0)` ; tant qu'aucune mission n'est choisie :
   drapeaux de la fin de mission remis (`3006`, `3008` = -1, `2FFA`-`3000` = 0) ; hors `3004` : **le
   bar `0x36a71`** (rend 5 : le TrainSim `0x419ee`) ; sinon **la chambree `0x38a1d`** (6 : retour au
-  menu, `0x40514` rend 0 ; 7 : la mission). Puis la mission (`0x305c7`, lancement, vol, fin : deja
+  menu, `0x40514` rend 0 ; 7 : la mission ; 8 : le bar de nouveau ; `3004` remis a 0). Puis la mission (`0x305c7`, lancement, vol, fin : deja
   faits).
 
 ## Le bar et la chambree (2026-10-29, analyse)
@@ -1545,9 +1545,35 @@ captures toutes les 60 ticks).
   rendu, scene lignes 24-151, sous-titres `0x54aa`, BRIEFING.VGA bloc 1 en `988C` ; ensuite decor et
   etoiles recharges) ; 3 : `0x375d5` (tableau des victoires, si `[84C0]` ticks ont passe) ; 4, 5 :
   sortie. Fin : images rendues, decor (`0x3ef82`), police, fondu, musique.
-- **Chambree `0x38a1d`** (overlay `0x379c0`, 0x13B2 octets) : rend 6 (retour au menu) ou 7 (la
-  mission : "Mission Hangar") ; parties sauvees (SAVEGAME.WLD, 8 de 0x33C octets : `0x381e3`). A
-  analyser.
+- **Chambree `0x38a1d`** (overlay `0x379c0`, 0x13B2 octets ; faite : `barracks.py`, au pixel pres
+  contre le banc, 748 pas sur 749 : le seul ecart est le curseur au premier pas) -> rend 7 (la mission :
+  "Mission Hangar"), 8 ("Return to the Bar" : `0x40514` refait le bar) ou 6 (menu ; une partie
+  chargee, `0x38943` : a faire). Musique 0x23 ; scene `9ED6` plein ecran (`0x36973`, comme le bar) ;
+  decor : fichier 5 bloc 0xC (image 0) ; ligne d'etat (`0x368e0` : zones `1D12`, textes `1E0C`, 2 par
+  emplacement puis 16-19 : "Mission Hangar", "Return to the Bar", "Exit to DOS", "View your
+  medals") ; SAVEGAME.WLD (`0x37d38` : refait par `0x37cc8`, 8 emplacements vides "game %d", si sa
+  taille n'est pas 0x19E0) ; etat local (`bp-0x80`, `0x37d83`) : par emplacement 10 octets (occupe,
+  compteur `0xae23(13)`, periode 13 + `0xae23(12)`, dernier t / 4), puis la goutte (y long `+0x52`,
+  -99 : aucune ; vitesse `+0x56` ; attente `+0x50` = 20), l'eclaboussure (`+0x5A`, 0x31 : finie), la
+  lampe (`+0x5C` compteur, `+0x5E` allumee), le dernier t (`+0x60`), le dernier texte (`+0x62`).
+  `0x38385` : emplacement occupe (`0x381e3` : octet +0x11 de ses 0x33C octets) ; textes : vide ->
+  `[1E04]` ("Save this campaign  ") pour ses deux zones. Scene (`0x38429`) : decor ; par emplacement
+  occupe son image i + 1 en `[1DE4 + 4 i]` et voyant 9, sinon 0xA, en (0x8F + (i % 2) 0x1F, 0xA7 +
+  (i / 2) 5). Boucle : tous les 2 ticks de 60 Hz (`0xee5e(2)`), `0x389f0` : panneau 0x19 en (0x93,
+  0xA7), mur du robinet 0x24 en (0x130, 0x90) ; t = `[84B4]` / 3 ; voyants (occupe : compteur + 1
+  quand t / 4 change, remis a 0 a chaque periode ; image 0x18 - compteur, 0x18 au-dela de 12 ; vide :
+  0xB) en (0x94 + (i % 2) 0xE, 0xA6 + (i / 2) 5) ; quand t change (son mot garde, etendu en signe :
+  au-dela de 0x7FFF, a chaque pas) : attente - 1, a 0 la goutte part (y -5, v 3), y += v, v + 1,
+  au-dela de 0x73 : son 0x62E, eclaboussure 0x25, attente 20 ; goutte 0x1B + y / 40 en (0x12A, y) et
+  robinet 0x23 en (0x131, 0x2E) ; eclaboussure 0x25-0x30 en (0x12A, 0x8B), une image par pas ;
+  lampe : compteur non nul -> allumee inversee, a 0 : `0xae23(100)` < 90 -> allumee ; sinon une
+  chance sur 71 (`0xae23(70)` = 0) : compteur 2-17 ; image 0x31 (allumee) ou 0x1A en (0x2D, 0) ;
+  texte change : fond de la ligne d'etat (image 0x32 en (0x13F, 0xC7)) ; texte (`0x36875`).
+  Evenements (`0xe990`, table cs:0x139A) : souris deplacee -> `0x7038` (texte) ; clic, Entree, Espace
+  -> zone (`0x3693e`) : 0-15 `0x38943` (sauver / charger) ; 16 (`300C` : une partie) -> 7, 17 -> 8,
+  sinon `0x38061` ("Load a game first." `1F1A`, attente) ; 18 : confirmation `0x38812`, puis sortie
+  [quote of the game's text removed]
+  `[84C0]` ticks ont passe). Fin : textes des emplacements rendus (`0x37eae`), decor, police, musique.
 
 ## Formats restant a etudier
 - Blocs non graphiques (`SHIPTYPE` bloc 2, `PCSHIP` bloc 6, `COCKPIT` bloc 8, `MIDGAME` 1/2/5),

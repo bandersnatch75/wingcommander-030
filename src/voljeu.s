@@ -178,6 +178,10 @@ main:
 	endc
 	move.w	$8501(a5),si_6e29
 	ifnd	AUTOTEST
+	ifd	START_BARRACKS
+	move.w	#1,$300c(a5)		; (test : the barracks first, a game loaded)
+	bra.s	.brk
+	endc
 	bsr	title_menu		; title menu : Start Vega Campaign, or keys 1 to 4 : TrainSim
 	lea	travail,a5
 	tst.w	d0
@@ -187,12 +191,18 @@ main:
 	lea	travail,a5		;  high scores)
 	tst.l	d0
 	bne	.fin
-	bsr	bar_play		; the bar : the door -> the mission (the barracks : not yet), the
-	lea	travail,a5		;  TrainSim -> a training flight (its choice of enemy : not yet)
+.bar:	bsr	bar_play		; the bar : the door -> the barracks, the TrainSim -> a training
+	lea	travail,a5		;  flight (its choice of enemy : not yet)
 	tst.l	d0
 	bmi	.fin2			; (Esc : quit)
 	cmp.w	#BAR_TRAINSIM,d0
 	beq.s	.tm2
+.brk:	bsr	barracks_play		; the barracks : "Mission Hangar" -> the mission, "Return to the
+	lea	travail,a5		;  Bar"
+	cmp.l	#BR_BACK,d0
+	beq.s	.bar
+	cmp.l	#BR_MISSION,d0
+	bne	.fin2			; (Esc, "Exit to DOS" : quit)
 	st	campagne
 	bra.s	.tm2
 .tm:	and.w	#3,d0			; ($100 + opponent)
@@ -1100,7 +1110,8 @@ new_campaign:
 	jsr	(a0)
 	moveq	#0,d0
 	rts
-.reset:	bsr	ts_37869		; 0x37869 ; 0x419ee : stage 2, 4 000 points, the TrainSim cockpit
+.reset:	move.w	#1,$300c(a5)		; 0x404c3 : a game (the barracks : "Mission Hangar")
+	bsr	ts_37869		; 0x37869 ; 0x419ee : stage 2, 4 000 points, the TrainSim cockpit
 	move.w	#$10,$c178(a5)		; (as the title leaves it, 0x30e9f(0x10) : the forced wave finds
 	move.w	#1,$3004(a5)		;  no wave of its own, the time runs out, as in the original)
 	clr.w	$307b(a5)
@@ -1123,11 +1134,31 @@ new_campaign:
 	ext.l	d0
 	rts
 
-; The bar (bar.i), interactive : a step every 9 ticks of 60 Hz ; the mouse (relative moves of ikbd.i)
-; : status line and cursor ; a click (left button), Enter or Space on a zone : the door or the TrainSim
-; ; Esc : quit. -> d0.l = BAR_DOOR, BAR_TRAINSIM, or -1 (Esc, or a branch not done).
+; The bar (bar.i), interactive : a step every 9 ticks of 60 Hz (scene_play). -> d0.l = BAR_DOOR,
+; BAR_TRAINSIM, or -1 (Esc, or a branch not done).
 bar_play:
+	lea	.tab(pc),a0
+	bra.s	scene_play
+.tab:	dc.l	bar_start,bar_step,bar_status,bar_click,bar_finish
+	dc.w	45			; (9 ticks of 60 Hz)
+
+; The barracks (barracks.i), interactive : a step every 2 ticks of 60 Hz. -> d0.l = BR_MISSION,
+; BR_BACK, BR_QUIT, or -1 (Esc, or a branch not done).
+barracks_play:
+	lea	.tab(pc),a0
+	bra.s	scene_play
+.tab:	dc.l	barracks_start,barracks_step,barracks_status,barracks_click,.fin
+	dc.w	10			; (2 ticks of 60 Hz)
+.fin:	rts
+
+; A scene with zones, interactive (a0 = its routines : start, step, status line, click (d0.w = x, d1.w
+; = y -> d0.w = a result, or -1), finish ; then the step's period in units of 1/300 s) : a step each
+; period (the clock 84B4 : ticks of 60 Hz) ; the mouse (relative moves of ikbd.i) : status line and
+; cursor (bar_cursor) ; a click (left button), Enter or Space on a zone ; Esc : quit. -> d0.l = the
+; click's result, or -1 (Esc).
+scene_play:
 	movem.l	d2-d7/a2-a4,-(sp)
+	move.l	a0,scene_tab
 	lea	.start(pc),a0
 	bsr	logique
 	tst.l	d0
@@ -1143,7 +1174,12 @@ bar_play:
 	st	d7			; (a step due now)
 .l:	tst.b	d7
 	beq.s	.m
-	lea	bar_step,a0
+	bsr	horloge50		; (the clock 84B4)
+	mulu.l	#6,d0
+	divu.l	#5,d0
+	move.l	d0,$84b4(a5)
+	move.l	scene_tab,a0
+	move.l	4(a0),a0
 	bsr	.logic0
 	bne	.err
 	bsr	.show
@@ -1153,7 +1189,8 @@ bar_play:
 	bsr	mouse_poll		; moved : the status line and the cursor
 	tst.w	d0
 	beq.s	.b
-	lea	bar_status,a0
+	move.l	scene_tab,a0
+	move.l	8(a0),a0
 	bsr	.logic0
 	bne	.err
 	bsr	.show
@@ -1175,13 +1212,16 @@ bar_play:
 	mulu.l	#6,d0
 	cmp.l	d6,d0
 	blt	.l
-	add.l	#45,d6			; (9 ticks of 60 Hz)
+	move.l	scene_tab,a0
+	add.w	20(a0),d6		; (the period)
 	st	d7
 	bra	.l
 .c:	lea	travail,a5
 	move.w	$84ee(a5),d0
 	move.w	$84f0(a5),d1
-	bsr	bar_click
+	move.l	scene_tab,a0
+	move.l	12(a0),a0
+	jsr	(a0)
 	tst.w	d0
 	bmi	.l
 	move.w	d0,d7
@@ -1195,10 +1235,14 @@ bar_play:
 .err:	moveq	#-1,d0
 .r:	movem.l	(sp)+,d2-d7/a2-a4
 	rts
-.start:	bsr	bar_start
+.start:	move.l	scene_tab,a0
+	move.l	(a0),a0
+	jsr	(a0)
 	moveq	#0,d0
 	rts
-.fin:	bsr	bar_finish
+.fin:	move.l	scene_tab,a0
+	move.l	16(a0),a0
+	jsr	(a0)
 	moveq	#0,d0
 	rts
 .logic0:			; (logique for a routine that leaves d0 : Z = 1 when done)
@@ -1211,15 +1255,30 @@ bar_play:
 	jsr	(a0)
 	moveq	#0,d0
 	rts
-.show:	lea	travail,a5		; the screen with the cursor (bar_cursor) shown, then put back
-	lea	ecran_idx,a0
-	lea	tmn_clean,a1
-	move.w	#64000/16-1,d0
-.s1:	move.l	(a0)+,(a1)+
+.show:	movem.l	d2-d7,-(sp)		; the screen with the cursor (bar_cursor) shown, then its lines
+	lea	travail,a5		;  put back (and converted again)
+	move.l	$84f7(a5),p_img
+	move.w	bar_cursor,p_idx
+	moveq	#0,d6			; (lines y0 d6 to y1 d7 : none)
+	moveq	#-1,d7
+	bsr	etendues		; (d4 top, d5 bottom)
+	beq.s	.s0
+	move.w	$84f0(a5),d6
+	move.w	d6,d7
+	sub.w	d4,d6
+	bpl.s	.y0
+	moveq	#0,d6
+.y0:	add.w	d5,d7
+	cmp.w	#199,d7
+	ble.s	.s0
+	move.w	#199,d7
+.s0:	bsr	.lines
+	bra.s	.s1
+.s2:	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
-	dbra	d0,.s1
+.s1:	dbra	d0,.s2
 	move.w	#C_ECRAN,p_desc
 	clr.w	p_dclip
 	move.w	$84ee(a5),p_x
@@ -1228,20 +1287,38 @@ bar_play:
 	move.w	bar_cursor,p_idx
 	bsr	tm_image
 	bsr	screen_show
-	lea	tmn_clean,a0
-	lea	ecran_idx,a1
-	move.w	#64000/16-1,d0
-.s2:	move.l	(a0)+,(a1)+
+	bsr	.lines
+	exg	a0,a1
+	bra.s	.s3
+.s4:	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
 	move.l	(a0)+,(a1)+
-	dbra	d0,.s2
-	move.w	#C_ECRAN,p_desc		; (put back : every line converted again)
+.s3:	dbra	d0,.s4
+	cmp.w	d6,d7
+	blt.s	.s5
+	move.w	#C_ECRAN,p_desc
 	clr.w	p_dclip
 	bsr	surface
+	move.w	d6,d0
+	move.w	d7,d1
+	bsr	marquer_lignes
+.s5:	movem.l	(sp)+,d2-d7
+	rts
+.lines:	lea	travail,a5		; (a0 : line y0 of the screen, a1 : of the copy, d0.w : blocks of
+	move.w	d6,d0			;  16 bytes in lines y0-y1, 0 if none)
+	mulu	#320,d0
+	lea	ecran_idx,a0
+	add.l	d0,a0
+	lea	tmn_clean,a1
+	add.l	d0,a1
+	move.w	d7,d0
+	sub.w	d6,d0
+	addq.w	#1,d0
+	bgt.s	.l1
 	moveq	#0,d0
-	move.w	#199,d1
-	bra	marquer_lignes
+.l1:	mulu	#320/16,d0
+	rts
 
 ; The mouse : relative moves of ikbd.i, the cursor kept on the screen (84EE, 84F0 ; 84A4, 84A6) ->
 ; d0.w = 1 if it moved, else 0. Modifies d1-d2.
@@ -1995,6 +2072,7 @@ msg_vt:		dc.b	", pixels faux : ",0
 	include	"title_menu.i"
 	include	"trainsim.i"
 	include	"bar.i"
+	include	"barracks.i"
 	include	"depart.i"
 	include	"afficher.i"
 	endc
@@ -2075,6 +2153,7 @@ tmn_held:	ds.b	128		; title menu : keys held (a press counts once)
 kb_held:	ds.b	128		; keys held (kb_next)
 kb_tables:	ds.l	1		; TOS keyboard tables (Keytbl), 0 : not read yet
 nc_call:	ds.l	1		; new campaign : routine called by .logic0
+scene_tab:	ds.l	1		; scene_play : the scene's routines
 nc_c282:	ds.w	1		; C282, 9D90 kept during the stages
 nc_9d90:	ds.w	1
 nc_key:		ds.w	1		; key given to ts_ne_key

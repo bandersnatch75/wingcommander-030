@@ -94,7 +94,7 @@ GLOBALES = (
     (0x9E2C, 1, 2), (0xC27E, 1, 2), (0x662C, 1, 2), (0x8CF4, 1, 2), (0x6641, 1, 2), (0x6647, 1, 2),
     (0x2E10, 2, 2), (0x65A, 1, 2), (0x656, 1, 2), (0x658, 1, 2), (0x39A4, 1, 2), (0x39A2, 1, 2), (0x3BEF, 4, 2), (0x3BFF, 4, 2), (0x2E06, 1, 2), (0x9D76, 1, 4), (0x31C2, 1, 2),
     (0xBFF6, 1, 2), (0x8501, 1, 2), (0x1114, 1, 2), (0xC9D, 1, 2), (0xC2, 1, 2), (0x6643, 1, 2),
-    (0xCA46, 2, 2), (0x3004, 1, 2), (0xC178, 1, 2), (0x6626, 1, 2), (0x662E, 1, 2),
+    (0xCA46, 2, 2), (0x3004, 1, 2), (0x300C, 1, 2), (0xC178, 1, 2), (0x6626, 1, 2), (0x662E, 1, 2),
     # affichage du vol (pilotes.i, texte.i, cockpit.i, instruments.i, depart.i ; monde.py)
     (0xBE, 1, 2), (0xB04, 1, 2), (0x70A, 2, 4), (0x75F, 2, 4), (0x767, 1, 2), (0x77B, 1, 2),
     (0x77D, 1, 2), (0x794, 9, 2),                 # symbole du verrouillage, rectangles des marques
@@ -141,6 +141,7 @@ GLOBALES = (
     # the bar (bar.py): scripts' table, places, zones, texts (near words of far pointers), default
     # text, status line (98F6-98FE), descriptors (status 98B8, window 9D46)
     (0x1B28, 13, 2), (0x1B42, 8, 2), (0x1B52, 31, 2), (0x1B98, 3, 2), (0x1B9E, 12, 2), (0x17BA, 2, 2),
+    (0x1D12, 105, 2), (0x1DE4, 16, 2), (0x1E04, 4, 2), (0x1E0C, 40, 2),         # barracks
     (0x98F6, 5, 2), (0x98B8, 8, 2), (0x9D46, 8, 2),
     # fiches des pilotes (9912 + 0x26 k : 8 ailiers puis le joueur, C240) : grade, missions, victoires
 ) + tuple((0x9912 + 0x26 * k + 0x1E, 3, 2) for k in range(9)) + (

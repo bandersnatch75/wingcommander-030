@@ -46,7 +46,7 @@ import vol  # noqa: E402
 RACINE = Path(__file__).resolve().parents[2]
 DOSSIER = RACINE / "build/u68"
 MODULES = ["vol.i", "ia.i", "combat.i", "boucle.i", "mission.i", "asteroides.i", "echelle.i", "pilotes.i",
-           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i", "funerailles.i", "title_menu.i", "trainsim.i", "bar.i"]
+           "texte.i", "cockpit.i", "instruments.i", "depart.i", "carte.i", "briefing.i", "autopilote.i", "mort.i", "ejection.i", "appontage.i", "debriefing.i", "fin_mission.i", "funerailles.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i"]
 SYMS = ["aff_cine", "aff_fondu_vu", "aff_images", "aff_ecran", "aff_vue", "aff_tas", "aff_carte", "aff_dac", "si_6e29",
         "nm_code", "aff_script", "aff_proche", "aff_loin", "aff_sauter", "vol_rapide"]
 DGROUP, ECRAN, VUE, TAS, CARTE, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
@@ -526,6 +526,8 @@ def main():
         return new_campaign_case(m, u)
     if __import__("os").environ.get("BAR"):
         return bar_case(m, u)
+    if __import__("os").environ.get("BARRACKS"):
+        return barracks_case(m, u)
     if __import__("os").environ.get("FORCED"):      # FORCED=1 : TrainSim stage 2 of a new campaign
         for a, v in ((0x3004, 1), (0x3079, 2), (0xC178, 0x10)):   # (3004 : the wave forced ; C178 :
                                                                    #  as the title leaves it)
@@ -886,6 +888,46 @@ def bar_case(m, u):
     if not comparer(m, u, "bar : finish"):
         return 1
     print("bar : 0 ecart")
+    return 0
+
+
+def barracks_case(m, u):
+    """BARRACKS=1 : the barracks (barracks.py / barracks.i) after the init, compared (DGROUP, screen) :
+    start, 400 steps (clock + 2 ticks each : the lights, the drop, the lamp ; the mouse over the
+    zones), clicks with and without a game ([300C])."""
+    import barracks as BK
+    s = BK.start(m)
+    u.fonction("barracks_start")
+    if not comparer(m, u, "barracks : start"):
+        return 1
+    places = [(160, 100), (300, 60), (20, 60), (230, 50), (120, 60), (140, 90), (115, 90), (200, 150),
+              (5, 5), (240, 120)]
+    clock = 1777
+    for n in range(400):
+        x, y = places[(n // 7) % len(places)]
+        clock += 2
+        for a, v in ((0x84EE, x), (0x84F0, y)):
+            m.sw(a, v)
+            u.mu.mem_write(DGROUP + a, struct.pack(">h", v))
+        m.sl(0x84B4, clock)
+        u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", clock))
+        BK.step(m, s)
+        u.fonction("barracks_step")
+        c68 = struct.unpack(">h", u.lire(u.syms["bar_cursor"], 2))[0]
+        if c68 != s.cursor or not comparer(m, u, f"barracks : step {n} (mouse {x}, {y})"):
+            print("cursor : 68030", c68, "model", s.cursor)
+            return 1
+    codes = {None: 0xFFFF, BK.MISSION: 7, BK.BACK_TO_BAR: 8, BK.QUIT: 9}
+    for game in (0, 1):
+        m.sw(0x300C, game)
+        u.mu.mem_write(DGROUP + 0x300C, struct.pack(">h", game))
+        for x, y in places:
+            r = BK.click(m, s, x, y)
+            r68 = u.fonction("barracks_click", d0=x, d1=y) & 0xFFFF
+            if r68 != codes[r]:
+                print(f"barracks : click ({x}, {y}) [300C] {game} : 68030 {r68}, model {r}")
+                return 1
+    print("barracks : 0 ecart")
     return 0
 
 
