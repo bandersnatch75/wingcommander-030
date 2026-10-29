@@ -17,7 +17,7 @@ import ia
 import check_ia
 
 ROOT = Path(__file__).resolve().parents[2]
-LEAVE = ROOT / "build/data/states_combat.npz"
+OUTPUT_FILE = ROOT / "build/data/states_combat.npz"
 
 
 def part(name, x, y, per_part, step_max, impact, seed):
@@ -69,9 +69,9 @@ def main():
             for g in range(2):
                 states += part(name, x, y, per_part, 240 if impact else step_max, impact,
                                 17 + 4 * k + 2 * impact + g)
-    LEAVE.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(LEAVE, dgroup=np.array(states))
-    print(f"{len(states)} states -> {LEAVE.relative_to(ROOT)}")
+    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(OUTPUT_FILE, dgroup=np.array(states))
+    print(f"{len(states)} states -> {OUTPUT_FILE.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

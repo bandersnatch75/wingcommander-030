@@ -46,7 +46,7 @@ main:
 	dbra	d1,.t
 	; DSP : each batch
 	lea	case,a4
-	lea	output,a3
+	lea	out_buf,a3
 	lea	tics,a2
 	moveq	#1,d6			; operation
 .batch:	move.l	(a4)+,d7		; number
@@ -194,9 +194,9 @@ main:
 	tst.w	d0
 	bmi.s	.over
 	move.w	d0,d7
-	pea	output			; Fwrite
+	pea	out_buf			; Fwrite
 	move.l	a3,d0
-	sub.l	#output,d0
+	sub.l	#out_buf,d0
 	move.l	d0,-(sp)
 	move.w	d7,-(sp)
 	move.w	#$40,-(sp)
@@ -378,4 +378,4 @@ proj_tics:	ds.l	1
 bproj_tics:	ds.l	1
 output_p:	ds.l	12*20000
 benches:		ds.l	4
-output:		ds.l	3*40000+8
+out_buf:		ds.l	3*40000+8

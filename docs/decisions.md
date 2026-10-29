@@ -158,7 +158,7 @@ in `CLAUDE.md` (Architecture decisions).
     (`0x444c9` beyond the ships, manoeuvre 39 without a target) or not modelled : noted.
   - Lots : the states (64 KB) and the cases do not fit in memory at once : a lot of 6 MB at
     most per run of Hatari, which stops at the end (NatFeats `NF_SHUTDOWN`, `--natfeats on`,
-    `-DARRET_HATARI`) : ~8 min for 30 000 cases.
+    `-DHATARI_STOP`) : ~8 min for 30 000 cases.
 - **Map of the state** redone (`state68.py`) : **arrays per object of 64 entries** (not 62 : the
   next table starts at `base + 64 x size`), 10 for the ships ; animation scripts
   (pointed to by the field +0x18 of the classes, read from WC.EXE) ; records of the classes, of the pilots

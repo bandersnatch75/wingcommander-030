@@ -17,7 +17,7 @@ import state68
 
 ROOT = Path(__file__).resolve().parents[2]
 CASE = ROOT / "build/data/volt.bin"
-LEAVE = ROOT / "emu/hd/VOLT.BIN"
+OUTPUT_FILE = ROOT / "emu/hd/VOLT.BIN"
 EXE = (ROOT / "orig/gog/WC.EXE").read_bytes()
 TABLES = flight.Tables.from_exe(EXE)
 NAMES = {1: "fmul", 2: "fdiv", 3: "factor", 4: "length", 5: "random", 6: "hypot",
@@ -115,7 +115,7 @@ def case(n, seed):
 def compare():
     data = CASE.read_bytes()
     n = struct.unpack_from(">H", data, 0x10000)[0]
-    output = LEAVE.read_bytes()
+    output = OUTPUT_FILE.read_bytes()
     if len(output) != 16 * n:
         print(f"VOLT.BIN : {len(output)} bytes, {16 * n} expected")
         return 1

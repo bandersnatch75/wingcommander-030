@@ -17,11 +17,11 @@ LOTS=build/data/iat_lots
 for ((n = 0; n < $(cat $LOTS/LOTS.TXT); n++)); do
   cp $LOTS/LOT$n.BIN build/data/iat.bin
   rm -f build/tests/IAT.PRG
-  make -s build/tests/IAT.PRG IAT_OPTS=-DARRET_HATARI=1 || exit 1
+  make -s build/tests/IAT.PRG IAT_OPTS=-DHATARI_STOP=1 || exit 1
   rm -f emu/hd/IAT.BIN
   SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$HATARI" "${HATARI_OPTS[@]}" \
     --sound off --fast-forward on --natfeats on --run-vbls "${VBL:-400000}" \
     --auto "C:\\IAT.PRG" >/dev/null 2>&1
-  mv emu/hd/IAT.BIN $LOTS/LEAVE$n.BIN 2>/dev/null
+  mv emu/hd/IAT.BIN $LOTS/OUTPUT$n.BIN 2>/dev/null
 done
 $PY tools-py/wc/test_ia68.py compare

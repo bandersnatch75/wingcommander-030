@@ -38,7 +38,7 @@ main:
 	move.l	(a0)+,number
 	move.l	a0,pcas
 	move.l	#-1,num_case
-	move.l	#output,pos_output
+	move.l	#out_buf,pos_output
 	move.l	#c_sound,hook_sound
 	move.l	#c_display,hook_display
 	move.l	#c_entry,hook_entry
@@ -115,7 +115,7 @@ main:
 	move.w	#$3e,-(sp)
 	trap	#1
 	addq.l	#4,sp
-	ifd	ARRET_HATARI
+	ifd	HATARI_STOP
 	pea	nf_name			; Hatari stopped (NatFeats NF_SHUTDOWN, --natfeats on)
 	bsr	nf_id
 	addq.l	#4,sp
@@ -136,7 +136,7 @@ main:
 	dc.w	op_debris-.ops, op_step-.ops, op_record-.ops, op_radio-.ops, op_continuous-.ops
 	dc.w	op_loop-.ops, op_stage-.ops, op_mission-.ops
 
-	ifd	ARRET_HATARI
+	ifd	HATARI_STOP
 nf_id:	dc.w	$7300
 	rts
 nf_call:
@@ -180,7 +180,7 @@ enregistrer:
 	bra.s	.cmps
 .cmpf:	move.l	d5,(a3)
 	move.l	a2,pos_output
-	sub.l	#output,a2
+	sub.l	#out_buf,a2
 	cmp.l	#THRESHOLD,a2
 	blt.s	.f
 	bsr	write
@@ -192,15 +192,15 @@ enregistrer:
 
 ; output -> file
 write:
-	pea	output			; Fwrite
+	pea	out_buf			; Fwrite
 	move.l	pos_output,d0
-	sub.l	#output,d0
+	sub.l	#out_buf,d0
 	move.l	d0,-(sp)
 	move.w	fname,-(sp)
 	move.w	#$40,-(sp)
 	trap	#1
 	lea	12(sp),sp
-	move.l	#output,pos_output
+	move.l	#out_buf,pos_output
 	rts
 
 ; Hooks : sound (handle 1, 2, 3...), display (offset logged ; returns 0, 1, 0, 1...).
@@ -373,4 +373,4 @@ naff:		ds.w	1
 log:	ds.l	256
 origin:	ds.b	$10000
 state_mem:	ds.b	$10000
-output:		ds.b	BUFFER
+out_buf:		ds.b	BUFFER

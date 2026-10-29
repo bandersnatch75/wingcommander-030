@@ -12,7 +12,7 @@ main:
 	lea	state,a5
 	bsr	flight_factors_ready	; (table of the factors : flight.i)
 	lea	case,a4
-	lea	output,a3
+	lea	out_buf,a3
 	move.w	number,d7
 	bra	.rest
 .case:	move.w	(a4)+,d0
@@ -40,9 +40,9 @@ main:
 	tst.w	d0
 	bmi.s	.over
 	move.w	d0,d7
-	pea	output			; Fwrite
+	pea	out_buf			; Fwrite
 	move.l	a3,d0
-	sub.l	#output,d0
+	sub.l	#out_buf,d0
 	move.l	d0,-(sp)
 	move.w	d7,-(sp)
 	move.w	#$40,-(sp)
@@ -148,4 +148,4 @@ case	equ	state+$10002
 	section	bss
 entree:		ds.l	6
 resultat:	ds.l	4
-output:		ds.b	16*40000		; (40 000 cases at most)
+out_buf:		ds.b	16*40000		; (40 000 cases at most)

@@ -21,7 +21,7 @@ import flight  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 CASE = ROOT / "build/data/dspt.bin"
 TAB = ROOT / "build/data/geom_tab.bin"
-LEAVE = ROOT / "emu/hd/DSPT.BIN"
+OUTPUT_FILE = ROOT / "emu/hd/DSPT.BIN"
 OPS = {1: "fmul", 2: "fdiv", 3: "length"}
 
 
@@ -189,7 +189,7 @@ def compare():
         p += 4
         lots.append((op, [list(struct.unpack_from(">3l", d, p + 12 * k)) for k in range(n)]))
         p += 12 * n
-    s = LEAVE.read_bytes()
+    s = OUTPUT_FILE.read_bytes()
     total = sum(len(c) for _, c in lots)
     dsp = struct.unpack_from(f">{total}L", s, 0)
     m68 = struct.unpack_from(f">{total}L", s, 4 * total)

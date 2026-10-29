@@ -21,7 +21,7 @@ main:
 	add.l	d1,a0
 	move.w	(a0)+,number
 	move.l	a0,pcas
-	lea	output,a3
+	lea	out_buf,a3
 	move.l	a3,pos_output
 	move.w	number,d7
 	bra	.rest
@@ -87,9 +87,9 @@ main:
 	tst.w	d0
 	bmi.s	.over
 	move.w	d0,d7
-	pea	output			; Fwrite
+	pea	out_buf			; Fwrite
 	move.l	pos_output,d0
-	sub.l	#output,d0
+	sub.l	#out_buf,d0
 	move.l	d0,-(sp)
 	move.w	d7,-(sp)
 	move.w	#$40,-(sp)
@@ -202,4 +202,4 @@ states:		ds.l	1
 pcas:		ds.l	1
 pos_output:	ds.l	1
 state_mem:	ds.b	$10000
-output:		ds.b	128*12000
+out_buf:		ds.b	128*12000

@@ -20,7 +20,7 @@ import test_flight
 ROOT = Path(__file__).resolve().parents[2]
 STATES = ROOT / "build/data/states_real.npz"
 CASE = ROOT / "build/data/volo.bin"
-LEAVE = ROOT / "emu/hd/VOLO.BIN"
+OUTPUT_FILE = ROOT / "emu/hd/VOLO.BIN"
 NO = 0x7FFF
 NAMES = {1: "rotations", 2: "motion", 3: "actuator", 4: "setpoint", 5: "setpoint to",
         6: "afterburner", 7: "rotations, roll force", 8: "motion, C364 force"}
@@ -147,7 +147,7 @@ def compare():
     data = CASE.read_bytes()
     k = 2 + 0x10000 * len(states)
     n = struct.unpack_from(">H", data, k)[0]
-    output = LEAVE.read_bytes()
+    output = OUTPUT_FILE.read_bytes()
     if len(output) != 128 * n:
         print(f"VOLO.BIN : {len(output)} bytes, {128 * n} expected")
         return 1
