@@ -139,7 +139,6 @@ def main():
         for x in GAME:
             m.d[x] = now[x]
         m.out = []
-        m.debug = b.ticks >= int(os.environ.get("DEBUG_TICK", "999999"))
         st["ev"], st["k"] = (name, args, b.ticks), len(mpu)
         st["n"] += 1
         try:

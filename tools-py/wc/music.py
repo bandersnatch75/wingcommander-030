@@ -471,8 +471,6 @@ def F_ba2a(m):
                 F_ae88(m, c, 0)
             ev = st & 0xF0
             mine = m.w(ON) and m.ub(OWNER + c) == 1
-            if getattr(m, "debug", 0):
-                print("   ev", t, hex(st), hex(b), c, m.w(ON), m.ub(OWNER + c), m.b(PRIO + c))
             if ev in (0x80, 0x90):
                 v = track_byte(m, t)
                 if mine:
