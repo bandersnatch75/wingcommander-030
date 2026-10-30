@@ -239,6 +239,21 @@ def _mask(off, n=24):
     return [not any(EXE[off + k - j] == 0x9A for j in (3, 4) if k >= j) for k in range(n)]
 
 
+def _distinct(off, lim=64):
+    """Bytes to compare at the entry of off : 8, or up to the first byte (+1) that differs from another
+    place of WC.EXE starting with the same 8 bytes (relocated segments of the far calls ignored)."""
+    head, n, p = EXE[off:off + 8], 8, EXE.find(EXE[off:off + 8])
+    mask = _mask(off, lim)
+    while p != -1:
+        if p != off:
+            k = 8
+            while k < lim and (not mask[k] or EXE[p + k] == EXE[off + k]):
+                k += 1
+            n = max(n, min(k + 1, lim))
+        p = EXE.find(head, p + 1)
+    return n
+
+
 def address(b, off):
     if off < 0x20BC0:
         return b.base * 16 + off - 0x1200
@@ -443,10 +458,17 @@ def main():
         expected = EXE[off:off + 8]
         if 0x9A in expected[:5]:              # (far call : segment relocated in memory)
             expected = expected[:expected.index(0x9A) + 3]
+        nsig = _distinct(off)                 # (another function starting alike, 0x42df7 / 0x42ee7 : an
+        mask = _mask(off, nsig)               #  overlay moved under the hook ; compared up to the
+        longer = EXE[off:off + nsig]          #  first byte that differs)
 
         def f(mu, addr, size, _):
             if bytes(mu.mem_read(addr, len(expected))) != expected:
                 return
+            if nsig > 8:
+                got = mu.mem_read(addr, nsig)
+                if any(got[k] != longer[k] for k in range(nsig) if mask[k]):
+                    return
             sp = b.r('sp')
             words = struct.unpack("<HH" + "h" * (nargs + len(LONGS.get(off, ()))),
                                  mu.mem_read(b.r('ss') * 16 + sp, 4 + 2 * (nargs + len(LONGS.get(off, ())))))
@@ -494,6 +516,7 @@ def main():
         after = bytes(mu.mem_read(ds, 0x10000))
         model, nargs, render = FUNCTIONS[off]
         m = ia.Mem(before, test_flight.TABLES)
+        m.ds = b.base + bench.DGROUP          # (segment of the DGROUP : arguments of the displays)
         m.overs = iter(overs[k0:])
         m.sounds = iter(sounds[n0:])
         m.displays = iter(disps[a0:])
@@ -517,6 +540,10 @@ def main():
         if not ok:
             s[1] += 1
             if s[2] is None:
+                dump = __import__("os").environ.get("DUMP_GAP")   # DUMP_GAP=offset (hex) : DGROUP before and
+                if dump and int(dump, 16) == off:                 #  after its first gap -> gap_OFF.bin
+                    Path(f"gap_{off:x}.bin").write_bytes(bytes(before) + bytes(after)
+                                                       + struct.pack("<8h", *(list(args) + [0] * 8)[:8]))
                 s[2] = (b.step, args, [hex(x) for x in diff[:12]],
                         [(hex(x), before[x], after[x], m.d[x]) for x in diff[:6]],
                         (r, b.r('ax'), b.r('dx')) if render else None)
