@@ -1194,5 +1194,5 @@ in `CLAUDE.md` (Architecture decisions).
   (`0x40473`), TrainSim of the other pilots (`0x40c66`), the bar, the barracks, the next mission (series and mission
   of the state : `campaign_pos`). The scenes not done yet stop the game with a message (`NONMOD` 203 end of the
   campaign, 204 `0x35e33`, 205 medal, 206 cinematic of the end of a series) ; a mission missing from `mission.bin`
-  : 128. Enyo 2 (in `mission.bin`) : not playable yet (AI `0x4334e` order 6 of a type 13 ; file 28 blocks 21 and
-  37 missing from `images.bin` : `NONMOD` 61 at turn 28). Ejection : still the exit.
+  : 128. Enyo 2 : playable since 2026-10-30 (order 6 of the transport, see analysis.md) ; Enyo 3 and after :
+  not in `mission.bin` (128). Ejection with the pilot rescued : still the exit.

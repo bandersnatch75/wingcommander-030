@@ -1686,3 +1686,31 @@ captures every 60 ticks).
 ## Routines
 | address | name | role |
 |---|---|---|
+
+## Enyo 2 : the transport (2026-10-30)
+- **Order 6 of a big ship** (type 13 ; `0x4334e` : orders by a table : -1 `0x43323`, 5 `0x41f68`, 6 **`0x42a64`**, 7
+  `0x42ad1`, 10 `0x41ea8`, the others by ship_class : 0xF / 0x10 `0x43259`, 0xE, 0x11-0x15 `0x432f1`, else a
+  generic one). `0x42a64` by the stage (C364) : -1 -> stage 0, first point (`0x4624e` : team 0, the list C462
+  from the chosen point C684 - 1 ; `0x46164` : team 1 the point of its wave, else the next point of the list
+  from C8AE + i + 1 : kind 0 its position D263, kind 1 the ship of the wave D25D or the point of that wave) ;
+  0 `0x4283b` : `0x462c6` (disappears one time in 8 when a wave with an enemy waits near it and it is beyond
+  10 000 of the player : `0x6dd3`, `0x46277`, `0x2e7c5(-1, i)`), own orders C236 & 7 = 6 : closest enemy
+  within 15 000 as target, speed (cruise, half or maximum), own orders 2 : towards CA6A + 0xC i, within 1 500 :
+  `0x22bb7` (team 0), its point = that of the order (ADC4, `0x26ec9`) : stage 1, state 5, else the next point ;
+  1 `0x4296b` : waits (C34E up to 0x19, 0xFA for team 1), then faces the player, stage 6 and afterburner when
+  20 steps more pass or the player faces it within 6 000 ; 6 `0x42a39` : maximum speed, at the 5th step **the
+  jump** `0x30325` (view filled with 2E17 : the flash ; object of type 0x39 at its place and speed, then the
+  ship : manoeuvre 1, BB8E = 6) ; others : tactical mode -1 (`0x41e94`).
+- **Big ship destroyed** : `0x2e449` : 4 secondary explosions (`0x2d666` : object of type 0x32 at its place +
+  a random vector of radius / 4 to radius / 2, `0x27167`), BB8E = class +0x10 / 4 + 8 ; agony (`0x2acf9`, state 9) :
+  at BB8E = 7 the main explosion (`0x2e36e`, `0x2e67f`), else secondary ones while `0xae23(100)` < 50.
+  **Damage** (`0x2d78b`) : accumulated in C17A (team 1 : damage / 8 ; a shooter without an enemy within 10 000 :
+  the ships of the other team take it as target, one time in two, `0x2d723` ; else damage / 10, radio
+  message 4 one time in 30 or so) ; past the class +0x10 : destroyed, else a secondary explosion.
+- Tactical modes of order 2 (`0x42df7`) : 9 `0x421cd` ; 0, 2, 3, 5, 7 and others : mode -1.
+- Bench : the original's debugging options (argument `Origin`, then `s`n series, `m`n mission, `300C` = 1 :
+  "Continue Campaign" -> the barracks ; `w`, `l`, `t`... ; `bench.py` : `WC_ARGS`) ; `scripts/enyo2.txt`.
+  Checked : against the original (`WC_ARGS="Origin s1 m1" check_ia.py -s tools-py/wc/scripts/enyo2.txt -g -q
+  900 1` : `0x42a64`, `0x4283b`, `0x462c6` 225 calls, all the functions 0 gap) ; 68030 against the model
+  (`MISSION=1 [AUTO=50] aff68.py c 3000`, seeds 1 to 3 : 0 gap, the transport destroyed included). Not met yet :
+  stages 1 and 6 (the jump) : the transport escorted to its last point.
