@@ -4168,12 +4168,20 @@ F_42df7:
 .d:	cmp.w	#1,d0
 	beq	.e
 	cmp.w	#8,d0
-	bne	.nm
+	bne	.g
 .e:	move.w	d4,d0
 	move.w	d5,d1
 	bsr	F_42d29
+	bra	.f
+.g:	cmp.w	#9,d0
+	bne	.h
+	move.w	d4,d0
+	bsr	F_421cd
+	bra	.f
+.h:	move.w	d4,d0			; (the other modes : mode -1, 0x41e94)
+	moveq	#-1,d1
+	bsr	F_457a6
 .f:	LEAVE
-.nm:	NONMOD	6
 ; d0.w = i : decision of a ship at each step (sequencer, then the order).
 F_4310f:
 	ENTER
@@ -4998,7 +5006,8 @@ F_42ee7:
 	bsr	F_457a6
 .f:	LEAVE
 ; d0.w = i : decision of a big ship (type 13) : sequencer, then the order ; without order (-1) :
-; nothing, except class 0x15 (not modelled) ; 5 : 0x41f68 ; the others : not modelled (0x4334e).
+; nothing, except class 0x15 (not modelled) ; 5 : 0x41f68 ; 6 : 0x42a64 ; the others : not modelled
+; (0x4334e).
 F_4334e:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -5013,12 +5022,392 @@ F_4334e:
 	bne	.f
 	NONMOD	11			; big ship of class 0x15 (0x43323)
 .o5:	cmp.w	#5,d0
-	bne	.nm
+	bne	.o6
 	move.w	d4,d0
 	bsr	F_41f68
+	bra	.f
+.o6:	cmp.w	#6,d0
+	bne	.nm
+	move.w	d4,d0
+	bsr	F_42a64
 .f:	move.l	(sp)+,d4
 	rts
 .nm:	NONMOD	12			; order of a big ship (0x4334e)
+
+; --- order 6 : travel along the navigation points, then jump out (transport of Enyo 2) ---------------
+; a0, a1 = points (3 longs) -> d0 = 1 if they are equal (0x26ec9).
+F_26ec9:
+	moveq	#3-1,d1
+.c:	cmpm.l	(a0)+,(a1)+
+	bne.s	.n
+	dbra	d1,.c
+	moveq	#1,d0
+	rts
+.n:	moveq	#0,d0
+	rts
+
+; d0.w = i, d1.w = w -> d0 = 1 if wave w (687C + 0x4D w) has a ship (+0x39 + 2 k : record, -1 none) of
+; another team than i (0x46277).
+F_46277:
+	OW	O_TEAM,d0,d2
+	muls.w	#$4d,d1
+	lea	$68b5(a5,d1.l),a0
+	moveq	#10-1,d1
+.s:	move.w	(a0)+,d0
+	cmp.w	#-1,d0
+	beq.s	.n
+	muls.w	#$2a,d0
+	cmp.w	$6e82(a5,d0.l),d2
+	bne.s	.y
+.n:	dbra	d1,.s
+	moveq	#0,d0
+	rts
+.y:	moveq	#1,d0
+	rts
+
+; d0.w = i -> d0 = first of the 16 waves waiting (+0x1e = 1) whose point (+0x1f) is within +0x2b of i
+; (0x6d95 : saturated integer), else the current wave C178 (0x6dd3 ; like F_6e09).
+F_6dd3:
+	movem.l	d4-d5/a2,-(sp)
+	lea	-16(sp),sp
+	move.w	d0,12(sp)		; (i)
+	moveq	#0,d4			; v
+	move.l	#$687c,d5		; f
+.v:	cmp.b	#1,$1e(a5,d5.l)
+	bne	.n
+	lea	$1f(a5,d5.l),a0
+	move.w	12(sp),d0
+	OV	O_POS,d0,a1,d1
+	move.l	sp,a2
+	moveq	#3-1,d1
+.d:	move.l	(a0)+,d0
+	sub.l	(a1)+,d0
+	move.l	d0,(a2)+
+	dbra	d1,.d
+	move.l	sp,a0
+	bsr	m_long
+	bsr	en_word
+	cmp.w	$2b(a5,d5.l),d0
+	blt	.t
+.n:	add.l	#$4d,d5
+	addq.w	#1,d4
+	cmp.w	#16,d4
+	blt	.v
+	move.w	$c178(a5),d4
+.t:	move.w	d4,d0
+	ext.l	d0
+	lea	16(sp),sp
+	movem.l	(sp)+,d4-d5/a2
+	rts
+
+; d0.w = i, d1.w = j -> d0 = 1 if i disappears (0x462c6) : without its own orders (C236 & 7 = 0), team other
+; than 1, one time in 8 (0x86b6(8) = 0) : a wave other than the current one (0x6dd3) waiting near it with an
+; enemy, and i beyond 10 000 of j : 0x2e7c5(-1, i).
+F_462c6:
+	ENTER
+	move.w	d0,d4
+	move.w	d1,d5
+	OB	O_C236,d4,d0
+	and.w	#7,d0
+	bne	.no
+	OW	O_TEAM,d4,d0
+	cmp.w	#1,d0
+	beq	.no
+	moveq	#8,d0
+	bsr	m_random
+	tst.w	d0
+	bne	.no
+	move.w	d4,d0
+	bsr	F_6dd3
+	move.w	d0,d6
+	cmp.w	$c178(a5),d6
+	beq	.no
+	move.w	d4,d0
+	move.w	d6,d1
+	bsr	F_46277
+	tst.w	d0
+	beq	.no
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_27e1d
+	cmp.w	#$2710,d0
+	ble	.no
+	moveq	#-1,d0
+	move.w	d4,d1
+	bsr	F_2e7c5
+	moveq	#1,d0
+	bra	.f
+.no:	moveq	#0,d0
+.f:	LEAVE
+
+; d0.w = i, a0 = point : next point of i -> point (0x46164) : team 1 : the point of its wave (689B + 0x4D
+; [D3E6 + 2 i]) ; else the next navigation point of the list (C462 + k, from C8AE + i + 1, 16 at most) :
+; kind 0 (D25B + 0x19 n) its position (D263), kind 1 the ship of the wave D25D (0x45353), or the point of
+; that wave ; C8AE + i = k.
+F_46164:
+	ENTER
+	move.w	d0,d4
+	move.l	a0,a2			; (the point)
+	OW	O_TEAM,d4,d0
+	cmp.w	#1,d0
+	bne.s	.l
+	OW	O_GROUP,d4,d0
+	muls.w	#$4d,d0
+	lea	$689b(a5,d0.l),a0
+	bra.s	.cp
+.l:	OB	O_C8AE,d4,d5		; k
+.k:	addq.w	#1,d5
+	cmp.w	#16,d5
+	bge.s	.f
+	move.b	$c462(a5,d5.w),d0
+	ext.w	d0
+	muls.w	#$19,d0			; n
+	move.w	$d25b(a5,d0.l),d1
+	beq.s	.k0
+	cmp.w	#1,d1
+	bne.s	.k
+	move.b	$d25d(a5,d0.l),d0
+	ext.w	d0
+	move.w	d0,d6			; wave
+	bsr	F_45353
+	cmp.w	#-1,d0
+	bne.s	.s
+	move.w	d6,d0
+	muls.w	#$4d,d0
+	lea	$689b(a5,d0.l),a0
+	bra.s	.set
+.s:	OV	O_POS,d0,a0,d1
+	bra.s	.set
+.k0:	lea	$d263(a5,d0.l),a0
+.set:	OBS	O_C8AE,d4,d5,d0
+.cp:	move.l	(a0)+,(a2)+
+	move.l	(a0)+,(a2)+
+	move.l	(a0),(a2)
+.f:	LEAVE
+
+; d0.w = i, a0 = point : team 0 : the list starts again from the chosen point (C684 - 1) ; next point
+; (0x46164) (0x4624e).
+F_4624e:
+	move.l	d4,-(sp)
+	move.w	d0,d4
+	OW	O_TEAM,d4,d1
+	tst.w	d1
+	bne.s	.n
+	move.b	$c684(a5),d1
+	subq.b	#1,d1
+	OBS	O_C8AE,d4,d1,d2
+.n:	move.w	d4,d0
+	move.l	(sp)+,d4
+	bra	F_46164
+
+; d0.w = i : jump out (0x30325) : the view filled with 2E17 (flash : disp_flash), B4 = 1 ; new object
+; (0x286b8) of type 0x39 (0x2cacc, shooter C30E + i) at the place and speed of i, then i : manoeuvre 1,
+; BB8E = 6 ; without a free object, i itself becomes the type 0x39.
+F_30325:
+	ENTER
+	move.w	d0,d4
+	move.l	#$30325,d0
+	bsr	call_display
+	move.w	#1,$b4(a5)
+	bsr	F_286b8
+	move.w	d0,d5
+	OB	O_SHOOTER,d4,d2
+	cmp.w	#-1,d5
+	beq.s	.x
+	move.w	d5,d0
+	moveq	#$39,d1
+	bsr	F_2cacc
+	OV	O_POS,d4,a0,d0
+	OV	O_POS,d5,a1,d0
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0),(a1)
+	OV	O_SPEED,d4,a0,d0
+	OV	O_SPEED,d5,a1,d0
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0),(a1)
+	OWS	O_MANOEUVRE,d4,#1,d0
+	OWS	O_BB8E,d4,#6,d0
+	bra.s	.f
+.x:	move.w	d4,d0
+	moveq	#$39,d1
+	bsr	F_2cacc
+.f:	LEAVE
+
+; d0.w = i : order 6, stage 0 (0x4283b) : (0x462c6) ; own orders 6 : closest enemy within 15 000 as target ;
+; no target : cruise speed, else perception, half speed if it faces it (cos > 65), maximum speed
+; otherwise ; own orders 2 : towards its point (CA6A + 0xC i), within 1 500 : team 0 : arrival at the point
+; of the list (0x22bb7) ; point = that of the order (ADC4) : stage 1, state 5 ; else the next point (0x46164).
+F_4283b:
+	ENTER
+	move.w	d0,d4
+	moveq	#0,d1
+	bsr	F_462c6
+	tst.w	d0
+	bne	.f
+	OB	O_C236,d4,d5
+	and.w	#7,d5			; (own orders)
+	cmp.w	#6,d5
+	bne.s	.t
+	move.w	d4,d0
+	move.w	#$3a98,d1
+	bsr	F_45a56
+	OBS	O_TARGET,d4,d0,d1
+.t:	OB	O_TARGET,d4,d1
+	cmp.w	#-1,d1
+	bne.s	.p
+	move.w	d4,d0
+	bsr	F_4593e
+	bra.s	.o
+.p:	move.w	d4,d0
+	bsr	F_27ead
+	cmp.w	#$41,G_COS_I(a5)
+	ble.s	.m
+	move.w	d4,d0
+	bsr	F_4590e
+	bra.s	.o
+.m:	move.w	d4,d0
+	bsr	F_4596c
+.o:	cmp.w	#2,d5
+	bne	.f
+	OV	$ca6a,d4,a2,d0		; (its point)
+	move.w	d4,d0
+	bsr	F_45440
+	tst.w	d0
+	beq.s	.d
+	move.w	d4,d0
+	move.l	a2,a0
+	bsr	p_aim_point
+.d:	move.w	d4,d0
+	move.l	a2,a0
+	bsr	F_27de1
+	cmp.w	#$5dc,d0
+	bge	.f
+	OW	O_TEAM,d4,d0
+	tst.w	d0
+	bne.s	.e
+	OB	O_C8AE,d4,d0
+	move.b	$c462(a5,d0.w),d0
+	ext.w	d0
+	moveq	#1,d1
+	bsr	nav_22bb7
+.e:	move.l	a2,a0
+	OV	$adc4,d4,a1,d0
+	bsr	F_26ec9
+	tst.w	d0
+	beq.s	.n
+	move.w	d4,d0
+	moveq	#1,d1
+	bsr	F_457fa
+	move.w	d4,d0
+	moveq	#5,d1
+	bsr	F_4588f
+	bra.s	.f
+.n:	move.w	d4,d0
+	move.l	a2,a0
+	bsr	F_46164
+.f:	LEAVE
+
+; d0.w = i : order 6, stage 1, waiting at the point (0x4296b) : set point not zero -> state 6 ; counter C34E
+; + 1, up to 0xFA (team 1) or 0x19 ; then perception of the player : facing him (cos > 90) with its angles
+; reached : new yaw 0x44de3(30) ; past 20 more steps, or the player facing it (cos > 80) within 6 000 :
+; stage 6, afterburner (0x2f80d(i, 10)).
+F_4296b:
+	ENTER
+	move.w	d0,d4
+	OL	O_SETPOINT,d4,d0
+	tst.l	d0
+	beq.s	.c
+	move.w	d4,d0
+	moveq	#6,d1
+	bsr	F_4588f
+	bra	.f
+.c:	move.w	d4,d1
+	add.w	d1,d1
+	addq.w	#1,O_C34E(a5,d1.w)
+	move.w	O_C34E(a5,d1.w),d5	; (counter)
+	moveq	#$19,d6
+	OW	O_TEAM,d4,d0
+	cmp.w	#1,d0
+	bne.s	.l
+	move.w	#$fa,d6			; (limit)
+.l:	cmp.w	d6,d5
+	ble	.f
+	move.w	d4,d0
+	moveq	#0,d1
+	bsr	F_27ead
+	cmp.w	#$5a,G_COS_I(a5)
+	ble.s	.g
+	move.w	d4,d0
+	bsr	F_45440
+	tst.w	d0
+	beq.s	.g
+	moveq	#$1e,d0
+	bsr	F_44de3
+	OWS	O_AIMED_L,d4,d0,d1
+	bra.s	.f
+.g:	add.w	#$14,d6
+	cmp.w	d6,d5
+	bgt.s	.go
+	cmp.w	#$50,G_COS_J(a5)
+	ble.s	.f
+	cmp.w	#$1770,G_DIST(a5)
+	bge.s	.f
+.go:	move.w	d4,d0
+	moveq	#6,d1
+	bsr	F_457fa
+	move.w	d4,d0
+	moveq	#$a,d1
+	bsr	F_2f80d
+.f:	LEAVE
+
+; d0.w = i : order 6, stage 6 (0x42a39) : maximum speed ; at the 5th step, the jump (0x30325).
+F_42a39:
+	move.l	d4,-(sp)
+	move.w	d0,d4
+	bsr	F_4596c
+	move.w	d4,d1
+	add.w	d1,d1
+	move.w	O_C34E(a5,d1.w),d0
+	addq.w	#1,O_C34E(a5,d1.w)
+	cmp.w	#4,d0
+	bne.s	.f
+	move.w	d4,d0
+	bsr	F_30325
+.f:	move.l	(sp)+,d4
+	rts
+
+; d0.w = i : order 6 according to the stage (C364) : -1 stage 0 and first point (0x4624e) ; 0 (0x4283b) ;
+; 1 (0x4296b) ; 6 (0x42a39) ; others : tactical mode -1 (0x41e94) (0x42a64).
+F_42a64:
+	move.l	d4,-(sp)
+	move.w	d0,d4
+	OW	O_C364,d4,d1
+	cmp.w	#-1,d1
+	bne.s	.s0
+	moveq	#0,d1
+	bsr	F_457fa
+	move.w	d4,d0
+	OV	$ca6a,d4,a0,d1
+	bsr	F_4624e
+	bra.s	.f
+.s0:	tst.w	d1
+	bne.s	.s1
+	bsr	F_4283b
+	bra.s	.f
+.s1:	cmp.w	#1,d1
+	bne.s	.s6
+	bsr	F_4296b
+	bra.s	.f
+.s6:	cmp.w	#6,d1
+	bne.s	.m
+	bsr	F_42a39
+	bra.s	.f
+.m:	moveq	#-1,d1
+	bsr	F_457a6
+.f:	move.l	(sp)+,d4
+	rts
 ; d0.w = i, d1.w = j, d2.w = d (unsigned) : join j.
 F_42caa:
 	movem.l	d4-d6,-(sp)

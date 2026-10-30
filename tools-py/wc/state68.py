@@ -96,6 +96,7 @@ GLOBALS = (
     (0x2E10, 2, 2), (0x65A, 1, 2), (0x656, 1, 2), (0x658, 1, 2), (0x39A4, 1, 2), (0x39A2, 1, 2), (0x3BEF, 4, 2), (0x3BFF, 4, 2), (0x2E06, 1, 2), (0x9D76, 1, 4), (0x31C2, 1, 2),
     (0xBFF6, 1, 2), (0x8501, 1, 2), (0x1114, 1, 2), (0xC9D, 1, 2), (0xC2, 1, 2), (0x6643, 1, 2),
     (0xCA46, 2, 2), (0x3004, 1, 2), (0x300C, 1, 2), (0xC178, 1, 2), (0x6626, 1, 2), (0x662E, 1, 2),
+    (0x704, 1, 2),                                 # (autopilot : places in the line, 0x210be)
     # display of the flight (pilots.i, text.i, cockpit.i, instruments.i, departure.i ; world.py)
     (0xBE, 1, 2), (0xB04, 1, 2), (0x70A, 2, 4), (0x75F, 2, 4), (0x767, 1, 2), (0x77B, 1, 2),
     (0x77D, 1, 2), (0x794, 9, 2),                 # symbol of the locking, rectangles of the marks

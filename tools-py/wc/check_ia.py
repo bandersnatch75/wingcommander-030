@@ -115,7 +115,10 @@ FUNCTIONS = {
     0x54AA: (mission.F_54aa, 0, 0), 0x74E5: (mission.F_74e5, 4, 0),
     # end of the mission : release, records, summary
     0x3F63C: (mission.F_3f63c, 0, 0), 0x3EF82: (mission.F_3ef82, 0, 0), 0x3F66B: (mission.F_3f66b, 0, 0),
-    0x40143: (mission.F_40143, 0, 0), 0x40120: (mission.F_40120, 3, 0), 0x40301: (mission.F_40301, 0, 0), 0x40473: (mission.F_40473, 0, 0), 0x40C66: (mission.F_40c66, 0, 0),
+    0x40143: (mission.F_40143, 0, 0),
+    0x42A64: (ia.F_42a64, 1, 0), 0x4283B: (ia.F_4283b, 1, 0), 0x4296B: (ia.F_4296b, 1, 0), 0x42A39: (ia.F_42a39, 1, 0),
+    0x30325: (ia.F_30325, 1, 0), 0x462C6: (ia.F_462c6, 2, 16), 0x46164: (ia.F_46164, 2, 0), 0x4624E: (ia.F_4624e, 2, 0),
+    0x46277: (ia.F_46277, 2, 16), 0x26EC9: (ia.F_26ec9, 2, 16), 0x40120: (mission.F_40120, 3, 0), 0x40301: (mission.F_40301, 0, 0), 0x40473: (mission.F_40473, 0, 0), 0x40C66: (mission.F_40c66, 0, 0),
     0x4026E: (mission.F_4026e, 0, 16), 0x402AF: (mission.F_402af, 0, 16),
     0x2A9A6: (ia.F_2a9a6, 0, 0), 0x2F87D: (ia.F_2f87d, 1, 0), 0x44DE3: (ia.F_44de3, 1, 16),
     0x26BDA: (ia.F_26bda, 1, 32), 0x4522E: (ia.F_4522e, 2, 0), 0x27F90: (ia.F_27f90, 2, 16),
@@ -141,7 +144,7 @@ FUNCTIONS = {
     0x8EE0: (ia.F_8ee0, 2, 16), 0x28434: (ia.F_28434, 1, 16),
     # lifetime, explosions
     0x2ACF9: (ia.F_2acf9, 0, 0), 0x286B8: (ia.F_286b8, 0, 16),
-    0x2E647: (ia.F_2e647, 1, 16), 0x2E67F: (ia.F_2e67f, 2, 0), 0x2E449: (ia.F_2e449, 1, 16),
+    0x2E647: (ia.F_2e647, 1, 16), 0x2E67F: (ia.F_2e67f, 2, 0), 0x2E449: (ia.F_2e449, 1, 16), 0x2D666: (ia.F_2d666, 1, 16), 0x2D723: (ia.F_2d723, 1, 0),
     0x2E7C5: (ia.F_2e7c5, 2, 16), 0x2E03B: (ia.F_2e03b, 1, 0),
     # shot that hits
     0x2B89D: (ia.F_2b89d, 1, 0), 0x28802: (ia.F_28802, 3, 0), 0x2CFD7: (ia.F_2cfd7, 1, 0),

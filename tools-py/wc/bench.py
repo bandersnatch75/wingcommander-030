@@ -9,6 +9,7 @@
 #   TICKS : ticks of 60 Hz after the script ; -s : inputs (Bench.play ; tools-py/wc/scripts/) ;
 #   -i : a PNG capture every 60 ticks ; -p : DGROUP at the entry of each flight step
 #   (reading : state.py). Example : bench.py -s tools-py/wc/scripts/simulator.txt -p states.npz
+#   WC_ARGS : command line of WC.EXE ("Origin" : debugging options ; s n : series, m n : mission, 300C = 1).
 import atexit
 import os
 import struct
@@ -183,8 +184,10 @@ class Bench:
         psp[0:2] = b"\xcd\x20"
         struct.pack_into("<H", psp, 2, END_MEM)
         struct.pack_into("<H", psp, 0x2C, env)
-        psp[0x80] = 0
-        psp[0x81] = 0x0D
+        args = __import__("os").environ.get("WC_ARGS", "")   # WC_ARGS : command line (e.g. "Origin s1 m1" :
+        tail = (" " + args if args else "").encode()          #  debugging mode, series 1, mission 1)
+        psp[0x80] = len(tail)
+        psp[0x81:0x81 + len(tail) + 1] = tail + b"\r"
         self.mu.mem_write(SEG_PSP * 16, bytes(psp))
         self.blocks[SEG_PSP] = END_MEM - SEG_PSP      # the program has all the memory (DOS)
         self.dta = (SEG_PSP, 0x80)

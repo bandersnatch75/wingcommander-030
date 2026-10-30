@@ -325,7 +325,7 @@ DISPLAYS = {
     0x3F068: lambda m, c: cockpit.F_3f068(m, c),
     0x3EA73: lambda m, v: instruments.F_3ea73(m, v),
     0x5415: lambda m: P.tm_fill(m, 0xA812, m.b(0x2E25) & 0xFF),
-    0x7A5E: lambda m: P.tm_fill(m, 0xA812, m.b(0x2E25) & 0xFF),
+    0x7A5E: lambda m, *a: P.tm_fill(m, a[0] if a else 0xA812, (a[1] if a else m.b(0x2E25)) & 0xFF),
     0x8818: lambda m: view.F_8818(m),
     0x8939: lambda m: view.F_8939_pc(m),
     0x8897: lambda m: view.F_8897_pc(m),
@@ -386,7 +386,8 @@ def scrn(m):
     return im
 
 
-CAMPAIGN = (1, 0)                        # campaign mission played (series, number : Enyo 1)
+CAMPAIGN = (1, int(__import__("os").environ.get("MISSION", "0")))   # campaign mission played (series,
+                                                                    #  number : MISSION=n, Enyo 1 by default)
 
 
 def opponent(x):

@@ -2279,7 +2279,24 @@ F_2acf9:
 	bne	.v8
 	cmp.w	#13,O_TYPE(a5,d7.w)
 	bne	.v8
-	NONMOD	40
+	cmp.w	#7,O_BB8E(a5,d7.w)	; agony of a big ship : the main explosion at 7 (0x2e36e,
+	bne.s	.va			;  0x2e67f), else secondary ones while 0xae23(100) < 50 (0x2d666)
+	move.w	d4,d0
+	bsr	F_2e36e
+	move.w	d4,d0
+	bsr	fiche
+	move.w	$12(a0),d1
+	move.w	d4,d0
+	bsr	F_2e67f
+	bra	.v8
+.vs:	move.w	d4,d0
+	bsr	F_2d666
+.va:	moveq	#100,d0
+	moveq	#0,d1
+	bsr	F_ae23
+	cmp.w	#50,d0
+	bcs.s	.vs
+	bra	.v8
 .v0:	tst.w	O_BB8E(a5,d7.w)
 	bne	.v8
 	cmp.w	#9,O_STATE(a5,d7.w)
@@ -2710,7 +2727,48 @@ F_2d78b:
 	move.w	$10(a0),a3		; lim
 	cmp.w	#13,O_TYPE(a5,d7.w)
 	bne	.a
-	NONMOD	51
+	cmp.w	#1,O_TEAM(a5,d7.w)	; big ship : damage accumulated (C17A), destroyed past the limit
+	bne.s	.bf
+	move.w	d6,d0			; (enemy : damage / 8 ; its shooter alone : the ships of the other
+	asr.w	#3,d0			;  team may take it as target, 0x2d723)
+	cmp.w	#1,d0
+	bge.s	.b1
+	moveq	#1,d0
+.b1:	add.w	d0,O_C17A(a5,d7.w)
+	cmp.w	#-1,d4
+	beq.s	.bl
+	cmp.w	#10,d4
+	bge.s	.bl
+	move.w	d4,d0
+	move.w	#10000,d1
+	bsr	F_45afa
+	tst.w	d0
+	bne.s	.bl
+	move.w	d4,d0
+	bsr	F_2d723
+	bra.s	.bl
+.bf:	move.w	d6,d0			; (friend : damage / 10 ; radio message 4 one time in 30 or so)
+	ext.l	d0
+	divs.w	#10,d0
+	cmp.w	#1,d0
+	bge.s	.b2
+	moveq	#1,d0
+.b2:	add.w	d0,O_C17A(a5,d7.w)
+	move.w	#1000,d0
+	bsr	m_random
+	cmp.w	#$23,d0
+	bge.s	.bl
+	tst.w	d4
+	beq.s	.bl
+	move.w	d5,d0
+	moveq	#4,d1
+	bsr	F_24410
+.bl:	move.w	O_C17A(a5,d7.w),d0
+	cmp.w	a3,d0
+	bge	.det
+	move.w	d5,d0
+	bsr	F_2d666
+	bra	.zero
 .a:	cmp.b	#-1,O_D1A2(a5,d5.w)
 	beq	.b
 	ext.l	d6			; named pilot : 3 or 4 hits at most
@@ -3379,7 +3437,18 @@ p_explosion_ship:
 	move.b	#3,$6ea6(a5,d0.l)
 	cmp.w	#13,O_TYPE(a5,d7.w)
 	bne	.e
-	NONMOD	61
+	moveq	#4-1,d6			; big ship : 4 secondary explosions (0x2d666), BB8E from its class
+.x:	move.w	d4,d0
+	bsr	F_2d666
+	dbra	d6,.x
+	move.w	d4,d0
+	bsr	fiche
+	move.w	$10(a0),d0
+	asr.w	#2,d0
+	addq.w	#8,d0
+	move.w	d0,O_BB8E(a5,d7.w)
+	move.w	d4,d6			; r = s
+	bra.s	.sc
 .e:	move.w	d4,d0
 	bsr	F_2e36e
 	move.w	d0,d6			; r
@@ -3388,7 +3457,7 @@ p_explosion_ship:
 	move.w	$12(a0),d1
 	move.w	d4,d0
 	bsr	F_2e67f
-	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d7.w)
+.sc:	cmp.w	#NO_SCREEN,O_SCREEN_X(a5,d7.w)
 	beq	.f
 	moveq	#4,d0
 	move.w	d4,d1
@@ -3397,6 +3466,76 @@ p_explosion_ship:
 .f:	move.w	d6,d0
 	ext.l	d0
 	LEAVE
+; d0.w = s : the ships in flight (type >= 12, state != 9) of another team than s take s as target, each
+; one time in two (rand() of C) (0x2d723).
+F_2d723:
+	movem.l	d4-d5,-(sp)
+	move.w	d0,d4
+	add.w	d4,d4
+	move.w	O_TEAM(a5,d4.w),d4	; (team of s)
+	move.w	d0,-(sp)
+	moveq	#0,d5
+.i:	move.w	d5,d1
+	add.w	d1,d1
+	cmp.w	#12,O_TYPE(a5,d1.w)
+	blt.s	.n
+	cmp.w	#9,O_STATE(a5,d1.w)
+	beq.s	.n
+	cmp.w	O_TEAM(a5,d1.w),d4
+	beq.s	.n
+	bsr	percent
+	cmp.w	#50,d0
+	bge.s	.n
+	move.b	1(sp),O_TARGET(a5,d5.w)
+.n:	addq.w	#1,d5
+	cmp.w	#10,d5
+	blt.s	.i
+	addq.l	#2,sp
+	movem.l	(sp)+,d4-d5
+	rts
+
+; d0.w = s : secondary explosion of the big ship s (0x2d666) : new object (0x286b8) of type 0x32 (0x2cacc,
+; shooter s), C6D2 x 4, speed of s, BB8E = 6, at the place of s + a random vector (radius / 4 to radius
+; / 2, random sign, << 8 : 0x27167) -> d0 = 1, 0 without a free object.
+F_2d666:
+	ENTER
+	move.w	d0,d4
+	bsr	F_286b8
+	move.w	d0,d5
+	cmp.w	#-1,d5
+	beq	.no
+	moveq	#$32,d1
+	move.w	d4,d2
+	bsr	F_2cacc
+	move.w	d5,d1
+	add.w	d1,d1
+	move.w	O_SIZE(a5,d1.w),d0
+	lsl.w	#2,d0
+	move.w	d0,O_SIZE(a5,d1.w)
+	OV	O_SPEED,d4,a0,d0
+	OV	O_SPEED,d5,a1,d0
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0),(a1)
+	OWS	O_BB8E,d5,#6,d0
+	OV	O_POS,d4,a2,d0		; (place of s)
+	OV	O_POS,d5,a3,d0		; (place of the new object)
+	OW	O_RADIUS,d4,d6
+	moveq	#3-1,d7
+.c:	move.w	d6,d0
+	asr.w	#2,d0
+	move.w	d6,d1
+	asr.w	#1,d1
+	bsr	random_sign
+	asl.l	#8,d0
+	add.l	(a2)+,d0
+	move.l	d0,(a3)+
+	dbra	d7,.c
+	moveq	#1,d0
+	bra.s	.f
+.no:	moveq	#0,d0
+.f:	LEAVE
+
 ; d0.w = s, a0 = record of its class : end of 0x2cacc for a ship (shields, armour,
 ; energy, damage at 0, maximum speed, pilot, weapons ; player : selected weapons).
 p_record_ship:

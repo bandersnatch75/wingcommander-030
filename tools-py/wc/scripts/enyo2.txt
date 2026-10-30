@@ -1,0 +1,9 @@
+# Mission 2 of Enyo (series 1, mission 1) in the bench : WC_ARGS="Origin s1 m1" (debugging options of
+# WC.EXE : series 1, mission 1, 300C = 1), then Esc x 3 (introduction), "Continue Campaign" -> the
+# barracks, "Mission Hangar" (300, 50) : briefing, take-off, the flight.
+400 key esc
++150 key esc
++150 key esc
++150 click 170 98              # Continue Campaign
++300 click 300 50              # Mission Hangar : briefing
++7000

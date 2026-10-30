@@ -356,6 +356,8 @@ F_4549b:				; (radio.i, debriefing.i : not here ; the sound's director, which
 F_6f38:					;  calls them, does nothing without a card : 772C = 0)
 	moveq	#0,d0
 	rts
+nav_22bb7:				; (instruments.i : not here ; order 6 of a transport, campaign only :
+	NONMOD	207			;  not in the TrainSim)
 
 	section	data
 name:	dc.b	"IAT.BIN",0

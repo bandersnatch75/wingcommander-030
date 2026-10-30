@@ -176,6 +176,15 @@ disp_fill_view:
 	bsr	col_bg
 	bra	tm_fill
 
+; 0x30325 (jump out) : the view filled with 2E17 (the original : [7A5E](A812, [2E17])).
+disp_flash:
+	move.w	#C_VIEW,p_desc
+	clr.w	p_dclip
+	moveq	#0,d0
+	move.b	$2E17(a5),d0
+	move.w	d0,p_col
+	bra	tm_fill
+
 ; --- view on screen, texts of the TrainSim -------------------------------------------------------------
 ; 0x53bb : view copied to the screen (segments of the entry [3BEC] of the table of the views).
 disp_53bb:
@@ -1795,6 +1804,7 @@ disp_table:
 	dc.l	$3C000,disp_3c000
 	dc.l	$5363,disp_5363
 	dc.l	$5386,view_5386
+	dc.l	$30325,disp_flash
 	dc.l	0
 
 	section	bss
