@@ -1186,3 +1186,7 @@ in `CLAUDE.md` (Architecture decisions).
   faster. The player's state at the start of mission 1 (Hornet, shields 40 / 40, armour 45 / 40 / 30 / 30) :
   identical to the original's.
 - **Decision (owner, 2026-10-29)** : the flight stays at 25 steps/s (not the original's ~21.4).
+- **2026-10-30** : after the player's funeral, the original goes back to the introduction with its DGROUP as
+  the flight left it ; `VOL.PRG` goes back to it from the starting state (`state_start` : like a new launch,
+  the MT-32 player removed and installed again), the path checked from the start. Landing and ejection : still the
+  exit (the campaign's next mission : not yet).

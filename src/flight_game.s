@@ -105,16 +105,7 @@ main:
 	bsr	alloc_margin_tt
 	beq	.memoire
 	move.l	d0,screen_back
-	lea	payload,a0		; starting state
-	lea	state_mem,a1
-	move.w	#$10000/16-1,d0
-.cp:	move.l	(a0)+,(a1)+
-	move.l	(a0)+,(a1)+
-	move.l	(a0)+,(a1)+
-	move.l	(a0)+,(a1)+
-	dbra	d0,.cp
-	lea	state_mem,a5		; table of the factors (flight.i, tables of the tree in the state)
-	bsr	flight_factors_ready
+	bsr	state_start		; starting state
 	ifd	DSP_GEOM
 	tst.w	machine_tt		; projection on the DSP (Falcon, CT60 ; not the TT)
 	bne.s	.step_dsp
@@ -209,6 +200,7 @@ main:
 	clr.b	$c255(a5)
 	bra	.bar
 	endc
+.intro:
 	ifnd	NO_INTRO
 	bsr	intro_play		; the introduction (the conductor), then the title : the attract
 	bsr	demo_play		;  demo, the menu
@@ -317,7 +309,7 @@ main:
 	moveq	#3,d0
 	bra	.quit
 .fmo:	cmp.l	#4,d0			; campaign, player dead (AE = 4) : cinematic of the death
-	bne.s	.fm			; (0x3b300, death.i), until the black screen
+	bne	.fm			; (0x3b300, death.i), until the black screen
 	bsr	clock50
 	move.l	d0,last
 	lea	F_3b300,a0
@@ -332,6 +324,21 @@ main:
 	cmp.l	#-1,d0
 	beq	.quit
 	bsr	.scrn
+	ifnd	AUTOTEST		; back to the introduction (the original, after the player's funeral) :
+	ifd	MT32			;  the starting state again, like a new launch (the MT-32 player
+	bsr	snd_remove		;  removed first : its interrupt reads the DGROUP)
+	endc
+	bsr	state_start
+	sf	campaign_on
+	bsr	init_display		; (as at the start : .mg2)
+	bsr	init_screen
+	ifd	MT32
+	bsr	snd_install
+	endc
+	lea	state_mem,a5
+	move.w	$8501(a5),si_6e29
+	bra	.intro
+	endc
 	moveq	#4,d0
 	bra	.quit
 .f3f:	bsr	F_3f63c
@@ -523,6 +530,20 @@ replies_loop:
 	tst.b	KEY_ESC(a0)
 	bne.s	.f
 	rts
+
+; Starting state of the game (payload -> state_mem, 64 KB) ; table of the factors (flight.i, tables
+; of the tree in the state).
+state_start:
+	lea	payload,a0
+	lea	state_mem,a1
+	move.w	#$10000/16-1,d0
+.cp:	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	dbra	d0,.cp
+	lea	state_mem,a5
+	bra	flight_factors_ready
 
 ; Esc held (hook_esc : the cinematics of the flight) -> d0.w <> 0
 esc_held:
