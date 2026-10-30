@@ -18,7 +18,10 @@ Old (French) names -> new : `docs/english-names.txt`.
 - `scripts/series.sh PROG.PRG VBL COUNT [STEP]` : series of captures (animation frame by frame,
   with an AUTOTEST variant).
 - `scripts/keyseq.sh PROG.PRG "t:code ..." VBL N STEP FOLDER` : keys pressed at t seconds (real
-  time), N captures every STEP VBLs (e.g. the new campaign : "12:31 30:46 ...").
+  time), N captures every STEP VBLs (e.g. the new campaign : "12:31 30:46 ..."). A one-character code is
+  the character (`1` : the key 1) : Esc is `01`. The real time drifts against the VBLs : for a short
+  window, rather the debugger (`w $address $ff` at `b VBL = n`, address of `keys` + code : BSS of
+  `info basepage` + the offset of a `-L` listing).
 - `scripts/keytest.sh PROG.PRG CODE` : holds a key down (decimal ST code, 77 = right) and
   captures 2 frames. Always make a control run with a key without effect (30 = A).
 - `scripts/freeze.sh [folder]` : reference captures (`-DFREEZE=n`) ; `tools-py/compare_png.py ref

@@ -2,8 +2,10 @@
 ; model : tools-py/wc/funeral.py). Ceremony in the launch bay (BRIEFING.VGA block 9 in
 ; [9AE0]) before a star field (0x3af36 / 0x3b07b, scenery images [9F46]) ; eulogies played by the
 ; replies' engine (briefing.i : debrief_reply, brief_step ; scene 17 : the ceremony) ; lists
-; of the eulogies : mission.bin, 8th part (make_mission.py : BRIEFING.000 block 0). To include after
-; briefing.i, debriefing.i (db_image, F_54aa, db_542b), ejection.i (ej_text) and mission_end.i.
+; of the eulogies : mission.bin, 8th part (make_mission.py : BRIEFING.000 block 0). Esc ends it (the
+; original : flag 0268:0023, set by its int 8 while Esc is held, cleared before the first eulogy, tested
+; after each line and each image : jump to the end, 0x3a9c3) : fu_esc (cine_esc, death.i). To include after
+; briefing.i, debriefing.i (db_image, F_54aa, db_542b), ejection.i (ej_text), mission_end.i and death.i.
 
 FU_SCENE	equ	$9ED6		; the scene's buffer (Falcon : the screen from line 24)
 FU_FIXED	equ	$9D06		; fixed stars (x, y, image : 6 bytes)
@@ -108,11 +110,15 @@ fu_ceremony:
 	bsr	m_fill
 	moveq	#$a,d0
 	bsr	fu_images
+	tst.b	fu_esc
+	bne	.x
 	move.w	#$2475,d0		; "%X%Y%FCompany...%P" (colour 2E18)
 	moveq	#1,d1
 	bsr	fu_text
 	moveq	#$f,d0
 	bsr	fu_images
+	tst.b	fu_esc
+	bne	.x
 	move.w	#$a98e,d0
 	move.b	$2e16(a5),d1
 	bsr	m_fill
@@ -122,9 +128,13 @@ fu_ceremony:
 	moveq	#$a,d0
 	move.w	#$636,d1		; ("Atten-SHUN!")
 	bsr	fu_images_sound
+	tst.b	fu_esc
+	bne	.x
 	move.w	#3,$9ab6(a5)
 	moveq	#$a,d0
 	bsr	fu_images
+	tst.b	fu_esc
+	bne	.x
 	move.w	#$a98e,d0
 	move.b	$2e16(a5),d1
 	bsr	m_fill
@@ -133,13 +143,17 @@ fu_ceremony:
 	bsr	fu_text
 	moveq	#$a,d0
 	bsr	fu_images
+	tst.b	fu_esc
+	bne	.x
 	move.w	#5,$9ab0(a5)
 	moveq	#$a,d0
 	move.w	#$60e,d1
 	bsr	fu_images_sound
+	tst.b	fu_esc
+	bne	.x
 	move.l	fu_m2,db_m
 	move.w	#3,$9770(a5)
-	moveq	#0,d0
+.x:	moveq	#0,d0
 	LEAVE
 
 ; After the second eulogy (fu_eulogy_end first) : scene erased (2E25) ; three volleys (q) : "Fire!"
@@ -166,6 +180,8 @@ fu_volleys:
 .q1:	move.w	#1,$b0(a5)
 	moveq	#$a-1,d5
 .a:	bsr	fu_image_cine
+	tst.b	fu_esc
+	bne	.f4
 	move.w	d4,d0
 	bsr	fu_advance
 	dbra	d5,.a
@@ -188,6 +204,8 @@ fu_volleys:
 	move.w	#1,$b0(a5)
 	moveq	#$18-1,d5
 .b:	bsr	fu_image_cine
+	tst.b	fu_esc
+	bne	.f4
 	move.w	d4,d0
 	bsr	fu_advance
 	addq.w	#1,$9b0c(a5)
@@ -199,6 +217,8 @@ fu_volleys:
 	move.w	#1,$b0(a5)
 	SND	$c942,#0,#0		; (nothing after the piece)
 .f:	bsr	fu_image_cine
+	tst.b	fu_esc
+	bne	.f4
 	moveq	#1,d0			; (the bay and images 7 and 6 follow with no condition)
 	bsr	fu_advance
 	cmp.w	#$a0,$9aa8(a5)
@@ -225,7 +245,16 @@ fu_volleys:
 	bra.s	.f4
 .f3:	cmp.w	#$a0,d4
 	ble	.f
-.f4:	tst.w	fu_p
+.f4:	bsr	fu_end
+	moveq	#0,d0
+	LEAVE
+
+; End of the funeral (0x3a9c3 ; also reached by Esc) : letters released (player), scenery released
+; (0x3ef82), scene released (0x5490), fade to colour 2E16, screen filled, palette restored ; 7732 = 0,
+; the music stopped.
+fu_end:
+	ENTER
+	tst.w	fu_p
 	beq.s	.r
 	clr.l	$9d60(a5)		; (0x70c4)
 .r:	clr.l	$9f46(a5)		; scenery released (0x3ef82 : 0x70c4, objects 2E08)
@@ -274,8 +303,10 @@ fu_images:
 	move.w	#1,$b0(a5)
 	bra.s	.t
 .l:	bsr	fu_image_cine
+	tst.b	fu_esc
+	bne.s	.x
 .t:	dbra	d4,.l
-	movem.l	(sp)+,d4
+.x:	movem.l	(sp)+,d4
 	rts
 
 ; d0.w = n, d1.w = record : like fu_images, with a sound after the first (pan 0x64, id 1).
@@ -290,17 +321,22 @@ fu_images_sound:
 	subq.w	#1,d4
 	bra.s	.t
 .l:	bsr	fu_image_cine
+	tst.b	fu_esc
+	bne.s	.x
 .t:	dbra	d4,.l
-	movem.l	(sp)+,d4-d5
+.x:	movem.l	(sp)+,d4-d5
 	rts
 
-; F_3a15e, image done shown (hook_image).
+; F_3a15e, image done shown (hook_image) ; Esc held : fu_esc.
 fu_image_cine:
 	bsr	F_3a15e
 	tst.w	d0
 	beq.s	.f
 	bsr	m_image_cine
-.f:	rts
+.f:	bsr	cine_esc
+	beq.s	.r
+	st	fu_esc
+.r:	rts
 
 ; d0.w = format (DGROUP), d1.w = 1 : colour 2E18 as argument : 0x109b2 (x 0, y 160) in the
 ; context of the scenes' subtitles (A82A).
@@ -561,5 +597,7 @@ fu_stars:
 
 	section	bss
 fu_p:		ds.w	1		; 1 : the player's funeral, 0 : a wingman's
+fu_esc:		ds.b	1		; Esc : to the end (the original's 0268:0023)
+	even
 fu_m2:		ds.l	1		; next eulogy (replies, like db_m)
 	section	text

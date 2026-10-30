@@ -129,6 +129,7 @@ main:
 	move.l	#image_cine,hook_image
 	move.l	#wait_db,hook_wait	; (debriefing : debriefing.i)	; (autopilot : autopilot.i ; death : death.i)
 	move.l	#fade_screen,hook_fade	; (death : death.i)
+	move.l	#esc_held,hook_esc	; (death : death.i, Esc shortens it)
 	move.l	#images_bin,disp_images
 	move.l	#screen_idx,disp_screen
 	move.l	#view_idx,disp_view
@@ -323,6 +324,7 @@ main:
 	bsr	logique
 	cmp.l	#-1,d0
 	beq	.quit
+	bsr	esc_release		; (Esc of the death released : it would end the funeral's lines)
 	lea	.f3f(pc),a0		; end of the mission (0x3f63c), funeral of the player (0x3a385(1))
 	bsr	logique
 	moveq	#1,d0
@@ -458,8 +460,9 @@ briefing_play:
 	bra.s	replies_loop
 .f:	rts
 ; Loop of the lines (briefing, debriefing of the commander) : a0 = line brief_k ready (logic ;
-; -> d0 = 1, 0 at the end), then its steps (brief_step) ; Space : next line, Esc : end.
+; -> d0 = 1, 0 at the end), then its steps (brief_step) ; Space : next line, Esc : end (rl_esc).
 replies_loop:
+	sf	rl_esc
 	move.l	a0,rb_un
 	clr.l	brief_credit
 	clr.w	brief_seen
@@ -503,7 +506,7 @@ replies_loop:
 	add.l	d1,brief_credit
 	lea	keys,a0
 	tst.b	KEY_ESC(a0)
-	bne.s	.f
+	bne.s	.e
 	tst.b	KEY_SPACE(a0)
 	beq	.p
 .r:	bsr	vsync			; (Space released)
@@ -514,10 +517,24 @@ replies_loop:
 	move.l	d0,last
 .s:	addq.w	#1,brief_k
 	bra	.l
+.e:	st	rl_esc
 .f:	bsr	vsync			; (Esc released : it would end the flight)
 	lea	keys,a0
 	tst.b	KEY_ESC(a0)
 	bne.s	.f
+	rts
+
+; Esc held (hook_esc : the cinematics of the flight) -> d0.w <> 0
+esc_held:
+	moveq	#0,d0
+	move.b	keys+KEY_ESC,d0
+	rts
+
+; wait until Esc is released
+esc_release:
+	bsr	vsync
+	tst.b	keys+KEY_ESC
+	bne.s	esc_release
 	rts
 
 ; Image of a cinematic (hook_image : autopilot, 120 steps shown during one loop
@@ -937,8 +954,10 @@ title_menu:
 
 ; Funeral (0x3a385, funeral.i) : d0.w = p (1 : the player, 0 : a wingman) ; eulogies played by
 ; replies_loop (debrief_un) -> d0 = -1 if a branch is not modelled.
+; Esc (a line, an image : fu_esc) : to the end (0x3a9c3 : fu_end).
 funeral:
 	move.w	d0,fu_arg
+	sf	fu_esc
 	bsr	clock50
 	move.l	d0,last
 	lea	.begin(pc),a0
@@ -948,18 +967,32 @@ funeral:
 	clr.w	brief_k
 	lea	debrief_un,a0
 	bsr	replies_loop
+	tst.b	rl_esc
+	bne.s	.x
 	lea	fu_ceremony,a0
 	bsr	logique
 	tst.l	d0
 	bmi.s	.f
+	tst.b	fu_esc
+	bne.s	.x
 	clr.w	brief_k
 	lea	debrief_un,a0
 	bsr	replies_loop
+	tst.b	rl_esc
+	bne.s	.x
 	lea	fu_volleys,a0
-	bra	logique
+	bsr	logique
+	bra.s	.r
+.x:	lea	.end(pc),a0
+	bsr	logique
+.r:	move.l	d0,-(sp)
+	bsr	esc_release		; (Esc released : it would act on what follows)
+	move.l	(sp)+,d0
 .f:	rts
 .begin:	move.w	fu_arg,d0
 	bra	fu_start
+.end:	bsr	fu_eulogy_end		; (face and eyes of the eulogy released)
+	bra	fu_end
 
 ; (logic) line of the debriefing from brief_k (conditions : debrief_reply) ready -> d0 = 1
 ; (brief_k = the line played), 0 at the end
@@ -2452,6 +2485,8 @@ sums_n:	ds.l	1
 screen_front:	ds.l	1		; shown
 rb_un:		ds.l	1		; next line ready (replies_loop : brief_un, debrief_un)
 db_played:	ds.w	1		; debriefing of the commander played (fm_before_debrief)
+rl_esc:		ds.b	1		; replies_loop ended by Esc
+	even
 fu_arg:		ds.w	1		; funeral : 1 the player, 0 a wingman (funeral)
 tmn_held:	ds.b	128		; title menu : keys held (a press counts once)
 kb_held:	ds.b	128		; keys held (kb_next)

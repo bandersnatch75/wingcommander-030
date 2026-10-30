@@ -4,7 +4,8 @@
 ; protecting himself (PILOTANM.VGA, block 0, images 0 to 7 at (160, 199)), the 8th on the background
 ; (2E17) ; view 4 (chase) : 60 steps, the player explodes at the 3rd ; fade of the screen to colour 2E16
 ; (0xee9b : hook_fade, steps by fade_start / fade_step), screen filled. Images shown by hook_image
-; (autopilot.i). With DISPLAY.
+; (autopilot.i). Esc shortens it (the original : flag 0268:0023, set by its int 8 while Esc is held,
+; tested after each image : end of the steps, view 4 skipped if already set) : cine_esc. With DISPLAY.
 
 	section	text
 
@@ -145,6 +146,17 @@ m_image_cine:
 	jmp	(a0)
 .f:	rts
 
+; Esc held (the original's flag 0268:0023 : hook_esc, VOL.PRG) -> Z = 0 if Esc. Keeps the registers.
+cine_esc:
+	movem.l	d0-d1/a0-a1,-(sp)
+	move.l	hook_esc,d0
+	beq.s	.f
+	move.l	d0,a0
+	jsr	(a0)
+.f:	tst.w	d0
+	movem.l	(sp)+,d0-d1/a0-a1
+	rts
+
 ; Death of the player (0x3b300).
 F_3b300:
 	ENTER
@@ -186,11 +198,15 @@ F_3b300:
 	move.l	#$53bb,d0
 	bsr	call_display
 	bsr	m_image_cine
+	bsr	cine_esc		; (Esc : end of the steps)
+	bne.s	.x1
 	addq.w	#1,d4
 	cmp.w	#8,d4
 	blt.s	.l1
-	move.l	#$5363,d0
+.x1:	move.l	#$5363,d0
 	bsr	call_display
+	bsr	cine_esc		; (Esc already : no view 4)
+	bne.s	.x2
 	bsr	F_30d29
 	moveq	#4,d0
 	moveq	#0,d1
@@ -207,10 +223,12 @@ F_3b300:
 	moveq	#0,d0
 	bsr	F_2e449
 .m:	bsr	m_image_cine
+	bsr	cine_esc
+	bne.s	.x2
 	addq.w	#1,d4
 	cmp.w	#$3c,d4
 	blt.s	.l2
-	bsr	F_30cea
+.x2:	bsr	F_30cea
 	clr.w	$9ea8(a5)
 	move.w	#$c7,$9eac(a5)
 	move.l	hook_fade,d1	; (0xee9b : fade to colour 2E16 ; display only ; palette
@@ -435,6 +453,7 @@ fade_restore:
 	section	bss
 fd_saved:	ds.b	768
 fd_start:	ds.b	4
+hook_esc:	ds.l	1		; Esc held (VOL.PRG : flight_game.s) -> d0.w <> 0 ; 0 : never
 hook_fade:	ds.l	1		; fade of the screen (VOL.PRG : flight_game.s) : d0 = target colour
 fd_n:		ds.w	1		; components (3 per colour present)
 fd_max:		ds.w	1		; M

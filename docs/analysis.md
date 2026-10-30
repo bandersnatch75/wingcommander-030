@@ -1279,8 +1279,10 @@ Read in the code, to model piece by piece (same method : `ia.py`, `check_ia.py`,
   present on the screen `0xefd6` / `[7A3E]`, read through `[7A42]` (3 words of 6 bits), led together
   by `0xf039` (Bresenham : differences |d|, M the biggest, errors M / 2, one notch when the error
   exceeds M ; M steps) ; before each step a wait for the vertical retrace `0xe19c` (port 3DA : 70 Hz)
-  then `[7A46]`), screen filled with `2E16`, palette restored from its shadow (`0xcc00`). A key shortens the
-  cinematic (outside the model). **Checked** : against the original (`check_ia.py -g -q`, campaign
+  then `[7A46]`), screen filled with `2E16`, palette restored from its shadow (`0xcc00`). **Esc** shortens the
+  cinematic (outside the model ; 2026-10-30) : flag `0268:0023`, set by a routine of the int 8 (file `0xe74c`)
+  while Esc is held (key table of the int 9, scan code 1 ; Alt X sets `0022`), cleared before the steps,
+  tested after each image : end of the 8 steps, view 4 skipped if already set (Falcon : `cine_esc`, `hook_esc`). **Checked** : against the original (`check_ia.py -g -q`, campaign
   scenario where the player dies) : `0x30cea`, `0x3f459`, 0 difference (the record of `0x23aa2` stays open :
   what follows cannot be replayed by the tool) ; the fade : the 3 calls of the bench (two in
   the introduction, the death ; 63 steps each, fade to black) identical step by step to the model
@@ -1436,6 +1438,10 @@ Read in the code, to model piece by piece (same method : `ia.py`, `check_ia.py`,
   subtitle (`0x109b2` "%X%Y%F%s%P", colour `[9886]`), images of the ceremony until the timer.
   Scenes beyond 0x3b (255) : no preparation, the animation of the previous one goes on ; speaker
   0xff : previous colour (`9886`). After those of the player, the original goes to the introduction.
+  **Esc** (2026-10-30) : the flag `0268:0023` (Esc held, int 8 ; see the death) cleared before the first eulogy ;
+  the replies' engine `0x34b2e` ends after the line where it is set (`0x34f32`), and the funeral tests it
+  after each eulogy and each group of images : jump to its end (`0x3a9c3` : images released, fade).
+  Space only moves to the next line of a eulogy. Falcon : `fu_esc` (images), `rl_esc` (lines), `fu_end`.
 - **Collisions** (modelled, 0 difference ; `0x2b89d` according to the type of i) : **decoy** (11,
   `0x2bb31`) : except against its shooter during its delay, thrust = speed x mass (`0x28802`),
   then explosion, zero speed. **Missile** (10, `0x2bade`) : test on the image (`0x48610`,
