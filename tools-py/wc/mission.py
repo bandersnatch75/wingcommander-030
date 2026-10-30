@@ -1414,3 +1414,41 @@ def end_next(m, ns, nm):
     """0x4082a : next series and mission put back."""
     m.sb(0xC256, ns)
     m.sb(0xC255, nm)
+
+
+def F_40473(m):
+    """Date (record [9558] : day, year) : + 0 or 1 day ; + 5 more at the start of a series (C255 = 0) ;
+    past day 365, the next year."""
+    p = m.w(0x9558) & 0xFFFF
+    r = ia.F_ae23(m, 1, 0)
+    m.sw(p, m.w(p) + r + (5 if m.b(0xC255) == 0 else 0))
+    if m.w(p) >= 0x16E:
+        m.sw(p, m.w(p) - 0x16D)
+        m.sw(p + 2, m.w(p + 2) + 1)
+
+
+def F_40c66(m):
+    """Between two missions, 3 pilots play the TrainSim : pilot drawn among 14 (0xae23(14) : not the
+    player 8, not a dead wingman C260 ; one absent from the table only 20 times in 100, rand() of C) ;
+    his score (his entry, else entry 0xae23(5)) + 50 + 0x86b6(gap / d) x d, gap = first score + 2000
+    - that score, d doubled while gap / d > 30 000 (kept from one pilot to the next) ; written (0x40b68)."""
+    import trainsim as TS
+    d = 1
+    for _ in range(3):
+        while True:
+            si = ia.F_ae23(m, 0xE, 0)
+            if si == 8:
+                continue
+            if si < 8 and m.w(0xC260 + 2 * si):
+                continue
+            if TS.F_40b42(m, si) == -1 and m16(ldiv(ia.c_rand(m) * 100, 0x8000)) > 0x14:
+                continue
+            break
+        k = TS.F_40b42(m, si)
+        if k == -1:
+            k = ia.F_ae23(m, 5, 0)
+        gap = s32(TS._score(m, 0) + 0x7D0 - TS._score(m, k))
+        while ldiv(gap, d) > 0x7530:
+            d = m16(d * 2)
+        r = ia.random(m, ldiv(gap, d) & 0xFFFF)
+        TS.F_40b68(m, si, s32(m16(r) * d + TS._score(m, k) + 0x32))

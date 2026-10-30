@@ -130,7 +130,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   `build/data/music.bin`) ; `VOLMU.PRG` (`-DDEBUG_MEM`) : counters at `$3e0` and the bytes sent
   (`scripts/memtrace.sh`) ; `SOUND=1 aff68.py ...` : 772C = 1, the sound's calls of the 68030 compared
   with the model's ;
-  `-DSTART_MISSION` : VOL.PRG starts with mission 1, without briefing) ;
+  `-DSTART_MISSION=n` : VOL.PRG starts with mission n of series 1 (1 : Enyo 1), without briefing) ;
   keys 1 to 4 : TrainSim against opponent n ; Esc : exit ; `MENU=1 aff68.py` : menu compared
   with the model `title_menu.py`) ; without display : opponent chosen by 1 to 4 in the first 2
   seconds, or 5 : mission 1 of the campaign

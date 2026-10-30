@@ -1386,8 +1386,21 @@ Read in the code, to model piece by piece (same method : `ia.py`, `check_ia.py`,
   Table of the series : CAMP.000 block 1 (13 series of 0x5A bytes ; missions at +0xA + 0x14 k), at `DFCE`
   in the original (near heap). Then (`0x406e0`) : series and mission of before put back, promotion
   (`C27C`, `2FFC`, rank +0x1E), `0x35cf8`, ceremonies (`0x33511`), end cinematics (`0x3d7fc`,
-  `0x3de42`, `0x4847b`, `0x3e189`), funeral (`0x3a385` : done), `0x35e33`, `0x40473`, return to the bar
-  (`0x40c66`) : to do.
+  `0x3de42`, `0x4847b`, `0x3e189`), funeral (`0x3a385` : done), `0x35e33`, `0x40473`, `0x40c66`, then
+  `0x40514` returns 1 and the loop of the missions (`0x503b`) calls it again : the bar.
+- **Between two missions** (2026-10-30 ; `0x40514` after `0x406e0`) : next series -1 (`0x4077a`) : medal
+  (`3006` : `0x33511`), cinematic of the end (`3008` : 0x40 / 0x41 / other), `300C` = 0, returns 0 (the menu, the
+  introduction) ; otherwise : wingman's funeral (`9E42` : `0x3a385(0)`), `0x35e33` if `2FFA` = 1 (scene,
+  music 0x24, BRIEFING.000 block 1, `0x34b2e(4, ...)`), medal (`3006`), cinematic (`3008`), next series and mission
+  put back (`0x4082a`), **`0x40473`** : date (`[9558]` : day + `0xae23(1)`, + 5 more if `C255` = 0 ; past 365
+  the next year), **`0x40c66`** : 3 pilots play the TrainSim (pilot `0xae23(14)`, not the player, not a dead
+  wingman `C260` ; one absent from the table of the scores only if rand() x 100 / 0x8000 <= 20 ; his entry, else
+  `0xae23(5)` ; score + 50 + `0x86b6`(gap / d) x d, gap = first score + 2000 - his score, d doubled while gap / d >
+  30 000, kept between the pilots ; `0x40b68`), `1BB6` = 1, returns 1. Start of each call (`0x40539`) : `3006`,
+  `3008` = -1, `2FFA`-`3000` = 0, `2FFE` = 0, `1BB6` = 0 before the bar. **Ejection** : pilot lost (AE = 3 :
+  `0x3be82`) -> returns 0 (like the death) ; rescued : AE = 0, `2FFE` = 1, `C27C` = max(`C27C` - 1, 0), `C27A` + 1
+  (ejections ; the first : medal `3006` = 3), `2FFA` = 1, then `0x406d8` (no debriefing by the commander : `2FFE`).
+  Checked : `0x40473`, `0x40c66` 68030 against the model (`LANDING=30 aff68.py c 100`, seeds 2, 3, 5 : 0 gap).
 - **Debriefing by the commander** (2026-10-28 ; `0x406e0` : series and mission of the mission put back, without
   ejection : promotion (`0x406fa` : draw 0-5, `C27C` + draw > 7 -> `C27C` = 0, `2FFC` if the rank
   (+0x1E) is below 3 (`9D90` zero) or below 4 (`9D90` positive), `2FFA`), **`0x35cf8(a, b)`**, rank + 1

@@ -190,7 +190,9 @@ main:
 	bra.s	.brk
 	endc
 	ifd	START_MISSION
-	move.w	#1,$300c(a5)		; (test : the first mission at once : briefing, flight)
+	move.w	#1,$300c(a5)		; (test : a mission at once : briefing, flight ; series 1,
+	move.b	#1,$c256(a5)		;  mission START_MISSION - 1)
+	move.b	#START_MISSION-1,$c255(a5)
 	st	campaign_on
 	bra	.tm2
 	endc
@@ -214,7 +216,9 @@ main:
 	lea	state_mem,a5		;  high scores)
 	tst.l	d0
 	bne	.over
-.bar:	bsr	bar_play		; the bar : the door -> the barracks, the TrainSim -> a training
+.bar:	lea	state_mem,a5
+	bsr	fm_loop_start		; (0x40514 : flags of the end of the mission reset, 1BB6 = 0)
+	bsr	bar_play		; the bar : the door -> the barracks, the TrainSim -> a training
 	lea	state_mem,a5		;  flight (its choice of enemy : not yet)
 	tst.l	d0
 	bmi	.quit			; (Esc : quit)
@@ -282,6 +286,16 @@ main:
 	cmp.l	#-1,d0
 	beq	.quit
 	bsr	debriefing_cdr		; (debriefing of the commander)
+	cmp.l	#-1,d0
+	beq	.quit
+	ifnd	AUTOTEST		; the next mission : date, the TrainSim of the other pilots, back
+	lea	fm_between,a0		;  to the bar (0x40514 called again ; the scenes not done yet : stop)
+	bsr	logique
+	cmp.l	#-1,d0
+	beq	.quit
+	sf	campaign_on
+	bra	.bar
+	endc
 	moveq	#1,d0
 	bra	.quit
 .fej:	cmp.l	#2,d0			; campaign, ejection (AE = 2 : 0x3b960, ejection.i), then the
@@ -306,6 +320,9 @@ main:
 	cmp.l	#-1,d0
 	beq	.quit
 	bsr	.scrn
+	ifnd	AUTOTEST		; (pilot lost : the original goes back to the introduction too)
+	bra	.restart
+	endc
 	moveq	#3,d0
 	bra	.quit
 .fmo:	cmp.l	#4,d0			; campaign, player dead (AE = 4) : cinematic of the death
@@ -325,6 +342,7 @@ main:
 	beq	.quit
 	bsr	.scrn
 	ifnd	AUTOTEST		; back to the introduction (the original, after the player's funeral) :
+.restart:
 	ifd	MT32			;  the starting state again, like a new launch (the MT-32 player
 	bsr	snd_remove		;  removed first : its interrupt reads the DGROUP)
 	endc
@@ -457,8 +475,7 @@ copy_str:	move.b	(a1)+,(a0)+		; string a1 -> a0 (without the 0)
 ; too : gestures of the commander). Space : next line, Esc : end.
 briefing_play:
 	lea	state_mem,a5
-	moveq	#1,d0
-	moveq	#0,d1
+	bsr	campaign_pos
 	bsr	brief_mission
 	move.l	a0,brief_m
 	beq.s	.f
@@ -1033,8 +1050,7 @@ debrief_un:
 brief_un:
 	tst.w	brief_k			; (before the first line : mission and navigation points)
 	bne.s	.m
-	moveq	#1,d0
-	moveq	#0,d1
+	bsr	campaign_pos
 	bsr	brief_prepare
 .m:	move.l	brief_m,a0
 	move.w	brief_k,d0
@@ -1053,11 +1069,23 @@ brief_un:
 	rts
 	endc
 
-; Campaign mission played (series 1, number 0 : Enyo 1) : preparation, start of the launch.
+; Campaign mission played (campaign_pos) : preparation, start of the launch.
 mission_start:
+	bsr	campaign_pos
+	bra	F_mission_start
+
+; -> d0.w = series (C256), d1.w = mission (C255) of the campaign ; series 0 (tests, starting state
+; without a campaign) : Enyo 1 (1, 0).
+campaign_pos:
+	move.b	$c256(a5),d0
+	ext.w	d0
+	bgt.s	.c
 	moveq	#1,d0
 	moveq	#0,d1
-	bra	F_mission_start
+	rts
+.c:	move.b	$c255(a5),d1
+	ext.w	d1
+	rts
 
 ; The flight loop (0x6e29's turns) until its end -> d0.l = AE, or -1 (a branch not done : its code in
 ; nm_code) : a turn every two ticks of 50 Hz (TURNS_MAX caught up at most), the image after them.

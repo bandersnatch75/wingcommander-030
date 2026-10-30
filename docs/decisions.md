@@ -1190,3 +1190,9 @@ in `CLAUDE.md` (Architecture decisions).
   the flight left it ; `VOL.PRG` goes back to it from the starting state (`state_start` : like a new launch,
   the MT-32 player removed and installed again), the path checked from the start. Landing and ejection : still the
   exit (the campaign's next mission : not yet).
+- **2026-10-30** : after a landing, the campaign goes on (`VOL.PRG`) : debriefing, wingman's funeral, date
+  (`0x40473`), TrainSim of the other pilots (`0x40c66`), the bar, the barracks, the next mission (series and mission
+  of the state : `campaign_pos`). The scenes not done yet stop the game with a message (`NONMOD` 203 end of the
+  campaign, 204 `0x35e33`, 205 medal, 206 cinematic of the end of a series) ; a mission missing from `mission.bin`
+  : 128. Enyo 2 (in `mission.bin`) : not playable yet (AI `0x4334e` order 6 of a type 13 ; file 28 blocks 21 and
+  37 missing from `images.bin` : `NONMOD` 61 at turn 28). Ejection : still the exit.

@@ -215,6 +215,118 @@ fm_after_debrief:
 	addq.w	#1,$1e(a5,d1.l)
 .r:	rts
 
+; Start of a loop of 0x40514 (before the bar) : flags of the end of the mission reset (3006, 3008 = -1 ;
+; 2FFA to 3000, 2FFE = 0), 1BB6 = 0.
+fm_loop_start:
+	move.w	#-1,$3006(a5)
+	move.w	#-1,$3008(a5)
+	clr.l	$2ffa(a5)		; (2FFA, 2FFC)
+	clr.l	$2ffe(a5)		; (2FFE, 3000)
+	clr.w	$1bb6(a5)
+	rts
+
+; After the debriefing and a wingman's funeral (0x4077a to 0x40845) : the scenes not done yet stop the
+; game (end of the campaign : next series -1 ; 0x35e33 if 2FFA = 1 ; medal 0x33511 if 3006 ; cinematic of
+; the end of the series if 3008) ; date (0x40473), the other pilots in the TrainSim (0x40c66), 1BB6 = 1.
+; -> d0 = 0
+fm_between:
+	cmp.b	#-1,fm_ns
+	bne.s	.a
+	NONMOD	203			; end of the campaign (medal, cinematics, the menu)
+.a:	cmp.w	#1,$2ffa(a5)
+	bne.s	.b
+	NONMOD	204			; 0x35e33 (2FFA = 1 : promotion, change of fighter)
+.b:	cmp.w	#-1,$3006(a5)
+	beq.s	.c
+	NONMOD	205			; medal ceremony (0x33511)
+.c:	cmp.w	#-1,$3008(a5)
+	beq.s	.d
+	NONMOD	206			; cinematic of the end of the series
+.d:	bsr	F_40473
+	bsr	F_40c66
+	move.w	#1,$1bb6(a5)
+	moveq	#0,d0
+	rts
+
+; Date (0x40473) : record [9558] (day, year) + 0 or 1 day, + 5 more at the start of a series (C255 = 0) ;
+; past day 365, the next year.
+F_40473:
+	moveq	#1,d0
+	moveq	#0,d1
+	bsr	F_ae23
+	tst.b	$c255(a5)
+	bne.s	.a
+	addq.w	#5,d0
+.a:	moveq	#0,d1
+	move.w	$9558(a5),d1
+	add.w	d0,(a5,d1.l)
+	cmp.w	#$16e,(a5,d1.l)
+	blt.s	.f
+	sub.w	#$16d,(a5,d1.l)
+	addq.w	#1,2(a5,d1.l)
+.f:	rts
+
+; Between two missions, 3 pilots play the TrainSim (0x40c66) : pilot drawn among 14 (0xae23(14) : not the
+; player 8, not a dead wingman C260 ; one absent from the table only 20 times in 100, rand() of C) ; his
+; score (his entry, else entry 0xae23(5)) + 50 + 0x86b6(gap / d) x d, gap = first score + 2000 - that
+; score, d doubled while gap / d > 30 000 (kept from one pilot to the next) ; written (0x40b68).
+F_40c66:
+	ENTER
+	moveq	#1,d6			; d
+	moveq	#3-1,d7
+.p:	moveq	#$e,d0
+	moveq	#0,d1
+	bsr	F_ae23
+	move.w	d0,d4			; pilot
+	cmp.w	#8,d4
+	beq.s	.p
+	bgt.s	.t
+	add.w	d0,d0
+	tst.w	$c260(a5,d0.w)		; (dead wingman)
+	bne.s	.p
+.t:	move.w	d4,d0
+	bsr	ts_40b42
+	tst.w	d0
+	bpl.s	.k
+	bsr	percent			; (absent from the table : 20 times in 100)
+	cmp.w	#$14,d0
+	bgt.s	.p
+	move.w	d4,d0
+	bsr	ts_40b42
+	tst.w	d0
+	bpl.s	.k
+	moveq	#5,d0
+	moveq	#0,d1
+	bsr	F_ae23
+.k:	move.w	d0,d5			; entry
+	moveq	#0,d0
+	bsr	ts_score
+	move.l	d0,d3
+	add.l	#$7d0,d3
+	move.w	d5,d0
+	bsr	ts_score
+	move.l	d0,a2			; (his score)
+	sub.l	d0,d3			; gap
+.d:	move.l	d3,d0
+	move.w	d6,d1
+	ext.l	d1
+	divs.l	d1,d0
+	cmp.l	#$7530,d0
+	ble.s	.r
+	add.w	d6,d6
+	bra.s	.d
+.r:	bsr	m_random		; (0x86b6 : d0.w = n)
+	move.w	d6,d1
+	ext.l	d1
+	muls.l	d1,d0
+	add.l	a2,d0
+	add.l	#$32,d0
+	move.l	d0,d1
+	move.w	d4,d0
+	bsr	ts_40b68
+	dbra	d7,.p
+	LEAVE
+
 ; 0x4082a : next series and mission put back.
 fm_next:
 	move.b	fm_ns,$c256(a5)

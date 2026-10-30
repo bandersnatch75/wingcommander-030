@@ -115,7 +115,7 @@ FUNCTIONS = {
     0x54AA: (mission.F_54aa, 0, 0), 0x74E5: (mission.F_74e5, 4, 0),
     # end of the mission : release, records, summary
     0x3F63C: (mission.F_3f63c, 0, 0), 0x3EF82: (mission.F_3ef82, 0, 0), 0x3F66B: (mission.F_3f66b, 0, 0),
-    0x40143: (mission.F_40143, 0, 0), 0x40120: (mission.F_40120, 3, 0), 0x40301: (mission.F_40301, 0, 0),
+    0x40143: (mission.F_40143, 0, 0), 0x40120: (mission.F_40120, 3, 0), 0x40301: (mission.F_40301, 0, 0), 0x40473: (mission.F_40473, 0, 0), 0x40C66: (mission.F_40c66, 0, 0),
     0x4026E: (mission.F_4026e, 0, 16), 0x402AF: (mission.F_402af, 0, 16),
     0x2A9A6: (ia.F_2a9a6, 0, 0), 0x2F87D: (ia.F_2f87d, 1, 0), 0x44DE3: (ia.F_44de3, 1, 16),
     0x26BDA: (ia.F_26bda, 1, 32), 0x4522E: (ia.F_4522e, 2, 0), 0x27F90: (ia.F_27f90, 2, 16),

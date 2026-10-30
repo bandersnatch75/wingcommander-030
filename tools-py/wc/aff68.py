@@ -56,7 +56,8 @@ STACK, RETURN = 0xFFFF0, 0xF00
 OPS = {"init": 0, "stage": 1, "turn": 2, "mission": 3, "briefing": 4, "step": 5, "death": 6, "ejection": 7, "lost": 8, "landing": 9,
        "debrief_start": 10, "debrief_rep": 11, "debrief_end": 12,
        "fm_before": 13, "fm_after": 14, "fm_end": 15, "fu_start": 16, "fu_cer": 17, "fu_end": 18, "fm_next": 19,
-       "map_start": 20, "map_draw": 21, "map_event": 22, "map_finish": 23, "turn_rest": 24}
+       "map_start": 20, "map_draw": 21, "map_event": 22, "map_finish": 23, "turn_rest": 24,
+       "fm_between": 25}
 
 ENTRY_CODE = """
 	org	$1000
@@ -110,6 +111,8 @@ disp_entry:
 	bra	map_fl_event
 .e23:	cmp.w	#23,d0
 	beq	map_fl_finish
+	cmp.w	#25,d0
+	beq	fm_between		; (after the end of the mission : date, TrainSim of the other pilots)
 	bra	loop_turn_rest
 .e19:	cmp.w	#19,d0
 	bne.s	.e15
@@ -1001,7 +1004,17 @@ def debriefing_case(m, u, a, b):
             return 1
     mission.end_next(m, ns, nm)
     u.call("fm_next")
-    return 0 if compare(m, u, "next series and mission", views=True) else 1
+    if not compare(m, u, "next series and mission", views=True):
+        return 1
+    if ns != 0xFF and m.w(0x2FFA) != 1 and m.w(0x3006) == -1 and m.w(0x3008) == -1:
+        mission.F_40473(m)               # date, the other pilots in the TrainSim (0x40c66), 1BB6
+        mission.F_40c66(m)
+        m.sw(0x1BB6, 1)
+        u.call("fm_between")
+        if not compare(m, u, "date and TrainSim of the other pilots", views=True):
+            return 1
+        print("date and TrainSim of the other pilots : 0 gap")
+    return 0
 
 
 def bar_case(m, u):
