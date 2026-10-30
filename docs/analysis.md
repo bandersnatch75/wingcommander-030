@@ -1400,7 +1400,8 @@ Read in the code, to model piece by piece (same method : `ia.py`, `check_ia.py`,
   `3008` = -1, `2FFA`-`3000` = 0, `2FFE` = 0, `1BB6` = 0 before the bar. **Ejection** : pilot lost (AE = 3 :
   `0x3be82`) -> returns 0 (like the death) ; rescued : AE = 0, `2FFE` = 1, `C27C` = max(`C27C` - 1, 0), `C27A` + 1
   (ejections ; the first : medal `3006` = 3), `2FFA` = 1, then `0x406d8` (no debriefing by the commander : `2FFE`).
-  Checked : `0x40473`, `0x40c66` 68030 against the model (`LANDING=30 aff68.py c 100`, seeds 2, 3, 5 : 0 gap).
+  Checked : `0x40473`, `0x40c66` against the original (`check_ia.py -s tools-py/wc/scripts/campaign.txt -g -q -l 20 3000
+  1 40473 40C66` : 1 call each, 0 gap) ; 68030 against the model (`LANDING=30 aff68.py c 100`, seeds 2, 3, 5 : 0 gap).
 - **Debriefing by the commander** (2026-10-28 ; `0x406e0` : series and mission of the mission put back, without
   ejection : promotion (`0x406fa` : draw 0-5, `C27C` + draw > 7 -> `C27C` = 0, `2FFC` if the rank
   (+0x1E) is below 3 (`9D90` zero) or below 4 (`9D90` positive), `2FFA`), **`0x35cf8(a, b)`**, rank + 1
