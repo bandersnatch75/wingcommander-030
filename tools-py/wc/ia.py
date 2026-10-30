@@ -2134,6 +2134,7 @@ def F_84b2(m, sound, s, prio):
     8A8C + 4 s (m.sound)."""
     if m.w(0x772C) == 0 or m.w(0x654) == 0:
         return
+    sound = _byte8(sound)                  # (a signed byte : the high byte of the argument ignored)
     rel = [s32(a - b) for a, b in zip(m.vec(pv(s)), m.vec(0xAC9E))]
     v = maxi(0, m16(0x7F - (ldiv(s32(m.t.length(rel)), 500) >> 8)))
     if v < 10:
