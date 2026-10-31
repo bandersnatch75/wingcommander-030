@@ -60,6 +60,7 @@ MT32		equ	1
 	include	"falcon.i"
 	include	"ikbd.i"
 	include	"diag.i"
+	include	"datafiles.i"		; (the data of the player's copy : WCDATA\*.DAT, read at the start)
 
 TURNS_MAX	equ	8		; turns caught up at most per frame (all without a frame except the
 					;  last one : disp_skip ; 68030 : logic ~30 ms per turn)
@@ -67,6 +68,15 @@ CX		equ	160		; centre of the view on screen
 CY		equ	90
 
 main:
+	ifnd	PRE_VIDEO		; (with the screen of the machine : read there, pre_video)
+	bsr	data_load
+	tst.l	d0
+	beq.s	.dl
+	move.l	d0,exit_msg
+	move.w	#1,exit_wait
+	rts
+.dl:
+	endc
 	cmp.w	#60,cpu_type		; (64-bit multiplication and division of the 68030 / 68040 : flight.i)
 	slo	flight_fast
 	ifd	DIAG
@@ -2454,6 +2464,20 @@ msg_vt:		dc.b	", wrong pixels : ",0
 pre_video:
 	bsr	screen_hardware
 	beq.s	.f
+	bsr	data_load		; (the data of the player's copy : a file missing -> its name, a key,
+	tst.l	d0			;  the desktop)
+	beq.s	.d
+	move.l	d0,-(sp)		; Cconws
+	move.w	#9,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	move.w	#2,-(sp)		; Bconin(2) : a key
+	move.w	#2,-(sp)
+	trap	#13
+	addq.l	#4,sp
+	moveq	#0,d0
+	rts
+.d:
 	ifd	MT32
 	bsr	snd_mt32
 	endc
@@ -2508,28 +2532,11 @@ msg_memory:	dc.b	"Not enough memory",13,10,0
 name_sum:	dc.b	"SOMME.BIN",0
 	endc
 	even
-payload:
-	incbin	"flight_state.bin"
-	even
-data_mission:
-	incbin	"mission.bin"
-	ifd	DISPLAY
-	cnop	0,4
-images_bin:
-	incbin	"images.bin"		; (make_images.py : files of the player)
-	endc
-	ifd	MT32
-	cnop	0,4
-music_bin:
-	incbin	"music.bin"		; (make_music.py : MUSIC.MID, the MT-32's start)
-	endc
 	ifd	DSP_GEOM
 	even
-dg_loader:	incbin	"loader.boot"
+dg_loader:	incbin	"loader.boot"		; (our DSP programs ; dg_tables : datafiles.i)
 	even
 dg_code:	incbin	"geom.dsp"
-	even
-dg_tables:	incbin	"geom_tab.bin"
 	even
 	endc
 

@@ -97,7 +97,7 @@ build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/state68.py tools
 # Flight loop (25 steps/s, commands, minimal rendering) from a captured state (VOL_STATE : number) ;
 # VOLA : simulated commands (captures)
 VOL_DEPS := src/flight_game.s src/flight.i src/ia.i src/combat.i src/loop.i src/mission.i src/asteroids.i src/inputs.i \
-	src/ikbd.i src/falcon.i build/data/flight_state.bin build/data/mission.bin $(SCL_SRC) src/pilots.i \
+	src/ikbd.i src/falcon.i build/data/datasizes.i src/datafiles.i $(SCL_SRC) src/pilots.i \
 	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
 	src/music.i src/sound.i build/data/music.bin \
 	build/data/c2p8.i
@@ -157,6 +157,10 @@ build/tests/VOLBV.PRG: OPTS := -DBENCH=1 -DSCORE_VIEW=1
 build/tests/VOLBV.PRG: $(VOL_DEPS)
 # BORDT : colour of the border in true colour on a real Falcon (test V5)
 build/tests/BORDT.PRG: src/border_t.s src/falcon.i
+# the data of the player's copy, read at the start (src/datafiles.i) : WCDATA\*.DAT and their sizes
+build/data/datasizes.i: tools-py/wc/make_datafiles.py build/data/flight_state.bin build/data/mission.bin \
+		build/data/images.bin build/data/music.bin build/data/geom_tab.bin
+	$(PY) tools-py/wc/make_datafiles.py
 build/data/music.bin: tools-py/wc/make_music.py tools-py/wc/music.py
 	$(PY) tools-py/wc/make_music.py
 build/data/images.bin: tools-py/wc/make_images.py tools-py/wc/state68.py

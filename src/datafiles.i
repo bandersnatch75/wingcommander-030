@@ -1,0 +1,107 @@
+; datafiles.i - the data taken from the player's copy of the game (tools-py/wc/make_*.py), read at the start
+; from WCDATA\*.DAT into the BSS : the program itself contains nothing of the original (docs/diffusion.md,
+; step E1). The labels are those of the former incbin : payload (the starting state, make_vol.py),
+; data_mission (make_mission.py), images_bin (make_images.py, DISPLAY), music_bin (make_music.py, MT32),
+; dg_tables (test_geom.py tables, DSP_GEOM). Their sizes : build/data/datasizes.i (make_datafiles.py).
+
+	include	"datasizes.i"
+
+	section	text
+
+; Reads the files -> d0 = 0, or the address of the error's message (a file missing or too big).
+data_load:
+	movem.l	d1-d7/a0-a6,-(sp)
+	lea	df_table(pc),a4
+.f:	move.l	(a4)+,d0		; name
+	beq.s	.ok
+	move.l	d0,a3
+	move.l	(a4)+,a5		; place
+	move.l	(a4)+,d5		; size
+	clr.w	-(sp)			; Fopen(name, read)
+	move.l	a3,-(sp)
+	move.w	#$3d,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	tst.l	d0
+	bmi.s	.miss
+	move.w	d0,d6
+	move.l	a5,-(sp)		; Fread(handle, size + 1, place) : one byte more to see a file too big
+	move.l	d5,d0
+	addq.l	#1,d0
+	move.l	d0,-(sp)
+	move.w	d6,-(sp)
+	move.w	#$3f,-(sp)
+	trap	#1
+	lea	12(sp),sp
+	move.l	d0,d7
+	move.w	d6,-(sp)		; Fclose
+	move.w	#$3e,-(sp)
+	trap	#1
+	addq.l	#4,sp
+	cmp.l	d5,d7			; (exactly its size : the copy expected)
+	bne.s	.size
+	bra.s	.f
+.ok:	moveq	#0,d0
+	bra.s	.r
+.miss:	lea	df_t_miss(pc),a0
+	bra.s	.e
+.size:	lea	df_t_size(pc),a0
+.e:	lea	df_msg,a1		; message : text, then the name
+.c:	move.b	(a0)+,(a1)+
+	bne.s	.c
+	subq.l	#1,a1
+.n:	move.b	(a3)+,(a1)+
+	bne.s	.n
+	subq.l	#1,a1
+	lea	df_t_end(pc),a0
+.d:	move.b	(a0)+,(a1)+
+	bne.s	.d
+	lea	df_msg,a0
+	move.l	a0,d0
+.r:	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+
+df_table:
+	dc.l	df_n_state,payload,DF_STATE
+	dc.l	df_n_mission,data_mission,DF_MISSION
+	ifd	DISPLAY
+	dc.l	df_n_images,images_bin,DF_IMAGES
+	endc
+	ifd	MT32
+	dc.l	df_n_music,music_bin,DF_MUSIC
+	endc
+	ifd	DSP_GEOM
+	dc.l	df_n_geom,dg_tables,DF_GEOM
+	endc
+	dc.l	0
+df_n_state:	dc.b	"WCDATA\STATE.DAT",0
+df_n_mission:	dc.b	"WCDATA\MISSION.DAT",0
+df_n_images:	dc.b	"WCDATA\IMAGES.DAT",0
+df_n_music:	dc.b	"WCDATA\MUSIC.DAT",0
+df_n_geom:	dc.b	"WCDATA\GEOMTAB.DAT",0
+df_t_miss:	dc.b	13,10,13,10,"File missing : ",0
+df_t_size:	dc.b	13,10,13,10,"File of an unknown size : ",0
+df_t_end:	dc.b	13,10,"(the data made from your copy of the game : see readme.txt)",13,10,0
+	even
+
+	section	bss
+df_msg:		ds.b	160
+	cnop	0,4
+payload:	ds.b	DF_STATE
+	cnop	0,4
+data_mission:	ds.b	DF_MISSION
+	ifd	DISPLAY
+	cnop	0,4
+images_bin:	ds.b	DF_IMAGES
+	endc
+	ifd	MT32
+	cnop	0,4
+music_bin:	ds.b	DF_MUSIC
+	endc
+	ifd	DSP_GEOM
+	cnop	0,4
+dg_tables:	ds.b	DF_GEOM
+	endc
+	even
+
+	section	text
