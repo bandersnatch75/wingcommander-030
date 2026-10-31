@@ -82,6 +82,8 @@ V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~
     PC of the DSP, ISR, object).
     Kit 21:18 : the DSP's operations are exact (0 difference), it waits in read1 ($40-$43). Run DSPT.PRG only :
     photo of all the lines (the DSP's registers now on two lines : LC, R0, LA, SP, R3, R7).
+    Kit 21:30 : found (BQ, a variable of the DSP never cleared : answers suppressed). Run DSPT (photo of the last
+    line : "op 1 0 op 2 0 op 3 0 ..., DSPT.BIN written" ; bring back DSPT.BIN), then VOLMFG (MEASURE lines).
     Note all the MEASURE lines of both (a photo) : the cost of a fight and the gain of the 8-bit screen.
 VOLBNH.PRG : VOLB without the pilot's hands (V22 : their cost, VOLB against VOLBNH).
 VOLDG.PRG : the game with the exception traps (3 s of red, green, blue bands at the start). If VOL.PRG

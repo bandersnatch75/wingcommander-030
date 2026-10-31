@@ -1359,5 +1359,9 @@ in `CLAUDE.md` (Architecture decisions).
   Listing of the DSP : `a56 -l` (build/data/geom.lst).  Kit 21:18 : DSPT "op 1 0 op 2 0 op 3 0" : fmul, fdiv, length of the DSP exact on the machine (9 000 cases) ; at
   the first projection the DSP is in read1 (PC $40, the game : $42) : the main program waits for a word while
   everything sent was taken by the receiving interrupt (TRDY) : the ring does not advance, or the program waits for
-  more words than sent. hcmd now also sends LA, SP, r3 (read pointer), r7 (written by the interrupt).
+  more words than sent. hcmd now also sends LA, SP, r3 (read pointer), r7 (written by the interrupt).  Kit 21:30 : SP 2, R3 = R7 : the DSP waits at ct_o for the next object, its projection done but not answered :
+  pr_end tests BQ (X:$838, "answer suppressed" of the bench, command 9), set only by c_bproj : never cleared, random
+  on the real DSP (its RAM is not cleared ; Hatari starts from 0). geom.a56 clears X:0-$FF and X:$800-$8FF at
+  `begin`. The three faults of the DSP on the machine : the boot of 512 words, the uninitialised memory (and
+  Hatari's EmuTOS / zeroed RAM hiding both). Rule for the kit : clear the DSP's variables at the start.
 

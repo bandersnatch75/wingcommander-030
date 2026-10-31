@@ -469,6 +469,15 @@ hc8	jclr	#1,x:HSR,hc8
 	rti
 begin	movep	#0,x:BCR
 	movep	#1,x:PBC
+	clr	a			; variables at 0 (internal X 0-$FF, external X $800-$8FF) : the real DSP's
+	move	#0,r4			;  memory is not cleared (BQ left at random suppressed the answers ;
+	nop				;  Hatari starts from 0)
+	rep	#$100
+	move	a,x:(r4)+
+	move	#$800,r4
+	nop
+	rep	#$100
+	move	a,x:(r4)+
 	move	#RING,r7
 	move	#RING,r3
 	move	#ANS,r2
