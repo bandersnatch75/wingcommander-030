@@ -571,7 +571,14 @@ ex_trap:				; (sp) = return of the bsr (-> number), then the exception frame
 	cmp.w	#$a,d0
 	blo.s	.a
 	move.l	$10(sp),d4
-.a:	move.l	ex_stack,sp
+.a:
+	ifd	DG_DIAG			; (a wait of the host port : its registers ICR, CVR, ISR, IVR)
+	tst.l	d4
+	bne.s	.a1
+	move.l	dg_regs,d4
+.a1:
+	endc
+	move.l	ex_stack,sp
 	bsr	ex_restore
 	clr.b	$fffffa0f.w		; (an exception in an interrupt : its MFP in-service bits, ISRA and
 	clr.b	$fffffa11.w		;  ISRB, cleared)
@@ -2979,6 +2986,9 @@ dg_load:
 	move.w	#110,-(sp)
 	trap	#14
 	lea	12(sp),sp
+	ifnd	NO_ICR_CLEAR		; (the host port's interrupts and DMA on the 68030 side off : a handler
+	clr.b	$ffffa200.w		;  of the TOS would read the DSP's answers ; -DNO_ICR_CLEAR : left)
+	endc
 	lea	dg_code,a0		; (after a system call : registers reloaded)
 	move.w	#DSP_GEOM_WORDS-1,d1
 .c:	moveq	#0,d0

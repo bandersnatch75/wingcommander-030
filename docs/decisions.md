@@ -1333,5 +1333,9 @@ in `CLAUDE.md` (Architecture decisions).
   207 800 instructions = **52 ms (19 steps/s)**. The Falcon : 65.8 ms per drawn turn, 29.4 without a frame :
   behind. With the catching up (fly : turns without a frame until the credit is spent) : 66 + 29 k = 52 (1 + k)
   -> k ~0.6 : ~12 frames/s for 19 steps/s of game, each frame 1.6 steps apart (the ships jump : aiming is
-  hard) ; the CT60 shows all 19. Goal : a drawn turn <= 52 ms (-14 ms) ; the quiet flight : 45 ms (61 now).
+  hard) ; the CT60 shows all 19. Goal : a drawn turn <= 52 ms (-14 ms) ; the quiet flight : 45 ms (61 now).- **The DSP on the machine** : VOLMFGD (kit 19:10) stops at the first answer of the DSP (dg_object, `DGL d7`) :
+  the loader (which polls the port itself) and the sending pass ; the answers (DSP -> 68030, by the interrupt of
+  its transmitter) never come. Hatari runs EmuTOS, the machine TOS 4.04 : first suspect, the ICR of the host port
+  on the 68030 side (RREQ : an interrupt of the TOS would read the answers). `dg_load` clears it after
+  Dsp_ExecBoot (`-DNO_ICR_CLEAR` : left, VOLMFGN) ; the timeout of DG_WAIT shows ICR CVR ISR IVR as the "address".
 

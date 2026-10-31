@@ -34,7 +34,8 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/DSPT.PRG "$ROOT"/build/tests/RELVOLG.PRG "$ROOT"/build/tests/VOLRG.PRG \
    "$ROOT"/build/tests/VOLBS.PRG "$ROOT"/build/tests/VOLDG.PRG "$ROOT"/build/tests/VOLBNH.PRG \
    "$ROOT"/build/tests/VOLMF.PRG "$ROOT"/build/tests/VOLMF8.PRG \
-   "$ROOT"/build/tests/VOLMFG.PRG "$ROOT"/build/tests/VOLMFGD.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLMFG.PRG "$ROOT"/build/tests/VOLMFGD.PRG \
+   "$ROOT"/build/tests/VOLMFGN.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
@@ -64,6 +65,9 @@ V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~
     Then VOLMFG.PRG : the same with the projection of the objects by the DSP (Falcon 18:39 : stuck, the cockpit
     without movement) ; VOLMFGD.PRG : VOLMFG with a limit on each wait of the DSP : back to the desktop with
     "Exception 4, PC +x" : photo of the message (or of the MEASURE lines if it goes through).
+    Kit 19:10 : stuck at the first answer of the DSP. Now VOLMFG and VOLMFGD clear the host port's ICR after
+    loading the DSP ; VOLMFGN does not (as before). Run VOLMFGD then VOLMFGN : photo of each result (the
+    "address" of the message = the registers of the host port).
     Note all the MEASURE lines of both (a photo) : the cost of a fight and the gain of the 8-bit screen.
 VOLBNH.PRG : VOLB without the pilot's hands (V22 : their cost, VOLB against VOLBNH).
 VOLDG.PRG : the game with the exception traps (3 s of red, green, blue bands at the start). If VOL.PRG

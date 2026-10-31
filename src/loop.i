@@ -1463,6 +1463,7 @@ DG_WAIT	macro
 	bne.s	.o\@
 	subq.l	#1,dg_cnt
 	bne.s	.\@
+	move.l	$ffffa200.w,dg_regs	; (ICR, CVR, ISR, IVR : "address" of the message)
 	illegal
 .o\@:	move.l	#DG_LIMIT,dg_cnt
 	else
@@ -1473,6 +1474,7 @@ DG_WAIT	macro
 DG_LIMIT	equ	3000000		; (~2 s of polls)
 	section	data
 dg_cnt:		dc.l	DG_LIMIT
+dg_regs:	dc.l	0
 	section	text
 	endc
 DGE	macro
