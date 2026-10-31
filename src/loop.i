@@ -1492,6 +1492,15 @@ dg_hcmd:
 .o:	move.l	$ffffa204.w,d0
 	and.l	#$ffffff,d0
 	move.l	d0,dg_pc
+	moveq	#7-1,d1			; (the 7 other words : not shown)
+.r:	move.l	#300000,d2
+.w2:	btst	#0,$ffffa202.w
+	bne.s	.o2
+	subq.l	#1,d2
+	bne.s	.w2
+	bra.s	.f
+.o2:	move.l	$ffffa204.w,d0
+	dbra	d1,.r
 .f:	movem.l	(sp)+,d0-d2
 	rts
 	section	bss

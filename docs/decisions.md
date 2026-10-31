@@ -1356,5 +1356,8 @@ in `CLAUDE.md` (Architecture decisions).
   CVR = $92 ; geom.a56 `hcmd` at P:$24, HCIE : PC, SR, LC of the interrupted code and r0, sent by polling ; the
   interruption's PC:SR read and put back on the stack) ; DSPT prints "DSP PC ... SR ... LC ... R0 ...",
   VOLMFGD's "address" = PC (16 bits), ISR, object. Hatari (DSPT -DHC_TEST) : PC $43 (read1's wait), as expected.
-  Listing of the DSP : `a56 -l` (build/data/geom.lst).
+  Listing of the DSP : `a56 -l` (build/data/geom.lst).  Kit 21:18 : DSPT "op 1 0 op 2 0 op 3 0" : fmul, fdiv, length of the DSP exact on the machine (9 000 cases) ; at
+  the first projection the DSP is in read1 (PC $40, the game : $42) : the main program waits for a word while
+  everything sent was taken by the receiving interrupt (TRDY) : the ring does not advance, or the program waits for
+  more words than sent. hcmd now also sends LA, SP, r3 (read pointer), r7 (written by the interrupt).
 

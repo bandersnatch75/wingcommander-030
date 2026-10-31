@@ -304,7 +304,7 @@ dt_dec:	movem.l	d1-d2,-(sp)
 dt_hcmd:
 	movem.l	d0-d2/a0,-(sp)
 	lea	dt_hc,a0
-	moveq	#4-1,d1
+	moveq	#8-1,d1
 .c:	move.l	#-1,(a0)+
 	dbra	d1,.c
 .e:	btst	#0,$ffffa202.w		; (words left in the port : read first)
@@ -313,7 +313,7 @@ dt_hcmd:
 	bra.s	.e
 .g:	move.b	#$92,$ffffa201.w	; CVR : HC, vector $12
 	lea	dt_hc,a0
-	moveq	#4-1,d1
+	moveq	#8-1,d1
 .r:	move.l	#300000,d2
 .w:	btst	#0,$ffffa202.w
 	bne.s	.o
@@ -345,14 +345,14 @@ dt_hcout:
 	movem.l	d0/d1/a1-a2,-(sp)
 	lea	dt_hc,a2
 	lea	dt_m8(pc),a1
-	moveq	#4-1,d1
+	moveq	#8-1,d1
 .l:	bsr	dt_str
 	move.l	(a2)+,d0
 	bsr	dt_hex			; (dt_str : a1 left on the next name)
 	dbra	d1,.l
 	movem.l	(sp)+,d0/d1/a1-a2
 	rts
-dt_m8:	dc.b	" DSP PC ",0," SR ",0," LC ",0," R0 ",0
+dt_m8:	dc.b	13,10,"DSP PC ",0," SR ",0," LC ",0," R0 ",0,13,10,"LA ",0," SP ",0," R3 ",0," R7 ",0
 	even
 ; a wait of the host port too long : message (stage, operation, words read, ISR, the DSP's PC), back from main
 dt_fail:
@@ -571,7 +571,7 @@ state:	incbin	"volt.bin"		; (flight state and tables : flight_length)
 case:	incbin	"dspt.bin"	; (a label name : vasm's warning without effect)
 
 	section	bss
-dt_hc:		ds.l	4
+dt_hc:		ds.l	8
 dt_sp:		ds.l	1
 dt_cnt:		ds.l	1
 dt_reads:	ds.l	1

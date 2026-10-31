@@ -433,8 +433,8 @@ end_int				; (must stay below $200 : checked by dsp.py)
 
 
 	org	p:$200		; external P : the rest
-; host command (the 68030 : CVR = $92, after a wait too long) : PC, SR, LC of the interrupted code and r0
-; sent through the host port (polled), then back to it. Stack : PC:SR of the interruption read and
+; host command (the 68030 : CVR = $92, after a wait too long) : PC, SR, LC of the interrupted code, r0,
+; LA, SP, r3, r7 sent through the host port (polled), then back to it. Stack : PC:SR of the interruption read and
 ; put back (reading SSH pops it).
 hcmd	move	x0,x:HS0
 	move	x1,x:HS1
@@ -452,6 +452,18 @@ hc3	jclr	#1,x:HSR,hc3
 	move	r0,x0
 hc4	jclr	#1,x:HSR,hc4
 	movep	x0,x:HTX		; r0
+	movec	la,x0
+hc5	jclr	#1,x:HSR,hc5
+	movep	x0,x:HTX		; LA
+	movec	sp,x0
+hc6	jclr	#1,x:HSR,hc6
+	movep	x0,x:HTX		; SP
+	move	r3,x0
+hc7	jclr	#1,x:HSR,hc7
+	movep	x0,x:HTX		; r3 (reading the ring)
+	move	r7,x0
+hc8	jclr	#1,x:HSR,hc8
+	movep	x0,x:HTX		; r7 (the receiving interrupt writing it)
 	move	x:HS0,x0
 	move	x:HS1,x1
 	rti
