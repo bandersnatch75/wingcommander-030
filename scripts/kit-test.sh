@@ -36,7 +36,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLMF.PRG "$ROOT"/build/tests/VOLMF8.PRG \
    "$ROOT"/build/tests/VOLMFG.PRG "$ROOT"/build/tests/VOLMFGD.PRG \
    "$ROOT"/build/tests/VOLMFGN.PRG "$ROOT"/build/tests/DSPT.PRG \
-   "$ROOT"/build/tests/VOLMFH.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLMFH.PRG "$ROOT"/build/tests/VOLMFB.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
@@ -88,6 +88,9 @@ V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~
     Kit 21:39 : the DSP exact and -2 ms. Now WINGCOM.PRG (the game) on the 68030 : the DSP projection and the
     instruments one frame in two. Run VOLMFH.PRG (the same fight measure, like the game now) : photo of the
     MEASURE lines ; then play a fight with the game (WC/VOL.PRG of the kit = WINGCOM.PRG) : is aiming better ?
+    Batch of kit 22:22+ : (1) VOLMFH then VOLMFB (the copy of the view by blocks of 32 pixels : Hatari no gain,
+    the machine decides) : photos of the MEASURE lines ; (2) the game VOL.PRG with the joypad in a fight
+    (Pause only if seen twice : does the joypad answer like the keyboard now ? did a "pause" box flash before ?).
     Note all the MEASURE lines of both (a photo) : the cost of a fight and the gain of the 8-bit screen.
 VOLBNH.PRG : VOLB without the pilot's hands (V22 : their cost, VOLB against VOLBNH).
 VOLDG.PRG : the game with the exception traps (3 s of red, green, blue bands at the start). If VOL.PRG

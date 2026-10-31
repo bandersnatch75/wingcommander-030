@@ -304,7 +304,19 @@ pixel_addr:
 .y0:	cmp.w	vz_ymax,d2
 	ble.s	.y1
 	move.w	d2,vz_ymax
-.y1:	lea	vz_x0,a0
+.y1:
+	ifd	VZ_BLOCKS
+	movem.l	d2-d4/a1,-(sp)		; (blocks of the columns d1 to d0)
+	lea	vz_mask,a1
+	add.w	d2,a1
+	add.w	d2,a1
+	move.w	d1,d2
+	move.w	d0,d3
+	bsr	vz_bits
+	or.w	d4,(a1)
+	movem.l	(sp)+,d2-d4/a1
+	endc
+	lea	vz_x0,a0
 	cmp.w	(a0,d2.w*2),d1
 	bge.s	.x
 	move.w	d1,(a0,d2.w*2)
@@ -411,7 +423,7 @@ mark_zone:
 	bsr	sc_dirty		; (score strip on the screen, cockpit.i)
 	endc
 	sub.w	d0,d1
-	bmi.s	.f
+	bmi	.f
 	move.l	a0,-(sp)
 	lea	disp_lines+SCR_WRITTEN,a1
 	add.w	d0,a1
@@ -433,7 +445,7 @@ mark_zone:
 	ble.s	.c
 	move.w	#255,d1
 .c:	sub.w	d0,d1
-	bmi.s	.f
+	bmi	.f
 	cmp.w	vz_ymin,d0		; (lines marked : vz_ymin to vz_ymax, for vz_erase)
 	bge.s	.c1
 	move.w	d0,vz_ymin
@@ -445,7 +457,15 @@ mark_zone:
 	lea	vz_x0,a1
 	add.w	d0,a1
 	add.w	d0,a1
-.m:	cmp.w	(a1),d2
+	ifd	VZ_BLOCKS
+	move.l	d4,-(sp)
+	bsr	vz_bits			; (blocks of the columns d2 to d3 -> d4)
+	endc
+.m:
+	ifd	VZ_BLOCKS
+	or.w	d4,1024(a1)
+	endc
+	cmp.w	(a1),d2
 	bge.s	.m1
 	move.w	d2,(a1)
 .m1:	cmp.w	512(a1),d3
@@ -453,6 +473,9 @@ mark_zone:
 	move.w	d3,512(a1)
 .m2:	addq.l	#2,a1
 	dbra	d1,.m
+	ifd	VZ_BLOCKS
+	move.l	(sp)+,d4
+	endc
 .f:	movem.l	(sp)+,d0-d1/a1
 .r:	rts
 
@@ -485,6 +508,30 @@ ec_erase:
 	movem.l	(sp)+,d0-d1/a0
 	rts
 
+; columns d2.w to d3.w of a line of the view -> d4.w : its blocks of 32 pixels (bits 0 to 9). Keeps the
+; other registers.
+vz_bits:
+	movem.l	d2-d3,-(sp)
+	tst.w	d2
+	bpl.s	.a
+	moveq	#0,d2
+.a:	cmp.w	#319,d3
+	ble.s	.b
+	move.w	#319,d3
+.b:	moveq	#0,d4
+	cmp.w	d2,d3
+	blt.s	.f
+	lsr.w	#5,d2
+	lsr.w	#5,d3
+	moveq	#2,d4
+	lsl.w	d3,d4
+	subq.w	#1,d4
+	moveq	#-1,d3
+	lsl.w	d2,d3
+	and.w	d3,d4
+.f:	movem.l	(sp)+,d2-d3
+	rts
+
 ; extents of the view all empty (vz_x0 = $7FFF, vz_x1 = -$8000). Keeps the registers.
 ; Only the lines marked since (vz_ymin to vz_ymax) ; vz_erase_all : all.
 vz_erase_all:
@@ -503,6 +550,9 @@ vz_erase:
 	move.w	#-$8000,d1
 .e:	move.w	d0,(a0)
 	move.w	d1,512(a0)
+	ifd	VZ_BLOCKS
+	clr.w	1024(a0)
+	endc
 	addq.l	#2,a0
 	dbra	d2,.e
 .f:	move.w	#256,vz_ymin
@@ -823,7 +873,8 @@ su_copy:
 	move.w	6(a1),d5		; oy
 	addq.l	#8,a1
 	clr.w	rc_rest
-.s:	move.w	rc_rest,d3		; (continuation of a segment of several lines)
+.s:	sf	rs_on
+	move.w	rc_rest,d3		; (continuation of a segment of several lines)
 	bgt.s	.sl
 	move.w	(a1)+,d1		; x
 	cmp.w	#-1,d1
@@ -846,10 +897,10 @@ su_copy:
 	move.w	d2,d6
 	sub.w	d5,d6
 	tst.b	rc_all
-	bne.s	.o
+	bne	.o
 	lea	disp_lines+SCR_WRITTEN,a0
 	tst.b	(a0,d2.w)
-	bne.s	.o			; (screen line written by something else : the whole segment)
+	bne	.o			; (screen line written by something else : the whole segment)
 	lea	vz_x0,a0		; written extent of the line of the view, in screen x
 	move.w	(a0,d6.w*2),d7
 	move.w	512(a0,d6.w*2),d0
@@ -872,6 +923,45 @@ su_copy:
 	addq.w	#1,d3
 .i2:	tst.w	d3
 	ble	.s
+	ifd	VZ_BLOCKS		; (only the blocks of 32 pixels written in the line of the view : runs of
+	lea	vz_mask,a0		;  vz_mask ; an unwritten block is already on the screen)
+	move.w	(a0,d6.w*2),rs_mask
+	move.w	d1,rs_x			; (screen x)
+	add.w	d1,d3
+	move.w	d3,rs_end
+	move.w	d6,rs_line
+	st	rs_on
+.rn:	move.w	rs_x,d1
+	cmp.w	rs_end,d1
+	bge	.s
+	move.w	d1,d7			; block of the view
+	sub.w	d4,d7
+	bpl.s	.r0
+	moveq	#0,d7
+.r0:	lsr.w	#5,d7
+	move.w	rs_mask,d0
+	btst	d7,d0
+	bne.s	.rb
+	addq.w	#1,d7			; clean : the next block
+	lsl.w	#5,d7
+	add.w	d4,d7
+	move.w	d7,rs_x
+	bra	.rn
+.rb:	addq.w	#1,d7			; run of written blocks
+	cmp.w	#10,d7
+	bhs.s	.rb1
+	btst	d7,d0
+	bne.s	.rb
+.rb1:	lsl.w	#5,d7
+	add.w	d4,d7			; (screen x after the run)
+	cmp.w	rs_end,d7
+	ble.s	.rb2
+	move.w	rs_end,d7
+.rb2:	move.w	d7,rs_x
+	move.w	d7,d3
+	sub.w	d1,d3
+	move.w	rs_line,d6
+	endc
 .o:	cmp.w	jg_by0,d2		; (cells of the gauges on the line : jg_dirty)
 	blt.s	.o1
 	cmp.w	jg_by1,d2
@@ -928,7 +1018,7 @@ su_copy:
 	bra.s	.c2
 .c:	move.b	(a0)+,(a5)+
 .c2:	dbra	d3,.c
-	bra	.s
+	bra	.sx
 ; to the screen with a true colour screen (disp_tc) : each group of 4 pixels compared with the screen
 ; in index, written (index and true colour, palette disp_tc_pal) only if it has changed ; line not
 ; marked for the conversion (already done : one byte read less per unchanged pixel)
@@ -976,6 +1066,11 @@ su_copy:
 	move.w	(a6,d7.w*2),-2(a3,d1.l)
 .db2:	dbra	d3,.db
 	movem.l	(sp)+,a3/a6
+.sx:
+	ifd	VZ_BLOCKS
+	tst.b	rs_on			; (next run of the line)
+	bne	.rn
+	endc
 	bra	.s
 .f:	bsr	vz_erase		; marks cleared
 	lea	disp_lines+SCR_WRITTEN,a0
@@ -1968,4 +2063,12 @@ ec_x0:		ds.w	200		; written extent of each screen line since the last
 ec_x1:		ds.w	200		;  conversion (x0 > x1 : nothing ; ec_x1 = ec_x0 + 400)
 vz_x0:		ds.w	256		; written extent of each line of the view since the last
 vz_x1:		ds.w	256		;  copy (x0 > x1 : nothing ; vz_x1 = vz_x0 + 512)
+vz_mask:	ds.w	256		; blocks of 32 pixels written in each line (bit k : x 32 k to 32 k + 31 ;
+					;  vz_mask = vz_x0 + 1024 ; -DVZ_BLOCKS : su_copy copies only them)
+rs_mask:	ds.w	1		; (su_copy, VZ_BLOCKS : mask of the line, next x, end, line of the view)
+rs_x:		ds.w	1
+rs_end:		ds.w	1
+rs_line:	ds.w	1
+rs_on:		ds.b	1
+	even
 	section	text

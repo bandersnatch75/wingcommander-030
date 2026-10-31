@@ -1379,5 +1379,12 @@ in `CLAUDE.md` (Architecture decisions).
   (keyboard fine) ; the hands read no input ; in the same days : Pause of the joypad = P (f35e72a) with the
   buttons of row 0 read right after the choice of the row (dc3b9cd) : a false Pause would pause the game, which
   then waits for a new button (the keyboard ends it at once). read_pad : Pause only if seen at both reads of row 0.
-  To confirm on the machine before the kit's template and the other ports.
+  To confirm on the machine before the kit's template and the other ports.- **Batch (owner : "a batch of optimisations, tests together afterwards")** : profile of the drawn fight as the
+  game is now (Hatari) : su_copy 6.5 %, flight_length_r 4.6, disp_convert 3.5, the DSP's side (F_28d7b_dsp 3.3,
+  dg_object 3.1), tx_chr 2.8... `-DVZ_BLOCKS` : the view marks also its blocks of 32 pixels per line (vz_mask,
+  vz_bits ; mark_zone, pixel_addr, vz_erase) and su_copy copies only the runs of written blocks : exact (aff68 c
+  1 500 turns, SKIP=3, TrainSim ; CHECK_TC : 0 wrong pixel over a game of 452 turns), but in the fight under
+  Hatari 0x53bb 3.1 -> 4.4 ms (the blocks are almost all written ; the runs cost) : off by default, `VOLMFB.PRG`
+  for the machine. Esc in the debriefing : each press skips a stage (debriefing, between missions, the bar :
+  there Esc quits), like the original : kept.
 
