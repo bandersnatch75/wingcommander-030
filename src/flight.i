@@ -359,6 +359,40 @@ FACTOR_R	macro
 .x\@:
 	endm
 flight_length_r:
+	ifd	LEN_STATS		; (test : calls at $3e0, same vector as one of the 8 previous at $3e4)
+	movem.l	d0-d2/a1-a2,-(sp)
+	addq.l	#1,$3e0.w
+	lea	ls_ring,a1
+	moveq	#8-1,d2
+.ls:	move.l	(a0),d0
+	cmp.l	(a1),d0
+	bne.s	.ln
+	move.l	4(a0),d0
+	cmp.l	4(a1),d0
+	bne.s	.ln
+	move.l	8(a0),d0
+	cmp.l	8(a1),d0
+	bne.s	.ln
+	addq.l	#1,$3e4.w
+	bra.s	.lz
+.ln:	lea	12(a1),a1
+	dbra	d2,.ls
+	move.w	ls_k,d0
+	addq.w	#1,d0
+	and.w	#7,d0
+	move.w	d0,ls_k
+	mulu	#12,d0
+	lea	ls_ring,a1
+	add.l	d0,a1
+	move.l	(a0),(a1)+
+	move.l	4(a0),(a1)+
+	move.l	8(a0),(a1)
+.lz:	movem.l	(sp)+,d0-d2/a1-a2
+	section	bss
+ls_ring:	ds.l	3*8
+ls_k:		ds.w	1
+	section	text
+	endc
 	move.l	a1,-(sp)
 	move.l	(a0),d0
 	bpl.s	.rx

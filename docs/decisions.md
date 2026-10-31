@@ -1314,5 +1314,11 @@ in `CLAUDE.md` (Architecture decisions).
   changes the result (aff68 c : turn 1886, pixel (103, 145) ; `PIXEL=x,y` / `PIXEL_DIRTY=1` of aff68.py : the writes of a
   pixel, the calls of jg_dirty covering it). aff68 c 2000 (seeds 1-3) : 0 difference ; `-DNO_FIELD_CACHE`. Hatari :
   VOLMF 35.8 -> 33.9 ms per drawn turn (noise ~0.5). The instruments have little left : the rest is the radar
-  (the original's maths per object) and the right screen's texts.
+  (the original's maths per object) and the right screen's texts.- **2026-10-31 : the logic of the fight** (Hatari's profile without frames, `-DIMAGE_EVERY=1000`, VBL 1050-1600 ;
+  share of the logic) : flight_length_r 16 % (~80 calls per turn, an instruction cache miss for almost each
+  instruction ; the same vector as one of the 8 previous calls : 12 %, `-DLEN_STATS` : not worth a cache), F_28d7b
+  (projection of the objects) 8.7 %, v_frame_r 7.3 %, then routines of 1-3 %. The projection by the DSP (`-DDSP_GEOM`,
+  never measured on the machine) is exact in the campaign (`DEFS=DSP_GEOM aff68.py c 2000` : 0 difference, 53 457
+  objects) : `VOLMFG.PRG` (V23), Hatari 15.1 -> 14.0 ms per turn without a frame ; the real 030 pays the memory more,
+  but each word of the host port is a slow I/O access : the machine decides.
 
