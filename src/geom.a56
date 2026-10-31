@@ -113,6 +113,8 @@ BITS	equ	$900		; number of bits of 0-255 (external X)
 TC1	equ	$f0		; (free internal X : $F0-$FF)
 TB1	equ	$f1
 TB0	equ	$f2
+HS0	equ	$f8		; (hcmd : x0, x1 kept)
+HS1	equ	$f9
 
 	org	p:$0
 	jmp	begin
@@ -120,6 +122,7 @@ TB0	equ	$f2
 	movep	x:HRX,x:(r7)+
 	nop
 	jsr	htx			; (2 words : $22-$23)
+	jsr	hcmd			; host command (vector $12, default : $24-$25) : the diagnosis
 
 	org	p:$40		; internal P (512 words) : what is used most for each object
 ; --- host port (rings)
@@ -428,7 +431,30 @@ ldb	move	x:(r0)+,b		; x:(r0) -> b
 	rts
 end_int				; (must stay below $200 : checked by dsp.py)
 
+
 	org	p:$200		; external P : the rest
+; host command (the 68030 : CVR = $92, after a wait too long) : PC, SR, LC of the interrupted code and r0
+; sent through the host port (polled), then back to it. Stack : PC:SR of the interruption read and
+; put back (reading SSH pops it).
+hcmd	move	x0,x:HS0
+	move	x1,x:HS1
+	movec	ssl,x1			; (no pop)
+	movec	ssh,x0			; (pop)
+	movec	x0,ssh			; (pushed back)
+	movec	x1,ssl
+hc1	jclr	#1,x:HSR,hc1
+	movep	x0,x:HTX		; PC
+hc2	jclr	#1,x:HSR,hc2
+	movep	x1,x:HTX		; SR
+	movec	lc,x0
+hc3	jclr	#1,x:HSR,hc3
+	movep	x0,x:HTX		; LC
+	move	r0,x0
+hc4	jclr	#1,x:HSR,hc4
+	movep	x0,x:HTX		; r0
+	move	x:HS0,x0
+	move	x:HS1,x1
+	rti
 begin	movep	#0,x:BCR
 	movep	#1,x:PBC
 	move	#RING,r7
@@ -459,6 +485,7 @@ bi2
 bi1
 	movep	#$0800,x:IPR	; host port : level 1
 	bset	#0,x:HCR		; HRIE
+	bset	#2,x:HCR		; HCIE (host command : hcmd)
 	bset	#3,x:HCR		; (progress for the 68030, flags HF2 / HF3 of its ISR : 1 started, 2 a turn,
 	bclr	#4,x:HCR		;  3 an answer queued, 0 a word sent by the interrupt)
 	andi	#$fc,mr

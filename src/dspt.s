@@ -39,6 +39,14 @@ main:
 	move.l	#$123456,d0
 	bsr	dsp_write
 	bsr	dsp_read
+	ifd	HC_TEST			; (test of the host command : the message, then the end)
+	bsr	dt_hcmd
+	lea	dt_text,a0
+	bsr	dt_hcout
+	clr.b	(a0)
+	move.l	#dt_text,exit_msg
+	rts
+	endc
 	move.b	#2,dt_stage
 	moveq	#4,d0			; tables of the factors
 	bsr	dsp_write
@@ -216,6 +224,12 @@ main:
 	move.w	#$3e,-(sp)
 	trap	#1
 	addq.l	#4,sp
+	lea	dt_text,a0
+.tx:	tst.b	(a0)+
+	bne.s	.tx
+	subq.l	#1,a0
+	lea	dt_m9(pc),a1
+	bsr	dt_str
 .over:	move.l	#dt_text,exit_msg
 	move.w	#1,exit_wait
 	rts
@@ -286,10 +300,68 @@ dt_dec:	movem.l	d1-d2,-(sp)
 .e2:	dbra	d2,.e
 	movem.l	(sp)+,d1-d2
 	rts
-; a wait of the host port too long : message (stage, operation, words read, ISR), back from main
+; host command : the DSP sends PC, SR, LC, r0 of the code it was running -> dt_hc (4 longs, -1 : none)
+dt_hcmd:
+	movem.l	d0-d2/a0,-(sp)
+	lea	dt_hc,a0
+	moveq	#4-1,d1
+.c:	move.l	#-1,(a0)+
+	dbra	d1,.c
+.e:	btst	#0,$ffffa202.w		; (words left in the port : read first)
+	beq.s	.g
+	move.l	$ffffa204.w,d0
+	bra.s	.e
+.g:	move.b	#$92,$ffffa201.w	; CVR : HC, vector $12
+	lea	dt_hc,a0
+	moveq	#4-1,d1
+.r:	move.l	#300000,d2
+.w:	btst	#0,$ffffa202.w
+	bne.s	.o
+	subq.l	#1,d2
+	bne.s	.w
+	bra.s	.f
+.o:	move.l	$ffffa204.w,d0
+	and.l	#$ffffff,d0
+	move.l	d0,(a0)+
+	dbra	d1,.r
+.f:	movem.l	(sp)+,d0-d2/a0
+	rts
+; d0.l -> 6 hexadecimal digits at a0
+dt_hex:	movem.l	d1-d2,-(sp)
+	moveq	#6-1,d1
+	ror.l	#8,d0
+	ror.l	#8,d0
+	ror.l	#8,d0
+.h:	rol.l	#4,d0
+	moveq	#$f,d2
+	and.w	d0,d2
+	move.b	.d(pc,d2.w),(a0)+
+	dbra	d1,.h
+	movem.l	(sp)+,d1-d2
+	rts
+.d:	dc.b	"0123456789ABCDEF"
+; " PC x SR x LC x R0 x" (dt_hc) at a0
+dt_hcout:
+	movem.l	d0/d1/a1-a2,-(sp)
+	lea	dt_hc,a2
+	lea	dt_m8(pc),a1
+	moveq	#4-1,d1
+.l:	bsr	dt_str
+	move.l	(a2)+,d0
+	bsr	dt_hex			; (dt_str : a1 left on the next name)
+	dbra	d1,.l
+	movem.l	(sp)+,d0/d1/a1-a2
+	rts
+dt_m8:	dc.b	" DSP PC ",0," SR ",0," LC ",0," R0 ",0
+	even
+; a wait of the host port too long : message (stage, operation, words read, ISR, the DSP's PC), back from main
 dt_fail:
 	move.b	$ffffa202.w,d3
+	bsr	dt_hcmd
 	lea	dt_text,a0
+.t:	tst.b	(a0)+			; (after the comparison's line, if there is one)
+	bne.s	.t
+	subq.l	#1,a0
 	lea	dt_m4(pc),a1
 	bsr	dt_str
 	moveq	#0,d0
@@ -309,6 +381,7 @@ dt_fail:
 	moveq	#0,d0
 	move.b	d3,d0
 	bsr	dt_dec
+	bsr	dt_hcout
 	clr.b	(a0)
 	move.l	#dt_text,exit_msg
 	move.w	#1,exit_wait
@@ -316,8 +389,9 @@ dt_fail:
 	rts
 dt_m1:	dc.b	"DSPT :",0
 dt_m2:	dc.b	" op ",0
-dt_m3:	dc.b	" (differences DSP / 68030), DSPT.BIN written",13,10,0
+dt_m3:	dc.b	" (differences DSP / 68030)",0
 dt_m4:	dc.b	13,10,"DSPT : no answer, stage ",0
+dt_m9:	dc.b	", DSPT.BIN written",13,10,0
 dt_m5:	dc.b	", op ",0
 dt_m6:	dc.b	", words read ",0
 dt_m7:	dc.b	", ISR ",0
@@ -497,6 +571,7 @@ state:	incbin	"volt.bin"		; (flight state and tables : flight_length)
 case:	incbin	"dspt.bin"	; (a label name : vasm's warning without effect)
 
 	section	bss
+dt_hc:		ds.l	4
 dt_sp:		ds.l	1
 dt_cnt:		ds.l	1
 dt_reads:	ds.l	1

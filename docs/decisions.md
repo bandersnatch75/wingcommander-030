@@ -1351,5 +1351,10 @@ in `CLAUDE.md` (Architecture decisions).
   computation (only on the machine : an instruction emulated otherwise by Hatari ?). `DSPT.PRG` made for the
   machine : the 512 words, the ICR, each wait limited ("no answer, stage s (1 echo, 2 tables, 3 operations,
   4 benches, 5 projections, 6 bench), op o, words read, ISR"), the DSP's results of fmul / fdiv / length compared
-  with the 68030's on the machine ("DSPT : op 1 n op 2 n op 3 n") ; DSPT.BIN for test_geom.py compare.
+  with the 68030's on the machine ("DSPT : op 1 n op 2 n op 3 n") ; DSPT.BIN for test_geom.py compare.  Kit 21:05, DSPT : the 18 000 operations (fmul, fdiv, length), their benches and 20 000 echoes pass ; the first
+  projection (command 7) hangs (stage 5, 0 word of it, ISR $16). Diagnosis now : host command (68030 :
+  CVR = $92 ; geom.a56 `hcmd` at P:$24, HCIE : PC, SR, LC of the interrupted code and r0, sent by polling ; the
+  interruption's PC:SR read and put back on the stack) ; DSPT prints "DSP PC ... SR ... LC ... R0 ...",
+  VOLMFGD's "address" = PC (16 bits), ISR, object. Hatari (DSPT -DHC_TEST) : PC $43 (read1's wait), as expected.
+  Listing of the DSP : `a56 -l` (build/data/geom.lst).
 

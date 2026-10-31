@@ -1463,9 +1463,10 @@ DG_WAIT	macro
 	bne.s	.o\@
 	subq.l	#1,dg_cnt
 	bne.s	.\@
-	move.l	$ffffa200.w,dg_regs	; ("address" of the message : words read from the DSP (16 bits), ISR,
-	move.w	dg_nread+2,dg_regs	;  then d4.b : the object in dg_object)
-	move.b	d4,dg_regs+3
+	move.l	$ffffa200.w,dg_regs	; ("address" of the message : the DSP's PC (host command, 16 bits),
+	move.b	d4,dg_regs+3		;  ISR, d4.b : the object in dg_object)
+	bsr	dg_hcmd
+	move.w	dg_pc+2,dg_regs
 	illegal
 .o\@:	move.l	#DG_LIMIT,dg_cnt
 	else
@@ -1473,6 +1474,29 @@ DG_WAIT	macro
 	endc
 	endm
 	ifd	DG_DIAG
+; host command (CVR $92 : geom.a56 hcmd) : the DSP sends the PC of the code it was running -> dg_pc (-1 : none)
+dg_hcmd:
+	movem.l	d0-d2,-(sp)
+	move.l	#-1,dg_pc
+.e:	btst	#0,$ffffa202.w
+	beq.s	.g
+	move.l	$ffffa204.w,d0
+	bra.s	.e
+.g:	move.b	#$92,$ffffa201.w
+	move.l	#300000,d2
+.w:	btst	#0,$ffffa202.w
+	bne.s	.o
+	subq.l	#1,d2
+	bne.s	.w
+	bra.s	.f
+.o:	move.l	$ffffa204.w,d0
+	and.l	#$ffffff,d0
+	move.l	d0,dg_pc
+.f:	movem.l	(sp)+,d0-d2
+	rts
+	section	bss
+dg_pc:		ds.l	1
+	section	text
 DG_LIMIT	equ	3000000		; (~2 s of polls)
 	section	data
 dg_cnt:		dc.l	DG_LIMIT
