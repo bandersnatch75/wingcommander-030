@@ -198,6 +198,12 @@ disp_7a46:
 	dbra	d2,.c
 	rts
 
+; 0x24c6d (W, T, D, G, A, the fire on a target ; disp_arg = screen, disp_col = mode) : radio.i F_24c6d.
+disp_24c6d:
+	move.l	disp_arg,d0
+	move.w	disp_col,d1
+	bra	F_24c6d
+
 ; 0x62af (P : pause ; disp_col 0 : Ctrl P, the wait only) : the box of 0x37b40 on the screen (frame 2E1A, inside
 ; 2E18, "GAME PAUSED" (DGROUP:221) centred, font 1, colours 2E17 / 2E18 ; x 159 - w / 2 to 161 + w / 2, w its
 ; width ; lines of 1E5C (PC words) : 40 to 60 ; context FD80, descriptor FDA0), a key awaited (0x6137 :
@@ -1929,6 +1935,7 @@ disp_hash_init:
 disp_skipped:				; (turns without a frame : nothing)
 	dc.l	$8818,$8939,$6BAE,$23DCC,$53BB,$23DE7,$7A76,$8897,0
 disp_table:
+	dc.l	$24C6D,disp_24c6d
 	dc.l	$62AF,disp_62af
 	dc.l	$7A46,disp_7a46
 	dc.l	$5415,disp_fill_view

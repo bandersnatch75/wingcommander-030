@@ -1269,4 +1269,12 @@ in `CLAUDE.md` (Architecture decisions).
   bench read Shift at 0x6347's entry, the original at 0x5725, a release delivered in between (check_ia : read
   again at 0x5725 ; 0 gap) ; `0x305c7` after a TrainSim then a campaign from the menu : the original's "after"
   taken late (clock 84B4 moved, C2 = 1 of 0x3ea73 : the launch) : the bench's return hook, not the game.
+- **2026-10-31 : the right screen on the target in a fight** (real Falcon : the original shows the target, the
+  port stayed on the navigation). `0x24c6d(i, mode)` was a display without effect on the Falcon except (1, 4) :
+  it is now general (radio.i `F_24c6d`, model `radio.F_24c6d`) : the fire with a target (`0x59ea`), W, T, N, A. With
+  it the damaged screens (system 3) became reachable : `0x222fa` and mode 0 ported, the noise drawn by our own
+  generator (the original reads the PC's BIOS ROM). The left damage screen (D, mode 2) and the "same mode" of G and T
+  : not done (nothing, as before). aff68 c (scenario T W N A ; 2 x 2 000 random turns) : 0 difference ; check_pc
+  (campaign, T W N) : the screens' drawing 0 gap. The pilot's hands : a joystick feature of the original (analysis.md) :
+  to do, its cost measured first (owner : maybe CT60 only).
 

@@ -5184,7 +5184,7 @@ def F_59ea(m):
         return
     F_2f726(m, 0)
     if m.b(TARGET) != -1 and F_22029(m, 1) == 5:
-        m.display(0x24C6D)
+        m.display(0x24C6D, 1, 3)         # (the right screen on the target)
 
 
 def F_2fe2e(m, d):
@@ -5449,9 +5449,9 @@ def F_6347(m):
         elif (si and k != 0x1E) or k in (0x41, 0x58):
             raise NotModelled("key %x of the campaign (0x6347)" % k)
     k = m.b(0x6609)
-    if k in (0x11, 0x14, 0x20, 0x22):        # cockpit (0x24c6d)
+    if k in (0x11, 0x14, 0x20, 0x22):        # cockpit (0x24c6d(i, mode) : W 0 1, T 1 3, D 0 2, G 0 1)
         if si:
-            m.display(0x24C6D)
+            m.display(0x24C6D, *{0x11: (0, 1), 0x14: (1, 3), 0x20: (0, 2), 0x22: (0, 1)}[k])
     elif k == 1:                             # Esc : end of the TrainSim
         return -1
     elif k in (0x0C, 0x4A, 0x0D, 0x4E):

@@ -87,6 +87,23 @@ def tm_erase_image(m, desc, x, y, img, index, colour):
     restore()
 
 
+_NOISE = [0]                             # (state of su_noise's generator : like the 68030's noise_state)
+
+
+def su_noise(m, desc, n, colour):
+    """[7A9E] (SUPERTM entry 5 ; a damaged screen) : the clipping filled n times with noise : the colour where a
+    bit is 1, else 0. The original reads its bits in the PC's BIOS ROM (segment F000) : not reproducible ; here
+    bit 16 of a generator s = s x 0x41C64E6D + 0x3039 (32 bits), the same in the 68030 (cockpit.i su_noise)."""
+    s = Surface(m, desc)
+    x0, y0, x1, y1 = s.clip
+    for _ in range(n):
+        for y in range(y0, y1 + 1):
+            a = s.addr(x0, y)
+            for x in range(x1 - x0 + 1):
+                _NOISE[0] = (_NOISE[0] * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
+                m.ram[a + x] = colour & 0xFF if (_NOISE[0] >> 16) & 1 else 0
+
+
 def tm_fill(m, desc, colour, clip=None):
     """Entry 11 (0x192f) : the whole clipping filled with the colour."""
     s = Surface(m, desc, clip)

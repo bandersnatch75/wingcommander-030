@@ -436,11 +436,35 @@ def F_231de(m):
 
 
 # --- left and right screens (0x24a1f) -----------------------------------------------------------------
+def F_23f12(m, i, n, col, msg, flag):
+    """Screen i damaged : msg != -1 : its sound (record 0x516 + 8 msg, pan i), the noise (su_noise : n times, colour
+    col), flag : the screen cleared again (0x2211a)."""
+    if msg != -1:
+        import cockpit
+        cockpit.sound(m, 0x516 + 8 * msg, getattr(m, "ds", 0), 0, 0x7F, i, 0, 1)
+    P.su_noise(m, 0x9F4A if i == 1 else 0x9F36, n, col)
+    if flag:
+        F_2211a(m, i)
+
+
+def F_249ca(m, i):                       # screen i in mode 0 (damaged) : the noise, its sound (0x17)
+    F_23f12(m, i, 1, byte(m, 0x2E1B), 0x17, 0)
+
+
+def F_222fa(m, i, msg):
+    """Screen i damaged, a mode asked (0x24c6d) : the noise and message msg (cockpit view only), then mode 0."""
+    import radio
+    if m.w(0x6624) == 0:
+        F_23f12(m, i, 1, byte(m, 0x2E1B), msg, 0)
+    radio.set_base(m, i, 0)
+
+
 def F_2211a(m, i):
-    """Screen i cleared (colour 2E16 ; mode 0 : frame, outside the model) ; mode kept at CA46 + 2 i."""
+    """Screen i cleared (colour 2E16 ; mode 0 : the noise, 0x23f12) ; mode kept at CA46 + 2 i."""
     if ia.F_22029(m, i) == 0:
-        raise ia.NotModelled("cockpit screen off (0x23f12)")
-    P.tm_fill(m, 0x9F4A if i == 1 else 0x9F36, byte(m, 0x2E16))
+        F_23f12(m, i, 1, byte(m, 0x2E1B), 0x17, 0)
+    else:
+        P.tm_fill(m, 0x9F4A if i == 1 else 0x9F36, byte(m, 0x2E16))
     m.sw(0xCA46 + 2 * i, ia.F_22029(m, i))
 
 
@@ -541,7 +565,9 @@ def F_24a1f(m):
     if mode == 1:
         if new:
             F_225d3(m)
-    elif mode in (0, 2, 8):
+    elif mode == 0:                          # damaged : the noise
+        F_249ca(m, 0)
+    elif mode in (2, 8):
         raise ia.NotModelled("screen 0, mode %d" % mode)
     if ia.F_22029(m, 0) == 0:
         m.sl(0x8D2B, 0)
@@ -566,7 +592,9 @@ def F_24a1f(m):
             radio.F_25e36(m)
         else:
             radio.F_25dc4(m)
-    elif mode in (0, 6):
+    elif mode == 0:                          # damaged : the noise
+        F_249ca(m, 1)
+    elif mode == 6:
         raise ia.NotModelled("screen 1, mode %d" % mode)
     m1 = ia.F_22029(m, 1)
     if m1 in (0, 6):

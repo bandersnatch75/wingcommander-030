@@ -1347,6 +1347,25 @@ Read in the code, to model piece by piece (same method : `ia.py`, `check_ia.py`,
   player placed in front of the carrier) : `0x392a5` (580 calls), `0x39424`, `0x30d62`, `0x2988d` (view
   15), `0x2acf9`, `0x2a1bd`, `0x3f459` : 0 difference ; 68030 against the model (`LANDING=30 aff68.py c 100`) :
   185 images, 0 different.
+- **Modes of the cockpit's screens** (2026-10-31). Each screen i (0 left, 1 right) has a stack of modes : depth
+  `D1A0 + i`, entries `BF32 + 8 i + 2 k` (`0x22029` the mode ; `0x22048` back to the base in a mode ; `0x220c6`
+  push ; `0x220fc` pop). Modes : left 1 weapons, 2 damage (D : `0x25100` / `0x2523f`, not done), 8 ; right 3 target
+  ("AUTO TARGETTING"), 4 radio, 5 navigation, 6 face ; 0 : damaged (both : `0x249ca` = `0x23f12(i, 1, 2E1B, 0x17, 0)`
+  each image : sound `0x516 + 8 x 0x17`, SUPERTM entry 5 `[7A9E]` (`0x74c6`) : the screen's clipping in noise,
+  colour where a byte of the PC's BIOS ROM (F000, random offsets) has bit 0 set, else 0 : not reproducible, the
+  Falcon draws its own noise). **`0x24c6d(i, mode)`** : W (0 1), T (1 3), D (0 2), G (0 1), C (1 4), N (1 5 :
+  `0x64fa`), A (1 5 if not), **the fire with a target, the right screen in navigation : (1 3)** (`0x59ea` ->
+  `0x5a24`) ; view 0 only ; system 3 damaged (and 4 for the radio) : `0x222fa(i, 0x17)` (the noise, the message,
+  then mode 0) ; else sound `0x5de` ; a new mode : pushed popped (`0x24c3d`), `0x221a9`, `0x22048` (4 : `0x25e36`),
+  `0x24a1f` ; the same : 1 G `0x24f77` (next gun), else `0x24fad(-1)` (next weapon), 2 `8DF2` = 0, 3 `0x24022`
+  (next target), 4 `0x25f58`, 5 `0x32e7f` (the map). Falcon (radio.i `F_24c6d`, instruments.i `scr_222fa`, pilots.i
+  `su_noise`) : all but mode 2 (D does nothing), G's and T's "same mode" (nothing).
+- **The pilot's hands** (2026-10-31 : seen in the original by the owner, not in the bench nor the port) : image
+  block `[A88C]` (entry 16 of the cockpit's images `A84C`, list `2DB2` : 0 with the keyboard, apparently loaded with
+  a joystick) ; `0x24250` : image `8D46` from the stick (C3AC / 2 : 8..12 or 4..8 ; C3AA / 2 : 12..16 or 0..4) ;
+  `0x242b7` : images `8D46` and 0x11 (offset `717 + 4 x 8D46`) through a buffer (`A96E`, saved / given back
+  `0x7a5a`) ; calls `0x243cc`, `0x243eb`, `0x2435d`, `0x246a6`, `0x24b6b`, `0x3f203`, `0x3f492` (all "not modelled"
+  if A88C != 0). To do.
 - **Pause, missiles, missile camera** (2026-10-31 ; keys of `0x6347`). **P** : `0x62af(Ctrl ? 0 : 1)` then
   `0xee5e(1)` (`84C4` = 1, `84B8` = 0). `0x62af(1)` = `0x61db(9999, "GAME PAUSED")` : `0x37b40(1, text)` opens a box
   (overlay `0x379c0` : window allocated at `1E64`, contexts stacked at `80CC`, the screen under it kept) : rectangle

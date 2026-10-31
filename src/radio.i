@@ -87,33 +87,82 @@ rd_24c3d:
 .f:	move.l	(sp)+,d4
 	rts
 
-; 0x24c6d(1, 4) (C) : view 0 only ; a damaged system (0x222c0(3), then (4)) : not done ; sound 0x5de ;
-; mode changed : pushed modes popped, redrawn, the menu (0x25e36), the screens (0x24a1f) ; already in
-; mode 4 : the menu refreshed (0x25f58).
-rd_24c6d:
+; d0.w = i, d1.w = mode : back to the base, in this mode (0x22048 : the message removed if it changes)
+rd_set_base:
+	movem.l	d4-d5,-(sp)
+	move.w	d0,d4
+	move.w	d1,d5
+	bsr	F_22029
+	cmp.w	d5,d0
+	beq.s	.k
+	move.w	d4,d0
+	bsr	rd_erase
+.k:	clr.b	$D1A0(a5,d4.w)
+	move.w	d4,d0
+	bsr	rd_mode_addr
+	move.w	d5,(a0)
+	movem.l	(sp)+,d4-d5
+	rts
+
+; 0x24c6d : d0.w = screen i, d1.w = mode (W, G : 0 1 ; T, the fire on a target : 1 3 ; C : 1 4 ; N, A : 1 5)
+; view 0 only ; a damaged system (0x222c0(3), and (4) for the radio) : not done ; sound 0x5de (pan i) ;
+; mode changed : pushed modes popped, redrawn, mode 4 the menu (0x25e36), else the base's mode (0x22048) ;
+; the screens (0x24a1f). Same mode : 1 the next weapon (0x24fad(-1) ; G : 0x24f77, not done), 4 the menu
+; refreshed (0x25f58), 5 : the map (played by the caller), 3 (0x24022, the next target) : not done. Mode 2
+; (D, the damage of the left screen) : not done, nothing.
+F_24c6d:
+	ENTER
+	move.w	d0,d4
+	move.w	d1,d5
+	cmp.w	#2,d5
+	beq	.f
 	tst.w	$6624(a5)
 	bne	.f
 	moveq	#3,d0
 	bsr	F_222c0
 	tst.w	d0
 	bne	.nm
+	cmp.w	#4,d5
+	bne.s	.s
 	moveq	#4,d0
 	bsr	F_222c0
 	tst.w	d0
 	bne	.nm
-	SFX	#$5de,#0,#$7f,#1,#1,#1	; (i = 1 : the pan)
-	moveq	#1,d0
+.s:	moveq	#0,d6
+	move.w	d4,d6
+	SFX	#$5de,#0,#$7f,d6,#1,#1	; (pan : i)
+	move.w	d4,d0
 	bsr	F_22029
-	cmp.w	#4,d0
-	beq	rd_25dc4
-	moveq	#1,d0
+	cmp.w	d5,d0
+	beq.s	.same
+	move.w	d4,d0
 	bsr	rd_24c3d
-	moveq	#1,d0
+	move.w	d4,d0
 	bsr	rd_221a9
+	cmp.w	#4,d5
+	bne.s	.b
 	bsr	rd_25e36
-	bra	screens_24a1f
-.f:	rts
-.nm:	NONMOD	220			; (radio or screen damaged : 0x222fa)
+	bra.s	.scr
+.b:	move.w	d4,d0
+	move.w	d5,d1
+	bsr	rd_set_base
+.scr:	bsr	screens_24a1f
+	bra.s	.f
+.same:	cmp.w	#4,d5
+	bne.s	.s1
+	bsr	rd_25dc4
+	bra.s	.f
+.s1:	cmp.w	#1,d5
+	bne.s	.f
+	cmp.b	#$22,KEY(a5)
+	beq.s	.f
+	moveq	#-1,d0
+	bsr	F_24fad
+.f:	LEAVE
+.nm:	move.w	d4,d0			; (damaged : the noise, mode 0 : 0x222fa)
+	moveq	#$17,d1
+	bsr	scr_222fa
+	LEAVE
 
 ; --- the menu ------------------------------------------------------------------------------------
 ; -> Z = 0 if the menu is open (mode 4 on the right screen). Modifies d0-d1/a0.

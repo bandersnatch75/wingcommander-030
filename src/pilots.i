@@ -1280,6 +1280,42 @@ tm_fill:
 	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
+; [7A9E] (SUPERTM entry 5 ; a damaged screen) : d0.w passes, the clipping of p_desc filled with noise : p_col
+; where a bit is 1, else 0. The original reads its bits in the PC's BIOS ROM (segment F000 : not reproducible) ;
+; here bit 16 of s = s x 0x41C64E6D + 0x3039 (32 bits), like the model (pilots.su_noise).
+su_noise:
+	movem.l	d2-d7/a2-a6,-(sp)
+	move.w	d0,d7
+	bsr	surface
+	move.w	s_clip+2,d0		; (lines y0 to y1, columns x0 to x1 marked)
+	move.w	s_clip+6,d1
+	move.w	s_clip,d2
+	move.w	s_clip+4,d3
+	bsr	mark_zone
+	move.l	noise_state,d6
+	bra.s	.pt
+.p:	movem.w	s_clip,d4-d5		; (x0, y0)
+.y:	move.w	d4,d1
+	move.w	d5,d2
+	bsr	pixel_addr_raw
+	move.w	s_clip+4,d3
+	sub.w	d4,d3			; (x1 - x0)
+.x:	mulu.l	#$41C64E6D,d6
+	add.l	#$3039,d6
+	moveq	#0,d0
+	btst	#16,d6
+	beq.s	.z
+	move.b	p_col+1,d0
+.z:	move.b	d0,(a0)+
+	dbra	d3,.x
+	addq.w	#1,d5
+	cmp.w	s_clip+6,d5
+	ble.s	.y
+.pt:	dbra	d7,.p
+	move.l	d6,noise_state
+	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
 ; Entry 12 (0x3762) : point (p_x, p_y) of colour p_col if it is inside the clipping.
 tm_point:
 	movem.l	d2-d7/a2-a6,-(sp)
@@ -1848,6 +1884,7 @@ p_angle:	ds.w	1
 p_scl:		ds.w	1
 p_flags:		ds.w	1
 p_col:		ds.w	1
+noise_state:	ds.l	1		; (su_noise ; 0 at the start, like the model)
 p_rect:		ds.w	1
 p_rest:		ds.w	1
 p_dclip:	ds.w	1

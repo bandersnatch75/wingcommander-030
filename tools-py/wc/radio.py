@@ -72,15 +72,16 @@ def F_24c3d(m, i):                      # the pushed modes popped (the face: 0x2
 
 
 def F_24c6d(m, i, mode):
-    """Screen i in mode `mode` (C: 4; N: 5): view 0 only; a damaged system (0x222c0(3), and (4) for
+    """Screen i in mode `mode` (W, G: 0 1; T, the fire on a target: 1 3; C: 1 4; N, A: 1 5): view 0 only; a damaged system (0x222c0(3), and (4) for
     the radio): error message (not done); else sound 0x5de; mode changed: pushed modes popped,
     redrawn, mode 4: 0x25e36, else the base's mode; the screens (0x24a1f). Same mode: mode 4 the
     menu refreshed (0x25f58), mode 5 of the right screen the navigation map (0x32e7f : m.map_request),
     others not done."""
-    if m.w(0x6624) != 0:
+    if mode == 2 or m.w(0x6624) != 0:     # (2 : D, the damage of the left screen : not done)
         return
     if ia.F_222c0(m, 3) or mode == 4 and ia.F_222c0(m, 4):
-        raise ia.NotModelled("radio or screen damaged (0x222fa)")
+        instruments.F_222fa(m, i, 0x17)          # damaged : the noise, mode 0
+        return
     cockpit.sound(m, 0x5DE, getattr(m, "ds", 0), 0, 0x7F, i, 1, 1)
     if ia.F_22029(m, i) != mode:
         F_24c3d(m, i)
@@ -94,8 +95,9 @@ def F_24c6d(m, i, mode):
         F_25dc4(m)
     elif (i, mode) == (1, 5):
         m.map_request()
-    else:
-        raise ia.NotModelled("screen %d again in mode %d (0x24c6d)" % (i, mode))
+    elif mode == 1 and m.b(0x6609) != 0x22:     # (G : 0x24f77, the next gun : not done)
+        ia.F_24fad(m, -1)                       # the next weapon
+                                                # (3 : 0x24022, the next target : not done)
 
 
 # --- the menu ------------------------------------------------------------------------------------

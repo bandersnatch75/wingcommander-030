@@ -1014,13 +1014,70 @@ point_22ed7:
 
 ; --- left and right screens (0x24a1f) -------------------------------------------------------------------
 ; 0x2211a : screen d0.w cleared (2E16) ; mode kept at CA46 + 2 i
+; 0x23f12 : d0.w = screen i, d1.w = passes, d2.w = colour, d3.w = message (-1 : none ; its sound 0x516 + 8 msg, pan
+; i), [flag_23f12] : the screen cleared again (0x2211a) : screen i damaged, its noise (su_noise).
+scr_23f12:
+	movem.l	d4-d7,-(sp)
+	movem.w	d0-d3,-(sp)
+	cmp.w	#-1,d3
+	beq.s	.n
+	moveq	#0,d6
+	move.w	d3,d6
+	lsl.l	#3,d6
+	add.l	#$516,d6
+	moveq	#0,d7
+	move.w	d0,d7
+	SFX	d6,#0,#$7f,d7,#0,#1
+.n:	movem.w	(sp),d0-d3
+	move.w	#$9F36,p_desc
+	tst.w	d0
+	beq.s	.d
+	move.w	#$9F4A,p_desc
+.d:	clr.w	p_dclip
+	and.w	#$ff,d2
+	move.w	d2,p_col
+	move.w	d1,d0
+	bsr	su_noise
+	movem.w	(sp)+,d0-d3
+	movem.l	(sp)+,d4-d7
+	rts
+
+; 0x249ca : d0.w = screen i in mode 0 (damaged) : the noise, its sound (0x17)
+scr_249ca:
+	moveq	#1,d1
+	moveq	#0,d2
+	move.b	$2E1B(a5),d2
+	moveq	#$17,d3
+	bra	scr_23f12
+
+; 0x222fa : d0.w = screen i, d1.w = message : a mode asked, the screen damaged (0x24c6d) : the noise and the
+; message (cockpit view only), then mode 0 (0x22048).
+scr_222fa:
+	move.l	d4,-(sp)
+	move.w	d0,d4
+	tst.w	$6624(a5)
+	bne.s	.b
+	move.w	d1,d3
+	moveq	#1,d1
+	moveq	#0,d2
+	move.b	$2E1B(a5),d2
+	bsr	scr_23f12
+.b:	move.w	d4,d0
+	moveq	#0,d1
+	bsr	rd_set_base
+	move.l	(sp)+,d4
+	rts
+
 screen_2211a:
 	move.l	d4,-(sp)
 	move.w	d0,d4
 	bsr	F_22029
 	tst.w	d0
-	beq.s	.nm
-	move.w	#$9F36,p_desc
+	bne.s	.c
+	move.w	d4,d0			; (mode 0 : the noise, 0x23f12)
+	bsr	scr_249ca
+	bra.s	.k
+.c:	move.w	#$9F36,p_desc
 	tst.w	d4
 	beq.s	.a
 	move.w	#$9F4A,p_desc
@@ -1029,13 +1086,12 @@ screen_2211a:
 	move.b	$2E16(a5),d0
 	move.w	d0,p_col
 	bsr	tm_fill
-	move.w	d4,d0
+.k:	move.w	d4,d0
 	bsr	F_22029
 	add.w	d4,d4
 	move.w	d0,$CA46(a5,d4.w)
 	move.l	(sp)+,d4
 	rts
-.nm:	NONMOD	86			; (screen off 0x23f12)
 
 ; 0x22178 : d0.w = screen -> d0 = 1 if its mode has changed (cleared)
 screen_22178:
@@ -1452,8 +1508,11 @@ screens_24a1f:
 	bsr	weapons_225d3
 	bra.s	.b
 .a:	tst.w	d0
-	beq	.nm0
-	cmp.w	#2,d0
+	bne.s	.a2
+	moveq	#0,d0			; (mode 0 : damaged, the noise)
+	bsr	scr_249ca
+	bra.s	.b
+.a2:	cmp.w	#2,d0
 	beq	.nm0
 	cmp.w	#8,d0
 	beq	.nm0
@@ -1481,8 +1540,11 @@ screens_24a1f:
 .e1:	bsr	target_2575d
 	bra.s	.g
 .e:	tst.w	d0
-	beq	.nm1
-	cmp.w	#5,d0
+	bne.s	.e0
+	moveq	#1,d0			; (mode 0 : damaged, the noise)
+	bsr	scr_249ca
+	bra	.g
+.e0:	cmp.w	#5,d0
 	bne.s	.e5
 	tst.w	d1
 	beq.s	.e6
@@ -1516,8 +1578,8 @@ screens_24a1f:
 	bne.s	.nm2
 .f:	rts
 .nm2:	NONMOD	91
-.nm0:	NONMOD	88			; (screen 0 : mode 0, 2 or 8)
-.nm1:	NONMOD	89			; (screen 1 : mode 0 or 6)
+.nm0:	NONMOD	88			; (screen 0 : mode 2 or 8)
+.nm1:	NONMOD	89			; (screen 1 : mode 6)
 
 ; --- cursor of the messages, miscellaneous ----------------------------------------------------------
 ; 0x2472c

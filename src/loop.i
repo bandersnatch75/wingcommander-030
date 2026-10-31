@@ -207,6 +207,8 @@ F_59ea:
 	bsr	F_22029
 	cmp.w	#5,d0
 	bne	.f
+	move.l	#1,disp_arg		; (0x24c6d(1, 3) : the right screen on the target)
+	move.w	#3,disp_col
 	move.l	#$24c6d,d0
 	bsr	call_display
 .f:	rts
@@ -666,7 +668,9 @@ F_6347:
 	bsr	F_22029
 	cmp.w	#4,d0
 	beq.s	.tc3
-	bsr	rd_24c6d
+	moveq	#1,d0			; (0x24c6d(1, 4))
+	moveq	#4,d1
+	bsr	F_24c6d
 	bra	.ts
 .tc3:	bsr	rd_close
 	bra	.ts
@@ -773,12 +777,20 @@ F_6347:
 	ext.w	d1
 	bsr	F_2a1a4
 	bra	.ts
-.tv9:	cmp.w	#$31,d0			; N : the navigation map, if the right screen is already in
-	bne.s	.tvn			;  navigation (0x24c6d(1, 5) -> 0x32e7f : played by the caller,
-	moveq	#1,d0			;  map_request)
+.tv9:	cmp.w	#$31,d0			; N : the right screen in navigation (0x24c6d(1, 5)) ; already :
+	bne.s	.tvn			;  the navigation map (0x32e7f : played by the caller, map_request)
+	tst.w	d4
+	beq	.ts
+	moveq	#1,d0
 	bsr	F_22029
 	cmp.w	#5,d0
-	bne	.ts
+	beq.s	.tvm
+	move.l	#1,disp_arg
+	move.w	#5,disp_col
+	move.l	#$24c6d,d0
+	bsr	call_display
+	bra	.ts
+.tvm:
 	tst.w	$6624(a5)
 	bne	.ts
 	moveq	#3,d0
@@ -821,9 +833,17 @@ F_6347:
 	bne	.ck
 	tst.w	d4
 	beq	.b6
+	sub.l	#.cockpit+1,a0		; (0x24c6d(i, mode) : W 0 1, T 1 3, D 0 2, G 0 1)
+	add.l	a0,a0
+	moveq	#0,d0
+	move.b	.ck_im(pc,a0.l),d0
+	move.l	d0,disp_arg
+	move.b	.ck_im+1(pc,a0.l),d0
+	move.w	d0,disp_col
 	move.l	#$24c6d,d0
 	bsr	call_display
 	bra	.b6
+.ck_im:	dc.b	0,1, 1,3, 0,2, 0,1
 .k1:	cmp.w	#1,d5			; Esc
 	bne	.k2
 	moveq	#-1,d0
@@ -934,6 +954,8 @@ F_6347:
 	bsr	F_22029
 	cmp.w	#5,d0
 	beq.s	.k10b
+	move.l	#1,disp_arg		; (0x24c6d(1, 5))
+	move.w	#5,disp_col
 	move.l	#$24c6d,d0
 	bsr	call_display
 .k10b:	bsr	F_210be

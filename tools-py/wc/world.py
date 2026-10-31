@@ -411,9 +411,8 @@ DISPLAYS = {
     0x7F4F: lambda m: 0,
     0x7F2E: lambda m: 1 if m.w(0x772C) not in (0, 3) else 0,   # (a card : the piece over at once ; aff68's)
     0xEA79: lambda m, *a: 0,
-    # radio (radio.py): screen 1 in mode 4 (the other modes : no effect here, as before)
-    0x24C6D: lambda m, *a: radio.F_24c6d(m, *a) if a == (1, 4) or a == (1, 5) and ia.F_22029(m, 1) == 5
-    else 0,                                     # (N : the map, if the right screen is in navigation)
+    # the screens' modes (radio.py : W, T, D, G, C, N, A, the fire on a target)
+    0x24C6D: lambda m, *a: radio.F_24c6d(m, *a),
     0x21AA4: lambda m, si: cockpit.F_21aa4(m, si),
     0x21BAC: lambda m, *a: cockpit.F_21bac(m, *a),
     # keys V, F8 (0x23ee1 : text of the DGROUP) and M (0x61db) of the campaign : message in the view
