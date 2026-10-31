@@ -47,6 +47,14 @@ EULOGIES = 7                               # lists of the eulogies of the funera
 TABLE_SERIES = 0x200                     # table of the series of the campaign : CAMP.000 block 1 (at DFCE, 9A88)
 
 
+def cuts(a, b):
+    """Mission b of series a : the part of each of the 6 blocks of the missions file (offset, length,
+    destination in the DGROUP), as 0x3601a copies them."""
+    return (((4 * a + b) * 0x18, 0x18, 0x955C), ((64 * a + 16 * b) * 0x4D, 0x4D0, 0x687C),
+            ((a << 12) + (b << 10), 0x400, 0x9156), ((128 * a + 32 * b) * 0x2A, 0x540, 0x6E80),
+            ((4 * a + b) * 0x28, 0x28, 0x959C), (a * 0x28, 0x28, 0x9574))
+
+
 def converted(dest, byte_data):
     """Bytes placed at dest in a DGROUP, in 68000 order."""
     d = bytearray(0x10000)
@@ -67,10 +75,7 @@ def main():
     missions = struct.pack(">H", len(MISSIONS))
     for a, b in MISSIONS:                # (same cut as 0x3601a)
         missions += struct.pack(">HH", a, b)
-        for k, (off, n, dest) in enumerate((
-                ((4 * a + b) * 0x18, 0x18, 0x955C), ((64 * a + 16 * b) * 0x4D, 0x4D0, 0x687C),
-                ((a << 12) + (b << 10), 0x400, 0x9156), ((128 * a + 32 * b) * 0x2A, 0x540, 0x6E80),
-                ((4 * a + b) * 0x28, 0x28, 0x959C), (a * 0x28, 0x28, 0x9574))):
+        for k, (off, n, dest) in enumerate(cuts(a, b)):
             missions += block(dest, mission.block(name, k)[off:off + n])
     cockpit = struct.pack(">H", len(COCKPITS) + 2)
     t = mission.block("CAMP.000", 1)      # table of the series of the campaign (already converted)

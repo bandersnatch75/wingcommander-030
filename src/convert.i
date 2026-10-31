@@ -5,6 +5,7 @@
 ;   cv_state : STATE.DAT (make_vol.py : start_state.state_falcon(exe, 0), state68.convert).
 ;   cv_block : block n of a file of GAMEDAT (container.py, lzw.py : the containers and the LZW of Origin).
 ;   cv_music : MUSIC.DAT (make_music.py : the pieces of MUSIC.MID, the MT-32's start messages).
+;   cv_mission : MISSION.DAT (make_mission.py : missions, cockpits, sizes, scenery, radio, the replies).
 
 	include	"convtab.i"
 
@@ -49,6 +50,21 @@ cv_read:
 ; the DGROUP of WC.EXE, the operations of state_falcon (cv_ops), the table of the files from
 ; INSTALL.DAT, then the 68000 order (cv_smap).
 cv_state:
+	bsr	cv_segment
+	tst.l	d0
+	bne.s	.f
+	movem.l	d6-d7/a5,-(sp)
+	move.l	a0,a5
+	moveq	#0,d6
+	move.l	#$10000,d7
+	bsr	cv_swap
+	movem.l	(sp)+,d6-d7/a5
+	moveq	#0,d0
+.f:	rts
+
+; a0 = the segment (64 KB) -> d0 = 0, or the address of the error's message : the DGROUP of WC.EXE, the
+; operations of state_falcon, the table of the files : the PC's order (start_state.state_falcon(exe, 0)).
+cv_segment:
 	movem.l	d1-d7/a0-a6,-(sp)
 	move.l	a0,a5
 	move.w	#$10000/4-1,d0		; (beyond the file : zeros)
@@ -113,31 +129,7 @@ cv_state:
 .rn:	lea	16(a0),a0
 	sub.l	#16,d0
 	bgt.s	.r
-.s:	lea	cv_smap,a0		; 68000 order : words and longs swapped
-.m:	moveq	#0,d1
-	move.w	(a0)+,d1		; address
-	move.w	(a0)+,d2		; count
-	move.w	(a0)+,d3		; size
-	beq.s	.ok
-	lea	(a5,d1.l),a1
-	subq.w	#1,d2
-	cmp.w	#2,d3
-	bne.s	.l
-.w:	move.b	(a1),d0
-	move.b	1(a1),(a1)+
-	move.b	d0,(a1)+
-	dbra	d2,.w
-	bra.s	.m
-.l:	move.b	(a1),d0
-	move.b	3(a1),(a1)
-	move.b	d0,3(a1)
-	move.b	1(a1),d0
-	move.b	2(a1),1(a1)
-	move.b	d0,2(a1)
-	addq.l	#4,a1
-	dbra	d2,.l
-	bra.s	.m
-.ok:	moveq	#0,d0
+.s:	moveq	#0,d0
 	bra.s	.x
 .e_exe:	lea	cv_t_exe(pc),a0
 	move.l	a0,d0
@@ -146,6 +138,51 @@ cv_state:
 	lea	cv_t_install(pc),a0
 	move.l	a0,d0
 .x:	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+
+; a5 = a segment, d6.l / d7.l = the bytes lo to hi - 1 : the words and longs of the map (cv_smap) that touch
+; them swapped (the 68000 order ; state68.convert : a field across a limit swapped whole).
+cv_swap:
+	movem.l	d0-d5/a0-a1,-(sp)
+	lea	cv_smap,a0
+.m:	moveq	#0,d1
+	move.w	(a0)+,d1		; address
+	moveq	#0,d2
+	move.w	(a0)+,d2		; count
+	moveq	#0,d3
+	move.w	(a0)+,d3		; size
+	beq.s	.f
+	cmp.l	d7,d1			; (the run outside : skipped)
+	bcc.s	.m
+	move.l	d2,d0
+	mulu.w	d3,d0
+	add.l	d1,d0
+	cmp.l	d6,d0
+	bls.s	.m
+	subq.w	#1,d2
+.e:	cmp.l	d7,d1			; an element : x + size > lo and x < hi
+	bcc.s	.m
+	move.l	d1,d0
+	add.l	d3,d0
+	cmp.l	d6,d0
+	bls.s	.n
+	lea	(a5,d1.l),a1
+	cmp.w	#2,d3
+	bne.s	.l
+	move.b	(a1),d0
+	move.b	1(a1),(a1)
+	move.b	d0,1(a1)
+	bra.s	.n
+.l:	move.b	(a1),d0
+	move.b	3(a1),(a1)
+	move.b	d0,3(a1)
+	move.b	1(a1),d0
+	move.b	2(a1),1(a1)
+	move.b	d0,2(a1)
+.n:	add.l	d3,d1
+	dbra	d2,.e
+	bra.s	.m
+.f:	movem.l	(sp)+,d0-d5/a0-a1
 	rts
 
 cv_n_exe:	dc.b	"WC.EXE",0
@@ -227,6 +264,76 @@ cv_block:
 	bra.s	.f
 .e:	moveq	#-1,d0
 .f:	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+
+; a0 = name in GAMEDAT, d0.w = n -> d0.l = 0 and d1.l = offset of entry n, d2.l = its end (the next offset
+; above, or the end of the file), d4.b = its flags ; or d0.l = -1. The file in cv_file.
+cv_entry:
+	movem.l	d3/d5-d7/a0-a2/a5,-(sp)
+	move.w	d0,d7
+	bsr	cv_load
+	tst.l	d0
+	bmi.s	.e
+	move.l	d0,d6
+	lea	cv_file,a5
+	move.l	a5,a0
+	bsr	cv_long
+	cmp.l	d6,d0
+	bne.s	.e
+	lea	4(a5),a0
+	bsr	cv_long
+	and.l	#$ffffff,d0
+	lsr.l	#2,d0
+	subq.l	#1,d0
+	move.l	d0,d5
+	cmp.w	d5,d7
+	bcc.s	.e
+	moveq	#0,d0
+	move.w	d7,d0
+	lsl.l	#2,d0
+	lea	4(a5,d0.l),a0
+	bsr	cv_long
+	move.l	d0,d4
+	rol.l	#8,d4
+	and.l	#$ffffff,d0
+	move.l	d0,d3
+	move.l	d6,d2
+	lea	4(a5),a2
+	move.w	d5,d1
+	subq.w	#1,d1
+.n:	move.l	a2,a0
+	bsr	cv_long
+	and.l	#$ffffff,d0
+	cmp.l	d3,d0
+	bls.s	.n1
+	cmp.l	d2,d0
+	bcc.s	.n1
+	move.l	d0,d2
+.n1:	addq.l	#4,a2
+	dbra	d1,.n
+	move.l	d3,d1
+	moveq	#0,d0
+	bra.s	.f
+.e:	moveq	#-1,d0
+.f:	movem.l	(sp)+,d3/d5-d7/a0-a2/a5
+	rts
+
+; a0 = name in GAMEDAT, d0.w = n -> d0.l = the size of block n for the budget of the images (boundaries
+; .size_block : LZW, the size announced ; else its raw length), or -1
+cv_bsize:
+	movem.l	d1-d4/a0,-(sp)
+	bsr	cv_entry
+	tst.l	d0
+	bmi.s	.f
+	lea	cv_file,a0
+	add.l	d1,a0
+	cmp.b	#1,d4
+	bne.s	.r
+	bsr	cv_long
+	bra.s	.f
+.r:	move.l	d2,d0
+	sub.l	d1,d0
+.f:	movem.l	(sp)+,d1-d4/a0
 	rts
 
 ; a0 -> d0.l = the little-endian long there
@@ -559,6 +666,479 @@ cv_entries:
 .f:	movem.l	(sp)+,d1/a0
 	rts
 
+; --- MISSION.DAT (make_mission.py) ----------------------------------------------------------------------
+; 12 parts (their offsets : longs) : the missions (6 blocks of the missions file each, cut and in 68000 order),
+; the cockpits (table of the series, tables of the views), the sizes of the images of the lists 2D22 / 27BF, the
+; scenery (CAMP.000 block 0), COMMUNIC.DAT, the replies (briefings, debriefings, eulogies), CAMP.000 block 2, the
+; bar's talks. a0 = output -> d0.l = its length, or -1.
+CV_NPARTS	equ	12
+cv_mission:
+	movem.l	d1-d7/a0-a6,-(sp)
+	move.l	a0,a5
+	lea	cv_le,a0		; (the segment, PC's order : names of the files, the lists)
+	bsr	cv_segment
+	tst.l	d0
+	bne	.e
+	lea	4*CV_NPARTS(a5),a3
+	moveq	#0,d7			; part
+	bsr	.part			; 0 : the missions
+	move.w	#$9d90,d0
+	bsr	cv_wle
+	add.w	d0,d0
+	add.w	#$1e6e,d0
+	bsr	cv_wle
+	bsr	cv_fname
+	lea	cv_mname,a1
+.mn:	move.b	(a0)+,(a1)+
+	bne.s	.mn
+	lea	cv_missions,a4
+	move.w	(a4)+,d6
+	move.w	d6,(a3)+
+	bra.s	.mi2
+.mi:	move.w	(a4)+,(a3)+		; series, number
+	move.w	(a4)+,(a3)+
+	moveq	#0,d5			; k
+.mk:	lea	cv_mname,a0
+	move.w	d5,d0
+	lea	cv_tmp,a1
+	bsr	cv_block
+	tst.l	d0
+	bmi	.e
+	moveq	#0,d1
+	move.w	(a4)+,d1		; offset
+	moveq	#0,d2
+	move.w	(a4)+,d2		; length
+	moveq	#0,d3
+	move.w	(a4)+,d3		; destination
+	sub.l	d1,d0			; (what remains after the offset)
+	bpl.s	.m1
+	moveq	#0,d0
+.m1:	cmp.l	d2,d0
+	bls.s	.m2
+	move.l	d2,d0
+.m2:	lea	cv_tmp,a0
+	add.l	d1,a0
+	move.l	d0,d1
+	move.l	d3,d0
+	bsr	cv_place
+	addq.w	#1,d5
+	cmp.w	#6,d5
+	bcs.s	.mk
+.mi2:	dbra	d6,.mi
+	bsr	.part			; 1 : the cockpits
+	move.w	#4,(a3)+
+	lea	cv_n_camp(pc),a0
+	moveq	#1,d0
+	lea	cv_tmp,a1
+	bsr	cv_block
+	tst.l	d0
+	bmi	.e
+	move.w	#$200,(a3)+		; the table of the series (converted in place, no padding)
+	move.w	#CV_TABLE_SERIES,(a3)+
+	move.w	d0,(a3)+
+	move.l	d0,d1
+	move.l	#CV_TABLE_SERIES,d0
+	lea	cv_tmp,a0
+	move.l	a3,a1
+	bsr	cv_conv
+	add.l	d1,a3
+	moveq	#4,d0			; the tables of the views : the TrainSim's, the Hornet's, the pod's
+	bsr	.views
+	bmi	.e
+	moveq	#0,d0
+	bsr	.views
+	bmi	.e
+	move.w	#$108,d0
+	bsr	.views
+	bmi	.e
+	bsr	.part			; 2 : the sizes of the images of the lists
+	move.l	a3,a6			; (their number)
+	addq.l	#2,a3
+	move.w	#$2d22,d0
+	bsr	.list
+	bmi	.e
+	move.w	#$27bf,d0
+	bsr	.list
+	bmi	.e
+	move.l	a3,d0
+	sub.l	a6,d0
+	subq.l	#2,d0
+	divu	#8,d0
+	move.w	d0,(a6)
+	bsr	.part			; 3 : the scenery : CAMP.000 block 0, words
+	lea	cv_n_camp(pc),a0
+	moveq	#0,d0
+	move.l	a3,a1
+	bsr	cv_block
+	tst.l	d0
+	bmi	.e
+	move.l	d0,d1
+	lsr.l	#1,d1
+	bsr	.swapw
+	add.l	d0,a3
+	bsr	.part			; 4 : COMMUNIC.DAT as it is
+	lea	cv_n_comm(pc),a0
+	moveq	#0,d0
+	move.l	#$10000,d1
+	move.l	a3,a1
+	bsr	cv_read
+	tst.l	d0
+	bmi	.e
+	add.l	d0,a3
+	bsr	.part			; 5, 6 : the briefings, the debriefings of the campaign's missions
+	moveq	#0,d0
+	bsr	cv_replies
+	bmi	.e
+	bsr	.part
+	moveq	#2,d0
+	bsr	cv_replies
+	bmi	.e
+	bsr	.part			; 7 : the eulogies
+	moveq	#-1,d0
+	bsr	cv_replies
+	bmi	.e
+	bsr	.part			; 8 : CAMP.000 block 2 as it is
+	lea	cv_n_camp(pc),a0
+	moveq	#2,d0
+	move.l	a3,a1
+	bsr	cv_block
+	tst.l	d0
+	bmi	.e
+	add.l	d0,a3
+	lea	cv_talk,a4		; 9-11 : the bar's talks
+.tk:	move.w	(a4)+,d2
+	bmi.s	.tf
+	bsr	.part
+	move.w	d2,d0
+	bsr	cv_replies
+	bmi	.e
+	bra.s	.tk
+.tf:	bsr	.even
+	move.l	a3,d0
+	sub.l	a5,d0
+	bra.s	.f
+.e:	moveq	#-1,d0
+.f:	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+.part:	bsr	.even			; (the previous part even ; this one's offset)
+	move.l	a3,d0
+	sub.l	a5,d0
+	move.w	d7,d1
+	lsl.w	#2,d1
+	move.l	d0,(a5,d1.w)
+	addq.w	#1,d7
+	rts
+.even:	move.l	a3,d0
+	btst	#0,d0
+	beq.s	.ev
+	clr.b	(a3)+
+.ev:	rts
+; d0.w = class (4, 0 : file class + 0x11, block 6 ; $108 : file 8, block 8) : its table of the views : class,
+; E464, length (words), the words -> N = 1 if a file is missing
+.views:	move.w	d0,d6
+	cmp.w	#$108,d0
+	bne.s	.v1
+	moveq	#8,d0
+	bsr	cv_fname
+	moveq	#8,d0
+	bra.s	.v2
+.v1:	add.w	#$11,d0
+	bsr	cv_fname
+	moveq	#6,d0
+.v2:	lea	6(a3),a1
+	bsr	cv_block
+	tst.l	d0
+	bmi.s	.vf
+	move.w	d6,(a3)+
+	move.w	#$e464,(a3)+
+	move.w	d0,(a3)+
+	move.l	d0,d1
+	lsr.l	#1,d1
+	bsr	.swapw
+	add.l	d0,a3
+	moveq	#0,d1
+.vf:	rts
+; d1.l = number of words at a3 : swapped
+.swapw:	movem.l	d0-d1/a0,-(sp)
+	move.l	a3,a0
+	bra.s	.w2
+.w:	move.b	(a0),d0
+	move.b	1(a0),(a0)+
+	move.b	d0,(a0)+
+.w2:	subq.l	#1,d1
+	bpl.s	.w
+	movem.l	(sp)+,d0-d1/a0
+	rts
+; d0.w = address of a list (6 bytes : a word not zero, file, block) in the segment : each pair (file, block)
+; not seen yet (the entries already written from a6 + 2) : file, block, size (long) -> N = 1 on an error
+.list:	movem.l	d4-d6/a2,-(sp)
+	move.w	d0,d4
+.lo:	move.w	d4,d0
+	bsr	cv_wle
+	tst.w	d0
+	beq.s	.lf
+	move.w	d4,d0
+	addq.w	#2,d0
+	bsr	cv_wle
+	move.w	d0,d5			; file
+	move.w	d4,d0
+	addq.w	#4,d0
+	bsr	cv_wle
+	move.w	d0,d6			; block
+	lea	2(a6),a2		; (seen ?)
+.ls:	cmp.l	a3,a2
+	bcc.s	.ln
+	cmp.w	(a2),d5
+	bne.s	.ls1
+	cmp.w	2(a2),d6
+	beq.s	.lx
+.ls1:	addq.l	#8,a2
+	bra.s	.ls
+.ln:	move.w	d5,d0
+	bsr	cv_fname
+	move.w	d6,d0
+	bsr	cv_bsize
+	tst.l	d0
+	bmi.s	.le
+	move.w	d5,(a3)+
+	move.w	d6,(a3)+
+	move.l	d0,(a3)+
+.lx:	addq.w	#6,d4
+	bra.s	.lo
+.lf:	movem.l	(sp)+,d4-d6/a2
+	moveq	#0,d0
+	rts
+.le:	movem.l	(sp)+,d4-d6/a2
+	moveq	#-1,d0
+	rts
+
+; a0 = bytes, d1.l = their number, d0.w = destination : a block of the missions (make_mission.block) at a3 :
+; destination, length (words), the bytes in 68000 order (cv_conv), a3 even after
+cv_place:
+	move.w	d0,(a3)+
+	move.w	d1,(a3)+
+	move.l	a3,a1
+	bsr	cv_conv
+	add.l	d1,a3
+	move.l	a3,d0
+	btst	#0,d0
+	beq.s	.f
+	clr.b	(a3)+
+.f:	rts
+
+; a0 = bytes, d0.w = their destination in a DGROUP, d1.l = their number, a1 = output : the bytes as the 68000
+; order puts them at that place (make_mission.converted : in a zero segment, the map, then cut).
+cv_conv:
+	movem.l	d0-d7/a0-a5,-(sp)
+	lea	cv_scr,a5
+	moveq	#0,d6
+	move.w	d0,d6			; lo
+	move.l	d6,d7
+	add.l	d1,d7			; hi
+	lea	(a5,d6.l),a2
+	move.l	d1,d2
+	bra.s	.c2
+.c:	move.b	(a0)+,(a2)+
+.c2:	subq.l	#1,d2
+	bpl.s	.c
+	bsr	cv_swap
+	lea	(a5,d6.l),a2
+	move.l	d1,d2
+	bra.s	.o2
+.o:	move.b	(a2)+,(a1)+
+.o2:	subq.l	#1,d2
+	bpl.s	.o
+	move.l	d6,d0			; the zeros back, 4 bytes around (a field across a limit)
+	subq.l	#4,d0
+	bpl.s	.z0
+	moveq	#0,d0
+.z0:	move.l	d7,d2
+	addq.l	#4,d2
+	cmp.l	#$10000,d2
+	bls.s	.z1
+	move.l	#$10000,d2
+.z1:	lea	(a5,d0.l),a2
+	sub.l	d0,d2
+	bra.s	.z3
+.z2:	clr.b	(a2)+
+.z3:	subq.l	#1,d2
+	bpl.s	.z2
+	movem.l	(sp)+,d0-d7/a0-a5
+	rts
+
+; d0.w = an address -> d0.w = the little-endian word there in cv_le
+cv_wle:
+	move.l	a0,-(sp)
+	lea	cv_le,a0
+	and.l	#$ffff,d0
+	add.l	d0,a0
+	move.b	1(a0),d0
+	lsl.w	#8,d0
+	move.b	(a0),d0
+	move.l	(sp)+,a0
+	rts
+
+; d0.w = number of a file -> a0 = its name (the table of the files, [8A54] + 16 n in cv_le)
+cv_fname:
+	move.l	d0,-(sp)
+	and.l	#$ffff,d0
+	lsl.l	#4,d0
+	move.l	d0,-(sp)
+	move.w	#$8a54,d0
+	bsr	cv_wle
+	and.l	#$ffff,d0
+	add.l	(sp)+,d0
+	lea	cv_le,a0
+	add.l	d0,a0
+	move.l	(sp)+,d0
+	rts
+
+; d0.w = part of BRIEFING.000 (0 briefing, 2 debriefing, 4 / 8 / 6 the bar's talks : the campaign's missions,
+; block 4 series + number, lines at the offset of the word 4 part of the header, texts at 4 part + 4) ; -1 :
+; the eulogies (block 0, list i at 8 i, texts 8 i + 4) : at a3 (make_mission.replies) : number of the lists ;
+; per list : series, number, number of the lines, size of the strings ; lines (14 bytes : scene, speaker, c, 0,
+; duration, offsets of the text, phonetics, animation, condition) ; strings (each ended by 0 ; even) -> N = 1
+; on an error
+cv_replies:
+	movem.l	d1-d7/a0-a2/a4-a6,-(sp)
+	move.w	d0,d7			; part
+	lea	cv_missions,a4
+	moveq	#0,d6
+	move.w	(a4)+,d6		; (the missions)
+	bmi.s	.cn
+	tst.w	d7
+	bpl.s	.cc
+	move.w	#CV_EULOGIES,(a3)+
+	moveq	#0,d5			; i
+.el:	moveq	#0,d0			; eulogy i : block 0
+	move.w	d5,d1
+	lsl.w	#3,d1
+	move.w	d1,d2
+	addq.w	#4,d2
+	moveq	#0,d3			; (series 0, number i)
+	move.w	d5,d4
+	bsr	.list
+	bmi	.e
+	addq.w	#1,d5
+	cmp.w	#CV_EULOGIES,d5
+	bcs.s	.el
+	bra	.ok
+.cc:	move.l	a4,a6			; campaign : the missions of a series above 0
+	moveq	#0,d1
+	move.w	d6,d0
+	bra.s	.k2
+.k:	tst.w	(a6)
+	beq.s	.k1
+	addq.w	#1,d1
+.k1:	lea	4+6*6(a6),a6
+.k2:	dbra	d0,.k
+	move.w	d1,(a3)+
+	bra.s	.cm2
+.cm:	move.w	(a4),d3			; series
+	move.w	2(a4),d4		; number
+	lea	4+6*6(a4),a4
+	tst.w	d3
+	beq.s	.cm2
+	move.w	d3,d0			; block 4 series + number
+	lsl.w	#2,d0
+	add.w	d4,d0
+	move.w	d7,d1
+	lsl.w	#2,d1
+	move.w	d1,d2
+	addq.w	#4,d2
+	bsr	.list
+	bmi.s	.e
+.cm2:	dbra	d6,.cm
+.ok:	moveq	#0,d0
+	bra.s	.f
+.cn:
+.e:	moveq	#-1,d0
+.f:	movem.l	(sp)+,d1-d7/a0-a2/a4-a6
+	rts
+; d0.w = block of BRIEFING.000, d1.w / d2.w = the offsets of the words of the lines / of the texts in its
+; header, d3.w / d4.w = series, number : one list at a3 -> N = 1 on an error
+.list:	movem.l	d0-d7/a0-a2/a4-a6,-(sp)
+	lea	cv_n_brief(pc),a0
+	lea	cv_tmp,a1
+	bsr	cv_block
+	tst.l	d0
+	bmi	.le
+	lea	cv_tmp,a4
+	moveq	#0,d0			; lines
+	move.b	1(a4,d1.w),d0
+	lsl.w	#8,d0
+	move.b	(a4,d1.w),d0
+	lea	(a4,d0.l),a5
+	moveq	#0,d0			; texts
+	move.b	1(a4,d2.w),d0
+	lsl.w	#8,d0
+	move.b	(a4,d2.w),d0
+	lea	(a4,d0.l),a6
+	move.l	a5,a0			; their number : up to the line of scene 254 (END) included
+	moveq	#0,d5
+.lc:	addq.w	#1,d5
+	cmp.b	#254,(a0)
+	beq.s	.lc2
+	lea	13(a0),a0
+	bra.s	.lc
+.lc2:	move.w	d3,(a3)+
+	move.w	d4,(a3)+
+	move.w	d5,(a3)+
+	move.l	a3,a2			; (size of the strings : later)
+	addq.l	#2,a3
+	move.w	d5,d0
+	mulu	#14,d0
+	lea	(a3,d0.l),a1		; strings
+	move.l	a1,d6			; (their start)
+	subq.w	#1,d5
+.ln:	move.b	(a5),(a3)+		; scene, speaker, c, 0
+	move.b	1(a5),(a3)+
+	move.b	2(a5),(a3)+
+	clr.b	(a3)+
+	move.b	4(a5),(a3)+		; duration
+	move.b	3(a5),(a3)+
+	moveq	#7,d1			; texts : offsets o2, o3, o4, o1 (at 7, 9, 11, 5)
+	bsr.s	.str
+	moveq	#9,d1
+	bsr.s	.str
+	moveq	#11,d1
+	bsr.s	.str
+	moveq	#5,d1
+	bsr.s	.str
+	lea	13(a5),a5
+	dbra	d5,.ln
+	move.l	a1,d0			; the strings even
+	sub.l	d6,d0
+	btst	#0,d0
+	beq.s	.lp
+	clr.b	(a1)+
+	addq.l	#1,d0
+.lp:	move.w	d0,(a2)
+	move.l	a1,a3
+	movem.l	(sp)+,d0-d7/a0-a2/a4-a6
+	moveq	#0,d0
+	rts
+.le:	movem.l	(sp)+,d0-d7/a0-a2/a4-a6
+	moveq	#-1,d0
+	rts
+; d1.w = the offset in the line of the word of a text : its offset in the strings (word at a3), then the
+; string copied to a1 (with its 0)
+.str:	move.l	a1,d0
+	sub.l	d6,d0
+	move.w	d0,(a3)+
+	moveq	#0,d0
+	move.b	1(a5,d1.w),d0
+	lsl.w	#8,d0
+	move.b	(a5,d1.w),d0
+	lea	(a6,d0.l),a0
+.s:	move.b	(a0)+,(a1)+
+	bne.s	.s
+	rts
+
+cv_n_camp:	dc.b	"CAMP.000",0
+cv_n_comm:	dc.b	"GAMEDAT",92,"COMMUNIC.DAT",0
+cv_n_brief:	dc.b	"BRIEFING.000",0
+
 cv_n_music:	dc.b	"MUSIC.MID",0
 cv_n_strax:	dc.b	"STRAX.DRV",0
 cv_n_tim:	dc.b	"WINGLDR.TIM",0
@@ -576,6 +1156,11 @@ cv_kept_len:	ds.l	1
 cv_drv:		ds.b	$2000		; (STRAX.DRV block 0)
 cv_tim:		ds.b	$10000		; (WINGLDR.TIM block 0)
 cv_patch:	ds.b	8
+cv_mname:	ds.b	16
+	even
+cv_le:		ds.b	$10000		; (the segment in the PC's order : MISSION.DAT)
+cv_scr:		ds.b	$10000		; (zeros : cv_conv)
+cv_tmp:		ds.b	$40000		; (a block)
 cv_lzw_out:	ds.l	1
 cv_lzw_pre:	ds.w	4096
 cv_lzw_len:	ds.w	4096

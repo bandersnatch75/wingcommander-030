@@ -39,6 +39,11 @@ def ops():
     return o
 
 
+def mission_table():
+    import mission
+    return mission.TABLE_SERIES
+
+
 def runs():
     r = []
     for a, n, t in sorted(state68.state_map()):
@@ -71,6 +76,17 @@ def main():
     for k in range(0, len(rr), 6):
         L.append("\tdc.w\t" + ",".join(f"${a:x},{n},{t}" for a, n, t in rr[k:k + 6]))
     L.append("\tdc.w\t0,0,0")
+    import make_mission as MM                # MISSION.DAT : the missions and the cut of their blocks
+    import bar
+    L.append(f"CV_TABLE_SERIES\tequ\t${mission_table():x}")
+    L.append(f"CV_EULOGIES\tequ\t{MM.EULOGIES}")
+    L.append("cv_talk:\tdc.w\t" + ",".join(str(p) for p in bar.TALK_PARTS) + ",-1\t; parts of the bar's talks")
+    L.append("cv_missions:")
+    L.append(f"\tdc.w\t{len(MM.MISSIONS)}")
+    for a, b in MM.MISSIONS:
+        L.append(f"\tdc.w\t{a},{b}")
+        for off, n, dest in MM.cuts(a, b):
+            L.append(f"\tdc.w\t${off:x},${n:x},${dest:x}")
     L.append("\tsection\ttext")
     out.write_text("\n".join(L) + "\n")
     print(f"{out.name} : {len(ops())} operations, {len(rr)} runs of the map")
