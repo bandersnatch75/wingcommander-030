@@ -164,6 +164,19 @@ ent_redo:
 ent_pad:
 	movem.l	d0-d2/a0-a1,-(sp)
 	bsr	read_pad
+	move.w	sr,-(sp)		; (what the VBLs saw since the previous step added : ep_vbl)
+	or.w	#$0700,sr
+	move.b	ep_pad,d0
+	or.b	d0,pad
+	move.b	ep_buttons,d0
+	or.b	d0,pad_buttons
+	move.w	ep_keys,d0
+	or.w	d0,pad_keys
+	clr.b	ep_pad
+	clr.b	ep_buttons
+	clr.w	ep_keys
+	move.w	#CMD_LIFE,cmd_life	; (the VBLs go on sampling while the game reads)
+	move.w	(sp)+,sr
 	lea	ent_vk,a0
 	moveq	#128/4-1,d0
 .z:	clr.l	(a0)+
@@ -197,6 +210,21 @@ ent_pad:
 	dc.b	$39,$1c,$0f,$31,$19	; A Space, B Return, C Tab, Option N, Pause P
 	dc.b	$0b,$02,$03,$04,$05,$06,$07,$08,$09,$0a,$4a,$4e	; 0-9, * keypad -, # keypad +
 	even
+
+; The joypad sampled at each VBL (cmd_poll of ikbd.i : cmd_vbl, while the game reads it) and accumulated until
+; the next step (ent_pad) : the keyboard's state only changes on the IKBD's packets, the joypad was read once per
+; step, at its very moment : a direction missed at that read let the stick fall back (Falcon 2026-10-31 : "slow and
+; jerky, the keyboard fine"). -> d0.b = 0 (nothing for cmd_accum).
+ent_pad_vbl:
+	bsr	read_pad
+	move.b	pad,d0
+	or.b	d0,ep_pad
+	move.b	pad_buttons,d0
+	or.b	d0,ep_buttons
+	move.w	pad_keys,d0
+	or.w	d0,ep_keys
+	moveq	#0,d0
+	rts
 
 ; Event posted (0xe456) : d0 = class, d1 = code, d2 = y gap.
 ent_post:
@@ -332,6 +360,9 @@ pc_atari:
 
 	section	bss
 ent_vk:		ds.b	128		; keys held by the joypad (ent_pad)
+ep_pad:		ds.b	1		; joypad seen by the VBLs since the last step (ent_pad_vbl)
+ep_buttons:	ds.b	1
+ep_keys:	ds.w	1
 ent_file:	ds.b	16*ENT_FILE
 ent_time:	ds.l	1		; time of the step (ticks at 60 Hz)
 ent_click:	ds.l	1		; time of the last press (double click)

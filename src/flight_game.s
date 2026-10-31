@@ -106,6 +106,7 @@ main:
 	ifd	DIAG
 	move.l	sp,diag_stack		; (traps : return from main)
 	endc
+	move.l	#ent_pad_vbl,cmd_poll	; (the joypad sampled at each VBL : inputs.i)
 	bsr	install_ikbd
 	bsr	enable_mouse
 	move.l	a6,screen_front		; two true colour screens

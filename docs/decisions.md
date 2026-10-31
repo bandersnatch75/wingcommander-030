@@ -1440,5 +1440,11 @@ in `CLAUDE.md` (Architecture decisions).
   for 0x18 / 0x19 / 0x1A where the 68030 does (they were missing) : `BRIEFING=1 aff68.py c` : 24 lines, 0 difference.
   Pieces >= 0x17 not loaded are ignored by the original (0x7d96) : not needed so far.- **Kit 23:36 on the Falcon** : VOLMFH 54.6 ms per drawn turn in the fight (53.0 + 1.6 ; 65.8 at the start of the
   day, the original 52) ; VOLMFB 57.7 (0x53bb 7.6 against 5.3) : the copy by blocks loses on the machine too,
-  `VZ_BLOCKS` stays off.
+  `VZ_BLOCKS` stays off.- **Kit 23:36, the owner's play** : music of the take-off OK, ships horizontal OK, exit and relaunch OK ; fluidity
+  better than before but not enough (felt more than the 2.6 ms of VOLMFH against the original) ; the joypad still
+  slow and jerky against the keyboard. The keyboard's state only changes on the IKBD's packets ; the joypad was
+  read once per step, at that very moment (ent_pad) : a direction missed then let the stick fall back. Now
+  cmd_poll = `ent_pad_vbl` (ikbd.i's VBL sampling, cmd_vbl, while the game reads) : the joypad's directions,
+  buttons and keypad seen by the VBLs since the previous step are added (ep_pad, ep_buttons, ep_keys) at ent_pad.
+  Hatari has no joypad : to try on the machine.
 
