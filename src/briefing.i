@@ -59,7 +59,8 @@ brief_reply:
 ; screen cleared (black) before the first line ; buffer of the scene = the screen from line 24
 ; (the original : off-screen buffer copied at y = 24) ; images of the room
 brief_start:
-	move.w	#C_SCREEN,p_desc
+	SND	$7eeb,#$18,#2,#1	; (0x33365 : the music of the briefing, faded in 1 tick ; scene 0 queues
+	move.w	#C_SCREEN,p_desc	;  0x19 after it)
 	clr.w	p_dclip
 	clr.w	p_col
 	bsr	tm_fill
@@ -983,7 +984,6 @@ brief_scene:
 	bra	brief_face
 .s:	tst.w	d0
 	bne	.s1
-	SND	$7eeb,#$19,#1,#-1	; (0x33c57 : the music of the briefing, after the current piece)
 	moveq	#0,d0
 	moveq	#0,d1
 	bra	brief_room
@@ -994,7 +994,6 @@ brief_scene:
 	bra	brief_room
 .s5:	cmp.w	#5,d0
 	bne	.s2
-	SND	$7eeb,#$1a,#1,#-1	; (0x33e5e : the music of the end of the briefing)
 	moveq	#0,d0
 	moveq	#-1,d1
 	bra	brief_room
@@ -1378,6 +1377,9 @@ brief_step:
 .s0i:	move.w	d0,d1
 	bsr	brief_room
 	addq.w	#1,br_n
+	cmp.w	#$16,br_n
+	bne	.image
+	SND	$7eeb,#$19,#1,#-1	; (0x33d99, after the 22 frames : the music, after the current piece)
 	bra	.image
 
 .s2:	lea	br_ph,a0		; 0x36424 (2) : gestures of the commander (block 3)
@@ -1535,7 +1537,10 @@ brief_step:
 	bne.s	.s5i
 	bsr	.waiting
 	bra	.wait
-.s5i:	lea	$987E(a5),a0		; (audience freed by a scene of the commander : reload)
+.s5i:	tst.w	br_n
+	bne.s	.s5m
+	SND	$7eeb,#$1a,#1,#-1	; (0x33e84, at the start : the music of the end of the briefing)
+.s5m:	lea	$987E(a5),a0		; (audience freed by a scene of the commander : reload)
 	tst.l	(a0)
 	bne.s	.s5r
 	move.l	#HANDLE_BRIEF+4,(a0)

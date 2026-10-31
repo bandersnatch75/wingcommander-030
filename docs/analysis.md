@@ -1365,8 +1365,13 @@ Read in the code, to model piece by piece (same method : `ia.py`, `check_ia.py`,
   132 images in 610 ticks of 60 Hz (an image every ~5 ticks : the cost of the panels on the PC of reference).
   Falcon : `scramble.i` (`VOLSC.PRG`), images through `image_cine` at `cine_pace60` = 5 ; same sequence as
   the bench's captures (not compared to the pixel).
-- **Music of the briefing** (2026-10-31) : scene 0 (`0x33c57`) calls `0x7eeb(0x19, 1, -1)`, scene 5 (`0x33e5e`)
-  `0x7eeb(0x1A, 1, -1)` (bench : ticks 2 324 and 7 371 of the campaign's path).
+- **Music of the briefing** (2026-10-31) : the briefing loop starts it (`0x33365` : `0x7eeb(0x18, 2, 1)`, faded
+  in 1 tick), scene 0 (`0x33c57`) queues `0x7eeb(0x19, 1, -1)` after its 22 frames (`0x33d99`), scene 5
+  (`0x33e5e`) queues `0x7eeb(0x1A, 1, -1)` at its start (`0x33e84`) (bench : ticks 2 109, 2 324 and 7 371 of the
+  campaign's path). Without the 0x18, the 0x19 waited for the end of the barracks' piece (a loop) : no music
+  (real Falcon, 2026-10-31). Falcon : briefing.i (`brief_start`, `brief_step` scenes 0 and 5) ; `VOLBM.PRG`
+  (`-DSTART_BRIEFING -DMUSIC_TRACE`) : the pieces at `$3f0` (scripts/memtrace.sh) : 0x18, 0x19 queued, then
+  0x1A.
 - **Red flash at an impact** (2026-10-31) : the view's background is colour 191 ; `0x556c` (view 0x13) calls
   `[7A46]` (TM.DRV entry 5 : a DAC register) with the components at `9EFC` (0x30 at an impact, - 4 per
   step : red fading) ; `0x55be` does the same for the lights (components `A868 + 6 k`, colours 185-190).

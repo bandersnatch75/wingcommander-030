@@ -258,6 +258,9 @@ main:
 	bsr	briefing_play
 	endc
 	else
+	ifd	START_BRIEFING		; (test, with START_MISSION : the briefing all the same, VOLBM)
+	bsr	briefing_play
+	endc
 	ifnd	START_MISSION		; (test : no briefing)
 	bsr	briefing_play
 	lea	F_scramble,a0		; the take-off : the pilots run, the fighter in the hangar (scramble.i)
@@ -546,6 +549,11 @@ replies_loop:
 	bsr	black_border
 	endc
 .w:	bsr	vsync
+	ifd	MUSIC_TRACE		; (VOLBM : the piece playing and the next one at $3f0, scripts/memtrace.sh)
+	move.l	snd_a5,a0
+	move.l	MU_PIECE(a0),$3f0.w
+	move.l	MU_NEXT(a0),$3f4.w
+	endc
 	bsr	clock50
 	move.l	d0,d1
 	sub.l	last,d1

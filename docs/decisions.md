@@ -1236,7 +1236,8 @@ in `CLAUDE.md` (Architecture decisions).
   on the machine at the end). Red flash : the display `[7A46]` (a DAC register) was without effect ; the logic
   now passes its arguments (`disp_arg`, `disp_col` in ia.i : the dispatcher of the displays keeps no
   register) and `disp_7a46` (cockpit.i) changes the palette only if the colour does. Music of the briefing :
-  0x19 at scene 0, 0x1A at scene 5 (briefing.i). Take-off (`scramble.i`, analysis.md "Take-off") : 0x3906a
+  0x18 at its start, 0x19 queued after scene 0, 0x1A at scene 5 (briefing.i ; the first try, 0x19 and 0x1A
+  alone, played nothing on the real Falcon : fixed the same day). Take-off (`scramble.i`, analysis.md "Take-off") : 0x3906a
   and 0x397f8 between the briefing and the launch, SCRAMBLE.VGA blocks 0 and 2 added to IMAGES.DAT (4.44 MB ;
   the 68030 converter identical to the bit) ; its images at the original's rate (`cine_pace60` = 5 ticks of
   60 Hz, measured). A file of WCDATA missing or of another size (a new version) : the installation again,
