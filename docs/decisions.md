@@ -1282,4 +1282,12 @@ in `CLAUDE.md` (Architecture decisions).
   stick's position changes ; `-DNO_HANDS` : without. Cost measured (Hatari, 300 turns of VOLB with moves of the
   stick) : +0.8 ms per turn, +0.1 ms of conversion (~4 %) : kept on every machine for now, the owner to decide
   after the real Falcon (VOLB / VOLBNH in the kit).
+- **2026-10-31 : the performance on the 030 (owner : too slow to be playable)** : measure first. `VOLMF.PRG` /
+  `VOLMF8.PRG` (`-DBENCH_FIGHT=28`, `BENCH_FROM` 350 : VOLB's measure in a fight of Enyo 1, VOLAC's commands), true
+  colour / 8 bits. Hatari (from turn 1858, 28 active objects) : turn with a frame 23.7 ms, conversion 1.0 (8 bits :
+  7.1), without a frame 13.5 (the TrainSim : 8) : the logic of the fight dominates. Hatari's profile of the fight
+  (`OPTS=-DCAMPAIGN=1 scripts/profile_flight.sh 4400 5000`, share of the active time) : flight_length_r ~9.5 %,
+  su_copy (the view to the screen) ~9 %, F_28d7b ~5 %, tx_chr (texts of the instruments, each frame) ~4.5 %, v_frame_r
+  ~4 %, disp_convert ~4 %, surface and mark_zone ~3.5 % each. The real 030 (~1.85 x Hatari, bus stealing of the
+  Videl in true colour) : V23 in the kit, then the plan.
 

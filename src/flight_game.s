@@ -44,6 +44,11 @@ SCREEN16		equ	1		; true colour screen (default)
 	ifd	BENCH
 AUTOTEST	equ	1
 BENCH_TURNS	equ	300
+	ifd	BENCH_FIGHT
+	ifnd	BENCH_FROM
+BENCH_FROM	equ	350
+	endc
+	endc
 	endc
 
 	ifd	DISPLAY			; the interactive program : the screen of the machine at the start
@@ -293,10 +298,16 @@ main:
 	cmp.l	#-1,d0
 	beq	.over
 	ifd	BENCH
+	ifnd	BENCH_FIGHT
 	bsr	mesurer
 	bra	.output
 	endc
+	endc
 	bsr	fly
+	ifd	BENCH_FIGHT		; (the measure in the fight : fly measured, then the exit)
+	tst.l	exit_msg
+	bne	.output
+	endc
 	bra	.over
 
 
@@ -1357,6 +1368,19 @@ fly:
 	bsr	one_turn
 	tst.l	d0
 	bne	.end
+	ifd	BENCH_FIGHT		; (VOLMF : the fight there, BENCH_FIGHT active objects or more : the measure)
+	cmp.l	#BENCH_FROM,turns	; (after the launch and the arrival at the point : VOLAC at 300)
+	blo.s	.nf
+	bsr	active_count
+	cmp.w	#BENCH_FIGHT,d0
+	blt.s	.nf
+	move.w	d0,b_active
+	move.l	turns,b_start
+	bsr	mesurer
+	moveq	#5,d0
+	bra	.end
+.nf:
+	endc
 	bsr	turn_cost
 	move.l	d0,cost_last
 	sub.l	d0,credit
@@ -1400,6 +1424,19 @@ fly:
 	bsr	one_turn
 	tst.l	d0
 	bne	.end
+	ifd	BENCH_FIGHT		; (VOLMF : the fight there : the measure)
+	cmp.l	#BENCH_FROM,turns	; (after the launch and the arrival at the point : VOLAC at 300)
+	blo.s	.nf2
+	bsr	active_count
+	cmp.w	#BENCH_FIGHT,d0
+	blt.s	.nf2
+	move.w	d0,b_active
+	move.l	turns,b_start
+	bsr	mesurer
+	moveq	#5,d0
+	bra	.end
+.nf2:
+	endc
 	dbra	d1,.turn
 	endc
 .render:
@@ -2060,6 +2097,21 @@ kb_ascii:
 ; The cost of the turn just played on the original's PC (rate.i, tools-py/wc/rate_fit.py) -> d0.l, in
 ; instructions : from the objects of its frame (the list 0x42E8 of the last sort : scaled images, images of
 ; types 2 and 4) and the active objects (type != 0, out of 64).
+	ifd	BENCH_FIGHT
+; -> d0.w = the active objects (type != 0, out of 64 : turn_cost)
+active_count:
+	movem.l	d1/a0,-(sp)
+	lea	state_mem+$BD1A,a0
+	moveq	#0,d0
+	moveq	#64-1,d1
+.n:	tst.w	(a0)+
+	beq.s	.z
+	addq.w	#1,d0
+.z:	dbra	d1,.n
+	movem.l	(sp)+,d1/a0
+	rts
+	endc
+
 turn_cost:
 	movem.l	d1-d4/a0-a1,-(sp)
 	lea	state_mem,a0
@@ -2291,6 +2343,13 @@ mesurer:
 	endc
 	clr.l	b_turn
 	clr.l	b_conv
+	ifd	BENCH_FIGHT		; (in the middle of a flight : the counts from now)
+	lea	disp_prof,a0
+	moveq	#2*32-1,d0
+.z:	clr.l	(a0)+
+	dbra	d0,.z
+	move.l	turns,b_t1
+	endc
 	move.w	#BENCH_TURNS-1,b_n
 .t:	move.l	$4ba.w,b_t0
 	bsr	one_turn
@@ -2298,7 +2357,7 @@ mesurer:
 	sub.l	b_t0,d1
 	add.l	d1,b_turn
 	tst.l	d0
-	bne.s	.f
+	bne	.f
 	move.l	$4ba.w,b_t0
 	move.l	screen_front,a0
 	bsr	disp_convert
@@ -2308,7 +2367,11 @@ mesurer:
 	subq.w	#1,b_n
 	bpl.s	.t
 	move.l	turns,b_div		; then BENCH_TURNS turns without a frame (logic only, catching up)
-	move.l	turns,b_n1
+	ifd	BENCH_FIGHT
+	move.l	b_t1,d0
+	sub.l	d0,b_div
+	endc
+	move.l	b_div,b_n1
 	clr.l	b_skip
 	st	disp_skip
 	move.w	#BENCH_TURNS-1,b_n
@@ -2318,7 +2381,7 @@ mesurer:
 	sub.l	b_t0,d1
 	add.l	d1,b_skip
 	tst.l	d0
-	bne.s	.f
+	bne	.f
 	subq.w	#1,b_n
 	bpl.s	.s
 .f:	sf	disp_skip
@@ -2343,6 +2406,9 @@ mesurer:
 	bsr	copy_str
 	move.l	turns,d0
 	sub.l	b_div,d0
+	ifd	BENCH_FIGHT
+	sub.l	b_t1,d0
+	endc
 	move.l	d0,-(sp)
 	bsr	utoa
 	lea	msg_b6(pc),a1
@@ -2373,7 +2439,20 @@ mesurer:
 	move.l	d2,d0
 	bsr	.cms
 	bra.s	.p
-.pf:	move.b	#13,(a0)+
+.pf:
+	ifd	BENCH_FIGHT		; (from turn n, m active objects)
+	move.b	#13,(a0)+
+	move.b	#10,(a0)+
+	lea	msg_b1(pc),a1
+	bsr	copy_str
+	move.l	b_start,d0
+	bsr	utoa
+	move.b	#' ',(a0)+
+	moveq	#0,d0
+	move.w	b_active,d0
+	bsr	utoa
+	endc
+	move.b	#13,(a0)+
 	move.b	#10,(a0)+
 	clr.b	(a0)
 	move.l	#msg,exit_msg
@@ -2890,6 +2969,12 @@ at_held:	ds.b	128		; keys held at the start of the wait of the debriefing (wait_
 screen_back:	ds.l	1		; being drawn
 last:	ds.l	1		;  of the last turn (steps of 2 ticks)
 turns:		ds.l	1		; turns played (launch included)
+	ifd	BENCH_FIGHT
+b_start:	ds.l	1		; (VOLMF : turn and active objects at the start of the measure)
+b_t1:		ds.l	1
+b_active:	ds.w	1
+	even
+	endc
 ex_stack:	ds.l	1		; stack of main (ex_trap)
 ex_old:		ds.l	7		; vectors 2-8 before ours
 ex_on:		ds.b	1
