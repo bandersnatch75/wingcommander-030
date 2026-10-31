@@ -71,7 +71,23 @@ V3  V7 and V2 on a VGA monitor.
 VOLA.PRG : like VOL.PRG, simulated commands, automatic Esc at turn 400.
 V4  VOLD.PRG : diagnosis of the display (see TESTS.TXT). V5  BORDT.PRG : colour of the border.
 END
+# the testers' archive (scripts/release.sh : WINGCOM.PRG = VOL.PRG, README.TXT, LICENSE.TXT), without the copy :
+# test A7, the installation the way a tester does it
+mkdir -p "$OUT/WINGCOM"
+cp "$ROOT/build/tests/VOL.PRG" "$OUT/WINGCOM/WINGCOM.PRG" || exit 1
+sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/WINGCOM/README.TXT"
+sed 's/$/\r/' "$ROOT/LICENSE" > "$OUT/WINGCOM/LICENSE.TXT"
+sed 's/$/\r/' > "$OUT/A7.TXT" <<'END'
+A7  Installation from your GOG copy, the way a tester does it (folder WINGCOM = the release archive).
+    1. Copy the folder WINGCOM to the disk, then WC.EXE and the whole folder GAMEDAT of the GOG
+       version into it (on the Mac : Wing Commander.app/Contents/Resources/game).
+    2. Run WINGCOM.PRG : "Checking your copy" then the 4 files of WCDATA ; time each step.
+       Then the introduction. Run it again : no conversion any more.
+    3. Wrong copy : delete WCDATA, change one byte of GAMEDAT\GAME.PAL (or rename it), run again :
+       the file named on the screen, clean return to the desktop. Put the file back.
+    Hatari : check ~4 s, whole installation ~15 s.
+END
 sed 's/$/\r/' "$ROOT/docs/hardware-tests.md" > "$OUT/TESTS.TXT"
 [ -f "$ROOT/readme.txt" ] && sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/README.TXT"
-( cd "$OUT" && echo "$KIT_ID" > VERSION.TXT; md5 -r *.PRG WC/*.PRG >> VERSION.TXT; git -C "$ROOT" describe --tags --always --dirty >> VERSION.TXT )
-ls -la "$OUT" "$OUT/WC"; du -sh "$OUT"
+( cd "$OUT" && echo "$KIT_ID" > VERSION.TXT; md5 -r *.PRG WC/*.PRG WINGCOM/*.PRG >> VERSION.TXT; git -C "$ROOT" describe --tags --always --dirty >> VERSION.TXT )
+ls -la "$OUT" "$OUT/WC" "$OUT/WINGCOM"; du -sh "$OUT"
