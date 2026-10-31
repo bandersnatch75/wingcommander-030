@@ -118,7 +118,7 @@ FUNCTIONS = {
     0x40143: (mission.F_40143, 0, 0),
     0x42A64: (ia.F_42a64, 1, 0), 0x4283B: (ia.F_4283b, 1, 0), 0x4296B: (ia.F_4296b, 1, 0), 0x42A39: (ia.F_42a39, 1, 0),
     0x30325: (ia.F_30325, 1, 0), 0x462C6: (ia.F_462c6, 2, 16), 0x46164: (ia.F_46164, 2, 0), 0x4624E: (ia.F_4624e, 2, 0),
-    0x46277: (ia.F_46277, 2, 16), 0x26EC9: (ia.F_26ec9, 2, 16), 0x40120: (mission.F_40120, 3, 0), 0x40301: (mission.F_40301, 0, 0), 0x40473: (mission.F_40473, 0, 0), 0x40C66: (mission.F_40c66, 0, 0),
+    0x46277: (ia.F_46277, 2, 16), 0x26EC9: (ia.F_26ec9, 2, 16), 0x40120: (mission.F_40120, 3, 0), 0x40301: (mission.F_40301, 0, 0), 0x40473: (mission.F_40473, 0, 0), 0x26470: (radio.F_26470, 0, 0), 0x266F9: (radio.F_266f9, 0, 16), 0x40C66: (mission.F_40c66, 0, 0),
     0x4026E: (mission.F_4026e, 0, 16), 0x402AF: (mission.F_402af, 0, 16),
     0x2A9A6: (ia.F_2a9a6, 0, 0), 0x2F87D: (ia.F_2f87d, 1, 0), 0x44DE3: (ia.F_44de3, 1, 16),
     0x26BDA: (ia.F_26bda, 1, 32), 0x4522E: (ia.F_4522e, 2, 0), 0x27F90: (ia.F_27f90, 2, 16),
@@ -272,19 +272,26 @@ def address(b, off):
     raise ValueError(hex(off))
 
 
-def place_landing(b, ds):
-    """Player in front of the carrier (ship_class 8 among 0-9) at its radius + 400, facing it, speed
-    zero ; B8 / C9C = 1 : the landing follows (0x2acf9 : AE = 1)."""
+def place_landing(b, ds, gap=400, cleared=True):
+    """Player in front of the carrier (ship_class 8 among 0-9) at its radius + gap, facing it, speed
+    zero ; cleared : B8 / C9C = 1 : the landing follows (0x2acf9 : AE = 1) ; else the carrier as his
+    target (C284) : the radio can ask for the landing (message 12)."""
     rw = lambda a: struct.unpack("<h", bytes(b.mu.mem_read(ds + a, 2)))[0]
     rv = lambda a: list(struct.unpack("<3i", bytes(b.mu.mem_read(ds + a, 12))))
     wv = lambda a, v: b.mu.mem_write(ds + a, struct.pack("<3i", *v))
     c = [rw(ia.CLASS + 2 * s) for s in range(10)].index(8)
     av, r = rv(ia.FRONT + 12 * c), rw(ia.RADIUS + 2 * c)
-    wv(ia.POS, [p + x * (r + 400) for p, x in zip(rv(ia.pv(c)), av)])
+    wv(ia.POS, [p + x * (r + gap) for p, x in zip(rv(ia.pv(c)), av)])
     wv(ia.RIGHT, [-x for x in rv(ia.RIGHT + 12 * c)])
     wv(ia.TOP, rv(ia.TOP + 12 * c))
     wv(ia.FRONT, [-x for x in av])
     wv(ia.SPEED, [0, 0, 0])
+    if not cleared:
+        b.mu.mem_write(ds + ia.TARGET, bytes([c]))
+        for k in [int(x) for x in __import__("os").environ.get("NEAR_VISIT", "").split(",") if x]:
+            f = ds + 0xD25E + 0x19 * k              # NEAR_VISIT=k,... : points k visited (flag 1)
+            b.mu.mem_write(f, bytes([b.mu.mem_read(f, 1)[0] | 1]))
+        return
     b.mu.mem_write(ds + 0xB8, b"\x01\x00")
     b.mu.mem_write(ds + 0xC9C, b"\x01")
 
@@ -295,8 +302,9 @@ def main():
     auto, everywhere_g, quiet, eject, landing = None, False, False, None, None
     radio_keys = []                      # (-r "N:key,N:key" : keys pressed at step N of the record ;
                                          #  "N:a+b" : b 150 ticks after a, the map of N suspending the flight)
+    near = None
     while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"], ["-a"], ["-g"], ["-q"], ["-e"], ["-l"],
-                    ["-r"]):
+                    ["-r"], ["-n"]):
         if a[0] == "-r":
             radio_keys = sorted((int(x.split(":")[0]), x.split(":")[1]) for x in a[1].split(","))
             a = a[2:]
@@ -305,6 +313,9 @@ def main():
             a = a[2:]
         elif a[0] == "-e":               # ejection : Ctrl E at step N of the recording
             eject = int(a[1])
+            a = a[2:]
+        elif a[0] == "-n":               # near the carrier at step N (radius + 3 000), it as target, no
+            near = int(a[1])             #  clearance (the radio : message 12, landing requested)
             a = a[2:]
         elif a[0] == "-l":               # landing : player in front of the carrier at step N
             landing = int(a[1])
@@ -834,6 +845,9 @@ def main():
                     b.press(name[5:], 4, b.ticks + 150 * j + 3)
                 else:
                     b.press(name, when=b.ticks + 150 * j)
+        if near is not None and b.step >= p0 + near:
+            place_landing(b, ds, int(__import__("os").environ.get("NEAR_GAP", "3000")), False)
+            near = None
         if landing is not None and b.step >= p0 + landing:
             place_landing(b, ds)
             landing = None
@@ -843,6 +857,8 @@ def main():
             eject = None
         b.tick()
     print(f"{b.step - p0} steps" + (f" (end of the program : {b.done})" if b.done is not None else "") + f", {b.ticks - t0} ticks")
+    if __import__("os").environ.get("SHOT"):     # SHOT=file.png : the screen at the end
+        b.scrn()[0].save(__import__("os").environ["SHOT"])
     if wait_disp or before_site or wait_ent:
         print("  records left open :", [(hex(k), hex(v[0])) for k, v in wait_disp.items()],
               [hex(k) for k in before_site], [(hex(k), v[0]) for k, v in wait_ent.items()])

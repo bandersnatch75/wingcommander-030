@@ -898,7 +898,7 @@ brief_condition:
 ; -> Z = 0 if the objectives 0 to BD18 - 1 are all completed (0x34494)
 .every:	moveq	#0,d1
 	lea	$d25e(a5),a1
-.tl:	move.b	$bd18(a5),d2
+.tl:	move.b	NAV_N(a5),d2		; (the byte BD18 : NAV_N)
 	ext.w	d2
 	cmp.w	d2,d1
 	bge.s	.tv

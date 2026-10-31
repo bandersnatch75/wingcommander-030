@@ -579,7 +579,7 @@ rd_engaged:
 
 ; d0.w = sender, d1.w = j, d2.w = msg : the message msg from sender to j (0x267f7) : 1 attack my
 ; target, 2 help me, 3 return to base, 4-6 taunts, 7 break and attack, 8 keep formation, 9 form on my
-; wing, 10 / 11 radio silence, 12 request landing (not done)
+; wing, 10 / 11 radio silence, 12 request landing
 rd_267f7:
 	ENTER
 	move.w	d0,d6			; sender
@@ -723,7 +723,7 @@ rd_267f7:
 	move.w	#-$96,$6647(a5)
 	bra	.yes
 .m10:	cmp.w	#11,d5
-	bgt	.nm
+	bgt	.m12
 	clr.b	RD_SILENCE(a5)		; 10 / 11 : radio silence (the reply first)
 	move.w	d4,d0
 	moveq	#1,d1
@@ -732,7 +732,148 @@ rd_267f7:
 	seq	RD_SILENCE(a5)
 	and.b	#1,RD_SILENCE(a5)
 	LEAVE
-.nm:	NONMOD	223			; (request landing : 0x26470)
+.m12:	cmp.w	#12,d5
+	bne.s	.nm
+	bsr	rd_26470		; 12 : landing requested : the objectives updated, clearance (C9C) and
+	bsr	rd_266f9		;  reply 8, or reply 9
+	tst.w	d0
+	beq.s	.ld
+	move.b	#1,$c9c(a5)
+	move.w	d4,d0
+	moveq	#8,d1
+	bsr	F_24410
+	LEAVE
+.ld:	move.w	d4,d0
+	moveq	#9,d1
+	bsr	F_24410
+	LEAVE
+.nm:	NONMOD	223			; (message beyond 12)
+
+; Objectives of the points not yet done (0x26470) : kind (D25B + 0x19 n, until -1), ship record r (byte
+; D25D ; 6E80 + 0x2A r) ; kinds 0, 1, 3 : done when visited (flag 1) ; 4 : its state (+0x26) 3 ; 2 by the
+; kind of its ship (+6) : 7 / 10 (escort) state 1 (set when its ship is within the radius of the wave 955C of
+; the ship of the wave 955E), 6 state 2, others state 0, the point seen (flag 4) ; then points of
+; victory 0x2e213(0, 5 if the record's +0 is 0 or 6 else 9, -1). Done : flag 2.
+rd_26470:
+	ENTER
+	move.w	$955e(a5),d0
+	bsr	F_45353
+	move.w	d0,a3			; (ship of the wave 955E)
+	move.w	$955c(a5),d0
+	muls.w	#$4d,d0
+	move.w	$68a7(a5,d0.l),a4	; (radius of the wave 955C)
+	moveq	#0,d6			; 0x19 n
+.l:	move.w	$d25b(a5,d6.l),d5	; kind
+	cmp.w	#-1,d5
+	beq	.f
+	btst	#1,$d25e(a5,d6.l)
+	bne	.n
+	cmp.w	#4,d5
+	bhi	.n
+	move.b	$d25d(a5,d6.l),d0
+	ext.w	d0
+	move.w	d0,d7			; r
+	muls.w	#$2a,d0
+	lea	$6e80(a5,d0.l),a2	; (its record)
+	cmp.w	#2,d5
+	beq.s	.k2
+	cmp.w	#4,d5
+	beq.s	.k4
+	btst	#0,$d25e(a5,d6.l)	; (0, 1, 3 : visited)
+	beq	.n
+	bra	.d
+.k4:	cmp.b	#3,$26(a2)
+	bne	.n
+	bra	.d
+.k2:	move.w	6(a2),d0
+	cmp.w	#6,d0
+	beq.s	.w6
+	cmp.w	#7,d0
+	beq.s	.w7
+	cmp.w	#10,d0
+	bne.s	.wo
+.w7:	move.w	d7,d0			; (escort : its ship within the radius)
+	bsr	F_45353
+	cmp.w	#-1,d0
+	beq.s	.w8
+	cmp.w	#-1,a3
+	beq.s	.w8
+	move.w	a3,d1
+	bsr	F_27e1d
+	cmp.w	a4,d0
+	bge.s	.w8
+	move.b	#1,$26(a2)
+.w8:	cmp.b	#1,$26(a2)
+	bne	.n
+	btst	#2,$d25e(a5,d6.l)
+	beq	.n
+	bra.s	.p
+.w6:	cmp.b	#2,$26(a2)
+	bne	.n
+	bra.s	.p
+.wo:	tst.b	$26(a2)
+	bne	.n
+	btst	#2,$d25e(a5,d6.l)
+	beq	.n
+.p:	or.b	#2,$d25e(a5,d6.l)
+	moveq	#9,d1
+	move.w	(a2),d0
+	beq.s	.p5
+	cmp.w	#6,d0
+	bne.s	.p9
+.p5:	moveq	#5,d1
+.p9:	moveq	#0,d0
+	moveq	#-1,d2
+	bsr	F_2e213
+	bra.s	.n
+.d:	or.b	#2,$d25e(a5,d6.l)
+.n:	add.l	#$19,d6
+	bra	.l
+.f:	LEAVE
+
+; -> d0.w = 1 if the landing is granted (0x266f9) : no with an enemy within 20 000 of the player ; yes if
+; his health is below 50, he has victories (9E12), his energy (BE6C) is below 1 000, or a point other than of
+; kind 1 is done, or visited (kind other than 2).
+rd_266f9:
+	ENTER
+	moveq	#0,d0
+	move.w	#$4e20,d1
+	bsr	F_45afa
+	tst.w	d0
+	bne.s	.no
+	moveq	#0,d5			; granted
+	moveq	#0,d0
+	bsr	F_4646e
+	cmp.w	#$32,d0
+	blt.s	.y
+	tst.w	$9e12(a5)
+	bgt.s	.y
+	cmp.l	#$3e8,O_ENERGY(a5)
+	bge.s	.c
+.y:	moveq	#1,d5
+.c:	moveq	#0,d6			; 0x19 n
+	move.b	NAV_N(a5),d4
+	ext.w	d4			; (points)
+	bra.s	.t
+.l:	move.w	$d25b(a5,d6.l),d0
+	cmp.w	#1,d0
+	beq.s	.n
+	btst	#1,$d25e(a5,d6.l)
+	bne.s	.v
+	btst	#0,$d25e(a5,d6.l)
+	beq.s	.n
+	cmp.w	#2,d0
+	beq.s	.n
+.v:	moveq	#1,d5
+.n:	add.l	#$19,d6
+	subq.w	#1,d4
+.t:	tst.w	d4
+	bgt.s	.l
+	move.w	d5,d0
+	bra.s	.f
+.no:	moveq	#0,d0
+.f:	ext.l	d0
+	LEAVE
 
 ; d0.w = j -> d0.w = 1 if an enemy fighter (not in state 9, another team) targets j from behind
 ; (0x4546b) : CA4A = it ; else CA4A = -1, 0 (0x4549b)

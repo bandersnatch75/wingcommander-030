@@ -494,17 +494,26 @@ def gaps(name, a, b, output, base=0, step=None):
     return len(d)
 
 
-def place_landing(m, u):
-    """Player in front of the carrier (ship_class 8 among 0-9) at its radius + 400, facing it, still ;
-    B8 / C9C = 1 (like check_ia -l) : in the model and in the 68030 (68000 order)."""
+def place_landing(m, u, gap=400, cleared=True):
+    """Player in front of the carrier (ship_class 8 among 0-9) at its radius + gap, facing it, still ;
+    cleared : B8 / C9C = 1 (like check_ia -l) ; else the carrier as his target, and NEAR_VISIT=k,... :
+    points k visited (like check_ia -n) ; in the model and in the 68030 (68000 order)."""
     c = [m.o(ia.CLASS, s) for s in range(10)].index(8)
     av, r = m.vec(ia.FRONT + 12 * c), m.o(ia.RADIUS, c)
-    vecs = {ia.POS: [ia.s32(p + x * (r + 400)) for p, x in zip(m.vec(ia.pv(c)), av)],
+    vecs = {ia.POS: [ia.s32(p + x * (r + gap)) for p, x in zip(m.vec(ia.pv(c)), av)],
             ia.RIGHT: [-x for x in m.vec(ia.RIGHT + 12 * c)], ia.TOP: m.vec(ia.TOP + 12 * c),
             ia.FRONT: [-x for x in av], ia.SPEED: [0, 0, 0]}
     for a, v in vecs.items():
         m.svec(a, v)
         u.mu.mem_write(DGROUP + a, struct.pack(">3i", *v))
+    if not cleared:
+        m.sb(ia.TARGET, c)
+        u.mu.mem_write(DGROUP + ia.TARGET, bytes([c]))
+        for k in [int(x) for x in __import__("os").environ.get("NEAR_VISIT", "").split(",") if x]:
+            a = 0xD25E + 0x19 * k
+            m.sb(a, m.b(a) | 1)
+            u.mu.mem_write(DGROUP + a, bytes([m.d[a]]))
+        return
     m.sw(0xB8, 1)
     u.mu.mem_write(DGROUP + 0xB8, struct.pack(">h", 1))
     m.sb(0xC9C, 1)
@@ -672,6 +681,10 @@ def main():
     if __import__("os").environ.get("NAV_CASE"):
         return case_nav(m, u, int(__import__("os").environ["NAV_CASE"]), seed)
     script = test_ia68.script_inputs(random.Random(seed), turns)
+    if __import__("os").environ.get("QUIET"):    # QUIET=1 : no random key, mouse or button (like check_ia
+        script = [((0, 0, 0), (0, 0, 0) + peek[3:5] + (0, 160, 80), (0, 0, 0, 0, 0),   #  -q : those of
+                   [(0, 0, 0) + e[3:5] + (0, 160, 80) for e in evs if e[0] == 0])     #  KEYS, AUTO...)
+                  for kb, peek, st, evs in script]
     if __import__("os").environ.get("AUTO"):     # AUTO=n : key A (autopilot) at turn n
         n = int(__import__("os").environ["AUTO"])
         for t, code in ((n, 0x1E), (n + 1, 0x9E)):
@@ -708,6 +721,8 @@ def main():
         h = (t + 1) * 12 // 5
         m.sl(0x84B4, h)
         u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", h))
+        if env.get("NEAR") and t == int(env["NEAR"]):   # NEAR=n : near the carrier, it as target (radio :
+            place_landing(m, u, int(env.get("NEAR_GAP", "8000")), False)   #  landing requested)
         if land is not None and t == land:      # LANDING=n : player in front of the carrier
             place_landing(m, u)
             if env.get("WINGMAN_DEAD"):              # WINGMAN_DEAD=p : wingman p dead during the

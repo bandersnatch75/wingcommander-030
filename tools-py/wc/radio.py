@@ -320,6 +320,68 @@ def _engaged(m, j):                     # 0x26695: role 10 / 11 and an enemy the
     return 0
 
 
+def _point(m, n, bit):                  # 0x22766 (4 : seen), 0x22789 (1 : visited), 0x227ac (2 : done)
+    return 1 if m.b(0xD25E + 0x19 * n) & bit == bit else 0
+
+
+def F_26470(m):
+    """Objectives of the points not yet done (kind D25B + 0x19 n, until -1 ; ship record D25D) : kinds
+    0, 1, 3 : done when visited ; 2 by the kind of its ship (record 6E80 + 0x2A r, +6) : 7 / 10 (escort)
+    state 6EA6 = 1 (set when its ship is within the radius of the wave 955C of the ship of wave 955E),
+    6 state 2, others state 0, the point seen ; then points of victory 0x2e213(0, 5 if the record's +0
+    is 0 or 6 else 9, -1) ; kind 4 : state 3."""
+    s9 = ia.F_45353(m, m.w(0x955E))
+    lim = m.w(0x68A7 + 0x4D * m.w(0x955C))
+    n = 0
+    while True:
+        kind = m.w(0xD25B + 0x19 * n)
+        if kind == -1:
+            return
+        if not _point(m, n, 2) and 0 <= kind <= 4:
+            r = m.b(0xD25D + 0x19 * n)
+            rec = 0x6E80 + 0x2A * r
+            if kind in (0, 1, 3):
+                if _point(m, n, 1):
+                    instruments.F_227cf(m, n, 2)
+            elif kind == 4:
+                if m.b(rec + 0x26) == 3:
+                    instruments.F_227cf(m, n, 2)
+            else:
+                what = m.w(rec + 6)
+                done = False
+                if what in (7, 10):
+                    j = ia.F_45353(m, r)
+                    if j != -1 and s9 != -1 and ia.F_27e1d(m, j, s9) < lim:
+                        m.sb(rec + 0x26, 1)
+                    done = m.b(rec + 0x26) == 1 and _point(m, n, 4)
+                elif what == 6:
+                    done = m.b(rec + 0x26) == 2
+                else:
+                    done = m.b(rec + 0x26) == 0 and _point(m, n, 4)
+                if done:
+                    instruments.F_227cf(m, n, 2)
+                    ia.F_2e213(m, 0, 5 if m.w(rec) in (0, 6) else 9, -1)
+        n += 1
+
+
+def F_266f9(m):
+    """Landing granted ? No with an enemy within 20 000 of the player ; yes if his health is below 50, he
+    has victories (9E12), his energy (BE6C) is below 1 000, or a point other than of kind 1 is done, or
+    visited (kind other than 2)."""
+    if ia.F_45afa(m, 0, 0x4E20):
+        return 0
+    ok = 0
+    if ia.F_4646e(m, 0) < 0x32 or m.w(0x9E12) > 0 or ia.s32(m.l(0xBE6C)) < 0x3E8:
+        ok = 1
+    for n in range(m.b(0xBD18)):
+        kind = m.w(0xD25B + 0x19 * n)
+        if kind == 1:
+            continue
+        if _point(m, n, 2) or (_point(m, n, 1) and kind != 2):
+            ok = 1
+    return ok
+
+
 def F_267f7(m, sender, j, msg):
     """Message msg from sender to j: 1 attack my target, 2 help me, 3 return to base, 4-6 taunts, 7
     break and attack, 8 keep formation, 9 form on my wing, 10 / 11 radio silence, 12 request
@@ -383,5 +445,10 @@ def F_267f7(m, sender, j, msg):
         m.sb(SILENCE, 0)
         _reply(m, j, 1)
         m.sb(SILENCE, 1 if msg == 10 else 0)
-    elif msg == 12:
-        raise ia.NotModelled("request landing (0x26470)")
+    elif msg == 12:                      # landing requested : objectives updated, clearance (C9C)
+        F_26470(m)
+        if F_266f9(m):
+            m.sb(0xC9C, 1)
+            ia.F_24410(m, j, 8)
+        else:
+            ia.F_24410(m, j, 9)

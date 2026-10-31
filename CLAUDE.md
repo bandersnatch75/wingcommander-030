@@ -120,7 +120,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   (`src/intro.i`, model `intro.py`, `check_intro.py [-n]` against the original, `INTRO=1 aff68.py 0 1` ;
   `-DNO_INTRO` : without), then the attract demo (`src/attract.i`, model `attract.py`, `DEMO=n aff68.py 0 1` :
   a key at the n-th check ; `check_ia.py -q -s tools-py/wc/scripts/demo.txt N` against the original) ; `KEYS="t:code,..." aff68.py` : keys at turn t ("c1f" : with Ctrl ; Ctrl S, Ctrl M : sound effects,
-  music off / on) ; `check_ia.py -r "step:key"`,
+  music off / on) ; `check_ia.py -r "step:key"` (`-n N` : near the carrier at step N, it as target, no clearance : `NEAR_GAP`, 8 000 ; `NEAR_VISIT=k,...` points visited ; `SHOT=file.png` : the bench's screen at the end ; landing requested : `-n 20 -r "45:c,55:2,65:1"`),
   `check_pc.py -k "step:key"` (bench.KEYS : f1-f12...) ; the sound on a Roland MT-32 : model
   `tools-py/wc/music.py` (the sequencer and the sound effects of WC.EXE, the Roland driver of STRAX.DRV),
   `check_music.py [-s SCRIPT] [-6] TICKS` against the original (the bench's MPU-401, `BENCH_CFG="v r904 z"` ;
@@ -178,7 +178,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   [TURNS [SEED]]] [-i FILE.png]` (Unicorn, ~15 s for 1 000 turns : DGROUP, screen, view, heap,
   DAC compared with `world.py` after the stage and each turn ; `KEEP=start-end` : writes into the
   DGROUP with the routine ; campaign : `AUTO=n` key A at turn n (images of the cinematics compared ;
-  `CINE=folder` : PNG), `EJECT=n` Ctrl E at turn n (ejection ; `LOST=1` : pilot lost), `LANDING=n` landing (and debriefing, end of mission ; `SERIES_END=n` : end of the series ; `WINGMAN_DEAD=p` : wingman p dead, his funeral), `NAV=n` /
+  `CINE=folder` : PNG), `EJECT=n` Ctrl E at turn n (ejection ; `LOST=1` : pilot lost), `LANDING=n` landing (and debriefing, end of mission ; `SERIES_END=n` : end of the series ; `WINGMAN_DEAD=p` : wingman p dead, his funeral), `NEAR=n` (+ `NEAR_VISIT`, `KEYS="45:2e,55:3,65:2"`, `QUIET=1` : no random input) : landing requested by the radio, `NAV=n` /
   `RADIO=n` force arrivals and radio messages,
   `NAV_CASE=n` : n forced arrivals called directly ; `BRIEFING=1` : lines of the briefing step by step).
   Briefing against the original : `tools-py/wc/check_briefing.py [-d] [SERIES NUMBER]` (-d : debriefing of the commander) (bench, ~30 s : each

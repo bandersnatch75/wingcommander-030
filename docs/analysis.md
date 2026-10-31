@@ -1714,3 +1714,20 @@ captures every 60 ticks).
   900 1` : `0x42a64`, `0x4283b`, `0x462c6` 225 calls, all the functions 0 gap) ; 68030 against the model
   (`MISSION=1 [AUTO=50] aff68.py c 3000`, seeds 1 to 3 : 0 gap, the transport destroyed included). Not met yet :
   stages 1 and 6 (the jump) : the transport escorted to its last point.
+
+## Landing requested by the radio (2026-10-31)
+- Message 12 to the carrier (`0x267f7`, offered while `C9C` = 0 and the carrier, class 8, is the target :
+  recipient 2) : **`0x26470`** (objectives of the points not yet done, flag 2 of `D25E + 0x19 n` ; kind
+  `D25B` until -1, ship record `D25D` : `6E80 + 0x2A r`) : kinds 0, 1, 3 done when visited (flag 1) ; 4 when
+  the record's state (+0x26) is 3 ; 2 by the kind of its ship (+6) : 7 / 10 escort (state 1, set when its
+  ship is within the radius `68A7` of the wave `955C` of the ship of the wave `955E`), 6 state 2, others
+  state 0, the point seen (flag 4) ; then `0x2e213(0, 5 or 9, -1)` (5 if the record's +0 is 0 or 6).
+  **`0x266f9`** : refused with an enemy within 20 000 of the player (`0x45afa`) ; granted if his health
+  (`0x4646e`) is below 50, he has victories (`9E12`), his energy (`BE6C`) is below 1 000, or a point other
+  than of kind 1 is done, or visited (kind other than 2). Granted : `C9C` = 1, reply 8 of the carrier
+  (`0x24410`), the landing then follows near it (`0x2acf9`, `B8` = 1 from the start of a mission) ; else
+  reply 9. Checked : against the original (`check_ia.py -q -s tools-py/wc/scripts/campaign.txt -n 20 -r
+  "45:c,55:2,65:1"`, with and without `NEAR_VISIT=1` : refused and granted, 0 gap) ; 68030 against the model
+  (`QUIET=1 NEAR=20 KEYS=... aff68.py c 150`, both cases : 0 gap). The count of the points (byte `BD18`) is
+  at `BD19` on the 68030 (`NAV_N` : the word of object -1 of the types) : also fixed in the objectives of the
+  debriefing (`briefing.i`, condition 37 / 38).
