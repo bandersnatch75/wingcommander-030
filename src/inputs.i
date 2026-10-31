@@ -11,7 +11,9 @@
 ; then the first event is removed (ENT_POLL), and put back at the end of the queue by ENT_D8D.
 ; Buttons (word 5) : bit 0 a button, bits 1-3 left, right, middle ; bit 4 double click (two
 ; presses within [84C0] ticks). Time : ticks at 60 Hz (clock50 x 6 / 5). Joystick (class 6,
-; callbacks of 0xcfc) : not yet.
+; callbacks of 0xcfc) : not yet ; port A's joypad as keys held (ent_pad) : directions = arrows, A =
+; Space (fire), B = Return (missile), C = Tab (afterburner), Option = N (map), keypad 0-9 = 0-9 (radio),
+; * = keypad - (slower), # = keypad + (faster) ; Pause : nothing (the pause : not done yet).
 
 ENT_FILE	equ	32		; events of the queue (16 bytes)
 
@@ -68,6 +70,7 @@ ent_redo:
 	clr.w	ent_head
 	clr.w	ent_queue
 	move.w	ent_btn,ent_hist
+	bsr	ent_pad
 	moveq	#$7f,d3			; keys : PC codes from $7f to 1
 	lea	pc_atari,a2
 .t:	cmp.w	#$1d,d3			; (Ctrl, Alt : no event)
@@ -84,7 +87,9 @@ ent_redo:
 	beq.s	.t3
 	lea	keys,a0
 	or.b	(a0,d0.w),d4
-.t3:	tst.b	d4
+.t3:	lea	ent_vk,a0		; (the joypad's keys)
+	or.b	(a0,d3.w),d4
+	tst.b	d4
 	beq.s	.ts
 	moveq	#3,d0
 	move.w	d3,d1
@@ -154,6 +159,44 @@ ent_redo:
 	bsr	ent_post
 .f:	movem.l	(sp)+,d3-d4/a0/a2
 	rts
+
+; Port A's joypad (read_pad) -> ent_vk : the keys it holds (Atari codes).
+ent_pad:
+	movem.l	d0-d2/a0-a1,-(sp)
+	bsr	read_pad
+	lea	ent_vk,a0
+	moveq	#128/4-1,d0
+.z:	clr.l	(a0)+
+	dbra	d0,.z
+	lea	ent_vk,a0
+	lea	.dir(pc),a1		; directions (pad : JOY_UP...) and buttons (pad_buttons : A...)
+	move.b	pad,d0
+	moveq	#4-1,d1
+.d:	move.b	(a1)+,d2
+	lsr.b	#1,d0
+	bcc.s	.d1
+	st	(a0,d2.w)
+.d1:	dbra	d1,.d
+	move.b	pad_buttons,d0
+	moveq	#4-1,d1
+.b:	move.b	(a1)+,d2
+	lsr.b	#1,d0
+	bcc.s	.b1
+	st	(a0,d2.w)
+.b1:	dbra	d1,.b
+	move.w	pad_keys,d0		; keypad : 0-9, *, #
+	moveq	#12-1,d1
+.k:	move.b	(a1)+,d2
+	lsr.w	#1,d0
+	bcc.s	.k1
+	st	(a0,d2.w)
+.k1:	dbra	d1,.k
+	movem.l	(sp)+,d0-d2/a0-a1
+	rts
+.dir:	dc.b	$48,$50,$4b,$4d		; up, down, left, right
+	dc.b	$39,$1c,$0f,$31		; A Space, B Return, C Tab, Option N
+	dc.b	$0b,$02,$03,$04,$05,$06,$07,$08,$09,$0a,$4a,$4e	; 0-9, * keypad -, # keypad +
+	even
 
 ; Event posted (0xe456) : d0 = class, d1 = code, d2 = y gap.
 ent_post:
@@ -288,6 +331,7 @@ pc_atari:
 	even
 
 	section	bss
+ent_vk:		ds.b	128		; keys held by the joypad (ent_pad)
 ent_file:	ds.b	16*ENT_FILE
 ent_time:	ds.l	1		; time of the step (ticks at 60 Hz)
 ent_click:	ds.l	1		; time of the last press (double click)
