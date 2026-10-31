@@ -63,8 +63,9 @@ program converts again by itself.
     slows down in a fight like the original did.
   - Music and sound effects on a Roland MT-32.
 
-Not there yet: the rest of the campaign, the damage screen (D), saving
-and loading a game, the sound without an MT-32. When the game reaches something not
+Not there yet: the rest of the campaign, the damage screen (D), the
+joystick (the joypad works), saving and loading a game, the sound without
+an MT-32. When the game reaches something not
 done yet, it goes back to the desktop with the message "Branch not
 modelled" and a number. If it crashes, it goes back to the desktop with
 "Exception", a number and two addresses: please note that line.
