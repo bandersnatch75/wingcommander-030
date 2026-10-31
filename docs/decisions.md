@@ -1366,5 +1366,12 @@ in `CLAUDE.md` (Architecture decisions).
   Hatari's EmuTOS / zeroed RAM hiding both). Rule for the kit : clear the DSP's variables at the start.  Kit 21:39 : DSPT runs to the end ; its DSPT.BIN against the model : the 3 000 projections of the real DSP
   exact. The real DSP is twice as slow as Hatari's (77.5 us of computation per object, 288 us round trip) ; VOLMFG
   in the fight : 63.9 ms per drawn turn (VOLMF 65.8), 27.2 without a frame (29.4) : -2 ms (-7 % of the logic).
-  Not yet the default : the CT60 (68060 faster than the round trips) would keep its own computation.
+  Not yet the default : the CT60 (68060 faster than the round trips) would keep its own computation.- **2026-10-31 : the game on the 68030 (owner : "oui, les deux")** : VOL.PRG (WINGCOM.PRG) built with
+  `-DDSP_GEOM=1 -DINSTR_HALF=1`, both active on the 68030 only (`cpu_type` < 40 ; the TT without DSP, the CT60
+  computes itself and draws everything). INSTR_HALF : 0x24bba one drawn frame in two through `disp_24bba_logic`
+  (what changes the state of the game, as for a turn without a frame) : the instruments then show the previous
+  frame. Model : 1 000 turns, campaign (2 seeds) and TrainSim (2 opponents), half against all drawn : positions,
+  types, states, AE, target, shields, armours identical at each turn. (The sum of the DGROUP, geom_tip.sh with
+  OPTS / OPTS_B, differs : display-only values such as the radar's points and the text cursors.) Hatari, the fight :
+  drawn turn 33.25 -> 29.12 ms, 0x24bba 8.25 -> 4.75. `VOLMFH.PRG` : V23 like the game.
 

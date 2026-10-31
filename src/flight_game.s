@@ -140,11 +140,17 @@ main:
 	move.l	d0,screen_back
 	bsr	state_start		; starting state
 	ifd	DSP_GEOM
-	tst.w	machine_tt		; projection on the DSP (Falcon, CT60 ; not the TT)
-	bne.s	.step_dsp
+	tst.w	machine_tt		; projection on the DSP (Falcon 68030 ; not the TT, nor the CT60 :
+	bne.s	.step_dsp		;  its 68060 computes faster than the round trips of the host port)
+	cmp.w	#40,cpu_type
+	bhs.s	.step_dsp
 	bsr	dg_load
 	st	dsp_geom
 .step_dsp:
+	endc
+	ifd	INSTR_HALF		; (68030 : the instruments drawn one frame in two, instruments.i)
+	cmp.w	#40,cpu_type
+	slo	instr_half
 	endc
 	move.l	#c_sound,hook_sound
 	ifd	DISPLAY

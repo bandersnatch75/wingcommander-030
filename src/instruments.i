@@ -2049,9 +2049,23 @@ SUBP	macro
 sub_prof:	ds.l	16
 	section	text
 	endc
+	ifd	INSTR_HALF
+	section	bss
+instr_half:	ds.b	1		; 1 : the instruments one frame in two (68030)
+ih_phase:	ds.b	1
+	even
+	section	text
+	endc
 
 ; 0x24bba : instruments, at each turn of the flight loop (0x6ee3)
 disp_24bba:
+	ifd	INSTR_HALF		; (-DINSTR_HALF, 68030 : one drawn frame in two, only what changes the
+	tst.b	instr_half		;  state of the game : disp_24bba_logic, as for a turn without a
+	beq.s	.d			;  frame ; the instruments then show the previous frame's values)
+	not.b	ih_phase
+	beq	disp_24bba_logic
+.d:
+	endc
 	SUBP	target_240b1,0
 	move.w	si_6e29,d0
 	SUBP	failures_2deda,1

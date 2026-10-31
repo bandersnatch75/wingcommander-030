@@ -35,7 +35,8 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLBS.PRG "$ROOT"/build/tests/VOLDG.PRG "$ROOT"/build/tests/VOLBNH.PRG \
    "$ROOT"/build/tests/VOLMF.PRG "$ROOT"/build/tests/VOLMF8.PRG \
    "$ROOT"/build/tests/VOLMFG.PRG "$ROOT"/build/tests/VOLMFGD.PRG \
-   "$ROOT"/build/tests/VOLMFGN.PRG "$ROOT"/build/tests/DSPT.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLMFGN.PRG "$ROOT"/build/tests/DSPT.PRG \
+   "$ROOT"/build/tests/VOLMFH.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
@@ -84,6 +85,9 @@ V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~
     photo of all the lines (the DSP's registers now on two lines : LC, R0, LA, SP, R3, R7).
     Kit 21:30 : found (BQ, a variable of the DSP never cleared : answers suppressed). Run DSPT (photo of the last
     line : "op 1 0 op 2 0 op 3 0 ..., DSPT.BIN written" ; bring back DSPT.BIN), then VOLMFG (MEASURE lines).
+    Kit 21:39 : the DSP exact and -2 ms. Now WINGCOM.PRG (the game) on the 68030 : the DSP projection and the
+    instruments one frame in two. Run VOLMFH.PRG (the same fight measure, like the game now) : photo of the
+    MEASURE lines ; then play a fight with the game (WC/VOL.PRG of the kit = WINGCOM.PRG) : is aiming better ?
     Note all the MEASURE lines of both (a photo) : the cost of a fight and the gain of the 8-bit screen.
 VOLBNH.PRG : VOLB without the pilot's hands (V22 : their cost, VOLB against VOLBNH).
 VOLDG.PRG : the game with the exception traps (3 s of red, green, blue bands at the start). If VOL.PRG

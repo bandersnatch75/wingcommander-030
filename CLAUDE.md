@@ -189,6 +189,8 @@ Old (French) names -> new : `docs/english-names.txt`.
   only the changed ends redrawn (`SCORE_SCREEN`, set by flight_game.s) ; `-DSCORE_VIEW` : in the view like
   the original (`VOLBV.PRG` : measure) ; aff68 / memprof68 assemble without it (reference rendering compared with the
   model) : `DEFS=SCORE_SCREEN` for the variant.
+  The game (VOL.PRG = WINGCOM.PRG) : `-DDSP_GEOM=1 -DINSTR_HALF=1`, active on the 68030 only (instruments one frame in
+  two, `instr_half` ; docs/decisions.md 2026-10-31) ; VOLMF / VOLMF8 / VOLMFG / VOLMFH : the measure in the fight of Enyo 1.
   Projection on the DSP (`-DDSP_GEOM`, `src/geom.a56` loaded by `src/loader.a56`, docs/dsp_geometry.md) :
   `VOLG.PRG`, `VOLAG.PRG`, `VOLBG.PRG` ; `scripts/geom_test.sh [N]` (DSPT.PRG : computations and projection of the DSP
   against the model, time), `scripts/geom_tip.sh` (sums of the DGROUP per turn, with / without DSP, `-DSUM_STATE`),
