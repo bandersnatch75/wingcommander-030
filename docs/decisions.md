@@ -1249,4 +1249,10 @@ in `CLAUDE.md` (Architecture decisions).
   the value : no effect (combat.i, ia.py). The freeze (frozen screen, music on, no message) is not reproduced
   (Hatari with the music, aff68 with random inputs) : `VOLDG.PRG` (`-DDIAG` : the traps of diag.i) in the kit
   to catch it. The model now writes the DAC of `[7A46]` too (world.py : aff68 0 difference).
+- **2026-10-31 : the exceptions trapped in the game.** The freeze in a fight (frozen image, the music going on,
+  the keyboard dead : the TOS ends the program after an exception, its bombs on its own screen, our Timer A
+  and keyboard interrupts still installed) : `VOL.PRG` sets vectors 2-8 for its whole life (`ex_set`,
+  `ex_trap`, flight_game.s ; the DIAG variants keep diag.i's) : the stack of main again, the MFP's in-service
+  bits cleared, the normal exit of the game (sound, DSP, palette, keyboard, video) and the message "Exception n,
+  PC +x (position in a -L listing), address a" (a key). `VOLEX.PRG` (`-DTEST_EXCEPTION=100`) : checked.
 

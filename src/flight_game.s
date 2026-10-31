@@ -84,6 +84,10 @@ main:
 	endc
 	cmp.w	#60,cpu_type		; (64-bit multiplication and division of the 68030 / 68040 : flight.i)
 	slo	flight_fast
+	ifnd	DIAG
+	move.l	sp,ex_stack		; (an exception : a clean exit, ex_trap)
+	bsr	ex_set
+	endc
 	ifd	DIAG
 	move.l	sp,diag_stack		; (traps : return from main)
 	endc
@@ -458,6 +462,7 @@ main:
 .memoire:
 	move.l	#msg_memory,exit_msg
 .output:
+main_output	equ	*		; (ex_trap : the exit after an exception)
 	ifd	MT32
 	bsr	snd_remove
 	endc
@@ -490,8 +495,111 @@ main:
 	bsr	traps_restore
 	endc
 	NOTE	"exit : palette given back",d0
+	ifnd	DIAG
+	bsr	ex_restore
+	endc
 	bsr	remove_ikbd
 	rts
+
+	ifnd	DIAG
+; Traps on the vectors 2-8 (bus error, address error, illegal instruction, division by zero, CHK, TRAPV,
+; privilege), the game's whole life : instead of the TOS's bombs (drawn on its screen, not shown : the image
+; frozen, our interrupts going on : the music, the keyboard kept ; real Falcon, 2026-10-31), the exit of the
+; game (sound, DSP, palette, keyboard, video) and "Exception n, PC +x (position in a -L listing), address a".
+ex_set:
+	movem.l	d0/a0-a2,-(sp)
+	lea	8.w,a0
+	lea	ex_old,a1
+	lea	ex_stubs,a2
+	moveq	#7-1,d0
+.p:	move.l	(a0),(a1)+
+	move.l	a2,(a0)+
+	addq.l	#4,a2			; (each entry : bsr.s + nop = 4 bytes)
+	dbra	d0,.p
+	st	ex_on
+	movem.l	(sp)+,d0/a0-a2
+	rts
+ex_restore:
+	movem.l	d0/a0-a1,-(sp)
+	tst.b	ex_on
+	beq.s	.f
+	lea	8.w,a0
+	lea	ex_old,a1
+	moveq	#7-1,d0
+.r:	move.l	(a1)+,(a0)+
+	dbra	d0,.r
+	sf	ex_on
+.f:	movem.l	(sp)+,d0/a0-a1
+	rts
+ex_stubs:
+	rept	7
+	bsr.s	ex_trap
+	nop
+	endr
+ex_trap:				; (sp) = return of the bsr (-> number), then the exception frame
+	move.w	#$2700,sr
+	move.l	(sp)+,d1
+	sub.l	#ex_stubs+2,d1
+	lsr.l	#2,d1
+	addq.l	#2,d1			; number of the vector
+	move.l	2(sp),d3		; PC
+	moveq	#0,d4
+	move.w	6(sp),d0		; format $a / $b (bus error) : faulty address at +$10
+	lsr.w	#8,d0
+	lsr.w	#4,d0
+	cmp.w	#$a,d0
+	blo.s	.a
+	move.l	$10(sp),d4
+.a:	move.l	ex_stack,sp
+	bsr	ex_restore
+	clr.b	$fffffa0f.w		; (an exception in an interrupt : its MFP in-service bits, ISRA and
+	clr.b	$fffffa11.w		;  ISRB, cleared)
+	lea	ex_text,a0		; the message
+	lea	ex_t1(pc),a1
+	bsr	copy_str
+	move.l	d1,d0
+	moveq	#1,d2
+	bsr	ex_hex
+	lea	ex_t2(pc),a1
+	bsr	copy_str
+	move.l	d3,d0
+	sub.l	#start,d0
+	moveq	#6,d2
+	bsr	ex_hex
+	lea	ex_t3(pc),a1
+	bsr	copy_str
+	move.l	d4,d0
+	moveq	#8,d2
+	bsr	ex_hex
+	lea	ex_t4(pc),a1
+.c:	move.b	(a1)+,(a0)+
+	bne.s	.c
+	move.l	#ex_text,exit_msg
+	move.w	#1,exit_wait
+	move.w	#$2300,sr
+	lea	state_mem,a5
+	bra	main_output
+; d0.l -> d2.w hexadecimal digits at a0 (a0 advanced)
+ex_hex:
+	movem.l	d1/d3,-(sp)
+	move.w	d2,d1
+	subq.w	#1,d1
+	lsl.w	#2,d2
+	ror.l	d2,d0			; (the first digit in the high nibble)
+.l:	rol.l	#4,d0
+	move.b	d0,d3
+	and.w	#$f,d3
+	move.b	.d(pc,d3.w),(a0)+
+	dbra	d1,.l
+	movem.l	(sp)+,d1/d3
+	rts
+.d:	dc.b	"0123456789ABCDEF"
+ex_t1:	dc.b	13,10,"Exception ",0
+ex_t2:	dc.b	", PC +",0
+ex_t3:	dc.b	", address ",0
+ex_t4:	dc.b	13,10,"(please report it : the machine, what you did)",13,10,0
+	even
+	endc
 
 copy_str:	move.b	(a1)+,(a0)+		; string a1 -> a0 (without the 0)
 	bne.s	copy_str
@@ -1934,6 +2042,12 @@ turn_cost:
 
 one_turn:
 	move.l	d1,-(sp)
+	ifd	TEST_EXCEPTION		; (VOLEX : an illegal instruction at turn TEST_EXCEPTION : ex_trap)
+	cmp.l	#TEST_EXCEPTION,turns
+	bne.s	.tx
+	illegal
+.tx:
+	endc
 	ifd	AUTOTEST
 	bsr	autotest
 	endc
@@ -2714,6 +2828,11 @@ at_held:	ds.b	128		; keys held at the start of the wait of the debriefing (wait_
 screen_back:	ds.l	1		; being drawn
 last:	ds.l	1		;  of the last turn (steps of 2 ticks)
 turns:		ds.l	1		; turns played (launch included)
+ex_stack:	ds.l	1		; stack of main (ex_trap)
+ex_old:		ds.l	7		; vectors 2-8 before ours
+ex_on:		ds.b	1
+ex_text:	ds.b	128
+	even
 cine_pace60:	ds.w	1		; image_cine : 0 an image every 2 ticks of 50 Hz, else every n ticks of 60 Hz
 cine_due:	ds.l	1		;  (the next one, in 1/300 s)
 credit:		ds.l	1		; time not yet played, in instructions of the original (fly)
