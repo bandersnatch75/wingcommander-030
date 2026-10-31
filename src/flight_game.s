@@ -43,11 +43,15 @@ SCREEN16		equ	1		; true colour screen (default)
 	endc
 	ifd	BENCH
 AUTOTEST	equ	1
-BENCH_TURNS	equ	300
-	ifd	BENCH_FIGHT
+	ifd	BENCH_FIGHT		; (the fight of Enyo 1 : from turn ~150 to the death of the player
+BENCH_TURNS	equ	120		;  without input, turn 451)
 	ifnd	BENCH_FROM
-BENCH_FROM	equ	350
+BENCH_FROM	equ	160
 	endc
+	else
+BENCH_TURNS	equ	300
+	endc
+	ifd	BENCH_FIGHT
 	endc
 	endc
 
@@ -2099,13 +2103,13 @@ kb_ascii:
 ; types 2 and 4) and the active objects (type != 0, out of 64).
 	ifd	BENCH_FIGHT
 ; -> d0.w = the active objects (type != 0, out of 64 : turn_cost)
-active_count:
+active_count:				; (the ships : objects of type 12)
 	movem.l	d1/a0,-(sp)
 	lea	state_mem+$BD1A,a0
 	moveq	#0,d0
 	moveq	#64-1,d1
-.n:	tst.w	(a0)+
-	beq.s	.z
+.n:	cmp.w	#12,(a0)+
+	bne.s	.z
 	addq.w	#1,d0
 .z:	dbra	d1,.n
 	movem.l	(sp)+,d1/a0
@@ -2263,7 +2267,12 @@ autotest:
 	endc
 	ifd	AUTOPILOT		; (VOLAU : key A at turn 30, autopilot ; no forced
 	lea	keys,a0		;  arrival)
+	ifd	BENCH_FIGHT		; (VOLMF : A again every 150 turns : from point to point, until a
+	divul.l	#150,d1:d0		;  wave stops the autopilot)
+	cmp.l	#30,d1
+	else
 	cmp.l	#30,d0
+	endc
 	seq	$1e(a0)
 	bra.s	.n
 	endc
@@ -2283,6 +2292,21 @@ autotest:
 	sub.l	#800,d0
 	move.l	d0,$A9CA(a1)
 .n:
+	ifd	BENCH_FIGHT		; (VOLMF : placed at Nav 2 as VOLAS, its wave of enemies ; no input)
+	ifd	FIGHT_TRACE		; (turns at $3f0, ships at $3f4 : scripts/memtrace.sh)
+	move.l	turns,$3f0.w
+	bsr	active_count
+	move.l	d0,$3f4.w
+	movem.l	d0/a0-a1,-(sp)		; (and the types of the 64 objects at $600)
+	lea	state_mem+$BD1A,a0
+	lea	$600.w,a1
+	moveq	#32-1,d0
+.ft:	move.l	(a0)+,(a1)+
+	dbra	d0,.ft
+	movem.l	(sp)+,d0/a0-a1
+	endc
+	rts
+	endc
 	endc
 	lea	keys,a0
 	move.l	turns,d0

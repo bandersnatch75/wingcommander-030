@@ -58,8 +58,8 @@ V10 RELVOLG.PRG : runs the flight with the DSP twice in a row (VOLRG.PRG, simula
 V11 VOLG.PRG : game with the DSP (like VOL.PRG) : fly 1 min, Esc ; then go back to the desktop
     and run VOL.PRG again : it must work normally.
 
-V23 VOLMF.PRG then VOLMF8.PRG : the measure in a fight of Enyo 1 (automatic, ~3 min each : the flight
-    goes on by itself to the fight, then 300 turns drawn and 300 without a frame) ; true colour / 8 bits.
+V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~1 min each : the autopilot
+    to the enemies, red brackets and "Enemy Near", then 120 turns drawn and 120 without a frame) ; true colour / 8 bits.
     Note all the MEASURE lines of both (a photo) : the cost of a fight and the gain of the 8-bit screen.
 VOLBNH.PRG : VOLB without the pilot's hands (V22 : their cost, VOLB against VOLBNH).
 VOLDG.PRG : the game with the exception traps (3 s of red, green, blue bands at the start). If VOL.PRG

@@ -1292,5 +1292,10 @@ in `CLAUDE.md` (Architecture decisions).
   Videl in true colour) : V23 in the kit, then the plan.  Falcon (kit 17:10) : VOLMF drew no frame in its measure (disp_skip left set by a turn of catching up ; fixed),
   but it gives the logic of a fight on the 030 : 32-33.6 ms true colour, 25.7-27.4 ms in 8 bits (~2.5 x Hatari ; the
   8-bit screen : -20 %, the Videl's bus stealing). TrainSim (VOLB) : the conversion to true colour 17 ms per frame
-  (Hatari 1), 24BBA 11.5, 53BB 8.1 : a drawn turn 58 ms.
+  (Hatari 1), 24BBA 11.5, 53BB 8.1 : a drawn turn 58 ms.  Kit 17:35 : still no enemy in the measure (owner ; Hatari's captures : "28 active objects" were asteroids and
+  the like ; VOLRT's "fight" of the rate fit too : the asteroid field). True colour 58 ms + 2.8 of conversion per
+  drawn turn, 8 bits 46 + 13.8 : ~60 ms both ways. VOLMF now : the autopilot (A every 150 turns, no other input)
+  takes the player to the enemies of Enyo 1 (5 ships from turn ~150, "Enemy Near", the player dead at turn 451
+  without input) ; the measure from turn 160 and 5 ships (type 12), 120 + 120 turns. Hatari : 35.8 ms per drawn
+  turn (24 in the void), 15.5 without a frame. `VOLFT.PRG` (`-DFIGHT_TRACE`) : turns and ships at $3f0.
 
