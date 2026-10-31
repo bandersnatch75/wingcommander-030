@@ -1428,4 +1428,15 @@ in `CLAUDE.md` (Architecture decisions).
   600 RADIO=60 (3 faces, 87 images of the face) EMS=1 and EMS=0, SKIP=3, c 1 500 RADIO=40 / RADIO=30 SKIP=2, TrainSim
   600 : 0 difference ; Hatari `VOLACE.PRG` (VOLAC with -DEMS_ON : `scripts/series.sh VOLACE.PRG 540 8 20`) : Spirit's
   face during "My honor is to obey.". Not compared with the original (no EMS in the bench). Hatari in 68060
-  (`CPULEVEL=6`) stays on the EmuTOS screen : the faces on the CT60 to see on the machine.
+  (`CPULEVEL=6`) stays on the EmuTOS screen : the faces on the CT60 to see on the machine.- **2026-10-31 : the music of the take-off (owner : after the briefing the original goes on to the music of the
+  run to the hangar, not the port)** : the bench (MT-32, the requests 0x7eeb, MU_PIECE 7748, the table of the pieces
+  8B96 + 6 n traced) : the briefing loads 0x18, 0x19, 0x1A (tick 2013-2017), queues 0x1A at the last scene (7168) ;
+  at its end (7509) the three are freed and the music stops with its queue : 0x1A never plays ; the take-off loads
+  0x1B and asks for it (7514) : it starts at once. The port played 0x1A, queued, during the whole take-off, 0x1B
+  then dropped by the flight's 0x0F. Now : briefing_play ends with call_snd SND_BRIEF_FREE (sound.i
+  snd_brief_free : the piece playing or queued one of 0x18-0x1A : stopped at once, the queue emptied). Hatari
+  (VOLBSM : briefing, take-off, flight, `-DMUSIC_TRACE` : the requests and their pieces at $3e0, the piece and the
+  next one at $3f0 each tick) : 0x1B from the start of the take-off, then 0x0F. The model's briefing also asks
+  for 0x18 / 0x19 / 0x1A where the 68030 does (they were missing) : `BRIEFING=1 aff68.py c` : 24 lines, 0 difference.
+  Pieces >= 0x17 not loaded are ignored by the original (0x7d96) : not needed so far.
+

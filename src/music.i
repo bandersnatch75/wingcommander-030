@@ -1068,6 +1068,10 @@ mu_c129:
 	move.l	d0,MU_NEXT(a5)
 	and.w	#~4,MU_FLAGS(a5)
 .e:	bsr	mu_b1e6
+	ifd	MUSIC_TRACE		; (the piece and the next one at $3f0, at each tick)
+	move.l	MU_PIECE(a5),$3f0.w
+	move.l	MU_NEXT(a5),$3f4.w
+	endc
 .r:	rts
 
 ; d0.w = the single track played (-1 : all) : tracks to their start, controllers reset (0xc24a)

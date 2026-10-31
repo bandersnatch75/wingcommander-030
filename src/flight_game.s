@@ -77,6 +77,7 @@ MT32		equ	1
 	include	"datafiles.i"		; (the data of the player's copy : WCDATA\*.DAT, read at the start ;
 	include	"convert.i"		;  made from the copy by the 68030 at the first start)
 
+SND_BRIEF_FREE	equ	$134a00		; (call_snd : the briefing's pieces freed, sound.i ; not an offset of the original)
 TURNS_MAX	equ	8		; turns caught up at most per frame (all without a frame except the
 					;  last one : disp_skip ; 68030 : logic ~30 ms per turn)
 	include	"rate.i"		; (the cost of a step of the original : turn_cost)
@@ -658,7 +659,9 @@ briefing_play:
 	beq.s	.f
 	clr.w	brief_k
 	lea	brief_un,a0
-	bra.s	replies_loop
+	bsr.s	replies_loop
+	move.l	#SND_BRIEF_FREE,d0	; (its pieces freed : the music stopped if one of them plays or is queued)
+	bra	call_snd
 .f:	rts
 ; Loop of the lines (briefing, debriefing of the commander) : a0 = line brief_k ready (logic ;
 ; -> d0 = 1, 0 at the end), then its steps (brief_step) ; Space : next line, Esc : end (rl_esc).

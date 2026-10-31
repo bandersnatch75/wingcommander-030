@@ -241,6 +241,7 @@ TABLE_SCENE = 0x830C + 2 * 24    # (Falcon : lines 24 to 151 of the screen, TABL
 def begin(m):
     """Screen cleared (black) before the first line ; on the Falcon, buffer of the scene = the screen from
     line 24 (the original : off-screen buffer copied at y = 24) ; images of the room."""
+    m.display(0x7EEB, 0x18, 2, 1)            # (0x33365 : the music of the briefing, faded in 1 tick)
     P.tm_fill(m, 0x9EA2, 0)
     for k, v in enumerate((0xA000, TABLE_SCENE, 0, 0, 319, 127, 0, 0xA000)):
         m.sw(SCENE + 2 * k, v)
@@ -643,6 +644,8 @@ def play(m, r, prev):
     if s_ == 0:                              # 0x33c57 : 22 frames
         for si in range(0x16):
             _room_frame(m, si)
+            if si == 0x15:                   # (0x33d99, after the 22 frames : the music, after the current piece)
+                m.display(0x7EEB, 0x19, 1, -1)
             yield IMAGE
         yield from _wait(steps_of(d))
     elif s_ == 1:                            # 0x36424 (1) : nothing, wait
@@ -705,6 +708,7 @@ def play(m, r, prev):
                 break
         yield from _wait(steps_of(d))
     elif s_ == 5:                            # 0x33e5e : the audience stands up (40 frames)
+        m.display(0x7EEB, 0x1A, 1, -1)       # (0x33e84 : the music of the end of the briefing)
         standing = list(m.d[0x15A8:0x15B2])
         for p in range(8):
             m.sb(0x137D + 16 * p, 0)

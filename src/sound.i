@@ -308,7 +308,26 @@ snd_table:
 	dc.l	$7eeb,snd_7eeb,$7f11,snd_7f11,$7f2e,snd_7f2e,$c942,snd_c942,$c8aa,snd_c8aa
 	dc.l	$c2ee,snd_c2ee,$8a88,snd_8a88,$b76f,mu_b76f,$b724,snd_b724,$8494,snd_8494
 	dc.l	$83f6,snd_83f6,$8465,snd_8465,$b4ce,snd_b4ce,$c9cf,snd_c9cf,$3f764,snd_none,$3f7b4,snd_none
+	dc.l	SND_BRIEF_FREE,snd_brief_free
 	dc.l	0
+
+; The end of the briefing (the original : pieces 0x18, 0x19, 0x1A freed, 0x3f7b4 ; the bench, 2026-10-31 :
+; the music then stops with its queue, so that 0x1A, queued by the last scene, is never played and the
+; take-off's 0x1B starts at once) : the piece playing or queued one of them : stopped at once, queue emptied.
+snd_brief_free:
+	moveq	#$18,d4
+.l:	move.w	d4,d1
+	bsr	snd_piece
+	cmp.l	MU_PIECE(a5),a0
+	beq.s	.s
+	cmp.l	MU_NEXT(a5),a0
+	beq.s	.s
+	addq.w	#1,d4
+	cmp.w	#$1a,d4
+	bls.s	.l
+	rts
+.s:	moveq	#0,d0
+	bra	mu_c2ee
 
 snd_none:
 	moveq	#0,d0
@@ -344,11 +363,36 @@ snd_7f4f:
 ; 3 after the current one, then the current one again, 4 : stopped, faded in d3.w ticks) -> 1 (0x7d96 :
 ; nothing if a piece is queued or the same one plays)
 snd_7eeb:
+	ifd	MUSIC_TRACE		; (the requests : $3e0 + 4 k, k = $3ef (0-3) : piece, mode, next already queued)
+	movem.l	d0/a0,-(sp)
+	moveq	#0,d0
+	move.b	$3ef.w,d0
+	and.w	#3,d0
+	lsl.w	#2,d0
+	lea	$3e0.w,a0
+	move.b	d1,(a0,d0.w)
+	move.b	d2,1(a0,d0.w)
+	tst.l	MU_NEXT(a5)
+	sne	2(a0,d0.w)
+	addq.b	#1,$3ef.w
+	movem.l	(sp)+,d0/a0
+	endc
 	cmp.w	#-1,d1
 	beq.s	.f
 	tst.l	MU_NEXT(a5)
 	bne.s	.f
 	bsr	snd_piece
+	ifd	MUSIC_TRACE		; (the piece's address, low word, in the request's slot)
+	movem.l	d0/a1,-(sp)
+	moveq	#0,d0
+	move.b	$3ef.w,d0
+	subq.w	#1,d0
+	and.w	#3,d0
+	lsl.w	#2,d0
+	lea	$3e2.w,a1
+	move.w	a0,(a1,d0.w)
+	movem.l	(sp)+,d0/a1
+	endc
 	cmp.l	MU_PIECE(a5),a0
 	beq.s	.f
 	tst.w	d2
