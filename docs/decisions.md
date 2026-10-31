@@ -1363,5 +1363,8 @@ in `CLAUDE.md` (Architecture decisions).
   pr_end tests BQ (X:$838, "answer suppressed" of the bench, command 9), set only by c_bproj : never cleared, random
   on the real DSP (its RAM is not cleared ; Hatari starts from 0). geom.a56 clears X:0-$FF and X:$800-$8FF at
   `begin`. The three faults of the DSP on the machine : the boot of 512 words, the uninitialised memory (and
-  Hatari's EmuTOS / zeroed RAM hiding both). Rule for the kit : clear the DSP's variables at the start.
+  Hatari's EmuTOS / zeroed RAM hiding both). Rule for the kit : clear the DSP's variables at the start.  Kit 21:39 : DSPT runs to the end ; its DSPT.BIN against the model : the 3 000 projections of the real DSP
+  exact. The real DSP is twice as slow as Hatari's (77.5 us of computation per object, 288 us round trip) ; VOLMFG
+  in the fight : 63.9 ms per drawn turn (VOLMF 65.8), 27.2 without a frame (29.4) : -2 ms (-7 % of the logic).
+  Not yet the default : the CT60 (68060 faster than the round trips) would keep its own computation.
 
