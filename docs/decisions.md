@@ -1470,5 +1470,8 @@ in `CLAUDE.md` (Architecture decisions).
   credits), but the band is not placed right yet (the view draws relative to its rectangle) and would cut the
   zoomed logo : not kept. `-DDEMO_SKIP` (VOLDS) : the demo's steps (at_steps) at 2 ticks each from its start,
   a step late by 2 ticks or more played without its image (disp_skip ; the logo's zoom not yet) : Hatari, even
-  at 8 MHz (`CPUCLOCK=8`), is far faster than the machine : in the kit to judge on the Falcon.
+  at 8 MHz (`CPUCLOCK=8`), is far faster than the machine : in the kit to judge on the Falcon.- **2026-11-01 : the owner rejects "at the original's pace"** : the 52 ms came from VOLMF's scenario (autopilot, the
+  player not firing, 5 ships) ; a real fight (shots, explosions, missiles) costs more : the Falcon is late.
+  `-DPLAY_STATS` (VOLST, VOLSTI3 : the flights' seconds, steps with / without a frame, ms per drawn step, at the
+  exit) kept but not used : the owner wants the levers, whatever the starting point.
 

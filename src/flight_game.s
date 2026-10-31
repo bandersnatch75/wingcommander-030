@@ -463,6 +463,9 @@ main:
 	move.l	#$ffff,d0
 .vt:	bsr	utoa
 	endc
+	ifd	PLAY_STATS		; the flights : seconds, steps (drawn), steps / s, images / s, ms per drawn
+	bsr	play_stats		;  step, late beyond TURNS_MAX
+	endc
 	move.b	#13,(a0)+
 	move.b	#10,(a0)+
 	clr.b	(a0)
@@ -1410,7 +1413,22 @@ fly:
 .dr:
 	endc
 	endc
+	ifd	PLAY_STATS		; (-DPLAY_STATS : the steps of the flights, with / without a frame, and the
+	tst.b	disp_skip		;  time of the drawn ones : shown at the exit)
+	beq.s	.sd
+	addq.l	#1,st_skip
 	bsr	one_turn
+	bra.s	.se
+.sd:	addq.l	#1,st_drawn
+	move.l	$4ba.w,-(sp)
+	bsr	one_turn
+	move.l	$4ba.w,d2
+	sub.l	(sp)+,d2
+	add.l	d2,st_dtime
+.se:
+	else
+	bsr	one_turn
+	endc
 	tst.l	d0
 	bne	.end
 	ifd	BENCH_FIGHT		; (VOLMF : the fight there, BENCH_FIGHT active objects or more : the measure)
@@ -1431,6 +1449,9 @@ fly:
 	sub.l	d0,credit
 	bmi	.render
 	dbra	d1,.turn
+	ifd	PLAY_STATS
+	addq.l	#1,st_lost		; (TURNS_MAX steps caught up and still late : the game slowed down)
+	endc
 	clr.l	credit			; (too late : we start again from now)
 	bra	.render
 	else
@@ -2930,6 +2951,72 @@ carre:
 .f:	movem.l	(sp)+,d0-d3/d5/a0
 	rts
 
+	ifd	PLAY_STATS
+; a0 = the message : the statistics of the flights appended (2 lines)
+play_stats:
+	movem.l	d0-d3/a1,-(sp)
+	move.b	#13,(a0)+
+	move.b	#10,(a0)+
+	lea	ps_t1(pc),a1		; "Flights : s "
+	bsr	copy_str
+	move.l	fly_ticks,d0
+	divu.l	#50,d0
+	bsr	utoa
+	lea	ps_t2(pc),a1		; " s, steps "
+	bsr	copy_str
+	move.l	st_drawn,d0
+	add.l	st_skip,d0
+	move.l	d0,d3
+	bsr	utoa
+	lea	ps_t3(pc),a1		; " (drawn "
+	bsr	copy_str
+	move.l	st_drawn,d0
+	bsr	utoa
+	lea	ps_t4(pc),a1		; "), lost "
+	bsr	copy_str
+	move.l	st_lost,d0
+	bsr	utoa
+	move.b	#13,(a0)+
+	move.b	#10,(a0)+
+	lea	ps_t5(pc),a1		; "steps/s x10 "
+	bsr	copy_str
+	move.l	d3,d0
+	mulu.l	#500,d0
+	move.l	fly_ticks,d1
+	beq.s	.z
+	divu.l	d1,d0
+	bsr	utoa
+	lea	ps_t6(pc),a1		; ", images/s x10 "
+	bsr	copy_str
+	move.l	st_drawn,d0
+	mulu.l	#500,d0
+	divu.l	fly_ticks,d0
+	bsr	utoa
+	lea	ps_t7(pc),a1		; ", ms per drawn step x10 "
+	bsr	copy_str
+	move.l	st_dtime,d0
+	mulu.l	#50,d0
+	move.l	st_drawn,d1
+	beq.s	.z
+	divu.l	d1,d0
+	bsr	utoa
+.z:	movem.l	(sp)+,d0-d3/a1
+	rts
+ps_t1:	dc.b	"Flights : ",0
+ps_t2:	dc.b	" s, steps ",0
+ps_t3:	dc.b	" (drawn ",0
+ps_t4:	dc.b	"), late beyond 8 : ",0
+ps_t5:	dc.b	"steps/s x10 : ",0
+ps_t6:	dc.b	", images/s x10 : ",0
+ps_t7:	dc.b	", ms per drawn step x10 : ",0
+	even
+	section	bss
+st_drawn:	ds.l	1
+st_skip:	ds.l	1
+st_lost:	ds.l	1
+st_dtime:	ds.l	1		; (ticks of 200 Hz of the drawn steps)
+	section	text
+	endc
 msg_nm:		dc.b	"Branch not modelled ",0
 msg_esc:	dc.b	"Quit (Esc)",0
 msg_ae:		dc.b	"End of the flight : AE = ",0
