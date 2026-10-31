@@ -1406,4 +1406,26 @@ in `CLAUDE.md` (Architecture decisions).
   messages : the original shows them with AE0 set and ADF = 0 (EMS : the bench has none, "No Expanded Memory") :
   0x26058 loads blocks 0, 9 and 0xB of file 0xB and the speaker's (8E90 + 4 B08), the right screen in mode 6
   (0x24a1f : NONMOD 89), given back by 0x25fb7 / 0x26004 (NONMOD 136, 137) : a feature of its own, like the hands.
-
+- **2026-10-31 : the faces of the radio messages ; faces and hands on the 68040 / 68060 only (owner : "we are too
+  tight in performance to add useless load")**. The original (with EMS : AE0, and ADF = 0, key V) : 0x26230 loads
+  the speaker's face (0x258f4 : WINGMEN.VGA, file 0xB, block s + 1 for the pilots 0-7, 0xA for the Kilrathi 8-11 and
+  13, none for 12), then 0x26058 the background of the team (block 0 at 808, block 9 at 810) and the noise of a dying
+  speaker (block 0xB at 80C) ; the right screen pushed in mode 6 (0x220c6), the noise (0x23f12(1, 3, 0xC, 0x17), the
+  screen cleared again), background and image 0 of the face at (9F4E, 9F50). Mode 6 of 0x24a1f (new or not) :
+  0x2486d : speaker of team 2 : 0x25fb7 ; one turn in two (C752 odd) : speaker in state 9 : image [BB8E] / 5 (team
+  0) or 2 of [80C] ; else 0xae23(7, 0) < 3 (the game's random generator) : screen cleared, background, image 0-2
+  of the face (the mouth). End (0x26004 -> 0x25fb7) : the noise, all the images freed (0x25f61), B04 = B06 = B08 =
+  -1, mode 6 popped. Quirk kept : a message replacing another one frees the new face at once (0x23ee1 -> 0x26004),
+  B08 = -1 then reads and clears the long 8E8C (values of the radio's menu) at the end, and 0x2486d reads the team
+  of k = -1 (BE92 : the high word of the energy of ship 9, BE90 in 68000 order). The random draw changes the state
+  of the game : the turns without a frame (disp_24bba_logic, F_24bba_logic) do 0x2486d too. Model cockpit.py
+  (F_258f4, F_26058, F_25f61, F_25fb7, F_2486d), 68030 cockpit.i (face_*), instruments.i (scr_23f12_c), NONMOD 89,
+  136, 137 removed ; images.bin : WINGMEN.VGA (IMAGES.DAT changes : reinstallation), state map 808-813.
+  **One switch, `ems_on`** (68040 / 68060 : flight_game.s ; `-DEMS_ON` : always ; model `World.ems`, aff68 `EMS=0 /
+  1`, default 1) : AE0 = 1 (the faces) and the pilot's hands (hands_load) ; on the 68030 the original's rule (AE0 = 0,
+  no hands : the original without EMS, the bench). Cost : the hands ~2 ms per drawn turn on the real Falcon (V22,
+  VOLB 57.85 against 55.66) ; Hatari VOLB / VOLBEM (`-DEMS_ON`, replaces VOLBNH) 23.30 / 23.90 ms. Checked : aff68 c
+  600 RADIO=60 (3 faces, 87 images of the face) EMS=1 and EMS=0, SKIP=3, c 1 500 RADIO=40 / RADIO=30 SKIP=2, TrainSim
+  600 : 0 difference ; Hatari `VOLACE.PRG` (VOLAC with -DEMS_ON : `scripts/series.sh VOLACE.PRG 540 8 20`) : Spirit's
+  face during "My honor is to obey.". Not compared with the original (no EMS in the bench). Hatari in 68060
+  (`CPULEVEL=6`) stays on the EmuTOS screen : the faces on the CT60 to see on the machine.

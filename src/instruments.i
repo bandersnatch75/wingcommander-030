@@ -1174,8 +1174,8 @@ point_22ed7:
 ; --- left and right screens (0x24a1f) -------------------------------------------------------------------
 ; 0x2211a : screen d0.w cleared (2E16) ; mode kept at CA46 + 2 i
 ; --- the pilot's hands (docs/analysis.md "The pilot's hands" ; model : instruments.py hands_*) ------------
-; The original : with EMS only (0x3fee5 : PILOTANM.VGA block 3 at A88C) ; the Falcon : always (hands_load, at the
-; cockpit). Buffers A96E (the drawing) and 9F14 (the cockpit under the hands) : segments HAND_SEG1 / 2 (pilots.i
+; The original : with EMS only (0x3fee5 : PILOTANM.VGA block 3 at A88C) ; the Falcon : with ems_on (68040 / 68060 ;
+; hands_load, at the cockpit). Buffers A96E (the drawing) and 9F14 (the cockpit under the hands) : segments HAND_SEG1 / 2 (pilots.i
 ; far_addr : hand_buf1 / 2), lines of 320 (table 830C), like the model.
 HAND_SEG1	equ	$B000
 HAND_SEG2	equ	$B400
@@ -1184,6 +1184,8 @@ hands_load:
 	ifd	NO_HANDS		; (-DNO_HANDS : without them, like a PC without EMS)
 	rts
 	endc
+	tst.b	ems_on			; (68040 / 68060 only)
+	beq.s	.f
 	tst.l	$A88C(a5)
 	bne.s	.f
 	handle	#2,#3,d0
@@ -1370,7 +1372,7 @@ hands_2435d:
 	rts
 
 ; 0x23f12 : d0.w = screen i, d1.w = passes, d2.w = colour, d3.w = message (-1 : none ; its sound 0x516 + 8 msg, pan
-; i), [flag_23f12] : the screen cleared again (0x2211a) : screen i damaged, its noise (su_noise).
+; i) : screen i damaged, its noise (su_noise) ; the flag (the screen cleared again, 0x2211a) : scr_23f12_c.
 scr_23f12:
 	movem.l	d4-d7,-(sp)
 	movem.w	d0-d3,-(sp)
@@ -1396,6 +1398,13 @@ scr_23f12:
 	movem.w	(sp)+,d0-d3
 	movem.l	(sp)+,d4-d7
 	rts
+
+; 0x23f12 with its flag : the same, then the screen cleared again (0x2211a)
+scr_23f12_c:
+	move.w	d0,-(sp)
+	bsr	scr_23f12
+	move.w	(sp)+,d0
+	bra	screen_2211a
 
 ; 0x249ca : d0.w = screen i in mode 0 (damaged) : the noise, its sound (0x17)
 scr_249ca:
@@ -1917,8 +1926,9 @@ screens_24a1f:
 	bra.s	.g
 .e8:	bsr	rd_25dc4
 	bra.s	.g
-.e7:	cmp.w	#6,d0
-	beq	.nm1
+.e7:	cmp.w	#6,d0			; the face of the radio message (cockpit.i)
+	bne.s	.g
+	bsr	face_2486d
 .g:	moveq	#1,d0
 	bsr	F_22029
 	tst.w	d0
@@ -1936,7 +1946,6 @@ screens_24a1f:
 	bsr	hands_2435d
 .f:	rts
 .nm0:	NONMOD	88			; (screen 0 : mode 2 or 8)
-.nm1:	NONMOD	89			; (screen 1 : mode 6)
 
 ; --- cursor of the messages, miscellaneous ----------------------------------------------------------
 ; 0x2472c
@@ -2051,6 +2060,11 @@ SUBP	macro
 sub_prof:	ds.l	16
 	section	text
 	endc
+	section	bss
+ems_on:		ds.b	1		; 1 : the features of a PC with EMS (faces of the radio : AE0, the pilot's
+					;  hands) : 68040 / 68060 (flight_game.s ; -DEMS_ON : always)
+	even
+	section	text
 	ifd	INSTR_HALF
 	section	bss
 instr_half:	ds.b	1		; 1 : the instruments one frame in two (68030)
@@ -2146,7 +2160,12 @@ disp_24bba_logic:
 	cmp.w	#4,$CA48(a5)
 	bne.s	.b1
 	bsr	rd_25dc4
-.b1:	move.w	$C752(a5),d0
+.b1:	moveq	#1,d0			; (the face : its random draw, its end)
+	bsr	F_22029
+	cmp.w	#6,d0
+	bne.s	.b2
+	bsr	face_2486d
+.b2:	move.w	$C752(a5),d0
 	ext.l	d0
 	divs	#4,d0
 	swap	d0

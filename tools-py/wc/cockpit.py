@@ -402,12 +402,92 @@ def F_235b0(m, off, seg, col):
 
 
 def F_26004(m):
-    """End of the radio message : duration 8D96 at 0 (0x221b9), screen of the face (mode 6 : outside the model),
-    70A = 0."""
+    """End of the radio message : duration 8D96 at 0 (0x221b9), the screen of the face given back (mode 6 :
+    0x25fb7), 70A = 0."""
     m.sw(0x8D96, 0)
     if ia.F_22029(m, 1) == 6:
-        raise ia.NotModelled("screen of the face freed (0x25fb7)")
+        F_25fb7(m)
     m.sl(0x70A, 0)
+
+
+# --- the faces of the radio messages (docs/analysis.md "Radio") ------------------------------------------
+# The original : with EMS (AE0, 0x3f068) and the video images not suppressed (ADF = 0, key V). WINGMEN.VGA (file
+# 0xB) : block 0 / 9 the background of the Confederation / of the Kilrathi (808 / 810), 0xB the noise of a dying
+# speaker (80C), the faces at 8E90 + 4 speaker. Right screen in mode 6 (pushed), the face animated by 0x2486d.
+FACES, FACE_BG0, FACE_DYING, FACE_BG1 = 0x8E90, 0x808, 0x80C, 0x810
+
+
+def F_258f4(m, s, e):
+    """Face of speaker s loaded at 8E90 + 4 s : WINGMEN.VGA block s + 1 (named pilots 0-7), 0xA (8-11 and 13 : the
+    Kilrathi) ; 12 (the Confederation) and -1 : none."""
+    if 0 <= s <= 7:
+        b = s + 1
+    elif 8 <= s < 12 or s == 13:
+        b = 0xA
+    else:
+        return
+    m.sl(FACES + 4 * s, m.boundary(0x72DB, 0xB, b, e))
+
+
+def F_26058(m, team):
+    """Images of the face's screen loaded if missing : background of the team (0 : block 0 at 808 ; 1 : block 9 at
+    810 ; other : none), noise (block 0xB at 80C) ; 1 if all are there."""
+    ok = 1
+    for t, a, b in ((0, FACE_BG0, 0), (1, FACE_BG1, 9)):
+        if team == t:
+            if m.l(a) == 0:
+                m.sl(a, m.boundary(0x72DB, 0xB, b, 0))
+            ok = 1 if m.l(a) != 0 else 0
+    if m.l(FACE_DYING) == 0:
+        m.sl(FACE_DYING, m.boundary(0x72DB, 0xB, 0xB, 0))
+    return 1 if ok and m.l(FACE_DYING) != 0 else 0
+
+
+def F_25f61(m):
+    """The face's images freed (0x70c4), B06, B04, B08 = -1."""
+    for a in (FACES + 4 * s16(m.w(0xB08)), FACE_BG0, FACE_BG1, FACE_DYING):
+        m.boundary(0x70C4, a & 0xFFFF, 0)
+    m.sw(0xB06, -1)
+    m.sw(0xB04, -1)
+    m.sw(0xB08, -1)
+
+
+def F_25fb7(m):
+    """Screen of the face given back : the noise (0x23f12, the screen cleared again) if the face is loaded, the
+    images freed (0x25f61), mode 6 popped. (After a message replaced by another one, B08 = -1 : the 'face' is
+    the long 8E8C, the values 8E8C-8E8F of the radio's menu : read and cleared, like the original.)"""
+    import instruments
+    import radio
+    if m.l((FACES + 4 * s16(m.w(0xB08))) & 0xFFFF) != 0:
+        instruments.F_23f12(m, 1, 1, 0xC, 0x17, 1)
+    F_25f61(m)
+    if ia.F_22029(m, 1) == 6:
+        radio.pop(m, 1)
+
+
+def F_2486d(m):
+    """Right screen in mode 6, each image : speaker gone (team 2) : 0x25fb7 ; one turn in two (C752 odd), the
+    video images not suppressed : speaker in state 9 (dying) : noise image [BB8E] / 5 (team 0) or 2 of [80C] ;
+    else 0xae23(7, 0) < 3 : the screen cleared, background and image 0-2 of the face (the mouth)."""
+    import instruments
+    k = s16(m.w(0xB04))
+    team = m.w((TEAM + 2 * k) & 0xFFFF)
+    if team == 2:
+        F_25fb7(m)
+        return
+    if instruments.rem(m.w(0xC752), 2) == 0 or s16(m.w(0xB08)) == -1 or m.b(0xADF) != 0:
+        return
+    x, y = m.w(0x9F4E), m.w(0x9F50)
+    if m.w((ia.STATE + 2 * k) & 0xFFFF) == 9:
+        n = int(s16(m.w((0xBB8E + 2 * k) & 0xFFFF)) / 5) if team == 0 else 2
+        P.tm_image(m, 0x9F4A, x, y, m.l(FACE_DYING), n)
+        return
+    si = ia.F_ae23(m, 7, 0)
+    if si >= 3:
+        return
+    instruments.F_2211a(m, 1)
+    P.tm_image(m, 0x9F4A, x, y, m.l(FACE_BG0 if team == 0 else FACE_BG1), 0)
+    P.tm_image(m, 0x9F4A, x, y, m.l(FACES + 4 * s16(m.w(0xB08))), si)
 
 
 def F_2372e(m, over):
@@ -467,7 +547,7 @@ def F_26230(m, k, msg):
     """Radio message msg of ship k : target of the communications B04 = k, speaker (B06 : named
     pilot D1A2 + k ; B08 : texts 8ED6 + 0x2C B08, read from COMMUNIC.DAT) ; "name: text" (name : callsign
     of the named pilot, name 9-12 of table ACF, or of the ship_class), codes replaced, in the view
-    during (min(5, length / 2) + 5) x (ADC + 1) turns. Face (AE0, ADF = 0) : outside the model."""
+    during (min(5, length / 2) + 5) x (ADC + 1) turns. Face (AE0, ADF = 0) : the right screen in mode 6."""
     m.sw(0xB04, k)
     p = s8(m.b(0xD1A2 + k))
     m.sw(0xB06, p)
@@ -475,8 +555,19 @@ def F_26230(m, k, msg):
     m.sw(0xB08, q)
     if q == -1:
         return
-    if m.b(0xAE0) != 0 and m.b(0xADF) == 0:
-        raise ia.NotModelled("face of the radio message (0x26058)")
+    if m.b(0xAE0) != 0 and m.b(0xADF) == 0:          # the face (EMS)
+        f = FACES + 4 * q
+        if m.l(f) == 0:
+            F_258f4(m, q, 0)
+        team = m.w(TEAM + 2 * k)
+        if m.l(f) != 0 and F_26058(m, team):
+            import instruments
+            import radio
+            radio.push(m, 1, 6)
+            instruments.F_23f12(m, 1, 3, 0xC, 0x17, 1)
+            x, y = m.w(0x9F4E), m.w(0x9F50)
+            P.tm_image(m, 0x9F4A, x, y, m.l(FACE_BG0 if team == 0 else FACE_BG1), 0)
+            P.tm_image(m, 0x9F4A, x, y, m.l(f), 0)
     t = m.l(0x8ED6 + 0x2C * q + 4 * msg)
     if 0 <= p <= 7:
         name = m.w(0x98CA + 2 * p) + 0xE
@@ -792,7 +883,8 @@ def F_3f068(m, cls):
         __import__("instruments").F_21838(m, field, 0x9EC4)
     m.d[0x9F3A:0x9F42] = m.d[0x470C + 8 * k:0x470C + 8 * k + 8]
     m.d[0x9F4E:0x9F56] = m.d[0x4734 + 8 * k:0x4734 + 8 * k + 8]
-    __import__("instruments").hands_load(m)  # (the Falcon : the hands of a PC with EMS)
+    if getattr(m, "ems", False):              # (the Falcon : the hands of a PC with EMS)
+        __import__("instruments").hands_load(m)
     if m.l(0xA88C) != 0:
         __import__("instruments").F_3f20f(m)
     list_images(m, 0x2DB2, 0)
@@ -824,8 +916,8 @@ def F_3f068(m, cls):
     m.boundary(0x3118D)
     m.sb(0xADE, 0)
     m.sw(0x767, 8)
-    if m.w(0x9D86) == 2 or ia.s32(m.l(0x9D88)) > 0x59D8:
-        m.sb(0xAE0, 1)
+    if m.w(0x9D86) == 2 or ia.s32(m.l(0x9D88)) > 0x59D8 or getattr(m, "ems", False):
+        m.sb(0xAE0, 1)                        # (the Falcon : m.ems, the memory of a PC with EMS)
     else:
         m.sb(0xAE0, 0)
 

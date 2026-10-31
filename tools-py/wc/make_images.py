@@ -54,6 +54,7 @@ BLOCKS = {
                          #  accessories)
     5: list(range(0, 13)),         # RECROOM.VGA : bar (scenery ; backgrounds of the close-ups 1 ; board 2 ; pilots
                                       #  0-7 : blocks 3-10 ; Shotglass 0xB), barracks 0xC
+    11: None,            # WINGMEN.VGA : faces of the radio messages (cockpit.F_26230 ; with EMS)
     # death of the player (0x3b300 : mission.F_3b300), ejection (0x3b960 : mission.F_3b960)
     2: [0, 1, 2, 3],     # PILOTANM.VGA : explosion of the cockpit, pilot ejecting, pod, the hands
 }

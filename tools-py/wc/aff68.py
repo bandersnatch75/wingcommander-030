@@ -48,7 +48,7 @@ FOLDER = ROOT / "build/u68"
 MODULES = ["flight.i", "ia.i", "combat.i", "loop.i", "mission.i", "asteroids.i", "scale.i", "pilots.i",
            "text.i", "cockpit.i", "instruments.i", "departure.i", "navmap.i", "briefing.i", "autopilot.i", "death.i", "ejection.i", "landing.i", "debriefing.i", "mission_end.i", "funeral.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i", "intro.i", "attract.i"]
 SYMS = ["disp_cine", "disp_fade_seen", "disp_images", "disp_screen", "disp_view", "disp_heap", "disp_map", "disp_dac", "si_6e29",
-        "nm_code", "disp_script", "disp_near", "disp_far", "disp_skip", "flight_fast", "map_request",
+        "nm_code", "disp_script", "disp_near", "disp_far", "disp_skip", "flight_fast", "map_request", "ems_on",
         "snd_n68", "snd_log68"]
 DGROUP, SCREEN, VIEW, HEAP, MAP, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0xA00000)
@@ -374,6 +374,8 @@ class Aff68:
         mu.mem_write(DGROUP, dgroup68)
         fast = __import__("os").environ.get("FAST", "1") == "1"   # 64-bit paths (68030)
         mu.mem_write(self.addr["flight_fast"], bytes([1 if fast else 0]))
+        ems = __import__("os").environ.get("EMS", "1") == "1"     # faces, hands (68040 / 68060)
+        mu.mem_write(self.addr["ems_on"], bytes([1 if ems else 0]))
         mu.mem_write(RETURN, b"\x4e\x71")
         if "DSP_GEOM" in __import__("os").environ.get("DEFS", ""):     # projection on the DSP (model)
             from unicorn import UC_HOOK_MEM_READ
@@ -675,6 +677,7 @@ def main():
     seed = int(a[2]) if len(a) > 2 else 1
     exe = (ROOT / "orig/gog/WC.EXE").read_bytes()
     m = world.World(start_state.state_falcon(exe, opp), flight.Tables.from_exe(exe))
+    m.ems = __import__("os").environ.get("EMS", "1") == "1"
     u = Aff68(state68.convert(bytes(m.d[:0x10000])))
     world.init_screen(m)
     if __import__("os").environ.get("SOUND"):        # SOUND=1 : 772C = 1 (a card : the sound's calls)

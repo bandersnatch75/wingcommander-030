@@ -385,6 +385,8 @@ disp_3f068:
 	clr.b	$ADE(a5)
 	move.w	#8,$767(a5)
 	clr.b	$AE0(a5)
+	tst.b	ems_on			; (the Falcon : a PC with EMS on the 68040 / 68060)
+	bne.s	.ae
 	cmp.w	#2,$9D86(a5)
 	beq.s	.ae
 	cmp.l	#$59D8,$9D88(a5)

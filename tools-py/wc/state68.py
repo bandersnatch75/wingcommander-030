@@ -178,6 +178,7 @@ GLOBALS = (
     (0x8D20, 5, 2), (0x8D2F, 5, 2), (0xB06, 2, 2), (0x8CB0, 1, 2), (0x84B4, 1, 4), (0x84B0, 1, 4), (0x35F, 1, 2), (0x779, 1, 2),
     (0x780, 10, 2),                                # top of the view (5 cockpits x (x, y))
     (0x8E90, 14, 4), (0x8ED6, 14 * 11, 4),         # faces, radio texts (14 speakers x 11)
+    (0x808, 3, 4),                                 # images of the faces' screen (808, 80C, 810)
     (0xC240, 1, 2), (0x17BE, 5, 2),                # record of the player ; ranks
     (0x2E34, 16, 2), (0x9556, 2, 2), (0xC274, 2, 2), (0x12E6, 2, 2),   # briefing : colours, time, date
     # scenes of the briefing (briefing.py) : buffer, images, state, audience (records 136E), close-ups

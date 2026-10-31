@@ -32,7 +32,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLB8.PRG "$ROOT"/build/tests/VOLBD.PRG \
    "$ROOT"/build/tests/VOLBG.PRG "$ROOT"/build/tests/VOLBV.PRG "$ROOT"/build/tests/VOLG.PRG \
    "$ROOT"/build/tests/DSPT.PRG "$ROOT"/build/tests/RELVOLG.PRG "$ROOT"/build/tests/VOLRG.PRG \
-   "$ROOT"/build/tests/VOLBS.PRG "$ROOT"/build/tests/VOLDG.PRG "$ROOT"/build/tests/VOLBNH.PRG \
+   "$ROOT"/build/tests/VOLBS.PRG "$ROOT"/build/tests/VOLDG.PRG "$ROOT"/build/tests/VOLBEM.PRG \
    "$ROOT"/build/tests/VOLMF.PRG "$ROOT"/build/tests/VOLMF8.PRG \
    "$ROOT"/build/tests/VOLMFG.PRG "$ROOT"/build/tests/VOLMFGD.PRG \
    "$ROOT"/build/tests/VOLMFGN.PRG "$ROOT"/build/tests/DSPT.PRG \
@@ -92,7 +92,7 @@ V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~
     the machine decides) : photos of the MEASURE lines ; (2) the game VOL.PRG with the joypad in a fight
     (Pause only if seen twice : does the joypad answer like the keyboard now ? did a "pause" box flash before ?).
     Note all the MEASURE lines of both (a photo) : the cost of a fight and the gain of the 8-bit screen.
-VOLBNH.PRG : VOLB without the pilot's hands (V22 : their cost, VOLB against VOLBNH).
+VOLBEM.PRG : VOLB with the hands and the faces (-DEMS_ON ; the game : 68040 / 68060 only ; their cost : VOLBEM against VOLB).
 VOLDG.PRG : the game with the exception traps (3 s of red, green, blue bands at the start). If VOL.PRG
     freezes (frozen screen, the music going on),
     play the same with VOLDG.PRG : on an exception it goes back to the desktop with "Exception : see

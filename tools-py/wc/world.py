@@ -48,6 +48,9 @@ SIZE_BLOCKS = 0x800000
 
 
 class World(boundaries.Falcon, pc.MemPC):
+    ems = True              # features of a PC with EMS : the faces of the radio (AE0), the pilot's hands ; the
+                            #  68030's ems_on (68040 / 68060 ; aff68 : EMS=0 / 1)
+
     def __init__(self, dgroup, tables):
         pc.MemPC.__init__(self, bytearray(OUT + SIZE_BLOCKS), DS, tables)
         self.end_blocks = OUT

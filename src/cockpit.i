@@ -1593,17 +1593,188 @@ radio_235b0:
 	move.l	$70A(a5),$70E(a5)
 	LEAVE
 
-; 0x26004 : end of the radio message : duration 8D96 at 0 (0x221b9), screen of the face (mode 6 : not modelled),
-; 70A = 0
+; 0x26004 : end of the radio message : duration 8D96 at 0 (0x221b9), the screen of the face given back (mode 6 :
+; 0x25fb7), 70A = 0
 radio_26004:
 	clr.w	$8D96(a5)
 	moveq	#1,d0
 	bsr	F_22029
 	cmp.w	#6,d0
-	beq.s	.nm
-	clr.l	$70A(a5)
+	bne.s	.a
+	bsr	face_25fb7
+.a:	clr.l	$70A(a5)
 	rts
-.nm:	NONMOD	136			; (screen of the face given back 0x25fb7)
+
+; --- the faces of the radio messages (model : cockpit.py F_258f4...) --------------------------------------
+; The original : with EMS (AE0 : here ems_on, 68040 / 68060) and the video images not suppressed (ADF = 0, key V).
+; WINGMEN.VGA (file 0xB) : block 0 / 9 the background of the Confederation / of the Kilrathi (808 / 810), 0xB the
+; noise of a dying speaker (80C), the faces at 8E90 + 4 speaker. Right screen in mode 6 (pushed), the face
+; animated by 0x2486d.
+
+; 0x258f4 : d0.w = speaker s : its face at 8E90 + 4 s (WINGMEN.VGA block s + 1 for 0-7 ; 0xA for 8-11 and 13 ;
+; else none)
+face_258f4:
+	move.w	d0,d1
+	cmp.w	#7,d0
+	bhi.s	.k
+	addq.w	#1,d1
+	bra.s	.l
+.k:	moveq	#$A,d1
+	cmp.w	#13,d0
+	beq.s	.l
+	cmp.w	#8,d0
+	blt.s	.f
+	cmp.w	#12,d0
+	bge.s	.f
+.l:	add.w	d0,d0
+	add.w	d0,d0
+	lea	$8E90(a5,d0.w),a0
+	handle	#$B,d1,d0
+	move.l	d0,(a0)
+.f:	rts
+
+; 0x26058 : d0.w = team : the images of the face's screen loaded if missing (team 0 : block 0 at 808 ; 1 :
+; block 9 at 810 ; block 0xB at 80C) -> d0 = 1 if all are there
+face_26058:
+	moveq	#1,d1			; (all there)
+	tst.w	d0
+	bne.s	.a
+	tst.l	$808(a5)
+	bne.s	.a0
+	handle	#$B,#0,d2
+	move.l	d2,$808(a5)
+.a0:	tst.l	$808(a5)
+	sne	d1
+	bra.s	.c
+.a:	cmp.w	#1,d0
+	bne.s	.c
+	tst.l	$810(a5)
+	bne.s	.a1
+	handle	#$B,#9,d2
+	move.l	d2,$810(a5)
+.a1:	tst.l	$810(a5)
+	sne	d1
+.c:	tst.l	$80C(a5)
+	bne.s	.c1
+	handle	#$B,#$B,d2
+	move.l	d2,$80C(a5)
+.c1:	moveq	#0,d0
+	tst.b	d1
+	beq.s	.f
+	tst.l	$80C(a5)
+	sne	d0
+	neg.b	d0
+.f:	rts
+
+; d0.w = speaker (B08, -1 : 8E8C, the values of the radio's menu, like the original) -> a0 = its face's long
+face_addr:
+	add.w	d0,d0
+	add.w	d0,d0
+	lea	$8E90(a5,d0.w),a0
+	rts
+
+; 0x25fb7 : the screen of the face given back : the noise (0x23f12, cleared again) if the face is loaded, the
+; images freed (0x25f61 : 0x70c4, B06, B04, B08 = -1), mode 6 popped
+face_25fb7:
+	ENTER
+	move.w	$B08(a5),d0
+	bsr	face_addr
+	tst.l	(a0)
+	beq.s	.a
+	moveq	#1,d0
+	moveq	#1,d1
+	moveq	#$C,d2
+	moveq	#$17,d3
+	bsr	scr_23f12_c
+.a:	move.w	$B08(a5),d0		; (0x25f61)
+	bsr	face_addr
+	clr.l	(a0)
+	clr.l	$808(a5)
+	clr.l	$810(a5)
+	clr.l	$80C(a5)
+	moveq	#-1,d0
+	move.w	d0,$B06(a5)
+	move.w	d0,$B04(a5)
+	move.w	d0,$B08(a5)
+	moveq	#1,d0
+	bsr	F_22029
+	cmp.w	#6,d0
+	bne.s	.f
+	moveq	#1,d0
+	bsr	rd_pop
+.f:	LEAVE
+
+; d0.w = k -> d0.w = its team (k = -1 : the word before the array, the high word of the long energy BE90 of ship 9)
+face_team:
+	cmp.w	#-1,d0
+	bne.s	.a
+	move.w	$BE90(a5),d0
+	rts
+.a:	add.w	d0,d0
+	move.w	C_TEAM(a5,d0.w),d0
+	rts
+
+; image d0.w of the block at a0 (DGROUP long) on the right screen (9F4A) at (9F4E, 9F50)
+face_image:
+	move.w	#$9F4A,p_desc
+	clr.w	p_dclip
+	move.l	(a0),p_img
+	move.w	$9F4E(a5),d1
+	move.w	$9F50(a5),d2
+	bra	image_en
+
+; 0x2486d : right screen in mode 6, each image : speaker gone (team 2) : 0x25fb7 ; one turn in two (C752 odd), the
+; video images not suppressed : speaker in state 9 (dying) : noise image [BB8E] / 5 (team 0) or 2 of [80C] ; else
+; 0xae23(7, 0) < 3 : the screen cleared, background and image 0-2 of the face (the mouth)
+face_2486d:
+	ENTER
+	move.w	$B04(a5),d4		; k
+	move.w	d4,d0
+	bsr	face_team
+	move.w	d0,d5
+	cmp.w	#2,d5
+	bne.s	.a
+	bsr	face_25fb7
+	bra	.f
+.a:	btst	#0,$C752+1(a5)
+	beq	.f
+	cmp.w	#-1,$B08(a5)
+	beq	.f
+	tst.b	$ADF(a5)
+	bne	.f
+	move.w	d4,d0
+	add.w	d0,d0
+	cmp.w	#9,I_STATE(a5,d0.w)
+	bne.s	.v
+	moveq	#2,d1
+	tst.w	d5
+	bne.s	.d
+	move.w	$BB8E(a5,d0.w),d1
+	ext.l	d1
+	divs	#5,d1
+.d:	move.w	d1,d0
+	lea	$80C(a5),a0
+	bsr	face_image
+	bra.s	.f
+.v:	moveq	#7,d0
+	moveq	#0,d1
+	bsr	F_ae23
+	move.w	d0,d6
+	cmp.w	#3,d6
+	bge.s	.f
+	moveq	#1,d0
+	bsr	screen_2211a
+	lea	$808(a5),a0
+	tst.w	d5
+	beq.s	.b
+	lea	$810(a5),a0
+.b:	moveq	#0,d0
+	bsr	face_image
+	move.w	$B08(a5),d0
+	bsr	face_addr
+	move.w	d6,d0
+	bsr	face_image
+.f:	LEAVE
 
 ; 0x2372e : d0.w = end : message 70E cleared (background colour of the view) ; end : the current one
 ; stopped first
@@ -1703,7 +1874,7 @@ radio_26108:
 ; B04 = k, speaker (B06 : named pilot D1A2 + k ; B08 : 0x258c0 -> texts 8ED6 + 0x2C B08, read from
 ; COMMUNIC.DAT) ; "name: text" (name : call sign of the named pilot, name 9-12 of table ACF, or of the
 ; class), codes replaced, in the view during (min(5, length / 2) + 5) x (ADC + 1) turns ;
-; face (AE0, ADF = 0) : not modelled
+; face (AE0, ADF = 0) : face_show
 radio_26230:
 	ENTER
 	move.w	d0,d4			; k
@@ -1732,7 +1903,9 @@ radio_26230:
 	tst.b	$AE0(a5)
 	beq.s	.sv
 	tst.b	$ADF(a5)
-	beq	.nm
+	bne.s	.sv
+	bsr	face_show
+	move.w	$B08(a5),d0
 .sv:	mulu	#$2C,d0
 	add.w	d5,d0
 	add.w	d5,d0
@@ -1796,7 +1969,47 @@ radio_26230:
 	move.b	$2E19(a5),d1
 	bsr	radio_23ee1
 .f:	LEAVE
-.nm:	NONMOD	137			; (face of the radio message 0x26058)
+
+; 0x26230, the face (AE0, ADF = 0) : d4.w = k ; loaded if missing (0x258f4, 0x26058), right screen in mode 6
+; (pushed), the noise (0x23f12, cleared again), background of the team and image 0 of the face
+face_show:
+	ENTER
+	move.w	$B08(a5),d0
+	bsr	face_addr
+	tst.l	(a0)
+	bne.s	.a
+	move.w	$B08(a5),d0
+	bsr	face_258f4
+.a:	move.w	$B08(a5),d0
+	bsr	face_addr
+	tst.l	(a0)
+	beq.s	.f
+	move.w	d4,d0
+	add.w	d0,d0
+	move.w	C_TEAM(a5,d0.w),d5
+	move.w	d5,d0
+	bsr	face_26058
+	tst.w	d0
+	beq.s	.f
+	moveq	#1,d0
+	moveq	#6,d1
+	bsr	rd_push
+	moveq	#1,d0
+	moveq	#3,d1
+	moveq	#$C,d2
+	moveq	#$17,d3
+	bsr	scr_23f12_c
+	lea	$808(a5),a0
+	tst.w	d5
+	beq.s	.b
+	lea	$810(a5),a0
+.b:	moveq	#0,d0
+	bsr	face_image
+	move.w	$B08(a5),d0
+	bsr	face_addr
+	moveq	#0,d0
+	bsr	face_image
+.f:	LEAVE
 
 ; 0x221a9 (0) then (1) : cockpit screens to redraw
 disp_221a9:

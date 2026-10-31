@@ -839,7 +839,9 @@ what the original does between the choice of the opponent and the first step, an
   characters after the last space (the place of the line break is computed ahead of the
   copied text, like the original) ; text context and buffers **on the stack of the original**. End
   (`0x221e2` : duration at 0 -> `0x26004`) ; message erased by `0x2372e` (`0x23de7`). Faces (`AE0`
-  and `ADF` = 0, paged memory) : not modelled ; the bench (without EMS) has `AE0` = 0.
+  and `ADF` = 0, paged memory ; the bench, without EMS, has `AE0` = 0) : WINGMEN.VGA, right screen in mode 6
+  (`0x258f4`, `0x26058`, animation `0x2486d`, end `0x25fb7` / `0x25f61` ; docs/decisions.md 2026-10-31) ; the
+  Falcon : on the 68040 / 68060 only (`ems_on`).
 - **Pilot records** : at the start of the campaign, the 8 records of 0x26 bytes (`TANAKA` /
   `SPIRIT`...) are copied from the DGROUP of the file (`180C`) to `9912`, addresses at `98CA` ; the
   player at `9A42` (`[C240]`) : name, callsign (+0xE), rank (+0x1E), given by the player at the end
@@ -1371,7 +1373,7 @@ Read in the code, to model piece by piece (same method : `ia.py`, `check_ia.py`,
   stage) : 712 = FF, A97E -> 9F14, `0x243cc` ; `0x243cc` (each step, `0x24bba`) : `0x24250`, if 8D46 != 712 :
   `0x242b7` ; `0x2435d` (TrainSim, end of `0x24a1f`) : the right screen's part in the rectangle into 9F14 ; `0x24660`
   (cursor of the messages) : its image into 9F14 too ; `0x3f459` : the buffers freed. **Falcon (2026-10-31)** :
-  always loaded (`hands_load` : the memory of a PC with EMS), instruments.i `hands_*`, model instruments.py
+  loaded on the 68040 / 68060 (`hands_load`, `ems_on` : the memory of a PC with EMS ; 2026-10-31, cost on the 030), instruments.i `hands_*`, model instruments.py
   (buffers : segments B000 / B400, lines of 320) ; not compared with the original (no EMS in the bench) ; aff68
   0 difference ; cost (Hatari, VOLB / VOLBNH `-DNO_HANDS`) : turn 22.71 -> 23.48 ms, conversion 4.96 -> 5.10.
 - **Pause, missiles, missile camera** (2026-10-31 ; keys of `0x6347`). **P** : `0x62af(Ctrl ? 0 : 1)` then

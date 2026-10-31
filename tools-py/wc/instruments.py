@@ -597,8 +597,9 @@ def F_24a1f(m):
             radio.F_25dc4(m)
     elif mode == 0:                          # damaged : the noise
         F_249ca(m, 1)
-    elif mode == 6:
-        raise ia.NotModelled("screen 1, mode %d" % mode)
+    elif mode == 6:                          # the face of the radio message
+        import cockpit
+        cockpit.F_2486d(m)
     m1 = ia.F_22029(m, 1)
     if m1 in (0, 6):
         m.sl(0x8D3A, 0)
@@ -981,6 +982,9 @@ def F_24bba_logic(m, si=0):
         if ia.F_22029(m, 1) == 4 and m.w(0xCA48) == 4:   # (the radio's menu refreshed)
             import radio
             radio.F_25dc4(m)
+        if ia.F_22029(m, 1) == 6:            # (the face : its random draw, its end)
+            import cockpit
+            cockpit.F_2486d(m)
         if rem(m.w(0xC752), 4) == 0:
             m.sb(0x8D92, F_21c4e(m, 0))
         F_2449b(m)

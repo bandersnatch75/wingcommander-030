@@ -148,6 +148,11 @@ main:
 	st	dsp_geom
 .step_dsp:
 	endc
+	cmp.w	#40,cpu_type		; faces of the radio, the pilot's hands : 68040 / 68060 (instruments.i)
+	shs	ems_on
+	ifd	EMS_ON
+	st	ems_on
+	endc
 	ifd	INSTR_HALF		; (68030 : the instruments drawn one frame in two, instruments.i)
 	cmp.w	#40,cpu_type
 	slo	instr_half
