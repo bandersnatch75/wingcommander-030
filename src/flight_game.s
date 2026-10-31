@@ -2302,6 +2302,12 @@ autotest:
 	move.l	turns,$3f0.w
 	bsr	active_count
 	move.l	d0,$3f4.w
+	cmp.l	#160,turns		; (the original's cost of the steps from turn 160 : sum at $3e8,
+	blo.s	.fc			;  steps at $3ec)
+	bsr	turn_cost
+	add.l	d0,$3e8.w
+	addq.l	#1,$3ec.w
+.fc:
 	movem.l	d0/a0-a1,-(sp)		; (and the types of the 64 objects at $600)
 	lea	state_mem+$BD1A,a0
 	lea	$600.w,a1

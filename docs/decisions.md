@@ -1327,5 +1327,11 @@ in `CLAUDE.md` (Architecture decisions).
   In a quiet flight the original makes ~22 steps/s (45 ms) and the Falcon ~61 ms (VOLMF in the void) : behind there.
   True colour stays the default (8 bits : -1.6 ms of logic, +13.4 of conversion). VOLMFG (DSP) stuck on the
   machine at the first turn : `VOLMFGD.PRG` (`-DDG_DIAG` : DG_WAIT, each wait of the host port limited, illegal
-  -> ex_trap's message with the PC ; listing build/tests/VOLMFGD.lst).
+  -> ex_trap's message with the PC ; listing build/tests/VOLMFGD.lst).- **Correction (same day, owner : "not playable, impossible to hit the ships ; DOSBox and the CT60 react
+  much better")** : the 10-12 steps/s "of the fight" came from VOLRT's asteroid field. In VOLMF's real fight
+  (5 ships, turns 160-450, `VOLFT` : sum of turn_cost at $3e8, steps at $3ec) the original's step costs
+  207 800 instructions = **52 ms (19 steps/s)**. The Falcon : 65.8 ms per drawn turn, 29.4 without a frame :
+  behind. With the catching up (fly : turns without a frame until the credit is spent) : 66 + 29 k = 52 (1 + k)
+  -> k ~0.6 : ~12 frames/s for 19 steps/s of game, each frame 1.6 steps apart (the ships jump : aiming is
+  hard) ; the CT60 shows all 19. Goal : a drawn turn <= 52 ms (-14 ms) ; the quiet flight : 45 ms (61 now).
 
