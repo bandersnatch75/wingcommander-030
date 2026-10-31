@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Main program (to replace by the game) and test variants (build/tests/)
 GAME   := DEMO
-TESTS := DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS
+TESTS := CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS
 
 all: build/$(GAME).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -157,6 +157,10 @@ build/tests/VOLBV.PRG: OPTS := -DBENCH=1 -DSCORE_VIEW=1
 build/tests/VOLBV.PRG: $(VOL_DEPS)
 # BORDT : colour of the border in true colour on a real Falcon (test V5)
 build/tests/BORDT.PRG: src/border_t.s src/falcon.i
+# CONVT : test of the 68030 converter (src/convert.i ; scripts/conv_test.sh : CONV\*.DAT against WCDATA\*.DAT)
+build/tests/CONVT.PRG: src/convt.s src/convert.i build/data/convtab.i
+build/data/convtab.i: tools-py/wc/make_convtab.py tools-py/wc/start_state.py tools-py/wc/state68.py
+	$(PY) tools-py/wc/make_convtab.py
 # the data of the player's copy, read at the start (src/datafiles.i) : WCDATA\*.DAT and their sizes
 build/data/datasizes.i: tools-py/wc/make_datafiles.py build/data/flight_state.bin build/data/mission.bin \
 		build/data/images.bin build/data/music.bin build/data/geom_tab.bin
