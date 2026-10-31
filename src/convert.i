@@ -4,6 +4,7 @@
 ; (make_convtab.py : addresses and constants, nothing of the original's content).
 ;   cv_state : STATE.DAT (make_vol.py : start_state.state_falcon(exe, 0), state68.convert).
 ;   cv_block : block n of a file of GAMEDAT (container.py, lzw.py : the containers and the LZW of Origin).
+;   cv_music : MUSIC.DAT (make_music.py : the pieces of MUSIC.MID, the MT-32's start messages).
 
 	include	"convtab.i"
 
@@ -392,6 +393,176 @@ cv_lzw:
 	movem.l	(sp)+,d0-d1/d7/a0
 	rts
 
+; --- MUSIC.DAT (make_music.py) --------------------------------------------------------------------------
+; +0 number of pieces (long), their offsets (longs), the offset of the start's messages (long) ; the pieces :
+; the blocks of MUSIC.MID, each at an even offset ; the messages (music.start_messages : STRAX.DRV block 0, the
+; driver ; WINGLDR.TIM block 0, the timbres) : number (word), then per message : length (word), bytes (even).
+; a0 = output -> d0.l = its length, or -1 (a file missing).
+cv_music:
+	movem.l	d1-d7/a0-a6,-(sp)
+	move.l	a0,a5
+	lea	cv_n_music(pc),a0	; (number of the blocks)
+	bsr	cv_entries
+	tst.l	d0
+	bmi	.e
+	move.l	d0,d7
+	move.l	d0,(a5)
+	lsl.l	#2,d0
+	lea	8(a5,d0.l),a3		; (the first piece)
+	moveq	#0,d6
+.p:	cmp.w	d7,d6
+	bcc.s	.m
+	move.l	a3,d0			; its offset
+	sub.l	a5,d0
+	moveq	#0,d1
+	move.w	d6,d1
+	lsl.l	#2,d1
+	move.l	d0,4(a5,d1.l)
+	lea	cv_n_music(pc),a0
+	move.w	d6,d0
+	move.l	a3,a1
+	bsr	cv_block
+	tst.l	d0
+	bmi	.e
+	add.l	d0,a3
+	bsr	.even
+	addq.w	#1,d6
+	bra.s	.p
+.m:	move.l	a3,d0			; the messages
+	sub.l	a5,d0
+	move.l	d7,d1
+	lsl.l	#2,d1
+	move.l	d0,4(a5,d1.l)
+	lea	cv_n_strax(pc),a0
+	moveq	#0,d0
+	lea	cv_drv,a1
+	bsr	cv_block
+	tst.l	d0
+	bmi	.e
+	lea	cv_n_tim(pc),a0
+	moveq	#0,d0
+	lea	cv_tim,a1
+	bsr	cv_block
+	tst.l	d0
+	bmi	.e
+	lea	cv_tim,a4
+	moveq	#0,d5
+	move.b	(a4)+,d5		; timbres
+	move.w	d5,d0
+	add.w	d0,d0
+	addq.w	#2,d0
+	move.w	d0,(a3)+		; number of the messages
+	lea	cv_drv,a2
+	move.l	#$7f007f,d2		; the driver's byte 1 to 7F007F
+	lea	1(a2),a0
+	moveq	#1,d1
+	bsr	.msg
+	move.l	#$200000,d2		; its text to the display
+	lea	$29(a2),a0
+	moveq	#$14,d1
+	bsr	.msg
+	moveq	#0,d6			; i
+	bra.s	.t2
+.t:	move.w	d6,d4
+	and.w	#$3f,d4			; n
+	moveq	#0,d2			; timbre memory : 08 2n 00
+	move.w	d4,d2
+	add.w	d2,d2
+	lsl.l	#8,d2
+	or.l	#$080000,d2
+	move.l	a4,a0
+	move.w	#$f6,d1
+	bsr	.msg
+	lea	cv_patch,a0		; the patch : the driver's template, timbre n
+	moveq	#8-1,d0
+.c:	move.b	$3d(a2,d0.w),(a0,d0.w)
+	dbra	d0,.c
+	move.b	d4,1(a0)
+	moveq	#0,d0			; p = ((program - 1) & 7F) << 4 : 05 (p >> 8) ((p & FF) >> 1)
+	move.b	$f6(a4),d0
+	subq.b	#1,d0
+	and.w	#$7f,d0
+	lsl.w	#4,d0
+	moveq	#0,d2
+	move.w	d0,d2
+	lsr.w	#8,d2
+	lsl.l	#8,d2
+	and.w	#$ff,d0
+	lsr.w	#1,d0
+	or.w	d0,d2
+	or.l	#$050000,d2
+	moveq	#8,d1
+	bsr	.msg
+	lea	$f7(a4),a4
+	addq.w	#1,d6
+.t2:	cmp.w	d5,d6
+	bcs.s	.t
+	move.l	a3,d0
+	sub.l	a5,d0
+	bra.s	.f
+.e:	moveq	#-1,d0
+.f:	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+.even:	move.l	a3,d0			; (a3 even : a zero byte)
+	btst	#0,d0
+	beq.s	.ev
+	clr.b	(a3)+
+.ev:	rts
+; d2.l = address (3 bytes), a0 = data, d1.w = their length : a Roland DT1 message (F0 41 10 16 12, the
+; address, the data, the checksum, F7) at a3 after its length (word), then a3 even (music.sysex)
+.msg:	movem.l	d0-d4/a0-a1,-(sp)
+	move.l	a3,a1
+	addq.l	#2,a3
+	move.b	#$f0,(a3)+
+	move.b	#$41,(a3)+
+	move.b	#$10,(a3)+
+	move.b	#$16,(a3)+
+	move.b	#$12,(a3)+
+	moveq	#0,d3			; (the sum)
+	moveq	#3-1,d4
+.ma:	rol.l	#8,d2			; (the address : bytes 2, 1, 0 of d2, each & 7F)
+	move.l	d2,d0
+	swap	d0
+	lsr.w	#8,d0
+	and.b	#$7f,d0
+	move.b	d0,(a3)+
+	add.b	d0,d3
+	dbra	d4,.ma
+	bra.s	.md2
+.md:	move.b	(a0)+,d0
+	move.b	d0,(a3)+
+	add.b	d0,d3
+.md2:	dbra	d1,.md
+	neg.b	d3
+	and.b	#$7f,d3
+	move.b	d3,(a3)+
+	move.b	#$f7,(a3)+
+	move.l	a3,d0			; its length
+	sub.l	a1,d0
+	subq.w	#2,d0
+	move.w	d0,(a1)
+	bsr	.even
+	movem.l	(sp)+,d0-d4/a0-a1
+	rts
+
+; a0 = name in GAMEDAT -> d0.l = number of the entries of its container, or -1
+cv_entries:
+	movem.l	d1/a0,-(sp)
+	bsr	cv_load
+	tst.l	d0
+	bmi.s	.f
+	lea	cv_file+4,a0
+	bsr	cv_long
+	and.l	#$ffffff,d0
+	lsr.l	#2,d0
+	subq.l	#1,d0
+.f:	movem.l	(sp)+,d1/a0
+	rts
+
+cv_n_music:	dc.b	"MUSIC.MID",0
+cv_n_strax:	dc.b	"STRAX.DRV",0
+cv_n_tim:	dc.b	"WINGLDR.TIM",0
+
 cv_t_gamedat:	dc.b	"GAMEDAT",92,0		; (GAMEDAT\ : the backslash by its code)
 	even
 
@@ -402,6 +573,9 @@ cv_buf:		ds.b	CV_BUF_SMALL
 cv_name:	ds.b	64
 cv_kept:	ds.b	64
 cv_kept_len:	ds.l	1
+cv_drv:		ds.b	$2000		; (STRAX.DRV block 0)
+cv_tim:		ds.b	$10000		; (WINGLDR.TIM block 0)
+cv_patch:	ds.b	8
 cv_lzw_out:	ds.l	1
 cv_lzw_pre:	ds.w	4096
 cv_lzw_len:	ds.w	4096
