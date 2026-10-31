@@ -60,7 +60,8 @@ MT32		equ	1
 	include	"falcon.i"
 	include	"ikbd.i"
 	include	"diag.i"
-	include	"datafiles.i"		; (the data of the player's copy : WCDATA\*.DAT, read at the start)
+	include	"datafiles.i"		; (the data of the player's copy : WCDATA\*.DAT, read at the start ;
+	include	"convert.i"		;  made from the copy by the 68030 at the first start)
 
 TURNS_MAX	equ	8		; turns caught up at most per frame (all without a frame except the
 					;  last one : disp_skip ; 68030 : logic ~30 ms per turn)

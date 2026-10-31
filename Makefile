@@ -97,7 +97,7 @@ build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/state68.py tools
 # Flight loop (25 steps/s, commands, minimal rendering) from a captured state (VOL_STATE : number) ;
 # VOLA : simulated commands (captures)
 VOL_DEPS := src/flight_game.s src/flight.i src/ia.i src/combat.i src/loop.i src/mission.i src/asteroids.i src/inputs.i \
-	src/ikbd.i src/falcon.i build/data/datasizes.i src/datafiles.i $(SCL_SRC) src/pilots.i \
+	src/ikbd.i src/falcon.i build/data/datasizes.i src/datafiles.i src/convert.i build/data/convtab.i $(SCL_SRC) src/pilots.i \
 	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
 	src/music.i src/sound.i build/data/music.bin \
 	build/data/c2p8.i
