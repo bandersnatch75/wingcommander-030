@@ -1559,6 +1559,76 @@ cv_image:
 	move.b	(a6,d1.l),d0
 .wl:	rts
 
+; --- recognition of the copy (docs/diffusion.md E4) ---------------------------------------------------------
+; -> d0 = 0, or the address of the message that names the file : each file the converter reads (cv_manifest :
+; size, CRC32, name), read whole in cv_file, its size and CRC32 compared.
+cv_check:
+	movem.l	d1-d7/a0-a6,-(sp)
+	lea	cv_crc,a1		; the table of the CRC32 (polynomial $edb88320, reflected)
+	moveq	#0,d1
+.t:	move.l	d1,d0
+	moveq	#8-1,d2
+.tb:	lsr.l	#1,d0
+	bcc.s	.tn
+	eor.l	#$edb88320,d0
+.tn:	dbra	d2,.tb
+	move.l	d0,(a1)+
+	addq.w	#1,d1
+	cmp.w	#256,d1
+	bne.s	.t
+	lea	cv_manifest,a4
+.f:	move.l	(a4)+,d5		; size
+	bmi.s	.ok
+	move.l	(a4)+,d6		; CRC32
+	move.l	a4,a3			; name
+.s:	tst.b	(a4)+
+	bne.s	.s
+	move.l	a4,d0
+	addq.l	#1,d0
+	and.w	#-2,d0
+	move.l	d0,a4
+	clr.b	cv_kept			; (cv_file no longer holds the file kept by cv_load)
+	move.l	a3,a0
+	moveq	#0,d0
+	move.l	#CV_FILE_MAX,d1
+	lea	cv_file,a1
+	bsr	cv_read
+	tst.l	d0
+	bmi.s	.miss
+	cmp.l	d5,d0
+	bne.s	.bad
+	lea	cv_file,a0
+	lea	cv_crc,a1
+	moveq	#-1,d0
+	moveq	#0,d2
+.c:	move.b	(a0)+,d2
+	eor.b	d0,d2
+	lsr.l	#8,d0
+	move.l	(a1,d2.w*4),d3
+	eor.l	d3,d0
+	subq.l	#1,d5
+	bne.s	.c
+	not.l	d0
+	cmp.l	d6,d0
+	beq.s	.f
+.bad:	lea	cv_t_bad(pc),a2
+	bra.s	.m
+.miss:	lea	cv_t_miss(pc),a2
+.m:	lea	cv_msg,a1		; message : the name, then what is wrong
+.n:	move.b	(a3)+,(a1)+
+	bne.s	.n
+	subq.l	#1,a1
+.t2:	move.b	(a2)+,(a1)+
+	bne.s	.t2
+	lea	cv_msg,a0
+	move.l	a0,d0
+	bra.s	.r
+.ok:	moveq	#0,d0
+.r:	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+cv_t_miss:	dc.b	" missing",0
+cv_t_bad:	dc.b	" is not the one of the GOG version",0
+
 cv_n_tm:	dc.b	"TM.DRV",0
 cv_n_pal:	dc.b	"GAMEDAT",92,"GAME.PAL",0
 cv_n_stm:	dc.b	"SUPERTM.DRV",0
@@ -1599,6 +1669,8 @@ cv_lzw_out:	ds.l	1
 cv_lzw_pre:	ds.w	4096
 cv_lzw_len:	ds.w	4096
 cv_lzw_last:	ds.b	4096		; (right after cv_lzw_len : 8192(a4))
+cv_crc:		ds.l	256
+cv_msg:		ds.b	128
 cv_file:	ds.b	CV_FILE_MAX
 	even
 	section	text

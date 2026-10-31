@@ -1,6 +1,6 @@
 # Wing Commander -> Atari Falcon030 / TT030
 
-Personal port (not distributed) of Wing Commander (PC DOS VGA, Origin Systems 1990 ; reference : the GOG version) to
+Port (distributed without anything of the original : the player brings the GOG copy) of Wing Commander (PC DOS VGA, Origin Systems 1990 ; reference : the GOG version) to
 the Atari Falcon030 (then TT030, CT60), tested under Hatari on macOS. Project built with
 the atari-port-kit (/Users/laurent/Projets/atari-port-kit) : the method is in `/Users/laurent/Projets/atari-port-kit/FRAMEWORK.md`.
 Code, comments, docs and commit messages in English ; explain the choices to the owner in French.
@@ -17,7 +17,13 @@ Old (French) names -> new : `docs/english-names.txt`.
   (`make_datafiles.py` : `emu/hd/WCDATA/`, sizes in `build/data/datasizes.i`). Tables of the converter :
   `make_convtab.py` -> `build/data/convtab.i` (addresses, constants : our knowledge only). Test :
   **`scripts/conv_test.sh [VBL]`** (`CONVT.PRG` : `CONV\*.DAT` and blocks of 10 files against the Python's, to
-  the bit ; ~2 min) ; the installation itself : move `emu/hd/WCDATA` away and run `VOL.PRG`.
+  the bit ; ~2 min) ; the installation itself : move `emu/hd/WCDATA` away and run `VOL.PRG`. Recognition of
+  the copy (`cv_check`) : size and CRC32 of the files read (`make_convtab.READS` : update it if a converter
+  opens a new file). **`make audit`** (`tools-py/audit_release.py [--head] [FILE...]`) : nothing of `orig/gog`
+  (32-byte windows, decompressed blocks too) in the git history nor in the files ; **`scripts/release.sh
+  VERSION`** : archive for the testers `build/release/wingcommander-falcon-VERSION.zip` (WINGCOM.PRG = VOL.PRG,
+  README.TXT, LICENSE.TXT ; clean tree, readme.txt of that version, audit of HEAD and of the archive), then
+  `git tag -a vVERSION`.
 - `scripts/run.sh [PROG.PRG]` : Hatari in a window (interactive use) ; `JOYPAD=1` : joypad A
   emulated on the keyboard.
 - `scripts/shot.sh [PROG.PRG] [VBL] [out.png]` : capture without a window after N VBLs (50/s), in

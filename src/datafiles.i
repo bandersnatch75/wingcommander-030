@@ -73,11 +73,22 @@ data_load:
 .r:	movem.l	(sp)+,d1-d7/a0-a6
 	rts
 
-; The installation : each file converted into its place (its size checked : the copy expected), then written
-; -> d0 = 0, or the address of the error's message.
+; The installation : the copy recognised (cv_check : size and CRC32 of each file read), each file converted
+; into its place (its size checked), then written -> d0 = 0, or the address of the error's message.
 data_install:
 	movem.l	d1-d7/a0-a6,-(sp)
 	pea	df_t_inst(pc)
+	move.w	#9,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	pea	df_t_check(pc)
+	move.w	#9,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	bsr	cv_check
+	tst.l	d0
+	bne	.copy
+	pea	df_t_ok(pc)
 	move.w	#9,-(sp)
 	trap	#1
 	addq.l	#6,sp
@@ -138,6 +149,20 @@ data_install:
 .nc:	lea	df_t_nc(pc),a0		; (a file without a converter : DSP_GEOM)
 	bra.s	.e
 .bad:	lea	df_t_copy(pc),a0
+	bra.s	.e
+.copy:	move.l	d0,a0			; message : what is wrong, then what to do
+	lea	df_msg,a1
+	lea	df_t_your(pc),a2
+.c1:	move.b	(a2)+,(a1)+
+	bne.s	.c1
+	subq.l	#1,a1
+.c2:	move.b	(a0)+,(a1)+
+	bne.s	.c2
+	subq.l	#1,a1
+	lea	df_t_todo(pc),a2
+.c3:	move.b	(a2)+,(a1)+
+	bne.s	.c3
+	lea	df_msg,a0
 .e:	move.l	a0,d0
 .r:	movem.l	(sp)+,d1-d7/a0-a6
 	rts
@@ -175,13 +200,15 @@ df_dir:		dc.b	"WCDATA",0
 df_t_inst:	dc.b	27,"Y",32+18,32,"Converting your copy of Wing Commander (once) :",13,10,0   ; (row 18 : below
 										;  the screen of the machine)
 df_t_ok:	dc.b	" done",13,10,0
-df_t_copy:	dc.b	13,10,"Your copy of Wing Commander is missing or not the expected one :",13,10
-		dc.b	"copy WC.EXE and the folder GAMEDAT of the GOG version next to this program.",13,10,0
+df_t_check:	dc.b	"Checking your copy",0
+df_t_copy:	dc.b	13,10,"Your copy of Wing Commander is missing or not the expected one :"
+df_t_todo:	dc.b	13,10,"copy WC.EXE and the folder GAMEDAT of the GOG version next to this program.",13,10,0
+df_t_your:	dc.b	13,10,13,10,"Your copy of Wing Commander : ",0
 df_t_nc:	dc.b	13,10,"WCDATA",92,"GEOMTAB.DAT missing (made on the Mac only)",13,10,0
 	even
 
 	section	bss
-df_msg:		ds.b	160
+df_msg:		ds.b	256
 	cnop	0,4
 payload:	ds.b	DF_STATE
 	cnop	0,4

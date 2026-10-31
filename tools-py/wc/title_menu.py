@@ -20,7 +20,7 @@ START, CONTINUE, SECRET = 0, 1, 2          # button images (and the value 0x3cb5
 BUTTONS = 0x2797        # entries of 10 bytes: value, x0, y0, x1, y1 (zone, 0xd306); end -1
 SCREEN = 0x9EA2
 WHOLE = 0xA83C          # descriptor of the whole screen (0x3fd1b)
-[quote of the game's text removed]
+SECRET_TEXT = 0x2668    # the text "secret missions not present"
 KEY_ENTER, KEY_S, KEY_C, KEY_SPACE = 0x1C, 0x1F, 0x2E, 0x39
 CLICK, KEY = 2, 3       # event kinds (0xe990)
 

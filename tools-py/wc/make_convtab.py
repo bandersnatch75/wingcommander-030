@@ -7,9 +7,12 @@
 #   0 end ; 1 bytes : address, n, n bytes ; 2 copy in the segment : destination, source, n), the table
 #   of the files from INSTALL.DAT (CV_FILES), then the words and longs swapped (cv_smap : address,
 #   count, size ; 0 0 0 at the end).
+#   The recognition of the copy (cv_check, docs/diffusion.md E4) : size and CRC32 of each file the converter
+#   opens (READS : Hatari --trace gemdos of CONVT.PRG), fingerprints of orig/gog, not its content.
 # Usage : make_convtab.py [OUTPUT]
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -18,6 +21,11 @@ import start_state as S  # noqa: E402
 import state68  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
+READS = ["WC.EXE"] + ["GAMEDAT/" + n for n in (
+    "ARROW.VGA BRIEFING.000 BRIEFING.VGA CAMP.000 COCKPIT.VGA COMMUNIC.DAT FONTS.FNT GAME.PAL INSTALL.DAT "
+    "MODULE.000 MUSIC.MID OBJECTS.VGA PCSHIP.V00 PCSHIP.V04 PILOTANM.VGA PLANETS.VGA RECROOM.VGA SCRAMBLE.VGA "
+    "SHIP.V06 SHIP.V08 SHIPTYPE.V00 SHIPTYPE.V01 SHIPTYPE.V02 SHIPTYPE.V03 SHIPTYPE.V09 SHIPTYPE.V10 "
+    "SHIPTYPE.V11 SHIPTYPE.V12 SHIPTYPE.V29 STRAX.DRV SUPERTM.DRV TALKING.VGA TITLE.VGA TM.DRV WINGLDR.TIM").split()]
 
 
 def ops():
@@ -87,6 +95,14 @@ def main():
     for f, lst in MI.BLOCKS.items():
         L.append(f"\tdc.w\t{f},-1" if lst is None else f"\tdc.w\t{f},{len(lst)}," + ",".join(map(str, lst)))
     L.append("\tdc.w\t-1")
+    L.append("cv_manifest:\t\t\t\t; (size, CRC32, name)")
+    for n in READS:
+        d = (ROOT / "orig/gog" / n).read_bytes()
+        q = '"' + n.replace("/", '",92,"') + '"'
+        L.append(f"\tdc.l\t{len(d)},${zlib.crc32(d):08x}")
+        L.append(f"\tdc.b\t{q},0")
+        L.append("\teven")
+    L.append("\tdc.l\t-1")
     L.append("\tsection\ttext")
     out.write_text("\n".join(L) + "\n")
     print(f"{out.name} : {len(ops())} operations, {len(rr)} runs of the map")

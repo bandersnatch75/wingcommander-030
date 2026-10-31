@@ -23,7 +23,7 @@ VIEW = 0xA812
 LOGO = 0x9D5C           # TITLE.VGA block 0 : WING COMMANDER (images 0 to 2)
 LETTERS = 0x9D60        # TITLE.VGA block 1 : the letters of the texts (0x3e665)
 IMAGES = 0x27BF         # the list of the demo's images (0x3e96f)
-[quote of the game's text removed]
+TEXT_START = 0x2666     # the opening text ("In the distant future...")
 CREDITS = 0x277F        # 12 texts (pointers)
 BOX = 0xFC12            # SUPERTM's box (the original : its stack)
 

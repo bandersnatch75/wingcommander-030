@@ -32,6 +32,7 @@ Prepared by `scripts/kit-test.sh` in `kit-test/` (to copy into a single folder o
 | A4 | Reading the .DAT files on a real disk | IDE / CF / SCSI ; time the loadings | no error ; durations noted (Hatari : almost instant) | - |
 | A5 | Launch from a subfolder | kit in `C:\WINGCOM\` | the .DAT files are found | - |
 | A6 | With accessories / AUTO (NVDI...) | usual configuration | no conflict (IKBD and VBL hooked) | - |
+| A7 | Installation from a GOG copy (release archive : `WINGCOM.PRG`, then `WC.EXE` and `GAMEDAT\` next to it, no `WCDATA`) | run `WINGCOM.PRG` ; time "Checking your copy" and each file ; then a byte changed in a copy of `GAMEDAT\GAME.PAL` (or the file removed), `WCDATA` deleted, run again | check then conversion without error, `WCDATA\` written (4 files), the introduction ; next start without conversion ; the altered file named on the screen, back to the desktop cleanly. Durations noted (Hatari : check ~4 s, whole ~15 s) | - |
 
 ## B. Video, RGB / TV (PAL 50 Hz)
 

@@ -22,6 +22,11 @@ start:
 	trap	#1
 	addq.l	#6,sp
 
+	bsr	cv_check		; the copy recognised
+	tst.l	d0
+	bne	.err
+	pea	ct_t_check(pc)
+	bsr	ct_print
 	lea	ct_state,a0		; STATE.DAT
 	bsr	cv_state
 	tst.l	d0
@@ -123,6 +128,7 @@ ct_write:
 
 ct_t_start:	dc.b	"CONVT : the 68030 converter",13,10,0
 ct_t_ok:	dc.b	"CONVT : done",13,10,0
+ct_t_check:	dc.b	"CONVT : copy recognised",13,10,0
 ct_dir:		dc.b	"CONV",0
 ct_n_state:	dc.b	"CONV\STATE.DAT",0
 ct_n_blk:	dc.b	"CONV\B0.BLK",0

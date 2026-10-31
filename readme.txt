@@ -1,64 +1,128 @@
 ==============================================================================
               Wing Commander - Atari Falcon030 port
-                               version 0.1
+                         version 0.1 (test version)
 ==============================================================================
 
-A personal, non-distributed port of Wing Commander (PC DOS, Origin Systems,
-1990) to the Atari Falcon030. Developed and tested under the Hatari
-emulator.
+An unofficial, non-commercial port of Wing Commander (PC DOS, Origin
+Systems, 1990) to the Atari Falcon030. The program contains no data and no
+code of the original game: you bring your own copy (the GOG version), and
+the Falcon converts it once, at the first start.
+
+This is a test version: the game is far from complete. Thank you for
+trying it and for reporting what you see (section 6).
 
 
 ------------------------------------------------------------------------------
-1. THE GAME
+1. WHAT YOU NEED
 ------------------------------------------------------------------------------
 
-
-------------------------------------------------------------------------------
-2. REQUIREMENTS
-------------------------------------------------------------------------------
-
-  - Atari Falcon030 (16 MHz), RGB monitor / TV (PAL 50 Hz) or VGA monitor;
-  - memory: ;
-  - also runs on: Atari TT030, Falcon with an accelerator card (CT60).
-
-Installation: copy WINGCOM.PRG and the .DAT files into the same folder, then
-run WINGCOM.PRG from the desktop.
+  - An Atari Falcon030 with 14 MB of memory (16 MHz; a CT60 works too),
+    RGB monitor / TV (PAL 50 Hz) or VGA monitor, a hard disk.
+  - Your own copy of Wing Commander from GOG: the file WC.EXE and the
+    folder GAMEDAT.
+      Windows: the folder where GOG installed the game.
+      Mac: inside the application, Wing Commander.app/Contents/Resources/game.
+      The offline installer of GOG can also be unpacked with innoextract.
+  - Optional: a Roland MT-32 (or CM-32L / CM-64) on the MIDI OUT port for
+    the music and the sound effects. Without one, the game is silent.
 
 
 ------------------------------------------------------------------------------
-3. CONTROLS
+2. INSTALLATION
 ------------------------------------------------------------------------------
 
-  Esc                 quit
+  1. Copy WINGCOM.PRG into a folder of the hard disk.
+  2. Copy WC.EXE and the whole folder GAMEDAT of your GOG copy into that
+     same folder:
+         WINGCOM.PRG
+         WC.EXE
+         GAMEDAT\...
+  3. Run WINGCOM.PRG from the desktop.
+
+At the first start the program checks your copy (size and CRC32 of each
+file it reads; a file missing or different is named on the screen), then
+converts it into the folder WCDATA (about 15 seconds, 3 MB written). The
+next starts read WCDATA directly; WC.EXE and GAMEDAT are then no longer
+needed. To convert again, delete the folder WCDATA.
 
 
 ------------------------------------------------------------------------------
-4. FEATURES OF THE PORT
+3. WHAT WORKS IN THIS VERSION
 ------------------------------------------------------------------------------
 
-  - Game logic at a fixed 50 Hz, like the original: speeds, timers and
-    animations kept as they are, whatever the number of frames displayed.
-  - RGB / TV and VGA monitors, TT030 and fast RAM detected at startup.
-  - Clean return to the desktop.
+  - The introduction, the demo and the title menu.
+  - A new campaign: the TrainSim, the high scores, the bar (Shotglass, the
+    pilots, the killboard), the barracks, the briefing.
+  - The flights of the first system (Enyo: missions 1 and 2) with the
+    cockpit, the radio, the navigation map, the views, the autopilot, the
+    landing, the debriefing; the death, the ejection, the funeral.
+  - Music and sound effects on a Roland MT-32.
+
+Not there yet: the rest of the campaign, the joystick, saving and loading
+a game, the sound without an MT-32. When the game reaches something not
+done yet, it goes back to the desktop with the message "Branch not
+modelled" and a number.
 
 
 ------------------------------------------------------------------------------
-5. CREDITS
+4. CONTROLS
 ------------------------------------------------------------------------------
 
-Wing Commander (PC DOS, 1990)
-  Publisher ............. Origin Systems
-  (developer, programming, graphics, music, cover art)
+Those of the PC version (see its manual): keyboard and mouse. The main ones:
 
-All graphics, music, sounds, texts and game design are those of the
-original and belong to their authors and rights holders. This port is a
-personal learning project, non-commercial and not distributed.
+  Arrows, numeric keypad    steer
+  Space                     fire the guns
+  Return                    fire a missile
+  + / -                     faster / slower
+  Tab                       afterburner
+  A                         autopilot
+  C, then 1-9               radio
+  N                         navigation map
+  F1-F7, F9                 views
+  Esc                       skip a scene; in the title menu: quit
 
-Third-party code the port directly relies on
-  - (original code run or transcribed, players, decompressors...)
+Joypad on port A (Falcon): directions = arrows, A = fire, B = missile,
+C = afterburner, Option = map, keypad 0-9 = radio, * / # = slower / faster.
+
+
+------------------------------------------------------------------------------
+5. FEATURES OF THE PORT
+------------------------------------------------------------------------------
+
+  - The logic of the original reimplemented on the 68030, at its own
+    speed.
+  - RGB / TV and VGA monitors detected at startup; clean return to the
+    desktop.
+  - The Roland MT-32 driven like on the PC (MIDI OUT port).
+
+
+------------------------------------------------------------------------------
+6. REPORTING
+------------------------------------------------------------------------------
+
+Please give: the machine (Falcon, accelerator, memory, TOS), the monitor,
+MT-32 or not, what you did, and what happened (the message on the screen
+if the game went back to the desktop; a photo helps).
+
+
+------------------------------------------------------------------------------
+7. CREDITS AND LEGAL
+------------------------------------------------------------------------------
+
+Wing Commander (PC DOS, 1990), Origin Systems.
+
+Wing Commander is a trademark of Electronic Arts Inc. This project is not
+affiliated with, endorsed or sponsored by Electronic Arts or Origin
+Systems; the name is used only to identify the game. All graphics, music,
+sounds, texts and game design are those of the original and belong to
+their rights holders: they come from your own copy and are not part of
+this program.
+
+The port (the program and its sources) is free software under the MIT
+licence: see LICENSE.TXT.
 
 Tools used (not included in the program)
   - vasm and vlink (Volker Barthelmann, Frank Wille): 68030 assembler;
   - a56 (Quinn Jensen): DSP56001 assembler;
   - Hatari: Atari emulator; EmuTOS: free TOS;
-  - Python, NumPy, Pillow, Capstone.
+  - Python, NumPy, Pillow, Capstone; DOSBox (the reference).

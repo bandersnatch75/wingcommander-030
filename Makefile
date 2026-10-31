@@ -189,7 +189,11 @@ build/data/%.dsp: src/%.a56 tools-py/dsp.py
 	@mkdir -p build/data
 	$(PY) tools-py/dsp.py $< $@
 
+# nothing of the player's copy in the git history (all the branches) nor in the game (tools-py/audit_release.py)
+audit: build/tests/VOL.PRG
+	$(PY) tools-py/audit_release.py build/tests/VOL.PRG
+
 clean:
 	rm -rf build emu/hd/*.PRG emu/hd/*.DAT
 
-.PHONY: all clean
+.PHONY: all clean audit

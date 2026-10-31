@@ -75,7 +75,7 @@ room) and conversations, branching campaign according to the results.
   not relocated (base 0) : `seg:off` = file `seg*16 + off + 0x1200`. DGROUP = `0x1231` (seen in an
   interrupt handler). Disassembly : `tools-py/wc/x86.py FILE START LENGTH`.
 - "OriginFX Graphic System" / "OriginFX Sound System" : graphics and sound go through loaded
-  [quote of the game's text removed]
+  drivers (`*.DRV`, "Failed to load ... drivers") ; `INSTALL.DAT` (table of files and
   disks, 37 entries of 16 bytes : name 12 bytes + 4 bytes) ; `WINGCMDR.CFG` = "v a904 z"
   (configuration chosen at the installation : video, sound ?, to confirm).
 
@@ -1361,8 +1361,8 @@ Read in the code, to model piece by piece (same method : `ia.py`, `check_ia.py`,
   (class 0 : rotated by SUPERTM), damage (table `20B0 + 0xA0 c + 5 d` : image, dx, dy), mechanic,
   mouth ; copy `0x54f8`) : the fighter moves forward (y - 2) ; **30 images** : the mechanic comes in (x - 4,
   y - 1), the canopy opens, the mouth follows `[237B + 2 g]` (bytes, 0x40 at the end) from the
-  8th ; subtitle `[2338 + 2 g]` ("You got away pretty clean, sir!", "Looks like it got a little hot
-  [quote of the game's text removed]
+  8th ; subtitle `[2338 + 2 g]` (four lines of the mechanic, from "got away
+  pretty clean" to "back alive", by the damage)
   through `0x109b2` ("%X%Y%F%s%P" : x 0, y 160, colour `2E18`) ; wait `0x7adb(300)` (ticks of 60 Hz, or
   a key) ; images returned, `0x5490`. **Checked** : against the original (`check_ia.py -g -q -l 20`) :
   `0x6f38` (23 calls) and the sprites (`0x392a5`, 580 calls with the landing) : 0 difference ; `0x394d3`,
@@ -1523,8 +1523,8 @@ captures every 60 ticks).
   - **Attract demo** (skipped if `0xcfc:23`) : music 0x17, `AC` = 2, letters (file 9 block 1
     at `9D60`), images of the list `27BF` (`0x3e96f`, budget `9D7E` + 0x55F0 without a sound card), then
     in a loop : objects 32-45 freed (`6EA6`), wave 0x10 (`0x30e9f`), file 9 block 0 at `9D5C`,
-    scripted camera (`0x4a6e5(664C)`) ; 25 steps (`0x5515` + `0x6b06`) with the text `[2666]` ("In
-    [quote of the game's text removed]
+    scripted camera (`0x4a6e5(664C)`) ; 25 steps (`0x5515` + `0x6b06`) with the text `[2666]` (the
+    opening text, "In the distant future...", `0x3e665` at y 0x32), 110 steps
     (`0x6ca0`), 100 steps with the WING COMMANDER logo zoomed (`0x3ca60` : scale from 0xC8 to 0x10, -4
     per image) ; wave 0x11, `0x49123(0)`, 12 texts of the credits `[277F + 2k]` (70 steps with the
     text, 40 without) ; then until the end of the music (`0x7f2e`). A key (`0x7944`) stops
@@ -1674,7 +1674,7 @@ captures every 60 ticks).
   Events (`0xe990`, table cs:0x139A) : mouse moved -> `0x7038` (text) ; click, Return, Space
   -> zone (`0x3693e`) : 0-15 `0x38943` (save / load) ; 16 (`300C` : a game) -> 7, 17 -> 8,
   otherwise `0x38061` ("Load a game first." `1F1A`, wait) ; 18 : confirmation `0x38812`, then exit
-  [quote of the game's text removed]
+  to DOS (`0x4e65` : "You step out of the airlock...") ; 19 : medals (`0x33479`, if
   `[84C0]` ticks have passed). End : texts of the slots returned (`0x37eae`), scenery, font, music.
 
 ## Formats left to study

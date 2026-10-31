@@ -1203,3 +1203,16 @@ in `CLAUDE.md` (Architecture decisions).
   the replies, the images prepared for scale.i, the music and the MT-32's start), each piece identical to the
   bit to the Python tools (`scripts/conv_test.sh`), ~10 s in Hatari. Still to do : E2 (audit), E4 (recognition
   of the copy : CRC), E5 (README for the testers, licence), `GEOMTAB.DAT` (DSP variants only).
+- **2026-10-31 : steps E2, E4, E5 : the test version for external testers.** Audit
+  (`tools-py/audit_release.py`, `make audit`) : every 32-byte window of `orig/gog` (files and decompressed LZW
+  blocks, 9.6 M windows, windows of fewer than 8 distinct bytes skipped) searched in the git objects and the
+  archive ; `VOL.PRG` clean ; 7 quotes of the game's texts (>= 32 characters) in `docs/analysis.md` and two
+  comments shortened. **The history still holds such quotes** (older blobs of `docs/analyse.md`, `analysis.md` :
+  menu, mechanic and opening texts) : before publishing the repository itself, rewrite or squash the history
+  (owner's decision) ; the release archive only needs `--head`. Recognition : `cv_check` (convert.i) reads
+  each file the converter opens (`make_convtab.READS`, 36 files : from a Hatari `--trace gemdos` of CONVT) and
+  compares size and CRC32 (`cv_manifest` in convtab.i : fingerprints only) ; a missing or different file is
+  named ("GAMEDAT\GAME.PAL is not the one of the GOG version") ; ~4 s in Hatari. Release :
+  `scripts/release.sh VERSION` -> `build/release/wingcommander-falcon-VERSION.zip` (WINGCOM.PRG = VOL.PRG,
+  README.TXT, LICENSE.TXT ; MIT like Tempest) ; `readme.txt` rewritten for the testers (what the player brings,
+  installation, what works, controls, trademark notice).
