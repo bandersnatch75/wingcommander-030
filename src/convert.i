@@ -3,6 +3,7 @@
 ; to the bit (scripts/conv_test.sh : md5 against build/data/*.bin). Tables : build/data/convtab.i
 ; (make_convtab.py : addresses and constants, nothing of the original's content).
 ;   cv_state : STATE.DAT (make_vol.py : start_state.state_falcon(exe, 0), state68.convert).
+;   cv_block : block n of a file of GAMEDAT (container.py, lzw.py : the containers and the LZW of Origin).
 
 	include	"convtab.i"
 
@@ -152,7 +153,259 @@ cv_t_exe:	dc.b	"WC.EXE missing or not the GOG version",0
 cv_t_install:	dc.b	"GAMEDAT\INSTALL.DAT missing",0
 	even
 
+; --- containers and LZW (container.py, lzw.py) ------------------------------------------------------------
+; Container : +0 size of the file (long, little-endian), then entries (long : offset on 24 bits, flags in the
+; high byte : 1 LZW, $ff empty, other : raw) up to the offset of the first one ; a block ends at the next
+; offset (of any entry) above its own, or at the end of the file.
+
+; a0 = name of the file in GAMEDAT (without the folder), d0.w = n, a1 = destination -> d0.l = length of the
+; block, or -1 (the file missing, not a container, n beyond its entries). The file kept in cv_file.
+cv_block:
+	movem.l	d1-d7/a0-a6,-(sp)
+	move.w	d0,d7
+	move.l	a1,a6
+	bsr	cv_load
+	tst.l	d0
+	bmi	.e
+	move.l	d0,d6			; (length of the file)
+	lea	cv_file,a5
+	move.l	a5,a0
+	bsr	cv_long
+	cmp.l	d6,d0
+	bne	.e
+	lea	4(a5),a0		; entries : their count = offset of the first / 4 - 1
+	bsr	cv_long
+	and.l	#$ffffff,d0
+	lsr.l	#2,d0
+	subq.l	#1,d0
+	move.l	d0,d5			; (count)
+	cmp.w	d5,d7
+	bcc	.e
+	moveq	#0,d0
+	move.w	d7,d0
+	lsl.l	#2,d0
+	lea	4(a5,d0.l),a0
+	bsr	cv_long
+	move.l	d0,d4
+	rol.l	#8,d4			; (flags)
+	and.l	#$ffffff,d0
+	move.l	d0,d3			; offset
+	cmp.b	#$ff,d4
+	beq.s	.z
+	move.l	d6,d2			; end : the next offset above
+	lea	4(a5),a2
+	move.w	d5,d1
+	subq.w	#1,d1
+.n:	move.l	a2,a0
+	bsr	cv_long
+	and.l	#$ffffff,d0
+	cmp.l	d3,d0
+	bls.s	.n1
+	cmp.l	d2,d0
+	bcc.s	.n1
+	move.l	d0,d2
+.n1:	addq.l	#4,a2
+	dbra	d1,.n
+	sub.l	d3,d2			; (raw length)
+	beq.s	.z
+	lea	(a5,d3.l),a0
+	cmp.b	#1,d4
+	bne.s	.raw
+	move.l	a6,a1			; LZW
+	lea	(a5,d6.l),a2
+	bsr	cv_lzw
+	bra.s	.f
+.raw:	move.l	d2,d0
+	move.l	a6,a1
+	subq.l	#1,d2
+.r:	move.b	(a0)+,(a1)+
+	subq.l	#1,d2
+	bpl.s	.r
+	bra.s	.f
+.z:	moveq	#0,d0
+	bra.s	.f
+.e:	moveq	#-1,d0
+.f:	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+
+; a0 -> d0.l = the little-endian long there
+cv_long:
+	move.b	3(a0),d0
+	lsl.w	#8,d0
+	move.b	2(a0),d0
+	swap	d0
+	move.b	1(a0),d0
+	lsl.w	#8,d0
+	move.b	(a0),d0
+	rts
+
+; a0 = name in GAMEDAT -> d0.l = length of the file read in cv_file (kept : the same name again, not read
+; again), or -1
+cv_load:
+	movem.l	d1-d2/a0-a2,-(sp)
+	lea	cv_name,a1		; GAMEDAT\name
+	lea	cv_t_gamedat(pc),a2
+.p:	move.b	(a2)+,(a1)+
+	bne.s	.p
+	subq.l	#1,a1
+.c:	move.b	(a0)+,(a1)+
+	bne.s	.c
+	lea	cv_name,a0		; (the same as the one kept ?)
+	lea	cv_kept,a1
+.k:	move.b	(a0)+,d0
+	cmp.b	(a1)+,d0
+	bne.s	.rd
+	tst.b	d0
+	bne.s	.k
+	move.l	cv_kept_len,d0
+	bra.s	.f
+.rd:	lea	cv_name,a0
+	moveq	#0,d0
+	move.l	#CV_FILE_MAX,d1
+	lea	cv_file,a1
+	bsr	cv_read
+	clr.b	cv_kept
+	tst.l	d0
+	bmi.s	.f
+	move.l	d0,cv_kept_len
+	lea	cv_name,a0
+	lea	cv_kept,a1
+.s:	move.b	(a0)+,(a1)+
+	bne.s	.s
+.f:	movem.l	(sp)+,d1-d2/a0-a2
+	rts
+
+; a0 = the LZW block (long : the decompressed size, then codes of 9 to 12 bits, least significant bit first ;
+; $100 : the dictionary reset, $101 : end), a1 = destination, a2 = end of the data -> d0.l = length written
+; (lzw.py ; the dictionary : prefix, last byte, length of each code)
+cv_lzw:
+	movem.l	d1-d7/a0-a6,-(sp)
+	move.l	a1,a6			; (start of the output)
+	bsr	cv_long
+	lea	(a1,d0.l),a5		; end of the output (the size announced)
+	move.l	a2,d0
+	sub.l	a0,d0
+	lsl.l	#3,d0
+	move.l	d0,a2			; (bits available)
+	moveq	#32,d3			; position, in bits
+	moveq	#9,d4			; span
+	move.w	#$102,d5		; next code
+	moveq	#-1,d6			; previous code (-1 : none)
+	lea	cv_lzw_pre,a3
+	lea	cv_lzw_len,a4
+.l:	cmp.l	a5,a1
+	bcc	.f
+	move.l	d3,d0
+	add.l	d4,d0
+	cmp.l	a2,d0
+	bhi	.f
+	move.l	d3,d0			; code : 3 bytes from the byte of the position, shifted
+	lsr.l	#3,d0
+	moveq	#0,d1
+	move.b	2(a0,d0.l),d1
+	swap	d1
+	move.b	1(a0,d0.l),d2
+	lsl.w	#8,d2
+	move.b	(a0,d0.l),d2
+	move.w	d2,d1
+	move.l	d3,d0
+	and.w	#7,d0
+	lsr.l	d0,d1
+	moveq	#1,d0
+	lsl.l	d4,d0
+	subq.l	#1,d0
+	and.l	d0,d1			; code
+	add.l	d4,d3
+	cmp.w	#$100,d1
+	bne.s	.e
+	moveq	#9,d4			; reset
+	move.w	#$102,d5
+	moveq	#-1,d6
+	bra.s	.l
+.e:	cmp.w	#$101,d1
+	beq	.f
+	cmp.w	d5,d1			; code known ?
+	bcs.s	.k
+	bne	.f			; (unknown : stop)
+	tst.w	d6
+	bmi	.f
+	move.w	d6,d0			; the next one : previous + its first byte
+	bsr	.str
+	move.b	d2,(a1)+
+	bra.s	.add
+.k:	move.w	d1,d0
+	bsr	.str
+.add:	tst.w	d6			; new entry : previous + first byte of this one
+	bmi.s	.nx
+	cmp.w	#4096,d5
+	bcc.s	.inc
+	moveq	#0,d0
+	move.w	d5,d0
+	add.l	d0,d0
+	move.w	d6,(a3,d0.l)		; prefix
+	move.b	d2,8192(a4,d5.w)	; last byte (the first one of this string ; cv_lzw_last)
+	moveq	#1,d7			; (a byte : 1)
+	cmp.w	#$100,d6
+	bcs.s	.a1
+	moveq	#0,d7
+	move.w	d6,d7
+	add.l	d7,d7
+	move.w	(a4,d7.l),d7
+.a1:	addq.w	#1,d7
+	move.w	d7,(a4,d0.l)		; length
+.inc:	addq.w	#1,d5
+	moveq	#1,d0
+	lsl.w	d4,d0
+	cmp.w	d0,d5
+	bcs.s	.nx
+	cmp.w	#12,d4
+	bcc.s	.nx
+	addq.w	#1,d4
+.nx:	move.w	d1,d6
+	bra	.l
+.f:	move.l	a1,d0
+	sub.l	a6,d0
+	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+; d0.w = code : its string written at a1 (a1 advanced) -> d2.b = its first byte ; a1 also in cv_lzw_out
+.str:	movem.l	d0-d1/d7/a0,-(sp)
+	moveq	#1,d7			; length
+	cmp.w	#$100,d0
+	bcs.s	.s1
+	moveq	#0,d1
+	move.w	d0,d1
+	add.l	d1,d1
+	move.w	(a4,d1.l),d7
+.s1:	lea	(a1,d7.l),a0		; written from the end
+	move.l	a0,cv_lzw_out
+.s2:	cmp.w	#$100,d0
+	bcs.s	.s3
+	move.b	8192(a4,d0.w),-(a0)	; (cv_lzw_last)
+	moveq	#0,d1
+	move.w	d0,d1
+	add.l	d1,d1
+	move.w	(a3,d1.l),d0
+	bra.s	.s2
+.s3:	move.b	d0,-(a0)
+	move.b	d0,d2
+	move.l	cv_lzw_out,a1
+	movem.l	(sp)+,d0-d1/d7/a0
+	rts
+
+cv_t_gamedat:	dc.b	"GAMEDAT",92,0		; (GAMEDAT\ : the backslash by its code)
+	even
+
 CV_BUF_SMALL	equ	$8000			; (INSTALL.DAT, small files)
+CV_FILE_MAX	equ	$a0000			; (the files of GAMEDAT : 516 KB at most)
 	section	bss
 cv_buf:		ds.b	CV_BUF_SMALL
+cv_name:	ds.b	64
+cv_kept:	ds.b	64
+cv_kept_len:	ds.l	1
+cv_lzw_out:	ds.l	1
+cv_lzw_pre:	ds.w	4096
+cv_lzw_len:	ds.w	4096
+cv_lzw_last:	ds.b	4096		; (right after cv_lzw_len : 8192(a4))
+cv_file:	ds.b	CV_FILE_MAX
+	even
 	section	text

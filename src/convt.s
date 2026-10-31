@@ -30,7 +30,33 @@ start:
 	lea	ct_state,a1
 	move.l	#$10000,d0
 	bsr	ct_write
-	pea	ct_t_ok(pc)
+	lea	ct_files(pc),a4		; the blocks of a few files : CONV\Bn.BLK (long : length, the block)
+	moveq	#'0',d7
+.fl:	tst.b	(a4)
+	beq.s	.fd
+	lea	ct_out,a3
+	moveq	#0,d6			; n
+.bl:	move.l	a4,a0
+	move.w	d6,d0
+	lea	4(a3),a1
+	bsr	cv_block
+	tst.l	d0
+	bmi.s	.bw
+	move.l	d0,(a3)+
+	add.l	d0,a3
+	addq.w	#1,d6
+	bra.s	.bl
+.bw:	lea	ct_n_blk(pc),a0
+	move.b	d7,6(a0)
+	lea	ct_out,a1
+	move.l	a3,d0
+	sub.l	a1,d0
+	bsr	ct_write
+	addq.b	#1,d7
+.fs:	tst.b	(a4)+
+	bne.s	.fs
+	bra.s	.fl
+.fd:	pea	ct_t_ok(pc)
 	bsr	ct_print
 	bra.s	.end
 .err:	move.l	d0,-(sp)
@@ -75,11 +101,15 @@ ct_t_start:	dc.b	"CONVT : the 68030 converter",13,10,0
 ct_t_ok:	dc.b	"CONVT : done",13,10,0
 ct_dir:		dc.b	"CONV",0
 ct_n_state:	dc.b	"CONV\STATE.DAT",0
+ct_n_blk:	dc.b	"CONV\B0.BLK",0
+ct_files:	dc.b	"MODULE.000",0,"BRIEFING.000",0,"MUSIC.MID",0,"STRAX.DRV",0,"WINGLDR.TIM",0
+		dc.b	"CAMP.000",0,"TITLE.VGA",0,"BRIEFING.VGA",0,"FONTS.FNT",0,"PCSHIP.V00",0,0
 	even
 
 	include	"convert.i"
 
 	section	bss
 ct_state:	ds.b	$10000
+ct_out:		ds.b	$300000
 		ds.b	4096
 stack_top:
