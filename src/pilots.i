@@ -814,6 +814,17 @@ tm_copy:
 	movem.w	s_clip,d0-d3		; dx0, dy0, dx1, dy1
 	move.w	d0,tc_x0
 	move.w	d3,tc_dy1
+	sf	tc_direct		; (to the screen with a true colour screen : compared, written in true
+	ifd	NO_TC_COPY		;  colour only where changed, like su_copy's .dir ; the lines not
+	bra.s	.nd			;  marked for disp_convert ; -DNO_TC_COPY : the byte copy)
+	endc
+	tst.l	disp_tc
+	beq.s	.nd
+	move.l	s_base,a0
+	cmp.l	disp_screen,a0
+	bne.s	.nd
+	st	tc_direct
+.nd:
 	move.w	d1,d3			; destination y (dy0, then + 1)
 	sub.w	d4,d6			; n - 1 = min(sx1 - sx0, dx1 - dx0)
 	sub.w	d0,d2
@@ -823,11 +834,13 @@ tm_copy:
 .n:
 	sub.w	d5,d7			; lines - 1
 .l:	cmp.w	tc_dy1,d3
-	bgt.s	.f
+	bgt	.f
 	move.w	tc_x0,d1
 	move.w	d1,d0
 	add.w	d6,d0
 	move.w	d3,d2
+	tst.b	tc_direct
+	bne.s	.dl
 	bsr	pixel_addr		; (a0 : destination)
 	moveq	#0,d0
 	move.w	(a3,d5.w*2),d0
@@ -836,7 +849,71 @@ tm_copy:
 	move.w	d6,d0
 .c:	move.b	(a1)+,(a0)+
 	dbra	d0,.c
-	addq.w	#1,d3
+	bra	.nx
+.dl:	movem.l	d0-d3,-(sp)		; marks as pixel_addr's, except the extents to convert (ec_x0)
+	add.w	s_dy,d2
+	move.w	d0,d3
+	exg	d1,d2
+	move.w	d1,d0
+	bsr	jg_dirty
+	ifd	SCORE_SCREEN
+	bsr	sc_dirty
+	endc
+	lea	disp_lines,a0
+	st	SCR_WRITTEN(a0,d0.w)
+	movem.l	(sp)+,d0-d3
+	bsr	pixel_addr_raw		; (a0 : destination)
+	moveq	#0,d0
+	move.w	(a3,d5.w*2),d0
+	add.w	d4,d0
+	lea	(a2,d0.l),a1
+	movem.l	d3-d7/a2-a3,-(sp)
+	move.l	disp_screen,d7		; a2 = disp_tc - 2 x screen in index : the true colour pixel of
+	add.l	d7,d7			;  the byte at address A is at a2 + 2 A
+	move.l	disp_tc,a2
+	sub.l	d7,a2
+	move.l	disp_tc_pal,a3
+	move.w	d6,d3
+	addq.w	#1,d3			; bytes
+	move.w	d3,d0
+	lsr.w	#2,d0
+	subq.w	#1,d0
+	bmi.s	.dr
+.dc:	cmpm.l	(a1)+,(a0)+
+	dbne	d0,.dc
+	beq.s	.dr
+	move.l	-4(a1),d6
+	move.l	d6,-4(a0)
+	move.l	a0,d1
+	add.l	d1,d1
+	moveq	#0,d7
+	rol.l	#8,d6
+	move.b	d6,d7
+	move.w	(a3,d7.w*2),-8(a2,d1.l)
+	rol.l	#8,d6
+	move.b	d6,d7
+	move.w	(a3,d7.w*2),-6(a2,d1.l)
+	rol.l	#8,d6
+	move.b	d6,d7
+	move.w	(a3,d7.w*2),-4(a2,d1.l)
+	rol.l	#8,d6
+	move.b	d6,d7
+	move.w	(a3,d7.w*2),-2(a2,d1.l)
+	dbra	d0,.dc
+.dr:	and.w	#3,d3
+	moveq	#0,d7
+	bra.s	.db2
+.db:	move.b	(a1)+,d6
+	cmp.b	(a0)+,d6
+	beq.s	.db2
+	move.b	d6,-1(a0)
+	move.b	d6,d7
+	move.l	a0,d1
+	add.l	d1,d1
+	move.w	(a3,d7.w*2),-2(a2,d1.l)
+.db2:	dbra	d3,.db
+	movem.l	(sp)+,d3-d7/a2-a3
+.nx:	addq.w	#1,d3
 	addq.w	#1,d5
 	dbra	d7,.l
 .f:	movem.l	(sp)+,d2-d7/a2-a6
@@ -2048,6 +2125,8 @@ rc_rest:	ds.w	1		; su_copy : rest of a segment of several lines, its line
 rc_y:		ds.w	1
 	even
 disp_tc:		ds.l	1		; true colour screen (0 : none ; direct copy of the view)
+tc_direct:	ds.b	1		; (tm_copy : to the screen in true colour directly)
+	even
 disp_tc_pal:	ds.l	1		; its palette (256 RGB565 words, display.i)
 disp_screen:	ds.l	1		; buffers in index
 disp_view:	ds.l	1

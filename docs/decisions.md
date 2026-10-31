@@ -1456,5 +1456,14 @@ in `CLAUDE.md` (Architecture decisions).
   loops already worked on. `-DINSTR_EVERY=n` (with INSTR_HALF) : the instruments one drawn frame in n (the same
   disp_24bba_logic for the others) ; Hatari, the fight : 0x24bba 4.62 -> 3.37 ms, a drawn turn 28.45 -> 27.25 ;
   on the machine ~ -2.5 ms : ~52 ms, the original's pace without steps without a frame. `VOLI3.PRG` (the game),
-  `VOLMFI3.PRG` (its measure) in the kit : the owner chooses (radar and gauges ~6 times a second).
+  `VOLMFI3.PRG` (its measure) in the kit : the owner chooses (radar and gauges ~6 times a second).- **Kit 00:00 on the Falcon** : VOLMFI3 52.1 ms per drawn turn in the fight (50.8 + 1.3) : the original's pace.
+- **2026-11-01 : the introduction drags (owner : logos, the fight, the zoomed logo)** : the attract demo (attract.i)
+  is paced like the cinematics (an image every 2 VBLs at best, no steps without a frame) : `-DDEMO_TRACE` (VOLDT :
+  the steps at $3f0, clock50 at $3f4) : Hatari, the demo's fight 4 VBLs per step (12.5 steps/s ; the machine ~2 x).
+  Hatari's profile of the demo : tm_copy 43 % (the full screen view copied to the screen byte by byte, every line
+  marked) + disp_convert 16.5 %. tm_copy to the screen in true colour now compares by longs and writes the true
+  colour of the changed groups only (su_copy's .dir method), lines not marked for the conversion (`-DNO_TC_COPY` :
+  the byte copy) : the demo's fight 2.7 VBLs per step, the credits 3.6 -> 3.0. The cinematics using tm_copy
+  (autopilot, death...) gain the same. CHECK_TC does not apply to the cinematics (wrong pixels with the old copy
+  too) : checked on captures.
 

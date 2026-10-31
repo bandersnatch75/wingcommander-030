@@ -147,7 +147,15 @@ at_steps:
 	move.w	d0,d4
 	move.l	a0,a2
 	bra.s	.t
-.l:	bsr	F_5515
+.l:
+	ifd	DEMO_TRACE		; (steps of the demo at $3f0, clock50 at $3f4 : scripts/memtrace.sh)
+	addq.l	#1,$3f0.w
+	move.l	d0,-(sp)
+	bsr	clock50
+	move.l	d0,$3f4.w
+	move.l	(sp)+,d0
+	endc
+	bsr	F_5515
 	move.l	a2,d0
 	bne.s	.d
 	bsr	F_6ca0
