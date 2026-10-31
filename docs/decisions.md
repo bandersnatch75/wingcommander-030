@@ -1216,3 +1216,20 @@ in `CLAUDE.md` (Architecture decisions).
   `scripts/release.sh VERSION` -> `build/release/wingcommander-falcon-VERSION.zip` (WINGCOM.PRG = VOL.PRG,
   README.TXT, LICENSE.TXT ; MIT like Tempest) ; `readme.txt` rewritten for the testers (what the player brings,
   installation, what works, controls, trademark notice).
+- **2026-10-31 : the rate of the original, variable (owner ; replaces the 25 fixed steps/s of 2026-10-21 and
+  2026-10-29).** Real Falcon : the enemies faster and firing faster than in the original, the player dead
+  at once. Measured in the bench (`check_ia.py` with `RATE=1`, WC.EXE at 4 000 000 instructions / s like GOG's
+  DOSBox) : Enyo 1 20-23 steps/s in a quiet flight, **10-12 in the fight** (from its 57th second), TrainSim 14-18 ;
+  the Falcon kept 25 : 2 to 2.5 times too fast in a fight. The original has no clock : a step costs what
+  its frame costs. `tools-py/wc/rate_fit.py` : for each step of 6 runs (Enyo 1, Enyo 2, the 4 opponents of the
+  TrainSim : 6 800 steps), its instructions and the load of its frame read in the DGROUP ; linear fit, kept :
+  **cost = -13 262 + 5 372 x scaled images drawn + 1 562 x images of types 2 / 4 + 7 626 x active objects**
+  (list 0x42E8, types BD1A : the same state on the Falcon), at least 106 000 ; 7.3 % of error per step, the
+  rate per second of game followed (Enyo 1 : 21-22, then 19 17 15 14 13 12 12 10 10... like the original).
+  Written into `src/rate.i`. `fly` (flight_game.s) : credit of 80 000 per tick of 50 Hz, a turn while it is not
+  negative, `turn_cost` taken off ; 84B4 (ticks of 60 Hz) from the real time of the flights (`fly_ticks`), no
+  longer from the turns. `VOLRT.PRG` (Hatari, Enyo 1 without input) : 22.0 steps/s, then 11.1-14.1 in the
+  fight, as in the bench. The AUTOTEST variants keep 25 fixed steps/s (`FIXED_RATE` : their references ; VOLAC
+  identical to the pixel). Still at a step every two ticks : the cinematics, the launch outside `fly`, the
+  attract demo.
+

@@ -29,6 +29,7 @@ from overlays import overlays
 from unicorn import UC_HOOK_CODE
 
 EXE = test_flight.EXE
+RATE = __import__("os").environ.get("RATE") == "1"
 OVS = overlays(EXE)
 
 # offset -> (model, number of arguments, value returned : 0 none, 16 ax, 32 dx:ax)
@@ -796,7 +797,12 @@ def main():
         return any(v for v in waiting.values()) or wait_disp or before_site or wait_ent
 
     last_impact = [None]
+    rate = [b.step, b.ticks, 0]               # (RATE=1 : steps of the original per second, at 4 000 cycles)
     while b.step < p0 + npas and b.ticks < t0 + 8 * npas and b.done is None:
+        if RATE and b.ticks - rate[1] >= 60:
+            rate[2] += 1
+            print(f"RATE second {rate[2]} : {b.step - rate[0]} steps", flush=True)
+            rate[0], rate[1] = b.step, b.ticks
         if impact and b.step % 60 == 30 and last_impact[0] != b.step and not wait_empty():
             last_impact[0] = b.step
             d = b.dgroup()

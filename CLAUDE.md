@@ -147,6 +147,10 @@ Old (French) names -> new : `docs/english-names.txt`.
   (`scripts/memtrace.sh`) ; `SOUND=1 aff68.py ...` : 772C = 1, the sound's calls of the 68030 compared
   with the model's ;
   `-DSTART_MISSION=n` : VOL.PRG starts with mission n of series 1 (1 : Enyo 1), without briefing) ;
+  **rate of the flight** : the original's, variable (`fly`, `turn_cost`, `src/rate.i` made by
+  `tools-py/wc/rate_fit.py collect NAME SCRIPT|ENEMY STEPS` then `fit NAME...` ; `-DFIXED_RATE`, implied by AUTOTEST :
+  25 fixed steps/s ; `VOLRT.PRG` + `ZONE='$3f0-$3f8' scripts/memtrace.sh` : turns and ticks ; `RATE=1 check_ia.py` :
+  the original's steps per second) ;
   keys 1 to 4 : TrainSim against opponent n ; Esc : exit ; `MENU=1 aff68.py` : menu compared
   with the model `title_menu.py`) ; without display : opponent chosen by 1 to 4 in the first 2
   seconds, or 5 : mission 1 of the campaign

@@ -65,6 +65,10 @@ MT32		equ	1
 
 TURNS_MAX	equ	8		; turns caught up at most per frame (all without a frame except the
 					;  last one : disp_skip ; 68030 : logic ~30 ms per turn)
+	include	"rate.i"		; (the cost of a step of the original : turn_cost)
+	ifd	AUTOTEST		; (the tests : 25 fixed steps/s, a turn every two ticks, as their references)
+FIXED_RATE	equ	1
+	endc
 CX		equ	160		; centre of the view on screen
 CY		equ	90
 
@@ -1105,7 +1109,61 @@ campaign_pos:
 	rts
 
 ; The flight loop (0x6e29's turns) until its end -> d0.l = AE, or -1 (a branch not done : its code in
-; nm_code) : a turn every two ticks of 50 Hz (TURNS_MAX caught up at most), the image after them.
+; nm_code). The rate of the original (docs/decisions.md 2026-10-31) : a step lasts what its frame costs on the
+; PC of reference (GOG's DOSBox, 4 000 000 instructions / s : turn_cost) : credit of RATE_TICK per tick of
+; 50 Hz, a turn as long as it is not negative, its cost taken off (TURNS_MAX caught up at most, the frame
+; drawn by the last one) ; ~22 steps/s in a quiet flight, 10-12 in a fight of the campaign. -DFIXED_RATE
+; (AUTOTEST) : a turn every two ticks (25 steps/s).
+	ifnd	FIXED_RATE
+fly:
+	bsr	clock50
+	move.l	d0,last
+	clr.l	credit
+	move.l	#RATE_MIN,cost_last
+.loop:
+	bsr	clock50
+	move.l	d0,d1
+	sub.l	last,d1
+	move.l	d0,last
+	add.l	d1,fly_ticks
+	ifd	RATE_TRACE		; (VOLRT : turns and ticks of the flight at $3f0, scripts/memtrace.sh)
+	move.l	turns,$3f0.w
+	move.l	fly_ticks,$3f4.w
+	endc
+	mulu.l	#RATE_TICK,d1
+	add.l	d1,credit
+	bmi	.render
+	moveq	#TURNS_MAX-1,d1
+.turn:
+	ifd	DISPLAY			; (another turn follows : this one without a frame ; the last one draws)
+	ifd	IMAGE_EVERY
+	move.l	turns,d0
+	addq.l	#1,d0
+	divu	#IMAGE_EVERY,d0
+	swap	d0
+	cmp.w	#IMAGE_EVERY-1,d0
+	sne	disp_skip
+	else
+	sf	disp_skip
+	tst.w	d1
+	beq.s	.dr
+	move.l	credit,d0
+	sub.l	cost_last,d0
+	spl	disp_skip
+.dr:
+	endc
+	endc
+	bsr	one_turn
+	tst.l	d0
+	bne	.end
+	bsr	turn_cost
+	move.l	d0,cost_last
+	sub.l	d0,credit
+	bmi	.render
+	dbra	d1,.turn
+	clr.l	credit			; (too late : we start again from now)
+	bra	.render
+	else
 fly:
 	bsr	clock50
 	move.l	d0,last
@@ -1142,6 +1200,7 @@ fly:
 	tst.l	d0
 	bne	.end
 	dbra	d1,.turn
+	endc
 .render:
 	ifd	DISPLAY
 	move.l	screen_front,a0		; (a single screen, like the VGA)
@@ -1797,15 +1856,62 @@ kb_ascii:
 ; A turn : during the launch, a launch step (then the end of the stage), afterwards a turn of
 ; the flight loop -> d0 = 0, AE (end of the flight), or -1 (branch not modelled : code in
 ; nm_code). Keeps d1.
+; The cost of the turn just played on the original's PC (rate.i, tools-py/wc/rate_fit.py) -> d0.l, in
+; instructions : from the objects of its frame (the list 0x42E8 of the last sort : scaled images, images of
+; types 2 and 4) and the active objects (type != 0, out of 64).
+turn_cost:
+	movem.l	d1-d4/a0-a1,-(sp)
+	lea	state_mem,a0
+	moveq	#0,d2			; scaled
+	moveq	#0,d3			; types 2, 4
+	lea	$42E8(a0),a1
+.l:	move.w	(a1)+,d0
+	bmi.s	.a
+	move.w	$BD1A(a0,d0.w),d0
+	beq.s	.l
+	cmp.w	#2,d0
+	beq.s	.t
+	cmp.w	#4,d0
+	beq.s	.t
+	addq.w	#1,d2
+	bra.s	.l
+.t:	addq.w	#1,d3
+	bra.s	.l
+.a:	moveq	#0,d4			; active
+	lea	$BD1A(a0),a1
+	moveq	#64-1,d1
+.n:	tst.w	(a1)+
+	beq.s	.nn
+	addq.w	#1,d4
+.nn:	dbra	d1,.n
+	move.l	#RATE_CONST,d0
+	mulu.l	#RATE_SCALE,d2
+	add.l	d2,d0
+	mulu.l	#RATE_TM,d3
+	add.l	d3,d0
+	mulu.l	#RATE_ACTIVE,d4
+	add.l	d4,d0
+	cmp.l	#RATE_MIN,d0
+	bge.s	.r
+	move.l	#RATE_MIN,d0
+.r:	movem.l	(sp)+,d1-d4/a0-a1
+	rts
+
 one_turn:
 	move.l	d1,-(sp)
 	ifd	AUTOTEST
 	bsr	autotest
 	endc
 	addq.l	#1,turns
+	ifd	FIXED_RATE
 	move.l	turns,d0		; clock of the original (84B4, ticks of 60 Hz : blinking of the
 	mulu.l	#12,d0			; messages) : 2.4 per turn (25 turns/s)
 	divu.l	#5,d0
+	else
+	move.l	fly_ticks,d0		; (the real time of the flights : 6 / 5 of the ticks of 50 Hz)
+	mulu.l	#6,d0
+	divu.l	#5,d0
+	endc
 	lea	state_mem,a0
 	move.l	d0,$84B4(a0)
 	tst.w	launch_left
@@ -2572,6 +2678,9 @@ at_held:	ds.b	128		; keys held at the start of the wait of the debriefing (wait_
 screen_back:	ds.l	1		; being drawn
 last:	ds.l	1		;  of the last turn (steps of 2 ticks)
 turns:		ds.l	1		; turns played (launch included)
+credit:		ds.l	1		; time not yet played, in instructions of the original (fly)
+cost_last:	ds.l	1		; cost of the last turn (turn_cost)
+fly_ticks:	ds.l	1		; ticks of 50 Hz spent in the flight loop (84B4)
 launch_step:	ds.l	1		; steps of the launch (TrainSim : F_3b4ee_step ; campaign : F_3c0bb_step)
 launch_end:	ds.l	1		; end of the launch and of the stage (F_stage_end, F_mission_end)
 brief_m:	ds.l	1		; briefing : data of the mission, current line
