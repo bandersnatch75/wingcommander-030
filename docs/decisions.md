@@ -1320,5 +1320,12 @@ in `CLAUDE.md` (Architecture decisions).
   (projection of the objects) 8.7 %, v_frame_r 7.3 %, then routines of 1-3 %. The projection by the DSP (`-DDSP_GEOM`,
   never measured on the machine) is exact in the campaign (`DEFS=DSP_GEOM aff68.py c 2000` : 0 difference, 53 457
   objects) : `VOLMFG.PRG` (V23), Hatari 15.1 -> 14.0 ms per turn without a frame ; the real 030 pays the memory more,
-  but each word of the host port is a slow I/O access : the machine decides.
+  but each word of the host port is a slow I/O access : the machine decides.- **2026-10-31 : the fight on the Falcon (V23, kit 18:39)** : a drawn turn 63.4 + 2.4 ms of conversion = 65.8 ms
+  (true colour), 74.6 in 8 bits (58.9 + 15.8) ; logic alone 29.4 / 27.8. The original's pace in a fight (rate.i,
+  the reference PC) : 10-12 steps per second, 83-100 ms per step : **the Falcon keeps up in a fight** (~15 steps/s
+  possible) ; the frames per second there are those of the original on the reference PC (4 000 000 instructions/s).
+  In a quiet flight the original makes ~22 steps/s (45 ms) and the Falcon ~61 ms (VOLMF in the void) : behind there.
+  True colour stays the default (8 bits : -1.6 ms of logic, +13.4 of conversion). VOLMFG (DSP) stuck on the
+  machine at the first turn : `VOLMFGD.PRG` (`-DDG_DIAG` : DG_WAIT, each wait of the host port limited, illegal
+  -> ex_trap's message with the PC ; listing build/tests/VOLMFGD.lst).
 

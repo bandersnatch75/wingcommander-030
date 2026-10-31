@@ -1455,14 +1455,32 @@ F_28d7b:
 ; 63 : the entries of the following objects, read earlier by pass A, are the same).
 ; Entry of the list : i, type, on the DSP (0 : type 1, hidden), 0, v (3 longs).
 PL_T	equ	20
-DGE	macro
-.\@:	btst	#1,HOST_ISR.w
+; wait for bit \1 of the host port ; -DDG_DIAG (real machine) : after DG_LIMIT polls without it, an
+; illegal instruction (ex_trap : "Exception 4, PC" of the wait that failed, on the desktop)
+DG_WAIT	macro
+.\@:	btst	#\1,HOST_ISR.w
+	ifd	DG_DIAG
+	bne.s	.o\@
+	subq.l	#1,dg_cnt
+	bne.s	.\@
+	illegal
+.o\@:	move.l	#DG_LIMIT,dg_cnt
+	else
 	beq.s	.\@
+	endc
+	endm
+	ifd	DG_DIAG
+DG_LIMIT	equ	3000000		; (~2 s of polls)
+	section	data
+dg_cnt:		dc.l	DG_LIMIT
+	section	text
+	endc
+DGE	macro
+	DG_WAIT	1
 	move.l	d0,HOST_DATA.w
 	endm
 DGL	macro
-.\@:	btst	#0,HOST_ISR.w
-	beq.s	.\@
+	DG_WAIT	0
 	move.l	HOST_DATA.w,\1
 	endm
 F_28d7b_dsp:
@@ -1518,9 +1536,9 @@ F_28d7b_dsp:
 	DGE
 	OV	O_POS,d4,a0,d0		; v : position, minus the camera (ac9e) except types 2, 3
 	cmp.w	#2,d5
-	beq.s	.v0
+	beq	.v0
 	cmp.w	#3,d5
-	beq.s	.v0
+	beq	.v0
 	lea	$ac9e(a5),a2
 	move.l	(a0)+,d1
 	sub.l	(a2)+,d1
@@ -1528,7 +1546,7 @@ F_28d7b_dsp:
 	sub.l	(a2)+,d2
 	move.l	(a0),d3
 	sub.l	(a2),d3
-	bra.s	.v
+	bra	.v
 .v0:	movem.l	(a0),d1-d3
 .v:	movem.l	d1-d3,8(a3)
 	move.l	d1,d0			; (the port only takes the low 24 bits)
@@ -1549,24 +1567,24 @@ F_28d7b_dsp:
 	DGE
 .e:	lea	PL_T(a3),a3
 .b:	cmp.l	a3,a4			; pass B of the objects whose result is there
-	beq.s	.n
+	beq	.n
 	tst.w	4(a4)
-	beq.s	.b1
+	beq	.b1
 	btst	#0,HOST_ISR.w
-	beq.s	.n
+	beq	.n
 .b1:	bsr	dg_object
 	lea	PL_T(a4),a4
-	bra.s	.b
+	bra	.b
 .n:	addq.w	#1,d4
 	cmp.w	#$3d,d4
 	blt	.s
 	moveq	#-1,d0			; end of the turn
 	DGE
 .r:	cmp.l	a3,a4			; pass B of the last ones
-	beq.s	.f
+	beq	.f
 	bsr	dg_object
 	lea	PL_T(a4),a4
-	bra.s	.r
+	bra	.r
 .f:	LEAVE_L
 
 ; pass B of entry a4 (result of the DSP read if it went there). Keeps d4-d7/a2-a4.
@@ -1584,7 +1602,7 @@ dg_object:
 	beq	.cache			; (type 1)
 	DGL	d7			; state
 	btst	#1,d7			; frame of the camera
-	beq.s	.a
+	beq	.a
 	DGL	d1
 	DGL	d2
 	DGL	d3
@@ -1607,7 +1625,7 @@ dg_object:
 	lea	G_CAMERA(a5,a0.l),a0
 	movem.l	d1-d3,(a0)
 .a:	btst	#2,d7			; scale
-	beq.s	.b
+	beq	.b
 	move.l	d7,d0
 	lsr.l	#8,d0
 	move.w	d0,$b8f6(a5,d6.w)
@@ -1626,7 +1644,7 @@ dg_object:
 	move.w	d0,O_SCREEN_X(a5,d6.w)
 	move.w	d2,$ad44(a5,d6.w)
 	cmp.w	#3,d5			; views
-	bne.s	.t4
+	bne	.t4
 	cmp.w	#$ff,$b8f6(a5,d6.w)
 	bne	.f
 	move.w	d4,d0
@@ -1634,10 +1652,10 @@ dg_object:
 	bsr	p_view_object
 	bra	.f
 .t4:	cmp.w	#4,d5
-	bne.s	.t11
+	bne	.t11
 	DGL	d0			; image of a fragment according to the distance
 	cmp.w	#3,d0
-	ble.s	.t4a
+	ble	.t4a
 	moveq	#3,d0
 .t4a:	moveq	#3,d1
 	sub.w	d0,d1
@@ -1650,15 +1668,15 @@ dg_object:
 	and.w	#3,d1
 	add.w	d1,d0
 	move.w	d0,O_IMAGE(a5,d6.w)
-	bra.s	.f
+	bra	.f
 .t11:	cmp.w	#11,d5
-	blt.s	.f
+	blt	.f
 	cmp.w	#13,d5
-	bgt.s	.f
+	bgt	.f
 	move.w	d4,d0
 	lea	8(a4),a0
 	bsr	F_29246
-	bra.s	.f
+	bra	.f
 .cache:	move.w	#NO_SCREEN,O_SCREEN_X(a5,d6.w)
 .f:	movem.l	(sp)+,d4-d7
 	rts
@@ -1668,8 +1686,7 @@ dg_object:
 HOST_ISR	equ	$ffffa202	; bit 0 word received, bit 1 transmitter free
 HOST_DATA	equ	$ffffa204	; (long : bytes 1-3 = the 24-bit word)
 dg_write:
-	btst	#1,HOST_ISR.w
-	beq.s	dg_write
+	DG_WAIT	1
 	move.l	d0,HOST_DATA.w
 	rts
 dg_write32:				; bits 24-31 (sign extended), then 0-23
@@ -1689,8 +1706,7 @@ dg_write_v:				; vector a0 (3 longs)
 	move.l	(a0),d0
 	bra.s	dg_write32
 dg_read:
-	btst	#0,HOST_ISR.w
-	beq.s	dg_read
+	DG_WAIT	0
 	move.l	HOST_DATA.w,d0
 	and.l	#$ffffff,d0
 	rts

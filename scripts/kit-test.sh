@@ -34,7 +34,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/DSPT.PRG "$ROOT"/build/tests/RELVOLG.PRG "$ROOT"/build/tests/VOLRG.PRG \
    "$ROOT"/build/tests/VOLBS.PRG "$ROOT"/build/tests/VOLDG.PRG "$ROOT"/build/tests/VOLBNH.PRG \
    "$ROOT"/build/tests/VOLMF.PRG "$ROOT"/build/tests/VOLMF8.PRG \
-   "$ROOT"/build/tests/VOLMFG.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLMFG.PRG "$ROOT"/build/tests/VOLMFGD.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
@@ -61,7 +61,9 @@ V11 VOLG.PRG : game with the DSP (like VOL.PRG) : fly 1 min, Esc ; then go back 
 
 V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~1 min each : the autopilot
     to the enemies, red brackets and "Enemy Near", then 120 turns drawn and 120 without a frame) ; true colour / 8 bits.
-    Then VOLMFG.PRG : the same with the projection of the objects by the DSP.
+    Then VOLMFG.PRG : the same with the projection of the objects by the DSP (Falcon 18:39 : stuck, the cockpit
+    without movement) ; VOLMFGD.PRG : VOLMFG with a limit on each wait of the DSP : back to the desktop with
+    "Exception 4, PC +x" : photo of the message (or of the MEASURE lines if it goes through).
     Note all the MEASURE lines of both (a photo) : the cost of a fight and the gain of the 8-bit screen.
 VOLBNH.PRG : VOLB without the pilot's hands (V22 : their cost, VOLB against VOLBNH).
 VOLDG.PRG : the game with the exception traps (3 s of red, green, blue bands at the start). If VOL.PRG
