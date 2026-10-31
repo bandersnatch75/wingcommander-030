@@ -1347,5 +1347,9 @@ in `CLAUDE.md` (Architecture decisions).
   478 words of geom.dsp go into the boot. `dg_load` now gives Dsp_ExecBoot 512 words (the loader, then zeros =
   nop). Tempest's `-DDSP_CALC` (the same loader, never tried on the machine) has the same problem.  Kit 20:40 : ISR 0E : the padding works, geom.a56 runs (HF2) and is back in its loop, but no answer reaches
   the 68030. Markers now : 1 started, 2 a turn, 3 an answer queued, 0 a word sent by the transmitting
-  interrupt ; DG_DIAG's "address" : words read from the DSP, ISR, the object of dg_object.
+  interrupt ; DG_DIAG's "address" : words read from the DSP, ISR, the object of dg_object.  Kit 20:52 : 0 word read, ISR 16 : the DSP is in the turn and has queued nothing for object 0 : stuck in its
+  computation (only on the machine : an instruction emulated otherwise by Hatari ?). `DSPT.PRG` made for the
+  machine : the 512 words, the ICR, each wait limited ("no answer, stage s (1 echo, 2 tables, 3 operations,
+  4 benches, 5 projections, 6 bench), op o, words read, ISR"), the DSP's results of fmul / fdiv / length compared
+  with the 68030's on the machine ("DSPT : op 1 n op 2 n op 3 n") ; DSPT.BIN for test_geom.py compare.
 

@@ -9,16 +9,19 @@ HOST_ISR	equ	$ffffa202	; the DSP's host port : bit 0 word received, bit 1 transm
 HOST_DATA	equ	$ffffa204	; (long : bytes 1-3 = the 24-bit word)
 
 main:
+	move.l	sp,dt_sp		; (a wait of the host port too long : back from main, dt_fail)
 	cmp.w	#60,cpu_type		; (flight.i : 64 bits except on 68060)
 	slo	flight_fast
 	lea	state,a5
 	bsr	flight_factors_ready
 	clr.w	-(sp)			; Dsp_ExecBoot(loader) : DSP reset, then the binary of
-	move.l	#DSP_LOADER_BOOT_WORDS,-(sp) ;  geom.a56 through the host port, and type 3 (end)
-	pea	chargeur
+	move.l	#512,-(sp)		;  geom.a56 through the host port, and type 3 (end) ; 512 words :
+	pea	chargeur		;  the boot of the 56001 (TOS 4.04 does not pad, flight_game.s)
 	move.w	#110,-(sp)
 	trap	#14
 	lea	12(sp),sp
+	clr.b	$ffffa200.w		; (ICR : no interrupt of the host port on the 68030 side)
+	move.b	#1,dt_stage
 	lea	geom,a0
 	move.w	#DSP_GEOM_WORDS-1,d1
 .c:	moveq	#0,d0
@@ -36,6 +39,7 @@ main:
 	move.l	#$123456,d0
 	bsr	dsp_write
 	bsr	dsp_read
+	move.b	#2,dt_stage
 	moveq	#4,d0			; tables of the factors
 	bsr	dsp_write
 	lea	tables,a0
@@ -45,6 +49,7 @@ main:
 	bsr	dsp_write
 	dbra	d1,.t
 	; DSP : each batch
+	move.b	#3,dt_stage
 	lea	case,a4
 	lea	out_buf,a3
 	lea	tics,a2
@@ -57,7 +62,8 @@ main:
 	bsr	tic
 	move.l	d0,(a2)
 	bra.s	.s2
-.s:	move.l	d6,d0
+.s:	move.b	d6,dt_op
+	move.l	d6,d0
 	bsr	dsp_write
 	move.l	(a4)+,d0
 	bsr	ecrire32
@@ -119,7 +125,9 @@ main:
 	bra.s	.lot2
 	; benches : computation only on the DSP (command 6 : 1 000 times the batch's first case, 20 times), then
 	; echo (20 000 round trips of a word)
-.scr:	move.l	a3,-(sp)
+.scr:	bsr	dt_compare		; (on the machine : DSP against 68030, differences per operation)
+	move.b	#4,dt_stage
+	move.l	a3,-(sp)
 	lea	benches,a3
 	lea	case,a4
 	moveq	#1,d6
@@ -165,7 +173,9 @@ main:
 	sub.l	(sp)+,d0
 	move.l	d0,(a3)+
 	move.l	(sp)+,a3
+	move.b	#5,dt_stage
 	bsr	projections
+	move.b	#6,dt_stage
 	bsr	bench_proj
 	move.l	tics,(a3)+
 	move.l	tics+4,(a3)+
@@ -206,7 +216,112 @@ main:
 	move.w	#$3e,-(sp)
 	trap	#1
 	addq.l	#4,sp
-.over:	rts
+.over:	move.l	#dt_text,exit_msg
+	move.w	#1,exit_wait
+	rts
+
+; DSP results (out_buf : batches 1-3) against the 68030's (flight.i, after them) : "DSPT : op 1 n / ... diff"
+dt_compare:
+	movem.l	d0-d7/a0-a4,-(sp)
+	lea	dt_text,a0
+	lea	dt_m1(pc),a1
+	bsr	dt_str
+	lea	case,a4			; numbers of the batches (n, then n x 12 bytes)
+	moveq	#0,d5			; total
+	move.l	a4,a2
+	moveq	#3-1,d1
+.n:	move.l	(a2)+,d0
+	beq.s	.n1
+	add.l	d0,d5
+	mulu.l	#12,d0
+	add.l	d0,a2
+.n1:	dbra	d1,.n
+	lea	out_buf,a2		; DSP
+	move.l	d5,d0
+	lsl.l	#2,d0
+	lea	(a2,d0.l),a3		; 68030
+	moveq	#1,d6
+.b:	move.l	(a4)+,d7
+	beq.s	.f
+	moveq	#0,d4			; differences
+	move.l	d7,d3
+	bra.s	.c2
+.c:	cmpm.l	(a2)+,(a3)+
+	beq.s	.c2
+	addq.l	#1,d4
+.c2:	subq.l	#1,d3
+	bpl.s	.c
+	mulu.l	#12,d7
+	add.l	d7,a4
+	lea	dt_m2(pc),a1
+	bsr	dt_str
+	move.l	d6,d0
+	bsr	dt_dec
+	move.b	#' ',(a0)+
+	move.l	d4,d0
+	bsr	dt_dec
+	addq.w	#1,d6
+	cmp.w	#3,d6
+	bls.s	.b
+.f:	lea	dt_m3(pc),a1
+	bsr	dt_str
+	clr.b	(a0)
+	movem.l	(sp)+,d0-d7/a0-a4
+	rts
+dt_str:	move.b	(a1)+,(a0)+
+	bne.s	dt_str
+	subq.l	#1,a0
+	rts
+; d0.l -> decimal at a0
+dt_dec:	movem.l	d1-d2,-(sp)
+	moveq	#0,d2
+.d:	divul.l	#10,d1:d0
+	add.b	#'0',d1
+	move.b	d1,-(sp)
+	addq.w	#1,d2
+	tst.l	d0
+	bne.s	.d
+	bra.s	.e2
+.e:	move.b	(sp)+,(a0)+
+.e2:	dbra	d2,.e
+	movem.l	(sp)+,d1-d2
+	rts
+; a wait of the host port too long : message (stage, operation, words read, ISR), back from main
+dt_fail:
+	move.b	$ffffa202.w,d3
+	lea	dt_text,a0
+	lea	dt_m4(pc),a1
+	bsr	dt_str
+	moveq	#0,d0
+	move.b	dt_stage,d0
+	bsr	dt_dec
+	lea	dt_m5(pc),a1
+	bsr	dt_str
+	moveq	#0,d0
+	move.b	dt_op,d0
+	bsr	dt_dec
+	lea	dt_m6(pc),a1
+	bsr	dt_str
+	move.l	dt_reads,d0
+	bsr	dt_dec
+	lea	dt_m7(pc),a1
+	bsr	dt_str
+	moveq	#0,d0
+	move.b	d3,d0
+	bsr	dt_dec
+	clr.b	(a0)
+	move.l	#dt_text,exit_msg
+	move.w	#1,exit_wait
+	move.l	dt_sp,sp
+	rts
+dt_m1:	dc.b	"DSPT :",0
+dt_m2:	dc.b	" op ",0
+dt_m3:	dc.b	" (differences DSP / 68030), DSPT.BIN written",13,10,0
+dt_m4:	dc.b	13,10,"DSPT : no answer, stage ",0
+dt_m5:	dc.b	", op ",0
+dt_m6:	dc.b	", words read ",0
+dt_m7:	dc.b	", ISR ",0
+	even
 
 ; projections (command 7) : one object per case -> output_p (12 words per case), proj_tics
 projections:
@@ -343,16 +458,26 @@ ecrire32:
 	move.l	(sp)+,d0
 	and.l	#$ffffff,d0
 dsp_write:
-	btst	#1,HOST_ISR.w
-	beq.s	dsp_write
-	move.l	d0,HOST_DATA.w
+	move.l	#DT_LIMIT,dt_cnt
+.w:	btst	#1,HOST_ISR.w
+	bne.s	.o
+	subq.l	#1,dt_cnt
+	bne.s	.w
+	bra	dt_fail
+.o:	move.l	d0,HOST_DATA.w
 	rts
 dsp_read:
-	btst	#0,HOST_ISR.w
-	beq.s	dsp_read
-	move.l	HOST_DATA.w,d0
+	move.l	#DT_LIMIT,dt_cnt
+.w:	btst	#0,HOST_ISR.w
+	bne.s	.o
+	subq.l	#1,dt_cnt
+	bne.s	.w
+	bra	dt_fail
+.o:	move.l	HOST_DATA.w,d0
 	and.l	#$ffffff,d0
+	addq.l	#1,dt_reads
 	rts
+DT_LIMIT	equ	3000000		; (~2 s of polls)
 
 	include	"flight.i"
 	include	"loader_dsp.i"
@@ -362,6 +487,7 @@ dsp_read:
 name:	dc.b	"DSPT.BIN",0
 	even
 chargeur:	incbin	"loader.boot"
+	dcb.b	(512-DSP_LOADER_BOOT_WORDS)*3,0	; (nop up to 512 words)
 	even
 geom:	incbin	"geom.dsp"
 	even
@@ -371,6 +497,13 @@ state:	incbin	"volt.bin"		; (flight state and tables : flight_length)
 case:	incbin	"dspt.bin"	; (a label name : vasm's warning without effect)
 
 	section	bss
+dt_sp:		ds.l	1
+dt_cnt:		ds.l	1
+dt_reads:	ds.l	1
+dt_stage:	ds.b	1		; 1 echo, 2 tables, 3 batches (dt_op : operation), 4 benches, 5 projections,
+dt_op:		ds.b	1		;  6 bench of the projection
+	even
+dt_text:	ds.b	200
 tics:		ds.l	6
 proj_case:	ds.l	1
 proj_n:		ds.l	1

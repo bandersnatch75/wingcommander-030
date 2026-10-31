@@ -35,7 +35,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLBS.PRG "$ROOT"/build/tests/VOLDG.PRG "$ROOT"/build/tests/VOLBNH.PRG \
    "$ROOT"/build/tests/VOLMF.PRG "$ROOT"/build/tests/VOLMF8.PRG \
    "$ROOT"/build/tests/VOLMFG.PRG "$ROOT"/build/tests/VOLMFGD.PRG \
-   "$ROOT"/build/tests/VOLMFGN.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLMFGN.PRG "$ROOT"/build/tests/DSPT.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
@@ -74,6 +74,9 @@ V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~
     padded to 512 words : run VOLMFGD (MEASURE lines or the message), then VOLMFG (MEASURE lines).
     Kit 20:40 : the DSP starts (ISR 0E) but no answer comes back. Run VOLMFGD only : photo of the message
     ("address" : words received, ISR, object).
+    Kit 20:52 : ISR 16 : the DSP is stuck computing the first object. Run DSPT.PRG (~1 min) : the DSP computes
+    3 000 cases of each operation, compared with the 68030 ; photo of the line "DSPT : ..." (differences per
+    operation, or "no answer, stage s, op o"), then bring back DSPT.BIN if it is written.
     Note all the MEASURE lines of both (a photo) : the cost of a fight and the gain of the 8-bit screen.
 VOLBNH.PRG : VOLB without the pilot's hands (V22 : their cost, VOLB against VOLBNH).
 VOLDG.PRG : the game with the exception traps (3 s of red, green, blue bands at the start). If VOL.PRG
