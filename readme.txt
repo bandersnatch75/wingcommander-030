@@ -81,10 +81,12 @@ Those of the PC version (see its manual): keyboard and mouse. The main ones:
   C, then 1-9               radio
   N                         navigation map
   F1-F7, F9                 views
+  P                         pause (a key: go on)
   Esc                       skip a scene; in the title menu: quit
 
 Joypad on port A (Falcon): directions = arrows, A = fire, B = missile,
-C = afterburner, Option = map, keypad 0-9 = radio, * / # = slower / faster.
+C = afterburner, Option = map, Pause = pause, keypad 0-9 = radio,
+* / # = slower / faster.
 
 
 ------------------------------------------------------------------------------

@@ -708,7 +708,8 @@ state_start:
 
 	ifd	DISPLAY
 ; 0x6137 (P : hook_pause) : the screen shown, 20 ticks of 60 Hz (0xee36), the keys held forgotten, a new key
-; awaited (0xe86e), then released (else P, still held, would pause again at the next step) ; the flight goes
+; (or a button of the joypad, after its Pause released) awaited (0xe86e), then all released (else P, still
+; held, would pause again at the next step) ; the flight goes
 ; on from now (last : no catching up), the pause counted in fly_ticks (84B4, real time).
 pause_wait:
 	movem.l	d0-d7/a0-a6,-(sp)
@@ -728,11 +729,21 @@ pause_wait:
 	cmp.l	d6,d0
 	blt.s	.w
 	bsr	kb_reset
+	moveq	#0,d5			; (the joypad seen at rest : its Pause released)
 .k:	bsr	vsync
 	bsr	kb_next
 	tst.w	d0
-	beq.s	.k
-.u:	bsr	vsync			; (released : all the keys)
+	bne.s	.u
+	bsr	.pad
+	beq.s	.k0
+	tst.w	d5			; a button of the joypad, newly : the end too
+	bne.s	.u
+	bra.s	.k
+.k0:	moveq	#1,d5
+	bra.s	.k
+.u:	bsr	vsync			; (released : all the keys, the joypad)
+	bsr	.pad
+	bne.s	.u
 	lea	keys,a0
 	moveq	#128-1,d0
 .u1:	tst.b	(a0)+
@@ -743,6 +754,12 @@ pause_wait:
 	sub.l	d7,d0
 	add.l	d0,fly_ticks
 	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+.pad:	bsr	read_pad		; -> Z = 0 if the joypad of port A is pressed (directions, buttons, keypad)
+	moveq	#0,d0
+	move.b	pad,d0
+	or.b	pad_buttons,d0
+	or.w	pad_keys,d0
 	rts
 	endc
 

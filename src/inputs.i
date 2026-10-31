@@ -13,7 +13,7 @@
 ; presses within [84C0] ticks). Time : ticks at 60 Hz (clock50 x 6 / 5). Joystick (class 6,
 ; callbacks of 0xcfc) : not yet ; port A's joypad as keys held (ent_pad) : directions = arrows, A =
 ; Space (fire), B = Return (missile), C = Tab (afterburner), Option = N (map), keypad 0-9 = 0-9 (radio),
-; * = keypad - (slower), # = keypad + (faster) ; Pause : nothing (the pause : not done yet).
+; * = keypad - (slower), # = keypad + (faster), Pause = P (the pause).
 
 ENT_FILE	equ	32		; events of the queue (16 bytes)
 
@@ -178,7 +178,7 @@ ent_pad:
 	st	(a0,d2.w)
 .d1:	dbra	d1,.d
 	move.b	pad_buttons,d0
-	moveq	#4-1,d1
+	moveq	#5-1,d1
 .b:	move.b	(a1)+,d2
 	lsr.b	#1,d0
 	bcc.s	.b1
@@ -194,7 +194,7 @@ ent_pad:
 	movem.l	(sp)+,d0-d2/a0-a1
 	rts
 .dir:	dc.b	$48,$50,$4b,$4d		; up, down, left, right
-	dc.b	$39,$1c,$0f,$31		; A Space, B Return, C Tab, Option N
+	dc.b	$39,$1c,$0f,$31,$19	; A Space, B Return, C Tab, Option N, Pause P
 	dc.b	$0b,$02,$03,$04,$05,$06,$07,$08,$09,$0a,$4a,$4e	; 0-9, * keypad -, # keypad +
 	even
 
