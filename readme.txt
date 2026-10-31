@@ -43,7 +43,8 @@ At the first start the program checks your copy (size and CRC32 of each
 file it reads; a file missing or different is named on the screen), then
 converts it into the folder WCDATA (about 15 seconds, 3 MB written). The
 next starts read WCDATA directly; WC.EXE and GAMEDAT are then no longer
-needed. To convert again, delete the folder WCDATA.
+needed. To convert again, delete the folder WCDATA ; a new version of the
+program converts again by itself.
 
 
 ------------------------------------------------------------------------------
@@ -52,7 +53,7 @@ needed. To convert again, delete the folder WCDATA.
 
   - The introduction, the demo and the title menu.
   - A new campaign: the TrainSim, the high scores, the bar (Shotglass, the
-    pilots, the killboard), the barracks, the briefing.
+    pilots, the killboard), the barracks, the briefing, the take-off.
   - The flights of the first system (Enyo: missions 1 and 2) with the
     cockpit, the radio, the navigation map, the views, the autopilot, the
     landing, the debriefing; the death, the ejection, the funeral.

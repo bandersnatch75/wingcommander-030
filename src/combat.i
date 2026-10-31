@@ -4386,6 +4386,14 @@ F_55be:
 	mulu.w	#6,d0
 	add.w	#$a868,d0
 	bsr	F_5549
+	moveq	#0,d0			; (for the display : components A868 + 6 k, colour 185 + k)
+	move.w	d4,d0
+	mulu.w	#6,d0
+	add.l	#$a868,d0
+	move.l	d0,disp_arg
+	move.w	d4,d0
+	add.w	#185,d0
+	move.w	d0,disp_col
 	move.l	#$7a46,d0
 	bsr	call_display
 	addq.w	#1,d4

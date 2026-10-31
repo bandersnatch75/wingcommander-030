@@ -5561,6 +5561,8 @@ F_44d53:				; d0.w = k : named pilot killed
 	section	bss
 hook_sound:		ds.l	1	; sound driver (outside the model)
 hook_display:	ds.l	1	; displays of the cockpit (outside the model)
+disp_arg:	ds.l	1	; arguments of a display ([7A46] : address of the components, the colour)
+disp_col:	ds.w	1
 hook_fast:	ds.l	1		; (0, or hook that keeps d1-d3/a0-a1 itself)
 nm_sp:			ds.l	1	; branch not modelled : stack and return
 nm_return:		ds.l	1

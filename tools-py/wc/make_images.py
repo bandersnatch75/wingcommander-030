@@ -41,8 +41,8 @@ BLOCKS = {
     31: [0, 1, 2], 32: [0, 1, 2], 33: [0, 1, 2], 34: [0, 1, 2],   # SHIPTYPE.V09 to V12
     51: None,            # SHIPTYPE.V29
     # campaign (mission 1 : recorded on the world of the Falcon, world.py c)
-    1: [1, 3, 4, 5, 6, 7, 8, 9],   # SCRAMBLE.VGA : hangar, support, sprites, mechanic, mouth, tube,
-                                   #  deck, damage (landing, debriefing, launch)
+    1: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],   # SCRAMBLE.VGA : corridor (take-off), hangar, pilot, support, sprites,
+                                   #  mechanic, mouth, tube, deck, damage (take-off, landing, debriefing)
     17: None,            # PCSHIP.V00 : cockpit of the Hornet
     22: [0, 1, 2], 23: [0, 1, 2], 24: [0, 1, 2], 25: [0, 1, 2],   # SHIPTYPE.V00 to V03
     30: None,            # SHIP.V08 : Tiger's Claw

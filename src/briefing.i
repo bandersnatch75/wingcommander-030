@@ -978,11 +978,12 @@ brief_scene:
 	cmp.w	#20,d0
 	blt.s	.s
 	cmp.w	#30,d0
-	bgt.s	.nm
+	bgt	.nm
 	sub.w	#20,d0
 	bra	brief_face
 .s:	tst.w	d0
-	bne.s	.s1
+	bne	.s1
+	SND	$7eeb,#$19,#1,#-1	; (0x33c57 : the music of the briefing, after the current piece)
 	moveq	#0,d0
 	moveq	#0,d1
 	bra	brief_room
@@ -992,18 +993,19 @@ brief_scene:
 	moveq	#-1,d1
 	bra	brief_room
 .s5:	cmp.w	#5,d0
-	bne.s	.s2
+	bne	.s2
+	SND	$7eeb,#$1a,#1,#-1	; (0x33e5e : the music of the end of the briefing)
 	moveq	#0,d0
 	moveq	#-1,d1
 	bra	brief_room
 .s2:	cmp.w	#2,d0
-	bne.s	.s3
+	bne	.s3
 	moveq	#0,d0
 	bsr	brief_commander
 	clr.l	$9888(a5)		; (freed after the image : 0x35061)
 	rts
 .s3:	cmp.w	#3,d0
-	bne.s	.nm
+	bne	.nm
 	move.b	$15FA(a5),d0
 	ext.w	d0
 	bra	brief_commander

@@ -260,6 +260,12 @@ main:
 	else
 	ifnd	START_MISSION		; (test : no briefing)
 	bsr	briefing_play
+	lea	F_scramble,a0		; the take-off : the pilots run, the fighter in the hangar (scramble.i)
+	bsr	logique
+	endc
+	ifd	START_SCRAMBLE		; (test, with START_MISSION : the take-off, then the mission)
+	lea	F_scramble,a0
+	bsr	logique
 	endc
 	endc
 .nb:
@@ -611,6 +617,8 @@ image_cine:
 	ifd	SCREEN8
 	bsr	disp_palette_write
 	endc
+	tst.w	cine_pace60
+	bne.s	.pace
 .w:	bsr	clock50
 	move.l	d0,d1
 	sub.l	last,d1
@@ -621,6 +629,25 @@ image_cine:
 .ok:	move.l	d0,last
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
+.pace:	bsr	clock50			; (cine_pace60 : an image every n ticks of 60 Hz, in 1/300 s : the
+	mulu.l	#6,d0			;  take-off, 5 like the original on its PC of reference)
+	move.w	cine_pace60,d1
+	mulu.w	#5,d1
+	add.l	cine_due,d1
+	move.l	d0,d2
+	sub.l	#30,d2			; (late by 0.1 s, or the first image : from now)
+	cmp.l	d2,d1
+	bge.s	.d
+	move.l	d0,d1
+.d:	move.l	d1,cine_due
+.w2:	bsr	clock50
+	mulu.l	#6,d0
+	cmp.l	cine_due,d0
+	bge.s	.ok2
+	bsr	vsync
+	bra.s	.w2
+.ok2:	bsr	clock50
+	bra.s	.ok
 
 ; Wait of the debriefing (hook_wait, 0x7adb) : d0.w = ticks of 60 Hz, or a key newly
 ; pressed (the keys already held, or those of the autotest, do not count) ; image shown first.
@@ -2553,6 +2580,7 @@ msg_vt:		dc.b	", wrong pixels : ",0
 	include	"ejection.i"
 	include	"landing.i"
 	include	"debriefing.i"
+	include	"scramble.i"
 	include	"mission_end.i"
 	include	"funeral.i"
 	include	"title_menu.i"
@@ -2678,6 +2706,8 @@ at_held:	ds.b	128		; keys held at the start of the wait of the debriefing (wait_
 screen_back:	ds.l	1		; being drawn
 last:	ds.l	1		;  of the last turn (steps of 2 ticks)
 turns:		ds.l	1		; turns played (launch included)
+cine_pace60:	ds.w	1		; image_cine : 0 an image every 2 ticks of 50 Hz, else every n ticks of 60 Hz
+cine_due:	ds.l	1		;  (the next one, in 1/300 s)
 credit:		ds.l	1		; time not yet played, in instructions of the original (fly)
 cost_last:	ds.l	1		; cost of the last turn (turn_cost)
 fly_ticks:	ds.l	1		; ticks of 50 Hz spent in the flight loop (84B4)

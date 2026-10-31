@@ -10,7 +10,8 @@
 
 	section	text
 
-; Reads the files -> d0 = 0, or the address of the error's message (a file missing or too big).
+; Reads the files -> d0 = 0, or the address of the error's message ; a file missing or of another size : the
+; installation again (data_install).
 data_load:
 	movem.l	d1-d7/a0-a6,-(sp)
 	clr.w	-(sp)			; WCDATA\STATE.DAT there ? (Fsfirst) Else the installation
@@ -55,21 +56,8 @@ data_load:
 	bra.s	.f
 .ok:	moveq	#0,d0
 	bra.s	.r
-.miss:	lea	df_t_miss(pc),a0
-	bra.s	.e
-.size:	lea	df_t_size(pc),a0
-.e:	lea	df_msg,a1		; message : text, then the name
-.c:	move.b	(a0)+,(a1)+
-	bne.s	.c
-	subq.l	#1,a1
-.n:	move.b	(a3)+,(a1)+
-	bne.s	.n
-	subq.l	#1,a1
-	lea	df_t_end(pc),a0
-.d:	move.b	(a0)+,(a1)+
-	bne.s	.d
-	lea	df_msg,a0
-	move.l	a0,d0
+.miss:					; a file missing or of another size (a new version of the program) :
+.size:	bsr	data_install		;  the installation again, from the copy next to the program
 .r:	movem.l	(sp)+,d1-d7/a0-a6
 	rts
 
@@ -193,9 +181,6 @@ df_n_mission:	dc.b	"WCDATA\MISSION.DAT",0
 df_n_images:	dc.b	"WCDATA\IMAGES.DAT",0
 df_n_music:	dc.b	"WCDATA\MUSIC.DAT",0
 df_n_geom:	dc.b	"WCDATA\GEOMTAB.DAT",0
-df_t_miss:	dc.b	13,10,13,10,"File missing : ",0
-df_t_size:	dc.b	13,10,13,10,"File of an unknown size : ",0
-df_t_end:	dc.b	13,10,"(the data made from your copy of the game : see readme.txt)",13,10,0
 df_dir:		dc.b	"WCDATA",0
 df_t_inst:	dc.b	27,"Y",32+18,32,"Converting your copy of Wing Commander (once) :",13,10,0   ; (row 18 : below
 										;  the screen of the machine)

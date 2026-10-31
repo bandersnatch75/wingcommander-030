@@ -1232,4 +1232,13 @@ in `CLAUDE.md` (Architecture decisions).
   fight, as in the bench. The AUTOTEST variants keep 25 fixed steps/s (`FIXED_RATE` : their references ; VOLAC
   identical to the pixel). Still at a step every two ticks : the cinematics, the launch outside `fly`, the
   attract demo.
+- **2026-10-31 : the missing parts seen on the real Falcon against the original** (owner : all of them, one test
+  on the machine at the end). Red flash : the display `[7A46]` (a DAC register) was without effect ; the logic
+  now passes its arguments (`disp_arg`, `disp_col` in ia.i : the dispatcher of the displays keeps no
+  register) and `disp_7a46` (cockpit.i) changes the palette only if the colour does. Music of the briefing :
+  0x19 at scene 0, 0x1A at scene 5 (briefing.i). Take-off (`scramble.i`, analysis.md "Take-off") : 0x3906a
+  and 0x397f8 between the briefing and the launch, SCRAMBLE.VGA blocks 0 and 2 added to IMAGES.DAT (4.44 MB ;
+  the 68030 converter identical to the bit) ; its images at the original's rate (`cine_pace60` = 5 ticks of
+  60 Hz, measured). A file of WCDATA missing or of another size (a new version) : the installation again,
+  from the copy (datafiles.i), no longer an error.
 

@@ -1689,6 +1689,8 @@ F_556c:
 .b:	cmp.w	#$13,d0
 	bne	.f
 	subq.w	#4,$9efc(a5)
+	move.l	#$9efc,disp_arg		; (for the display : components 9EFC, colour 191 : the view's
+	move.w	#191,disp_col		;  background, red after an impact)
 	move.l	#$7a46,d0
 	bra	call_display
 .f:	rts

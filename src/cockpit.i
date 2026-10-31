@@ -176,6 +176,28 @@ disp_fill_view:
 	bsr	col_bg
 	bra	tm_fill
 
+; [7A46] (TM.DRV entry 5 : a DAC register) : disp_arg = address of the components (3 words of 6 bits), disp_col
+; = the colour (ia.i, set by the logic) : lights of the cockpit (A868 + 6 k, colours 185-190), background of the view after an impact (9EFC,
+; colour 191 : the red flash). The palette changed only if the colour does (the lights : at each step).
+disp_7a46:
+	move.l	disp_arg,d1
+	move.w	disp_col,d2
+	lea	disp_dac,a0
+	and.w	#$ff,d2
+	mulu.w	#3,d2
+	add.w	d2,a0
+	moveq	#3-1,d2
+.c:	move.b	1(a5,d1.l),d0
+	and.b	#$3f,d0
+	cmp.b	(a0),d0
+	beq.s	.n
+	move.b	d0,(a0)
+	move.w	#1,disp_dac_change
+.n:	addq.l	#1,a0
+	addq.l	#2,d1
+	dbra	d2,.c
+	rts
+
 ; 0x30325 (jump out) : the view filled with 2E17 (the original : [7A5E](A812, [2E17])).
 disp_flash:
 	move.w	#C_VIEW,p_desc
@@ -1783,6 +1805,7 @@ disp_hash_init:
 disp_skipped:				; (turns without a frame : nothing)
 	dc.l	$8818,$8939,$6BAE,$23DCC,$53BB,$23DE7,$7A76,$8897,0
 disp_table:
+	dc.l	$7A46,disp_7a46
 	dc.l	$5415,disp_fill_view
 	dc.l	$7A5E,disp_fill_view
 	dc.l	$8818,disp_8818

@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Main program (to replace by the game) and test variants (build/tests/)
 GAME   := DEMO
-TESTS := CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT
+TESTS := CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC
 
 all: build/$(GAME).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -98,7 +98,7 @@ build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/state68.py tools
 # VOLA : simulated commands (captures)
 VOL_DEPS := src/flight_game.s src/rate.i src/flight.i src/ia.i src/combat.i src/loop.i src/mission.i src/asteroids.i src/inputs.i \
 	src/ikbd.i src/falcon.i build/data/datasizes.i src/datafiles.i src/convert.i build/data/convtab.i $(SCL_SRC) src/pilots.i \
-	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
+	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/scramble.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
 	src/music.i src/sound.i build/data/music.bin \
 	build/data/c2p8.i
 build/tests/VOL.PRG: $(VOL_DEPS)
@@ -130,6 +130,9 @@ build/tests/VOLBR.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DBRIEFING=1
 build/tests/VOLBR.PRG: $(VOL_DEPS)
 build/tests/VOLB.PRG: OPTS := -DBENCH=1
 # VOLBS : the same with the MT-32's player (772C = 1 : the sound's director, sound effects, Timer A, MIDI)
+# VOLSC : the take-off (scramble.i) at once, then Enyo 1
+build/tests/VOLSC.PRG: OPTS := -DSTART_MISSION=1 -DSTART_SCRAMBLE=1 -DNO_MUSIC=1
+build/tests/VOLSC.PRG: $(VOL_DEPS)
 # VOLRT : the rate of the original (variable) : Enyo 1 at once, no input, turns at $3f0 (scripts/memtrace.sh)
 build/tests/VOLRT.PRG: OPTS := -DSTART_MISSION=1 -DRATE_TRACE=1 -DNO_MUSIC=1
 build/tests/VOLRT.PRG: $(VOL_DEPS)
@@ -162,7 +165,7 @@ build/tests/VOLBV.PRG: $(VOL_DEPS)
 build/tests/BORDT.PRG: src/border_t.s src/falcon.i
 # CONVT : test of the 68030 converter (src/convert.i ; scripts/conv_test.sh : CONV\*.DAT against WCDATA\*.DAT)
 build/tests/CONVT.PRG: src/convt.s src/convert.i build/data/convtab.i
-build/data/convtab.i: tools-py/wc/make_convtab.py tools-py/wc/start_state.py tools-py/wc/state68.py
+build/data/convtab.i: tools-py/wc/make_convtab.py tools-py/wc/start_state.py tools-py/wc/state68.py tools-py/wc/make_images.py tools-py/wc/make_mission.py
 	$(PY) tools-py/wc/make_convtab.py
 # the data of the player's copy, read at the start (src/datafiles.i) : WCDATA\*.DAT and their sizes
 build/data/datasizes.i: tools-py/wc/make_datafiles.py build/data/flight_state.bin build/data/mission.bin \

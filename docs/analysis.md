@@ -1347,6 +1347,30 @@ Read in the code, to model piece by piece (same method : `ia.py`, `check_ia.py`,
   player placed in front of the carrier) : `0x392a5` (580 calls), `0x39424`, `0x30d62`, `0x2988d` (view
   15), `0x2acf9`, `0x2a1bd`, `0x3f459` : 0 difference ; 68030 against the model (`LANDING=30 aff68.py c 100`) :
   185 images, 0 different.
+- **Take-off** (2026-10-31 ; `0x40514`, after the briefing `0x35c61(series, mission)` : `0x3906a`, then `C242` =
+  class of the player's record (`6E80 + 0x2A [9560]`), then `0x397f8` ; overlay `0x38ea0`). **`0x3906a`** : music
+  0x1B (`0x7cc4` or `0x3f764`, then `0x7eeb(0x1B, 1, -1)`), `0x542b`, SCRAMBLE.VGA block 0 (`9AC8`), heads
+  variant `9AD2` = (`0xae06()` + 3) & 3, sound `0x586` (vol 0x40, pan 0x40, id 10, prio 5) ; `0x38ea0(24)` :
+  per image (`B0` / `B2`) 4 panels of the corridor (images 0, 1, 0, 1 at `201C` + 320 k), pilot `200E` at
+  (`2018`, 0x7F - bottom of the image : `0xd565(3)`) and its head `[2010 + 2 v]`, pilot `200F` at (`201A`, 0x89 -
+  bottom) and its head `[2011 + 2 v]`, `0x54f8` ; images 7-0x13 ; each step `201C` -12, `2018` +2, `201A` +3 ;
+  then 24 images at the door (panels of image 2, pilots 0x15-0x1A at y -14), `0x38ea0(24)` again ; sound
+  released (`0x8494`), `0x5490`. **`0x397f8`** : `9AE4` = `9B10` = `9ADE` = 0, `9AEC` = -1000 ; images : fighter
+  (file class + 0x11, block 8), SCRAMBLE.VGA blocks 1 (hangar), 2 (pilot, image `9AE4`), 3 (support `9B10`), 4
+  (sprites 0, 2, 3, 4 by `0x39424`) ; start by the class (jump table `cs:0xdad` : fighter `9AB8` / `9ABA`, canopy
+  `9ACC` / `9ACE`, class 0 : angle `9AEA` = 316) ; `0x394d3` : 10 images (up and forward), 27 (forward, pilot
+  `9AE4` + 1, support up to 0x19), then 23 (table `cs:0xda5` : class 0 canopy turned + 2, classes 1-3 slid - 2,
+  class 2 at the 0x15th : down ; support up to 0x23), sounds `0x59e`, `0x58e`, `0x596` (pan by `9ACC`), wait
+  `0x7adb(60)` ; `0xb76f`, `0x5490` ; music stopped if `9D86` = 0. Esc (`0268:0023`) ends each part. **Rate** :
+  132 images in 610 ticks of 60 Hz (an image every ~5 ticks : the cost of the panels on the PC of reference).
+  Falcon : `scramble.i` (`VOLSC.PRG`), images through `image_cine` at `cine_pace60` = 5 ; same sequence as
+  the bench's captures (not compared to the pixel).
+- **Music of the briefing** (2026-10-31) : scene 0 (`0x33c57`) calls `0x7eeb(0x19, 1, -1)`, scene 5 (`0x33e5e`)
+  `0x7eeb(0x1A, 1, -1)` (bench : ticks 2 324 and 7 371 of the campaign's path).
+- **Red flash at an impact** (2026-10-31) : the view's background is colour 191 ; `0x556c` (view 0x13) calls
+  `[7A46]` (TM.DRV entry 5 : a DAC register) with the components at `9EFC` (0x30 at an impact, - 4 per
+  step : red fading) ; `0x55be` does the same for the lights (components `A868 + 6 k`, colours 185-190).
+  `2E25` is never written.
 - **Debriefing** (2026-10-28 ; after the landing : `AE` = 0, `662E` = -1, `0x3f63c` (end of the
   mission : to do), then `0x39c55(0x6f38())`). **`0x6f38`** : state of the fighter 0 to 3 (failures `C17A`
   x 5, + fuel lost `D22C` x 30 / class `+0x10`, + 2 x sum of the 4 lost armours (`C85E`...)
