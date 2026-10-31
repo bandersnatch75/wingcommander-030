@@ -1397,5 +1397,13 @@ in `CLAUDE.md` (Architecture decisions).
   elevation 60 to -60 x 12 directions, cos / sin of 30 degrees x 256, product sign x (|a| |b| >> 8)) = the original's
   124 vectors ; state_falcon fills them (model, aff68), the 68030 copies `build/data/view_vectors.i` (make_vol.py
   vectors) at state_start (STATE.DAT unchanged : no reinstallation). aff68 c 1 500, AUTO=30 (cinematic : 0
-  different image), TrainSim : 0 difference ; Hatari : VOLAU's ships horizontal.
+  different image), TrainSim : 0 difference ; Hatari : VOLAU's ships horizontal.- **2026-10-31 : the right screen after a fight ; the faces (owner)** : in the bench (the original, a fight of the
+  campaign, the right screen's modes BF3A traced, the callers by the stack) : back to the navigation (mode 5) by
+  the key A (0x6448 : 0x24c6d(1, 5) before the autopilot, even refused), to the target (3) by the fire (0x59ea) :
+  the same in the 68030 (aff68 KEYS T then A : 3 then 5). The target destroyed in mode 3 (0x2575d : state 9) :
+  C284 = -1, 0x221a9 (1), the mode kept (was NONMOD 87) : done (model, 68030 ; aff68 c 1 000 : 0 difference). The
+  automatic return the owner saw : to be described (A pressed ? another moment ?). The faces of the radio
+  messages : the original shows them with AE0 set and ADF = 0 (EMS : the bench has none, "No Expanded Memory") :
+  0x26058 loads blocks 0, 9 and 0xB of file 0xB and the speaker's (8E90 + 4 B08), the right screen in mode 6
+  (0x24a1f : NONMOD 89), given back by 0x25fb7 / 0x26004 (NONMOD 136, 137) : a feature of its own, like the hands.
 

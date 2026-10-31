@@ -525,10 +525,12 @@ def F_25480(m):
 def F_2575d(m):
     """Right screen, mode 3, at each turn : redrawn (0x25480) if the target has changed or one frame
     in 8 ; distance (field 1 : TOO FAR beyond 30000, ----- m outside the view) ; end of the
-    blinking of the locking."""
+    blinking of the locking ; the target destroyed : C284 = -1, redrawn at the next image."""
     si = s8(m.b(0xC284))
-    if m.w(STATE + 2 * si) == 9:
-        raise ia.NotModelled("target detruite (0x221a9)")
+    if m.w(STATE + 2 * si) == 9:            # target destroyed : no more target, the screen redrawn
+        m.sb(0xC284, 0xFF)                    #  (0x221a9 (1)), mode kept
+        m.sw(0xCA46 + 2, 0)
+        return
     if si != -1 and m.w(TYPE + 2 * si) < 0xC:
         m.sb(0xC284, 0xFF)
         si = -1

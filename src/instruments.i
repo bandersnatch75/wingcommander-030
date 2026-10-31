@@ -1747,7 +1747,9 @@ target_2575d:
 	bsr	rect_215e6
 	clr.w	$6636(a5)
 .f:	LEAVE
-.nm:	NONMOD	87			; (target destroyed 0x221a9)
+.nm:	st	$C284(a5)		; target destroyed : no more target, the screen redrawn at the next
+	clr.w	$CA48(a5)		;  image (0x221a9 (1)), the mode kept
+	bra	.f
 
 ; 0x225d3 : left screen, mode 1 (weapons)
 weapons_225d3:
