@@ -1345,5 +1345,7 @@ in `CLAUDE.md` (Architecture decisions).
   the loader is still running and takes the stream as blocks (desynchronised). Likely : the boot of the 56001
   reads 512 words ; EmuTOS's Dsp_ExecBoot pads the 34 words of the loader, TOS 4.04 seemingly not : the first
   478 words of geom.dsp go into the boot. `dg_load` now gives Dsp_ExecBoot 512 words (the loader, then zeros =
-  nop). Tempest's `-DDSP_CALC` (the same loader, never tried on the machine) has the same problem.
+  nop). Tempest's `-DDSP_CALC` (the same loader, never tried on the machine) has the same problem.  Kit 20:40 : ISR 0E : the padding works, geom.a56 runs (HF2) and is back in its loop, but no answer reaches
+  the 68030. Markers now : 1 started, 2 a turn, 3 an answer queued, 0 a word sent by the transmitting
+  interrupt ; DG_DIAG's "address" : words read from the DSP, ISR, the object of dg_object.
 

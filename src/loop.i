@@ -1463,7 +1463,9 @@ DG_WAIT	macro
 	bne.s	.o\@
 	subq.l	#1,dg_cnt
 	bne.s	.\@
-	move.l	$ffffa200.w,dg_regs	; (ICR, CVR, ISR, IVR : "address" of the message)
+	move.l	$ffffa200.w,dg_regs	; ("address" of the message : words read from the DSP (16 bits), ISR,
+	move.w	dg_nread+2,dg_regs	;  then d4.b : the object in dg_object)
+	move.b	d4,dg_regs+3
 	illegal
 .o\@:	move.l	#DG_LIMIT,dg_cnt
 	else
@@ -1475,6 +1477,7 @@ DG_LIMIT	equ	3000000		; (~2 s of polls)
 	section	data
 dg_cnt:		dc.l	DG_LIMIT
 dg_regs:	dc.l	0
+dg_nread:	dc.l	0
 	section	text
 	endc
 DGE	macro
@@ -1484,6 +1487,9 @@ DGE	macro
 DGL	macro
 	DG_WAIT	0
 	move.l	HOST_DATA.w,\1
+	ifd	DG_DIAG
+	addq.l	#1,dg_nread
+	endc
 	endm
 F_28d7b_dsp:
 	ENTER_L 0
@@ -1710,6 +1716,9 @@ dg_write_v:				; vector a0 (3 longs)
 dg_read:
 	DG_WAIT	0
 	move.l	HOST_DATA.w,d0
+	ifd	DG_DIAG
+	addq.l	#1,dg_nread
+	endc
 	and.l	#$ffffff,d0
 	rts
 dg_lire32:
