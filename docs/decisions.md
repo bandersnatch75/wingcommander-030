@@ -1451,5 +1451,10 @@ in `CLAUDE.md` (Architecture decisions).
   frames/s for 19.2 steps/s. `-DRATE_SLACK=n` : the credit per tick x (100 - n) % (the reference PC n % slower) ;
   `VOLS15.PRG` (the game, n = 15 : a step of the fight may last ~61 ms : all drawn, ~18 frames/s, the game 15 %
   slower than the original on the PC of 1990 ; the quiet flight 53 ms against the Falcon's ~61) : the owner chooses
-  by playing.
+  by playing.- **2026-11-01 : more fluidity** : Hatari's profile of the fight as the game is (su_copy 6.4 %, flight_length_r 4.8,
+  disp_convert 3.4, the DSP's side F_28d7b_dsp + dg_object 6.4, tx_chr 2.8, surface 2.4, mark_zone 2.2...) : flat,
+  loops already worked on. `-DINSTR_EVERY=n` (with INSTR_HALF) : the instruments one drawn frame in n (the same
+  disp_24bba_logic for the others) ; Hatari, the fight : 0x24bba 4.62 -> 3.37 ms, a drawn turn 28.45 -> 27.25 ;
+  on the machine ~ -2.5 ms : ~52 ms, the original's pace without steps without a frame. `VOLI3.PRG` (the game),
+  `VOLMFI3.PRG` (its measure) in the kit : the owner chooses (radar and gauges ~6 times a second).
 

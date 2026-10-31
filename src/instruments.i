@@ -2077,9 +2077,16 @@ ih_phase:	ds.b	1
 disp_24bba:
 	ifd	INSTR_HALF		; (-DINSTR_HALF, 68030 : one drawn frame in two, only what changes the
 	tst.b	instr_half		;  state of the game : disp_24bba_logic, as for a turn without a
-	beq.s	.d			;  frame ; the instruments then show the previous frame's values)
+	beq.s	.d			;  frame ; the instruments then show the previous frame's values ;
+	ifd	INSTR_EVERY		;  -DINSTR_EVERY=n : one in n)
+	addq.b	#1,ih_phase
+	cmp.b	#INSTR_EVERY,ih_phase
+	blo	disp_24bba_logic
+	clr.b	ih_phase
+	else
 	not.b	ih_phase
 	beq	disp_24bba_logic
+	endc
 .d:
 	endc
 	SUBP	target_240b1,0

@@ -37,7 +37,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLMFG.PRG "$ROOT"/build/tests/VOLMFGD.PRG \
    "$ROOT"/build/tests/VOLMFGN.PRG "$ROOT"/build/tests/DSPT.PRG \
    "$ROOT"/build/tests/VOLMFH.PRG "$ROOT"/build/tests/VOLMFB.PRG \
-   "$ROOT"/build/tests/VOLS15.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLS15.PRG "$ROOT"/build/tests/VOLI3.PRG "$ROOT"/build/tests/VOLMFI3.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
@@ -94,6 +94,8 @@ V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~
     (Pause only if seen twice : does the joypad answer like the keyboard now ? did a "pause" box flash before ?).
     Kit 23:50+ : the joypad sampled at each VBL (VOL.PRG). VOLS15.PRG : the game with the pace 15 % slower than the
     reference PC (no steps without a frame in the fights) : play a fight with VOL.PRG then VOLS15.PRG, which is better ?
+    VOLI3.PRG : the game with the instruments one frame in three (radar, gauges ~6 times a second) ; VOLMFI3.PRG :
+    its measure in the fight (photo of the MEASURE lines ; VOLMFH : 54.6 ms per drawn turn).
     Note all the MEASURE lines of both (a photo) : the cost of a fight and the gain of the 8-bit screen.
 VOLBEM.PRG : VOLB with the hands and the faces (-DEMS_ON ; the game : 68040 / 68060 only ; their cost : VOLBEM against VOLB).
 VOLDG.PRG : the game with the exception traps (3 s of red, green, blue bands at the start). If VOL.PRG
