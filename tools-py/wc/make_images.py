@@ -113,7 +113,7 @@ def main():
     entries.append((0xFFFF, 0, 1, tm[0x4819:0x4819 + 256]))
     entries.append((0xFFFF, 1, 1, bytes(v >> 2 for v in d[k:k + 768])))
     import state68
-    entries.append((0xFFFF, 2, 1, b"".join(struct.pack(">3H", a, n, t) for a, n, t in state68.state_map())
+    entries.append((0xFFFF, 2, 1, b"".join(struct.pack(">3H", a, n, t) for a, n, t in state68.map_runs())
                     + struct.pack(">H", 0)))
     cos, sin = scale.tables_trigo()
     entries.append((0xFFFF, 3, 1, bytes(cos) + bytes(sin)))

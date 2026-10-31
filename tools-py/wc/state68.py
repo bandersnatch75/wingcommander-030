@@ -298,6 +298,18 @@ def state_map():
 VIEWS_HORNET = (0xE464, 3704 // 2, 2)
 
 
+def map_runs():
+    """The map as runs [address, count, size] (sorted, the neighbours of the same size merged) : the
+    converter's table (make_convtab.py), the block $FFFF 2 of images.bin (init_map, departure.i)."""
+    r = []
+    for a, n, t in sorted(state_map()):
+        if r and r[-1][2] == t and r[-1][0] + r[-1][1] * t == a:
+            r[-1][1] += n
+        else:
+            r.append([a, n, t])
+    return r
+
+
 def convert(d, smap=None, views=False):
     """68000 image (64 KB) from a little-endian DGROUP (and conversely : swapping twice
     the same fields gives back the starting image). views : table of the views of the Hornet converted even
