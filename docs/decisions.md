@@ -1255,4 +1255,9 @@ in `CLAUDE.md` (Architecture decisions).
   `ex_trap`, flight_game.s ; the DIAG variants keep diag.i's) : the stack of main again, the MFP's in-service
   bits cleared, the normal exit of the game (sound, DSP, palette, keyboard, video) and the message "Exception n,
   PC +x (position in a -L listing), address a" (a key). `VOLEX.PRG` (`-DTEST_EXCEPTION=100`) : checked.
+- **2026-10-31 : three branches of the player's keys ported** (owner : the ones a tester meets at once) : P (103,
+  the pause : the original's box, to the pixel ; the key that ends it is awaited released, else P still held
+  pauses again), Return with a weapon of type 0x21 (104, `0x303cf`), the camera on the missile (108, F8 then Return :
+  view 6). The hash of the displays (cockpit.i) : 128 entries (64 : a collision with `$62AF`). Next : measure in the
+  bench which of the other branches not modelled the original takes in fights (`docs/analysis.md`).
 

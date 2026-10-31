@@ -152,6 +152,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   25 fixed steps/s ; `VOLRT.PRG` + `ZONE='$3f0-$3f8' scripts/memtrace.sh` : turns and ticks ; `RATE=1 check_ia.py` :
   the original's steps per second) ;
   the take-off (`src/scramble.i`, after the briefing ; `-DSTART_SCRAMBLE` with START_MISSION : `VOLSC.PRG`) ;
+  the pause (P : `disp_62af`, `pause_wait` ; `VOLPZ.PRG` : P at turn 40, waiting) ; `VOLEX.PRG` : the exception traps ;
   keys 1 to 4 : TrainSim against opponent n ; Esc : exit ; `MENU=1 aff68.py` : menu compared
   with the model `title_menu.py`) ; without display : opponent chosen by 1 to 4 in the first 2
   seconds, or 5 : mission 1 of the campaign

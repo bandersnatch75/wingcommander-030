@@ -853,7 +853,15 @@ F_6347:
 	bra	.b6
 .k5:	cmp.w	#$19,d5
 	bne	.k6
-	NONMOD	103			; pause
+	tst.b	bc_keyboard		; P : pause (0x62af ; Ctrl P : without the box), then 0xee5e(1)
+	seq	d0
+	and.w	#1,d0
+	move.w	d0,disp_col
+	move.l	#$62af,d0
+	bsr	call_display
+	move.w	#1,$84c4(a5)
+	clr.l	$84b8(a5)
+	bra	.b6
 .k6:	cmp.w	#$1c,d5			; Return : missile or decoy
 	bne	.k7
 	tst.w	d4

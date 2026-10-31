@@ -329,7 +329,44 @@ def _7a46(m, a=None, c=None):
         m.dac[3 * c + k] = m.w(a + 2 * k) & 0x3F
 
 
+def _62af(m, msg=1):
+    """0x62af (P : pause ; msg 0 : Ctrl P, the wait only) : the box of 0x37b40 on the screen (frame 2E1A, inside
+    2E18, "GAME PAUSED" (DGROUP:221) centred, font 1, colours 2E17 / 2E18 ; x 159 - w / 2 to 161 + w / 2, w its
+    width ; lines of 1E5C : 40 to 60), a key awaited (0x6137 ; VOL.PRG : hook_pause), the screen given back
+    (0x37c59). What stays : the context and the descriptor of the box (FD80, FDA0 : like the 68030 ; the
+    original's window is elsewhere), the variables of the paragraph (80E2...)."""
+    if not msg:
+        return
+    import wctext as T
+    scr = bytes(self_screen(m))
+    old = m.w(0x80CC)
+    c, d = 0xFD80, 0xFDA0
+    mission.F_74e5(m, c, 1, m.b(0x2E17) & 0xFF, m.b(0x2E18) & 0xFF)
+    f = m.lin(m.l(c + 6))
+    w = sum(m.ram[f + 4 + ch] for ch in b"GAME PAUSED")
+    x0, x1 = 159 - w // 2, 161 + w // 2
+    y0, y1 = m.w(0x1E5E), m.w(0x1E62)
+    for k in range(16):
+        m.sb(d + k, m.b(0x9EA2 + k))
+    for k, v in enumerate((x0, y0, x1, y1)):
+        m.sw(d + 4 + 2 * k, v)
+    P.tm_fill(m, d, m.b(0x2E1A) & 0xFF)
+    P.tm_fill(m, d, m.b(0x2E18) & 0xFF, (x0 + 1, y0 + 1, x1 - 1, y1 - 1))
+    m.sw(c, d)
+    m.sw(c + 2, x0)
+    m.sw(c + 4, y0 + 6)
+    m.sb(c + 0x10, 2)
+    T.paragraph(m, (DS << 16) | 0x221)
+    self_screen(m)[:] = scr
+    m.sw(0x80CC, old)
+
+
+def self_screen(m):                        # (the VGA screen : A000:0000, 64 000 bytes)
+    return memoryview(m.ram)[0xA0000:0xA0000 + 64000]
+
+
 DISPLAYS = {
+    0x62AF: _62af,
     0x7A46: _7a46,
     0x3F068: lambda m, c: cockpit.F_3f068(m, c),
     0x3EA73: lambda m, v: instruments.F_3ea73(m, v),

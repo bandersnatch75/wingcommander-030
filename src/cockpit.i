@@ -198,6 +198,130 @@ disp_7a46:
 	dbra	d2,.c
 	rts
 
+; 0x62af (P : pause ; disp_col 0 : Ctrl P, the wait only) : the box of 0x37b40 on the screen (frame 2E1A, inside
+; 2E18, "GAME PAUSED" (DGROUP:221) centred, font 1, colours 2E17 / 2E18 ; x 159 - w / 2 to 161 + w / 2, w its
+; width ; lines of 1E5C (PC words) : 40 to 60 ; context FD80, descriptor FDA0), a key awaited (0x6137 :
+; hook_pause), the screen given back (0x37c59). Model : world._62af.
+PZ_CTX		equ	$FD80
+PZ_DESC		equ	$FDA0
+disp_62af:
+	ENTER
+	tst.w	disp_col
+	beq	.wait
+	move.w	TX_CTX(a5),-(sp)
+	lea	PZ_CTX(a5),a0
+	moveq	#1,d0
+	move.b	$2e17(a5),d1
+	move.b	$2e18(a5),d2
+	bsr	F_74e5
+	lea	$221(a5),a2		; width of the text (0xd20d)
+	moveq	#0,d4
+.wl:	move.b	(a2)+,d0
+	beq.s	.we
+	bsr	tx_width_chr
+	add.w	d0,d4
+	bra.s	.wl
+.we:	lsr.w	#1,d4
+	move.w	#161,d6			; x1
+	add.w	d4,d6
+	neg.w	d4
+	add.w	#159,d4			; x0
+	moveq	#0,d5			; y0, y1 : PC words at 1E5E, 1E62
+	move.b	$1e5f(a5),d5
+	lsl.w	#8,d5
+	move.b	$1e5e(a5),d5
+	moveq	#0,d7
+	move.b	$1e63(a5),d7
+	lsl.w	#8,d7
+	move.b	$1e62(a5),d7
+	move.w	#C_SCREEN,p_desc	; the screen under the box kept
+	clr.w	p_dclip
+	bsr	surface
+	move.l	s_base,a0
+	move.w	d5,d0
+	mulu.w	#320,d0
+	add.l	d0,a0
+	add.w	d4,a0
+	lea	pz_save,a1
+	move.w	d7,d1
+	sub.w	d5,d1
+.s:	move.w	d6,d0
+	sub.w	d4,d0
+	move.l	a0,a2
+.s1:	move.b	(a2)+,(a1)+
+	dbra	d0,.s1
+	lea	320(a0),a0
+	dbra	d1,.s
+	lea	C_SCREEN(a5),a0		; descriptor of the box
+	lea	PZ_DESC(a5),a1
+	moveq	#16-1,d0
+.c:	move.b	(a0)+,(a1)+
+	dbra	d0,.c
+	lea	PZ_DESC(a5),a0
+	movem.w	d4-d7,4(a0)		; (x0, y0, x1, y1)
+	move.w	#PZ_DESC,p_desc
+	clr.w	p_dclip
+	moveq	#0,d0
+	move.b	$2e1a(a5),d0
+	move.w	d0,p_col
+	bsr	tm_fill
+	lea	PZ_DESC(a5),a0		; the inside
+	addq.w	#1,4(a0)
+	addq.w	#1,6(a0)
+	subq.w	#1,8(a0)
+	subq.w	#1,$a(a0)
+	moveq	#0,d0
+	move.b	$2e18(a5),d0
+	move.w	d0,p_col
+	bsr	tm_fill
+	lea	PZ_DESC(a5),a0
+	move.w	d4,4(a0)
+	move.w	d5,6(a0)
+	move.w	d6,8(a0)
+	move.w	d7,$a(a0)
+	lea	PZ_CTX(a5),a0		; "GAME PAUSED" (0x37ab9 : "%P")
+	move.w	#PZ_DESC,(a0)
+	move.w	d4,2(a0)
+	move.w	d5,d0
+	addq.w	#6,d0
+	move.w	d0,4(a0)
+	move.b	#2,$10(a0)
+	move.l	#(SEG_DS<<16)|$221,d0
+	bsr	txt_paragraph
+	bsr	.wt
+	move.w	#C_SCREEN,p_desc	; the screen given back, marked
+	clr.w	p_dclip
+	bsr	surface
+	move.l	s_base,a0
+	move.w	d5,d0
+	mulu.w	#320,d0
+	add.l	d0,a0
+	add.w	d4,a0
+	lea	pz_save,a1
+	move.w	d7,d1
+	sub.w	d5,d1
+.r:	move.w	d6,d0
+	sub.w	d4,d0
+	move.l	a0,a2
+.r1:	move.b	(a1)+,(a2)+
+	dbra	d0,.r1
+	lea	320(a0),a0
+	dbra	d1,.r
+	move.w	d5,d0
+	move.w	d7,d1
+	move.w	d4,d2
+	move.w	d6,d3
+	bsr	mark_zone
+	move.w	(sp)+,TX_CTX(a5)
+	LEAVE
+.wait:	bsr.s	.wt
+	LEAVE
+.wt:	move.l	hook_pause,d0		; 0x6137 : the screen shown, a key awaited (VOL.PRG)
+	beq.s	.wf
+	move.l	d0,a0
+	jsr	(a0)
+.wf:	rts
+
 ; 0x30325 (jump out) : the view filled with 2E17 (the original : [7A5E](A812, [2E17])).
 disp_flash:
 	move.w	#C_VIEW,p_desc
@@ -1682,7 +1806,7 @@ disp_hook:
 .t:	move.l	d0,d1			; entry of the hash table (disp_hash_init) : one read
 	lsr.l	#5,d1			; instead of going through disp_table (memory : the real 030 pays
 	eor.l	d0,d1			; for each access)
-	and.w	#63,d1
+	and.w	#127,d1
 	lsl.w	#4,d1
 	lea	disp_hash,a0
 	add.w	d1,a0
@@ -1741,7 +1865,7 @@ disp_hook_r:
 	move.l	d0,d1
 	lsr.l	#5,d1
 	eor.l	d0,d1
-	and.w	#63,d1
+	and.w	#127,d1
 	lsl.w	#4,d1
 	lea	disp_hash,a0
 	add.w	d1,a0
@@ -1763,12 +1887,12 @@ disp_hook_r:
 disp_nothing:
 	rts
 
-; hash table of the displays (64 entries of 16 bytes : offset, routine, rank * 8 in
-; disp_table ; empty : 0), key (offset ^ offset >> 5) & 63, without collision for disp_table (checked here :
+; hash table of the displays (128 entries of 16 bytes : offset, routine, rank * 8 in
+; disp_table ; empty : 0), key (offset ^ offset >> 5) & 127, without collision for disp_table (checked here :
 ; collision -> NONMOD 200).
 disp_hash_init:
 	lea	disp_hash,a0
-	move.w	#64*4-1,d0
+	move.w	#128*4-1,d0
 .z:	clr.l	(a0)+
 	dbra	d0,.z
 	lea	disp_table,a1
@@ -1778,7 +1902,7 @@ disp_hash_init:
 	move.l	d0,d1
 	lsr.l	#5,d1
 	eor.l	d0,d1
-	and.w	#63,d1
+	and.w	#127,d1
 	lsl.w	#4,d1
 	lea	disp_hash,a0
 	add.w	d1,a0
@@ -1805,6 +1929,7 @@ disp_hash_init:
 disp_skipped:				; (turns without a frame : nothing)
 	dc.l	$8818,$8939,$6BAE,$23DCC,$53BB,$23DE7,$7A76,$8897,0
 disp_table:
+	dc.l	$62AF,disp_62af
 	dc.l	$7A46,disp_7a46
 	dc.l	$5415,disp_fill_view
 	dc.l	$7A5E,disp_fill_view
@@ -1855,7 +1980,10 @@ am_loc:		ds.w	4
 disp_nb:		ds.b	16
 disp_skip:	ds.b	1		; 1 : turn without a frame (flight_game.s)
 	even
-disp_hash:	ds.l	64*4		; (disp_hash_init)
+hook_pause:	ds.l	1		; 0x6137 (P) : the screen shown, a key awaited (VOL.PRG : flight_game.s)
+pz_save:	ds.b	320*32		; the screen under the box of the pause
+	even
+disp_hash:	ds.l	128*4		; (disp_hash_init)
 	ifd	BENCH
 disp_prof:	ds.l	2*32		; (measure : Timer C ticks per entry of disp_table, 1 in 2)
 	endc

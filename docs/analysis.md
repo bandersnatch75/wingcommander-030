@@ -1347,6 +1347,25 @@ Read in the code, to model piece by piece (same method : `ia.py`, `check_ia.py`,
   player placed in front of the carrier) : `0x392a5` (580 calls), `0x39424`, `0x30d62`, `0x2988d` (view
   15), `0x2acf9`, `0x2a1bd`, `0x3f459` : 0 difference ; 68030 against the model (`LANDING=30 aff68.py c 100`) :
   185 images, 0 different.
+- **Pause, missiles, missile camera** (2026-10-31 ; keys of `0x6347`). **P** : `0x62af(Ctrl ? 0 : 1)` then
+  `0xee5e(1)` (`84C4` = 1, `84B8` = 0). `0x62af(1)` = `0x61db(9999, "GAME PAUSED")` : `0x37b40(1, text)` opens a box
+  (overlay `0x379c0` : window allocated at `1E64`, contexts stacked at `80CC`, the screen under it kept) : rectangle
+  of `1E5C` (24, 40, 296, 60 : PC words) all `2E16` first, then x `159 - w / 2` to `161 + w / 2` (w : width of the text,
+  `0xd20d`, font 1), frame `2E1A`, inside `2E18`, text "%P" (paragraph, centred) colours `2E17` / `2E18` at y0 + 6 ;
+  then `0x6137` : `0xee36(20)` (20 ticks), `0xa318`, `0xe86e` (a key awaited), `0x79fe` ; `0x37c59` : the box closed,
+  the screen given back (bench : 0 pixel changed by the pause ; DGROUP : the paragraph's variables `80E2`..., the
+  heap). `0x62af(0)` (Ctrl P) : `0x6137` only. Falcon : `disp_62af` (cockpit.i ; context FD80, descriptor FDA0) and
+  `pause_wait` (flight_game.s, hook_pause ; then the key released) ; `VOLPZ.PRG` : the box identical to the bench's
+  to the pixel (123 pixels of text, 160 of frame). **Return** with a weapon of type 0x21 chosen (`6632`) : `0x303cf(0)` :
+  the first weapon of category 0xA (word +2 of its ship_class) ready (+5 = 0), `0x2f782(i, k, type, 20)` ; for the
+  player `0x2f782` calls `0x2244c(k)` (cockpit's display of the departure, weapon removed, `6632` = -1, `0x24fad`)
+  instead of `0x2c9c0`. (The Hornet of the TrainSim has types 24 and 28 : Return there fires through `0x2f67e`, the
+  first weapon of category 11 : what we called "the decoy" is the missile.) **F8** (campaign) : `6643`, the camera
+  on the missile : Return then `0x2a1bd(6, s)` (`0x2a636` : full screen ; camera 600 along the missile's right, the
+  player's top, its front towards it, still ; `9EA0` = 0x20, `9150` = 0) ; each step `0x29cd5` : towards it ; far
+  (> 250) : speed = distance / (`9EA0` / 2) (`0x270da` : fdiv), `9EA0` - 1 down to 8 ; near : stays at 250 ; state 0 :
+  turns only ; the missile gone (`6626` = -1) : still, `0x2a1bd(0, 0)` 20 steps later (`9150`). check_ia (campaign,
+  F8 + Return) 0 gap ; aff68 0 difference.
 - **Take-off** (2026-10-31 ; `0x40514`, after the briefing `0x35c61(series, mission)` : `0x3906a`, then `C242` =
   class of the player's record (`6E80 + 0x2A [9560]`), then `0x397f8` ; overlay `0x38ea0`). **`0x3906a`** : music
   0x1B (`0x7cc4` or `0x3f764`, then `0x7eeb(0x1B, 1, -1)`), `0x542b`, SCRAMBLE.VGA block 0 (`9AC8`), heads

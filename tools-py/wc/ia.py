@@ -5461,8 +5461,10 @@ def F_6347(m):
         m.sl(SETPOINT, 0)
     elif k in (0x0F, 0x37):
         F_2fe88(m)
-    elif k == 0x19:
-        raise NotModelled("pause (0x62af)")
+    elif k == 0x19:                          # P : pause (0x62af ; Ctrl P : without the box), then 0xee5e(1)
+        m.display(0x62AF, 0 if ctrl else 1)
+        m.sw(0x84C4, 1)
+        m.sl(0x84B8, 0)
     elif k == 0x1C:
         if si and m.w(0x6632) != -1:
             if m.w(_weapon(0, m.w(0x6632)) + 1) == 0x21:

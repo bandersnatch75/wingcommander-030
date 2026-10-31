@@ -137,6 +137,7 @@ main:
 	move.l	#disp_hook,hook_display
 	move.l	#disp_hook_r,hook_fast
 	move.l	#image_cine,hook_image
+	move.l	#pause_wait,hook_pause	; (P : cockpit.i disp_62af)
 	move.l	#wait_db,hook_wait	; (debriefing : debriefing.i)	; (autopilot : autopilot.i ; death : death.i)
 	move.l	#fade_screen,hook_fade	; (death : death.i)
 	move.l	#esc_held,hook_esc	; (death : death.i, Esc shortens it)
@@ -704,6 +705,46 @@ state_start:
 	dbra	d0,.cp
 	lea	state_mem,a5
 	bra	flight_factors_ready
+
+	ifd	DISPLAY
+; 0x6137 (P : hook_pause) : the screen shown, 20 ticks of 60 Hz (0xee36), the keys held forgotten, a new key
+; awaited (0xe86e), then released (else P, still held, would pause again at the next step) ; the flight goes
+; on from now (last : no catching up), the pause counted in fly_ticks (84B4, real time).
+pause_wait:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	screen_front,a0
+	bsr	disp_convert
+	move.l	screen_front,a0
+	bsr	show_screen
+	ifd	SCREEN16
+	bsr	black_border
+	endc
+	bsr	clock50
+	move.l	d0,d7
+	moveq	#17,d6			; (20 ticks of 60 Hz)
+	add.l	d0,d6
+.w:	bsr	vsync
+	bsr	clock50
+	cmp.l	d6,d0
+	blt.s	.w
+	bsr	kb_reset
+.k:	bsr	vsync
+	bsr	kb_next
+	tst.w	d0
+	beq.s	.k
+.u:	bsr	vsync			; (released : all the keys)
+	lea	keys,a0
+	moveq	#128-1,d0
+.u1:	tst.b	(a0)+
+	dbne	d0,.u1
+	bne.s	.u
+	bsr	clock50
+	move.l	d0,last
+	sub.l	d7,d0
+	add.l	d0,fly_ticks
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+	endc
 
 ; Esc held (hook_esc : the cinematics of the flight) -> d0.w <> 0
 esc_held:
@@ -2176,6 +2217,10 @@ autotest:
 	endc
 	lea	keys,a0
 	move.l	turns,d0
+	ifd	PAUSE_TEST		; (VOLPZ : P at turn PAUSE_TEST : the box of the pause, no key after it)
+	cmp.l	#PAUSE_TEST,d0
+	seq	$19(a0)
+	endc
 	sf	KEY_UP(a0)
 	sf	KEY_SPACE(a0)
 	sf	KEY_RIGHT(a0)
