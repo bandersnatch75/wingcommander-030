@@ -1304,5 +1304,15 @@ in `CLAUDE.md` (Architecture decisions).
   miss per instruction), F_28d7b 3.7 %, v_frame_r 3.1 %, then many routines of 1 %. The 8-bit conversion is
   already by changed blocks of 32 pixels with a merge c2p (~5.5 instructions per pixel) : the cost is the number
   of blocks (moving stars and ships). `AP_REPEAT` (autopilot every 150 turns, no other input) : VOLMF's path,
-  also for `scripts/profile_flight.sh` (`OPTS="-DCAMPAIGN=1 -DAUTOPILOT=1 -DAP_REPEAT=1"`, VBL 1050-1600).
+  also for `scripts/profile_flight.sh` (`OPTS="-DCAMPAIGN=1 -DAUTOPILOT=1 -DAP_REPEAT=1"`, VBL 1050-1600).- **2026-10-31 : the instruments (0x24bba)** : already cached for the most part (gauges : `jg_image`, compiled
+  glyphs of the texts). Characters drawn per frame in the fight (`VOLMFS`, tx_prof) : the speeds and shields
+  (context 9EC4) 10, the right screen (9F24) 16. Cache of the fields (`field`, `fc_same` / `fc_set` : cells of
+  jg_cells after those of the gauges, JG_G ; dirty by jg_dirty like them) : a field drawn again only if its string,
+  context, background or end change or something wrote into its box ; skipped, the state is left as the drawing
+  leaves it (context x, p_col, p_clip, the surface of the fill). The speeds only (fields 2, 3) : the shields' fields
+  (4, 5) share pixels with their blinking gauges, drawn in turn by the original (gauge, then text) : skipping one
+  changes the result (aff68 c : turn 1886, pixel (103, 145) ; `PIXEL=x,y` / `PIXEL_DIRTY=1` of aff68.py : the writes of a
+  pixel, the calls of jg_dirty covering it). aff68 c 2000 (seeds 1-3) : 0 difference ; `-DNO_FIELD_CACHE`. Hatari :
+  VOLMF 35.8 -> 33.9 ms per drawn turn (noise ~0.5). The instruments have little left : the rest is the radar
+  (the original's maths per object) and the right screen's texts.
 

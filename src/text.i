@@ -85,6 +85,22 @@ tx_chr:
 	beq	tx_line
 	movem.l	d2/d4-d7/a2-a4,-(sp)
 	move.w	d0,d7			; character
+	ifd	PROF_SUB		; (measure : characters per context, tx_prof : 16 x (context, count))
+	movem.l	d0/a0,-(sp)
+	lea	tx_prof,a0
+	move.w	TX_CTX(a5),d0
+.pc:	tst.l	(a0)
+	beq.s	.pn
+	cmp.w	(a0),d0
+	beq.s	.pa
+	addq.l	#4,a0
+	cmp.l	#tx_prof+64,a0
+	blo.s	.pc
+	bra.s	.pz
+.pn:	move.w	d0,(a0)
+.pa:	addq.w	#1,2(a0)
+.pz:	movem.l	(sp)+,d0/a0
+	endc
 .r:	moveq	#0,d0			; (tx_ctx in place when the font is the same)
 	move.w	TX_CTX(a5),d0
 	lea	(a5,d0.l),a1
@@ -761,3 +777,9 @@ tx_pol_addr:	ds.l	1
 disp_recol:	ds.b	256		; recolouring of the characters (TM.DRV cs:0x4819)
 	even
 	section	text
+
+	ifd	PROF_SUB
+	section	bss
+tx_prof:	ds.l	16
+	section	text
+	endc

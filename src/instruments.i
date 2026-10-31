@@ -235,7 +235,7 @@ failures_2deda:
 jauge:
 	ENTER
 	moveq	#-1,d5			; cell of jg_image (two per gauge, 0-7 ; else without cache)
-	cmp.w	#JG_N/2,d0
+	cmp.w	#JG_G/2,d0
 	bhs.s	.c
 	move.w	d0,d5
 	add.w	d5,d5
@@ -319,8 +319,10 @@ jauge:
 ; position, the same image, and nothing else has written into its clipping since (jg_dirty, called
 ; by mark_zone, pixel_addr and su_copy) : same paint operations on the same area, same
 ; points. d0.w = cell (< 0 : tm_image) ; jg_image1 : part 1.
-JG_N		equ	16
-JG_T		equ	24		; descriptor (12 bytes), p_x/p_y, p_img, p_idx, valid, dirty
+JG_G		equ	16		; cells of the gauges, then 8 of the fields (field, fc_same)
+JG_N		equ	JG_G+8
+JG_T		equ	40		; descriptor (12 bytes), p_x/p_y, p_img, p_idx, valid, dirty ; (field :
+					;  string at 24)
 jg_image1:
 	tst.w	d0
 	bmi	tm_image
@@ -732,10 +734,11 @@ rect_215e6:
 ; absent), string of the DGROUP d1.w : text, then background (2E16) up to the end of the previous one
 field:
 	ENTER
+	move.w	d0,d7			; (cell of the field : JG_G + d0 & 7)
 	lsl.w	#3,d0
 	lea	$8D48(a5,d0.w),a4	; table of the field
 	cmp.w	#-$63,2(a4)
-	beq.s	.f
+	beq	.f
 	move.w	d1,d4
 	move.w	(a4),TX_CTX(a5)
 	moveq	#0,d0
@@ -743,6 +746,28 @@ field:
 	lea	(a5,d0.l),a3		; context
 	move.w	2(a4),2(a3)
 	move.w	4(a4),4(a3)
+	bsr	fc_same			; (same text, drawn and untouched since : the state only)
+	move.l	a0,d6			; (cell, or 0)
+	bne.s	.d
+	bsr	tx_ctx
+	bsr	tx_top
+	move.w	4(a4),d1
+	move.w	d1,d3
+	add.w	d0,d3
+	subq.w	#1,d3
+	move.w	6(a4),d0		; (x after the text : that of the previous time)
+	move.w	d0,2(a3)
+	move.w	d0,d2
+	move.w	#C_SCREEN,p_desc
+	moveq	#0,d5
+	move.b	$2E16(a5),d5
+	move.w	d5,p_col
+	movem.w	d0-d3,p_clip		; (rect_215e6 : a column, x = the end ; its surface : the
+	move.w	#1,p_dclip		;  state left as the drawing leaves it)
+	bsr	surface
+	clr.w	p_dclip
+	bra	.f
+.d:	move.l	d6,jg_owner		; (its own marks do not make it dirty)
 	move.w	d4,d0
 	bsr	ch_ds
 	bsr	txt_printf
@@ -752,6 +777,7 @@ field:
 	move.w	d1,d3
 	add.w	d0,d3
 	subq.w	#1,d3
+	move.w	d3,fc_y1
 	move.w	2(a3),d0
 	move.w	6(a4),d2
 	move.w	#C_SCREEN,p_desc
@@ -759,8 +785,141 @@ field:
 	move.b	$2E16(a5),d5
 	move.w	d5,p_col
 	bsr	rect_215e6
-	move.w	2(a3),6(a4)
+	bsr	txm_clear		; (its marks, before the owner is given up)
+	clr.l	jg_owner
+	move.w	2(a3),d0		; box of the cell : x of the field to max(end, previous end)
+	move.w	6(a4),d2
+	cmp.w	d0,d2
+	bge.s	.m
+	move.w	d0,d2
+.m:	move.w	2(a3),6(a4)
+	move.w	4(a4),d1
+	move.w	fc_y1,d3
+	move.l	d6,a0
+	bsr	fc_set
 .f:	LEAVE
+
+; Cache of the fields 2 and 3 (speeds ; a page of jg_cells after the gauges : JG_G + field & 7) : a field is not drawn
+; again if the same string (no code, < FC_LEN), the same context (descriptor C_SCREEN, colours, font,
+; position), the same background (2E16) and the same end of the previous text (that of this text)
+; were drawn by it and nothing has written into its box since (jg_dirty).
+; fc_same : d7.w = field, d4.w = string of the DGROUP, a3 = context, a4 = field -> a0 = 0 : same
+; (state only), else a0 = cell to draw into (1 : no cache). Modifies d0-d2/a0-a1.
+FC_LEN		equ	16
+fc_same:
+	ifd	NO_FIELD_CACHE		; (-DNO_FIELD_CACHE : always drawn)
+	bra.s	.no
+	endc
+	ifd	FC_ONLY			; (test : only field FC_ONLY)
+	cmp.w	#FC_ONLY,d7
+	bne	.no
+	else
+	cmp.w	#2,d7			; (the speeds only : the shields' fields 4, 5 share pixels with
+	blo	.no			;  their gauges, drawn in turn : the order counts)
+	cmp.w	#3,d7
+	bhi	.no
+	endc
+	cmp.w	#C_SCREEN,(a3)
+	bne.s	.no
+	moveq	#0,d0			; (string without code, shorter than FC_LEN)
+	move.w	d4,d0
+	lea	(a5,d0.l),a1
+	moveq	#FC_LEN-1,d1
+.l:	move.b	(a1)+,d0
+	beq.s	.ok
+	cmp.b	#'%',d0
+	beq.s	.no
+	cmp.b	#' ',d0
+	blo.s	.no
+	dbra	d1,.l
+.no:	move.w	#1,a0
+	rts
+.ok:	lea	jg_cells+JG_G*JG_T,a0
+	moveq	#7,d0
+	and.w	d7,d0
+	mulu.w	#JG_T,d0
+	add.l	d0,a0
+	tst.b	22(a0)
+	beq	.nv
+	tst.b	23(a0)
+	bne	.nv
+	move.w	(a4),d0
+	cmp.w	(a0),d0
+	bne	.nv
+	moveq	#0,d0
+	move.b	$2E16(a5),d0
+	cmp.w	2(a0),d0
+	bne	.nv
+	move.w	2(a4),d0
+	cmp.w	4(a0),d0
+	bne	.nv
+	move.w	4(a4),d0
+	cmp.w	6(a0),d0
+	bne	.nv
+	move.w	6(a4),d0
+	cmp.w	12(a0),d0
+	bne	.nv
+	move.w	$a(a3),d0
+	cmp.w	14(a0),d0
+	bne	.nv
+	move.l	6(a3),d0
+	cmp.l	16(a0),d0
+	bne	.nv
+	move.l	a0,d2
+	moveq	#0,d0
+	move.w	d4,d0
+	lea	(a5,d0.l),a1
+	lea	24(a0),a0
+.c:	move.b	(a1)+,d0
+	cmp.b	(a0)+,d0
+	bne	.nv1
+	tst.b	d0
+	bne.s	.c
+	sub.l	a0,a0			; (same)
+	rts
+.nv1:	move.l	d2,a0
+.nv:	rts
+
+; fc_set : a0 = cell (1 : nothing), d2.w = x1 of the box ; d1.w / d3.w = y0 / y1 (field, a3, a4, d4 as
+; fc_same, 6(a4) = the end of this text). Modifies d0/a0-a1.
+fc_set:
+	cmp.w	#1,a0
+	beq	.f
+	move.w	(a4),(a0)
+	moveq	#0,d0
+	move.b	$2E16(a5),d0
+	move.w	d0,2(a0)
+	move.w	2(a4),4(a0)		; box x0, y0, x1, y1
+	move.w	d1,6(a0)
+	move.w	d2,8(a0)
+	move.w	d3,10(a0)
+	move.w	6(a4),12(a0)
+	move.w	$a(a3),14(a0)
+	move.l	6(a3),16(a0)
+	st	22(a0)
+	sf	23(a0)
+	moveq	#0,d0
+	move.w	d4,d0
+	lea	(a5,d0.l),a1
+	lea	24(a0),a0
+.c:	move.b	(a1)+,(a0)+
+	bne.s	.c
+	movem.l	d0-d1,-(sp)		; box of the cells
+	move.w	2(a4),d0
+	cmp.w	jg_bx0,d0
+	bge.s	.b1
+	move.w	d0,jg_bx0
+.b1:	cmp.w	jg_by0,d1
+	bge.s	.b2
+	move.w	d1,jg_by0
+.b2:	cmp.w	jg_bx1,d2
+	ble.s	.b3
+	move.w	d2,jg_bx1
+.b3:	cmp.w	jg_by1,d3
+	ble.s	.b4
+	move.w	d3,jg_by1
+.b4:	movem.l	(sp)+,d0-d1
+.f:	rts
 
 ; 0x21838 : field d0.w on context d1.w (current position, end 0)
 field_21838:
@@ -2457,6 +2616,7 @@ end_249ea:
 	section	bss
 jg_cells:	ds.b	JG_N*JG_T	; (jg_image)
 jg_owner:	ds.l	1		; cell drawing (0 : none)
+fc_y1:		ds.w	1		; (field : y1 of the box)
 jg_bx0:		ds.w	1		; box of the cells (jg_dirty ; empty : jg_clear)
 jg_by0:		ds.w	1
 jg_bx1:		ds.w	1

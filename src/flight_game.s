@@ -2383,6 +2383,10 @@ mesurer:
 	moveq	#16-1,d0
 .zs:	clr.l	(a0)+
 	dbra	d0,.zs
+	lea	tx_prof,a0
+	moveq	#16-1,d0
+.zt:	clr.l	(a0)+
+	dbra	d0,.zt
 	endc
 	move.l	turns,b_t1
 	endc
@@ -2492,6 +2496,24 @@ mesurer:
 	addq.w	#1,d3
 	cmp.w	#16,d3
 	blo.s	.ps
+	lea	tx_prof,a3		; (characters : T<context> <count over the measure>)
+	moveq	#16-1,d3
+.pt:	move.l	(a3)+,d2
+	beq.s	.pu
+	move.b	#13,(a0)+
+	move.b	#10,(a0)+
+	lea	msg_b1(pc),a1
+	bsr	copy_str
+	move.b	#'T',(a0)+
+	move.l	d2,d0
+	swap	d0
+	and.l	#$ffff,d0
+	bsr	hex
+	move.b	#' ',(a0)+
+	and.l	#$ffff,d2
+	move.l	d2,d0
+	bsr	utoa
+.pu:	dbra	d3,.pt
 	endc
 	ifd	BENCH_FIGHT		; (from turn n, m active objects)
 	move.b	#13,(a0)+

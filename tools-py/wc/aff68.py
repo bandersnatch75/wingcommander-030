@@ -424,6 +424,39 @@ class Aff68:
                 f["gaps"] += 1
             f["k"] += 1
         mu.hook_add(UC_HOOK_CODE, fade, None, self.addr["disp_fade_seen"], self.addr["disp_fade_seen"])
+        pix = __import__("os").environ.get("PIXEL")       # PIXEL=x,y : writes of this pixel of the screen
+        if pix:
+            px, py = (int(v) for v in pix.split(","))
+            syms_p = symbols()
+
+            ad = SCREEN + py * 320 + px
+
+            def pwritten(mu, access, a, n, v, _):
+                if a <= ad < a + n:
+                    b = (v >> 8 * (a + n - 1 - ad)) & 0xff
+                    print(f"  pixel ({px},{py}) = {b:02x} : {place(syms_p, mu.reg_read(UC_M68K_REG_PC))}")
+            mu.hook_add(UC_HOOK_MEM_WRITE, pwritten, begin=ad - 15, end=ad)
+            if __import__("os").environ.get("PIXEL_DIRTY"):   # (and the calls of jg_dirty covering it)
+                from unicorn import UC_HOOK_CODE as HC
+                from unicorn.m68k_const import UC_M68K_REG_D1, UC_M68K_REG_D2, UC_M68K_REG_D3, UC_M68K_REG_D7
+
+                def jd(mu, a, n, _):
+                    y0, y1, x0, x1 = (mu.reg_read(r) & 0xffff for r in (UC_M68K_REG_D0, UC_M68K_REG_D1,
+                                                                       UC_M68K_REG_D2, UC_M68K_REG_D3))
+                    sg = lambda v: v - 0x10000 if v & 0x8000 else v
+                    if sg(y0) <= py <= sg(y1) and sg(x0) <= px <= sg(x1):
+                        cell = int.from_bytes(mu.mem_read(sy["jg_cells"] + 21 * 40 + 4, 8), "big")
+                        print(f"  jg_dirty y {sg(y0)}-{sg(y1)} x {sg(x0)}-{sg(x1)} cell21 box {cell:016x}")
+
+                def fd(mu, a, n, _):
+                    k = mu.reg_read(UC_M68K_REG_D0) & 0xffff
+                    if k == 5:
+                        t = mu.mem_read(DGROUP + 0x8D48 + 8 * k, 8).hex()
+                        c = mu.mem_read(sy["jg_cells"] + 21 * 40, 40).hex()
+                        print(f"  field {k} table {t} cell {c}")
+                sy = {n: a for a, n in syms_p}
+                mu.hook_add(HC, jd, None, sy["jg_dirty"], sy["jg_dirty"])
+                mu.hook_add(HC, fd, None, sy["field"], sy["field"])
         kept = __import__("os").environ.get("KEEP")       # KEEP=start-end (DGROUP) : writes
         if kept:
             lo, hi = (int(x, 16) for x in kept.split("-"))
