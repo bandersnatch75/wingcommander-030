@@ -20,7 +20,8 @@ import test_ia68  # noqa: E402
 import test_flight  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-# leftovers of the previous game (start_state, measures) : set to 0 by the Falcon
+# leftovers of the previous game (start_state, measures) : set to 0 by the Falcon (9F5A..A52A : the vectors of the
+# views, computed at the original's start : start_state.view_vectors since 2026-10-31, kept out of this check)
 HISTORY = [(0x9F5A, 0xA52B), (0xBB90, 0xBB98), (0x3F4A, 0x3F60)]
 
 

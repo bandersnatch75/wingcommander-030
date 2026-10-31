@@ -6,8 +6,9 @@
 # rotation : cs:[0x4aa] of SUPERTM.DRV (segment of the pointer [0x7A8A]). Memory compared : the fields
 # written by these functions (ZONES) and everything the model writes (the interrupts of the clock and
 # of the music change other bytes during the call).
-# Usage : check_view.py [-i FOLDER] [-s SCRIPT] [OPPONENT] [STEP] [SEED]   (-i : PNG images model /
-# original ; -s tools-py/wc/scripts/campaign.txt : flight of the campaign)
+# Usage : check_view.py [-i FOLDER] [-s SCRIPT] [-a N] [OPPONENT] [STEP] [SEED]   (-i : PNG images model /
+# original ; -s tools-py/wc/scripts/campaign.txt : flight of the campaign ; -a N : key A (autopilot) at step N,
+# no other key : its cinematic)
 import random
 import struct
 import sys
@@ -37,6 +38,10 @@ def main():
     fname = None
     if a[:1] == ["-s"]:                  # other path (scripts/campaign.txt : flight of the campaign)
         fname = a[1]
+        a = a[2:]
+    auto = None
+    if a[:1] == ["-a"]:
+        auto = int(a[1])
         a = a[2:]
     enemy = a.pop(0) if a and a[0] in ENEMIES else "salthi"
     npas = int(a[0]) if a else 300
@@ -87,6 +92,26 @@ def main():
             e, _, _ = buffer(d)
             state = struct.unpack("<H", mu.mem_read(state_addr(d), 2))[0]
             waiting[cs * 16 + ip] = (off, d, e, state, sp)
+            if off == 0x8939 and __import__("os").environ.get("DUMP_OBJ"):   # (DUMP_OBJ=1 : the objects drawn)
+                k = 0x3C8F + 0x10                       # (V_LIST : words, -1 at the end)
+                lst = []
+                for j in range(64):
+                    v = struct.unpack_from("<h", d, view.LIST + 2 * j)[0]
+                    if v == -1:
+                        break
+                    lst.append(v)
+                out = []
+                for v in lst:
+                    i = v // 2
+                    w = lambda a_: struct.unpack_from("<h", d, a_ + v)[0]
+                    pimg = struct.unpack_from("<I", d, 0xC754 + 2 * v)[0]
+                    out.append((i, w(0xBD1A), w(0xBFF8), w(0xBB02), w(0xBEB2), w(0xB7CA), hex(pimg),
+                                len(images(pimg)) if pimg >> 16 else 0))
+                print("  objects", b.step, out)
+                for v in lst:
+                    pimg = struct.unpack_from("<I", d, 0xC754 + 2 * v)[0]
+                    if v // 2 in (0, 1) and pimg >> 16:
+                        open(f"/tmp/wc_block_{v // 2}.bin", "wb").write(images(pimg))
             if last[0] is not None and off != 0x8818:     # has the buffer changed between two ?
                 key = (last[0], off)
                 between.setdefault(key, [0, 0])
@@ -176,8 +201,11 @@ def main():
     while b.step < p0 + npas and b.ticks < t0 + 8 * npas and b.done is None:
         if b.ticks % 20 == 0:
             b.mouse_state[0], b.mouse_state[1] = rnd.randint(60, 260), rnd.randint(30, 170)
-        if b.ticks % 41 == 0:
+        if b.ticks % 41 == 0 and auto is None:
             b.press(rnd.choice(keys), rnd.randint(4, 30))
+        if auto is not None and auto >= 0 and b.step >= p0 + auto:
+            b.press("a")
+            auto = -1
         b.tick()
     print(f"{enemy} : {b.step - p0} step")
     for off, (n, fm, fp) in stats.items():

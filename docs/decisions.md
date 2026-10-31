@@ -1386,5 +1386,16 @@ in `CLAUDE.md` (Architecture decisions).
   1 500 turns, SKIP=3, TrainSim ; CHECK_TC : 0 wrong pixel over a game of 452 turns), but in the fight under
   Hatari 0x53bb 3.1 -> 4.4 ms (the blocks are almost all written ; the runs cost) : off by default, `VOLMFB.PRG`
   for the machine. Esc in the debriefing : each press skips a stage (debriefing, between missions, the bar :
-  there Esc quits), like the original : kept.
+  there Esc quits), like the original : kept.- **2026-10-31 : the ships turned by a quarter (owner : the autopilot's cinematic, the ships on their wing,
+  horizontal in the original)** : the roll seen from the camera (BEB2, `0x29246`) uses the vectors of the 62 views
+  9F5A (right) / A242 (top) ; the starting state left them at 0 ("view vectors of the previous image" : wrong),
+  the original computes them at its start (not in WC.EXE, nor in the data) : with zeros the angle is always 270,
+  every ship of types 11-13 was drawn turned, in the fights too (Hatari, VOLAU ; the model as well : aff68 = 0
+  difference ; check_ia / check_view start from the bench's memory : blind to it). Found by the bench : the
+  original's 0x8939 draws them horizontal (check_view `-a N` : key A, `DUMP_OBJ=1` : the objects drawn), its angle
+  0 against our 270 (aff68 KEEP). Ours : `start_state.view_vectors` (views 0 / 61 : top / bottom, 5 bands of
+  elevation 60 to -60 x 12 directions, cos / sin of 30 degrees x 256, product sign x (|a| |b| >> 8)) = the original's
+  124 vectors ; state_falcon fills them (model, aff68), the 68030 copies `build/data/view_vectors.i` (make_vol.py
+  vectors) at state_start (STATE.DAT unchanged : no reinstallation). aff68 c 1 500, AUTO=30 (cinematic : 0
+  different image), TrainSim : 0 difference ; Hatari : VOLAU's ships horizontal.
 

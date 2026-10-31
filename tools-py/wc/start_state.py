@@ -324,12 +324,41 @@ def record_player(d, name=NAME_PILOT, callsign=CALLSIGN, grade=GRADE):
     struct.pack_into("<H", d, PLAYER + 0x1E, grade)
 
 
+# Vectors of the 62 views of a ship (9F5A : right, A242 : top ; read by 0x29246 : the roll seen from the
+# camera), computed by the original at its start (not in WC.EXE ; found 2026-10-31 : left at 0, all the ships
+# were drawn turned, 270 degrees, the autopilot's cinematic showing it). Ours : views 0 (top) and 61
+# (bottom), then 5 bands of elevation (60 to -60 degrees, 30 apart) x 12 directions (30 degrees) ; cos / sin
+# of the multiples of 30 degrees x 256, the original's product sign x (|a| |b| >> 8) : the original's 124
+# vectors (checked against the bench).
+VV_COS = (256, 221, 128, 0, -128, -221, -256, -221, -128, 0, 128, 221)
+VV_SIN = (0, 128, 221, 256, 221, 128, 0, -128, -221, -256, -221, -128)
+
+
+def view_vectors():
+    """-> (right, top) : 62 vectors (x, y, z) each."""
+    def fm(a, b):
+        p = abs(a) * abs(b) >> 8
+        return -p if (a < 0) != (b < 0) and p else p
+    right, top = [], []
+    for v in range(62):
+        if v in (0, 61):
+            right.append((256, 0, 0))
+            top.append((0, 0, -256 if v == 0 else 256))
+            continue
+        band, d = (v - 1) // 12 + 1, (v - 1) % 12
+        t = (3 - band) % 12                  # elevation : 2 (60 degrees) to -2 (-60)
+        z0 = -VV_SIN[t]
+        right.append((VV_COS[d], 0, VV_SIN[d]))
+        top.append((fm(-z0, VV_SIN[d]), VV_COS[t], fm(z0, VV_COS[d])))
+    return right, top
+
+
 def state_falcon(exe, opponent, seeds=None):
     """Head of a TrainSim stage (opponent 0 to 3), or of a campaign mission
     (opponent None : the mission (series, number) is given to mission.F_mission ; measure of
     2026-10-25 : of the 204 bytes read before being written that differ from the file, only count
-    the seeds, the constants of the machine and the leftovers of the previous game : view vectors of
-    the previous image and shot delays of the objects 1-4 (BB8E), set to 0)."""
+    the seeds, the constants of the machine and the leftovers of the previous game : shot delays of the
+    objects 1-4 (BB8E), set to 0 ; the vectors of the views 9F5A / A242 : view_vectors)."""
     d = bytearray(dgroup_exe(exe))
     if opponent is not None:
         struct.pack_into("<h", d, 0x3079, opponent)
@@ -343,6 +372,9 @@ def state_falcon(exe, opponent, seeds=None):
     struct.pack_into("<H", d, 0x8A54, t)
     for n, r in table_files().items():
         d[t + 16 * n:t + 16 * n + 16] = r
+    for base, vs in zip((0x9F5A, 0xA242), view_vectors()):   # (the 68030 : state_start, view_vectors.i)
+        for k, v in enumerate(vs):
+            struct.pack_into("<3i", d, base + 12 * k, *v)
     return bytes(d)
 
 

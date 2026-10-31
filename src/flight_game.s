@@ -737,6 +737,16 @@ state_start:
 	move.l	(a0)+,(a1)+
 	dbra	d0,.cp
 	lea	state_mem,a5
+	lea	vv_right,a0		; vectors of the views (9F5A, A242 : computed by the original at its start ;
+	lea	$9F5A(a5),a1		;  start_state.view_vectors)
+	move.w	#62*3-1,d0
+.v1:	move.l	(a0)+,(a1)+
+	dbra	d0,.v1
+	lea	vv_top,a0
+	lea	$A242(a5),a1
+	move.w	#62*3-1,d0
+.v2:	move.l	(a0)+,(a1)+
+	dbra	d0,.v2
 	bra	flight_factors_ready
 
 	ifd	DISPLAY
@@ -2981,6 +2991,7 @@ pre_video:
 	include	"display.i"
 	endc
 	include	"diag_code.i"
+	include	"view_vectors.i"
 	ifd	DSP_GEOM
 ; DSP : loader by Dsp_ExecBoot (resets the DSP), geom.a56 through the host port, type 3 (end),
 ; then the tables of the factors (command 4 ; docs/dsp_geometry.md)
