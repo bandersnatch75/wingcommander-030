@@ -1,6 +1,6 @@
 ==============================================================================
               Wing Commander - Atari Falcon030 port
-                         version 0.1 (test version)
+                         version 0.2 (test version)
 ==============================================================================
 
 An unofficial, non-commercial port of Wing Commander (PC DOS, Origin
@@ -55,12 +55,16 @@ program converts again by itself.
   - A new campaign: the TrainSim, the high scores, the bar (Shotglass, the
     pilots, the killboard), the barracks, the briefing, the take-off.
   - The flights of the first system (Enyo: missions 1 and 2) with the
-    cockpit, the radio, the navigation map, the views, the autopilot, the
-    landing, the debriefing; the death, the ejection, the funeral.
+    cockpit and its screens (weapons, target, navigation, radio), the
+    pilot's hands, the radio, the navigation map, the views, the camera on
+    the missile (F8), the pause, the autopilot, the landing, the
+    debriefing; the death, the ejection, the funeral.
+  - The pace of the original's fights, measured on a PC of 1990: the game
+    slows down in a fight like the original did.
   - Music and sound effects on a Roland MT-32.
 
-Not there yet: the rest of the campaign, the joystick, saving and loading
-a game, the sound without an MT-32. When the game reaches something not
+Not there yet: the rest of the campaign, the damage screen (D), saving
+and loading a game, the sound without an MT-32. When the game reaches something not
 done yet, it goes back to the desktop with the message "Branch not
 modelled" and a number. If it crashes, it goes back to the desktop with
 "Exception", a number and two addresses: please note that line.
