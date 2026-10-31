@@ -321,7 +321,16 @@ def _get_ready(m, e):                        # (0x3b4ee : scale 0xc800 / size)
 # 4 : state of the game identical to that of the turns all drawn.
 SKIPPED = {0x8818, 0x8939, 0x6BAE, 0x23DCC, 0x53BB, 0x23DE7, 0x7A76, 0x8897}
 
+def _7a46(m, a=None, c=None):
+    """[7A46] (TM.DRV entry 5 : a DAC register) : colour c from the 3 words at a (6 bits)."""
+    if a is None:
+        return
+    for k in range(3):
+        m.dac[3 * c + k] = m.w(a + 2 * k) & 0x3F
+
+
 DISPLAYS = {
+    0x7A46: _7a46,
     0x3F068: lambda m, c: cockpit.F_3f068(m, c),
     0x3EA73: lambda m, v: instruments.F_3ea73(m, v),
     0x5415: lambda m: P.tm_fill(m, 0xA812, m.b(0x2E25) & 0xFF),

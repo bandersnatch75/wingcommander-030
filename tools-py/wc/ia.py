@@ -2911,9 +2911,8 @@ def _damage(m, src, tgt, deg, d):
         F_2df6d(m, src, 1)
     if random(m, 0x63) == 0:             # once in 100
         if src == 0 or src == m.w(0x662C) or m.o(TYPE, src) != 12:
-            if src != -1 and m.o(TYPE, src) >= 12 and m.w(0x662C) != -1:
-                raise NotModelled("variable non initialisee (0x2d349)")
-            return 0                     # (uninitialised value : without effect without a wingman)
+            return 0                     # (the original returns an uninitialised local, [bp-0xa], and calls
+                                         #  0x2d2b8 if it is 1 : measured in the bench, 12, 18, -4222, never 1)
         if m.o(TEAM, src) == 1:
             F_24410(m, src, 6)
         r = F_2e7c5(m, src, tgt)
@@ -4300,7 +4299,7 @@ def F_55be(m):
     if m.w(0x6624) == 0:
         for k in range(6):
             F_5549(m, 0xA868 + 6 * k)
-            m.display(0x7A46)
+            m.display(0x7A46, 0xA868 + 6 * k, 185 + k)   # (components, colour : the lights)
     elif m.l(0x8D98) != 0:               # (another view : the shields' alarm stopped)
         m.display(0x8494, m.l(0x8D98) & 0xFFFF, (m.l(0x8D98) >> 16) & 0xFFFF, 1)
         m.sl(0x8D98, 0)
@@ -5799,7 +5798,7 @@ def F_556c(m):                           # shaking of the screen (cockpit view)
         m.sw(0x9EFC, 0)
     elif a == 0x13:
         m.sw(0x9EFC, m.w(0x9EFC) - 4)
-        m.display(0x7A46)
+        m.display(0x7A46, 0x9EFC, 191)   # (the view's background : red after an impact)
 
 
 def F_2a9a6(m):

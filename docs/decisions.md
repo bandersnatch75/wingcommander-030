@@ -1242,4 +1242,11 @@ in `CLAUDE.md` (Architecture decisions).
   the 68030 converter identical to the bit) ; its images at the original's rate (`cine_pace60` = 5 ticks of
   60 Hz, measured). A file of WCDATA missing or of another size (a new version) : the installation again,
   from the copy (datafiles.i), no longer an error.
+- **2026-10-31 : branch 50 and a freeze in a fight** (real Falcon). Branch 50 (`0x2d349`, the damage, the "direct
+  destruction" once in 100 when the shooter is the player or the wingman) : the original returns an
+  uninitialised local (`[bp-0xa]`) and calls `0x2d2b8` (victory : radio) if it is 1 ; measured in the bench
+  (each pass recorded, the case forced) : 12, 18, -4222 by the path of the call, never 1 ; the callers ignore
+  the value : no effect (combat.i, ia.py). The freeze (frozen screen, music on, no message) is not reproduced
+  (Hatari with the music, aff68 with random inputs) : `VOLDG.PRG` (`-DDIAG` : the traps of diag.i) in the kit
+  to catch it. The model now writes the DAC of `[7A46]` too (world.py : aff68 0 difference).
 

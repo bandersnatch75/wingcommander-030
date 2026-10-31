@@ -2517,14 +2517,9 @@ p_damage:
 	OW	O_TYPE,d4,d0
 	cmp.w	#12,d0
 	beq	.g3
-.g1:	cmp.w	#-1,d4			; (uninitialised value : without effect without a wingman)
-	beq	.zero
-	OW	O_TYPE,d4,d0
-	cmp.w	#12,d0
-	blt	.zero
-	cmp.w	#-1,G_WINGMAN(a5)
-	beq	.zero
-	NONMOD	50
+.g1:	bra	.zero			; (the original returns an uninitialised local, [bp-0xa], and calls
+					;  0x2d2b8 (victory : radio) if it is 1 : measured in the bench, 12, 18,
+					;  -4222 by the path of the call, never 1 ; the callers ignore the value)
 .g3:	OW	O_TEAM,d4,d0
 	cmp.w	#1,d0
 	bne	.g4

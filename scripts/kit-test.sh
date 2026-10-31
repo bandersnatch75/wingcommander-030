@@ -32,7 +32,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLB8.PRG "$ROOT"/build/tests/VOLBD.PRG \
    "$ROOT"/build/tests/VOLBG.PRG "$ROOT"/build/tests/VOLBV.PRG "$ROOT"/build/tests/VOLG.PRG \
    "$ROOT"/build/tests/DSPT.PRG "$ROOT"/build/tests/RELVOLG.PRG "$ROOT"/build/tests/VOLRG.PRG \
-   "$ROOT"/build/tests/VOLBS.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLBS.PRG "$ROOT"/build/tests/VOLDG.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
@@ -57,6 +57,10 @@ V10 RELVOLG.PRG : runs the flight with the DSP twice in a row (VOLRG.PRG, simula
 V11 VOLG.PRG : game with the DSP (like VOL.PRG) : fly 1 min, Esc ; then go back to the desktop
     and run VOL.PRG again : it must work normally.
 
+VOLDG.PRG : the game with the exception traps (3 s of red, green, blue bands at the start). If VOL.PRG
+    freezes (frozen screen, the music going on),
+    play the same with VOLDG.PRG : on an exception it goes back to the desktop with "Exception : see
+    VOLDIAG.TXT" ; send back VOLDIAG.TXT (written in this folder).
 V2  VOL.PRG : game. Keys 1 to 4 in the first 2 seconds (opponent), Get Ready,
     then fly 1 min : arrows / keypad = stick, Space = fire, + / - = speed,
     Backspace = speed 0, Tab = afterburner, mouse. Esc = end.
