@@ -70,6 +70,8 @@ V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~
     "address" of the message = the registers of the host port).
     Kit 19:28 : both stuck, ICR 00 ISR 06 (the DSP has read everything, has sent nothing). Now the DSP shows its
     progress in the ISR (third byte of "address") : run VOLMFGD only, photo of the message.
+    Kit 20:29 : ISR 06, the DSP never reached its loop : the loader eats everything. Now the loader's boot is
+    padded to 512 words : run VOLMFGD (MEASURE lines or the message), then VOLMFG (MEASURE lines).
     Note all the MEASURE lines of both (a photo) : the cost of a fight and the gain of the 8-bit screen.
 VOLBNH.PRG : VOLB without the pilot's hands (V22 : their cost, VOLB against VOLBNH).
 VOLDG.PRG : the game with the exception traps (3 s of red, green, blue bands at the start). If VOL.PRG

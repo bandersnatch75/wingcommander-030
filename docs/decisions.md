@@ -1341,5 +1341,9 @@ in `CLAUDE.md` (Architecture decisions).
   read by the DSP, its receiving interrupt works ; nothing to send : the main program does not answer). The stack
   of the 56001 (15 levels) : 6 at most (static count) ; the `rep` by register are guarded against 0. geom.a56 now
   shows its progress in HF2 / HF3 (1 waiting for a command, 2 a turn, 3 an answer queued) : bits 3-4 of the ISR in
-  the message of VOLMFGD.
+  the message of VOLMFGD.  Kit 20:29 : ISR 06 again : HF2 / HF3 at 0, geom.a56 never reached its loop, yet everything sent was read :
+  the loader is still running and takes the stream as blocks (desynchronised). Likely : the boot of the 56001
+  reads 512 words ; EmuTOS's Dsp_ExecBoot pads the 34 words of the loader, TOS 4.04 seemingly not : the first
+  478 words of geom.dsp go into the boot. `dg_load` now gives Dsp_ExecBoot 512 words (the loader, then zeros =
+  nop). Tempest's `-DDSP_CALC` (the same loader, never tried on the machine) has the same problem.
 

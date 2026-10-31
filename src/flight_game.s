@@ -2981,8 +2981,8 @@ pre_video:
 dg_load:
 	movem.l	d0-d2/a0-a2,-(sp)
 	clr.w	-(sp)
-	move.l	#DSP_LOADER_BOOT_WORDS,-(sp)
-	pea	dg_loader
+	move.l	#512,-(sp)		; (padded to 512 words : the boot of the 56001 reads 512 words ; the
+	pea	dg_loader		;  real TOS 4.04 does not pad : the start of geom.dsp was taken as boot)
 	move.w	#110,-(sp)
 	trap	#14
 	lea	12(sp),sp
@@ -3024,6 +3024,7 @@ name_sum:	dc.b	"SOMME.BIN",0
 	ifd	DSP_GEOM
 	even
 dg_loader:	incbin	"loader.boot"		; (our DSP programs ; dg_tables : datafiles.i)
+	dcb.b	(512-DSP_LOADER_BOOT_WORDS)*3,0	; (nop up to 512 words)
 	even
 dg_code:	incbin	"geom.dsp"
 	even
