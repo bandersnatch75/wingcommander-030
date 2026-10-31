@@ -94,7 +94,11 @@ F_3f459:
 	bsr	F_3e946
 	lea	$2db2(a5),a0
 	bsr	F_3e946
-	clr.l	$75b(a5)
+	tst.l	$A88C(a5)		; (the hands' buffers freed)
+	beq.s	.hb
+	clr.w	$A96E(a5)
+	clr.w	$9F14(a5)
+.hb:	clr.l	$75b(a5)
 	clr.l	$769(a5)
 	clr.l	$75f(a5)
 	clr.l	$926(a5)

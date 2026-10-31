@@ -38,8 +38,18 @@ far_addr:
 	add.l	d0,a0
 	rts
 .v:	cmp.w	#VIEW_SEG,d1
-	bne.s	.d
+	bne.s	.h1
 	move.l	disp_view,a0
+	add.l	d0,a0
+	rts
+.h1:	cmp.w	#$B000,d1		; (the hands' buffers : instruments.i HAND_SEG1 / 2)
+	bne.s	.h2
+	lea	hand_buf1,a0
+	add.l	d0,a0
+	rts
+.h2:	cmp.w	#$B400,d1
+	bne.s	.d
+	lea	hand_buf2,a0
 	add.l	d0,a0
 	rts
 .d:	cmp.w	#SEG_DS,d1
@@ -1884,6 +1894,8 @@ p_angle:	ds.w	1
 p_scl:		ds.w	1
 p_flags:		ds.w	1
 p_col:		ds.w	1
+hand_buf1:	ds.b	320*48		; the hands' buffers (segments $B000, $B400 : A96E, 9F14)
+hand_buf2:	ds.b	320*48
 noise_state:	ds.l	1		; (su_noise ; 0 at the start, like the model)
 p_rect:		ds.w	1
 p_rest:		ds.w	1

@@ -296,9 +296,11 @@ disp_3f068:
 	lea	$9F4E(a5),a1
 	move.l	(a0)+,(a1)+
 	move.l	(a0),(a1)
+	bsr	hands_load		; (the Falcon : the hands of a PC with EMS)
 	tst.l	$A88C(a5)
-	bne	.nm2
-	move.w	#$2DB2,d0		; images (default file 0)
+	beq.s	.nh
+	bsr	hands_3f20f
+.nh:	move.w	#$2DB2,d0		; images (default file 0)
 	moveq	#0,d1
 	bsr	f_3e8f0
 	moveq	#2,d0			; buffer of the navigation point (near heap)
@@ -627,8 +629,7 @@ disp_3ea73:
 	clr.w	$CA48(a5)
 	bsr	screens_24a1f
 	bsr	radar_23013
-	tst.l	$A88C(a5)
-	bne	.nm3
+	bsr	hands_243eb
 	moveq	#0,d0
 	bsr	F_87c1
 	move.w	#1,$C2(a5)

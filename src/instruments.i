@@ -1014,6 +1014,202 @@ point_22ed7:
 
 ; --- left and right screens (0x24a1f) -------------------------------------------------------------------
 ; 0x2211a : screen d0.w cleared (2E16) ; mode kept at CA46 + 2 i
+; --- the pilot's hands (docs/analysis.md "The pilot's hands" ; model : instruments.py hands_*) ------------
+; The original : with EMS only (0x3fee5 : PILOTANM.VGA block 3 at A88C) ; the Falcon : always (hands_load, at the
+; cockpit). Buffers A96E (the drawing) and 9F14 (the cockpit under the hands) : segments HAND_SEG1 / 2 (pilots.i
+; far_addr : hand_buf1 / 2), lines of 320 (table 830C), like the model.
+HAND_SEG1	equ	$B000
+HAND_SEG2	equ	$B400
+
+hands_load:
+	ifd	NO_HANDS		; (-DNO_HANDS : without them, like a PC without EMS)
+	rts
+	endc
+	tst.l	$A88C(a5)
+	bne.s	.f
+	handle	#2,#3,d0
+	move.l	d0,$A88C(a5)
+.f:	rts
+
+; 0x3f20f : A97E = the screen's descriptor clipped to the class's rectangle (4798 + 8 c -> A982) ; buffers
+; A96E, 9F14 of its size, filled with 2E16.
+hands_3f20f:
+	movem.l	d2-d4/a2,-(sp)
+	lea	C_SCREEN(a5),a0
+	lea	$A97E(a5),a1
+	moveq	#16-1,d0
+.c:	move.b	(a0)+,(a1)+
+	dbra	d0,.c
+	move.b	$BFF4(a5),d0
+	ext.w	d0
+	lsl.w	#3,d0
+	lea	$4798(a5,d0.w),a2
+	move.l	(a2),$A982(a5)
+	move.l	4(a2),$A986(a5)
+	move.w	4(a2),d2		; w = x1 - x0
+	sub.w	(a2),d2
+	move.w	6(a2),d3		; h = y1 - y0
+	sub.w	2(a2),d3
+	lea	$A96E(a5),a0
+	move.w	#HAND_SEG1,d4
+	bsr.s	.d
+	lea	$9F14(a5),a0
+	move.w	#HAND_SEG2,d4
+	bsr.s	.d
+	movem.l	(sp)+,d2-d4/a2
+	rts
+.d:	move.w	d4,(a0)
+	move.w	#TABLE_VGA,2(a0)
+	clr.l	4(a0)
+	move.w	d2,8(a0)
+	move.w	d3,$A(a0)
+	clr.w	$C(a0)
+	move.w	d4,$E(a0)
+	move.l	a0,d0
+	sub.l	a5,d0
+	move.w	d0,p_desc
+	clr.w	p_dclip
+	moveq	#0,d0
+	move.b	$2E16(a5),d0
+	move.w	d0,p_col
+	bra	tm_fill
+
+; 0x24250 : 8D46 = the hands' image from the stick (yaw C3AC / 2, else pitch C3AA / 2)
+hands_24250:
+	move.w	$C3AC(a5),d0
+	ext.l	d0
+	divs.w	#2,d0
+	tst.w	d0
+	ble.s	.y1
+	addq.w	#8,d0
+	cmp.w	#12,d0
+	ble.s	.s
+	moveq	#12,d0
+	bra.s	.s
+.y1:	bge.s	.p
+	neg.w	d0
+	addq.w	#4,d0
+	cmp.w	#8,d0
+	ble.s	.s
+	moveq	#8,d0
+	bra.s	.s
+.p:	move.w	$C3AA(a5),d0
+	ext.l	d0
+	divs.w	#2,d0
+	tst.w	d0
+	ble.s	.p1
+	add.w	#12,d0
+	cmp.w	#16,d0
+	ble.s	.s
+	moveq	#16,d0
+	bra.s	.s
+.p1:	bge.s	.s
+	neg.w	d0
+	cmp.w	#4,d0
+	ble.s	.s
+	moveq	#4,d0
+.s:	move.b	d0,$8D46(a5)
+	rts
+
+; 0x242b7 : the hands drawn : 9F14 into A96E, image 8D46 of [A88C] at (47C0 + 4 c) - A982, image 0x11 offset
+; by (717 + 4 x 8D46) (PC words), A96E to the screen (A97E) ; 712 = 8D46.
+hands_242b7:
+	movem.l	d2-d5,-(sp)
+	move.b	$BFF4(a5),d0
+	ext.w	d0
+	lsl.w	#2,d0
+	move.w	$47C0(a5,d0.w),d4	; (47C0 : PC words)
+	ror.w	#8,d4
+	sub.w	$A982(a5),d4
+	move.w	$47C2(a5,d0.w),d5
+	ror.w	#8,d5
+	sub.w	$A984(a5),d5
+	move.w	#$9F14,p_desc
+	move.w	#$A96E,p_desc2
+	clr.w	p_dclip
+	bsr	tm_copy
+	move.w	#$A96E,p_desc
+	clr.w	p_dclip
+	move.l	$A88C(a5),p_img
+	moveq	#0,d0
+	move.b	$8D46(a5),d0
+	move.w	d4,d1
+	move.w	d5,d2
+	bsr	image_en
+	moveq	#0,d0
+	move.b	$8D46(a5),d0
+	lsl.w	#2,d0
+	move.w	$717(a5,d0.w),d1	; (PC words)
+	ror.w	#8,d1
+	add.w	d4,d1
+	move.w	$719(a5,d0.w),d2
+	ror.w	#8,d2
+	add.w	d5,d2
+	moveq	#$11,d0
+	bsr	image_en
+	move.w	#$A96E,p_desc
+	move.w	#$A97E,p_desc2
+	clr.w	p_dclip
+	bsr	tm_copy
+	move.b	$8D46(a5),$712(a5)
+	movem.l	(sp)+,d2-d5
+	rts
+
+; 0x243cc : each step, the hands redrawn if their image changes
+hands_243cc:
+	tst.l	$A88C(a5)
+	beq.s	.f
+	bsr	hands_24250
+	move.b	$8D46(a5),d0
+	cmp.b	$712(a5),d0
+	beq.s	.f
+	bsr	hands_242b7
+.f:	rts
+
+; 0x243eb : start of the stage : the cockpit under the hands kept (A97E -> 9F14), the hands drawn
+hands_243eb:
+	tst.l	$A88C(a5)
+	beq.s	.f
+	st	$712(a5)
+	move.w	#$A97E,p_desc
+	move.w	#$9F14,p_desc2
+	clr.w	p_dclip
+	bsr	tm_copy
+	bra	hands_243cc
+.f:	rts
+
+; 0x2435d (TrainSim) : the right screen's part inside the hands' rectangle (7A8 : A97E, x 9F4E to A986, y A984
+; to 9F54, made once) copied into the kept cockpit (9F14 offset to its place)
+hands_2435d:
+	movem.l	d2-d3,-(sp)
+	tst.w	$7AC(a5)
+	bne.s	.k
+	lea	$A97E(a5),a0
+	lea	$7A8(a5),a1
+	moveq	#16-1,d0
+.c:	move.b	(a0)+,(a1)+
+	dbra	d0,.c
+	move.w	$9F4E(a5),$7AC(a5)
+	move.w	$A986(a5),$7B0(a5)
+	move.w	$A984(a5),$7AE(a5)
+	move.w	$9F54(a5),$7B2(a5)
+.k:	move.w	$9F18(a5),d2		; (9F14's clipping changed for the copy, then given back)
+	move.w	$9F1E(a5),d3
+	move.w	$7AC(a5),d0
+	sub.w	$A982(a5),d0
+	move.w	d0,$9F18(a5)
+	move.w	$7B2(a5),d0
+	sub.w	$A984(a5),d0
+	move.w	d0,$9F1E(a5)
+	move.w	#$7A8,p_desc
+	move.w	#$9F14,p_desc2
+	clr.w	p_dclip
+	bsr	tm_copy
+	move.w	d2,$9F18(a5)
+	move.w	d3,$9F1E(a5)
+	movem.l	(sp)+,d2-d3
+	rts
+
 ; 0x23f12 : d0.w = screen i, d1.w = passes, d2.w = colour, d3.w = message (-1 : none ; its sound 0x516 + 8 msg, pan
 ; i), [flag_23f12] : the screen cleared again (0x2211a) : screen i damaged, its noise (su_noise).
 scr_23f12:
@@ -1575,9 +1771,9 @@ screens_24a1f:
 .i:	tst.w	$3077(a5)
 	beq.s	.f
 	tst.l	$A88C(a5)
-	bne.s	.nm2
+	beq.s	.f
+	bsr	hands_2435d
 .f:	rts
-.nm2:	NONMOD	91
 .nm0:	NONMOD	88			; (screen 0 : mode 2 or 8)
 .nm1:	NONMOD	89			; (screen 1 : mode 6)
 
@@ -1695,8 +1891,7 @@ disp_24bba:
 	bsr	radar_231de
 	bsr	speeds_221fa
 	bsr	screens_24a1f
-	tst.l	$A88C(a5)		; (0x243cc)
-	bne.s	.nm2
+	bsr	hands_243cc
 	bsr	gauges_21f2b
 	bsr	lights_21d42
 	bsr	messages_2472c

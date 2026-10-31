@@ -792,8 +792,9 @@ def F_3f068(m, cls):
         __import__("instruments").F_21838(m, field, 0x9EC4)
     m.d[0x9F3A:0x9F42] = m.d[0x470C + 8 * k:0x470C + 8 * k + 8]
     m.d[0x9F4E:0x9F56] = m.d[0x4734 + 8 * k:0x4734 + 8 * k + 8]
+    __import__("instruments").hands_load(m)  # (the Falcon : the hands of a PC with EMS)
     if m.l(0xA88C) != 0:
-        raise ia.NotModelled("0x3f20f")
+        __import__("instruments").F_3f20f(m)
     list_images(m, 0x2DB2, 0)
     m.sl(0x8CBE, (m.ds << 16) | m.boundary(0x4ADF, size_image(m, 2, m.l(0xA84C)) & 0xFFFF))
     m.sl(0x769, 0)

@@ -635,9 +635,9 @@ def F_3f459(m):
         m.display(0x4A10, m.w(0x9EB2))
         m.sw(0x9EB2, 0)
     m.display(0x7550, 2)
-    if m.l(0xA88C) != 0:
-        m.display(0xE101, 0xA96E)
-        m.display(0xE101, 0x9F14)
+    if m.l(0xA88C) != 0:                  # (the hands' buffers freed)
+        m.sw(0xA96E, 0)
+        m.sw(0x9F14, 0)
     m.sb(0x9D64, m.b(0xBFF4) + 0x11)
     F_3e946(m, 0x2DD0, 4)
     F_3e946(m, 0x2DB2, 0)

@@ -1277,4 +1277,9 @@ in `CLAUDE.md` (Architecture decisions).
   : not done (nothing, as before). aff68 c (scenario T W N A ; 2 x 2 000 random turns) : 0 difference ; check_pc
   (campaign, T W N) : the screens' drawing 0 gap. The pilot's hands : a joystick feature of the original (analysis.md) :
   to do, its cost measured first (owner : maybe CT60 only).
+- **2026-10-31 : the pilot's hands** (owner : seen in the original ; maybe CT60 only if they cost). A feature of the
+  original with EMS (analysis.md) ; the Falcon has the memory : always shown (`hands_load`), redrawn when the
+  stick's position changes ; `-DNO_HANDS` : without. Cost measured (Hatari, 300 turns of VOLB with moves of the
+  stick) : +0.8 ms per turn, +0.1 ms of conversion (~4 %) : kept on every machine for now, the owner to decide
+  after the real Falcon (VOLB / VOLBNH in the kit).
 

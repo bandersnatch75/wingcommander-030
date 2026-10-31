@@ -4,6 +4,7 @@
 # radar, speeds, left and right screens (modes), cursor of the messages. Model of
 # the original function by function, on the memory of the PC (pc.MemPC) ; checked by check_pc.py.
 # docs/analysis.md, "Cockpit".
+import struct
 import sys
 from pathlib import Path
 
@@ -602,7 +603,7 @@ def F_24a1f(m):
     else:
         F_21b55(m, 0x8D2F)
     if m.w(0x3077) and m.l(0xA88C) != 0:
-        raise ia.NotModelled("0x2435d")
+        F_2435d(m)
 
 
 # --- navigation screen (mode 5 of the right screen) ---------------------------------------------------
@@ -744,9 +745,96 @@ def F_249ea(m):
         m.sw(0xAE, 3)
 
 
+# --- the pilot's hands (docs/analysis.md "The pilot's hands") --------------------------------------------
+# The original : with EMS only (7680 : 0x3fee5 loads PILOTANM.VGA block 3 at A88C, list 2D40) ; the Falcon : always
+# (hands_load, at the cockpit). Buffers A96E (the drawing) and 9F14 (the cockpit under the hands) : on the PC
+# 0xcc2f / 0xdc35 on its heap ; here segments HAND_SEGS, lines of 320 (table 830C), the same in the 68030.
+HAND_SEGS = (0xB000, 0xB400)
+
+
+def hands_load(m):
+    if m.l(0xA88C) == 0:
+        m.sl(0xA88C, m.boundary(0x72DB, 2, 3, 0))
+
+
+def F_3f20f(m):
+    """Cockpit with the hands : A97E = the screen's descriptor clipped to the rectangle of the class
+    (4798 + 8 c -> A982) ; buffers A96E and 9F14 of its size, filled with 2E16."""
+    m.d[0xA97E:0xA98E] = m.d[0x9EA2:0x9EB2]
+    c = s8(m.b(0xBFF4))
+    for k in range(4):
+        m.sw(0xA982 + 2 * k, m.w(0x4798 + 8 * c + 2 * k))
+    w = s16(m.w(0x479C + 8 * c) - m.w(0x4798 + 8 * c))
+    h = s16(m.w(0x479E + 8 * c) - m.w(0x479A + 8 * c))
+    for desc, seg in zip((0xA96E, 0x9F14), HAND_SEGS):
+        for k, v in enumerate((seg, 0x830C, 0, 0, w, h, 0, seg)):
+            m.sw(desc + 2 * k, v)
+        P.tm_fill(m, desc, byte(m, 0x2E16))
+
+
+def F_24250(m):
+    """8D46 = the hands' image from the stick : yaw (C3AC / 2) > 0 : min(8 + y, 12), < 0 : min(4 - y, 8) ; else
+    pitch (C3AA / 2) > 0 : min(12 + p, 16), < 0 : min(-p, 4) ; else 0."""
+    y, p = int(s16(m.w(0xC3AC)) / 2), int(s16(m.w(0xC3AA)) / 2)
+    if y > 0:
+        v = min(y + 8, 12)
+    elif y < 0:
+        v = min(4 - y, 8)
+    elif p > 0:
+        v = min(p + 0xC, 0x10)
+    elif p < 0:
+        v = min(-p, 4)
+    else:
+        v = 0
+    m.sb(0x8D46, v)
+
+
+def F_242b7(m):
+    """The hands drawn : the cockpit under them (9F14) into A96E, image 8D46 of [A88C] at the hands' place
+    (47C0 + 4 c, relative to A982), image 0x11 offset by (717 + 4 x 8D46), A96E to the screen (A97E) ; 712 = 8D46."""
+    c = s8(m.b(0xBFF4))
+    x = s16(m.w(0x47C0 + 4 * c) - m.w(0xA982))
+    y = s16(m.w(0x47C2 + 4 * c) - m.w(0xA984))
+    P.tm_copy(m, 0x9F14, 0xA96E)
+    i = s8(m.b(0x8D46))
+    P.tm_image(m, 0xA96E, x, y, m.l(0xA88C), i)
+    P.tm_image(m, 0xA96E, s16(x + m.w(0x717 + 4 * i)), s16(y + m.w(0x719 + 4 * i)), m.l(0xA88C), 0x11)
+    P.tm_copy(m, 0xA96E, 0xA97E)
+    m.sb(0x712, m.b(0x8D46))
+
+
 def F_243cc(m):
+    """Each step : the hands redrawn if their image changes."""
     if m.l(0xA88C) != 0:
-        raise ia.NotModelled("0x243cc")
+        F_24250(m)
+        if m.b(0x8D46) != m.b(0x712):
+            F_242b7(m)
+
+
+def F_243eb(m):
+    """Start of the stage : the cockpit under the hands kept (A97E -> 9F14), the hands drawn."""
+    if m.l(0xA88C) != 0:
+        m.sb(0x712, 0xFF)
+        P.tm_copy(m, 0xA97E, 0x9F14)
+        F_243cc(m)
+
+
+def F_2435d(m):
+    """TrainSim : the right screen's part inside the hands' rectangle copied into the kept cockpit (9F14) ;
+    the rectangle (7A8 : A97E with x 9F4E to A986, y A984 to 9F54) made once."""
+    t = bytearray(m.d[0x9F14:0x9F24])
+    if m.w(0x7AC) == 0:
+        m.d[0x7A8:0x7B8] = m.d[0xA97E:0xA98E]
+        m.sw(0x7AC, m.w(0x9F4E))
+        m.sw(0x7B0, m.w(0xA986))
+        m.sw(0x7AE, m.w(0xA984))
+        m.sw(0x7B2, m.w(0x9F54))
+    struct.pack_into("<h", t, 4, s16(m.w(0x7AC) - m.w(0xA982)))
+    struct.pack_into("<h", t, 10, s16(m.w(0x7B2) - m.w(0xA984)))
+    saved = bytes(m.d[0x9F14:0x9F24])
+    m.d[0x9F14:0x9F24] = t
+    P.tm_copy(m, 0x7A8, 0x9F14)
+    m.d[0x9F14:0x9F24] = saved
 
 
 # --- navigation points (0x22d87 : one per turn) -------------------------------------------------------
@@ -1049,8 +1137,7 @@ def F_3ea73(m, v):
     m.sw(0xCA48, 0)
     F_24a1f(m)
     F_23013(m)
-    if m.l(0xA88C) != 0:
-        raise ia.NotModelled("0x243eb")
+    F_243eb(m)
     boundaries.F_87c1(m, 0)
     m.sw(0xC2, 1)
     for k, val in enumerate((0, 0, m.w(0x3BE0) - 1, m.w(0x3BE2) - 1)):

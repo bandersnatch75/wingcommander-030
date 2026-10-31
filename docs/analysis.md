@@ -1364,8 +1364,16 @@ Read in the code, to model piece by piece (same method : `ia.py`, `check_ia.py`,
   block `[A88C]` (entry 16 of the cockpit's images `A84C`, list `2DB2` : 0 with the keyboard, apparently loaded with
   a joystick) ; `0x24250` : image `8D46` from the stick (C3AC / 2 : 8..12 or 4..8 ; C3AA / 2 : 12..16 or 0..4) ;
   `0x242b7` : images `8D46` and 0x11 (offset `717 + 4 x 8D46`) through a buffer (`A96E`, saved / given back
-  `0x7a5a`) ; calls `0x243cc`, `0x243eb`, `0x2435d`, `0x246a6`, `0x24b6b`, `0x3f203`, `0x3f492` (all "not modelled"
-  if A88C != 0). To do.
+  `0x7a5a`) ; calls `0x243cc`, `0x243eb`, `0x2435d`, `0x246a6`, `0x24b6b`, `0x3f203`, `0x3f492`. **Loaded only
+  with EMS** (`7680`, int 67h : `0x3fee5` loads the lists `2CDA`, `2D22`, `2D40` = (A84C, COCKPIT.VGA 0), (A88C,
+  PILOTANM.VGA 3)) : GOG's DOSBox has EMS, the bench does not. `0x3f20f` (cockpit) : A97E = screen clipped to `4798 +
+  8 c` (Hornet : 120,152 - 203,199), buffers A96E / 9F14 (`0xcc2f`, `0xdc35`) filled with 2E16 ; `0x243eb` (start of the
+  stage) : 712 = FF, A97E -> 9F14, `0x243cc` ; `0x243cc` (each step, `0x24bba`) : `0x24250`, if 8D46 != 712 :
+  `0x242b7` ; `0x2435d` (TrainSim, end of `0x24a1f`) : the right screen's part in the rectangle into 9F14 ; `0x24660`
+  (cursor of the messages) : its image into 9F14 too ; `0x3f459` : the buffers freed. **Falcon (2026-10-31)** :
+  always loaded (`hands_load` : the memory of a PC with EMS), instruments.i `hands_*`, model instruments.py
+  (buffers : segments B000 / B400, lines of 320) ; not compared with the original (no EMS in the bench) ; aff68
+  0 difference ; cost (Hatari, VOLB / VOLBNH `-DNO_HANDS`) : turn 22.71 -> 23.48 ms, conversion 4.96 -> 5.10.
 - **Pause, missiles, missile camera** (2026-10-31 ; keys of `0x6347`). **P** : `0x62af(Ctrl ? 0 : 1)` then
   `0xee5e(1)` (`84C4` = 1, `84B8` = 0). `0x62af(1)` = `0x61db(9999, "GAME PAUSED")` : `0x37b40(1, text)` opens a box
   (overlay `0x379c0` : window allocated at `1E64`, contexts stacked at `80CC`, the screen under it kept) : rectangle

@@ -100,6 +100,7 @@ GLOBALS = (
     (0x9EA0, 1, 2), (0x9150, 1, 2),               # camera on the missile (view 6 : steps, delay)
     (0xFD80, 3, 2), (0xFD86, 1, 4), (0xFD8C, 2, 2), (0xFDA0, 8, 2),   # the box of the pause (cockpit.i disp_62af)
     (0x84B8, 1, 4), (0x84C4, 1, 2),               # timer of 0xee5e (the pause : arm(1))
+    (0xA96E, 8, 2), (0xA97E, 8, 2), (0x9F14, 8, 2), (0x7A8, 8, 2),   # the hands' descriptors (instruments hands_*)
     # display of the flight (pilots.i, text.i, cockpit.i, instruments.i, departure.i ; world.py)
     (0xBE, 1, 2), (0xB04, 1, 2), (0x70A, 2, 4), (0x75F, 2, 4), (0x767, 1, 2), (0x77B, 1, 2),
     (0x77D, 1, 2), (0x794, 9, 2),                 # symbol of the locking, rectangles of the marks
