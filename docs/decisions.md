@@ -1465,5 +1465,10 @@ in `CLAUDE.md` (Architecture decisions).
   colour of the changed groups only (su_copy's .dir method), lines not marked for the conversion (`-DNO_TC_COPY` :
   the byte copy) : the demo's fight 2.7 VBLs per step, the credits 3.6 -> 3.0. The cinematics using tm_copy
   (autopilot, death...) gain the same. CHECK_TC does not apply to the cinematics (wrong pixels with the old copy
-  too) : checked on captures.
+  too) : checked on captures.- **The introduction (owner : still drags)** : two trials, off by default. `-DDEMO_BOX=n` (VOLDB) : only the lines
+  n to 199 - n of the demo's full screen view copied : Hatari 2.7 -> 2.6 VBLs per step (the fight), 3.0 -> 2.5 (the
+  credits), but the band is not placed right yet (the view draws relative to its rectangle) and would cut the
+  zoomed logo : not kept. `-DDEMO_SKIP` (VOLDS) : the demo's steps (at_steps) at 2 ticks each from its start,
+  a step late by 2 ticks or more played without its image (disp_skip ; the logo's zoom not yet) : Hatari, even
+  at 8 MHz (`CPUCLOCK=8`), is far faster than the machine : in the kit to judge on the Falcon.
 

@@ -351,16 +351,34 @@ disp_53bb:
 	move.w	$3BEC(a5),p_rect
 	bsr	su_copy
 	tst.w	$be(a5)
-	bne.s	.nm2
+	bne	.nm2
 	rts
 .v4:	move.w	#$18,C_SCREEN+6(a5)	; full screen : view copied (TM [7A5A]), at y = 24 for the 4
-.v5:	move.w	#C_VIEW,p_desc
+.v5:
+	ifd	DEMO_BOX		; (the attract demo : only the view's lines DEMO_BOX to 199 - DEMO_BOX
+	tst.b	at_box			;  copied, at their place on the screen ; the view's rectangle
+	beq.s	.v5n			;  given back after the copy : the drawing unchanged)
+	move.l	C_VIEW+4(a5),-(sp)
+	move.l	C_VIEW+8(a5),-(sp)
+	move.w	#DEMO_BOX,C_VIEW+6(a5)
+	move.w	#199-DEMO_BOX,C_VIEW+10(a5)
+	move.w	#DEMO_BOX,C_SCREEN+6(a5)
+	move.w	#C_VIEW,p_desc
 	move.w	#C_SCREEN,p_desc2
 	clr.w	p_dclip
 	bsr	tm_copy
-	clr.w	C_SCREEN+6(a5)
+	move.l	(sp)+,C_VIEW+8(a5)
+	move.l	(sp)+,C_VIEW+4(a5)
+	bra.s	.v5e
+.v5n:
+	endc
+	move.w	#C_VIEW,p_desc
+	move.w	#C_SCREEN,p_desc2
+	clr.w	p_dclip
+	bsr	tm_copy
+.v5e:	clr.w	C_SCREEN+6(a5)
 	tst.w	$be(a5)
-	bne.s	.nm2
+	bne	.nm2
 	rts
 .nm2:	NONMOD	71
 

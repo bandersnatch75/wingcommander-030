@@ -20,11 +20,26 @@ AT_BOX		equ	$FC12		; SUPERTM's box
 ; the attract demo -> d0.l = 0
 at_demo:
 	ENTER
+	ifd	DEMO_SKIP
+	bsr	clock50
+	move.l	d0,at_t0
+	clr.l	at_due
+	endc
+	ifd	DEMO_BOX		; (-DDEMO_BOX=n : the view n lines shorter at the top and the bottom,
+	st	at_box			;  disp_53bb ; the screen black first)
+	move.w	#C_SCREEN,p_desc
+	clr.w	p_dclip
+	clr.w	p_col
+	bsr	tm_fill
+	endc
 	bsr	at_start
 .l:	bsr	at_cycle
 	tst.w	d0
 	beq.s	.l
 	bsr	at_finish
+	ifd	DEMO_BOX
+	sf	at_box
+	endc
 	moveq	#0,d0
 	LEAVE
 
@@ -158,6 +173,21 @@ at_steps:
 	bsr	F_5515
 	move.l	a2,d0
 	bne.s	.d
+	ifd	DEMO_SKIP		; (-DDEMO_SKIP : the original's pace, 2 ticks a step : a step late by 2 ticks
+	addq.l	#2,at_due		;  or more is played without its image, like the flight's catching up)
+	bsr	clock50
+	sub.l	at_t0,d0
+	cmp.l	at_due,d0
+	blt.s	.dr
+	sub.l	at_due,d0
+	cmp.l	#2,d0
+	blt.s	.dr
+	st	disp_skip
+	bsr	F_6ca0
+	sf	disp_skip
+	bra.s	.k
+.dr:
+	endc
 	bsr	F_6ca0
 	tst.w	d0
 	beq.s	.k
@@ -319,3 +349,15 @@ at_scale:	ds.w	1		; the logo's n (scale 0x1000 / n)
 at_credit:	ds.w	1
 at_key_left:	ds.l	1
 	section	text
+	ifd	DEMO_BOX
+	section	bss
+at_box:		ds.b	1		; (the demo : its view shortened, disp_53bb)
+	even
+	section	text
+	endc
+	ifd	DEMO_SKIP
+	section	bss
+at_t0:		ds.l	1		; (the demo's start, clock50 ; the ticks due for its steps)
+at_due:		ds.l	1
+	section	text
+	endc
