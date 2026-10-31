@@ -1260,4 +1260,13 @@ in `CLAUDE.md` (Architecture decisions).
   pauses again), Return with a weapon of type 0x21 (104, `0x303cf`), the camera on the missile (108, F8 then Return :
   view 6). The hash of the displays (cockpit.i) : 128 entries (64 : a collision with `$62AF`). Next : measure in the
   bench which of the other branches not modelled the original takes in fights (`docs/analysis.md`).
+- **2026-10-31 : the measure of the branches not modelled** (owner). The original in the bench, every modelled
+  function compared (check_ia) : the TrainSim against the 4 opponents (random commands, 2 seeds ; aim and fire),
+  Enyo 1 (2 seeds) and Enyo 2, 1 500 to 3 000 steps each (~30 000 steps) : **no branch not modelled of the game
+  reached** (only the debugging keys of the option `Origin`, and records of the bench out of step). The 31
+  branches left are for situations Enyo 1 and 2 do not have. Three gaps found : `0x222c0` takes its system as a
+  signed byte (Alt held : -256 -> 0 ; model and 68030 read a word : fixed) ; `0x6347` in the campaign : the
+  bench read Shift at 0x6347's entry, the original at 0x5725, a release delivered in between (check_ia : read
+  again at 0x5725 ; 0 gap) ; `0x305c7` after a TrainSim then a campaign from the menu : the original's "after"
+  taken late (clock 84B4 moved, C2 = 1 of 0x3ea73 : the launch) : the bench's return hook, not the game.
 

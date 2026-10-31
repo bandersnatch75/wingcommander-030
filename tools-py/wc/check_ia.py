@@ -373,6 +373,18 @@ def main():
     overs = []                           # 7A01 at each entry of 0x814d (the interrupt's : replayed)
     inputs_log, wait_ent = [], {}        # input module : (kind, writes, value, event)
     keyboard = (b.base + 0x8EE) * 16      # table of the keys of the int 9 handler
+    kb_record = [None]                     # (index of the keyboard record of the current 0x6347 : Shift
+                                          #  read again at 0x5725, where the original reads it ; a release
+                                          #  delivered by the bench in between : not seen at 0x6347's entry)
+
+    def at_5725(mu, addr, size, _):
+        k = kb_record[0]
+        if k is not None and k < len(inputs_log):
+            t = bytes(mu.mem_read(keyboard, 0x200))
+            r = inputs_log[k]
+            inputs_log[k] = (r[0], r[1], (r[2][0], r[2][1], t[0x14C] | t[0x158]), r[3])
+    a5725 = b.base * 16 + 0x5725 - 0x1200
+    b.mu.hook_add(UC_HOOK_CODE, at_5725, None, a5725, a5725)
     forced = [0]                         # number of forcings (-m) done
     disps, wait_disp, before_site = [], {}, {}
 
@@ -509,6 +521,7 @@ def main():
                 overs.append(struct.unpack("<h", mu.mem_read(ds + 0x7A01, 2))[0])
             if off == 0x6347:                # (Ctrl, Alt, Shift : read in the table of the keys)
                 t = bytes(mu.mem_read(keyboard, 0x200))
+                kb_record[0] = len(inputs_log)
                 inputs_log.append(("keyboard", [], (t[0x13F], t[0x15A], t[0x14C] | t[0x158]), None))
             waiting.setdefault((ret, (sp + 4) & 0xFFFF), []).append(
                 (off, args, bytes(mu.mem_read(ds, 0x10000)), sp, len(sounds), forced[0], len(disps),
@@ -555,7 +568,8 @@ def main():
                 dump = __import__("os").environ.get("DUMP_GAP")   # DUMP_GAP=offset (hex) : DGROUP before and
                 if dump and int(dump, 16) == off:                 #  after its first gap -> gap_OFF.bin
                     Path(f"gap_{off:x}.bin").write_bytes(bytes(before) + bytes(after)
-                                                       + struct.pack("<8h", *(list(args) + [0] * 8)[:8]))
+                                                       + struct.pack("<8h", *(list(args) + [0] * 8)[:8])
+                                                       + bytes(m.d[:0x10000]))   # (then the model's)
                 s[2] = (b.step, args, [hex(x) for x in diff[:12]],
                         [(hex(x), before[x], after[x], m.d[x]) for x in diff[:6]],
                         (r, b.r('ax'), b.r('dx')) if render else None)

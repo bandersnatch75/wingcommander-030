@@ -3160,6 +3160,7 @@ def F_22029(m, i):                       # mode of the screen of i (BF32 + 8 i +
 
 
 def F_222c0(m, sys):                     # visible damage : random(0..15) < level^2
+    sys = _byte8(sys)                    # (a signed byte : the high byte of the argument ignored)
     h = F_ae23(m, 0, 15) & 0xFFFF
     n = m.b(FAILURES + sys)
     return 1 if h < (m16(n * n) & 0xFFFF) else 0

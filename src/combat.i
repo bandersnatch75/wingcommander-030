@@ -2931,9 +2931,10 @@ F_2d78b:
 .f:	ext.l	d0
 	LEAVE
 FAILURES	equ	$D24C			; bytes : damage level of the player's systems
-F_222c0:				; d0.w = system -> 1 if the damage is visible (random < level^2)
+F_222c0:				; d0.b = system (signed) -> 1 if the damage is visible (random < level^2)
 	move.l	d4,-(sp)
-	move.w	d0,d4
+	move.b	d0,d4
+	ext.w	d4
 	moveq	#0,d0
 	moveq	#15,d1
 	bsr	F_ae23
