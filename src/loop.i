@@ -864,7 +864,9 @@ F_6347:
 	muls.w	#5,d0
 	cmp.w	#$21,O_WEAPONS+1(a5,d0.l)
 	bne	.k6b
-	NONMOD	104			; missile of the player
+	moveq	#0,d0			; missile of the player (0x303cf)
+	bsr	F_303cf
+	bra	.b6
 .k6b:	cmp.w	#-1,$6626(a5)
 	bne	.b6
 	moveq	#0,d0
@@ -874,7 +876,10 @@ F_6347:
 	bne	.b6
 	cmp.w	#-1,d0
 	beq	.b6
-	NONMOD	108			; camera on the decoy (0x2a1bd)
+	move.w	d0,d1			; camera on the decoy (0x2a1bd(6, s))
+	moveq	#6,d0
+	bsr	F_2a1bd
+	bra	.b6
 .k7:	cmp.w	#$26,d5
 	bne	.k8
 	tst.w	d4

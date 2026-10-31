@@ -2163,9 +2163,21 @@ def F_2f782(m, i, k, typ, delay):
     m.sb(0xAE75 + s, delay)
     m.so(0xBB8E, s, _byte8(delay))
     if i == 0:
-        raise NotModelled("missile of the player (0x2244c)")
-    F_2c9c0(m, i, k)
+        F_2244c(m, k)                    # (the player : the cockpit's display, the weapon removed)
+    else:
+        F_2c9c0(m, i, k)
     return s
+
+
+def F_303cf(m, i):
+    """Missile of i (the player : Return, a missile chosen) : the first weapon of category 0xA (its ship_class
+    +2) ready (+5 = 0), launched with a delay of 20 steps (0x2f782). Returns the missile, or -1."""
+    for k in range(_byte8(m.b(0xC472 + 0x33 * i))):
+        a = _weapon(i, k)
+        typ = m.w(a + 1)
+        if m.w(_class(typ) + 2) == 0xA and m.b(a + 5) & 0xFF == 0:
+            return F_2f782(m, i, k, typ, 0x14)
+    return -1
 
 
 def F_2f228(m, i, k):
@@ -4868,6 +4880,29 @@ def F_2988d(m):                          # camera (object 61) according to the v
         _orient(m, k, m.vec(POS))      # (0x26c90)
     elif view == 14:                      # tactical (F6)
         F_2c530(m, 0)
+    elif view == 6:                       # camera on the decoy (0x29cd5) : towards it ; far (> 250) : it goes
+        k, d = CAMERA_OBJECT, m.w(0x6626)  #  there in 9EA0 / 2 steps (9EA0 : 0x20, - 1 per step, 8 at least),
+        if d == -1:                       #  near : it stays 250 from it ; the decoy gone : still, the
+            m.svec(SPEED + 12 * k, [0, 0, 0])   #  cockpit 20 steps later
+            n = m.w(0x9150)
+            m.sw(0x9150, n + 1)
+            if n > 0x14:
+                import mission
+                mission.F_2a1bd(m, 0, 0)
+        else:
+            t = [s32(b - a) for a, b in zip(m.vec(pv(k)), m.vec(pv(d)))]
+            if m.o(0xC364, d) != 0:
+                if s32(m.t.length(t)) > 0xFA00:
+                    s = ((m.w(0x9EA0) & 0xFFFF) >> 1) << 8
+                    m.svec(SPEED + 12 * k, [fdiv(c, s) for c in t])
+                    m.sw(0x9EA0, maxi(m.w(0x9EA0) - 1, 8))
+                else:
+                    n = s32(m.t.length(t))   # (0x2754f : normalised, unless it is zero)
+                    u = [fdiv(c, n) for c in t] if n else list(t)
+                    m.svec(SPEED + 12 * k, [s32(a + fmul(c, -0xFA00)) for a, c in zip(t, u)])
+            m.svec(FRONT + 12 * k, t)
+            F_27c33(m, k)
+        m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(SPEED + 12 * k))])
     elif view == 7:                       # target (F7, 0x29dfb) : camera 300 to the right of the
         t = m.b(0xC284) & 0xFF            #  player, its front towards the target, moved back by 600
         if t == 0xFF:                     #  along it ; no target : back to the cockpit
@@ -5431,12 +5466,13 @@ def F_6347(m):
     elif k == 0x1C:
         if si and m.w(0x6632) != -1:
             if m.w(_weapon(0, m.w(0x6632)) + 1) == 0x21:
-                raise NotModelled("missile of the player (0x303cf)")
-            if m.w(0x6626) == -1:
+                F_303cf(m, 0)                # missile of the player
+            elif m.w(0x6626) == -1:
                 s = F_2f67e(m, 0)            # decoy of the player
                 m.sw(0x6626, s)
                 if m.w(0x6643) == 1 and s != -1:
-                    raise NotModelled("camera on the decoy (0x2a1bd)")
+                    import mission
+                    mission.F_2a1bd(m, 6, s)  # camera on the decoy
     elif k == 0x26:
         if si:
             raise NotModelled("sound (L, 0x6993)")

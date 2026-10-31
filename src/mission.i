@@ -1219,9 +1219,38 @@ F_2a1bd:
 	beq	.v7
 	cmp.w	#14,d4
 	beq	.v14
+	cmp.w	#6,d4
+	beq	.v6
 	endc
 	NONMOD	131			; other view (0x2a1bd)
 	ifd	DISPLAY
+.v6:	moveq	#4,d0			; camera on the decoy (Return, 6643 = 1 ; 0x2a636) : full screen ;
+	bsr	disp_3ea73		;  camera 600 to the right of the decoy 6626, the player's top, its
+	move.w	$6626(a5),d4		;  front towards the decoy, still
+	OV	O_RIGHT,d4,a0,d0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	move.l	a1,a0
+	move.l	#$25800,d0
+	bsr	v_times
+	OV	O_POS,d4,a0,d0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_plus
+	OV	O_POS,d4,a0,d0		; front = pos(decoy) - camera
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	lea	O_POS+12*CAMERA_OBJECT(a5),a0
+	bsr	v_minus
+	lea	O_TOP(a5),a0
+	lea	O_TOP+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	moveq	#CAMERA_OBJECT,d0
+	bsr	o_reorthonormalise
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
+	bsr	v_zero
+	move.w	#$20,$9ea0(a5)
+	clr.w	$9150(a5)
+	bra	.c2
 .v14:	moveq	#1,d0			; tactical (F6) : full screen, camera placed (0x2c530)
 	bsr	p_view_tactical
 	bra	.c2

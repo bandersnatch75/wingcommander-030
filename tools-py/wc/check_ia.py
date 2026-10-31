@@ -76,7 +76,7 @@ FUNCTIONS = {
     0x471A4: (ia.F_471a4, 2, 0), 0x47420: (ia.F_47420, 2, 0), 0x474AC: (ia.F_474ac, 2, 0),
     0x47617: (ia.F_47617, 2, 0), 0x46722: (ia.F_46722, 2, 0), 0x4762D: (ia.F_4762d, 2, 0),
     0x4661E: (ia.F_4661e, 2, 0), 0x46834: (ia.F_46834, 2, 0),
-    0x2F67E: (ia.F_2f67e, 1, 16), 0x24FAD: (ia.F_24fad, 1, 16),
+    0x2F67E: (ia.F_2f67e, 1, 16), 0x24FAD: (ia.F_24fad, 1, 16), 0x303CF: (ia.F_303cf, 1, 16), 0x2244C: (ia.F_2244c, 1, 0),
     # preparation of the mission (mission.py, -p)
     0x305C7: (mission.F_305c7, 2, 0), 0x3601A: (mission.F_3601a, 2, 0),
     0x3F51E: (mission.F_3f51e, 1, 0), 0x30627: (mission.F_30627, 0, 0),

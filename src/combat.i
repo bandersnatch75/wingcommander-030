@@ -740,13 +740,48 @@ F_2f782:
 	OWS	O_BB8E,d7,d6,d0
 	tst.w	d4
 	bne	.r
-	NONMOD	21
+	move.w	d5,d0			; (the player : the cockpit's display, the weapon removed)
+	bsr	F_2244c
+	bra	.m
 .r:	move.w	d4,d0
 	move.w	d5,d1
 	bsr	F_2c9c0
-	move.w	d7,d0
+.m:	move.w	d7,d0
 .f:	ext.l	d0
 	LEAVE
+; d0.w = i -> d0 = missile of i (0x303cf ; the player : Return, a missile chosen) : the first weapon of
+; category 0xA (word +2 of its ship_class) ready (+5 = 0), launched with a delay of 20 steps (0x2f782), or -1.
+F_303cf:
+	ENTER
+	move.w	d0,d4
+	moveq	#0,d5			; k
+.l:	move.w	d4,d0
+	muls.w	#$33,d0
+	move.b	O_WEAPONS(a5,d0.l),d1	; (count : signed byte)
+	ext.w	d1
+	cmp.w	d1,d5
+	bge	.no
+	move.w	d5,d1
+	muls.w	#5,d1
+	add.l	d1,d0
+	lea	O_WEAPONS(a5,d0.l),a2
+	move.w	1(a2),d6		; type
+	move.w	d6,d0
+	muls.w	#$6f,d0
+	cmp.w	#$a,$49de(a5,d0.l)
+	bne	.n
+	tst.b	5(a2)
+	bne	.n
+	move.w	d4,d0
+	move.w	d5,d1
+	move.w	d6,d2
+	moveq	#$14,d3
+	bsr	F_2f782
+	bra	.f
+.n:	addq.w	#1,d5
+	bra	.l
+.no:	moveq	#-1,d0
+.f:	LEAVE
 ; d0.w = i, d1.w = k -> d0 = projectile fired by weapon k of i (0x2f228).
 F_2f228:
 	ENTER_L 16
@@ -4968,7 +5003,9 @@ F_2988d:
 	lea	O_POS(a5),a0
 	lea	O_POS+12*CAMERA_OBJECT(a5),a1
 	bra	v_copy
-.b12:	cmp.w	#10,d0
+.b12:	cmp.w	#6,d0
+	beq	p_view_decoy
+	cmp.w	#10,d0
 	beq	p_view_capsule
 	cmp.w	#11,d0
 	beq	p_view_to_capsule
@@ -5017,6 +5054,79 @@ p_view_capsule:
 	bsr	v_copy
 	move.l	(sp)+,d4
 	rts
+; View 6 (0x29cd5) : the camera on the decoy 6626 : its front towards it ; far (> 250) : it goes there in
+; 9EA0 / 2 steps (9EA0 : 0x20, - 1 per step, 8 at least) ; near : it stays at 250 ; a decoy of state 0 : the
+; camera only turns ; the decoy gone : still, the cockpit 20 steps later (9150) ; then its speed.
+p_view_decoy:
+	ENTER_L 24
+	move.w	$6626(a5),d4
+	cmp.w	#-1,d4
+	bne.s	.d
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
+	bsr	v_zero
+	move.w	$9150(a5),d0
+	addq.w	#1,$9150(a5)
+	cmp.w	#$14,d0
+	ble	.mv
+	moveq	#0,d0
+	moveq	#0,d1
+	bsr	F_2a1bd
+	bra	.mv
+.d:	OV	O_POS,d4,a0,d0		; t = pos(decoy) - camera (-12)
+	lea	-12(a6),a1
+	bsr	v_copy
+	lea	O_POS+12*CAMERA_OBJECT(a5),a0
+	bsr	v_minus
+	move.w	d4,d0
+	add.w	d0,d0
+	tst.w	$c364(a5,d0.w)
+	beq	.fr
+	lea	-12(a6),a0
+	bsr	m_long
+	cmp.l	#$fa00,d0
+	ble.s	.n
+	lea	-12(a6),a0		; far : speed = t / ((9EA0 >> 1) << 8)
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	moveq	#0,d0
+	move.w	$9ea0(a5),d0
+	lsr.l	#1,d0
+	lsl.l	#8,d0
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
+	bsr	v_div
+	move.w	$9ea0(a5),d0
+	subq.w	#1,d0
+	cmp.w	#8,d0
+	bge.s	.m
+	moveq	#8,d0
+.m:	move.w	d0,$9ea0(a5)
+	bra.s	.fr
+.n:	lea	-12(a6),a0		; near : speed = t + (t normalised) x -250
+	lea	-24(a6),a1
+	bsr	v_copy
+	lea	-24(a6),a0
+	movem.l	d1-d7,-(sp)
+	bsr	flight_normalise
+	movem.l	(sp)+,d1-d7
+	lea	-24(a6),a0
+	move.l	#-$fa00,d0
+	bsr	v_times
+	lea	-12(a6),a0
+	lea	-24(a6),a1
+	bsr	v_plus
+	lea	-24(a6),a0
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+.fr:	lea	-12(a6),a0		; front = t
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	moveq	#CAMERA_OBJECT,d0
+	bsr	o_reorthonormalise
+.mv:	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_plus
+	LEAVE_L
+
 ; View 11 (ejection) : towards object 6600, brought back to 600 from it if it is closer ; then its
 ; speed.
 p_view_to_capsule:

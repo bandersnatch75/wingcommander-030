@@ -404,6 +404,18 @@ def F_2a1bd(m, v, obj):
             m.svec(ia.SPEED + 12 * k, [0, 0, 0])
     elif v == 14:                        # tactical (F6) : full screen, camera placed (0x2c530)
         ia.F_2c530(m, 1)
+    elif v == 6:                         # camera on the decoy (Return, 6643 = 1 ; 0x2a636) : full screen ;
+        m.display(0x3EA73, 4)          #  camera 600 to the right of the decoy 6626, the player's top,
+        d, k = m.w(0x6626), ia.CAMERA_OBJECT   #  its front towards the decoy, still
+        t = [ia.fmul(c, 0x25800) for c in m.vec(ia.RIGHT + 12 * d)]
+        m.svec(ia.pv(k), [s32(a + b) for a, b in zip(m.vec(ia.pv(d)), t)])
+        f = [s32(b - a) for a, b in zip(m.vec(ia.pv(k)), m.vec(ia.pv(d)))]
+        m.svec(ia.TOP + 12 * k, m.vec(ia.TOP))
+        m.svec(ia.FRONT + 12 * k, f)
+        ia.F_27c33(m, k)
+        m.svec(ia.SPEED + 12 * k, [0, 0, 0])
+        m.sw(0x9EA0, 0x20)
+        m.sw(0x9150, 0)
     elif v == 7:                         # target (F7) : full screen, axes of the camera = the player's,
         m.display(0x3EA73, 4)          #  speed zero (camera : 0x2988d)
         ia.F_27bc4(m, 0, ia.CAMERA_OBJECT)
