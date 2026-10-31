@@ -23,7 +23,9 @@ Old (French) names -> new : `docs/english-names.txt`.
   (32-byte windows, decompressed blocks too) in the git history nor in the files ; **`scripts/release.sh
   VERSION`** : archive for the testers `build/release/wingcommander-falcon-VERSION.zip` (WINGCOM.PRG = VOL.PRG,
   README.TXT, LICENSE.TXT ; clean tree, readme.txt of that version, audit of HEAD and of the archive), then
-  `git tag -a vVERSION`.
+  `git tag -a vVERSION`, then **`scripts/publish.sh VERSION NOTES.md`** : one flat commit per version on the
+  remote `public` (github.com/plageman75/wingcommander-falcon, parent : the previous public version) and the
+  GitHub Release with the archive. **Never `git push public master`** : the local history quotes texts of the game.
 - `scripts/run.sh [PROG.PRG]` : Hatari in a window (interactive use) ; `JOYPAD=1` : joypad A
   emulated on the keyboard.
 - `scripts/shot.sh [PROG.PRG] [VBL] [out.png]` : capture without a window after N VBLs (50/s), in
