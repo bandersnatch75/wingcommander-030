@@ -1438,5 +1438,7 @@ in `CLAUDE.md` (Architecture decisions).
   (VOLBSM : briefing, take-off, flight, `-DMUSIC_TRACE` : the requests and their pieces at $3e0, the piece and the
   next one at $3f0 each tick) : 0x1B from the start of the take-off, then 0x0F. The model's briefing also asks
   for 0x18 / 0x19 / 0x1A where the 68030 does (they were missing) : `BRIEFING=1 aff68.py c` : 24 lines, 0 difference.
-  Pieces >= 0x17 not loaded are ignored by the original (0x7d96) : not needed so far.
+  Pieces >= 0x17 not loaded are ignored by the original (0x7d96) : not needed so far.- **Kit 23:36 on the Falcon** : VOLMFH 54.6 ms per drawn turn in the fight (53.0 + 1.6 ; 65.8 at the start of the
+  day, the original 52) ; VOLMFB 57.7 (0x53bb 7.6 against 5.3) : the copy by blocks loses on the machine too,
+  `VZ_BLOCKS` stays off.
 
