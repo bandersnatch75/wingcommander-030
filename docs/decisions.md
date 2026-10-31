@@ -1373,5 +1373,11 @@ in `CLAUDE.md` (Architecture decisions).
   frame. Model : 1 000 turns, campaign (2 seeds) and TrainSim (2 opponents), half against all drawn : positions,
   types, states, AE, target, shields, armours identical at each turn. (The sum of the DGROUP, geom_tip.sh with
   OPTS / OPTS_B, differs : display-only values such as the radar's points and the text cursors.) Hatari, the fight :
-  drawn turn 33.25 -> 29.12 ms, 0x24bba 8.25 -> 4.75. `VOLMFH.PRG` : V23 like the game.
+  drawn turn 33.25 -> 29.12 ms, 0x24bba 8.25 -> 4.75. `VOLMFH.PRG` : V23 like the game.- **Kit 21:57 on the Falcon** : VOLMFH 56.0 ms per drawn turn in the fight (65.8 at the start ; the original 52) ;
+  owner : "big progress, the mission can be finished, the enemies are seen ; still slow". Exit and relaunch with
+  the DSP OK (Esc in the debriefing : several presses). The joypad answers badly since about the pilot's hands
+  (keyboard fine) ; the hands read no input ; in the same days : Pause of the joypad = P (f35e72a) with the
+  buttons of row 0 read right after the choice of the row (dc3b9cd) : a false Pause would pause the game, which
+  then waits for a new button (the keyboard ends it at once). read_pad : Pause only if seen at both reads of row 0.
+  To confirm on the machine before the kit's template and the other ports.
 
