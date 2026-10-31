@@ -1196,3 +1196,10 @@ in `CLAUDE.md` (Architecture decisions).
   campaign, 204 `0x35e33`, 205 medal, 206 cinematic of the end of a series) ; a mission missing from `mission.bin`
   : 128. Enyo 2 : playable since 2026-10-30 (order 6 of the transport, see analysis.md) ; Enyo 3 and after :
   not in `mission.bin` (128). Ejection with the pilot rescued : still the exit.
+- **2026-10-31 : bring your own GOG copy, steps E1 and E3 of docs/diffusion.md done** (owner : the 68030 converter
+  directly, no Python converter). `VOL.PRG` reads `WCDATA\*.DAT` (no incbin of the original's data left :
+  4.5 MB -> 168 KB) ; at the first start (no `WCDATA\STATE.DAT`) the 68030 converts the player's `WC.EXE` and
+  `GAMEDAT\` (convert.i : the DGROUP and its 68000 order, the containers and the LZW of Origin, the missions,
+  the replies, the images prepared for scale.i, the music and the MT-32's start), each piece identical to the
+  bit to the Python tools (`scripts/conv_test.sh`), ~10 s in Hatari. Still to do : E2 (audit), E4 (recognition
+  of the copy : CRC), E5 (README for the testers, licence), `GEOMTAB.DAT` (DSP variants only).

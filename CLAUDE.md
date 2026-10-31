@@ -10,6 +10,14 @@ Old (French) names -> new : `docs/english-names.txt`.
 - `make` : assembles `src/*.s` -> `build/WINGCOM.PRG` (the game) and `build/tests/*.PRG` (test
   variants, tools), data generated in `build/data/` ; everything is copied to `emu/hd/` (= drive
   C: of the Falcon, flat).
+- **Bring your own GOG copy** (docs/decisions.md 2026-10-31) : `VOL.PRG` contains nothing of the original ; it
+  reads `WCDATA\STATE.DAT`, `MISSION.DAT`, `IMAGES.DAT`, `MUSIC.DAT` (+ `GEOMTAB.DAT` : DSP variants) at the
+  start (`src/datafiles.i`) ; missing : the first start converts the player's `WC.EXE` and `GAMEDAT\` (next to
+  the program) on the 68030 (`src/convert.i`, ~10 s) and writes them. On the Mac, `make` also writes them
+  (`make_datafiles.py` : `emu/hd/WCDATA/`, sizes in `build/data/datasizes.i`). Tables of the converter :
+  `make_convtab.py` -> `build/data/convtab.i` (addresses, constants : our knowledge only). Test :
+  **`scripts/conv_test.sh [VBL]`** (`CONVT.PRG` : `CONV\*.DAT` and blocks of 10 files against the Python's, to
+  the bit ; ~2 min) ; the installation itself : move `emu/hd/WCDATA` away and run `VOL.PRG`.
 - `scripts/run.sh [PROG.PRG]` : Hatari in a window (interactive use) ; `JOYPAD=1` : joypad A
   emulated on the keyboard.
 - `scripts/shot.sh [PROG.PRG] [VBL] [out.png]` : capture without a window after N VBLs (50/s), in
