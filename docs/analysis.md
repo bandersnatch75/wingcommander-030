@@ -54,7 +54,7 @@ room) and conversations, branching campaign according to the results.
 - Manual and reference cards as PDFs (`manual.pdf`, `Ships Blueprints.pdf`...).
 
 ### Amiga CD32
-- Location : `~/Downloads/Dangerous Streets  Wing Commander (Europe) (EnFrDeIt)/` : track 1
+- The owner's disc image (not versioned) : track 1
   data (MODE1/2352, 245 MB), tracks 2-10 audio ; also a `.chd` image.
 - Contents not examined yet.
 

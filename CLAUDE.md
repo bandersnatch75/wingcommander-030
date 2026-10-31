@@ -2,7 +2,7 @@
 
 Port (distributed without anything of the original : the player brings the GOG copy) of Wing Commander (PC DOS VGA, Origin Systems 1990 ; reference : the GOG version) to
 the Atari Falcon030 (then TT030, CT60), tested under Hatari on macOS. Project built with
-the atari-port-kit (/Users/laurent/Projets/atari-port-kit) : the method is in `/Users/laurent/Projets/atari-port-kit/FRAMEWORK.md`.
+the atari-port-kit (`~/Projets/atari-port-kit`, the owner's) : the method is in its `FRAMEWORK.md`.
 Code, comments, docs and commit messages in English ; explain the choices to the owner in French.
 Old (French) names -> new : `docs/english-names.txt`.
 
@@ -246,7 +246,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   (from `/Applications/Wing Commander.app/Contents/Resources/game`) ; played in the provided DOSBox
   (`dosboxWC.conf`, `cycles=4000`).
 - Analysis help only (never executed nor delivered) : Amiga CD32 ("Dangerous Streets & Wing
-  Commander", Europe), `~/Downloads/Dangerous Streets  Wing Commander (Europe) (EnFrDeIt)/` ; FS-UAE.
+  Commander", Europe), the owner's disc image (not versioned) ; FS-UAE.
 - Analysis of the original : `docs/analysis.md` (to keep up to date).
 
 ## Layout
