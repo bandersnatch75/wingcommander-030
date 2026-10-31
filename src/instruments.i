@@ -1870,11 +1870,32 @@ weapon_224e6:
 	st	$76D(a5)
 .f:	rts
 
+; (measure, -DPROF_SUB : 200 Hz ticks of each part of 0x24bba in sub_prof, printed by mesurer)
+SUBP	macro
+	ifd	PROF_SUB
+	move.l	$4ba.w,-(sp)
+	endc
+	bsr	\1
+	ifd	PROF_SUB
+	move.l	d0,-(sp)
+	move.l	$4ba.w,d0
+	sub.l	4(sp),d0
+	add.l	d0,sub_prof+4*\2
+	move.l	(sp)+,d0
+	addq.l	#4,sp
+	endc
+	endm
+	ifd	PROF_SUB
+	section	bss
+sub_prof:	ds.l	16
+	section	text
+	endc
+
 ; 0x24bba : instruments, at each turn of the flight loop (0x6ee3)
 disp_24bba:
-	bsr	target_240b1
+	SUBP	target_240b1,0
 	move.w	si_6e29,d0
-	bsr	failures_2deda
+	SUBP	failures_2deda,1
 	move.b	NAV_N(a5),d1		; one navigation point per turn (C0B8 modulo their number)
 	ext.w	d1
 	beq.s	.n0
@@ -1882,26 +1903,27 @@ disp_24bba:
 	ext.l	d0
 	divs	d1,d0
 	swap	d0
-	bsr	nav_22d87
+	SUBP	nav_22d87,2
 .n0:	tst.w	$6624(a5)
-	bne.s	.a
-	bsr	disp_23dcc		; (0x246e6)
-	bsr	gauges_21e3e
-	bsr	light_24217
-	bsr	radar_231de
-	bsr	speeds_221fa
-	bsr	screens_24a1f
-	bsr	hands_243cc
-	bsr	gauges_21f2b
-	bsr	lights_21d42
-	bsr	messages_2472c
+	bne	.a
+	SUBP	disp_23dcc,3		; (0x246e6)
+	SUBP	gauges_21e3e,4
+	SUBP	light_24217,5
+	SUBP	radar_231de,6
+	SUBP	speeds_221fa,7
+	SUBP	screens_24a1f,8
+	SUBP	hands_243cc,9
+	SUBP	gauges_21f2b,10
+	SUBP	lights_21d42,11
+	SUBP	messages_2472c,12
 	tst.w	$AC(a5)			; (0x2449b : campaign)
-	bne.s	.a
+	bne	.a
 	tst.w	$3077(a5)
-	bne.s	.a
-	bsr	com_2449b
-.a:	bsr	weapon_224e6
-	bra	end_249ea
+	bne	.a
+	SUBP	com_2449b,13
+.a:	SUBP	weapon_224e6,14
+	SUBP	end_249ea,15
+	rts
 .nm2:	NONMOD	95
 
 ; Turn without a frame (disp_skip : catching up of VOL.PRG) : from 0x24bba, only what changes the state of

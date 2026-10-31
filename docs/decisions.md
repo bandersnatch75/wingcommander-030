@@ -1297,5 +1297,12 @@ in `CLAUDE.md` (Architecture decisions).
   drawn turn, 8 bits 46 + 13.8 : ~60 ms both ways. VOLMF now : the autopilot (A every 150 turns, no other input)
   takes the player to the enemies of Enyo 1 (5 ships from turn ~150, "Enemy Near", the player dead at turn 451
   without input) ; the measure from turn 160 and 5 ships (type 12), 120 + 120 turns. Hatari : 35.8 ms per drawn
-  turn (24 in the void), 15.5 without a frame. `VOLFT.PRG` (`-DFIGHT_TRACE`) : turns and ships at $3f0.
+  turn (24 in the void), 15.5 without a frame. `VOLFT.PRG` (`-DFIGHT_TRACE`) : turns and ships at $3f0.  Optimisation, first look (Hatari, the fight of VOLMF) : the profile is flat. 0x24bba (instruments, 9.5 ms ;
+  `VOLMFS.PRG`, `-DPROF_SUB` : its parts S0-S15 by `SUBP`) : radar 2.9 (p_spherical of each object : the
+  original's hypot / fdiv / acos), the left and right screens 2.8, gauges 21f2b 1.3, speeds 1.2, gauges 21e3e
+  0.9, the hands 0. Logic : flight_length_r 7 % (m_long : ~140 calls per turn, almost one instruction cache
+  miss per instruction), F_28d7b 3.7 %, v_frame_r 3.1 %, then many routines of 1 %. The 8-bit conversion is
+  already by changed blocks of 32 pixels with a merge c2p (~5.5 instructions per pixel) : the cost is the number
+  of blocks (moving stars and ships). `AP_REPEAT` (autopilot every 150 turns, no other input) : VOLMF's path,
+  also for `scripts/profile_flight.sh` (`OPTS="-DCAMPAIGN=1 -DAUTOPILOT=1 -DAP_REPEAT=1"`, VBL 1050-1600).
 

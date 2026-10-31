@@ -43,6 +43,11 @@ SCREEN16		equ	1		; true colour screen (default)
 	endc
 	ifd	BENCH
 AUTOTEST	equ	1
+	ifd	BENCH_FIGHT
+	ifnd	AP_REPEAT
+AP_REPEAT	equ	1
+	endc
+	endc
 	ifd	BENCH_FIGHT		; (the fight of Enyo 1 : from turn ~150 to the death of the player
 BENCH_TURNS	equ	120		;  without input, turn 451)
 	ifnd	BENCH_FROM
@@ -2267,8 +2272,8 @@ autotest:
 	endc
 	ifd	AUTOPILOT		; (VOLAU : key A at turn 30, autopilot ; no forced
 	lea	keys,a0		;  arrival)
-	ifd	BENCH_FIGHT		; (VOLMF : A again every 150 turns : from point to point, until a
-	divul.l	#150,d1:d0		;  wave stops the autopilot)
+	ifd	AP_REPEAT		; (VOLMF, -DAP_REPEAT : A again every 150 turns : from point to point,
+	divul.l	#150,d1:d0		;  until a wave stops the autopilot)
 	cmp.l	#30,d1
 	else
 	cmp.l	#30,d0
@@ -2292,7 +2297,7 @@ autotest:
 	sub.l	#800,d0
 	move.l	d0,$A9CA(a1)
 .n:
-	ifd	BENCH_FIGHT		; (VOLMF : placed at Nav 2 as VOLAS, its wave of enemies ; no input)
+	ifd	AP_REPEAT		; (VOLMF : no other input)
 	ifd	FIGHT_TRACE		; (turns at $3f0, ships at $3f4 : scripts/memtrace.sh)
 	move.l	turns,$3f0.w
 	bsr	active_count
@@ -2373,6 +2378,12 @@ mesurer:
 	moveq	#2*32-1,d0
 .z:	clr.l	(a0)+
 	dbra	d0,.z
+	ifd	PROF_SUB
+	lea	sub_prof,a0
+	moveq	#16-1,d0
+.zs:	clr.l	(a0)+
+	dbra	d0,.zs
+	endc
 	move.l	turns,b_t1
 	endc
 	move.w	#BENCH_TURNS-1,b_n
@@ -2465,6 +2476,23 @@ mesurer:
 	bsr	.cms
 	bra.s	.p
 .pf:
+	ifd	PROF_SUB		; (the parts of 0x24bba : S0 to S15)
+	lea	sub_prof,a3
+	moveq	#0,d3
+.ps:	move.b	#13,(a0)+
+	move.b	#10,(a0)+
+	lea	msg_b1(pc),a1
+	bsr	copy_str
+	move.b	#'S',(a0)+
+	move.l	d3,d0
+	bsr	utoa
+	move.b	#' ',(a0)+
+	move.l	(a3)+,d0
+	bsr	.cms
+	addq.w	#1,d3
+	cmp.w	#16,d3
+	blo.s	.ps
+	endc
 	ifd	BENCH_FIGHT		; (from turn n, m active objects)
 	move.b	#13,(a0)+
 	move.b	#10,(a0)+
