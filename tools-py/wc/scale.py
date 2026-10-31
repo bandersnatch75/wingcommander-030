@@ -33,12 +33,15 @@ _ROOT = Path(__file__).resolve().parents[2]
 _TABLES = None
 
 
+TRIG_COS, TRIG_SIN = 0x10, 0x6A           # |cos| and |sin| in SUPERTM.DRV block 0
+
+
 def tables_trigo():
     """|cos| and |sin| of the original (bytes, 255 = 1), read in the player's SUPERTM.DRV."""
     global _TABLES
     if _TABLES is None:
         c = blocks((_ROOT / "orig/gog/GAMEDAT/SUPERTM.DRV").read_bytes())[0][3]
-        _TABLES = ([c[0x10 + a] for a in range(360)], [c[0x6a + a] for a in range(360)])
+        _TABLES = ([c[TRIG_COS + a] for a in range(360)], [c[TRIG_SIN + a] for a in range(360)])
     return _TABLES
 
 

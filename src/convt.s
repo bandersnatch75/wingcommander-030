@@ -70,6 +70,13 @@ start:
 	lea	ct_n_mission(pc),a0
 	lea	ct_out,a1
 	bsr	ct_write
+	lea	ct_out,a0		; IMAGES.DAT
+	bsr	cv_images
+	tst.l	d0
+	bmi	.err0
+	lea	ct_n_images(pc),a0
+	lea	ct_out,a1
+	bsr	ct_write
 	pea	ct_t_ok(pc)
 	bsr	ct_print
 	bra.s	.end
@@ -121,6 +128,7 @@ ct_n_state:	dc.b	"CONV\STATE.DAT",0
 ct_n_blk:	dc.b	"CONV\B0.BLK",0
 ct_n_music:	dc.b	"CONV\MUSIC.DAT",0
 ct_n_mission:	dc.b	"CONV\MISSION.DAT",0
+ct_n_images:	dc.b	"CONV\IMAGES.DAT",0
 ct_t_err:	dc.b	"CONVT : a file of GAMEDAT missing",13,10,0
 ct_files:	dc.b	"MODULE.000",0,"BRIEFING.000",0,"MUSIC.MID",0,"STRAX.DRV",0,"WINGLDR.TIM",0
 		dc.b	"CAMP.000",0,"TITLE.VGA",0,"BRIEFING.VGA",0,"FONTS.FNT",0,"PCSHIP.V00",0,0
@@ -130,6 +138,6 @@ ct_files:	dc.b	"MODULE.000",0,"BRIEFING.000",0,"MUSIC.MID",0,"STRAX.DRV",0,"WING
 
 	section	bss
 ct_state:	ds.b	$10000
-ct_out:		ds.b	$300000
+ct_out:		ds.b	$480000
 		ds.b	4096
 stack_top:

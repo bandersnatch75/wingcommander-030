@@ -77,6 +77,16 @@ def main():
         L.append(f"\tdc.w\t{a},{b}")
         for off, n, dest in MM.cuts(a, b):
             L.append(f"\tdc.w\t${off:x},${n:x},${dest:x}")
+    import make_images as MI                 # IMAGES.DAT : the blocks taken (file, count or -1 : all, blocks)
+    import scale
+    L.append(f"CV_RECOLOUR\tequ\t${MI.RECOLOUR:x}")
+    L.append(f"CV_CMAP_SKIP\tequ\t{MI.CMAP_SKIP}")
+    L.append(f"CV_TRIG_COS\tequ\t${scale.TRIG_COS:x}")
+    L.append(f"CV_TRIG_SIN\tequ\t${scale.TRIG_SIN:x}")
+    L.append("cv_iblocks:")
+    for f, lst in MI.BLOCKS.items():
+        L.append(f"\tdc.w\t{f},-1" if lst is None else f"\tdc.w\t{f},{len(lst)}," + ",".join(map(str, lst)))
+    L.append("\tdc.w\t-1")
     L.append("\tsection\ttext")
     out.write_text("\n".join(L) + "\n")
     print(f"{out.name} : {len(ops())} operations, {len(rr)} runs of the map")

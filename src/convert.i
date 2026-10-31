@@ -6,6 +6,7 @@
 ;   cv_block : block n of a file of GAMEDAT (container.py, lzw.py : the containers and the LZW of Origin).
 ;   cv_music : MUSIC.DAT (make_music.py : the pieces of MUSIC.MID, the MT-32's start messages).
 ;   cv_mission : MISSION.DAT (make_mission.py : missions, cockpits, sizes, scenery, radio, the replies).
+;   cv_images : IMAGES.DAT (make_images.py : the blocks of images prepared for scale.i, fonts, our tables).
 
 	include	"convtab.i"
 
@@ -1135,6 +1136,433 @@ cv_replies:
 	bne.s	.s
 	rts
 
+; --- IMAGES.DAT (make_images.py) ------------------------------------------------------------------------
+; Number of the entries (word), the entries (16 bytes : file, block, kind (0 : prepared, 1 : as it is), 0 (words),
+; offset, size (longs)), the data (each one padded to 4). The blocks of cv_iblocks (not empty ; file 0 : as it
+; is ; the others prepared if they are collections of images, else as they are), then file $FFFF : 0 the
+; recolouring table of TM.DRV, 1 the palette of GAME.PAL (6 bits), 2 the map of the 68000 state (cv_smap), 3
+; |cos| and |sin| of SUPERTM.DRV. a0 = output -> d0.l = its length, or -1.
+cv_images:
+	movem.l	d1-d7/a0-a6,-(sp)
+	move.l	a0,a5
+	lea	cv_le,a0
+	bsr	cv_segment
+	tst.l	d0
+	bne	.e
+	moveq	#4,d7			; pass 1 : the entries (4 of ours)
+	moveq	#0,d6
+	bsr	.blocks
+	bmi	.e
+	move.w	d7,(a5)
+	lea	2(a5),a4		; entries
+	move.w	d7,d0
+	lsl.w	#4,d0
+	lea	2(a5,d0.w),a3		; data
+	move.l	a3,cv_dstart
+	moveq	#1,d6			; pass 2 : the blocks
+	bsr	.blocks
+	bmi	.e
+	lea	cv_n_tm(pc),a0		; $FFFF 0 : the recolouring of the characters
+	moveq	#0,d0
+	lea	cv_tmp,a1
+	bsr	cv_block
+	tst.l	d0
+	bmi	.e
+	lea	cv_tmp+CV_RECOLOUR,a0
+	move.l	#256,d1
+	moveq	#0,d0
+	bsr	.copy
+	lea	cv_n_pal(pc),a0		; $FFFF 1 : the palette : after "CMAP", 768 bytes >> 2
+	moveq	#0,d0
+	move.l	#$10000,d1
+	lea	cv_tmp,a1
+	bsr	cv_read
+	tst.l	d0
+	bmi	.e
+	lea	cv_tmp,a0
+	lea	-4(a0,d0.l),a1
+.cm:	cmp.l	a1,a0
+	bhi	.e
+	cmp.b	#'C',(a0)
+	bne.s	.cm1
+	cmp.b	#'M',1(a0)
+	bne.s	.cm1
+	cmp.b	#'A',2(a0)
+	bne.s	.cm1
+	cmp.b	#'P',3(a0)
+	beq.s	.cm2
+.cm1:	addq.l	#1,a0
+	bra.s	.cm
+.cm2:	lea	CV_CMAP_SKIP(a0),a0
+	lea	cv_tmp,a1
+	move.w	#768-1,d0
+.cp:	move.b	(a0)+,d1
+	lsr.b	#2,d1
+	move.b	d1,(a1)+
+	dbra	d0,.cp
+	lea	cv_tmp,a0
+	move.l	#768,d1
+	moveq	#1,d0
+	bsr	.copy
+	lea	cv_smap,a0		; $FFFF 2 : the map (its runs, then a word 0)
+	move.l	a0,a1
+.sm:	tst.w	4(a1)
+	beq.s	.sm2
+	addq.l	#6,a1
+	bra.s	.sm
+.sm2:	move.l	a1,d1
+	sub.l	a0,d1
+	addq.l	#2,d1
+	moveq	#2,d0
+	bsr	.copy
+	lea	cv_n_stm(pc),a0		; $FFFF 3 : |cos| then |sin| (360 bytes each)
+	moveq	#0,d0
+	lea	cv_tmp,a1
+	bsr	cv_block
+	tst.l	d0
+	bmi	.e
+	lea	cv_tmp+CV_TRIG_COS,a0
+	lea	cv_tmp+$20000,a1
+	move.w	#360-1,d0
+.tc:	move.b	(a0)+,(a1)+
+	dbra	d0,.tc
+	lea	cv_tmp+CV_TRIG_SIN,a0
+	move.w	#360-1,d0
+.ts:	move.b	(a0)+,(a1)+
+	dbra	d0,.ts
+	lea	cv_tmp+$20000,a0
+	move.l	#720,d1
+	moveq	#3,d0
+	bsr	.copy
+	move.l	a3,d0
+	sub.l	a5,d0
+	bra.s	.f
+.e:	moveq	#-1,d0
+.f:	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+; a0 = data, d1.l = their length, d0.w = block : an entry of file $FFFF, as it is
+.copy:	move.w	#$ffff,(a4)+
+	move.w	d0,(a4)+
+	move.w	#1,(a4)+
+	clr.w	(a4)+
+	move.l	a3,d0
+	sub.l	a5,d0
+	move.l	d0,(a4)+
+	move.l	d1,(a4)+
+	bra.s	.c2
+.c1:	move.b	(a0)+,(a3)+
+.c2:	subq.l	#1,d1
+	bpl.s	.c1
+.pad:	move.l	a3,d0			; (each content padded to 4, from the start of the data)
+	sub.l	cv_dstart,d0
+	and.w	#3,d0
+	beq.s	.pd
+	clr.b	(a3)+
+	bra.s	.pad
+.pd:	rts
+; d6 = 0 : d7.w + the number of the blocks not empty ; 1 : the blocks written -> N = 1 on an error
+.blocks:
+	lea	cv_iblocks,a2
+.bf:	move.w	(a2)+,d5		; file
+	bmi.s	.bok
+	move.w	d5,d0
+	bsr	cv_fname
+	lea	cv_iname,a1
+.bn:	move.b	(a0)+,(a1)+
+	bne.s	.bn
+	move.w	(a2)+,d4		; count, or -1 : all
+	bpl.s	.bl
+	lea	cv_iname,a0
+	bsr	cv_entries
+	tst.l	d0
+	bmi.s	.ber
+	move.w	d0,d4
+	moveq	#0,d3			; (blocks 0 to n - 1)
+	bra.s	.ba2
+.ba:	move.w	d3,d0
+	bsr	.one
+	bmi.s	.ber
+	addq.w	#1,d3
+.ba2:	dbra	d4,.ba
+	bra.s	.bf
+.bl:	bra.s	.bl2
+.bl1:	move.w	(a2)+,d0
+	bsr	.one
+	bmi.s	.ber
+.bl2:	dbra	d4,.bl1
+	bra.s	.bf
+.bok:	moveq	#0,d0
+	rts
+.ber:	moveq	#-1,d0
+	rts
+; d0.w = block of the file cv_iname (number d5) : counted (d6 = 0) or written -> N = 1 on an error
+.one:	movem.l	d0-d5/a0-a2,-(sp)
+	move.w	d0,d3
+	lea	cv_iname,a0
+	bsr	cv_entry
+	tst.l	d0
+	bmi.s	.oe
+	cmp.b	#$ff,d4			; (empty : skipped)
+	beq.s	.ok
+	cmp.l	d1,d2
+	beq.s	.ok
+	tst.w	d6
+	bne.s	.ow
+	addq.w	#1,d7
+	bra.s	.ok
+.ow:	lea	cv_iname,a0
+	move.w	d3,d0
+	lea	cv_tmp,a1
+	bsr	cv_block
+	tst.l	d0
+	bmi.s	.oe
+	beq.s	.ok
+	move.w	d5,(a4)+		; file, block
+	move.w	d3,(a4)+
+	move.l	d0,d1
+	tst.w	d5			; (file 0 : as it is)
+	beq.s	.raw
+	lea	cv_tmp,a0
+	bsr	cv_prepare
+	tst.l	d0
+	bmi.s	.raw
+	clr.w	(a4)+			; prepared
+	clr.w	(a4)+
+	move.l	a3,d1
+	sub.l	a5,d1
+	move.l	d1,(a4)+
+	move.l	d0,(a4)+
+	add.l	d0,a3
+	bra.s	.op
+.raw:	move.w	#1,(a4)+
+	clr.w	(a4)+
+	move.l	a3,d0
+	sub.l	a5,d0
+	move.l	d0,(a4)+
+	move.l	d1,(a4)+
+	lea	cv_tmp,a0
+	bra.s	.r2
+.r1:	move.b	(a0)+,(a3)+
+.r2:	subq.l	#1,d1
+	bpl.s	.r1
+.op:	bsr	.pad
+.ok:	movem.l	(sp)+,d0-d5/a0-a2
+	moveq	#0,d0
+	rts
+.oe:	movem.l	(sp)+,d0-d5/a0-a2
+	moveq	#-1,d0
+	rts
+
+; a0 = a block, d1.l = its length : prepared at a3 (make_images.prepare : a collection of images ; per image its
+; 4 extents, then its segments sorted by line (stable), without RLE : length, x, y (words), pixels (even), then a
+; word 0) -> d0.l = the length written, or -1 (not a collection of images : the block kept as it is)
+cv_prepare:
+	movem.l	d1-d7/a0-a6,-(sp)
+	move.l	a0,a6			; block
+	move.l	d1,d7			; its length
+	cmp.l	#8,d7
+	bcs	.no
+	bsr	cv_long
+	cmp.l	d7,d0
+	bne	.no
+	lea	4(a6),a0
+	bsr	cv_long
+	move.l	d0,d6			; first
+	cmp.l	#8,d6
+	bcs	.no
+	cmp.l	d7,d6
+	bhi	.no
+	moveq	#3,d0
+	and.l	d6,d0
+	bne	.no
+	lea	4(a6),a0		; the offsets <= length
+	lea	(a6,d6.l),a1
+.oc:	cmp.l	a1,a0
+	bcc.s	.oc2
+	bsr	cv_long
+	cmp.l	d7,d0
+	bhi	.no
+	addq.l	#4,a0
+	bra.s	.oc
+.oc2:	move.l	d6,d5
+	lsr.l	#2,d5
+	subq.l	#1,d5			; number of the images
+	move.l	a3,a5			; output
+	move.l	d5,(a5)
+	move.l	d5,d0
+	lsl.l	#2,d0
+	lea	4(a5,d0.l),a4		; (the first image)
+	moveq	#0,d4			; i
+.im:	cmp.l	d5,d4
+	bcc.s	.done
+	move.l	a4,d0			; its offset
+	sub.l	a5,d0
+	move.l	d4,d1
+	lsl.l	#2,d1
+	move.l	d0,4(a5,d1.l)
+	lea	4(a6,d1.l),a0
+	bsr	cv_long
+	bsr	cv_image
+	bmi	.no
+	addq.l	#1,d4
+	bra.s	.im
+.done:	move.l	a4,d0
+	sub.l	a5,d0
+	bra.s	.f
+.no:	moveq	#-1,d0
+.f:	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+
+; a6 = block, d7.l = its length, d0.l = offset of an image : prepared at a4 (a4 advanced) -> N = 1 if its data
+; run out of the block (an exception of the Python : not an image block)
+cv_image:
+	movem.l	d0-d7/a0-a3/a5-a6,-(sp)
+	move.l	d0,d5			; o
+	moveq	#4-1,d3			; the 4 extents (words)
+	move.l	d5,d1
+.x:	bsr	.wle
+	move.w	d0,(a4)+
+	addq.l	#2,d1
+	dbra	d3,.x
+	lea	cv_segs,a2		; the segments : y, x, length (words), pixels (long : in cv_pix)
+	lea	cv_pix,a3
+	moveq	#0,d6			; their number
+	move.l	d5,d1
+	addq.l	#8,d1			; i
+.s:	bsr	.wle			; key
+	tst.w	d0
+	beq	.sort
+	move.w	d0,d2			; (key)
+	addq.l	#2,d1
+	bsr	.wle
+	move.w	d0,2(a2)		; x
+	addq.l	#2,d1
+	bsr	.wle
+	move.w	d0,(a2)			; y
+	addq.l	#2,d1
+	move.l	a3,6(a2)
+	moveq	#0,d3
+	move.w	d2,d3
+	lsr.w	#1,d3			; n
+	move.l	a3,a1			; (start of its pixels)
+	btst	#0,d2
+	beq.s	.raw
+.r:	move.l	a3,d0			; RLE : until n pixels
+	sub.l	a1,d0
+	cmp.l	d3,d0
+	bcc.s	.cut
+	cmp.l	d7,d1
+	bcc	.no
+	moveq	#0,d2
+	move.b	(a6,d1.l),d2		; c
+	addq.l	#1,d1
+	lsr.w	#1,d2
+	bcc.s	.rc
+	cmp.l	d7,d1			; repeated : c >> 1 times the next byte
+	bcc	.no
+	move.b	(a6,d1.l),d0
+	addq.l	#1,d1
+	bra.s	.rr2
+.rr:	move.b	d0,(a3)+
+.rr2:	dbra	d2,.rr
+	bra.s	.r
+.rc:	bra.s	.rc2			; copied : the next c >> 1 bytes (what remains of the block)
+.rc1:	cmp.l	d7,d1
+	bcc.s	.rc3
+	move.b	(a6,d1.l),(a3)+
+.rc3:	addq.l	#1,d1
+.rc2:	dbra	d2,.rc1
+	bra.s	.r
+.cut:	lea	(a1,d3.l),a3		; (px[:n])
+	bra.s	.sn
+.raw:	bra.s	.rw2			; as it is : n bytes (what remains of the block)
+.rw1:	cmp.l	d7,d1
+	bcc.s	.rw3
+	move.b	(a6,d1.l),(a3)+
+.rw3:	addq.l	#1,d1
+.rw2:	dbra	d3,.rw1
+.sn:	move.l	a3,d0			; its length
+	sub.l	a1,d0
+	move.w	d0,4(a2)
+	lea	10(a2),a2
+	addq.w	#1,d6
+	bra	.s
+.sort:	lea	cv_order,a0		; stable sort by y (insertion) : indices
+	moveq	#0,d0
+	bra.s	.o2
+.o1:	move.w	d0,(a0,d0.w*2)
+	addq.w	#1,d0
+.o2:	cmp.w	d6,d0
+	bcs.s	.o1
+	lea	cv_segs,a1
+	moveq	#1,d2			; i
+	bra.s	.q4
+.q1:	move.w	(a0,d2.w*2),d3		; the element
+	move.w	d3,d0
+	mulu	#10,d0
+	move.w	(a1,d0.l),d4		; its y
+	move.w	d2,d1			; j
+.q2:	subq.w	#1,d1
+	bmi.s	.q3
+	move.w	(a0,d1.w*2),d0
+	mulu	#10,d0
+	cmp.w	(a1,d0.l),d4		; (strictly smaller : stays after the equal ones)
+	bge.s	.q3
+	move.w	(a0,d1.w*2),2(a0,d1.w*2)
+	bra.s	.q2
+.q3:	move.w	d3,2(a0,d1.w*2)
+	addq.w	#1,d2
+.q4:	cmp.w	d6,d2
+	bcs.s	.q1
+	moveq	#0,d2			; written in that order
+	bra.s	.w4
+.w1:	move.w	(a0,d2.w*2),d0
+	mulu	#10,d0
+	lea	(a1,d0.l),a2
+	move.w	4(a2),d3
+	move.w	d3,(a4)+		; length, x, y
+	move.w	2(a2),(a4)+
+	move.w	(a2),(a4)+
+	move.l	6(a2),a3
+	bra.s	.w3
+.w2:	move.b	(a3)+,(a4)+
+.w3:	dbra	d3,.w2
+	move.l	a4,d0
+	btst	#0,d0
+	beq.s	.w5
+	clr.b	(a4)+
+.w5:	addq.w	#1,d2
+.w4:	cmp.w	d6,d2
+	bcs.s	.w1
+	clr.w	(a4)+			; end
+	move.l	a4,cv_a4
+	movem.l	(sp)+,d0-d7/a0-a3/a5-a6
+	move.l	cv_a4,a4
+	moveq	#0,d0
+	rts
+.no:	movem.l	(sp)+,d0-d7/a0-a3/a5-a6
+	moveq	#-1,d0
+	rts
+; d1.l = an offset in the block -> d0.w = the little-endian word there (what remains of the block)
+.wle:	moveq	#0,d0
+	cmp.l	d7,d1
+	bcc.s	.wl
+	move.l	d1,d0
+	addq.l	#1,d0
+	cmp.l	d7,d0
+	bcc.s	.w1b
+	move.b	1(a6,d1.l),d0
+	lsl.w	#8,d0
+	move.b	(a6,d1.l),d0
+	rts
+.w1b:	moveq	#0,d0
+	move.b	(a6,d1.l),d0
+.wl:	rts
+
+cv_n_tm:	dc.b	"TM.DRV",0
+cv_n_pal:	dc.b	"GAMEDAT",92,"GAME.PAL",0
+cv_n_stm:	dc.b	"SUPERTM.DRV",0
+
 cv_n_camp:	dc.b	"CAMP.000",0
 cv_n_comm:	dc.b	"GAMEDAT",92,"COMMUNIC.DAT",0
 cv_n_brief:	dc.b	"BRIEFING.000",0
@@ -1157,6 +1585,12 @@ cv_drv:		ds.b	$2000		; (STRAX.DRV block 0)
 cv_tim:		ds.b	$10000		; (WINGLDR.TIM block 0)
 cv_patch:	ds.b	8
 cv_mname:	ds.b	16
+cv_iname:	ds.b	16
+cv_a4:		ds.l	1
+cv_dstart:	ds.l	1
+cv_segs:	ds.b	10*8192		; (an image's segments : cv_image)
+cv_order:	ds.w	8192
+cv_pix:		ds.b	$60000		; (an image's pixels)
 	even
 cv_le:		ds.b	$10000		; (the segment in the PC's order : MISSION.DAT)
 cv_scr:		ds.b	$10000		; (zeros : cv_conv)

@@ -59,6 +59,10 @@ BLOCKS = {
 }
 
 
+RECOLOUR = 0x4819                        # recolouring table of the characters in TM.DRV block 0 (cs:0x4819)
+CMAP_SKIP = 8                            # the palette : 8 bytes after "CMAP" in GAME.PAL
+
+
 def words(*v):
     return struct.pack(f">{len(v)}h", *v)
 
@@ -107,10 +111,10 @@ def main():
                 continue
             p = prepare(b) if f != 0 else None
             entries.append((f, k, 0 if p else 1, p or b))
-    tm = container.blocks((mission.GAMEDAT / "TM.DRV").read_bytes())[0][3]
+    tm = container.blocks((mission.GAMEDAT / "TM.DRV").read_bytes())[0][3]   # (offsets : RECOLOUR, CMAP_SKIP)
     d = (mission.GAMEDAT / "GAME.PAL").read_bytes()
-    k = d.index(b"CMAP") + 8
-    entries.append((0xFFFF, 0, 1, tm[0x4819:0x4819 + 256]))
+    k = d.index(b"CMAP") + CMAP_SKIP
+    entries.append((0xFFFF, 0, 1, tm[RECOLOUR:RECOLOUR + 256]))
     entries.append((0xFFFF, 1, 1, bytes(v >> 2 for v in d[k:k + 768])))
     import state68
     entries.append((0xFFFF, 2, 1, b"".join(struct.pack(">3H", a, n, t) for a, n, t in state68.map_runs())
