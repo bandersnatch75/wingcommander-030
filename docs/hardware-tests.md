@@ -74,7 +74,7 @@ Prepared by `scripts/kit-test.sh` in `kit-test/` (to copy into a single folder o
 | No. | Test | How | Expected | Result |
 |---|---|---|---|---|
 | F1 | Joystick (port 1, IKBD) | directions, diagonals, fire | immediate response | - |
-| F2 | Jaguar/STE joypad (port A) | buttons, directions | **not simulated under Hatari** | - |
+| F2 | Jaguar/STE joypad (port A) | buttons, directions | **not simulated under Hatari** | **KO (2026-10-31, kit 10:38)** : button A (fire) without effect. Cause : the kit's `ikbd.i` without beast-falcon's fix (row 0 : `JPAD_BUTTONS` read after the directions, A never seen on a real Falcon). Fixed 2026-10-31 (buttons read first, kit template too) : to check |
 | F3 | Keyboard | keys of the game, Esc | as in Hatari | - |
 | F4 | Mouse in the flight (`VOL.PRG`) | move the mouse : the yellow cursor follows, the white point of the stick (frame at the bottom left) moves away ; left button : fire (yellow points) ; right button held : roll (red bar) ; double click : afterburner | relative mouse active despite the joystick mode (`enable_mouse` : IKBD command `$08` after `$14`) ; **not simulated under Hatari without a window** | - |
 | F5 | Keyboard in the flight (`VOL.PRG`) | 1 to 4 in the first 2 seconds (opponent), then arrows, numeric keypad (7 8 9 4 5 6 1 2 3 0 .), Del / Ins, + / -, Tab, Space, Return, Shift held, Esc | stick (frame at the bottom left) as in `VOLA.PRG` ; Return : decoy ; Esc : end message | - |
