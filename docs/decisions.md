@@ -1446,5 +1446,10 @@ in `CLAUDE.md` (Architecture decisions).
   read once per step, at that very moment (ent_pad) : a direction missed then let the stick fall back. Now
   cmd_poll = `ent_pad_vbl` (ikbd.i's VBL sampling, cmd_vbl, while the game reads) : the joypad's directions,
   buttons and keypad seen by the VBLs since the previous step are added (ep_pad, ep_buttons, ep_keys) at ent_pad.
-  Hatari has no joypad : to try on the machine.
+  Hatari has no joypad : to try on the machine.- **The fluidity felt (owner : more than the 2.6 ms)** : a drawn turn late is caught up by steps without a frame
+  (fly, credit) : the motion jumps. VOLMFH 54.6 against 52 : ~0.1 step without a frame per drawn one, ~17.4
+  frames/s for 19.2 steps/s. `-DRATE_SLACK=n` : the credit per tick x (100 - n) % (the reference PC n % slower) ;
+  `VOLS15.PRG` (the game, n = 15 : a step of the fight may last ~61 ms : all drawn, ~18 frames/s, the game 15 %
+  slower than the original on the PC of 1990 ; the quiet flight 53 ms against the Falcon's ~61) : the owner chooses
+  by playing.
 

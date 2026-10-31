@@ -1383,7 +1383,11 @@ fly:
 	move.l	turns,$3f0.w
 	move.l	fly_ticks,$3f4.w
 	endc
+	ifd	RATE_SLACK		; (-DRATE_SLACK=n : the reference PC n % slower : a step late by less
+	mulu.l	#RATE_TICK*(100-RATE_SLACK)/100,d1	;  than n % is drawn, not caught up by steps
+	else				;  without a frame)
 	mulu.l	#RATE_TICK,d1
+	endc
 	add.l	d1,credit
 	bmi	.render
 	moveq	#TURNS_MAX-1,d1
