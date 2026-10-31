@@ -169,7 +169,11 @@ ikbd_irq:
 	bpl.s	.midi			; bit 7 : no keyboard interrupt request
 	btst	#0,d0			; byte received ?
 	beq.s	.midi
-	move.b	ACIA_KBD+2.w,d0
+	btst	#5,d0			; overrun : a byte lost ; the packet in progress dropped, then
+	beq.s	.b			;  the bytes until a header (>= $f6) : a byte of data taken
+	clr.b	ikbd_left		;  as a key would press it (Esc : the mouse moving with the
+	move.b	#2,ikbd_skip		;  MT-32's music, 2026-10-30)
+.b:	move.b	ACIA_KBD+2.w,d0
 	bsr.s	ikbd_byte
 	bra.s	.encore
 .midi:	move.b	ACIA_MIDI.w,d0		; the MIDI ACIA (same interrupt) : a byte received (emptied),
@@ -194,7 +198,14 @@ ikbd_irq:
 
 ; Handles a byte received from the IKBD (d0.b)
 ikbd_byte:
-	tst.b	ikbd_left
+	tst.b	ikbd_skip
+	beq.s	.k
+	cmp.b	#$f6,d0
+	bcc.s	.h
+	subq.b	#1,ikbd_skip		; (after an overrun : data dropped)
+	rts
+.h:	clr.b	ikbd_skip
+.k:	tst.b	ikbd_left
 	bne.s	.paquet
 	cmp.b	#$f6,d0
 	bcs.s	.touche			; < $f6 : key press or release
@@ -337,6 +348,7 @@ mouse_dy:	ds.w	1
 mouse_buttons:	ds.b	1		; bit 0 left, bit 1 right
 ikbd_left:	ds.b	1
 ikbd_type:	ds.b	1
+ikbd_skip:	ds.b	1		; after an overrun : bytes of data still to drop
 	even
 
 	section	text

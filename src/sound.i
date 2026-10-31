@@ -12,17 +12,24 @@
 SND_LOG		equ	$30000		; (DEBUG_MEM : bytes logged)
 SND_WAIT	equ	8		; ticks of 200 Hz after each start message (40 ms ; the original : 240 ms)
 MFP_ISRA	equ	$fffffa0f
+MFP_IMRA	equ	$fffffa13
 VEC_TIMER_A	equ	$134
 ACIA_TX_ON	equ	$b5		; MIDI ACIA : 8N1, /16, receiver's and transmitter's interrupts
 ACIA_TX_OFF	equ	$95		; (the receiver's only : the TOS's setting)
 
-SND_LOCK	macro
-	move.w	sr,-(sp)
-	or.w	#$0700,sr
+SND_LOCK	macro				; the sequencer (Timer A) held off : its interrupt masked
+	move.w	sr,-(sp)			;  (not the IPL : the keyboard ACIA must stay served,
+	or.w	#$0700,sr			;  1.28 ms per byte of the mouse)
+	bclr	#5,MFP_IMRA.w
+	sne	-(sp)
+	move.w	2(sp),sr
 	endm
 SND_UNLOCK	macro
 	bsr	mu_kick
-	move.w	(sp)+,sr
+	tst.b	(sp)+
+	beq.s	.\@
+	bset	#5,MFP_IMRA.w
+.\@:	move.w	(sp)+,sr
 	endm
 
 	section	text
@@ -30,7 +37,10 @@ SND_UNLOCK	macro
 ; Installs the player (supervisor ; a5 = the state) : the sound's state (772C = 1 : Roland MT-32, as the
 ; original after its start 0xc4ae), Timer A, call_snd
 snd_install:
-	movem.l	d0-d7/a0-a6,-(sp)
+	tst.b	snd_off				; (Esc during the MT-32's start : no sound for the session)
+	beq.s	.i
+	rts
+.i:	movem.l	d0-d7/a0-a6,-(sp)
 	move.l	a5,snd_a5
 	lea	MU_SLOTS(a5),a0			; (the state of the DGROUP : bytes of the PC ; the words and
 	move.w	#14*$20-1,d0			;  the longs : set here, 68000 order)
@@ -129,7 +139,9 @@ snd_mt32:
 	lea	(a4,d0.l),a4
 	move.w	(a4)+,d6			; messages
 	moveq	#0,d5				; sent
-.m:	move.w	(a4)+,d4			; length
+.m:	bsr	mt_esc				; (Esc : at once, before each message)
+	bne	.x
+	move.w	(a4)+,d4			; length
 	move.l	a4,-(sp)			; Midiws(length - 1, bytes)
 	move.w	d4,d0
 	subq.w	#1,d0
@@ -163,24 +175,37 @@ snd_mt32:
 	bsr	mt_txt
 	move.l	$4ba.w,d7
 	add.l	#SND_WAIT,d7
-.w:	bsr	mt_key				; (Esc : the rest skipped)
-	beq.s	.t
+.w:	bsr	mt_esc				; (Esc : the rest skipped)
+	bne.s	.x
+	cmp.l	$4ba.w,d7
+	bhi.s	.w
+	cmp.w	d6,d5
+	blt	.m
+	bra.s	.y
+.x:	st	snd_off				; (Esc : no MT-32, the player not installed : no sound)
+.y:	bsr	mt_empty			; (the text stays until the game's screen)
+	movem.l	(sp)+,d3-d7/a4-a6
+	rts
+; the keys waiting read (Bconin) -> Z = 0 if one of them is Esc
+mt_esc:
+	move.l	d3,-(sp)
+	moveq	#0,d3
+.k:	bsr	mt_key
+	beq.s	.f
 	move.w	#2,-(sp)
 	move.w	#2,-(sp)
 	trap	#13
 	addq.l	#4,sp
 	swap	d0
 	cmp.b	#1,d0
-	beq.s	.x
-.t:	cmp.l	$4ba.w,d7
-	bhi.s	.w
-	cmp.w	d6,d5
-	blt	.m
-.x:	bsr	mt_empty			; (the text stays until the game's screen)
-	movem.l	(sp)+,d3-d7/a4-a6
+	bne.s	.k
+	moveq	#1,d3
+	bra.s	.k
+.f:	tst.w	d3
+	movem.l	(sp)+,d3		; (movem : the flags kept)
 	rts
 snd_t_start:	dc.b	"PREPARING THE ROLAND MT-32 (MIDI)",0
-snd_t_esc:	dc.b	"(ESC : SKIP, WITHOUT AN MT-32)",0
+snd_t_esc:	dc.b	"(ESC : SKIP, NO SOUND)",0
 	even
 	endc
 
@@ -229,6 +254,9 @@ mu_kick:
 
 ; Timer A (59.94 Hz) : the original's interrupt 0xc129
 mu_timer:
+	bclr	#5,MFP_IMRA.w			; (no re-entry) ; end of interrupt at once and the IPL down :
+	bclr	#5,MFP_ISRA.w			;  the keyboard ACIA served meanwhile (a byte every 1.28 ms
+	move.w	#$2500,sr			;  when the mouse moves : lost, the packets out of step, Esc)
 	movem.l	d0-d7/a0-a6,-(sp)
 	move.l	snd_a5,a5
 	ifd	DEBUG_MEM
@@ -242,7 +270,8 @@ mu_timer:
 	bsr	mu_c129
 	bsr	mu_kick
 	movem.l	(sp)+,d0-d7/a0-a6
-	bclr	#5,MFP_ISRA.w			; (MFP in software end of interrupt)
+	move.w	#$2600,sr
+	bset	#5,MFP_IMRA.w
 	rte
 
 ; d1.w = number of a piece (block of MUSIC.MID) -> a0 = its address
@@ -435,6 +464,8 @@ snd_8465:
 
 	section	bss
 snd_a5:		ds.l	1		; the state (DGROUP)
+snd_off:	ds.b	1		; Esc at the MT-32's start : the player never installed
+	even
 snd_old_ta:	ds.l	1		; Timer A's vector before us
 mu_txon:	ds.b	1		; the MIDI ACIA's transmitter interrupt on
 	even

@@ -376,13 +376,19 @@ main:
 .quit:	lea	msg,a0			; exit message
 	lea	msg_nm(pc),a1
 	cmp.l	#-1,d0
-	beq.s	.m1
+	bne.s	.m0
+	tst.w	nm_code			; (-1 without a code : Esc, not a branch)
+	bne.s	.m1
+	lea	msg_esc(pc),a1
+	bsr	copy_str
+	bra.s	.m2
+.m0:
 	lea	msg_ae(pc),a1
 	move.w	d0,nm_code
 .m1:	bsr	copy_str
 	move.w	nm_code,d0
 	bsr	utoa
-	lea	msg_turns(pc),a1
+.m2:	lea	msg_turns(pc),a1
 	bsr	copy_str
 	move.l	turns,d0
 	bsr	utoa
@@ -2401,6 +2407,7 @@ carre:
 	rts
 
 msg_nm:		dc.b	"Branch not modelled ",0
+msg_esc:	dc.b	"Quit (Esc)",0
 msg_ae:		dc.b	"End of the flight : AE = ",0
 msg_turns:	dc.b	", turns : ",0
 	ifd	CHECK_TC
