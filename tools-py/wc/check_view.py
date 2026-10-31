@@ -108,10 +108,6 @@ def main():
                     out.append((i, w(0xBD1A), w(0xBFF8), w(0xBB02), w(0xBEB2), w(0xB7CA), hex(pimg),
                                 len(images(pimg)) if pimg >> 16 else 0))
                 print("  objects", b.step, out)
-                for v in lst:
-                    pimg = struct.unpack_from("<I", d, 0xC754 + 2 * v)[0]
-                    if v // 2 in (0, 1) and pimg >> 16:
-                        open(f"/tmp/wc_block_{v // 2}.bin", "wb").write(images(pimg))
             if last[0] is not None and off != 0x8818:     # has the buffer changed between two ?
                 key = (last[0], off)
                 between.setdefault(key, [0, 0])
