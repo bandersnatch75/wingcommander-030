@@ -138,6 +138,8 @@ read32	jsr	read1
 	rts
 write1	move	x0,x:(r2)+		; word x0 sent
 	move	r2,x:WP
+	bset	#3,x:HCR		; (progress : 3)
+	bset	#4,x:HCR
 	bset	#1,x:HCR		; HTIE
 	rts
 write32	move	a1,x0
@@ -456,7 +458,9 @@ bi1
 	movep	#$0800,x:IPR	; host port : level 1
 	bset	#0,x:HCR		; HRIE
 	andi	#$fc,mr
-loop	jsr	read1
+loop	bset	#3,x:HCR		; (progress for the 68030, flags HF2 / HF3 of its ISR : 1 waiting for a
+	bclr	#4,x:HCR		;  command, 2 a turn, 3 an answer queued)
+	jsr	read1
 	move	#>1,x0
 	cmp	x0,a
 	jeq	c_fmul
@@ -796,7 +800,9 @@ readv	jsr	read32			; value received -> x:(r0) ; r0 += 2
 	rts
 
 ; --- one projection turn (F_28d7b, loop.i)
-c_turn	move	#PLIM,r0
+c_turn	bclr	#3,x:HCR
+	bset	#4,x:HCR
+	move	#PLIM,r0
 	jsr	readv
 	jsr	readv			; PK
 	jsr	readv			; PL16

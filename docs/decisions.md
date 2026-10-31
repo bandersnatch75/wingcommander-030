@@ -1337,5 +1337,9 @@ in `CLAUDE.md` (Architecture decisions).
   the loader (which polls the port itself) and the sending pass ; the answers (DSP -> 68030, by the interrupt of
   its transmitter) never come. Hatari runs EmuTOS, the machine TOS 4.04 : first suspect, the ICR of the host port
   on the 68030 side (RREQ : an interrupt of the TOS would read the answers). `dg_load` clears it after
-  Dsp_ExecBoot (`-DNO_ICR_CLEAR` : left, VOLMFGN) ; the timeout of DG_WAIT shows ICR CVR ISR IVR as the "address".
+  Dsp_ExecBoot (`-DNO_ICR_CLEAR` : left, VOLMFGN) ; the timeout of DG_WAIT shows ICR CVR ISR IVR as the "address".  Kit 19:28 : VOLMFGD and VOLMFGN alike : ICR 00 (not the TOS), CVR 12, ISR 06 (TXDE + TRDY : everything sent was
+  read by the DSP, its receiving interrupt works ; nothing to send : the main program does not answer). The stack
+  of the 56001 (15 levels) : 6 at most (static count) ; the `rep` by register are guarded against 0. geom.a56 now
+  shows its progress in HF2 / HF3 (1 waiting for a command, 2 a turn, 3 an answer queued) : bits 3-4 of the ISR in
+  the message of VOLMFGD.
 
