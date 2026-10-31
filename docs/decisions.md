@@ -1289,5 +1289,8 @@ in `CLAUDE.md` (Architecture decisions).
   (`OPTS=-DCAMPAIGN=1 scripts/profile_flight.sh 4400 5000`, share of the active time) : flight_length_r ~9.5 %,
   su_copy (the view to the screen) ~9 %, F_28d7b ~5 %, tx_chr (texts of the instruments, each frame) ~4.5 %, v_frame_r
   ~4 %, disp_convert ~4 %, surface and mark_zone ~3.5 % each. The real 030 (~1.85 x Hatari, bus stealing of the
-  Videl in true colour) : V23 in the kit, then the plan.
+  Videl in true colour) : V23 in the kit, then the plan.  Falcon (kit 17:10) : VOLMF drew no frame in its measure (disp_skip left set by a turn of catching up ; fixed),
+  but it gives the logic of a fight on the 030 : 32-33.6 ms true colour, 25.7-27.4 ms in 8 bits (~2.5 x Hatari ; the
+  8-bit screen : -20 %, the Videl's bus stealing). TrainSim (VOLB) : the conversion to true colour 17 ms per frame
+  (Hatari 1), 24BBA 11.5, 53BB 8.1 : a drawn turn 58 ms.
 

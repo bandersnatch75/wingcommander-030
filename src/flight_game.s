@@ -2344,6 +2344,7 @@ mesurer:
 	clr.l	b_turn
 	clr.l	b_conv
 	ifd	BENCH_FIGHT		; (in the middle of a flight : the counts from now)
+	sf	disp_skip		; (fly may have started there a turn of catching up, without a frame)
 	lea	disp_prof,a0
 	moveq	#2*32-1,d0
 .z:	clr.l	(a0)+
