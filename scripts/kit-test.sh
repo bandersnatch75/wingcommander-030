@@ -38,7 +38,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLMFGN.PRG "$ROOT"/build/tests/DSPT.PRG \
    "$ROOT"/build/tests/VOLMFH.PRG "$ROOT"/build/tests/VOLMFB.PRG \
    "$ROOT"/build/tests/VOLS15.PRG "$ROOT"/build/tests/VOLI3.PRG "$ROOT"/build/tests/VOLMFI3.PRG \
-   "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$ROOT"/build/tests/VOLJN.PRG \
+   "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$ROOT"/build/tests/VOLJN.PRG "$ROOT"/build/tests/VOLJL.PRG \
    "$ROOT"/build/tests/VOLC2.PRG "$ROOT"/build/tests/VOLC3.PRG "$ROOT"/build/tests/VOLC4.PRG \
    "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
@@ -112,6 +112,10 @@ V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~
     The red flash simplified, two ways : VOLFH.PRG (the whole view red, one line in two) and VOLFC.PRG (a red frame
     along the view's edges) : take hits in a fight with each : which one, is the filling still seen ?
     Owner's choice : the frame (VOLFC) : now in VOL.PRG (68030 ; the CT60 keeps the whole red view).
+    VOLJN : no better (the joypad's directions worse than its buttons). VOLJL.PRG : the game recording what the joypad
+    gives at each step. In a flight (the first mission, as soon as the view is there) : with the JOYPAD hold right
+    ~5 s, release ~2 s, left ~5 s, release, up ~5 s, release, down ~5 s ; then the same with the KEYBOARD's arrows ;
+    then Esc (several presses) back to the desktop : bring back PADLOG.BIN (written in this folder).
     Note all the MEASURE lines of both (a photo) : the cost of a fight and the gain of the 8-bit screen.
 V24 The campaign after Enyo (since 2026-11-01 : the 40 missions in WCDATA\MISSION.DAT, the Rapier, Scimitar and Raptor
     cockpits ; the first start converts the copy again : WCDATA bigger, ~7 MB). Each one starts at the first mission

@@ -1640,3 +1640,9 @@ in `CLAUDE.md` (Architecture decisions).
   painted flash only on the 68030 (instr_half) : the CT60 keeps the palette's flash (the whole view red). VOLFH /
   VOLFC removed from the Makefile and the kit (`-DFLASH_PAINT=1` stays an option). CHECK_TC 0 over a flight to the
   death with the game's options.
+- **The joypad (owner : VOLJN no better ; the directions worse than the buttons)** : the joypad's Pause is not the
+  cause. Beast reads the port the same way. `-DPAD_LOG` (VOLJL.PRG) : at each step a record (the VBL's samples, those
+  with a direction, their or / and, the step's own read, the keyboard's arrows) -> PADLOG.BIN at the exit ;
+  `tools-py/wc/padlog.py PADLOG.BIN [-v]` : samples per step, steps where a held direction was missed by a sample or
+  by the step's read, runs of the same direction (flicker). To run on the machine (directions held on the joypad,
+  then on the keyboard).

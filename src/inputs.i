@@ -164,6 +164,9 @@ ent_redo:
 ent_pad:
 	movem.l	d0-d2/a0-a1,-(sp)
 	bsr	read_pad
+	ifd	PAD_LOG
+	bsr	pl_step
+	endc
 	move.w	sr,-(sp)		; (what the VBLs saw since the previous step added : ep_vbl)
 	or.w	#$0700,sr
 	move.b	ep_pad,d0
@@ -217,6 +220,15 @@ ent_pad:
 ; jerky, the keyboard fine"). -> d0.b = 0 (nothing for cmd_accum).
 ent_pad_vbl:
 	bsr	read_pad
+	ifd	PAD_LOG			; (the VBL's samples : count, with a direction, their or / and)
+	addq.b	#1,pl_n
+	move.b	pad,d0
+	and.b	#$0f,d0
+	beq.s	.l0
+	addq.b	#1,pl_seen
+.l0:	or.b	d0,pl_or
+	and.b	d0,pl_and
+	endc
 	move.b	pad,d0
 	or.b	d0,ep_pad
 	move.b	pad_buttons,d0
@@ -225,6 +237,59 @@ ent_pad_vbl:
 	or.w	d0,ep_keys
 	moveq	#0,d0
 	rts
+
+	ifd	PAD_LOG
+; -DPAD_LOG (test of the joypad on the machine) : at each step (ent_pad, after its read) a record of 6 bytes in
+; pl_ring : the VBL's samples since the previous step, those with a direction, their directions or'ed, and'ed,
+; the step's own read (pad : directions, bit 7 A), the keyboard's arrows (bits 0-3 up, down, left, right) ;
+; written to PADLOG.BIN at the exit (flight_game.s : count (long), then the records).
+PL_MAX	equ	8192
+pl_step:
+	movem.l	d0-d1/a0,-(sp)
+	move.l	pl_count,d1
+	cmp.l	#PL_MAX,d1
+	bhs	.f
+	addq.l	#1,pl_count
+	mulu.l	#6,d1
+	lea	pl_ring,a0
+	add.l	d1,a0
+	move.w	sr,-(sp)
+	or.w	#$0700,sr
+	move.b	pl_n,(a0)+
+	move.b	pl_seen,(a0)+
+	move.b	pl_or,(a0)+
+	move.b	pl_and,(a0)+
+	clr.b	pl_n
+	clr.b	pl_seen
+	clr.b	pl_or
+	move.b	#$0f,pl_and
+	move.w	(sp)+,sr
+	move.b	pad,(a0)+
+	moveq	#0,d0
+	tst.b	keys+$48
+	beq.s	.k1
+	bset	#0,d0
+.k1:	tst.b	keys+$50
+	beq.s	.k2
+	bset	#1,d0
+.k2:	tst.b	keys+$4b
+	beq.s	.k3
+	bset	#2,d0
+.k3:	tst.b	keys+$4d
+	beq.s	.k4
+	bset	#3,d0
+.k4:	move.b	d0,(a0)
+.f:	movem.l	(sp)+,d0-d1/a0
+	rts
+	section	bss
+pl_count:	ds.l	1
+pl_ring:	ds.b	6*PL_MAX
+pl_n:		ds.b	1
+pl_seen:	ds.b	1
+pl_or:		ds.b	1
+pl_and:		ds.b	1
+	section	text
+	endc
 
 ; Event posted (0xe456) : d0 = class, d1 = code, d2 = y gap.
 ent_post:

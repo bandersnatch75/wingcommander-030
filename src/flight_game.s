@@ -255,6 +255,23 @@ main:
 	st	campaign_on
 	bra	.tm2
 	endc
+	ifd	START_OFFICE		; (test : the colonel's office at once, like after Enyo 2 won with a
+	move.w	#1,$300c(a5)		;  promotion : the Scimitar ; then the bar of McAuliffe)
+	move.b	#2,$c256(a5)
+	clr.b	$c255(a5)
+	move.w	#1,$2ffa(a5)
+	move.w	#1,$2ffc(a5)
+	move.w	#1,$3000(a5)
+	move.w	#2,$c242(a5)
+	move.b	#2,fm_ns
+	moveq	#1,d0
+	moveq	#1,d1
+	bsr	F_3601a
+	bsr	office_play
+	cmp.l	#-1,d0
+	beq	.quit
+	bra	.bar
+	endc
 	ifd	START_BAR
 	move.w	#1,$300c(a5)		; (test : the bar first, the mouse on Shotglass ; series 1,
 	move.b	#1,$c256(a5)		;  mission 0)
@@ -362,8 +379,11 @@ main:
 	bsr	debriefing_cdr		; (debriefing of the commander)
 	cmp.l	#-1,d0
 	beq	.quit
-	ifnd	AUTOTEST		; the next mission : date, the TrainSim of the other pilots, back
-	lea	fm_between,a0		;  to the bar (0x40514 called again ; the scenes not done yet : stop)
+	ifnd	AUTOTEST		; the next mission : the colonel's office (2FFA = 1), date, the TrainSim
+	bsr	office_play		;  of the other pilots, back to the bar (0x40514 called again ; the
+	cmp.l	#-1,d0			;  scenes not done yet : stop)
+	beq	.quit
+	lea	fm_between,a0
 	bsr	logique
 	cmp.l	#-1,d0
 	beq	.quit
@@ -512,6 +532,33 @@ main:
 	move.l	#msg_memory,exit_msg
 .output:
 main_output	equ	*		; (ex_trap : the exit after an exception)
+	ifd	PAD_LOG			; (the joypad's records : PADLOG.BIN, inputs.i pl_step)
+	clr.w	-(sp)
+	pea	.npl(pc)
+	move.w	#$3c,-(sp)		; Fcreate
+	trap	#1
+	addq.l	#8,sp
+	tst.w	d0
+	bmi.s	.pl
+	move.w	d0,d7
+	pea	pl_count
+	move.l	pl_count,d1
+	mulu.l	#6,d1
+	addq.l	#4,d1
+	move.l	d1,-(sp)
+	move.w	d7,-(sp)
+	move.w	#$40,-(sp)		; Fwrite
+	trap	#1
+	lea	12(sp),sp
+	move.w	d7,-(sp)
+	move.w	#$3e,-(sp)		; Fclose
+	trap	#1
+	addq.l	#4,sp
+	bra.s	.pl
+.npl:	dc.b	"PADLOG.BIN",0
+	even
+.pl:
+	endc
 	ifd	MT32
 	bsr	snd_remove
 	endc
@@ -1006,6 +1053,30 @@ debriefing_cdr:
 .after:	move.w	db_played,d0
 	bsr	fm_after_debrief
 	moveq	#0,d0
+	rts
+
+; The colonel's office (0x35e33 ; 2FFA = 1 : promotion, ejection, new fighter ; the campaign not finished),
+; between the debriefing and the next mission (briefing.i office_*) -> d0.l = -1 : a branch not modelled.
+office_play:
+	lea	state_mem,a5
+	cmp.w	#1,$2ffa(a5)
+	bne.s	.f
+	cmp.b	#-1,fm_ns
+	beq.s	.f
+	lea	office_start,a0
+	bsr	logique
+	tst.l	d0
+	bmi.s	.r
+	clr.w	brief_k
+	lea	debrief_un,a0
+	bsr	replies_loop
+	tst.w	nm_code
+	bne.s	.nm
+	lea	office_end,a0
+	bra	logique
+.nm:	moveq	#-1,d0
+.r:	rts
+.f:	moveq	#0,d0
 	rts
 
 ; The introduction (intro.i : F_492c0) : an image per VBL at most, the music's clock the real VBLs ;
