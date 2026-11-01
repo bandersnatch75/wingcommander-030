@@ -172,6 +172,7 @@ main:
 	move.l	#pause_wait,hook_pause	; (P : cockpit.i disp_62af)
 	move.l	#wait_db,hook_wait	; (debriefing : debriefing.i)	; (autopilot : autopilot.i ; death : death.i)
 	move.l	#fade_screen,hook_fade	; (death : death.i)
+	move.l	#fade_in_screen,en_fadein	; (the ending's "The End" : ending.i)
 	move.l	#esc_held,hook_esc	; (death : death.i, Esc shortens it)
 	move.l	#images_bin,disp_images
 	move.l	#screen_idx,disp_screen
@@ -1045,6 +1046,13 @@ wait_db:
 fade_screen:
 	movem.l	d0-d7/a0-a6,-(sp)
 	bsr	fade_start
+	bra.s	fade_run
+; Fade in (0xf1e8) : d0 = the colour of the start (the scene's corner) : the colours present on the screen from
+; it to their values, the same pace.
+fade_in_screen:
+	movem.l	d0-d7/a0-a6,-(sp)
+	bsr	fade_in_start
+fade_run:
 	bsr	clock50
 	move.l	d0,fd_t
 	clr.w	fd_credit
@@ -1188,10 +1196,10 @@ cine_play:
 	bsr	logique
 	tst.l	d0
 	bmi	.r
-	move.l	screen_front,a0
-	bsr	disp_convert
-	move.l	screen_front,a0
-	bsr	show_screen
+	moveq	#0,d0			; "Meanwhile..." faded in (0xf1e8 : from the scene's corner)
+	move.l	disp_screen,a0
+	move.b	24*320(a0),d0
+	bsr	fade_in_screen
 	bsr	clock50
 	move.l	d0,last
 .t:	bsr	vsync			; (100 ticks of 60 Hz : 83 of 50 Hz ; Space, Esc : at once)

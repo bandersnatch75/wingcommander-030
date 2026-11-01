@@ -46,6 +46,38 @@ en_su:
 	move.w	d5,p_flags
 	bra	su_draw
 
+; A83C faded out (0xee9b : hook_fade, display only), filled (2E16), the palette restored (0xcc00). Keeps the
+; registers.
+en_fade_out:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	hook_fade,d1
+	beq.s	.fd
+	move.l	d1,a0
+	moveq	#0,d0
+	move.b	$2e16(a5),d0
+	jsr	(a0)
+.fd:	move.w	#$a83c,d0
+	move.b	$2e16(a5),d1
+	bsr	en_fill
+	tst.l	hook_fade
+	beq.s	.r
+	bsr	fade_restore
+.r:	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
+; The screen faded in from the scene's corner (0xf1e8 : en_fadein, the game's). Keeps the registers.
+en_fade_in:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	en_fadein,d1
+	beq.s	.f
+	move.l	d1,a0
+	moveq	#0,d0
+	move.l	disp_screen,a1
+	move.b	24*320(a1),d0
+	jsr	(a0)
+.f:	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+
 ; d0.w = descriptor, d1.b = colour : filled. Keeps the registers.
 en_fill:
 	movem.l	d0-d1/a0-a1,-(sp)
@@ -268,16 +300,12 @@ en_victory:
 	ble.s	.e1
 	moveq	#$c,d4
 .e1:	dbra	d5,.e
-	move.w	#$a83c,d0
-	move.b	$2e16(a5),d1
-	bsr	en_fill
+	bsr	en_fade_out
 	SND	$7f11
 	clr.w	$3BCE(a5)
 	clr.w	$AC(a5)
 	move.w	#1,$2E06(a5)
-	move.w	#$a83c,d0
-	move.b	$2e16(a5),d1
-	bsr	en_fill
+	bsr	en_fade_out
 	moveq	#0,d0
 	LEAVE
 ; a2 = the pair, a1 = the pattern, d5.w = x's addition : z = the current z, x = z (zq x dx >> 8), y = z (zq x dy >>
@@ -499,6 +527,7 @@ en_credits:
 	move.l	d0,$9d60(a5)
 	move.w	#$2b66,d0
 	bsr	.text
+	bsr	en_fade_in		; (0xf1e8)
 	bsr	m_image_cine
 	move.w	#1,$B0(a5)
 	moveq	#0,d6			; (the free sparks of the last image : 0, none drawn yet)
@@ -579,5 +608,6 @@ en_v:		ds.w	1
 en_pairs:	ds.b	EN_P*EN_PAIRS
 	even
 en_key_hook:	ds.l	1		; (the uniform's wait for a key : 0 none)
+en_fadein:	ds.l	1		; (the fade in 0xf1e8 : 0 none ; d0 = the colour of the start)
 
 	section	text

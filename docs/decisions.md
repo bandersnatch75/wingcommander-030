@@ -1714,6 +1714,11 @@ in `CLAUDE.md` (Architecture decisions).
   (fighters' order 9, `0x43033`) and 12-4 (big ship of class 0x15 without order, `0x43323`) still stop. Hatari :
   McAuliffe 2 (a build from series 2 mission 2) : the fight at the Fralthi, hits taken.
 - **aff68** : one run at a time (`build/u68` shared : two runs overwrite each other's binary, false gaps).
+- **Then : the fades of the cinematics and of the ending** (display only) : `fade_in_screen` (flight_game.s : 0xf1e8,
+  fade_in_start from the scene's corner, the pace of fade_screen) for "Meanwhile..." (cine_play) and "The End"
+  (en_credits : en_fadein) ; `en_fade_out` (ending.i : 0xee9b by hook_fade, A83C filled, 0xcc00) at the end of a
+  cinematic (cine_end) and of the victory. aff68 unchanged (0 gap : its hook_fade restores the palette) ; Hatari
+  VOLCN : the title brightening.
 - **Then : the end of the campaign (NONMOD 203 gone)** : model `ending.py` (victory 0x3d7fc, defeat 0x3de42, credits
   0x3e189, the uniform 0x33479 ; the flight engine like attract.py) ; 68030 `ending.i` (en_victory, en_defeat,
   en_credits, en_uniform, en_3d760), `end_play` (flight_game.s : the medal, the ending, the credits, then the
@@ -1735,8 +1740,8 @@ in `CLAUDE.md` (Architecture decisions).
   copied to cn_obj, their words in the PC's order : CRW / CWW), the scenes 50 to 59 in brief_step, `cine_play`
   (flight_game.s) after the medal ; IMAGES.DAT : MIDGAME.V00 to V03 blocks 0 to 6 (the objects and lines as they
   are) ; MISSION.DAT part 14 (converter -4, cv_rfile : 8 lists, c and v) ; state map 9E48 to 9E64, 3988 ; aff68
-  SCRIPT moved to $E00000 (IMAGES.DAT 7.9 MB). Not done : the fade in of "Meanwhile..." and the fade out at the end
-  (display only : shown at once, then filled). Checked : `check_anim.py -c C:V` against the original, the 8
+  SCRIPT moved to $E00000 (IMAGES.DAT 7.9 MB). The fade in of "Meanwhile..." and the fade out at the end : since the
+  same day (below). Checked : `check_anim.py -c C:V` against the original, the 8
   cinematics : every line compared identical, the same number of images (the first line : the title's state, not
   compared) ; aff68 (`MISSION=0 LANDING=30 OFFICE=3008=c,300A=v`) the 8 : 0 gap ; Hatari VOLCN (`-DSTART_CINE`).
 - **Then : the medal ceremony (`0x33511`, NONMOD 205 gone)** : model `briefing.medal` (scenes 6, 7, 8, 16 of

@@ -130,7 +130,7 @@ V24 The campaign after Enyo (since 2026-11-01 : the 40 missions in WCDATA\MISSIO
     series ; after series 12 or 13 the end of the campaign (V29).
 V29 VOLEN.PRG / VOLED.PRG : the end of the campaign at once (the victory / the defeat), the dress uniform (a key),
     "The End" (fireworks after the victory), "For Now...", then the introduction again.
-V28 VOLCN.PRG : a cinematic of the end of a series at once (McAuliffe's), then the bar : "Meanwhile...", the
+V28 VOLCN.PRG : a cinematic of the end of a series at once (McAuliffe's), then the bar : "Meanwhile..." fading in, the
     Kilrathi marines and the scientists, the lines under the picture, music. Space : next line.
 V27 VOLMD.PRG : the medal ceremony at once (the Silver Star), then the bar of McAuliffe : the hangar's doors, the
     colonel reading the citation, the medal zooming in onto the uniform, the colonel saluting (blue sleeve), the

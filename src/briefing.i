@@ -751,7 +751,7 @@ cine_title_end:
 	rts
 
 ; after the lines : 0x34b2e's end (subtitle, faces ; the stars' images if 165F), the music faded (0xc2ee) and the
-; screen faded out (0xee9b : display only), A83C filled, the palette restored (0xcc00), font 0, scene released
+; screen faded out (0xee9b : hook_fade, display only ; ending.i en_fade_out), A83C filled, the palette restored (0xcc00), font 0, scene released
 ; (0x5490), the blocks released (0x47b11), the music stopped. -> d0 = 0
 cine_end:
 	bsr	fu_eulogy_end
@@ -759,12 +759,7 @@ cine_end:
 	bne.s	.s
 	bsr	bar_3ef82
 	clr.w	$165f(a5)
-.s:	move.w	#$a83c,p_desc
-	clr.w	p_dclip
-	moveq	#0,d0
-	move.b	$2e16(a5),d0
-	move.w	d0,p_col
-	bsr	tm_fill
+.s:	bsr	en_fade_out		; (0xc2ee, 0xee9b : faded out, A83C filled, 0xcc00)
 	SND	$7f11
 	clr.w	$9ed6(a5)
 	clr.w	$9ea8(a5)
