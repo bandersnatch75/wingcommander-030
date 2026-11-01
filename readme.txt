@@ -1,6 +1,6 @@
 ==============================================================================
               Wing Commander - Atari Falcon030 port
-                         version 0.2 (test version)
+                         version 0.3 (test version)
 ==============================================================================
 
 An unofficial, non-commercial port of Wing Commander (PC DOS, Origin
@@ -54,16 +54,20 @@ program converts again by itself.
   - The introduction, the demo and the title menu.
   - A new campaign: the TrainSim, the high scores, the bar (Shotglass, the
     pilots, the killboard), the barracks, the briefing, the take-off.
-  - The flights of the first system (Enyo: missions 1 and 2) with the
-    cockpit and its screens (weapons, target, navigation, radio), the
-    pilot's hands, the radio, the navigation map, the views, the camera on
-    the missile (F8), the pause, the autopilot, the landing, the
-    debriefing; the death, the ejection, the funeral.
+  - The whole campaign: the 13 systems and their 40 missions, from Enyo to
+    the end, with the cockpit and its screens (weapons, target, navigation,
+    radio), the pilot's hands, the radio, the navigation map, the views,
+    the camera on the missile (F8), the pause, the autopilot, the landing,
+    the debriefing; the death, the ejection, the funeral.
+  - The capital ships fight (their guns), ships jump in, ambushes.
+  - Between the missions: the colonel's office (promotions, new fighter),
+    the medal ceremonies, the cinematics of the other systems; at the end
+    of the campaign the victory or the defeat, then the credits.
   - The pace of the original's fights, measured on a PC of 1990: the game
     slows down in a fight like the original did.
   - Music and sound effects on a Roland MT-32.
 
-Not there yet: the rest of the campaign, the damage screen (D), the
+Not there yet: the damage screen (D), the
 joystick (the joypad works), saving and loading a game, the sound without
 an MT-32. When the game reaches something not
 done yet, it goes back to the desktop with the message "Branch not
