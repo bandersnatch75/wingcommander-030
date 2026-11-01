@@ -148,7 +148,8 @@ Old (French) names -> new : `docs/english-names.txt`.
   with the model's ;
   `-DSTART_MISSION=n` : VOL.PRG starts with mission n of series 1 (1 : Enyo 1), without briefing ; `-DSTART_SERIES=s
   -DSTART_CLASS=c` : of series s, ship_class c flown ; `VOLC2.PRG` to `VOLC6.PRG` : the game from series 2 to 6, briefing,
-  take-off) ; campaign missions in the model and aff68 : `SERIES=s MISSION=m` (world.CAMPAIGN ; series 1 to 6 checked) ;
+  take-off ; `VOLOF.PRG` (`-DSTART_OFFICE`) : the colonel's office at once, briefing.office, `check_anim.py -o`,
+  aff68 `OFFICE=2FFA=1,...`) ; campaign missions in the model and aff68 : `SERIES=s MISSION=m` (world.CAMPAIGN ; series 1 to 6 checked) ;
   **rate of the flight** : the original's, variable (`fly`, `turn_cost`, `src/rate.i` made by
   `tools-py/wc/rate_fit.py collect NAME SCRIPT|ENEMY STEPS` then `fit NAME...` ; `-DFIXED_RATE`, implied by AUTOTEST :
   25 fixed steps/s ; `VOLRT.PRG` + `ZONE='$3f0-$3f8' scripts/memtrace.sh` : turns and ticks ; `RATE=1 check_ia.py` :

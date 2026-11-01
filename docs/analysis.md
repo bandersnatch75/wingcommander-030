@@ -1825,6 +1825,11 @@ captures every 60 ticks).
   block 7 at `[988C]`, **`0x34b2e(4, lines, texts)`**, both freed, music 0x24 stopped. The lines : Colonel
   Halcyon's office (scenes 9, 12, 13, 14, 15, close-ups 20 and 29 ; conditions 16 to 28 : promotion, ejection and the
   Golden Sun, the new squadron by ship_class).
+  Scenes (`0x34b2e`, tables at cs:0x1c73 animation / cs:0x1cd9 preparation, cs = 0x33310) : 9 the title (image 0
+  of block 7, shown, wait), 12 to 15 the colonel (stars over the whole scene prepared when the scene changes ;
+  each step : stars `0x3b07b`, images 3, scene - 8, 8 at (0x50, 0x7F)), both by `0x35232` (subtitle : `0x355e4`,
+  A98E filled, `0x109b2` with the format at 1730 : x 0, y 160). A line whose text is empty : only its
+  preparation (`0x34d82`). Checked : `check_anim.py -o` (2026-11-01).
 - **Series** : 2 McAuliffe, 3 Gateway, 4 Gimle, 5 Brimstone, 6 Chengdu. **Not modelled yet** (met by the model) :
   big ships' orders 0 and 10 (`0x4334e`, type 13 : the launch of series 7 missions 1, 2, 8 (1), 11 (3), 12 (1),
   13 (1, 2) ; at the navigation points of McAuliffe 2, Brimstone 2 and 3, Chengdu 1), an object of type 1

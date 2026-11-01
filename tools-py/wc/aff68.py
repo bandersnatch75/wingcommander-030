@@ -21,7 +21,8 @@
 #   LOST=1 : AE = 3 forced after 0x249ea (the pilot is lost). LANDING=n : at turn n, player in front of the
 #   carrier (check_ia -l) ; end of the flight with AE = 1 : the landing (mission.F_3c22e / landing.i),
 #   the debriefing, the end of the mission ; SERIES_END=n : last mission of the series, n accumulated points ;
-#   WINGMAN_DEAD=p : wingman p dead during the mission (then his funeral). Death of the player (AE = 4) :
+#   WINGMAN_DEAD=p : wingman p dead during the mission (then his funeral) ; OFFICE=2FFA=1,... : words of the
+#   DGROUP written at the landing (2FFA = 1 : the colonel's office after the debriefing, its conditions). Death of the player (AE = 4) :
 #   then the end of the mission (0x3f63c) and the funeral (funeral.py / funeral.i).
 # Raw binary (a single section, at $1000) in build/u68/ ; images.bin : make_images.py.
 import random
@@ -57,7 +58,7 @@ OPS = {"init": 0, "stage": 1, "turn": 2, "mission": 3, "briefing": 4, "step": 5,
        "debrief_start": 10, "debrief_rep": 11, "debrief_end": 12,
        "fm_before": 13, "fm_after": 14, "fm_end": 15, "fu_start": 16, "fu_cer": 17, "fu_end": 18, "fm_next": 19,
        "map_start": 20, "map_draw": 21, "map_event": 22, "map_finish": 23, "turn_rest": 24,
-       "fm_between": 25}
+       "fm_between": 25, "office_start": 26, "office_end": 27}
 
 ENTRY_CODE = """
 	org	$1000
@@ -113,6 +114,10 @@ disp_entry:
 	beq	map_fl_finish
 	cmp.w	#25,d0
 	beq	fm_between		; (after the end of the mission : date, TrainSim of the other pilots)
+	cmp.w	#26,d0
+	beq	office_start		; (the colonel's office : 0x35e33)
+	cmp.w	#27,d0
+	beq	office_end
 	bra	loop_turn_rest
 .e19:	cmp.w	#19,d0
 	bne.s	.e15
@@ -784,6 +789,11 @@ def main():
                 u.mu.mem_write(DGROUP + 0xC255, bytes([m.d[0xC255]]))
                 m.sw(0xC280, int(env["SERIES_END"]))
                 u.mu.mem_write(DGROUP + 0xC280, struct.pack(">h", int(env["SERIES_END"])))
+            for f in env.get("OFFICE", "").split(","):   # OFFICE=2FFA=1,2FFC=1,... : words of the DGROUP
+                if f:                                    #  (the colonel's office : its conditions)
+                    a, v = (int(x, 16) for x in f.split("="))
+                    m.sw(a, v)
+                    u.mu.mem_write(DGROUP + a, struct.pack(">h", v))
         if env.get("DAMAGE"):                    # DAMAGE=t:i:v,... : damage of the player's system i (D24C + i) set to
             for d_ in env["DAMAGE"].split(","):  #  v at turn t, both sides (the repairs of 0x2deda)
                 dt, di, dv = (int(x, 0) for x in d_.split(":"))
@@ -1008,6 +1018,51 @@ def briefing_case(m, u):
     return 0
 
 
+def lines_case(m, u, reps, label):
+    """Lines of the replies' engine on db_m (debriefing, office) : each line (order of the conditions : the
+    68030 returns the line played) played step by step by the model (briefing.play) and the 68030
+    (debrief_reply, brief_step), compared at each image -> (lines, images), None on a gap."""
+    import briefing
+    from unicorn.m68k_const import UC_M68K_REG_D0
+    cont = briefing.cont(m, reps)
+    codes = {briefing.IMAGE: 2, briefing.STEP: 1}
+    k, prev, images = 0, None, 0
+    for j in cont:
+        nm68 = u.call("debrief_rep", d1=k)
+        k68 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
+        if nm68 or k68 != j:
+            print(f"{label} : reply 68030 {k68} (nm {nm68}), model {j}")
+            return None
+        g = briefing.play(m, reps[j], prev)
+        n = 0
+        while True:
+            try:
+                e = codes[next(g)]
+            except StopIteration:
+                e = 0
+            except ia.NotModelled as ex:
+                print(f"{label}, reply {j} : model : {ex}")
+                return None
+            nm68 = u.call("step")
+            d0 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
+            if nm68 or d0 != e:
+                print(f"{label}, line {j}, step {n} : " + (f"branch not modelled {nm68}" if nm68
+                                                          else f"68030 {d0}, model {e}"))
+                return None
+            if e != 1 and not compare(m, u, f"{label}, reply {j}, step {n}", views=True):
+                return None
+            images += e == 2
+            n += 1
+            if not e:
+                break
+        prev, k = briefing.scene_played(reps[j], prev), j + 1
+    u.call("debrief_rep", d1=k)
+    if (u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF) != 0xFFFF:
+        print(f"{label} : the 68030 goes on after the last line of the model")
+        return None
+    return cont, images
+
+
 def debriefing_case(m, u, a, b):
     """After the summary : promotion and debriefing of the commander (0x406e0, 0x35cf8) : each line
     (order of the conditions : the 68030 returns the line played, compared with briefing.rest) played step by
@@ -1028,42 +1083,10 @@ def debriefing_case(m, u, a, b):
         if nm68 or not compare(m, u, "start of the debriefing", views=True):
             print(f"start of the debriefing : branch not modelled {nm68}") if nm68 else None
             return 1
-        cont = briefing.cont(m, reps)
-        codes = {briefing.IMAGE: 2, briefing.STEP: 1}
-        k, prev, images = 0, None, 0
-        for j in cont:
-            nm68 = u.call("debrief_rep", d1=k)
-            k68 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
-            if nm68 or k68 != j:
-                print(f"debriefing : reply 68030 {k68} (nm {nm68}), model {j}")
-                return 1
-            g = briefing.play(m, reps[j], prev)
-            n = 0
-            while True:
-                try:
-                    e = codes[next(g)]
-                except StopIteration:
-                    e = 0
-                except ia.NotModelled as ex:
-                    print(f"debriefing, reply {j} : model : {ex}")
-                    return 1
-                nm68 = u.call("step")
-                d0 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
-                if nm68 or d0 != e:
-                    print(f"debriefing, line {j}, step {n} : " + (f"branch not modelled {nm68}" if nm68
-                                                                     else f"68030 {d0}, model {e}"))
-                    return 1
-                if e != 1 and not compare(m, u, f"debriefing, reply {j}, step {n}", views=True):
-                    return 1
-                images += e == 2
-                n += 1
-                if not e:
-                    break
-            prev, k = briefing.scene_played(reps[j], prev), j + 1
-        nm68 = u.call("debrief_rep", d1=k)
-        if (u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF) != 0xFFFF:
-            print("debriefing : the 68030 goes on after the last line of the model")
+        r = lines_case(m, u, reps, "debriefing")
+        if r is None:
             return 1
+        cont, images = r
         briefing.debriefing_end(m)
         u.call("debrief_end")
         print(f"  (debriefing of the commander : lines {cont}, {images} images)")
@@ -1079,7 +1102,20 @@ def debriefing_case(m, u, a, b):
     u.call("fm_next")
     if not compare(m, u, "next series and mission", views=True):
         return 1
-    if ns != 0xFF and m.w(0x2FFA) != 1 and m.w(0x3006) == -1 and m.w(0x3008) == -1:
+    if ns != 0xFF and m.w(0x2FFA) == 1:  # the colonel's office (0x35e33)
+        briefing.office_start(m)
+        nm68 = u.call("office_start")
+        if nm68 or not compare(m, u, "start of the office", views=True):
+            return 1
+        r = lines_case(m, u, briefing.office_replies(), "office")
+        if r is None:
+            return 1
+        briefing.office_end(m)
+        u.call("office_end")
+        if not compare(m, u, "end of the office", views=True):
+            return 1
+        print(f"  (the colonel's office : lines {r[0]}, {r[1]} images) : 0 gap")
+    if ns != 0xFF and m.w(0x3006) == -1 and m.w(0x3008) == -1:
         mission.F_40473(m)               # date, the other pilots in the TrainSim (0x40c66), 1BB6
         mission.F_40c66(m)
         m.sw(0x1BB6, 1)

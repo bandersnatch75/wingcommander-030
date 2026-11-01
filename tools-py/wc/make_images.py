@@ -54,8 +54,9 @@ BLOCKS = {
     26: None, 27: None, 29: None,                      # SHIP.V04, V05, V07
     37: None, 38: None, 39: None, 40: None, 42: None, 43: None,   # SHIP.V15 to V18, V20, V21
     # briefing (scenes : briefing.py)
-    4: [0, 1, 2, 3, 4, 5, 6, 9],   # BRIEFING.VGA : backgrounds, wall screen, commander, gestures, audience
-                         #  (bodies, heads), debriefing room, funeral (funeral.py)
+    4: [0, 1, 2, 3, 4, 5, 6, 7, 9],   # BRIEFING.VGA : backgrounds, wall screen, commander, gestures, audience
+                         #  (bodies, heads), debriefing room, the colonel's office (briefing.office), funeral
+                         #  (funeral.py)
     6: None,             # TALKING.VGA : faces (commander, pilots, player, Shotglass ; block 0xB :
                          #  accessories)
     5: list(range(0, 13)),         # RECROOM.VGA : bar (scenery ; backgrounds of the close-ups 1 ; board 2 ; pilots

@@ -1646,3 +1646,24 @@ in `CLAUDE.md` (Architecture decisions).
   `tools-py/wc/padlog.py PADLOG.BIN [-v]` : samples per step, steps where a held direction was missed by a sample or
   by the step's read, runs of the same direction (flicker). To run on the machine (directions held on the joypad,
   then on the keyboard).
+
+## 2026-11-01 : the colonel's office (0x35e33)
+- **Original** : between two missions when `2FFA` = 1 (promotion, ejection, new fighter ; winning Enyo : the
+  Scimitar), after the debriefing and a wingman's funeral : music 0x24, `0x542b`, `0x54aa`, BRIEFING.VGA block 7
+  at `[988C]`, `0x34b2e(4, ...)` on BRIEFING.000 block 1 (35 lines), then freed. New scenes of the replies' engine
+  (tables at cs:0x1c73 / 0x1cd9, cs = 0x33310) : preparation 9 (`0x34c77` : 165B = -1), 12 to 15 (`0x34c82`, when
+  the scene changes : stars over the whole scene, 165F = 1) ; animation `0x35232` : the ceremony's subtitle
+  (format at 1730), 9 : image 0 then wait, 12 to 15 : until the line's timer ends, stars, images 3, s - 8 and 8 at
+  (0x50, 0x7F). A line without text (0x34d82) : its preparation only (line 1, scene 14).
+- **Done** : model `briefing.office` (`_office_prep`, `_office_scene`, `office_start` / `office_end`) ; MISSION.DAT
+  part 12 (the office's lines ; converter `cv_replies` -2) ; IMAGES.DAT BRIEFING.VGA block 7 ; 68030 `briefing.i`
+  (`office_start`, `office_end`, scenes 9 and 12 to 15 in `brief_step`), `flight_game.s` `office_play` before
+  `fm_between` (NONMOD 204 gone). The model puts the next series back before the office (the original after) :
+  the office reads no series. `VOLOF.PRG` (`-DSTART_OFFICE`) : the office at once, then the bar of McAuliffe.
+- **Checked** : against the original, `check_anim.py -o` (new : the bench flies Enyo 1, lands, flags `OFFICE=...`) :
+  three sets of flags (promotion + ejection + Scimitar ; demotion to the Hornet ; ejection twice + Raptor),
+  20 + 12 + 16 lines identical (the stars' images taken from the line's end, the lines without image played) ;
+  68030 against the model, aff68 `MISSION=1 LANDING=30 SERIES_END=20` (Enyo 2 won : the office, then the next
+  mission) and `OFFICE=...` (5 sets : the 35 lines) : 0 gap ; converter : MISSION.DAT, IMAGES.DAT identical ;
+  Hatari VOLOF : the door, the office, Blair, the promotion.
+- **Next between series** : the medal (0x33511, NONMOD 205), the cinematics between systems (206).

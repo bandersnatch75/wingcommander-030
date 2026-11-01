@@ -40,7 +40,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLS15.PRG "$ROOT"/build/tests/VOLI3.PRG "$ROOT"/build/tests/VOLMFI3.PRG \
    "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$ROOT"/build/tests/VOLJN.PRG "$ROOT"/build/tests/VOLJL.PRG \
    "$ROOT"/build/tests/VOLC2.PRG "$ROOT"/build/tests/VOLC3.PRG "$ROOT"/build/tests/VOLC4.PRG \
-   "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$ROOT"/build/tests/VOLOF.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
@@ -126,11 +126,13 @@ V24 The campaign after Enyo (since 2026-11-01 : the 40 missions in WCDATA\MISSIO
     land, debriefing, next mission). Note : the cockpit, the enemies, a "Branch not modelled n" (n), a freeze.
     Expected stops (not done yet) : McAuliffe 2, Brimstone 2 and 3, Chengdu 1 (big ships), McAuliffe 3,
     Gateway 3, Chengdu 2 ; clean to the end : McAuliffe 1, Gateway 1 and 2, Gimle 1 to 3, Brimstone 1, Chengdu 3.
-    The end of a series stops on "Branch not modelled 204 / 205 / 206" (the office of the colonel, the medal,
+    The end of a series stops on "Branch not modelled 205 / 206" (the medal,
     the cinematic between two systems : not done yet) : expected.
+V26 VOLOF.PRG : the colonel's office at once (like after Enyo 2 won with a promotion), then the bar of McAuliffe :
+    the door, the office and its stars, the colonel, Blair, music. Space : next line.
 V25 VOL.PRG : the campaign from the menu. Lose Enyo (objectives missed, e.g. the Drayman lost in Enyo 2 ; land after
     each mission) :
-    after Enyo 2 the campaign goes on to Gateway 1 (Hornet). Win Enyo : stop "Branch not modelled 204" (expected).
+    after Enyo 2 the campaign goes on to Gateway 1 (Hornet). Win Enyo : the colonel's office, then McAuliffe 1.
 VOLBEM.PRG : VOLB with the hands and the faces (-DEMS_ON ; the game : 68040 / 68060 only ; their cost : VOLBEM against VOLB).
 VOLDG.PRG : the game with the exception traps (3 s of red, green, blue bands at the start). If VOL.PRG
     freezes (frozen screen, the music going on),

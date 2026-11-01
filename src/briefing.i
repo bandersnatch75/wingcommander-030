@@ -618,6 +618,38 @@ debrief_end:
 	move.w	#$c7,$9eac(a5)
 	rts
 
+; --- the colonel's office (0x35e33 ; model : briefing.office) -------------------------------------------
+; before the lines : music 0x24, scene and subtitles (0x542b, 0x54aa), the office (BRIEFING.VGA block 7 at
+; [988C]), 0x34b2e mode 4 ([9770]) ; db_m = its lines (mission.bin, part 12), played by debrief_un. -> d0 = 0
+office_start:
+	SND	$7eeb,#$24,#2,#1
+	bsr	db_542b
+	bsr	F_54aa
+	move.l	#HANDLE_BRIEF+7,$988C(a5)
+	move.w	#4,$9770(a5)
+	move.l	data_mission+48,d0
+	lea	data_mission+2,a0	; (one list)
+	add.l	d0,a0
+	move.l	a0,db_m
+	moveq	#0,d0
+	rts
+
+; after the lines : 0x34b2e's end (subtitle, faces ; the stars' images if 165F), [988C] released, the
+; music stopped, scene released, clipping of the whole screen (0x5490). -> d0 = 0
+office_end:
+	bsr	fu_eulogy_end
+	cmp.w	#1,$165f(a5)
+	bne.s	.s
+	bsr	bar_3ef82
+	clr.w	$165f(a5)
+.s:	clr.l	$988C(a5)
+	SND	$7f11
+	clr.w	$9ed6(a5)
+	clr.w	$9ea8(a5)
+	move.w	#$c7,$9eac(a5)
+	moveq	#0,d0
+	rts
+
 ; a0 = condition (bytes, 0 at the end) -> d0.w = line aimed at by the first true operation, or -1
 ; (0x3455c ; operations : briefing.condition). Keeps the other registers.
 brief_condition:
@@ -1245,6 +1277,13 @@ brief_step:
 .c1:	move.w	br_scene,d1
 	cmp.w	#17,d1			; (funeral : ceremony)
 	beq	.s17d
+	cmp.w	#9,d1			; (the colonel's office : 9, 12 to 15)
+	beq	.ofd
+	cmp.w	#12,d1
+	blt.s	.c1b
+	cmp.w	#15,d1
+	ble	.ofd
+.c1b:
 	cmp.w	#BR_PLAN,d1
 	bne.s	.c2
 	bsr	brief_plan		; (at each line : the chosen point follows 1659)
@@ -1359,7 +1398,11 @@ brief_step:
 	beq	.s11
 	cmp.w	#17,d0
 	beq	.s17
-	cmp.w	#20,d0
+	cmp.w	#12,d0
+	blt.s	.a20
+	cmp.w	#15,d0
+	ble	.s12
+.a20:	cmp.w	#20,d0
 	blt.s	.nm
 	cmp.w	#30,d0
 	bgt.s	.nm
@@ -1476,6 +1519,78 @@ brief_step:
 	bne	.image
 	moveq	#BR_STEP,d0
 	LEAVE
+
+.ofd:	cmp.w	#9,d1			; the colonel's office : preparation (0x34c77 / 0x34c82) : 165B = -1 ;
+	beq.s	.of1			;  12 to 15, when the scene changes : stars over the whole scene
+	cmp.w	br_prev,d1		;  (0x3eeda(0), 9ED6 copied to 9D46, 0x3af36(9D46, -1, 0x10), 165F = 1)
+	beq.s	.of2
+	move.w	#-1,$165B(a5)
+	moveq	#0,d0
+	bsr	f_3eeda
+	lea	BR_SCENE(a5),a0
+	lea	$9D46(a5),a1
+	moveq	#16-1,d0
+.ofc:	move.b	(a0)+,(a1)+
+	dbra	d0,.ofc
+	move.w	#$9D46,d0
+	moveq	#-1,d1
+	moveq	#$10,d2
+	bsr	fu_stars_init
+	move.w	#1,$165F(a5)
+	bra.s	.of2
+.of1:	move.w	#-1,$165B(a5)
+.of2:	move.l	br_txt,a0		; (0x34d82 : a line without text : its preparation only)
+	tst.b	(a0)
+	beq	.over
+	bsr	brief_codes		; 0x35232 : subtitle like the ceremony's (A98E filled with 2E16 ;
+	move.w	#$a98e,d0		;  0x109b2 "%X%Y%F%s%P" at 1730 : x 0, y 160, colour [9886])
+	move.b	$2e16(a5),d1
+	bsr	m_fill
+	move.w	#$a82a,TX_CTX(a5)
+	lea	txt_args,a1
+	clr.l	(a1)+
+	move.l	#$a0,(a1)+
+	moveq	#0,d0
+	move.b	$9886+1(a5),d0
+	move.l	d0,(a1)+
+	move.l	#DIGITS,(a1)+
+	move.w	#$1730,d0
+	bsr	ch_ds
+	bsr	txt_buffer
+	move.w	br_duration,br_n
+	move.w	#1,br_phase
+	cmp.w	#9,br_scene
+	bne.s	.s12
+	moveq	#0,d0			; 9 : image 0 of [988C] (the title), shown, wait (0x7adb)
+	moveq	#0,d1
+	move.l	$988C(a5),d2
+	moveq	#0,d3
+	bsr	brief_image
+	bsr	.waiting
+	bra	.image
+.s12:	tst.w	br_n			; 12 to 15 : until the timer of the line ends, an image per step :
+	beq	.over			;  stars (0x3b07b), images 3 and s - 8 (the colonel) of [988C], image 8
+	subq.w	#1,br_n			;  at (0x50, 0x7F)
+	cmp.w	#1,$165F(a5)
+	bne.s	.s12a
+	bsr	fu_stars
+.s12a:	moveq	#0,d0
+	moveq	#0,d1
+	move.l	$988C(a5),d2
+	moveq	#3,d3
+	bsr	brief_image
+	moveq	#0,d0
+	moveq	#0,d1
+	move.l	$988C(a5),d2
+	move.w	br_scene,d3
+	subq.w	#8,d3
+	bsr	brief_image
+	moveq	#$50,d0
+	moveq	#$7F,d1
+	move.l	$988C(a5),d2
+	moveq	#8,d3
+	bsr	brief_image
+	bra	.image
 
 .s3:	move.w	br_n,d4			; 0x34037 : tracking shot (32 frames)
 	beq	.s3d

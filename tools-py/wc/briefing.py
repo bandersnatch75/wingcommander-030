@@ -610,6 +610,94 @@ def _ceremony(m, r, d):
         yield IMAGE if funeral.F_3a15e(m) else STEP
 
 
+# --- the colonel's office (0x35e33 : 0x34b2e mode 4 ; BRIEFING.000 block 1, BRIEFING.VGA block 7 at [988C]) ------
+OFFICE_SCENES = (9, 12, 13, 14, 15)
+FILE_OFFICE = 1                         # (BRIEFING.000 block 1 : lines at its +0, texts at its +4)
+MUSIC_OFFICE = 0x24
+
+
+def _office_prep(m, s, prev):
+    """Scenes 9 and 12 to 15, preparation (0x34c77 / 0x34c82) : 165B = -1 ; 12 to 15, when the scene changes :
+    stars over the whole scene (0x3eeda(0), 9ED6 copied to 9D46, 0x3af36(9D46, -1, 0x10), 165F = 1)."""
+    import funeral
+    if s == 9 or s != prev:
+        m.sw(0x165B, -1)
+        if s != 9:
+            m.display(0x3EEDA, 0)
+            m.d[0x9D46:0x9D56] = m.d[SCENE:SCENE + 0x10]
+            funeral.stars_init(m, 0x9D46, -1, 0x10)
+            m.sw(0x165F, 1)
+
+
+def _office_scene(m, r, d, s):
+    """Scenes 9 and 12 to 15, 0x35232 : subtitle like the ceremony's (0x355e4 ; A98E filled with 2E16 ; 0x109b2 "%X%Y%F%s%P" at
+    1730 : x 0, y 160, colour [9886]) ; 9 : image 0 of [988C] (the title), shown, wait (0x7adb) ; 12 to 15 :
+    until the timer of the line ends, an image per step : stars (0x3b07b), image 3 of [988C], image s - 8
+    (the colonel), image 8 at (0x50, 0x7F) (a key ends it : outside the model)."""
+    import cockpit
+    import funeral
+    F_355e4(m, r[4])
+    P.tm_fill(m, 0xA98E, m.b(0x2E16) & 0xFF)
+    T.F_d820(m, 0xA82A)                  # (context of the scenes : the other subtitles, LOCALS)
+    T.F_109b2(m, cockpit.string_ds(m, 0x1730), 0, 0xA0, m.w(0x9886) & 0xFF, DIGITS)
+    img = m.l(0x988C)
+    if s == 9:
+        P.tm_image(m, SCENE, 0, 0, img, 0)
+        yield IMAGE
+        yield from _wait(steps_of(d))
+        return
+    for _ in range(steps_of(d)):
+        if m.w(0x165F) == 1:
+            funeral.stars(m)
+        P.tm_image(m, SCENE, 0, 0, img, 3)
+        P.tm_image(m, SCENE, 0, 0, img, s - 8)
+        P.tm_image(m, SCENE, 0x50, 0x7F, img, 8)
+        yield IMAGE
+
+
+def office_replies():
+    """Lines of the office (BRIEFING.000 block 1)."""
+    return replies_block(mission.block(FILE, FILE_OFFICE), 0, 4)
+
+
+def office_start(m):
+    """0x35e33 before the lines : music 0x24 (0x3f764, 0x7eeb(0x24, 2, 1)), scene and subtitles (0x542b,
+    0x54aa), the office (BRIEFING.VGA block 7 at [988C]), 0x34b2e mode 4 ([9770])."""
+    m.display(0x3F764, MUSIC_OFFICE)
+    m.display(0x7EEB, MUSIC_OFFICE, 2, 1)
+    m.display(0x542B)
+    mission.F_54aa(m)
+    m.sl(0x988C, m.display_l(0x72DB, FILE_BRIEFING, 7, 0))
+    m.sw(0x9770, 4)
+
+
+def office_end(m):
+    """0x35e33 after the lines : 0x34b2e's end (subtitle cleared, faces freed ; the stars' images if 165F),
+    [988C] freed, font 0 (0x7550), scene freed (0x5490), music stopped (0x7f11, 0x3f7b4)."""
+    import funeral
+    funeral.eulogy_end(m)
+    if m.w(0x165F) == 1:
+        mission.F_3ef82(m)
+        m.sw(0x165F, 0)
+    m.display(0x10612, m.l(0x988C))
+    m.sl(0x988C, 0)
+    m.display(0x7550, 0)
+    m.display(0x5490)
+    m.display(0x7F11)
+    m.display(0x3F7B4, MUSIC_OFFICE)
+
+
+def office(m):
+    """0x35e33 (between two missions when 2FFA = 1 : promotion, ejection, new fighter), step by step (IMAGE or
+    STEP)."""
+    office_start(m)
+    reps, prev = office_replies(), None
+    for j in cont(m, reps):
+        yield from play(m, reps[j], prev)
+        prev = scene_played(reps[j], prev)
+    office_end(m)
+
+
 def _room_frame(m, si):                 # 0x33c57 : frame si (wall screen si, heads of the audience)
     _room(m, SCENE, si, lambda p: m.b((m.w(0x137B + 16 * p) & 0xFFFF) + si))
 
@@ -635,6 +723,11 @@ def play(m, r, prev):
         return
     if s_ == 17:                             # 0x3a314 : ceremony of the funeral (funeral.py)
         yield from _ceremony(m, r, d)
+        return
+    if s_ in OFFICE_SCENES:                  # 0x35232 : the colonel's office (0x35e33)
+        _office_prep(m, s_, prev)
+        if r[4]:                             # (0x34d82 : a line without text : its preparation only)
+            yield from _office_scene(m, r, d, s_)
         return
     change = s_ != prev
     if change and s_ in (1, 2) or change and 20 <= s_ <= 30:

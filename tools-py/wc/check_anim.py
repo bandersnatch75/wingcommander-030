@@ -10,7 +10,11 @@
 # compared, counts shown. Navigation map (scene 4) : check_map.py.
 # -b K : a bar conversation instead (K : 0 Shotglass, 1 and 2 the pilots ; the bench goes to the bar
 # and clicks on the character ; 0x34b2e mode 2).
-# Usage : check_anim.py [-d] [-i DIR] [-b K]
+# -o : the colonel's office (0x35e33, 0x34b2e mode 4) : the bench flies Enyo 1, the player is placed in front of
+# the carrier and lands ; the flags OFFICE="2FFA=1,2FFC=1,..." (words of the DGROUP, default below : promotion,
+# ejection and Golden Sun, new fighter) written then ; the lines played in mode 4 ([9770] = 4) compared (the
+# first line seen : its state is the debriefing's, not compared).
+# Usage : check_anim.py [-d] [-i DIR] [-b K] [-o]
 import struct
 import sys
 from pathlib import Path
@@ -39,7 +43,12 @@ class MemAnim(MemOrig):
         self.over = over
 
     def display(self, off, *args):
-        if off == 0x3EEDA:               # (the stars' images : already in the original's memory)
+        if off == 0x3EEDA:               # (the stars' images : already in the original's memory, else
+            if self.l(0x9F46) == 0:      #  loaded by the line : taken from the memory at its end)
+                p = struct.unpack_from("<HH", self.over, self.ds * 16 + 0x9F46)
+                self.sl(0x9F46, (p[1] << 16) | p[0])
+                a = p[1] * 16 + p[0]
+                self.ram[a:a + 0x10000] = self.over[a:a + 0x10000]
             return 0
         return super().display(off, *args)
 
@@ -57,7 +66,10 @@ class MemAnim(MemOrig):
 def main():
     lines = (bench.ROOT / "tools-py/wc/scripts/campaign.txt").read_text().splitlines()
     talk = int(sys.argv[sys.argv.index("-b") + 1]) if "-b" in sys.argv else None
-    if talk is None:
+    office = "-o" in sys.argv
+    if office:
+        script = lines
+    elif talk is None:
         k = [i for i, l in enumerate(lines) if "click 300 50" in l][0]
         script = lines[:k + 1]
     else:
@@ -80,9 +92,18 @@ def main():
         a_ = b.base * 16 + 0xAE23 - 0x1200
         b.mu.hook_add(UC_HOOK_CODE, init, None, a_, a_)
     ds = b.base + bench.DGROUP
+    if office:                           # (landing, the flags of the office)
+        for _ in range(60):
+            b.tick()
+        check_ia.place_landing(b, ds * 16)
+        flags = __import__("os").environ.get("OFFICE", "2FFA=1,2FFC=1,2FFE=1,C27A=1,3000=1,C242=2,3002=0")
+        for f in flags.split(","):
+            a_, v_ = (int(x, 16) for x in f.split("="))
+            b.mu.mem_write(ds * 16 + a_, struct.pack("<h", v_))
     placed = set()
     t0 = b.ticks
     images = {}                # line -> [images of the buffer]
+    firsts = {}                # line -> memory at its first copy (DUMP=n : DGROUP gaps from the state before it)
     states = {}                 # line -> memory at the last copy before it
     ends = {}                  # line -> memory at its last copy
     last_mem = [None]               # memory of the last copy
@@ -93,6 +114,8 @@ def main():
         sp = b.r('ss') * 16 + b.r('sp')
         args = struct.unpack("<4H", mu.mem_read(sp + 4, 8))
         if 0x9ED6 not in args:
+            return
+        if office and struct.unpack("<H", mu.mem_read(ds * 16 + 0x9770, 2))[0] != 4:
             return
         rep = None
         for _ in range(8):
@@ -114,6 +137,7 @@ def main():
         ram = bytes(mu.mem_read(0, 0x100000))
         e = (ram, struct.unpack("<H", mu.mem_read(ds * 16 + 0x7A8C, 2))[0])
         if n not in images:
+            firsts[n] = ram
             images[n] = []
             states[n] = last_mem[0] or before[0] or e   # (first reply seen : the bar, the state at the
                                                   #  stars' init ; else its first image, skipped)
@@ -122,7 +146,9 @@ def main():
         if reps[n][0] != 4:            # (during the map, 9ED6 describes the buffer of the map)
             last_mem[0] = e
 
-    if talk is None:
+    if office:
+        reps = [r for r in briefing.office_replies() if r[0] != briefing.END]
+    elif talk is None:
         reps = [r for r in briefing.replies(*world.CAMPAIGN) if r[0] != briefing.END]
     else:
         import mission
@@ -135,7 +161,7 @@ def main():
         placed.add(seg * 16 + off)
         b.mu.hook_add(UC_HOOK_CODE, copy, None, seg * 16 + off, seg * 16 + off)
         b.play(script[-1])
-    while b.ticks < t0 + 5900:
+    while b.ticks < t0 + (14000 if office else 5900):
         b.tick()
         if b.ticks % 30 == 0:
             off, seg = struct.unpack_from("<HH", b.dgroup(), 0x7A5A)
@@ -145,10 +171,21 @@ def main():
                 b.mu.ctl_flush_tb()
 
     print(f"replies views : {sorted(images)}")
+    dump = __import__("os").environ.get("DUMP")
+    if dump:
+        n = int(dump)
+        a, b_ = states[n][0][ds * 16:ds * 16 + 0x10000], firsts[n][ds * 16:ds * 16 + 0x10000]
+        g, runs = [k for k in range(0x10000) if a[k] != b_[k]], []
+        for k in g:
+            if runs and k - runs[-1][1] <= 8:
+                runs[-1][1] = k
+            else:
+                runs.append([k, k])
+        print("DGROUP gaps before line", n, [f"{x:04X}-{y:04X}" for x, y in runs])
     ok = tot = 0
     for kr in sorted(images):
         r = reps[kr]
-        if r[0] == 4:
+        if r[0] == 4 or office and kr == min(images):
             continue
         n = kr
         prev = briefing.scene_played(reps[kr - 1], None) if kr - 1 in images else None
@@ -157,10 +194,23 @@ def main():
         m.t = check_ia.test_flight.TABLES
         m.state_rot = struct.unpack_from("<H", ram, seg_rot * 16 + 0x4AA)[0]
         mod = []
+        if office:                       # (the previous line played : the last one seen, the lines skipped
+            p = max([x for x in images if x < kr - 1], default=None)   #  by a condition aside ; a line
+            prev = briefing.scene_played(reps[p], None) if p is not None else None   #  without text : no
+            if kr - 1 in images:                                       #  image, its preparation)
+                prev = briefing.scene_played(reps[kr - 1], None)
+            elif kr - 1 >= 0 and not reps[kr - 1][4]:
+                for _ in briefing.play(m, reps[kr - 1], prev):
+                    pass
+                prev = briefing.scene_played(reps[kr - 1], prev)
         try:
             for e in briefing.play(m, r, prev):
                 if e == briefing.IMAGE:
                     mod.append(buffer(bytes(m.ram), ds))
+                    if len(mod) == 1 and __import__("os").environ.get("DUMP") == str(kr):
+                        a, b_ = bytes(m.ram[ds * 16:ds * 16 + 0x10000]), firsts[kr][ds * 16:ds * 16 + 0x10000]
+                        print("  model / original at the first image :",
+                              [(hex(k), a[k], b_[k]) for k in range(0x10000) if a[k] != b_[k]][:60])
         except ia.NotModelled as ex:
             print(f"  reply {kr} (scene {r[0]}) : model : {ex}")
             continue

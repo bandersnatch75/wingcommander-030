@@ -668,11 +668,11 @@ cv_entries:
 	rts
 
 ; --- MISSION.DAT (make_mission.py) ----------------------------------------------------------------------
-; 12 parts (their offsets : longs) : the missions (6 blocks of the missions file each, cut and in 68000 order),
+; 13 parts (their offsets : longs) : the missions (6 blocks of the missions file each, cut and in 68000 order),
 ; the cockpits (table of the series, tables of the views), the sizes of the images of the lists 2D22 / 27BF, the
 ; scenery (CAMP.000 block 0), COMMUNIC.DAT, the replies (briefings, debriefings, eulogies), CAMP.000 block 2, the
-; bar's talks. a0 = output -> d0.l = its length, or -1.
-CV_NPARTS	equ	12
+; bar's talks, the colonel's office. a0 = output -> d0.l = its length, or -1.
+CV_NPARTS	equ	13
 cv_mission:
 	movem.l	d1-d7/a0-a6,-(sp)
 	move.l	a0,a5
@@ -816,7 +816,11 @@ cv_mission:
 	bsr	cv_replies
 	bmi	.e
 	bra.s	.tk
-.tf:	bsr	.even
+.tf:	bsr	.part			; 12 : the colonel's office
+	moveq	#-2,d0
+	bsr	cv_replies
+	bmi	.e
+	bsr	.even
 	move.l	a3,d0
 	sub.l	a5,d0
 	bra.s	.f
@@ -998,7 +1002,7 @@ cv_fname:
 
 ; d0.w = part of BRIEFING.000 (0 briefing, 2 debriefing, 4 / 8 / 6 the bar's talks : the campaign's missions,
 ; block 4 series + number, lines at the offset of the word 4 part of the header, texts at 4 part + 4) ; -1 :
-; the eulogies (block 0, list i at 8 i, texts 8 i + 4) : at a3 (make_mission.replies) : number of the lists ;
+; the eulogies (block 0, list i at 8 i, texts 8 i + 4) ; -2 : the colonel's office (block 1) : at a3 (make_mission.replies) : number of the lists ;
 ; per list : series, number, number of the lines, size of the strings ; lines (14 bytes : scene, speaker, c, 0,
 ; duration, offsets of the text, phonetics, animation, condition) ; strings (each ended by 0 ; even) -> N = 1
 ; on an error
@@ -1008,10 +1012,21 @@ cv_replies:
 	lea	cv_missions,a4
 	moveq	#0,d6
 	move.w	(a4)+,d6		; (the missions)
-	bmi.s	.cn
+	bmi	.cn
 	tst.w	d7
 	bpl.s	.cc
-	move.w	#CV_EULOGIES,(a3)+
+	cmp.w	#-2,d7			; the colonel's office : BRIEFING.000 block 1 (lines at its +0, texts at
+	bne.s	.eu			;  its +4), one list (series 0, number 0)
+	move.w	#1,(a3)+
+	moveq	#1,d0
+	moveq	#0,d1
+	moveq	#4,d2
+	moveq	#0,d3
+	moveq	#0,d4
+	bsr	.list
+	bmi	.e
+	bra	.ok
+.eu:	move.w	#CV_EULOGIES,(a3)+
 	moveq	#0,d5			; i
 .el:	moveq	#0,d0			; eulogy i : block 0
 	move.w	d5,d1
