@@ -2589,6 +2589,17 @@ mesurer:
 	move.w	b_active,d0
 	bsr	utoa
 	endc
+	ifd	CHECK_TC		; (wrong true colour pixels so far : MEASURE TC n)
+	move.b	#13,(a0)+
+	move.b	#10,(a0)+
+	lea	msg_b1(pc),a1
+	bsr	copy_str
+	move.b	#'T',(a0)+
+	move.b	#'C',(a0)+
+	move.b	#' ',(a0)+
+	move.l	check_tc,d0
+	bsr	utoa
+	endc
 	move.b	#13,(a0)+
 	move.b	#10,(a0)+
 	clr.b	(a0)

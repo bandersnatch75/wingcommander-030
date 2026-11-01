@@ -136,7 +136,11 @@ disp_8939:
 	bra.s	.o
 .d:	move.l	V_SCENERY(a5),p_img
 	move.w	V_VIEW(a5,d4.w),p_idx
+	ifd	NO_SC_FAST
 	bsr	tm_image
+	else
+	bsr	sc_draw			; (a small image wholly in the view : without tm_image's frame)
+	endc
 	bra.s	.o
 .f:	LEAVE
 
@@ -165,7 +169,11 @@ disp_8897:
 	bra.s	.o
 .d:	move.l	V_SCENERY(a5),p_img
 	move.w	V_VIEW(a5,d4.w),p_idx
+	ifd	NO_SC_FAST
 	bsr	tm_erase_image
+	else
+	bsr	sc_erase
+	endc
 	bra.s	.o
 .f:	LEAVE
 

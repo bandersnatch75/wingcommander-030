@@ -1434,6 +1434,175 @@ image_extents:
 	moveq	#1,d0
 .f:	rts
 
+	ifnd	NO_SC_FAST
+; Small images of the view (the scenery's stars and fragments : 0x8939 / 0x8897, ~13 per frame) : tm_image and
+; tm_erase_image without their frame (11 registers saved, a call per line), for an image wholly inside the
+; clipping of the view : the same bytes written, the same marks of the view (mark_zone's) ; else the general
+; routines. Keep the registers (like tm_*). An image wholly outside the clipping (more than half of the
+; stars at a fight) is neither drawn nor marked.
+sc_draw:
+	movem.l	d0-d5/a0-a4,-(sp)
+	bsr	surface
+	cmp.b	#S_VIEW,s_kind
+	bne	.g
+	move.l	p_img,d0
+	move.w	p_idx,d1
+	bsr	image_addr
+	beq	.f
+	movem.w	(a0),d2-d5		; right, left, top, bottom
+	bsr	scf_rect		; -> d0-d3 : y0, y1, x0, x1 ; Z = 1 : inside the clipping
+	beq.s	.in
+	bsr	scf_out			; wholly outside (most of the stars) : nothing drawn, no mark
+	beq	.f			;  (tm_image marks its extents : copied for nothing)
+	bra	.g
+.in:
+	bsr	scf_mark
+	lea	8(a0),a2		; segments (tm_image's loop)
+	move.l	s_table,a3
+	move.l	s_base,a4
+	move.w	p_y,d0
+	add.w	d0,d0
+	add.w	d0,a3
+	move.w	p_x,d4
+.n:	move.w	(a2)+,d3		; n
+	beq	.f
+	move.w	(a2)+,d0		; x
+	move.w	(a2)+,d2		; y
+	moveq	#0,d1
+	move.w	(a3,d2.w*2),d1
+	add.w	d0,d1
+	add.w	d4,d1
+	cmp.w	#1,d3
+	bne.s	.n2
+	move.b	(a2),(a4,d1.l)
+	addq.l	#2,a2
+	bra	.n
+.n2:	lea	(a4,d1.l),a0
+	move.w	d3,d1
+	lsr.w	#2,d1
+	bra.s	.nl2
+.nl:	move.l	(a2)+,(a0)+
+.nl2:	dbra	d1,.nl
+	moveq	#3,d1
+	and.w	d3,d1
+	bra.s	.nb2
+.nb:	move.b	(a2)+,(a0)+
+.nb2:	dbra	d1,.nb
+	btst	#0,d3
+	beq	.n
+	addq.l	#1,a2
+	bra	.n
+.f:	movem.l	(sp)+,d0-d5/a0-a4
+	rts
+.g:	movem.l	(sp)+,d0-d5/a0-a4
+	bra	tm_image
+
+sc_erase:
+	movem.l	d0-d5/a0-a3,-(sp)
+	bsr	surface
+	cmp.b	#S_VIEW,s_kind
+	bne.s	.g
+	move.l	p_img,d0
+	move.w	p_idx,d1
+	bsr	image_addr
+	beq.s	.f
+	movem.w	(a0),d2-d5
+	bsr	scf_rect
+	beq.s	.in
+	bsr	scf_out			; wholly outside : nothing (fill_rect's clipping empties it)
+	beq	.f
+	bra	.g
+.in:
+	bsr	scf_mark
+	move.b	p_col+1,d5		; lines y0 to y1, columns x0 to x1 in p_col (fill_rect's bytes)
+	move.l	s_table,a1
+	move.l	s_base,a2
+	move.w	d3,d4
+	sub.w	d2,d4			; width - 1
+	sub.w	d0,d1			; lines - 1
+.y:	moveq	#0,d2
+	move.w	(a1,d0.w*2),d2
+	add.w	d3,d2
+	sub.w	d4,d2			; (x0)
+	lea	(a2,d2.l),a0
+	move.w	d4,d2
+.x:	move.b	d5,(a0)+
+	dbra	d2,.x
+	addq.w	#1,d0
+	dbra	d1,.y
+.f:	movem.l	(sp)+,d0-d5/a0-a3
+	rts
+.g:	movem.l	(sp)+,d0-d5/a0-a3
+	bra	tm_erase_image
+
+; d2-d5 = right, left, top, bottom -> d0 y0, d1 y1, d2 x0, d3 x1 ; Z = 1 if inside s_clip
+scf_rect:
+	move.w	p_y,d0
+	move.w	d0,d1
+	sub.w	d4,d0
+	add.w	d5,d1
+	move.w	p_x,d4
+	move.w	d4,d5
+	sub.w	d3,d4			; x0
+	add.w	d2,d5			; x1
+	move.w	d4,d2
+	move.w	d5,d3
+	cmp.w	s_clip,d2
+	blt.s	.o
+	cmp.w	s_clip+2,d0
+	blt.s	.o
+	cmp.w	s_clip+4,d3
+	bgt.s	.o
+	cmp.w	s_clip+6,d1
+	bgt.s	.o
+	cmp.w	d0,d0			; (Z = 1)
+	rts
+.o:	moveq	#1,d4			; (Z = 0)
+	rts
+
+; d0-d3 = y0, y1, x0, x1 -> Z = 1 if wholly outside s_clip (keeps the registers)
+scf_out:
+	cmp.w	s_clip,d3
+	blt.s	.o
+	cmp.w	s_clip+4,d2
+	bgt.s	.o
+	cmp.w	s_clip+2,d1
+	blt.s	.o
+	cmp.w	s_clip+6,d0
+	bgt.s	.o
+	move.l	d0,-(sp)		; (Z = 0)
+	moveq	#1,d0
+	move.l	(sp)+,d0
+	rts
+.o:	cmp.w	d0,d0			; (Z = 1)
+	rts
+
+; lines d0 to d1, columns d2 to d3 of the view marked (mark_zone's view part ; 0 <= d0 <= d1 <= 255). Keeps d0-d3.
+scf_mark:
+	movem.l	d1/d4/a1,-(sp)
+	cmp.w	vz_ymin,d0
+	bge.s	.a
+	move.w	d0,vz_ymin
+.a:	cmp.w	vz_ymax,d1
+	ble.s	.b
+	move.w	d1,vz_ymax
+.b:	lea	vz_x0,a1
+	add.w	d0,a1
+	add.w	d0,a1
+	move.w	d1,d4
+	sub.w	d0,d4
+.m:	cmp.w	(a1),d2
+	bge.s	.m1
+	move.w	d2,(a1)
+.m1:	cmp.w	512(a1),d3
+	ble.s	.m2
+	move.w	d3,512(a1)
+.m2:	addq.l	#2,a1
+	dbra	d4,.m
+	movem.l	(sp)+,d1/d4/a1
+	rts
+	endc
+
 ; Entry 9 (0x17cc) : rectangle of the extents of the image at (p_x, p_y), clipped, filled with p_col.
 tm_erase_image:
 	movem.l	d2-d7/a2-a6,-(sp)
