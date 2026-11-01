@@ -205,6 +205,9 @@ disp_convert:
 	ifd	FIGHT_TRACE		; (whole conversions counted at $3e8)
 	addq.l	#1,$3e8.w
 	endc
+	ifnd	NO_PAL_PART
+	bsr	pp_reset
+	endc
 	bsr	ec_erase		; the whole screen (palette changed)
 	move.l	disp_screen,a0
 	lea	disp_shadow,a1
@@ -280,44 +283,118 @@ pal_part:
 .c1:	dbra	d0,.c
 	moveq	#0,d0
 	tst.w	d5
-	beq.s	.f
+	beq	.f
 	moveq	#1,d0
 	cmp.w	#PAL_PART_MAX,d5
-	bhi.s	.f
-	move.l	disp_screen,a0
+	bhi	.f
+	moveq	#0,d6			; lines to read : those of the changed colours seen before (pp_lo, pp_hi),
+	move.w	#199,d2			;  all if one of them was not (its lines noted then)
+	moveq	#0,d3			; (first, last)
 	lea	pp_flags,a4
+	lea	pp_lo,a5
+	move.w	#$7FFF,d4		; (min of the lo)
+	move.w	#-1,d5			; (max of the hi)
+	moveq	#0,d0
+.r:	tst.b	(a4,d0.w)
+	beq.s	.r1
+	move.w	(a5,d0.w*2),d1
+	cmp.w	#$7FFF,d1
+	beq	.all
+	cmp.w	d4,d1
+	bge.s	.r2
+	move.w	d1,d4
+.r2:	move.w	512(a5,d0.w*2),d1
+	cmp.w	d5,d1
+	ble.s	.r1
+	move.w	d1,d5
+.r1:	addq.w	#1,d0
+	cmp.w	#256,d0
+	blo.s	.r
+	move.w	d4,d3
+	move.w	d5,d2
+	sf	pp_rec			; (lines known : not noted again)
+	bra.s	.go
+.all:	moveq	#0,d3
+	move.w	#199,d2
+	st	pp_rec
+.go:	sub.w	d3,d2			; (lines - 1)
+	bmi	.done
+	move.l	disp_screen,a0
+	move.w	d3,d0
+	mulu.w	#320,d0
+	add.l	d0,a0
 	move.l	a2,a1
-	move.w	#64000/4-1,d7
+	add.l	d0,a1
+	add.l	d0,a1
 	moveq	#0,d1
+.y:	moveq	#320/4-1,d7
 .p:	move.l	(a0)+,d0
 	rol.l	#8,d0
 	move.b	d0,d1
 	tst.b	(a4,d1.w)
 	beq.s	.p1
 	move.w	(a3,d1.w*2),(a1)
+	tst.b	pp_rec
+	beq.s	.p1
+	bsr.s	.seen
 .p1:	rol.l	#8,d0
 	move.b	d0,d1
 	tst.b	(a4,d1.w)
 	beq.s	.p2
 	move.w	(a3,d1.w*2),2(a1)
+	tst.b	pp_rec
+	beq.s	.p2
+	bsr.s	.seen
 .p2:	rol.l	#8,d0
 	move.b	d0,d1
 	tst.b	(a4,d1.w)
 	beq.s	.p3
 	move.w	(a3,d1.w*2),4(a1)
+	tst.b	pp_rec
+	beq.s	.p3
+	bsr.s	.seen
 .p3:	rol.l	#8,d0
 	move.b	d0,d1
 	tst.b	(a4,d1.w)
 	beq.s	.p4
 	move.w	(a3,d1.w*2),6(a1)
+	tst.b	pp_rec
+	beq.s	.p4
+	bsr.s	.seen
 .p4:	addq.l	#8,a1
 	dbra	d7,.p
+	addq.w	#1,d3
+	dbra	d2,.y
+.done:
 	moveq	#0,d0
 .f:	movem.l	(sp)+,d2-d7/a0-a1/a4-a6
+	rts
+.seen:	cmp.w	(a5,d1.w*2),d3		; colour d1.w seen on line d3.w : its lines widened
+	bge.s	.s1
+	move.w	d3,(a5,d1.w*2)
+.s1:	cmp.w	512(a5,d1.w*2),d3
+	ble.s	.s2
+	move.w	d3,512(a5,d1.w*2)
+.s2:	rts
+
+; the lines of the colours forgotten (a new view, a whole conversion : they may be anywhere). Keeps the registers.
+pp_reset:
+	movem.l	d0/a0,-(sp)
+	lea	pp_lo,a0
+	move.w	#256-1,d0
+.l:	move.w	#$7FFF,(a0)
+	move.w	#-1,512(a0)
+	addq.l	#2,a0
+	dbra	d0,.l
+	movem.l	(sp)+,d0/a0
 	rts
 	section	bss
 pp_old:		ds.w	256
 pp_flags:	ds.b	256
+pp_lo:		ds.w	256		; first and last line where each colour was seen ($7FFF : unknown)
+pp_hi:		ds.w	256
+pp_rec:		ds.b	1		; (pal_part : the lines of the colours noted during this reading)
+	even
 	section	text
 	endc
 

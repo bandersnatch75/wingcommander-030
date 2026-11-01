@@ -141,6 +141,11 @@ main:
 	beq	.memoire
 	move.l	d0,screen_back
 	bsr	state_start		; starting state
+	ifd	SCREEN16
+	ifnd	NO_PAL_PART
+	bsr	pp_reset		; (the lines of the colours : unknown)
+	endc
+	endc
 	ifd	DSP_GEOM
 	tst.w	machine_tt		; projection on the DSP (Falcon 68030 ; not the TT, nor the CT60 :
 	bne.s	.step_dsp		;  its 68060 computes faster than the round trips of the host port)

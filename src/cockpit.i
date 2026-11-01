@@ -182,6 +182,21 @@ disp_fill_view:
 disp_7a46:
 	move.l	disp_arg,d1
 	move.w	disp_col,d2
+	ifd	FLASH_SHORT		; (-DFLASH_SHORT : the red flash of an impact (colour 191, 9EFC : red 0x30 down to
+	cmp.w	#191,d2			;  0 by 4 a frame, a palette changed at each frame) in two steps : full red
+	bne.s	.nf			;  while it is at 0x24 or more, then 0 : two changes of the palette per impact)
+	lea	disp_dac+3*191,a0
+	moveq	#$30,d0
+	cmp.w	#$24,(a5,d1.l)
+	bge.s	.fr
+	moveq	#0,d0
+.fr:	cmp.b	(a0),d0
+	beq.s	.ff
+	move.b	d0,(a0)
+	move.w	#1,disp_dac_change
+.ff:	rts
+.nf:
+	endc
 	lea	disp_dac,a0
 	and.w	#$ff,d2
 	mulu.w	#3,d2

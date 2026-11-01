@@ -575,6 +575,11 @@ view_5386:
 ; 0x3ea73 : view d0.w of the cockpit (0 at the start of the stage)
 disp_3ea73:
 	ENTER
+	ifd	SCREEN16
+	ifnd	NO_PAL_PART
+	bsr	pp_reset		; (a new view : the lines of the colours forgotten, display.i)
+	endc
+	endc
 	move.w	d0,d4
 	tst.w	$8D96(a5)		; (radio message in progress : stopped, 0x26004)
 	ble.s	.r0

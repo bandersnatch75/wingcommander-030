@@ -103,7 +103,7 @@ VOL_DEPS := src/flight_game.s src/rate.i src/flight.i src/ia.i src/combat.i src/
 	build/data/c2p8.i build/data/view_vectors.i
 # VOL (the game, WINGCOM.PRG of the releases) : on the 68030, the projection on the DSP and the instruments one
 #   frame in two (docs/decisions.md 2026-10-31)
-build/tests/VOL.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1
+build/tests/VOL.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1
 build/tests/VOL.PRG: $(VOL_DEPS)
 # VOLS15 : the game (VOL.PRG) with the reference PC 15 % slower (-DRATE_SLACK=15 : no catching up in the fights)
 build/tests/VOLS15.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DRATE_SLACK=15

@@ -1480,5 +1480,11 @@ in `CLAUDE.md` (Architecture decisions).
   once) written again in true colour ; more (the fades) : the whole screen as before (`-DNO_PAL_PART` : always).
   CHECK_TC : 0 wrong pixel over a fight and the death. Hatari, a window of the fight and the death : pal_part
   5.4 % against disp_convert's whole conversions 9.9 %. (A fight without impacts, VOLMF's, had none : the
-  real fights' stutters at the impacts were not in the measures.) `FIGHT_TRACE` : whole conversions at $3e8.
+  real fights' stutters at the impacts were not in the measures.) `FIGHT_TRACE` : whole conversions at $3e8.- **The red flash, owner's choices 1 and 3** : the flash fades 9EFC's red from 0x30 by 4 a frame : a palette changed
+  at every frame of it (~12 per impact). `-DFLASH_SHORT` (the game, VOL.PRG) : disp_7a46 gives colour 191 full red
+  while 9EFC >= 0x24, then 0 : two changes per impact (display only : 9EFC, the state, unchanged ; aff68 0
+  difference). pal_part reads only the lines where the changed colours were seen (pp_lo / pp_hi, noted during a
+  full reading ; forgotten by pp_reset at a new view (disp_3ea73), a whole conversion, the start). Hatari, the
+  window of the fight and the death : pal_part 2.7 % (5.4 % with the whole screen read, 9.9 % for the whole
+  conversions before) ; CHECK_TC 0 wrong pixel.
 
