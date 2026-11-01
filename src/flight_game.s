@@ -272,6 +272,25 @@ main:
 	beq	.quit
 	bra	.bar
 	endc
+	ifd	START_CINE		; (test : the cinematic START_CINE - 1 at once (variant CINE_V, default 0),
+	move.w	#1,$300c(a5)		;  like after the end of a series ; then the bar of McAuliffe)
+	move.b	#2,$c256(a5)
+	clr.b	$c255(a5)
+	move.w	#START_CINE-1,$3008(a5)
+	ifd	CINE_V
+	move.w	#CINE_V,$300A(a5)
+	else
+	clr.w	$300A(a5)
+	endc
+	move.b	#2,fm_ns
+	moveq	#1,d0
+	moveq	#1,d1
+	bsr	F_3601a
+	bsr	cine_play
+	cmp.l	#-1,d0
+	beq	.quit
+	bra	.bar
+	endc
 	ifd	START_MEDAL		; (test : the medal ceremony at once, medal START_MEDAL - 1, like after
 	move.w	#1,$300c(a5)		;  Enyo 2 won ; then the bar of McAuliffe)
 	move.b	#2,$c256(a5)
@@ -398,6 +417,9 @@ main:
 	cmp.l	#-1,d0			;  scenes not done yet : stop)
 	beq	.quit
 	bsr	medal_play		; (the medal ceremony, 3006)
+	cmp.l	#-1,d0
+	beq	.quit
+	bsr	cine_play		; (the cinematic of the end of the series, 3008)
 	cmp.l	#-1,d0
 	beq	.quit
 	lea	fm_between,a0
@@ -1122,6 +1144,51 @@ medal_play:
 	tst.w	nm_code
 	bne.s	.nm
 	lea	medal_end,a0
+	bra	logique
+.nm:	moveq	#-1,d0
+.r:	rts
+.f:	moveq	#0,d0
+	rts
+
+; The cinematic of the end of a series (0x4847b ; 3008 : the cinematic, 300A its variant ; the campaign not
+; finished), after the medal ceremony (briefing.i cine_*) : "Meanwhile..." for 100 ticks of 60 Hz, then the lines
+; -> d0.l = -1 : a branch not modelled.
+cine_play:
+	lea	state_mem,a5
+	cmp.w	#-1,$3008(a5)
+	beq	.f
+	cmp.b	#-1,fm_ns
+	beq	.f
+	move.w	$3008(a5),d0
+	move.w	$300A(a5),d1
+	lea	cine_start,a0
+	bsr	logique
+	tst.l	d0
+	bmi	.r
+	move.l	screen_front,a0
+	bsr	disp_convert
+	move.l	screen_front,a0
+	bsr	show_screen
+	bsr	clock50
+	move.l	d0,last
+.t:	bsr	vsync			; (100 ticks of 60 Hz : 83 of 50 Hz ; Space, Esc : at once)
+	lea	keys,a0
+	tst.b	KEY_ESC(a0)
+	bne.s	.e
+	tst.b	KEY_SPACE(a0)
+	bne.s	.e
+	bsr	clock50
+	sub.l	last,d0
+	cmp.l	#83,d0
+	blo.s	.t
+.e:	lea	cine_title_end,a0
+	bsr	logique
+	clr.w	brief_k
+	lea	debrief_un,a0
+	bsr	replies_loop
+	tst.w	nm_code
+	bne.s	.nm
+	lea	cine_end,a0
 	bra	logique
 .nm:	moveq	#-1,d0
 .r:	rts

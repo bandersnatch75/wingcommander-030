@@ -671,8 +671,8 @@ cv_entries:
 ; 13 parts (their offsets : longs) : the missions (6 blocks of the missions file each, cut and in 68000 order),
 ; the cockpits (table of the series, tables of the views), the sizes of the images of the lists 2D22 / 27BF, the
 ; scenery (CAMP.000 block 0), COMMUNIC.DAT, the replies (briefings, debriefings, eulogies), CAMP.000 block 2, the
-; bar's talks, the colonel's office, the medal ceremony. a0 = output -> d0.l = its length, or -1.
-CV_NPARTS	equ	14
+; bar's talks, the colonel's office, the medal ceremony, the cinematics. a0 = output -> d0.l = its length, or -1.
+CV_NPARTS	equ	15
 cv_mission:
 	movem.l	d1-d7/a0-a6,-(sp)
 	move.l	a0,a5
@@ -822,6 +822,10 @@ cv_mission:
 	bmi	.e
 	bsr	.part			; 13 : the medal ceremony
 	moveq	#-3,d0
+	bsr	cv_replies
+	bmi	.e
+	bsr	.part			; 14 : the cinematics
+	moveq	#-4,d0
 	bsr	cv_replies
 	bmi	.e
 	bsr	.even
@@ -1007,7 +1011,7 @@ cv_fname:
 ; d0.w = part of BRIEFING.000 (0 briefing, 2 debriefing, 4 / 8 / 6 the bar's talks : the campaign's missions,
 ; block 4 series + number, lines at the offset of the word 4 part of the header, texts at 4 part + 4) ; -1 :
 ; the eulogies (block 0, list i at 8 i, texts 8 i + 4) ; -2 : the colonel's office (block 1), -3 : the medal
-; ceremony (block 2) : at a3 (make_mission.replies) : number of the lists ;
+; ceremony (block 2) ; -4 : the cinematics (MIDGAME.V0c block 5 + v, "series" c 0 to 3, "number" v 0 and 1) : at a3 (make_mission.replies) : number of the lists ;
 ; per list : series, number, number of the lines, size of the strings ; lines (14 bytes : scene, speaker, c, 0,
 ; duration, offsets of the text, phonetics, animation, condition) ; strings (each ended by 0 ; even) -> N = 1
 ; on an error
@@ -1019,8 +1023,32 @@ cv_replies:
 	move.w	(a4)+,d6		; (the missions)
 	bmi	.cn
 	tst.w	d7
-	bpl.s	.cc
-	cmp.w	#-2,d7			; the colonel's office : BRIEFING.000 block 1 (lines at its +0, texts at
+	bpl	.cc
+	cmp.w	#-4,d7			; the cinematics : MIDGAME.V0c (cv_rfile) block 5 + v
+	bne.s	.n4
+	move.w	#8,(a3)+
+	moveq	#0,d3			; c
+.ci:	moveq	#0,d4			; v
+.cv:	lea	cv_n_mid(pc),a0
+	move.b	d3,d0
+	add.b	#'0',d0
+	move.b	d0,10(a0)
+	move.l	a0,cv_rfile
+	moveq	#5,d0
+	add.w	d4,d0
+	moveq	#0,d1
+	moveq	#4,d2
+	bsr	.list
+	bmi	.e
+	addq.w	#1,d4
+	cmp.w	#2,d4
+	blt.s	.cv
+	addq.w	#1,d3
+	cmp.w	#4,d3
+	blt.s	.ci
+	clr.l	cv_rfile
+	bra	.ok
+.n4:	cmp.w	#-2,d7			; the colonel's office : BRIEFING.000 block 1 (lines at its +0, texts at
 	blt.s	.md			;  its +4), one list (series 0, number 0) ; -3 the medal : block 2
 	bne.s	.eu
 	move.w	#1,(a3)+
@@ -1083,10 +1111,14 @@ cv_replies:
 .e:	moveq	#-1,d0
 .f:	movem.l	(sp)+,d1-d7/a0-a2/a4-a6
 	rts
-; d0.w = block of BRIEFING.000, d1.w / d2.w = the offsets of the words of the lines / of the texts in its
-; header, d3.w / d4.w = series, number : one list at a3 -> N = 1 on an error
+; d0.w = block of BRIEFING.000 (or of cv_rfile when set), d1.w / d2.w = the offsets of the words of the lines /
+; of the texts in its header, d3.w / d4.w = series, number : one list at a3 -> N = 1 on an error
 .list:	movem.l	d0-d7/a0-a2/a4-a6,-(sp)
 	lea	cv_n_brief(pc),a0
+	tst.l	cv_rfile
+	beq.s	.lf
+	move.l	cv_rfile,a0
+.lf:
 	lea	cv_tmp,a1
 	bsr	cv_block
 	tst.l	d0
@@ -1671,6 +1703,7 @@ cv_n_camp:	dc.b	"CAMP.000",0
 cv_cockpits:	dc.w	4,0,1,2,3,-1	; classes of the tables of the views (make_mission.COCKPITS), then the pod
 cv_n_comm:	dc.b	"GAMEDAT",92,"COMMUNIC.DAT",0
 cv_n_brief:	dc.b	"BRIEFING.000",0
+cv_n_mid:	dc.b	"MIDGAME.V00",0
 
 cv_n_music:	dc.b	"MUSIC.MID",0
 cv_n_strax:	dc.b	"STRAX.DRV",0
@@ -1682,6 +1715,7 @@ cv_t_gamedat:	dc.b	"GAMEDAT",92,0		; (GAMEDAT\ : the backslash by its code)
 CV_BUF_SMALL	equ	$8000			; (INSTALL.DAT, small files)
 CV_FILE_MAX	equ	$a0000			; (the files of GAMEDAT : 516 KB at most)
 	section	bss
+cv_rfile:	ds.l	1		; (file of the lists of cv_replies, 0 : BRIEFING.000)
 cv_buf:		ds.b	CV_BUF_SMALL
 cv_name:	ds.b	64
 cv_kept:	ds.b	64

@@ -150,7 +150,9 @@ Old (French) names -> new : `docs/english-names.txt`.
   -DSTART_CLASS=c` : of series s, ship_class c flown ; `VOLC2.PRG` to `VOLC6.PRG` : the game from series 2 to 6, briefing,
   take-off ; `VOLOF.PRG` (`-DSTART_OFFICE`) : the colonel's office at once, briefing.office, `check_anim.py -o`,
   aff68 `OFFICE=2FFA=1,...` ; `C244b=2` : a byte) ; `VOLMD.PRG` (`-DSTART_MEDAL=k+1`) : the medal ceremony at once,
-  briefing.medal, `check_anim.py -m k`, aff68 `OFFICE=3006=k` ; campaign missions in the model and aff68 : `SERIES=s MISSION=m` (world.CAMPAIGN ; series 1 to 6 checked) ;
+  briefing.medal, `check_anim.py -m k`, aff68 `OFFICE=3006=k` ; `VOLCN.PRG` (`-DSTART_CINE=c+1`, `-DCINE_V=v`) : a
+  cinematic of a series' end at once, briefing.cinematic, `check_anim.py -c c:v`, aff68 `MISSION=0 LANDING=30
+  OFFICE=3008=c,300A=v` ; campaign missions in the model and aff68 : `SERIES=s MISSION=m` (world.CAMPAIGN ; series 1 to 6 checked) ;
   **rate of the flight** : the original's, variable (`fly`, `turn_cost`, `src/rate.i` made by
   `tools-py/wc/rate_fit.py collect NAME SCRIPT|ENEMY STEPS` then `fit NAME...` ; `-DFIXED_RATE`, implied by AUTOTEST :
   25 fixed steps/s ; `VOLRT.PRG` + `ZONE='$3f0-$3f8' scripts/memtrace.sh` : turns and ticks ; `RATE=1 check_ia.py` :

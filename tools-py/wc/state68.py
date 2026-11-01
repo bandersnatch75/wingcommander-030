@@ -187,6 +187,7 @@ GLOBALS = (
     (0x9890, 1, 4), (0x9AE0, 1, 4), (0x98A0, 4, 2), (0x1659, 2, 2), (0x165D, 3, 2), (0x9770, 1, 2),
     (0x1422, 1, 4), (0x976E, 1, 2),                # (the medal ceremony : BRIEFING.VGA block 8, the medal,
     (0x140E, 5, 2), (0x1418, 5, 2),                #  the medals' places and names)
+    (0x9E48, 6, 4), (0x9E60, 1, 2), (0x9E62, 1, 4), (0x3988, 1, 2),   # (the cinematics : blocks, lines, end)
     (0x14E8, 8 * 12, 2), (0x12EA, 4 * 12, 2),
     # animations : gestures (975E), tracking shot (step 15B2, 15CA, 15E2), mouths of the letters a-z (167A)
     (0x975E, 1, 4), (0x15B2, 3 * 12, 2), (0x167A + 2 * 0x61, 26, 2),

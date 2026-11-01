@@ -226,19 +226,16 @@ fm_loop_start:
 	rts
 
 ; After the debriefing, a wingman's funeral and the colonel's office (0x35e33 if 2FFA = 1 : briefing.i
-; office_*, played before by the caller) and the medal ceremony (0x33511 if 3006 : briefing.i medal_*, the
-; same) (0x4077a to 0x40845) : the scenes not done yet stop the game (end of the campaign : next series -1 ;
-; cinematic of the end of the series if 3008) ; date
+; office_*, played before by the caller), the medal ceremony (0x33511 if 3006 : briefing.i medal_*, the same)
+; and the cinematic of the end of the series (0x4847b if 3008 : briefing.i cine_*, the same) (0x4077a to
+; 0x40845) : the end of the campaign (next series -1) stops the game ; date
 ; (0x40473), the other pilots in the TrainSim (0x40c66), 1BB6 = 1.
 ; -> d0 = 0
 fm_between:
 	cmp.b	#-1,fm_ns
 	bne.s	.a
 	NONMOD	203			; end of the campaign (medal, cinematics, the menu)
-.a:	cmp.w	#-1,$3008(a5)
-	beq.s	.d
-	NONMOD	206			; cinematic of the end of the series
-.d:	bsr	F_40473
+.a:	bsr	F_40473
 	bsr	F_40c66
 	move.w	#1,$1bb6(a5)
 	moveq	#0,d0

@@ -16,7 +16,9 @@
 # first line seen : its state is the debriefing's, not compared).
 # -m K : the medal ceremony (0x33511, 0x34b2e mode 5) of the medal K : the same landing, 3006 = K written then (and
 # the flags OFFICE, default none).
-# Usage : check_anim.py [-d] [-i DIR] [-b K] [-o] [-m K]
+# -c C:V : the cinematic C of the end of a series (0x4847b, 0x34b2e mode 6), its variant V : the same landing, 3008 = C,
+# 300A = V written then.
+# Usage : check_anim.py [-d] [-i DIR] [-b K] [-o] [-m K] [-c C:V]
 import struct
 import sys
 from pathlib import Path
@@ -69,8 +71,9 @@ def main():
     lines = (bench.ROOT / "tools-py/wc/scripts/campaign.txt").read_text().splitlines()
     talk = int(sys.argv[sys.argv.index("-b") + 1]) if "-b" in sys.argv else None
     medal = int(sys.argv[sys.argv.index("-m") + 1]) if "-m" in sys.argv else None
-    office = "-o" in sys.argv or medal is not None   # (the same landing ; mode : 4 office, 5 medal)
-    mode = 5 if medal is not None else 4
+    cine = tuple(int(x) for x in sys.argv[sys.argv.index("-c") + 1].split(":")) if "-c" in sys.argv else None
+    office = "-o" in sys.argv or medal is not None or cine is not None   # (the same landing ; mode : 4 office,
+    mode = 5 if medal is not None else 6 if cine is not None else 4     #  5 medal, 6 cinematic)
     if office:
         script = lines
     elif talk is None:
@@ -100,10 +103,12 @@ def main():
         for _ in range(60):
             b.tick()
         check_ia.place_landing(b, ds * 16)
-        flags = __import__("os").environ.get("OFFICE", "" if medal is not None else
+        flags = __import__("os").environ.get("OFFICE", "" if medal is not None or cine is not None else
                                              "2FFA=1,2FFC=1,2FFE=1,C27A=1,3000=1,C242=2,3002=0")
         if medal is not None:
             flags = ",".join(x for x in (flags, "3006=%X" % medal) if x)
+        if cine is not None:
+            flags = ",".join(x for x in (flags, "3008=%X,300A=%X" % cine) if x)
         for f in flags.split(","):
             a_, v_ = (int(x, 16) for x in f.split("="))
             b.mu.mem_write(ds * 16 + a_, struct.pack("<h", v_))
@@ -155,6 +160,10 @@ def main():
 
     if medal is not None:
         reps = [r for r in briefing.medal_replies() if r[0] != briefing.END]
+    elif cine is not None:
+        import mission
+        reps = [r for r in briefing.replies_block(mission.block("MIDGAME.V%02d" % cine[0], 5 + cine[1]), 0, 4)
+                if r[0] != briefing.END]
     elif office:
         reps = [r for r in briefing.office_replies() if r[0] != briefing.END]
     elif talk is None:
@@ -170,7 +179,7 @@ def main():
         placed.add(seg * 16 + off)
         b.mu.hook_add(UC_HOOK_CODE, copy, None, seg * 16 + off, seg * 16 + off)
         b.play(script[-1])
-    while b.ticks < t0 + ((20000 if medal is not None else 14000) if office else 5900):
+    while b.ticks < t0 + ((14000 if medal is None and cine is None else 20000) if office else 5900):
         b.tick()
         if b.ticks % 30 == 0:
             off, seg = struct.unpack_from("<HH", b.dgroup(), 0x7A5A)

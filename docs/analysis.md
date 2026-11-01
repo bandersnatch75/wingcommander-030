@@ -1903,3 +1903,29 @@ captures every 60 ticks).
 - **The accessory of a close-up** (the colonel's saluting arm) : [9890] image **min**(165B, 1) (`0x70a0` is mini) :
   the colonel (165B = 0) image 0, the dress uniform's blue sleeve (the model and the 68030 had max : the brown one ;
   165B was never 0 before).
+
+## The cinematics between two systems (2026-11-01)
+- **`0x4847b(c, v)`** (after the medal, 3008 = c the cinematic of the series' end, 300A = v : 0 the threshold of the
+  points reached ; the series' record +5) : piece 0x21 + v, `0x542b`, `0x54aa`, **`0x47a60`** (MIDGAME.V0c, file
+  [3978 + 2 c] = 63 + c : [9E4C] block 0 the backgrounds' images, [9E58] block 1 + v the objects, [9E50] block 3 + v
+  the objects' images, [9E54] block 5 + v the lines (+0) and texts (+4) : [9E48], [9E62] ; [9E5C] = [9E58] + 2),
+  the screen filled ([A82A]'s descriptor), "Meanwhile..." (TITLE.VGA block 1 at [9D60], `0x3e665` at 3995) faded
+  in (`0xf1e8`), 100 ticks, A83C filled, **`0x34b2e(6, lines, texts)`**, `0xc2ee(0x1e)`, faded out (`0xee9b`),
+  `0xcc00`, `0x7550(0)`, `0x5490`, the blocks freed (`0x47b11`), `0x7f11`. 3006 / 3008 are reset at each loop of
+  `0x40514` : played once, after the series' last mission. 0x40 / 0x41 (series 12, 13 : the ends of the campaign) :
+  `0x3d7fc` / `0x3de42` then `0x3e189` (not done : NONMOD 203).
+- **Scenes 50 to 59** (preparation `0x34c38` : 165B = -1) : **`0x48243`** (k = scene - 50) : [9E60] = -1, [3988] = 0,
+  the subtitle (format 398A) ; the N objects of scene k (block 1 + v : N, then 0x36 bytes per object and scene) :
+  +14 their images ([9E4C] for a kind 0, else [9E50]), +4 = +8 their script (the block + word +2) ; then per step
+  : [B0] - 1, every object `0x47c2e`, shown ; [9E60] counted down (0 : the end) ; [B0] set again (B2, + 1 if 2E14) ;
+  an object done : the end, then the line's wait if [9E60] = -1.
+- **`0x47c2e`** (an object's step ; its fields : +0 kind 0 background (images every 320 pixels) / 1 / 2 not drawn,
+  +4 / +8 / +C script start / current / last drawing, +10 the target bits, +12 the steps to wait, +18 x, +1A y,
+  +1C angle, +1E scale, +20 flags, +22 to +2A the last additions, +2C to +34 the targets) : from +C while +12 waits,
+  else from +8 ; opcodes : **R** a b (the place of object b of scene a), **D** the images up to 0xFF (SUPERTM
+  `[7A8A]` at x + si ; +C = here ; the end of the step), **E** the same, the scene's end, again next time, **X** 5
+  words, **L** / **A** c v (set / add : T the steps to wait, X, Y, R the angle 0 to 359, S the scale 0x40 to 0x1FFF,
+  F ; A keeps the addition), **Q** c v (a target : X, Y, S, R, F), **P** the step's end, **W** v ([9E60] = v, [3988]
+  = 1), **B** v a label, **J** v (the step's end, to the label : `0x47b52`, whose sizes of the opcodes : A L Q 3, B G
+  J R W 2, E P S 1, X 10, D up to 0xFF), **G** v (to the label) ; then +12 counts down, or +12 = T, +8 = here, the
+  targets tested (`0x47bfa` : beyond the target in the direction of the last addition, or on it).

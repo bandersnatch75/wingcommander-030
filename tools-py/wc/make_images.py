@@ -54,6 +54,8 @@ BLOCKS = {
     26: None, 27: None, 29: None,                      # SHIP.V04, V05, V07
     37: None, 38: None, 39: None, 40: None, 42: None, 43: None,   # SHIP.V15 to V18, V20, V21
     # briefing (scenes : briefing.py)
+    63: list(range(7)), 64: list(range(7)), 65: list(range(7)), 66: list(range(7)),   # MIDGAME.V00 to V03 : the
+                         #  cinematics (briefing.cinematic : images 0, 3, 4 ; objects 1, 2, lines 5, 6 as they are)
     4: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],   # BRIEFING.VGA : backgrounds, wall screen, commander, gestures,
                          #  audience (bodies, heads), debriefing room, the colonel's office (briefing.office), the
                          #  medal ceremony (8, 10 : briefing.medal), funeral (funeral.py)

@@ -650,6 +650,463 @@ office_end:
 	moveq	#0,d0
 	rts
 
+; --- the cinematics between two systems (0x4847b ; model : briefing.cinematic) -------------------------------
+; MIDGAME.V0c in IMAGES.DAT (blocks 0 to 6, file 63 + c) ; the objects (block 1 + v) copied to cn_obj, words in the
+; PC's order (CRW / CWW), their pointers (+4, +8, +C : 68030 addresses in cn_obj) and images (+14 : handle) ours.
+CN_REC		equ	$36
+CN_MAX		equ	2560		; (the largest block of objects : 2 305 bytes, MIDGAME.V01 block 2)
+CRW	macro				; PC's word at \1 (displacement form) -> \2.w
+	move.b	1+\1,\2
+	lsl.w	#8,\2
+	move.b	\1,\2
+	endm
+CWW	macro				; \1.w (data register, kept) -> PC's word at \2 (displacement form)
+	move.b	\1,\2
+	ror.w	#8,\1
+	move.b	\1,1+\2
+	rol.w	#8,\1
+	endm
+
+; d0.w = c (3008), d1.w = v (300A) : before the title : piece 0x21 + v (0x7eeb(p, 2, 1)), scene and subtitles
+; (0x542b, 0x54aa), the blocks of MIDGAME.V0c (0x47a60 : [9E4C] block 0, [9E58] 1 + v, [9E50] 3 + v, [9E54] 5 + v ;
+; [9E48] / [9E62] the lines / the texts at its words +0 / +4, [9E5C] = [9E58] + 2), the objects copied, the
+; screen filled ([A82A]'s descriptor, 2E16 ; 0xd820), "Meanwhile..." (TITLE.VGA block 1 at [9D60], 0x3e665) in the
+; scene, [9D60] released. -> d0 = 0 (the title : shown by the caller, then 100 ticks, then cine_title_end)
+cine_start:
+	ENTER
+	move.w	d0,d4
+	move.w	d1,d5
+	move.w	d4,cn_c
+	move.w	d5,cn_v
+	moveq	#$21,d1
+	add.w	d5,d1
+	SND	$7eeb,d1,#2,#1
+	bsr	db_542b
+	bsr	F_54aa
+	moveq	#63,d6
+	add.w	d4,d6			; (the file)
+	moveq	#0,d7
+	handle	d6,d7,d0
+	move.l	d0,$9E4C(a5)
+	moveq	#1,d7
+	add.w	d5,d7
+	handle	d6,d7,d0
+	move.l	d0,$9E58(a5)
+	addq.w	#2,d7
+	handle	d6,d7,d0
+	move.l	d0,$9E50(a5)
+	addq.w	#2,d7
+	handle	d6,d7,d0
+	move.l	d0,$9E54(a5)
+	bsr	far_addr		; (the lines' block : its words +0, +4)
+	CRW	0(a0),d1
+	move.l	$9E54(a5),d0
+	add.w	d1,d0
+	move.l	d0,$9E48(a5)
+	CRW	4(a0),d1
+	move.l	$9E54(a5),d0
+	add.w	d1,d0
+	move.l	d0,$9E62(a5)
+	move.l	$9E58(a5),d0
+	addq.w	#2,d0
+	move.l	d0,$9E5C(a5)
+	move.l	$9E58(a5),d0		; the objects copied
+	bsr	far_addr
+	lea	cn_obj,a1
+	move.w	#CN_MAX/4-1,d0
+.c:	move.l	(a0)+,(a1)+
+	dbra	d0,.c
+	move.w	$A82A(a5),p_desc	; the screen filled, "Meanwhile..."
+	clr.w	p_dclip
+	moveq	#0,d0
+	move.b	$2e16(a5),d0
+	move.w	d0,p_col
+	bsr	tm_fill
+	move.w	#$a82a,TX_CTX(a5)
+	handle	#9,#1,d0
+	move.l	d0,$9d60(a5)
+	lea	$3995(a5),a0
+	move.w	#BR_SCENE,d1
+	bsr	ej_text
+	clr.l	$9d60(a5)		; (0x70c4)
+	moveq	#0,d0
+	LEAVE
+
+; after the title's wait : A83C filled (2E16), 0x34b2e mode 6 ([9770]) ; db_m = the lines of (c, v) (mission.bin,
+; part 14). -> d0 = 0
+cine_title_end:
+	move.w	#$a83c,p_desc
+	clr.w	p_dclip
+	moveq	#0,d0
+	move.b	$2e16(a5),d0
+	move.w	d0,p_col
+	bsr	tm_fill
+	move.w	#6,$9770(a5)
+	move.w	cn_c,d0
+	move.w	cn_v,d1
+	move.l	data_mission+56,d2
+	bsr	br_mission
+	move.l	a0,db_m
+	moveq	#0,d0
+	rts
+
+; after the lines : 0x34b2e's end (subtitle, faces ; the stars' images if 165F), the music faded (0xc2ee) and the
+; screen faded out (0xee9b : display only), A83C filled, the palette restored (0xcc00), font 0, scene released
+; (0x5490), the blocks released (0x47b11), the music stopped. -> d0 = 0
+cine_end:
+	bsr	fu_eulogy_end
+	cmp.w	#1,$165f(a5)
+	bne.s	.s
+	bsr	bar_3ef82
+	clr.w	$165f(a5)
+.s:	move.w	#$a83c,p_desc
+	clr.w	p_dclip
+	moveq	#0,d0
+	move.b	$2e16(a5),d0
+	move.w	d0,p_col
+	bsr	tm_fill
+	SND	$7f11
+	clr.w	$9ed6(a5)
+	clr.w	$9ea8(a5)
+	move.w	#$c7,$9eac(a5)
+	moveq	#0,d0
+	rts
+
+; d0.w = k : the objects of scene k at their start (0x48243) : images (+14 : [9E4C] for a background (kind 0),
+; else [9E50]), their script (+4 = +8 : the block + word +2).
+cine_init:
+	movem.l	d0-d4/a0-a2,-(sp)
+	lea	cn_obj,a0
+	CRW	0(a0),d4		; N
+	move.w	d0,d1
+	mulu	d4,d1
+	mulu	#CN_REC,d1
+	lea	2(a0,d1.l),a1
+	bra.s	.t
+.l:	CRW	0(a1),d0
+	move.l	$9E50(a5),d2
+	tst.w	d0
+	bne.s	.i
+	move.l	$9E4C(a5),d2
+.i:	move.l	d2,$14(a1)
+	moveq	#0,d0
+	CRW	2(a1),d0
+	lea	(a0,d0.l),a2
+	move.l	a2,4(a1)
+	move.l	a2,8(a1)
+	lea	CN_REC(a1),a1
+.t:	dbra	d4,.l
+	movem.l	(sp)+,d0-d4/a0-a2
+	rts
+
+; d0.w = k : a step of every object of scene k -> d0.w = 1 if one of them ends the scene (or of their results).
+cine_objects:
+	movem.l	d1-d4/a2,-(sp)
+	lea	cn_obj,a2
+	CRW	0(a2),d4
+	move.w	d0,d1
+	mulu	d4,d1
+	mulu	#CN_REC,d1
+	lea	2(a2,d1.l),a2
+	moveq	#0,d3
+	bra.s	.t
+.l:	bsr	cine_object
+	or.w	d0,d3
+	lea	CN_REC(a2),a2
+.t:	dbra	d4,.l
+	move.w	d3,d0
+	movem.l	(sp)+,d1-d4/a2
+	rts
+
+; a2 = object : a step of its script (0x47c2e ; model : briefing._cine_object) -> d0.w = 1 if it ends the scene.
+; d7 = di, d6 = the steps to wait, d5 = the end of the step, a3 = the script.
+cine_object:
+	movem.l	d1-d7/a0-a4,-(sp)
+	moveq	#0,d7
+	CRW	$12(a2),d6
+	move.l	8(a2),a3
+	tst.w	d6
+	beq.s	.go
+	move.l	$C(a2),a3
+.go:	moveq	#0,d5
+.l:	tst.b	d5
+	bne	.e
+	tst.b	(a3)
+	beq	.e
+	moveq	#0,d0
+	move.b	(a3)+,d0
+	cmp.b	#'R',d0
+	bne.s	.d
+	move.b	(a3)+,d0		; R a b : the place of object b of scene a
+	ext.w	d0
+	move.b	(a3)+,d1
+	ext.w	d1
+	lea	cn_obj,a0
+	CRW	0(a0),d2
+	muls	d2,d0
+	add.w	d1,d0
+	muls	#CN_REC,d0
+	lea	2+$18(a0,d0.l),a0
+	lea	$18(a2),a1
+	moveq	#10-1,d0
+.rc:	move.b	(a0)+,(a1)+
+	dbra	d0,.rc
+	bra.s	.l
+.d:	cmp.b	#'D',d0
+	beq.s	.de
+	cmp.b	#'E',d0
+	bne	.x
+.de:	lea	-1(a3),a4		; D / E : the images (bytes up to 0xFF), the end of the step
+	cmp.b	#'D',d0
+	bne.s	.de1
+	move.l	a4,$C(a2)
+	bra.s	.de2
+.de1:	moveq	#1,d7
+.de2:	move.b	d0,d2			; (D or E)
+	moveq	#0,d4			; si
+	CRW	0(a2),d3		; kind
+.dl:	moveq	#0,d0
+	move.b	(a3)+,d0
+	cmp.b	#$ff,d0
+	beq.s	.dd
+	bsr	cn_draw
+	cmp.b	#'E',d2
+	beq.s	.da
+	tst.w	d3
+	bne.s	.dl
+.da:	add.w	#$140,d4
+	bra.s	.dl
+.dd:	cmp.b	#'E',d2
+	bne.s	.dd2
+	move.l	a4,a3
+.dd2:	st	d5
+	bra	.l
+.x:	cmp.b	#'X',d0
+	bne.s	.lq
+	lea	$18(a2),a1		; X x y angle scale flags
+	moveq	#10-1,d0
+.xc:	move.b	(a3)+,(a1)+
+	dbra	d0,.xc
+	bra	.l
+.lq:	cmp.b	#'L',d0
+	beq.s	.v
+	cmp.b	#'A',d0
+	beq.s	.v
+	cmp.b	#'Q',d0
+	bne	.p
+.v:	move.b	(a3)+,d2		; L / A / Q c v
+	CRW	0(a3),d1
+	addq.l	#2,a3
+	cmp.b	#'Q',d0
+	bne.s	.vt
+	lea	.qt(pc),a0		; Q : a target
+.q:	tst.b	(a0)
+	beq	.l
+	cmp.b	(a0),d2
+	beq.s	.q1
+	addq.l	#3,a0
+	bra.s	.q
+.q1:	moveq	#0,d3
+	move.b	1(a0),d3
+	CWW	d1,0(a2,d3.w)
+	move.b	2(a0),d3
+	or.b	d3,$10(a2)
+	bra	.l
+.vt:	cmp.b	#'T',d2			; T : the steps to wait
+	bne.s	.vf
+	cmp.b	#'A',d0
+	beq.s	.vt1
+	moveq	#0,d6
+.vt1:	add.w	d1,d6
+	bra	.l
+.vf:	lea	.vtab(pc),a0		; X Y F S R : the value, its addition (A)
+.vs:	tst.b	(a0)
+	beq	.l
+	cmp.b	(a0),d2
+	beq.s	.vs1
+	addq.l	#3,a0
+	bra.s	.vs
+.vs1:	moveq	#0,d3
+	move.b	1(a0),d3
+	lea	(a2,d3.w),a1		; (the value)
+	cmp.b	#'A',d0
+	bne.s	.vl
+	CRW	0(a1),d4
+	add.w	d1,d4
+	CWW	d4,0(a1)
+	moveq	#0,d3
+	move.b	2(a0),d3
+	CWW	d1,0(a2,d3.w)
+	bra.s	.vc
+.vl:	CWW	d1,0(a1)
+.vc:	cmp.b	#'S',d2			; (the scale : 0x40 to 0x1FFF ; the angle : 0 to 359)
+	bne.s	.vr
+	CRW	0(a1),d4
+	cmp.w	#$40,d4
+	bge.s	.vs2
+	move.w	#$40,d4
+.vs2:	cmp.w	#$1fff,d4
+	ble.s	.vs3
+	move.w	#$1fff,d4
+.vs3:	CWW	d4,0(a1)
+	bra	.l
+.vr:	cmp.b	#'R',d2
+	bne	.l
+	CRW	0(a1),d4
+.vr1:	tst.w	d4
+	bpl.s	.vr2
+	add.w	#$168,d4
+	bra.s	.vr1
+.vr2:	cmp.w	#$168,d4
+	blt.s	.vr3
+	sub.w	#$168,d4
+	bra.s	.vr2
+.vr3:	CWW	d4,0(a1)
+	bra	.l
+.qt:	dc.b	'X',$2C,4,'Y',$2E,8,'S',$32,2,'R',$30,1,'F',$34,$10,0
+.vtab:	dc.b	'X',$18,$22,'Y',$1A,$24,'F',$20,$2A,'S',$1E,$28,'R',$1C,$26,0
+	even
+.p:	cmp.b	#'P',d0			; P : the end of the step
+	bne.s	.w
+	st	d5
+	bra	.l
+.w:	cmp.b	#'W',d0			; W v : [9E60] = v, [3988] = 1
+	bne.s	.b
+	CRW	0(a3),d1
+	addq.l	#2,a3
+	move.w	d1,$9E60(a5)
+	move.w	#1,$3988(a5)
+	bra	.l
+.b:	cmp.b	#'B',d0			; B v : a label
+	bne.s	.j
+	addq.l	#2,a3
+	bra	.l
+.j:	cmp.b	#'J',d0			; J v : the end of the step, to label v ; G v : to label v
+	beq.s	.j1
+	cmp.b	#'G',d0
+	bne	.l
+	bra.s	.j2
+.j1:	st	d5
+.j2:	CRW	0(a3),d3
+	move.l	4(a2),a0
+.js:	moveq	#'B',d0
+	bsr	cn_skip
+	addq.l	#1,a0
+	CRW	0(a0),d2
+	addq.l	#2,a0
+	cmp.w	d3,d2
+	bne.s	.js
+	move.l	a0,a3
+	bra	.l
+.e:	CRW	$12(a2),d0		; the end of the step : the wait counted down, or +12 = the steps to
+	tst.w	d0			;  wait, +8 = here, the targets tested (0x47bfa)
+	beq.s	.n
+	subq.w	#1,d0
+	CWW	d0,$12(a2)
+	moveq	#0,d0
+	bra	.r
+.n:	CWW	d6,$12(a2)
+	move.l	a3,8(a2)
+	tst.w	d7
+	bne	.rd
+	moveq	#0,d4
+	move.b	$10(a2),d4
+	beq	.rd
+	lea	.tt(pc),a0
+.tl:	move.b	(a0)+,d0		; (bit, target, value, addition)
+	beq.s	.rd
+	moveq	#0,d1
+	move.b	(a0)+,d1
+	moveq	#0,d2
+	move.b	(a0)+,d2
+	moveq	#0,d3
+	move.b	(a0)+,d3
+	and.b	d4,d0
+	beq.s	.tl
+	lea	(a2,d1.w),a1		; target
+	CRW	0(a1),d1
+	lea	(a2,d2.w),a1		; value
+	CRW	0(a1),d2
+	lea	(a2,d3.w),a1		; addition
+	CRW	0(a1),d3
+	tst.w	d3
+	bmi.s	.tm
+	bgt.s	.tp
+	cmp.w	d1,d2
+	bne.s	.tl
+	moveq	#1,d7
+	bra.s	.tl
+.tm:	cmp.w	d1,d2
+	bgt.s	.tl
+	moveq	#1,d7
+	bra.s	.tl
+.tp:	cmp.w	d1,d2
+	blt.s	.tl
+	moveq	#1,d7
+	bra.s	.tl
+.rd:	move.w	d7,d0
+.r:	movem.l	(sp)+,d1-d7/a0-a4
+	rts
+.tt:	dc.b	$10,$34,$20,$2A,4,$2C,$18,$22,8,$2E,$1A,$24,2,$32,$1E,$28,1,$30,$1C,$26,0
+	even
+
+; a2 = object, d0.w = image (byte), d4.w = si : the image at (x + si, y), its angle, scale, flags (SUPERTM) ;
+; not for a kind 2, nor while [B0] > 0. Keeps the registers.
+cn_draw:
+	movem.l	d0-d3/a0-a1,-(sp)
+	CRW	0(a2),d1
+	cmp.w	#2,d1
+	beq.s	.f
+	tst.w	$B0(a5)
+	bgt.s	.f
+	ext.w	d0
+	move.w	d0,p_idx
+	move.w	#BR_SCENE,p_desc
+	clr.w	p_dclip
+	CRW	$18(a2),d1
+	add.w	d4,d1
+	move.w	d1,p_x
+	CRW	$1A(a2),d1
+	move.w	d1,p_y
+	move.l	$14(a2),p_img
+	CRW	$1C(a2),d1
+	move.w	d1,p_angle
+	CRW	$1E(a2),d1
+	move.w	d1,p_scl
+	CRW	$20(a2),d1
+	move.w	d1,p_flags
+	bsr	su_draw
+.f:	movem.l	(sp)+,d0-d3/a0-a1
+	rts
+
+; a0 = script, d0.b = opcode : the next one (0x47b52 : the others skipped) -> a0 = its address (0 at the end).
+; Modifies d1.
+cn_skip:
+.l:	move.b	(a0),d1
+	beq.s	.z
+	addq.l	#1,a0
+	cmp.b	d0,d1
+	beq.s	.f
+	sub.b	#'A',d1
+	cmp.b	#23,d1
+	bhi.s	.l
+	ext.w	d1
+	move.b	.s(pc,d1.w),d1
+	bmi.s	.d
+	ext.w	d1
+	add.w	d1,a0
+	bra.s	.l
+.d:	move.b	(a0)+,d1		; (D : up to 0xFF)
+	cmp.b	#$ff,d1
+	bne.s	.d
+	bra.s	.l
+.f:	subq.l	#1,a0
+	rts
+.z:	sub.l	a0,a0
+	rts
+.s:	dc.b	3,2,0,-1,1,0,2,0,0,2,0,3,0,0,0,1,3,2,1,0,0,0,2,10
+	even
+
 ; --- the medal ceremony (0x33511 ; model : briefing.medal) ---------------------------------------------
 ; d0.w = the medal k (3006) : the Golden Sun (3) a second time : nothing (-> d0 = 1 ; 3006 = -1) ; else music
 ; 0x25, scene and subtitles (0x542b, 0x54aa), BRIEFING.VGA blocks 8 at [1422] and 10 at [988C], [976E] = k, one
@@ -1427,7 +1884,11 @@ brief_step:
 .c1:	move.w	br_scene,d1
 	cmp.w	#17,d1			; (funeral : ceremony)
 	beq	.s17d
-	cmp.w	#6,d1			; (the medal ceremony : 6, 7, 8, 16)
+	cmp.w	#50,d1			; (the cinematics : 50 to 59)
+	blt.s	.c1c
+	cmp.w	#59,d1
+	ble	.cnd
+.c1c:	cmp.w	#6,d1			; (the medal ceremony : 6, 7, 8, 16)
 	blt.s	.c1m
 	cmp.w	#8,d1
 	ble	.mdd
@@ -1541,7 +2002,7 @@ brief_step:
 .anim:	move.w	br_scene,d0
 	beq	.s0
 	cmp.w	#1,d0
-	beq.s	.s1
+	beq	.s1
 	cmp.w	#2,d0
 	beq	.s2
 	cmp.w	#3,d0
@@ -1558,7 +2019,11 @@ brief_step:
 	blt.s	.a6
 	cmp.w	#15,d0
 	ble	.s12
-.a6:	cmp.w	#6,d0
+.a6:	cmp.w	#50,d0
+	blt.s	.a6b
+	cmp.w	#59,d0
+	ble	.cn
+.a6b:	cmp.w	#6,d0
 	beq	.m6
 	cmp.w	#7,d0
 	beq	.m7
@@ -1754,6 +2219,63 @@ brief_step:
 	move.l	$988C(a5),d2
 	moveq	#8,d3
 	bsr	brief_image
+	bra	.image
+
+.cnd:	move.w	#-1,$165B(a5)		; the cinematics : preparation 0x34c38 (165B = -1) ; a line without text :
+	move.l	br_txt,a0		;  nothing more (0x34d82)
+	tst.b	(a0)
+	beq	.over
+	move.w	#-1,$9E60(a5)		; 0x48243 : [9E60] = -1, [3988] = 0, the subtitle (0x355e4 ; A98E filled with
+	clr.w	$3988(a5)		;  2E16 ; 0x109b2 at 398A : x 0, y 160, colour [9886])
+	bsr	brief_codes
+	move.w	#$a98e,d0
+	move.b	$2e16(a5),d1
+	bsr	m_fill
+	lea	txt_args,a1
+	clr.l	(a1)+
+	move.l	#$a0,(a1)+
+	moveq	#0,d0
+	move.b	$9886+1(a5),d0
+	move.l	d0,(a1)+
+	move.l	#DIGITS,(a1)+
+	move.w	#$398a,d0
+	bsr	ch_ds
+	bsr	txt_buffer
+	move.w	br_scene,d0		; the objects of scene k (50 + k) at their start
+	sub.w	#50,d0
+	move.w	d0,cn_k
+	bsr	cine_init
+	move.w	#1,$B0(a5)
+	clr.w	cn_di
+	sf	cn_post
+	move.w	#1,br_phase
+.cn:	tst.b	cn_post			; a step per image : (after the previous one : [9E60] counted down, then
+	beq.s	.cnr			;  the end ; [B0] set again ; an object done : the end, the wait of the
+	cmp.w	#-1,$9E60(a5)		;  line without [9E60]) ; [B0] - 1, every object (0x47c2e)
+	beq.s	.cn1
+	tst.w	$9E60(a5)
+	bne.s	.cn0
+	addq.w	#1,cn_di
+	bra.s	.cn1
+.cn0:	subq.w	#1,$9E60(a5)
+.cn1:	tst.w	$B0(a5)
+	bne.s	.cn2
+	move.w	$B2(a5),d0
+	tst.w	$2E14(a5)
+	beq.s	.cn3
+	addq.w	#1,d0
+.cn3:	move.w	d0,$B0(a5)
+.cn2:	tst.w	cn_di
+	beq.s	.cnr
+	cmp.w	#-1,$9E60(a5)
+	bne	.over
+	bsr	.waiting
+	bra	.wait
+.cnr:	st	cn_post
+	subq.w	#1,$B0(a5)
+	move.w	cn_k,d0
+	bsr	cine_objects
+	or.w	d0,cn_di
 	bra	.image
 
 .mdd:	move.w	#-1,$165B(a5)		; the medal ceremony : preparation 0x34c77 (165B = -1) ; a line without
@@ -2246,6 +2768,13 @@ md_c:		ds.w	1
 md_t:		ds.w	1
 md_si:		ds.w	1
 md_music:	ds.w	1
+cn_c:		ds.w	1		; the cinematic : c, v, the scene k, its result (di), the step after an
+cn_v:		ds.w	1		;  image to finish
+cn_k:		ds.w	1
+cn_di:		ds.w	1
+cn_post:	ds.b	1
+	even
+cn_obj:		ds.b	CN_MAX		; (the objects, changed by their scripts)
 br_x0:		ds.w	1		; tracking shot (0x34037)
 br_xc:		ds.w	1
 br_xf:		ds.w	1

@@ -1714,6 +1714,17 @@ in `CLAUDE.md` (Architecture decisions).
   (fighters' order 9, `0x43033`) and 12-4 (big ship of class 0x15 without order, `0x43323`) still stop. Hatari :
   McAuliffe 2 (a build from series 2 mission 2) : the fight at the Fralthi, hits taken.
 - **aff68** : one run at a time (`build/u68` shared : two runs overwrite each other's binary, false gaps).
+- **Then : the cinematics between two systems (`0x4847b`, NONMOD 206 gone)** : model `briefing.cinematic` (the
+  objects' interpreter `0x47c2e` on the block in memory : the original's own memory in check_anim, World's blocks ;
+  the pointers the model writes kept aside, m.cine_ptr : World's blocks lie beyond the first MB) ; 68030 `briefing.i`
+  cine_start / cine_title_end / cine_end, cine_init / cine_objects / cine_object / cn_draw / cn_skip (the objects
+  copied to cn_obj, their words in the PC's order : CRW / CWW), the scenes 50 to 59 in brief_step, `cine_play`
+  (flight_game.s) after the medal ; IMAGES.DAT : MIDGAME.V00 to V03 blocks 0 to 6 (the objects and lines as they
+  are) ; MISSION.DAT part 14 (converter -4, cv_rfile : 8 lists, c and v) ; state map 9E48 to 9E64, 3988 ; aff68
+  SCRIPT moved to $E00000 (IMAGES.DAT 7.9 MB). Not done : the fade in of "Meanwhile..." and the fade out at the end
+  (display only : shown at once, then filled). Checked : `check_anim.py -c C:V` against the original, the 8
+  cinematics : every line compared identical, the same number of images (the first line : the title's state, not
+  compared) ; aff68 (`MISSION=0 LANDING=30 OFFICE=3008=c,300A=v`) the 8 : 0 gap ; Hatari VOLCN (`-DSTART_CINE`).
 - **Then : the medal ceremony (`0x33511`, NONMOD 205 gone)** : model `briefing.medal` (scenes 6, 7, 8, 16 of
   `0x34b2e` mode 5, `$A`), 68030 `briefing.i` medal_start / medal_end / brief_decorations and the scenes in
   brief_step, `medal_play` (flight_game.s) after the office ; MISSION.DAT part 13 (converter -3 : BRIEFING.000 block

@@ -52,13 +52,14 @@ SYMS = ["disp_cine", "disp_fade_seen", "disp_images", "disp_screen", "disp_view"
         "nm_code", "disp_script", "disp_near", "disp_far", "disp_skip", "flight_fast", "map_request", "ems_on",
         "snd_n68", "snd_log68"] + (["instr_half"] if "INSTR_HALF" in __import__("os").environ.get("DEFS", "") else [])
 DGROUP, SCREEN, VIEW, HEAP, MAP, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
-                                                  0x240000, 0x300000, 0xA00000)
+                                                  0x240000, 0x300000, 0xE00000)
 STACK, RETURN = 0xFFFF0, 0xF00
 OPS = {"init": 0, "stage": 1, "turn": 2, "mission": 3, "briefing": 4, "step": 5, "death": 6, "ejection": 7, "lost": 8, "landing": 9,
        "debrief_start": 10, "debrief_rep": 11, "debrief_end": 12,
        "fm_before": 13, "fm_after": 14, "fm_end": 15, "fu_start": 16, "fu_cer": 17, "fu_end": 18, "fm_next": 19,
        "map_start": 20, "map_draw": 21, "map_event": 22, "map_finish": 23, "turn_rest": 24,
-       "fm_between": 25, "office_start": 26, "office_end": 27, "medal_start": 28, "medal_end": 29}
+       "fm_between": 25, "office_start": 26, "office_end": 27, "medal_start": 28, "medal_end": 29,
+       "cine_start": 30, "cine_title_end": 31, "cine_end": 32}
 
 ENTRY_CODE = """
 	org	$1000
@@ -100,7 +101,7 @@ disp_entry:
 	move.w	$8501(a5),si_6e29
 	rts
 .e:	cmp.w	#20,d0			; navigation map in flight (navmap.i)
-	blt.s	.e19
+	blt	.e19
 	beq	map_fl_start
 	cmp.w	#21,d0
 	beq	map_fl_draw
@@ -124,6 +125,16 @@ disp_entry:
 	bra	medal_start
 .e29:	cmp.w	#29,d0
 	beq	medal_end
+	cmp.w	#30,d0
+	bne.s	.e31
+	move.w	d1,d0			; (the cinematic : 0x4847b, d1 = c x 256 + v)
+	lsr.w	#8,d0
+	and.w	#$ff,d1
+	bra	cine_start
+.e31:	cmp.w	#31,d0
+	beq	cine_title_end
+	cmp.w	#32,d0
+	beq	cine_end
 	bra	loop_turn_rest
 .e19:	cmp.w	#19,d0
 	bne.s	.e15
@@ -1141,7 +1152,27 @@ def debriefing_case(m, u, a, b):
             if not compare(m, u, "end of the medal", views=True):
                 return 1
             print(f"  (the medal ceremony {k} : lines {r[0]}, {r[1]} images) : 0 gap")
-    if ns != 0xFF and m.w(0x3006) == -1 and m.w(0x3008) == -1:
+    if ns != 0xFF and m.w(0x3008) != -1:  # the cinematic of the end of the series (0x4847b)
+        c, v = m.w(0x3008), m.w(0x300A)
+        g = briefing.cinematic_start(m, c, v)
+        next(g)                          # (the title : "Meanwhile...")
+        nm68 = u.call("cine_start", d1=(c << 8) | v)
+        if nm68 or not compare(m, u, "title of the cinematic", views=True):
+            return 1
+        for _ in g:                      # (its wait)
+            pass
+        u.call("cine_title_end")
+        if not compare(m, u, "start of the cinematic", views=True):
+            return 1
+        r = lines_case(m, u, briefing.cinematic_replies(m, c, v), "cinematic")
+        if r is None:
+            return 1
+        briefing.cinematic_end(m, v)
+        u.call("cine_end")
+        if not compare(m, u, "end of the cinematic", views=True):
+            return 1
+        print(f"  (the cinematic {c} {v} : lines {r[0]}, {r[1]} images) : 0 gap")
+    if ns != 0xFF:
         mission.F_40473(m)               # date, the other pilots in the TrainSim (0x40c66), 1BB6
         mission.F_40c66(m)
         m.sw(0x1BB6, 1)

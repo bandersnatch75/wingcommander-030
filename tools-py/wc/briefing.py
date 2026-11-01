@@ -861,6 +861,314 @@ def medal(m, k):
     medal_end(m)
 
 
+# --- the cinematics between two systems (0x4847b : MIDGAME.V0c, 0x34b2e mode 6) ----------------------------------
+# MIDGAME.V0c (file [3978 + 2 c]) : block 0 the images of the backgrounds ([9E4C]), 1 + v the objects ([9E58] : number
+# N of objects per scene (word), then 0x36 bytes per object and per scene, then their scripts), 3 + v the images of
+# the objects ([9E50]), 5 + v the lines ([9E54]) ; v = 300A (0 : the threshold reached).
+# Object (0x36 bytes) : +0 kind (0 : a background, its images side by side every 320 pixels ; 2 : not drawn),
+# +2 its script (offset in the block), +4 / +8 / +C its start, the current place, the place of the last drawing
+# (far pointers), +10 the bits of the targets (1 angle, 2 scale, 4 x, 8 y, 0x10 flags), +12 the steps to wait,
+# +14 its images, +18 x, +1A y, +1C angle, +1E scale, +20 flags (SUPERTM), +22 to +2A their last additions, +2C to
+# +34 the targets (x, y, angle, scale, flags).
+CINE_FILES = 0x3978
+CINE_REC = 0x36
+
+
+def _cine_block(m, a):                  # linear address of the block at the far pointer [a]
+    return m.lin(m.l(a))
+
+
+def _cine_lin(m, rec, k):
+    """The far pointer at rec + k, linear : the one the model wrote (m.cine_ptr : its blocks may lie beyond the
+    first MB), else the original's (check_anim : its memory)."""
+    p = getattr(m, "cine_ptr", {}).get(rec + k)
+    if p is not None:
+        return p
+    off, seg = struct.unpack_from("<HH", m.ram, rec + k)
+    return m.lin((seg << 16) | off)
+
+
+def _cine_rw(m, a, signed=True):
+    v = m.ram[a] | (m.ram[a + 1] << 8)
+    return v - 0x10000 if signed and v & 0x8000 else v
+
+
+def _cine_ww(m, a, v):
+    m.ram[a] = v & 0xFF
+    m.ram[a + 1] = (v >> 8) & 0xFF
+
+
+def _cine_wfar(m, rec, k, a):
+    if not hasattr(m, "cine_ptr"):
+        m.cine_ptr = {}
+    m.cine_ptr[rec + k] = a
+
+
+def _cine_skip(m, a, ch):
+    """0x47b52 : from a, the next opcode ch (the others skipped : A, L, Q 3 bytes ; B, G, J, R, W 2 ; D up to 0xFF ;
+    E, P, S 1 ; X 10) -> its address, None at the end (0)."""
+    while m.ram[a]:
+        c = m.ram[a]
+        a += 1
+        if c == ch:
+            return a - 1
+        k = c - 0x41
+        if k in (0, 11, 16):
+            a += 3
+        elif k in (1, 6, 9, 17, 22):
+            a += 2
+        elif k in (4, 15, 18):
+            a += 1
+        elif k == 23:
+            a += 10
+        elif k == 3:
+            while True:
+                a += 1
+                if m.ram[a - 1] == 0xFF:
+                    break
+    return None
+
+
+def _cine_clamp_scale(m, rec):
+    v = _cine_rw(m, rec + 0x1E)
+    _cine_ww(m, rec + 0x1E, 0x40 if v < 0x40 else 0x1FFF if v > 0x1FFF else v)
+
+
+def _cine_wrap_angle(m, rec):
+    v = _cine_rw(m, rec + 0x1C)
+    while v < 0:
+        v += 0x168
+    while v >= 0x168:
+        v -= 0x168
+    _cine_ww(m, rec + 0x1C, v)
+
+
+def _cine_draw(m, rec, si, idx):
+    """An image of the object (SUPERTM, [7A8A]) at (x + si, y), its angle, scale and flags ; not drawn for a kind 2
+    or when [B0] > 0."""
+    if _cine_rw(m, rec) == 2 or ia.m16(m.w(0xB0)) > 0:
+        return
+    off, seg = struct.unpack_from("<HH", m.ram, rec + 0x14)
+    img = (seg << 16) | off
+    P.su_draw(m, SCENE, ia.m16(_cine_rw(m, rec + 0x18) + si), _cine_rw(m, rec + 0x1A), img, ia._s8(idx),
+              _cine_rw(m, rec + 0x1C), _cine_rw(m, rec + 0x1E, False), _cine_rw(m, rec + 0x20, False))
+
+
+def _cine_object(m, rec, objects):
+    """0x47c2e : a step of the object's script -> 1 if it ends the scene (E, or a target reached). From +C while
+    it waits (+12), else from +8 ; opcodes until 0 or the end of the step : R a b the place of object b of scene a
+    (objects : its address) ; D the images (bytes up to 0xFF) drawn, the end of the step (+C : its place) ; E the
+    same, then E again (the end of the scene) ; X x y angle scale flags (words) ; L / A c v : set / add (T steps to
+    wait, X, Y, R angle (0 to 359), S scale (0x40 to 0x1FFF), F flags ; A keeps the addition) ; Q c v : a target
+    (X, Y, R, S, F) ; P the end of the step ; W v : [9E60] = v, [3988] = 1 ; B v : a label ; J v : the end of the
+    step, to label v ; G v : to label v ; others : nothing. Then the wait counts down, or : +12 = the steps to
+    wait, +8 = here, the targets tested (0x47bfa : the value beyond the target in the direction of the last
+    addition, or on it if none)."""
+    di, wait, end = 0, 0, False
+    p = _cine_lin(m, rec, 0xC) if _cine_rw(m, rec + 0x12) else _cine_lin(m, rec, 8)
+    while m.ram[p] and not end:
+        c = m.ram[p]
+        p += 1
+        if c == 0x52:                                  # R
+            a, b = ia._s8(m.ram[p]), ia._s8(m.ram[p + 1])
+            p += 2
+            src = objects(a, b)
+            m.ram[rec + 0x18:rec + 0x22] = m.ram[src + 0x18:src + 0x22]
+        elif c in (0x44, 0x45):                        # D, E
+            start = p - 1
+            if c == 0x44:
+                _cine_wfar(m, rec, 0xC, start)
+            else:
+                di = 1
+            si, kind = 0, _cine_rw(m, rec)
+            while True:
+                e = m.ram[p]
+                p += 1
+                if e == 0xFF:
+                    break
+                _cine_draw(m, rec, si, e)
+                if c == 0x45 or kind == 0:
+                    si += 0x140
+            if c == 0x45:
+                p = start
+            end = True
+        elif c == 0x58:                                # X
+            for k in range(5):
+                m.ram[rec + 0x18 + 2 * k:rec + 0x1A + 2 * k] = m.ram[p + 2 * k:p + 2 * k + 2]
+            p += 10
+        elif c in (0x4C, 0x41, 0x51):                  # L, A, Q
+            t, v = m.ram[p], _cine_rw(m, p + 1)
+            p += 3
+            if c == 0x51:
+                k = {0x58: (0x2C, 4), 0x59: (0x2E, 8), 0x53: (0x32, 2), 0x52: (0x30, 1), 0x46: (0x34, 0x10)}.get(t)
+                if k:
+                    _cine_ww(m, rec + k[0], v)
+                    _cine_ww(m, rec + 0x10, _cine_rw(m, rec + 0x10, False) | k[1])
+                continue
+            if t == 0x54:
+                wait = ia.m16(wait + v) if c == 0x41 else v
+                continue
+            k = {0x58: (0x18, 0x22), 0x59: (0x1A, 0x24), 0x46: (0x20, 0x2A), 0x53: (0x1E, 0x28),
+                 0x52: (0x1C, 0x26)}.get(t)
+            if k is None:
+                continue
+            if c == 0x41:
+                _cine_ww(m, rec + k[0], _cine_rw(m, rec + k[0]) + v)
+                _cine_ww(m, rec + k[1], v)
+            else:
+                _cine_ww(m, rec + k[0], v)
+            if t == 0x53:
+                _cine_clamp_scale(m, rec)
+            elif t == 0x52:
+                _cine_wrap_angle(m, rec)
+        elif c == 0x50:                                # P
+            end = True
+        elif c == 0x57:                                # W
+            m.sw(0x9E60, _cine_rw(m, p))
+            m.sw(0x3988, 1)
+            p += 2
+        elif c == 0x42:                                # B
+            p += 2
+        elif c in (0x4A, 0x47):                        # J, G
+            if c == 0x4A:
+                end = True
+            v = _cine_rw(m, p, False)
+            p += 2
+            q = _cine_lin(m, rec, 4)
+            while True:
+                q = _cine_skip(m, q, 0x42) + 1
+                w = _cine_rw(m, q, False)
+                q += 2
+                if w == v:
+                    break
+            p = q
+    if _cine_rw(m, rec + 0x12):
+        _cine_ww(m, rec + 0x12, _cine_rw(m, rec + 0x12) - 1)
+        return 0
+    _cine_ww(m, rec + 0x12, wait)
+    _cine_wfar(m, rec, 8, p)
+    bits = _cine_rw(m, rec + 0x10, False)
+    if di or not bits:
+        return di
+    for bit, tgt, cur, add in ((0x10, 0x34, 0x20, 0x2A), (4, 0x2C, 0x18, 0x22), (8, 0x2E, 0x1A, 0x24),
+                               (2, 0x32, 0x1E, 0x28), (1, 0x30, 0x1C, 0x26)):
+        if bits & bit:
+            t, c_, d_ = _cine_rw(m, rec + tgt), _cine_rw(m, rec + cur), _cine_rw(m, rec + add)
+            if (c_ <= t) if d_ < 0 else (c_ >= t) if d_ > 0 else (c_ == t):
+                di = 1
+    return di
+
+
+def _cine_scene(m, r, d, k):
+    """0x48243 : scene k (50 + k) : [9E60] = -1, [3988] = 0, the subtitle (format 398A) ; the N objects of scene k
+    (images : block 0 for the backgrounds, else 3 + v ; their script at its start) ; then a step per image, every
+    object (0x47c2e) ; [9E60] counted down to 0 (then the end) ; the end : an object done ; without [9E60] (-1), the
+    wait of the line."""
+    import cockpit
+    m.sw(0x9E60, -1)
+    m.sw(0x3988, 0)
+    F_355e4(m, r[4])
+    P.tm_fill(m, 0xA98E, m.b(0x2E16) & 0xFF)
+    T.F_109b2(m, cockpit.string_ds(m, 0x398A), 0, 0xA0, m.w(0x9886) & 0xFF, DIGITS)
+    blk = _cine_block(m, 0x9E58)
+    n = _cine_rw(m, blk)
+
+    def objects(a, b):
+        return blk + 2 + (a * n + b) * CINE_REC
+    for j in range(n):
+        rec = objects(k, j)
+        img = (m.l(0x9E4C) if _cine_rw(m, rec) == 0 else m.l(0x9E50)) & 0xFFFFFFFF
+        struct.pack_into("<HH", m.ram, rec + 0x14, img & 0xFFFF, img >> 16)
+        _cine_wfar(m, rec, 4, blk + _cine_rw(m, rec + 2, False))
+        _cine_wfar(m, rec, 8, _cine_lin(m, rec, 4))
+    m.sw(0xB0, 1)
+    di = 0
+    while True:
+        m.sw(0xB0, m.w(0xB0) - 1)
+        for j in range(n):
+            di |= _cine_object(m, objects(k, j), objects)
+        yield IMAGE
+        if ia.m16(m.w(0x9E60)) != -1:
+            if m.w(0x9E60) == 0:
+                di += 1
+            else:
+                m.sw(0x9E60, m.w(0x9E60) - 1)
+        if m.w(0xB0) == 0:
+            m.sw(0xB0, m.w(0xB2) + (1 if m.w(0x2E14) else 0))
+        if di:
+            if ia.m16(m.w(0x9E60)) == -1:
+                yield from _wait(steps_of(d))
+            return
+
+
+def cinematic_replies(m, c, v):
+    """Lines of the cinematic c, variant v (MIDGAME.V0c block 5 + v)."""
+    return replies_block(mission.block(mission.fname(m, m.w(CINE_FILES + 2 * c)), 5 + v), 0, 4)
+
+
+def cinematic_start(m, c, v):
+    """0x4847b before the lines (c : 3008, v : 300A) : piece 0x21 + v (0x3f764, 0x7eeb(p, 2, 1)), scene and
+    subtitles (0x542b, 0x54aa), the blocks of MIDGAME.V0c (0x47a60 : [9E4C] block 0, [9E58] 1 + v (objects at +2 :
+    [9E5C]), [9E50] 3 + v, [9E54] 5 + v (lines at the offset of its word +0 : [9E48], texts +4 : [9E62])), the
+    screen cleared ([A82A] filled with 2E16, 0xd820), "Meanwhile..." (TITLE.VGA block 1 at [9D60], 0x3e665 at
+    398A + 0xB) faded in (0xf1e8), [9D60] freed, the wait of 100 ticks (0x7adb), A83C filled ; 0x34b2e mode 6.
+    Step by step (IMAGE or STEP)."""
+    import cockpit
+    p = 0x21 + v
+    m.display(0x3F764, p)
+    m.display(0x7EEB, p, 2, 1)
+    m.display(0x542B)
+    mission.F_54aa(m)
+    f = m.w(CINE_FILES + 2 * c)
+    for a, b in ((0x9E4C, 0), (0x9E58, 1 + v), (0x9E50, 3 + v), (0x9E54, 5 + v)):
+        m.sl(a, m.display_l(0x72DB, f, b, 0))
+    lines = _cine_block(m, 0x9E54)
+    for a, k in ((0x9E48, 0), (0x9E62, 4)):
+        m.sw(a, m.w(0x9E54) + _cine_rw(m, lines + k, False))
+        m.sw(a + 2, m.w(0x9E56))
+    m.sw(0x9E5C, m.w(0x9E58) + 2)
+    m.sw(0x9E5E, m.w(0x9E5A))
+    P.tm_fill(m, m.w(0xA82A), m.b(0x2E16) & 0xFF)
+    T.F_d820(m, 0xA82A)
+    m.sl(0x9D60, m.display_l(0x72DB, 9, 1, 0))
+    cockpit.F_3e665(m, SCENE, 0x40, 0x3995)
+    m.display(0xF1E8, 0x9EA2, 0x9ED6)
+    m.display(0x70C4, 0x9D60)
+    yield IMAGE
+    yield from _wait(steps_of(0x64))
+    P.tm_fill(m, 0xA83C, m.b(0x2E16) & 0xFF)
+    m.sw(0x9770, 6)
+
+
+def cinematic_end(m, v):
+    """0x4847b after the lines : 0x34b2e's end, the music faded (0xc2ee(0x1e)), the screen faded out (0xee9b) and
+    cleared (A83C), 0xcc00, font 0 (0x7550), scene freed (0x5490), the blocks freed (0x47b11), the music stopped
+    (0x7f11), the piece released."""
+    import funeral
+    funeral.eulogy_end(m)
+    if m.w(0x165F) == 1:
+        mission.F_3ef82(m)
+        m.sw(0x165F, 0)
+    m.display(0xC2EE, 0x1E)
+    m.display(0xEE9B, 1, m.b(0x2E16) & 0xFF, 0xA83C)
+    P.tm_fill(m, 0xA83C, m.b(0x2E16) & 0xFF)
+    m.display(0xCC00)
+    m.display(0x7550, 0)
+    m.display(0x5490)
+    m.display(0x7F11)
+    m.display(0x3F7B4, 0x21 + v)
+
+
+def cinematic(m, c, v):
+    """0x4847b (the cinematic c of the end of a series, its variant v), step by step (IMAGE or STEP)."""
+    yield from cinematic_start(m, c, v)
+    reps, prev = cinematic_replies(m, c, v), None
+    for j in cont(m, reps):
+        yield from play(m, reps[j], prev)
+        prev = scene_played(reps[j], prev)
+    cinematic_end(m, v)
+
+
 def _room_frame(m, si):                 # 0x33c57 : frame si (wall screen si, heads of the audience)
     _room(m, SCENE, si, lambda p: m.b((m.w(0x137B + 16 * p) & 0xFFFF) + si))
 
@@ -886,6 +1194,11 @@ def play(m, r, prev):
         return
     if s_ == 17:                             # 0x3a314 : ceremony of the funeral (funeral.py)
         yield from _ceremony(m, r, d)
+        return
+    if 50 <= s_ <= 59:                       # the cinematics (0x4847b) : preparation 0x34c38 (165B = -1)
+        m.sw(0x165B, -1)
+        if r[4]:
+            yield from _cine_scene(m, r, d, s_ - 50)
         return
     if s_ in MEDAL_SCENES:                   # the medal ceremony (0x33511) : preparation 0x34c77 (165B = -1)
         m.sw(0x165B, -1)
