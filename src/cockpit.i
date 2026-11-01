@@ -199,8 +199,12 @@ disp_7a46:
 	move.l	disp_arg,d1
 	move.w	disp_col,d2
 	ifd	FLASH_PAINT		; (-DFLASH_PAINT : the flash painted in the true colour screen, the palette
-	cmp.w	#191,d2			;  unchanged : fl_want while 9EFC >= 0x24 ; display.i fl_update)
-	bne.s	.np
+	cmp.w	#191,d2			;  unchanged : fl_want while 9EFC >= 0x24 ; display.i fl_update ; with
+	bne.s	.np			;  INSTR_HALF : on the 68030 only, the CT60 shows the palette's flash)
+	ifd	INSTR_HALF
+	tst.b	instr_half
+	beq.s	.np
+	endc
 	cmp.w	#$24,(a5,d1.l)
 	sge	fl_want
 	rts

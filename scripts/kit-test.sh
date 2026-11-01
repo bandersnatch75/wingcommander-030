@@ -39,7 +39,6 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLMFH.PRG "$ROOT"/build/tests/VOLMFB.PRG \
    "$ROOT"/build/tests/VOLS15.PRG "$ROOT"/build/tests/VOLI3.PRG "$ROOT"/build/tests/VOLMFI3.PRG \
    "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$ROOT"/build/tests/VOLJN.PRG \
-   "$ROOT"/build/tests/VOLFH.PRG "$ROOT"/build/tests/VOLFC.PRG \
    "$ROOT"/build/tests/VOLC2.PRG "$ROOT"/build/tests/VOLC3.PRG "$ROOT"/build/tests/VOLC4.PRG \
    "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
@@ -112,6 +111,7 @@ V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~
     Kit 2026-11-01 15:00 : no more "branch not modelled 80" (the repairs : "Ion drive FIXD" on the left screen).
     The red flash simplified, two ways : VOLFH.PRG (the whole view red, one line in two) and VOLFC.PRG (a red frame
     along the view's edges) : take hits in a fight with each : which one, is the filling still seen ?
+    Owner's choice : the frame (VOLFC) : now in VOL.PRG (68030 ; the CT60 keeps the whole red view).
     Note all the MEASURE lines of both (a photo) : the cost of a fight and the gain of the 8-bit screen.
 V24 The campaign after Enyo (since 2026-11-01 : the 40 missions in WCDATA\MISSION.DAT, the Rapier, Scimitar and Raptor
     cockpits ; the first start converts the copy again : WCDATA bigger, ~7 MB). Each one starts at the first mission

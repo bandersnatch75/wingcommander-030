@@ -1636,3 +1636,7 @@ in `CLAUDE.md` (Architecture decisions).
   again). CHECK_TC skipped while it is painted : 0 wrong pixel over a flight to the death for both. A test build
   blinking it (Hatari captures) : the view red one line in two / a red frame, then exactly back. `VOLFH.PRG`,
   `VOLFC.PRG` in the kit.
+- **Owner's choice : the frame (VOLFC)** : VOL.PRG (and VOLJN, VOLMFR) built with `-DFLASH_PAINT=2` ; with INSTR_HALF the
+  painted flash only on the 68030 (instr_half) : the CT60 keeps the palette's flash (the whole view red). VOLFH /
+  VOLFC removed from the Makefile and the kit (`-DFLASH_PAINT=1` stays an option). CHECK_TC 0 over a flight to the
+  death with the game's options.
