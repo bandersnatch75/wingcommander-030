@@ -137,8 +137,14 @@ disp_convert:
 	tst.w	disp_dac_change
 	beq.s	.d
 	clr.w	disp_dac_change
+	ifd	NO_PAL_PART		; (-DNO_PAL_PART : a palette changed : the whole screen converted again)
 	bsr	disp_palette565
 	bra	.whole
+	else
+	bsr	pal_part		; (a few colours changed : only their pixels written again, the screen in
+	tst.w	d0			;  index read once ; more than PAL_PART_MAX : the whole screen)
+	bne	.whole
+	endc
 .d:	move.l	disp_screen,a0		; lines : only the extent written (ec_x0 / ec_x1, by 4 pixels)
 	lea	disp_shadow,a1
 	moveq	#0,d4			; (2 y)
@@ -195,7 +201,11 @@ disp_convert:
 	dbra	d5,.y
 .over:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
-.whole:	bsr	ec_erase		; the whole screen (palette changed)
+.whole:
+	ifd	FIGHT_TRACE		; (whole conversions counted at $3e8)
+	addq.l	#1,$3e8.w
+	endc
+	bsr	ec_erase		; the whole screen (palette changed)
 	move.l	disp_screen,a0
 	lea	disp_shadow,a1
 	move.w	#64000/4-1,d7
@@ -240,6 +250,74 @@ disp_check:
 	rts
 	section	bss
 check_tc:	ds.l	1
+	section	text
+	endc
+
+	ifnd	NO_PAL_PART
+; The palette changed (a light of the cockpit, the red flash of the view : one or a few colours) : disp_pal565
+; computed again ; the colours changed flagged (pp_flags) ; if there are at most PAL_PART_MAX of them, the pixels
+; of these colours (the screen in index, disp_screen) written again in true colour (a2 = the true colour screen)
+; -> d0.w = 0 ; more : d0.w = 1 (the whole screen to convert : .whole). Keeps a2-a3.
+PAL_PART_MAX	equ	16
+pal_part:
+	movem.l	d2-d7/a0-a1/a4-a6,-(sp)
+	lea	pp_old,a0		; the previous palette kept
+	lea	disp_pal565,a1
+	move.w	#256/2-1,d0
+.k:	move.l	(a1)+,(a0)+
+	dbra	d0,.k
+	bsr	disp_palette565
+	lea	pp_old,a0
+	lea	disp_pal565,a1
+	lea	pp_flags,a4
+	moveq	#0,d5			; colours changed
+	move.w	#256-1,d0
+.c:	move.w	(a0)+,d1
+	cmp.w	(a1)+,d1
+	sne	(a4)+
+	beq.s	.c1
+	addq.w	#1,d5
+.c1:	dbra	d0,.c
+	moveq	#0,d0
+	tst.w	d5
+	beq.s	.f
+	moveq	#1,d0
+	cmp.w	#PAL_PART_MAX,d5
+	bhi.s	.f
+	move.l	disp_screen,a0
+	lea	pp_flags,a4
+	move.l	a2,a1
+	move.w	#64000/4-1,d7
+	moveq	#0,d1
+.p:	move.l	(a0)+,d0
+	rol.l	#8,d0
+	move.b	d0,d1
+	tst.b	(a4,d1.w)
+	beq.s	.p1
+	move.w	(a3,d1.w*2),(a1)
+.p1:	rol.l	#8,d0
+	move.b	d0,d1
+	tst.b	(a4,d1.w)
+	beq.s	.p2
+	move.w	(a3,d1.w*2),2(a1)
+.p2:	rol.l	#8,d0
+	move.b	d0,d1
+	tst.b	(a4,d1.w)
+	beq.s	.p3
+	move.w	(a3,d1.w*2),4(a1)
+.p3:	rol.l	#8,d0
+	move.b	d0,d1
+	tst.b	(a4,d1.w)
+	beq.s	.p4
+	move.w	(a3,d1.w*2),6(a1)
+.p4:	addq.l	#8,a1
+	dbra	d7,.p
+	moveq	#0,d0
+.f:	movem.l	(sp)+,d2-d7/a0-a1/a4-a6
+	rts
+	section	bss
+pp_old:		ds.w	256
+pp_flags:	ds.b	256
 	section	text
 	endc
 

@@ -1473,5 +1473,12 @@ in `CLAUDE.md` (Architecture decisions).
   at 8 MHz (`CPUCLOCK=8`), is far faster than the machine : in the kit to judge on the Falcon.- **2026-11-01 : the owner rejects "at the original's pace"** : the 52 ms came from VOLMF's scenario (autopilot, the
   player not firing, 5 ships) ; a real fight (shots, explosions, missiles) costs more : the Falcon is late.
   `-DPLAY_STATS` (VOLST, VOLSTI3 : the flights' seconds, steps with / without a frame, ms per drawn step, at the
-  exit) kept but not used : the owner wants the levers, whatever the starting point.
+  exit) kept but not used : the owner wants the levers, whatever the starting point.- **2026-11-01 : a palette changed (the red flash at each impact, the cockpit's lights)** : in true colour,
+  disp_convert converted the whole screen again (64 000 pixels, 128 KB written : ~30 ms in Hatari, more on the
+  machine), twice per impact (the flash, then its end). `pal_part` (display.i) : disp_pal565 computed again, the
+  colours changed flagged ; at most PAL_PART_MAX (16) : only the pixels of these colours (the screen in index read
+  once) written again in true colour ; more (the fades) : the whole screen as before (`-DNO_PAL_PART` : always).
+  CHECK_TC : 0 wrong pixel over a fight and the death. Hatari, a window of the fight and the death : pal_part
+  5.4 % against disp_convert's whole conversions 9.9 %. (A fight without impacts, VOLMF's, had none : the
+  real fights' stutters at the impacts were not in the measures.) `FIGHT_TRACE` : whole conversions at $3e8.
 
