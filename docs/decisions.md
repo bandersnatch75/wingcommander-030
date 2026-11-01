@@ -1667,3 +1667,13 @@ in `CLAUDE.md` (Architecture decisions).
   mission) and `OFFICE=...` (5 sets : the 35 lines) : 0 gap ; converter : MISSION.DAT, IMAGES.DAT identical ;
   Hatari VOLOF : the door, the office, Blair, the promotion.
 - **Next between series** : the medal (0x33511, NONMOD 205), the cinematics between systems (206).
+- **2026-11-01 : the logic (owner : "small routines first")** : Hatari's profile of the fight, by source : the logic
+  ~31 % of the cycles (flight.i 8.9, ia.i 8.5, loop.i 7.7 (the DSP's exchange 6.5), combat.i 4.7). The small vector
+  routines (v_copy, v_minus...) are called a few thousand times only (~25 per step) : inlining them gains little ;
+  their most frequent caller is 0x44f12 (threats : delay before s comes within the radii of i), ~23 calls per
+  step : d = pos(s) - pos(i), its length L, far (L above (R << 8) + 0x5dc00) for ~2 / 3 of them. The length's
+  factors (DGROUP 40BC) are >= 256 (1.0 ; 256 to 470 for the ratios <= 1 met here) : L >= the largest component,
+  without overflow below 2^28 : `F_44f12` now says far when the largest component is above the limit, without the
+  length (`-DNO_FAR_TEST` : without) ; the subtractions inlined (v_copy + v_minus). aff68 0 difference (campaign
+  3 seeds, TrainSim 2 opponents, SKIP=3, INSTR_HALF + RIGHT_EVERY=2). Hatari : idle 36.0 -> 36.9 %,
+  flight_length_r 3.3 -> 2.9 %.

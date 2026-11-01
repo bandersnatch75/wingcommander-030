@@ -805,28 +805,53 @@ F_44f12:
 	add.w	d0,d6
 	add.w	#30,d6			; R (word)
 	OV	O_POS,d5,a0,d0		; d = pos(s) - pos(i)
-	lea	-12(a6),a1
-	bsr	v_copy
-	OV	O_POS,d4,a0,d0
-	lea	-12(a6),a1
-	bsr	v_minus
+	OV	O_POS,d4,a1,d0
+	movem.l	(a0),d0-d2
+	sub.l	(a1)+,d0
+	sub.l	(a1)+,d1
+	sub.l	(a1),d2
+	movem.l	d0-d2,-12(a6)
+	move.w	d6,d3			; the limit : R << 8 + 0x5dc00
+	ext.l	d3
+	asl.l	#8,d3
+	add.l	#$5dc00,d3
+	ifnd	NO_FAR_TEST		; (far : the largest component above the limit : the length too (its
+	tst.l	d0			;  factors are >= 1 : DGROUP 40BC, 256 to 470 for the ratios <= 1), not
+	bpl.s	.a0			;  computed ; components below 2^28 : no overflow in it)
+	neg.l	d0
+.a0:	tst.l	d1
+	bpl.s	.a1
+	neg.l	d1
+.a1:	tst.l	d2
+	bpl.s	.a2
+	neg.l	d2
+.a2:	cmp.l	d0,d1
+	bls.s	.a3
+	move.l	d1,d0
+.a3:	cmp.l	d0,d2
+	bls.s	.a4
+	move.l	d2,d0
+.a4:	cmp.l	#$10000000,d0
+	bhs.s	.l
+	cmp.l	d3,d0
+	bhi.s	.fa
+	endc
+.l:	move.l	d3,-(sp)
 	lea	-12(a6),a0
 	bsr	m_long
+	move.l	(sp)+,d3
 	move.l	d0,d7			; L
-	move.w	d6,d0
-	ext.l	d0
-	asl.l	#8,d0
-	add.l	#$5dc00,d0
-	cmp.l	d7,d0
+	cmp.l	d7,d3
 	bge	.close
-	move.l	#$7fff,d0
+.fa:	move.l	#$7fff,d0
 	bra	.f
 .close:	OV	O_SPEED,d5,a0,d0		; v = vel(s) - vel(i)
-	lea	-24(a6),a1
-	bsr	v_copy
-	OV	O_SPEED,d4,a0,d0
-	lea	-24(a6),a1
-	bsr	v_minus
+	OV	O_SPEED,d4,a1,d0
+	movem.l	(a0),d0-d2
+	sub.l	(a1)+,d0
+	sub.l	(a1)+,d1
+	sub.l	(a1),d2
+	movem.l	d0-d2,-24(a6)
 	lea	-24(a6),a0
 	bsr	m_long
 	tst.l	d0
