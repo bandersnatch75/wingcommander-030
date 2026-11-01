@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Main program (to replace by the game) and test variants (build/tests/)
 GAME   := DEMO
-TESTS := CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLS15 VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3
+TESTS := CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLS15 VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3 VOLMFR
 
 all: build/$(GAME).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -101,9 +101,9 @@ VOL_DEPS := src/flight_game.s src/rate.i src/flight.i src/ia.i src/combat.i src/
 	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/scramble.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
 	src/music.i src/sound.i build/data/music.bin \
 	build/data/c2p8.i build/data/view_vectors.i
-# VOL (the game, WINGCOM.PRG of the releases) : on the 68030, the projection on the DSP and the instruments one
-#   frame in two (docs/decisions.md 2026-10-31)
-build/tests/VOL.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1
+# VOL (the game, WINGCOM.PRG of the releases) : on the 68030, the projection on the DSP, the instruments one
+#   frame in two, the right screen one of those in two (docs/decisions.md 2026-10-31, 2026-11-01)
+build/tests/VOL.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2
 build/tests/VOL.PRG: $(VOL_DEPS)
 # VOLS15 : the game (VOL.PRG) with the reference PC 15 % slower (-DRATE_SLACK=15 : no catching up in the fights)
 build/tests/VOLS15.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DRATE_SLACK=15
@@ -203,6 +203,9 @@ build/tests/VOLMFGN.PRG: $(VOL_DEPS)
 # VOLMFH : VOLMF as the game is now on the 68030 (DSP projection, instruments one frame in two)
 build/tests/VOLMFH.PRG: OPTS := -DBENCH=1 -DCAMPAIGN=1 -DAUTOPILOT=1 -DBENCH_FIGHT=5 -DDSP_GEOM=1 -DINSTR_HALF=1
 build/tests/VOLMFH.PRG: $(VOL_DEPS)
+# VOLMFR : VOLMFH as the game is now (the flash short, the right screen one instruments' frame in two)
+build/tests/VOLMFR.PRG: OPTS := -DBENCH=1 -DCAMPAIGN=1 -DAUTOPILOT=1 -DBENCH_FIGHT=5 -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2
+build/tests/VOLMFR.PRG: $(VOL_DEPS)
 # VOLMFB : VOLMFH with the copy of the view by blocks of 32 pixels written (-DVZ_BLOCKS ; Hatari : no gain)
 build/tests/VOLMFB.PRG: OPTS := -DBENCH=1 -DCAMPAIGN=1 -DAUTOPILOT=1 -DBENCH_FIGHT=5 -DDSP_GEOM=1 -DINSTR_HALF=1 -DVZ_BLOCKS=1
 build/tests/VOLMFB.PRG: $(VOL_DEPS)

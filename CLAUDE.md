@@ -180,6 +180,8 @@ Old (French) names -> new : `docs/english-names.txt`.
   (test) ; `SKIP=n tools-py/wc/aff68.py ...` : check ; `-DCHECK_TC` (VOL) : true colour frame compared
   with the screen in index at each frame, wrong pixels in the end message (BENCH : `MEASURE TC n`) ;
   `-DNO_SC_FAST` : the scenery's images through tm_image (`sc_draw` / `sc_erase`, pilots.i) ;
+  `-DRIGHT_EVERY=n` (with INSTR_HALF ; the game : 2) : the right screen one instruments' frame in n, the radar
+  every one (`screens_part`, `right_logic`) ; aff68 `DEFS=INSTR_HALF,RIGHT_EVERY=2`, `STATE_LOG=file` ;
   `-DNO_RT` : the view's copy in true colour by su_copy's loop (`rt_build` / `rt_copy`) ; `-DCHECK_RT` : the old
   copy after rt_copy, what it still writes in `MEASURE RT n` (0 ; aff68 does not cover rt_copy) ; `flight_fast` (set by the
   program except on 68060 ; `FAST=0` in aff68) : 64-bit `mulu.l` / `divu.l` in flight.i and ia.i (`fm_r`) ;

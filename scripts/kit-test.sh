@@ -38,7 +38,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLMFGN.PRG "$ROOT"/build/tests/DSPT.PRG \
    "$ROOT"/build/tests/VOLMFH.PRG "$ROOT"/build/tests/VOLMFB.PRG \
    "$ROOT"/build/tests/VOLS15.PRG "$ROOT"/build/tests/VOLI3.PRG "$ROOT"/build/tests/VOLMFI3.PRG \
-   "$ROOT"/build/tests/VOLDS.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
@@ -99,6 +99,10 @@ V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~
     its measure in the fight (photo of the MEASURE lines ; VOLMFH : 54.6 ms per drawn turn).
     VOLDS.PRG : the game with the introduction's demo at the original's pace (the late images skipped) : watch the
     demo (the fight, the logo, the credits) with VOL.PRG then VOLDS.PRG : which is closer to the original ?
+    Kit 2026-11-01 afternoon : VOL.PRG with the view's copy twice cheaper, the stars and the vector length cheaper,
+    the red flash short, the right screen (target, navigation : its texts) one instruments' frame in two (the radar
+    and the gauges as before). VOLMFR.PRG : its measure in the fight (photo of the MEASURE lines ; VOLMFH : 54.6 ms,
+    VOLMFI3 52.1) ; then play a fight with VOL.PRG : more fluid ? the right screen's lag bearable ?
     Note all the MEASURE lines of both (a photo) : the cost of a fight and the gain of the 8-bit screen.
 VOLBEM.PRG : VOLB with the hands and the faces (-DEMS_ON ; the game : 68040 / 68060 only ; their cost : VOLBEM against VOLB).
 VOLDG.PRG : the game with the exception traps (3 s of red, green, blue bands at the start). If VOL.PRG

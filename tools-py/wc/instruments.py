@@ -559,9 +559,8 @@ def F_2575d(m):
         m.sw(0x6636, 0)
 
 
-def F_24a1f(m):
-    """Screens of the cockpit (0 : left, context 9F02 ; 1 : right, 9F24) according to their mode (0x22029) :
-    at a change of mode, cleared and drawn ; else update."""
+def F_24a1f_left(m):
+    """Left screen of 0x24a1f (screens_left)."""
     T.F_d820(m, 0x9F02)
     new = F_22178(m, 0)
     mode = ia.F_22029(m, 0)
@@ -576,6 +575,12 @@ def F_24a1f(m):
         m.sl(0x8D2B, 0)
     else:
         F_21b55(m, 0x8D20)
+
+
+def F_24a1f(m):
+    """Screens of the cockpit (0 : left, context 9F02 ; 1 : right, 9F24) according to their mode (0x22029) :
+    at a change of mode, cleared and drawn ; else update."""
+    F_24a1f_left(m)
     T.F_d820(m, 0x9F24)
     new = F_22178(m, 1)
     mode = ia.F_22029(m, 1)
@@ -970,29 +975,75 @@ def F_24bba_logic(m, si=0):
         F_22d87(m, rem(m.w(0xC0B8), n))
     if m.w(0x6624) == 0:
         alarm(m)
-        if ia.F_22029(m, 1) == 5:
-            import mission
-            mission.F_230d2(m, 1)
-            if m.w(0xCA48) == 5:
-                if F_22e38(m, m.b(0x660D)):
-                    F_22a5f(m)
-                    m.sw(0xCA46 + 2, 0)
-                else:
-                    F_22d87(m, m.b(0x660D))
-        if ia.F_22029(m, 1) == 4 and m.w(0xCA48) == 4:   # (the radio's menu refreshed)
-            import radio
-            radio.F_25dc4(m)
-        if ia.F_22029(m, 1) == 6:            # (the face : its random draw, its end)
-            import cockpit
-            cockpit.F_2486d(m)
+        right_logic(m)
         if rem(m.w(0xC752), 4) == 0:
             m.sb(0x8D92, F_21c4e(m, 0))
         F_2449b(m)
     F_249ea(m)
 
 
+def right_logic(m):
+    """The right screen's part of a turn without a frame : following of the chosen point (mode 5), distance
+    of the radar, the radio's menu, the face."""
+    if ia.F_22029(m, 1) == 5:
+        import mission
+        mission.F_230d2(m, 1)
+        if m.w(0xCA48) == 5:
+            if F_22e38(m, m.b(0x660D)):
+                F_22a5f(m)
+                m.sw(0xCA46 + 2, 0)
+            else:
+                F_22d87(m, m.b(0x660D))
+    if ia.F_22029(m, 1) == 4 and m.w(0xCA48) == 4:   # (the radio's menu refreshed)
+        import radio
+        radio.F_25dc4(m)
+    if ia.F_22029(m, 1) == 6:            # (the face : its random draw, its end)
+        import cockpit
+        cockpit.F_2486d(m)
+
+
+def _defs():
+    """DEFS of aff68 (NAME or NAME=value) : the 68030's pacing of the instruments (INSTR_HALF, INSTR_EVERY,
+    RIGHT_EVERY)."""
+    d = {}
+    for x in __import__("os").environ.get("DEFS", "").split(","):
+        if x:
+            k, _, v = x.partition("=")
+            d[k] = int(v) if v else 1
+    return d
+
+
+def F_24a1f_part(m):
+    """screens_part (-DRIGHT_EVERY=n) : the right screen drawn one instruments' frame in n ; the others : the
+    left screen, right_logic, the hands."""
+    m.rs_phase = getattr(m, "rs_phase", 0) + 1
+    if m.rs_phase >= _defs()["RIGHT_EVERY"]:
+        m.rs_phase = 0
+        F_24a1f(m)
+        return
+    F_24a1f_left(m)
+    right_logic(m)
+    if m.w(0x3077) and m.l(0xA88C) != 0:
+        F_2435d(m)
+
+
 def F_24bba(m, si=0):
-    """Instruments, at each turn of the flight loop (0x6ee3)."""
+    """Instruments, at each turn of the flight loop (0x6ee3) ; DEFS INSTR_HALF (aff68 : instr_half set) : one
+    drawn frame in two (INSTR_EVERY : in n), the others F_24bba_logic."""
+    d = _defs()
+    if "INSTR_HALF" in d:
+        ph = getattr(m, "ih_phase", 0)
+        if "INSTR_EVERY" in d:
+            ph += 1
+            draw = ph >= d["INSTR_EVERY"]
+            if draw:
+                ph = 0
+        else:
+            ph = 0xFF if ph == 0 else 0
+            draw = ph != 0
+        m.ih_phase = ph
+        if not draw:
+            return F_24bba_logic(m, si)
     F_240b1(m)
     F_2deda(m, si)
     n = m.b(0xBD18)
@@ -1004,7 +1055,10 @@ def F_24bba(m, si=0):
         F_24217(m)
         F_231de(m)
         F_221fa(m)
-        F_24a1f(m)
+        if "RIGHT_EVERY" in d and "INSTR_HALF" in d:
+            F_24a1f_part(m)
+        else:
+            F_24a1f(m)
         F_243cc(m)
         F_21f2b(m)
         F_21d42(m)

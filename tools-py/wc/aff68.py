@@ -49,7 +49,7 @@ MODULES = ["flight.i", "ia.i", "combat.i", "loop.i", "mission.i", "asteroids.i",
            "text.i", "cockpit.i", "instruments.i", "departure.i", "navmap.i", "briefing.i", "autopilot.i", "death.i", "ejection.i", "landing.i", "debriefing.i", "mission_end.i", "funeral.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i", "intro.i", "attract.i"]
 SYMS = ["disp_cine", "disp_fade_seen", "disp_images", "disp_screen", "disp_view", "disp_heap", "disp_map", "disp_dac", "si_6e29",
         "nm_code", "disp_script", "disp_near", "disp_far", "disp_skip", "flight_fast", "map_request", "ems_on",
-        "snd_n68", "snd_log68"]
+        "snd_n68", "snd_log68"] + (["instr_half"] if "INSTR_HALF" in __import__("os").environ.get("DEFS", "") else [])
 DGROUP, SCREEN, VIEW, HEAP, MAP, IMAGES, SCRIPT = (0x200000, 0x210000, 0x220000, 0x230000,
                                                   0x240000, 0x300000, 0xA00000)
 STACK, RETURN = 0xFFFF0, 0xF00
@@ -376,6 +376,8 @@ class Aff68:
         mu.mem_write(self.addr["flight_fast"], bytes([1 if fast else 0]))
         ems = __import__("os").environ.get("EMS", "1") == "1"     # faces, hands (68040 / 68060)
         mu.mem_write(self.addr["ems_on"], bytes([1 if ems else 0]))
+        if "instr_half" in self.addr:              # (DEFS INSTR_HALF : the 68030's pacing of the instruments)
+            mu.mem_write(self.addr["instr_half"], b"\x01")
         mu.mem_write(RETURN, b"\x4e\x71")
         if "DSP_GEOM" in __import__("os").environ.get("DEFS", ""):     # projection on the DSP (model)
             from unicorn import UC_HOOK_MEM_READ
@@ -797,6 +799,10 @@ def main():
         except ia.NotModelled as e:
             print(f"turn {t} : model : {e}")
             return 0
+        if env.get("STATE_LOG"):                 # STATE_LOG=file : the game's state at each turn (model) : objects'
+            with open(env["STATE_LOG"], "a") as f:   #  types, states, positions ; target, AE ; to compare
+                f.write(repr((t, [(m.w(ia.TYPE + 2 * k), m.w(ia.STATE + 2 * k), m.vec(ia.pv(k)))   #  pacings
+                                  for k in range(32)], m.b(ia.TARGET), m.w(0xAE), r)) + "\n")
         u.cine_gaps.clear()
         nm = u.call("turn", test_ia68.encode_script([script[t]]))
         if u.images_model:

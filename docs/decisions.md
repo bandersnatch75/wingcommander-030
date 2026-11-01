@@ -253,17 +253,20 @@ in `CLAUDE.md` (Architecture decisions).
   3 710 bytes, of which 3 287 equal to the DGROUP of WC.EXE (file ; uninitialised area `D6B0..` at
   0 ; no relocation involved), 423 different.
 - The 423, tried family by family (put back to their value of the file, game replayed) :
-  - **without effect** over 300 to 400 turns : leftovers of old objects, `8A82`, `AE60`, `B84C`,
+  
+- **without effect** over 300 to 400 turns : leftovers of old objects, `8A82`, `AE60`, `B84C`,
     `BB90`, `C310`... ;
   - **`8CF4`** only : `0x30627` looks for the first pilot record of type 8 beyond the 32
     of the mission (overflow of the original) ; no use in the TrainSim ;
-  - **depending on what was played before** : view vectors of the previous image
+  
+- **depending on what was played before** : view vectors of the previous image
     (`9F5A..A52A`, read by `0x29246`), rest of the root (`3F4A..`) : they give the image angle
     `BEB2` of a ship, which then enters its flight (Krant : gap at turn ~357, Gratha
     ~49). The original depends here on the scripted flight of the start of the campaign (or of a mission played
     before). **Decision : set to 0**, as in a program just loaded ; the
     logic stays exact, only the starting point differs ;
-  - **necessary** : the chosen opponent (`3079` : 0 Salthi, 1 Dralthi, 2 Krant, 3 Gratha ; a
+  
+- **necessary** : the chosen opponent (`3079` : 0 Salthi, 1 Dralthi, 2 Krant, 3 Gratha ; a
     stage won goes to the next one), the seeds of the three random generators (`3BD0`, `7728`,
     `87F2` : free), and seven values of the PC, of the input module and of the cockpit : video mode
     `80F8` = 0x13, delay of the double click `84C0` = 20, joystick absent `76D6` = -1, scale of the
@@ -349,12 +352,15 @@ in `CLAUDE.md` (Architecture decisions).
   launch (`0x3c0bb`), the start of the loop and 400 turns (scripted inputs : 2 000 turns play
   without a branch not modelled) read before writing them 2 328 bytes, of which 204 differ from the loaded
   WC.EXE. Tried family by family (put back to the value of the file, 1 000 turns, 2 seeds) :
-  - **without effect** : leftovers of the root (3F53), 660B, 8A82, leftovers of old objects (AE60..,
+  
+- **without effect** : leftovers of the root (3F53), 660B, 8A82, leftovers of old objects (AE60..,
     B8FC, B9FB.., BE22, C3B4.., C68C, C6D7..) ;
-  - **leftovers of the previous game** (the scripted flight of the start of the campaign) : view vectors of the
+  
+- **leftovers of the previous game** (the scripted flight of the start of the campaign) : view vectors of the
     previous image (9F5A..A52A) and shot delays of the objects 1 to 4 (BB8E + 2 i) : **set to 0**, as for
     the TrainSim ;
-  - **necessary** : the seeds, the constants of the machine (`MACHINE`), the table of the files ;
+  
+- **necessary** : the seeds, the constants of the machine (`MACHINE`), the table of the files ;
     the mission (series, number) is an argument of `mission.F_mission`, not a field of the state.
   `start_state.state_falcon(exe, None, seeds)` : the head of a campaign mission.
 - **New for the Falcon** (done by the original in functions outside the model) : the scenery
@@ -1304,7 +1310,8 @@ in `CLAUDE.md` (Architecture decisions).
   miss per instruction), F_28d7b 3.7 %, v_frame_r 3.1 %, then many routines of 1 %. The 8-bit conversion is
   already by changed blocks of 32 pixels with a merge c2p (~5.5 instructions per pixel) : the cost is the number
   of blocks (moving stars and ships). `AP_REPEAT` (autopilot every 150 turns, no other input) : VOLMF's path,
-  also for `scripts/profile_flight.sh` (`OPTS="-DCAMPAIGN=1 -DAUTOPILOT=1 -DAP_REPEAT=1"`, VBL 1050-1600).- **2026-10-31 : the instruments (0x24bba)** : already cached for the most part (gauges : `jg_image`, compiled
+  also for `scripts/profile_flight.sh` (`OPTS="-DCAMPAIGN=1 -DAUTOPILOT=1 -DAP_REPEAT=1"`, VBL 1050-1600).
+- **2026-10-31 : the instruments (0x24bba)** : already cached for the most part (gauges : `jg_image`, compiled
   glyphs of the texts). Characters drawn per frame in the fight (`VOLMFS`, tx_prof) : the speeds and shields
   (context 9EC4) 10, the right screen (9F24) 16. Cache of the fields (`field`, `fc_same` / `fc_set` : cells of
   jg_cells after those of the gauges, JG_G ; dirty by jg_dirty like them) : a field drawn again only if its string,
@@ -1314,26 +1321,30 @@ in `CLAUDE.md` (Architecture decisions).
   changes the result (aff68 c : turn 1886, pixel (103, 145) ; `PIXEL=x,y` / `PIXEL_DIRTY=1` of aff68.py : the writes of a
   pixel, the calls of jg_dirty covering it). aff68 c 2000 (seeds 1-3) : 0 difference ; `-DNO_FIELD_CACHE`. Hatari :
   VOLMF 35.8 -> 33.9 ms per drawn turn (noise ~0.5). The instruments have little left : the rest is the radar
-  (the original's maths per object) and the right screen's texts.- **2026-10-31 : the logic of the fight** (Hatari's profile without frames, `-DIMAGE_EVERY=1000`, VBL 1050-1600 ;
+  (the original's maths per object) and the right screen's texts.
+- **2026-10-31 : the logic of the fight** (Hatari's profile without frames, `-DIMAGE_EVERY=1000`, VBL 1050-1600 ;
   share of the logic) : flight_length_r 16 % (~80 calls per turn, an instruction cache miss for almost each
   instruction ; the same vector as one of the 8 previous calls : 12 %, `-DLEN_STATS` : not worth a cache), F_28d7b
   (projection of the objects) 8.7 %, v_frame_r 7.3 %, then routines of 1-3 %. The projection by the DSP (`-DDSP_GEOM`,
   never measured on the machine) is exact in the campaign (`DEFS=DSP_GEOM aff68.py c 2000` : 0 difference, 53 457
   objects) : `VOLMFG.PRG` (V23), Hatari 15.1 -> 14.0 ms per turn without a frame ; the real 030 pays the memory more,
-  but each word of the host port is a slow I/O access : the machine decides.- **2026-10-31 : the fight on the Falcon (V23, kit 18:39)** : a drawn turn 63.4 + 2.4 ms of conversion = 65.8 ms
+  but each word of the host port is a slow I/O access : the machine decides.
+- **2026-10-31 : the fight on the Falcon (V23, kit 18:39)** : a drawn turn 63.4 + 2.4 ms of conversion = 65.8 ms
   (true colour), 74.6 in 8 bits (58.9 + 15.8) ; logic alone 29.4 / 27.8. The original's pace in a fight (rate.i,
   the reference PC) : 10-12 steps per second, 83-100 ms per step : **the Falcon keeps up in a fight** (~15 steps/s
   possible) ; the frames per second there are those of the original on the reference PC (4 000 000 instructions/s).
   In a quiet flight the original makes ~22 steps/s (45 ms) and the Falcon ~61 ms (VOLMF in the void) : behind there.
   True colour stays the default (8 bits : -1.6 ms of logic, +13.4 of conversion). VOLMFG (DSP) stuck on the
   machine at the first turn : `VOLMFGD.PRG` (`-DDG_DIAG` : DG_WAIT, each wait of the host port limited, illegal
-  -> ex_trap's message with the PC ; listing build/tests/VOLMFGD.lst).- **Correction (same day, owner : "not playable, impossible to hit the ships ; DOSBox and the CT60 react
+  -> ex_trap's message with the PC ; listing build/tests/VOLMFGD.lst).
+- **Correction (same day, owner : "not playable, impossible to hit the ships ; DOSBox and the CT60 react
   much better")** : the 10-12 steps/s "of the fight" came from VOLRT's asteroid field. In VOLMF's real fight
   (5 ships, turns 160-450, `VOLFT` : sum of turn_cost at $3e8, steps at $3ec) the original's step costs
   207 800 instructions = **52 ms (19 steps/s)**. The Falcon : 65.8 ms per drawn turn, 29.4 without a frame :
   behind. With the catching up (fly : turns without a frame until the credit is spent) : 66 + 29 k = 52 (1 + k)
   -> k ~0.6 : ~12 frames/s for 19 steps/s of game, each frame 1.6 steps apart (the ships jump : aiming is
-  hard) ; the CT60 shows all 19. Goal : a drawn turn <= 52 ms (-14 ms) ; the quiet flight : 45 ms (61 now).- **The DSP on the machine** : VOLMFGD (kit 19:10) stops at the first answer of the DSP (dg_object, `DGL d7`) :
+  hard) ; the CT60 shows all 19. Goal : a drawn turn <= 52 ms (-14 ms) ; the quiet flight : 45 ms (61 now).
+- **The DSP on the machine** : VOLMFGD (kit 19:10) stops at the first answer of the DSP (dg_object, `DGL d7`) :
   the loader (which polls the port itself) and the sending pass ; the answers (DSP -> 68030, by the interrupt of
   its transmitter) never come. Hatari runs EmuTOS, the machine TOS 4.04 : first suspect, the ICR of the host port
   on the 68030 side (RREQ : an interrupt of the TOS would read the answers). `dg_load` clears it after
@@ -1366,27 +1377,31 @@ in `CLAUDE.md` (Architecture decisions).
   Hatari's EmuTOS / zeroed RAM hiding both). Rule for the kit : clear the DSP's variables at the start.  Kit 21:39 : DSPT runs to the end ; its DSPT.BIN against the model : the 3 000 projections of the real DSP
   exact. The real DSP is twice as slow as Hatari's (77.5 us of computation per object, 288 us round trip) ; VOLMFG
   in the fight : 63.9 ms per drawn turn (VOLMF 65.8), 27.2 without a frame (29.4) : -2 ms (-7 % of the logic).
-  Not yet the default : the CT60 (68060 faster than the round trips) would keep its own computation.- **2026-10-31 : the game on the 68030 (owner : "oui, les deux")** : VOL.PRG (WINGCOM.PRG) built with
+  Not yet the default : the CT60 (68060 faster than the round trips) would keep its own computation.
+- **2026-10-31 : the game on the 68030 (owner : "oui, les deux")** : VOL.PRG (WINGCOM.PRG) built with
   `-DDSP_GEOM=1 -DINSTR_HALF=1`, both active on the 68030 only (`cpu_type` < 40 ; the TT without DSP, the CT60
   computes itself and draws everything). INSTR_HALF : 0x24bba one drawn frame in two through `disp_24bba_logic`
   (what changes the state of the game, as for a turn without a frame) : the instruments then show the previous
   frame. Model : 1 000 turns, campaign (2 seeds) and TrainSim (2 opponents), half against all drawn : positions,
   types, states, AE, target, shields, armours identical at each turn. (The sum of the DGROUP, geom_tip.sh with
   OPTS / OPTS_B, differs : display-only values such as the radar's points and the text cursors.) Hatari, the fight :
-  drawn turn 33.25 -> 29.12 ms, 0x24bba 8.25 -> 4.75. `VOLMFH.PRG` : V23 like the game.- **Kit 21:57 on the Falcon** : VOLMFH 56.0 ms per drawn turn in the fight (65.8 at the start ; the original 52) ;
+  drawn turn 33.25 -> 29.12 ms, 0x24bba 8.25 -> 4.75. `VOLMFH.PRG` : V23 like the game.
+- **Kit 21:57 on the Falcon** : VOLMFH 56.0 ms per drawn turn in the fight (65.8 at the start ; the original 52) ;
   owner : "big progress, the mission can be finished, the enemies are seen ; still slow". Exit and relaunch with
   the DSP OK (Esc in the debriefing : several presses). The joypad answers badly since about the pilot's hands
   (keyboard fine) ; the hands read no input ; in the same days : Pause of the joypad = P (f35e72a) with the
   buttons of row 0 read right after the choice of the row (dc3b9cd) : a false Pause would pause the game, which
   then waits for a new button (the keyboard ends it at once). read_pad : Pause only if seen at both reads of row 0.
-  To confirm on the machine before the kit's template and the other ports.- **Batch (owner : "a batch of optimisations, tests together afterwards")** : profile of the drawn fight as the
+  To confirm on the machine before the kit's template and the other ports.
+- **Batch (owner : "a batch of optimisations, tests together afterwards")** : profile of the drawn fight as the
   game is now (Hatari) : su_copy 6.5 %, flight_length_r 4.6, disp_convert 3.5, the DSP's side (F_28d7b_dsp 3.3,
   dg_object 3.1), tx_chr 2.8... `-DVZ_BLOCKS` : the view marks also its blocks of 32 pixels per line (vz_mask,
   vz_bits ; mark_zone, pixel_addr, vz_erase) and su_copy copies only the runs of written blocks : exact (aff68 c
   1 500 turns, SKIP=3, TrainSim ; CHECK_TC : 0 wrong pixel over a game of 452 turns), but in the fight under
   Hatari 0x53bb 3.1 -> 4.4 ms (the blocks are almost all written ; the runs cost) : off by default, `VOLMFB.PRG`
   for the machine. Esc in the debriefing : each press skips a stage (debriefing, between missions, the bar :
-  there Esc quits), like the original : kept.- **2026-10-31 : the ships turned by a quarter (owner : the autopilot's cinematic, the ships on their wing,
+  there Esc quits), like the original : kept.
+- **2026-10-31 : the ships turned by a quarter (owner : the autopilot's cinematic, the ships on their wing,
   horizontal in the original)** : the roll seen from the camera (BEB2, `0x29246`) uses the vectors of the 62 views
   9F5A (right) / A242 (top) ; the starting state left them at 0 ("view vectors of the previous image" : wrong),
   the original computes them at its start (not in WC.EXE, nor in the data) : with zeros the angle is always 270,
@@ -1397,7 +1412,8 @@ in `CLAUDE.md` (Architecture decisions).
   elevation 60 to -60 x 12 directions, cos / sin of 30 degrees x 256, product sign x (|a| |b| >> 8)) = the original's
   124 vectors ; state_falcon fills them (model, aff68), the 68030 copies `build/data/view_vectors.i` (make_vol.py
   vectors) at state_start (STATE.DAT unchanged : no reinstallation). aff68 c 1 500, AUTO=30 (cinematic : 0
-  different image), TrainSim : 0 difference ; Hatari : VOLAU's ships horizontal.- **2026-10-31 : the right screen after a fight ; the faces (owner)** : in the bench (the original, a fight of the
+  different image), TrainSim : 0 difference ; Hatari : VOLAU's ships horizontal.
+- **2026-10-31 : the right screen after a fight ; the faces (owner)** : in the bench (the original, a fight of the
   campaign, the right screen's modes BF3A traced, the callers by the stack) : back to the navigation (mode 5) by
   the key A (0x6448 : 0x24c6d(1, 5) before the autopilot, even refused), to the target (3) by the fire (0x59ea) :
   the same in the 68030 (aff68 KEYS T then A : 3 then 5). The target destroyed in mode 3 (0x2575d : state 9) :
@@ -1428,7 +1444,8 @@ in `CLAUDE.md` (Architecture decisions).
   600 RADIO=60 (3 faces, 87 images of the face) EMS=1 and EMS=0, SKIP=3, c 1 500 RADIO=40 / RADIO=30 SKIP=2, TrainSim
   600 : 0 difference ; Hatari `VOLACE.PRG` (VOLAC with -DEMS_ON : `scripts/series.sh VOLACE.PRG 540 8 20`) : Spirit's
   face during "My honor is to obey.". Not compared with the original (no EMS in the bench). Hatari in 68060
-  (`CPULEVEL=6`) stays on the EmuTOS screen : the faces on the CT60 to see on the machine.- **2026-10-31 : the music of the take-off (owner : after the briefing the original goes on to the music of the
+  (`CPULEVEL=6`) stays on the EmuTOS screen : the faces on the CT60 to see on the machine.
+- **2026-10-31 : the music of the take-off (owner : after the briefing the original goes on to the music of the
   run to the hangar, not the port)** : the bench (MT-32, the requests 0x7eeb, MU_PIECE 7748, the table of the pieces
   8B96 + 6 n traced) : the briefing loads 0x18, 0x19, 0x1A (tick 2013-2017), queues 0x1A at the last scene (7168) ;
   at its end (7509) the three are freed and the music stops with its queue : 0x1A never plays ; the take-off loads
@@ -1438,25 +1455,30 @@ in `CLAUDE.md` (Architecture decisions).
   (VOLBSM : briefing, take-off, flight, `-DMUSIC_TRACE` : the requests and their pieces at $3e0, the piece and the
   next one at $3f0 each tick) : 0x1B from the start of the take-off, then 0x0F. The model's briefing also asks
   for 0x18 / 0x19 / 0x1A where the 68030 does (they were missing) : `BRIEFING=1 aff68.py c` : 24 lines, 0 difference.
-  Pieces >= 0x17 not loaded are ignored by the original (0x7d96) : not needed so far.- **Kit 23:36 on the Falcon** : VOLMFH 54.6 ms per drawn turn in the fight (53.0 + 1.6 ; 65.8 at the start of the
+  Pieces >= 0x17 not loaded are ignored by the original (0x7d96) : not needed so far.
+- **Kit 23:36 on the Falcon** : VOLMFH 54.6 ms per drawn turn in the fight (53.0 + 1.6 ; 65.8 at the start of the
   day, the original 52) ; VOLMFB 57.7 (0x53bb 7.6 against 5.3) : the copy by blocks loses on the machine too,
-  `VZ_BLOCKS` stays off.- **Kit 23:36, the owner's play** : music of the take-off OK, ships horizontal OK, exit and relaunch OK ; fluidity
+  `VZ_BLOCKS` stays off.
+- **Kit 23:36, the owner's play** : music of the take-off OK, ships horizontal OK, exit and relaunch OK ; fluidity
   better than before but not enough (felt more than the 2.6 ms of VOLMFH against the original) ; the joypad still
   slow and jerky against the keyboard. The keyboard's state only changes on the IKBD's packets ; the joypad was
   read once per step, at that very moment (ent_pad) : a direction missed then let the stick fall back. Now
   cmd_poll = `ent_pad_vbl` (ikbd.i's VBL sampling, cmd_vbl, while the game reads) : the joypad's directions,
   buttons and keypad seen by the VBLs since the previous step are added (ep_pad, ep_buttons, ep_keys) at ent_pad.
-  Hatari has no joypad : to try on the machine.- **The fluidity felt (owner : more than the 2.6 ms)** : a drawn turn late is caught up by steps without a frame
+  Hatari has no joypad : to try on the machine.
+- **The fluidity felt (owner : more than the 2.6 ms)** : a drawn turn late is caught up by steps without a frame
   (fly, credit) : the motion jumps. VOLMFH 54.6 against 52 : ~0.1 step without a frame per drawn one, ~17.4
   frames/s for 19.2 steps/s. `-DRATE_SLACK=n` : the credit per tick x (100 - n) % (the reference PC n % slower) ;
   `VOLS15.PRG` (the game, n = 15 : a step of the fight may last ~61 ms : all drawn, ~18 frames/s, the game 15 %
   slower than the original on the PC of 1990 ; the quiet flight 53 ms against the Falcon's ~61) : the owner chooses
-  by playing.- **2026-11-01 : more fluidity** : Hatari's profile of the fight as the game is (su_copy 6.4 %, flight_length_r 4.8,
+  by playing.
+- **2026-11-01 : more fluidity** : Hatari's profile of the fight as the game is (su_copy 6.4 %, flight_length_r 4.8,
   disp_convert 3.4, the DSP's side F_28d7b_dsp + dg_object 6.4, tx_chr 2.8, surface 2.4, mark_zone 2.2...) : flat,
   loops already worked on. `-DINSTR_EVERY=n` (with INSTR_HALF) : the instruments one drawn frame in n (the same
   disp_24bba_logic for the others) ; Hatari, the fight : 0x24bba 4.62 -> 3.37 ms, a drawn turn 28.45 -> 27.25 ;
   on the machine ~ -2.5 ms : ~52 ms, the original's pace without steps without a frame. `VOLI3.PRG` (the game),
-  `VOLMFI3.PRG` (its measure) in the kit : the owner chooses (radar and gauges ~6 times a second).- **Kit 00:00 on the Falcon** : VOLMFI3 52.1 ms per drawn turn in the fight (50.8 + 1.3) : the original's pace.
+  `VOLMFI3.PRG` (its measure) in the kit : the owner chooses (radar and gauges ~6 times a second).
+- **Kit 00:00 on the Falcon** : VOLMFI3 52.1 ms per drawn turn in the fight (50.8 + 1.3) : the original's pace.
 - **2026-11-01 : the introduction drags (owner : logos, the fight, the zoomed logo)** : the attract demo (attract.i)
   is paced like the cinematics (an image every 2 VBLs at best, no steps without a frame) : `-DDEMO_TRACE` (VOLDT :
   the steps at $3f0, clock50 at $3f4) : Hatari, the demo's fight 4 VBLs per step (12.5 steps/s ; the machine ~2 x).
@@ -1465,15 +1487,18 @@ in `CLAUDE.md` (Architecture decisions).
   colour of the changed groups only (su_copy's .dir method), lines not marked for the conversion (`-DNO_TC_COPY` :
   the byte copy) : the demo's fight 2.7 VBLs per step, the credits 3.6 -> 3.0. The cinematics using tm_copy
   (autopilot, death...) gain the same. CHECK_TC does not apply to the cinematics (wrong pixels with the old copy
-  too) : checked on captures.- **The introduction (owner : still drags)** : two trials, off by default. `-DDEMO_BOX=n` (VOLDB) : only the lines
+  too) : checked on captures.
+- **The introduction (owner : still drags)** : two trials, off by default. `-DDEMO_BOX=n` (VOLDB) : only the lines
   n to 199 - n of the demo's full screen view copied : Hatari 2.7 -> 2.6 VBLs per step (the fight), 3.0 -> 2.5 (the
   credits), but the band is not placed right yet (the view draws relative to its rectangle) and would cut the
   zoomed logo : not kept. `-DDEMO_SKIP` (VOLDS) : the demo's steps (at_steps) at 2 ticks each from its start,
   a step late by 2 ticks or more played without its image (disp_skip ; the logo's zoom not yet) : Hatari, even
-  at 8 MHz (`CPUCLOCK=8`), is far faster than the machine : in the kit to judge on the Falcon.- **2026-11-01 : the owner rejects "at the original's pace"** : the 52 ms came from VOLMF's scenario (autopilot, the
+  at 8 MHz (`CPUCLOCK=8`), is far faster than the machine : in the kit to judge on the Falcon.
+- **2026-11-01 : the owner rejects "at the original's pace"** : the 52 ms came from VOLMF's scenario (autopilot, the
   player not firing, 5 ships) ; a real fight (shots, explosions, missiles) costs more : the Falcon is late.
   `-DPLAY_STATS` (VOLST, VOLSTI3 : the flights' seconds, steps with / without a frame, ms per drawn step, at the
-  exit) kept but not used : the owner wants the levers, whatever the starting point.- **2026-11-01 : a palette changed (the red flash at each impact, the cockpit's lights)** : in true colour,
+  exit) kept but not used : the owner wants the levers, whatever the starting point.
+- **2026-11-01 : a palette changed (the red flash at each impact, the cockpit's lights)** : in true colour,
   disp_convert converted the whole screen again (64 000 pixels, 128 KB written : ~30 ms in Hatari, more on the
   machine), twice per impact (the flash, then its end). `pal_part` (display.i) : disp_pal565 computed again, the
   colours changed flagged ; at most PAL_PART_MAX (16) : only the pixels of these colours (the screen in index read
@@ -1527,4 +1552,15 @@ in `CLAUDE.md` (Architecture decisions).
   the index and the rectangle (`scb_rect`) : nothing if wholly outside, drawn / erased if wholly inside, else
   sc_draw / sc_erase ; idle time 31.9 -> 32.7 % (1 % against no fast path at all, `-DNO_SC_FAST`). aff68 0 difference
   (a test that skips the drawing : found), CHECK_TC / CHECK_RT 0.
-
+- **2026-11-01 : the right screen slower than the radar (owner : "on pourrait ralentir le texte de l'écran droit si on
+  préserve le radar, ils n'ont pas la même importance")** : `-DRIGHT_EVERY=n` (with INSTR_HALF, on the 68030 :
+  instr_half) : in the instruments' frames, the right screen (0x24a1f's second half : target, navigation, radio,
+  their texts ; tx_chr 2.7 % of a fight) drawn one in n (`screens_part`, `rs_phase`) ; the others draw the left screen
+  (`screens_left`), the hands, and run `right_logic` (the right screen's part of disp_24bba_logic, now shared :
+  following of the chosen point, distance of the radar, the radio's menu, the face). The radar, gauges, speeds
+  unchanged. The game (VOL.PRG) : RIGHT_EVERY=2 (the right screen one drawn frame in four). Model : instruments.py
+  F_24bba follows DEFS (INSTR_HALF, INSTR_EVERY, RIGHT_EVERY ; aff68 sets instr_half) : aff68 0 difference
+  (campaign 2 seeds, TrainSim) for no option, INSTR_HALF, INSTR_HALF + RIGHT_EVERY=2, INSTR_EVERY=3 + RIGHT_EVERY=3 ;
+  `STATE_LOG=file aff68.py ...` (objects' types, states, positions, target, AE at each turn) identical for all
+  these pacings. CHECK_TC / CHECK_RT 0. Hatari's profiler, a fight : idle 32.7 -> 34.9 % (tx_chr 2.7 -> 1.9) ;
+  the right screen shows a slightly older value (the range of the navigation). `VOLMFR.PRG` : its measure.

@@ -1860,36 +1860,7 @@ weapons_225d3:
 
 ; 0x24a1f : screens of the cockpit (0 : left, context 9F02 ; 1 : right, 9F24)
 screens_24a1f:
-	move.w	#$9F02,TX_CTX(a5)
-	moveq	#0,d0
-	bsr	screen_22178
-	move.l	d0,-(sp)
-	moveq	#0,d0
-	bsr	F_22029
-	move.l	(sp)+,d1
-	cmp.w	#1,d0
-	bne.s	.a
-	tst.w	d1
-	beq.s	.b
-	bsr	weapons_225d3
-	bra.s	.b
-.a:	tst.w	d0
-	bne.s	.a2
-	moveq	#0,d0			; (mode 0 : damaged, the noise)
-	bsr	scr_249ca
-	bra.s	.b
-.a2:	cmp.w	#2,d0
-	beq	.nm0
-	cmp.w	#8,d0
-	beq	.nm0
-.b:	moveq	#0,d0
-	bsr	F_22029
-	tst.w	d0
-	bne.s	.c
-	clr.l	$8D2B(a5)
-	bra.s	.d
-.c:	lea	$8D20(a5),a0
-	bsr	msg_21b55
+	bsr	screens_left
 .d:	move.w	#$9F24,TX_CTX(a5)
 	moveq	#1,d0
 	bsr	screen_22178
@@ -1945,7 +1916,67 @@ screens_24a1f:
 	beq.s	.f
 	bsr	hands_2435d
 .f:	rts
+
+; left screen of 0x24a1f (context 9F02 ; screens_part)
+screens_left:
+	move.w	#$9F02,TX_CTX(a5)
+	moveq	#0,d0
+	bsr	screen_22178
+	move.l	d0,-(sp)
+	moveq	#0,d0
+	bsr	F_22029
+	move.l	(sp)+,d1
+	cmp.w	#1,d0
+	bne.s	.a
+	tst.w	d1
+	beq.s	.b
+	bsr	weapons_225d3
+	bra.s	.b
+.a:	tst.w	d0
+	bne.s	.a2
+	moveq	#0,d0			; (mode 0 : damaged, the noise)
+	bsr	scr_249ca
+	bra.s	.b
+.a2:	cmp.w	#2,d0
+	beq	.nm0
+	cmp.w	#8,d0
+	beq	.nm0
+.b:	moveq	#0,d0
+	bsr	F_22029
+	tst.w	d0
+	bne.s	.c
+	clr.l	$8D2B(a5)
+	rts
+.c:	lea	$8D20(a5),a0
+	bsr	msg_21b55
+	rts
 .nm0:	NONMOD	88			; (screen 0 : mode 2 or 8)
+
+	ifd	RIGHT_EVERY
+; -DRIGHT_EVERY=n (with INSTR_HALF, on the 68030 : instr_half) : in the instruments' frames, the right screen
+; (target, navigation, radio : its texts) drawn one in n ; the others : the left screen, what the right one
+; changes in the game (right_logic, as for a turn without a frame), the hands. The radar and the rest drawn.
+screens_part:
+	tst.b	instr_half
+	beq	screens_24a1f
+	addq.b	#1,rs_phase
+	cmp.b	#RIGHT_EVERY,rs_phase
+	blo.s	.k
+	clr.b	rs_phase
+	bra	screens_24a1f
+.k:	bsr	screens_left
+	bsr	right_logic
+	tst.w	$3077(a5)
+	beq.s	.f
+	tst.l	$A88C(a5)
+	beq.s	.f
+	bsr	hands_2435d
+.f:	rts
+	section	bss
+rs_phase:	ds.b	1
+	even
+	section	text
+	endc
 
 ; --- cursor of the messages, miscellaneous ----------------------------------------------------------
 ; 0x2472c
@@ -2107,7 +2138,11 @@ disp_24bba:
 	SUBP	light_24217,5
 	SUBP	radar_231de,6
 	SUBP	speeds_221fa,7
+	ifd	RIGHT_EVERY
+	SUBP	screens_part,8
+	else
 	SUBP	screens_24a1f,8
+	endc
 	SUBP	hands_243cc,9
 	SUBP	gauges_21f2b,10
 	SUBP	lights_21d42,11
@@ -2141,6 +2176,25 @@ disp_24bba_logic:
 .n0:	tst.w	$6624(a5)
 	bne	.a
 	bsr	alarm
+	bsr	right_logic
+	move.w	$C752(a5),d0
+	ext.l	d0
+	divs	#4,d0
+	swap	d0
+	tst.w	d0
+	bne.s	.c
+	bsr	auto_21c4e
+	move.b	d0,$8D92(a5)
+.c:	tst.w	$AC(a5)
+	bne.s	.a
+	tst.w	$3077(a5)
+	bne.s	.a
+	bsr	com_2449b
+.a:	bra	end_249ea
+
+; the right screen's part of a turn without a frame (disp_24bba_logic ; screens_part) : following of the
+; chosen point (mode 5), distance of the radar, the radio's menu, the face
+right_logic:
 	moveq	#1,d0
 	bsr	F_22029
 	cmp.w	#5,d0
@@ -2172,20 +2226,7 @@ disp_24bba_logic:
 	cmp.w	#6,d0
 	bne.s	.b2
 	bsr	face_2486d
-.b2:	move.w	$C752(a5),d0
-	ext.l	d0
-	divs	#4,d0
-	swap	d0
-	tst.w	d0
-	bne.s	.c
-	bsr	auto_21c4e
-	move.b	d0,$8D92(a5)
-.c:	tst.w	$AC(a5)
-	bne.s	.a
-	tst.w	$3077(a5)
-	bne.s	.a
-	bsr	com_2449b
-.a:	bra	end_249ea
+.b2:	rts
 
 ; --- navigation points (0x22d87 : one per turn) --------------------------------------------------
 ; d0.w = n : position (0x22b25), seen closer than 16 000 if its ship is on screen (0x22d18 : bit
