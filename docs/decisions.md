@@ -1486,5 +1486,12 @@ in `CLAUDE.md` (Architecture decisions).
   difference). pal_part reads only the lines where the changed colours were seen (pp_lo / pp_hi, noted during a
   full reading ; forgotten by pp_reset at a new view (disp_3ea73), a whole conversion, the start). Hatari, the
   window of the fight and the death : pal_part 2.7 % (5.4 % with the whole screen read, 9.9 % for the whole
-  conversions before) ; CHECK_TC 0 wrong pixel.
+  conversions before) ; CHECK_TC 0 wrong pixel.- **The scenery's images (stars, fragments : types 2, 4)** : measured (PROF_SUB, the fight of VOLMF, Hatari) ~13
+  per drawn turn, drawn 1.5 of 0x8939's 3.8 ms, erased 1.2 of 0x8897's 2.5 : half of the view's drawing and erasing,
+  for a few pixels each (the fixed cost of tm_image / tm_erase_image). A first try (keep a star drawn at the same
+  place, not erased nor drawn again unless the view's marks show a write in its rectangle) failed aff68 : the
+  frame's order is 0x28d7b (projection), 0x8818 (sort), 0x8939 (draw), 0x53bb (copy), then 0x8897 erases at the
+  places just drawn (end of the frame) : the next position is not known when erasing. To do : the scenery's erasure
+  deferred to the start of the next 0x8939 (erased then only if moved / changed / no longer listed ; kept if the
+  same and not written over), checked by aff68 (view and screen at each frame).
 
