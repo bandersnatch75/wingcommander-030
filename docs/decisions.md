@@ -1615,3 +1615,14 @@ in `CLAUDE.md` (Architecture decisions).
   events as the keyboard's arrows at each step), sampled at each VBL : a difference can only come from the reading on
   the machine. Most likely : false Pauses (a Pause read from the joypad pauses the game). `VOLJN.PRG`
   (`-DPAD_NO_PAUSE`) : the game without the joypad's Pause, to compare.
+- **2026-11-01 : "branch not modelled 80" in a fight (owner, real Falcon)** : 0x2deda (random failures, 1 / 250 per
+  step while the ion drive's damage, byte D24C read through the uninitialised `si`, is below 4) draws 0, 1 or 2 ;
+  0 and 1 call 0x2de87, never reached by our tests (the damages stayed at 0 or 4) : a **repair** : system i's
+  damage above lim (shield generator above 1, ion drive above 2) : one level less, then the message of the left
+  screen 0x2232d : "<name> FIXD" (format [D7D] "%s FIXD", names [94E + 2 i], 9 near pointers : Ion drive... Repair
+  systems), colour [2E1A], 8 blinks (record 8D20, the text copied to 8CF7 ; nothing without the cockpit (3077) or with
+  the left screen damaged) ; the ion drive's repair then 0x26ba5 (0, -1, 3). `repair_2de87` (instruments.i),
+  `disp_2232d` (cockpit.i), the model's F_2de87 / cockpit.F_2232d ; the names' table swapped for the 68030
+  (state68.py : 0x94E, 9 words). aff68 `DAMAGE=t:i:v,...` (a system's damage set at turn t, both sides) : `DAMAGE=
+  20:0:3,20:2:3 aff68.py c 4000` : repairs ("Ion drive FIXD"), 0 difference (also with INSTR_HALF, RIGHT_EVERY=2) ;
+  conv_test.sh : STATE.DAT identical but for the view vectors (computed by the 68030 at the start).

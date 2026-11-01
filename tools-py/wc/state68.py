@@ -106,6 +106,7 @@ GLOBALS = (
     (0x77D, 1, 2), (0x794, 9, 2),                 # symbol of the locking, rectangles of the marks
     (0x7B8, 40, 2),                                # fixed lights (5 cockpits x 4 x (x, y))
     (0x926, 1, 4), (0xA50, 16, 2), (0xAE1, 4, 2),  # parts of the silhouette, names (types 9-12)
+    (0x94E, 9, 2),                                 # names of the player's systems (repairs : 0x2de87)
     (0x2DB2, 13, 2), (0x2E00, 3, 2),               # images of the cockpit ; colour of the lights
     (0x3C0F, 65, 2), (0x42E8, 65, 2),              # sort of the objects (marks, current object ; list)
     (0x436A, 35, 2), (0x43B0, 35, 2),              # lights (x, y : 5 cockpits x 7)

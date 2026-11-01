@@ -211,13 +211,21 @@ failures_2deda:
 	bsr	m_random
 	tst.w	d0
 	bne.s	.u
-	cmp.b	#1,$D24E(a5)		; 0x2de87 (2, 1)
-	bgt.s	.nm
+	moveq	#2,d0			; repair of the shield generator (above 1)
+	moveq	#1,d1
+	bsr	repair_2de87
 	bra.s	.f
 .u:	cmp.w	#1,d0
 	bne.s	.d
-	cmp.b	#2,$D24C(a5)		; 0x2de87 (0, 2)
-	bgt.s	.nm
+	moveq	#0,d0			; repair of the ion drive (above 2), then the engine 0x26ba5 (0, -1, 3)
+	moveq	#2,d1
+	bsr	repair_2de87
+	tst.w	d0
+	beq.s	.f
+	moveq	#0,d0
+	moveq	#-1,d1
+	moveq	#3,d2
+	bsr	F_26ba5
 	bra.s	.f
 .d:	bsr	cls_player		; fuel D22C
 	move.w	$10(a0),d0
@@ -228,7 +236,61 @@ failures_2deda:
 	bge.s	.f
 	subq.b	#1,$D22C(a5)
 .f:	LEAVE
-.nm:	NONMOD	80			; (damage and message 0x2de87)
+
+; 0x2de87 : d0.w = i, d1.w = lim : repair of system i of the player : its damage (byte D24C + i) above lim : one
+; level less, message of the left screen (format [D7D] with the system's name [94E + 2 i] : "<name> FIXD", colour
+; [2E1A], 8 blinks) -> d0 = 1 ; else d0 = 0. Keeps d2-d7/a2-a6.
+repair_2de87:
+	movem.l	d2-d3/a2,-(sp)
+	move.b	$D24C(a5,d0.w),d2
+	ext.w	d2
+	cmp.w	d1,d2
+	ble.s	.no
+	subq.b	#1,$D24C(a5,d0.w)
+	add.w	d0,d0			; the text (the stack of the original : rp_buf)
+	moveq	#0,d1
+	move.w	$94E(a5,d0.w),d1	; name
+	lea	$D7D(a5),a1		; format : its "%s" replaced by the name
+	lea	rp_buf,a0
+	lea	rp_buf+RP_LEN-1,a2
+.c:	move.b	(a1)+,d0
+	beq.s	.e
+	cmp.b	#'%',d0
+	bne.s	.k
+	cmp.b	#'s',(a1)
+	bne.s	.nm
+	addq.l	#1,a1
+	move.l	a1,-(sp)
+	lea	(a5,d1.l),a1
+.n:	move.b	(a1)+,d0
+	beq.s	.n2
+	cmp.l	a2,a0
+	bhs.s	.nm
+	move.b	d0,(a0)+
+	bra.s	.n
+.n2:	move.l	(sp)+,a1
+	bra.s	.c
+.k:	cmp.l	a2,a0
+	bhs.s	.nm
+	move.b	d0,(a0)+
+	bra.s	.c
+.e:	clr.b	(a0)
+	lea	rp_buf,a0
+	moveq	#0,d2
+	move.b	$2E1A(a5),d2		; colour
+	moveq	#8,d3			; blinks
+	bsr	disp_2232d
+	moveq	#1,d0
+	bra.s	.f
+.no:	moveq	#0,d0
+.f:	movem.l	(sp)+,d2-d3/a2
+	rts
+.nm:	NONMOD	80			; (format of 0x2de87 other than one "%s", or too long)
+RP_LEN	equ	80			; (the original's buffer : 0x50 bytes)
+	section	bss
+rp_buf:		ds.b	RP_LEN
+	even
+	section	text
 
 ; --- gauges -------------------------------------------------------------------------------------------
 ; 0x21636 : gauge d0.w at d1.w per cent

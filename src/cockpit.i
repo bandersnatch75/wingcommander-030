@@ -1013,6 +1013,39 @@ msg_21b81:
 	move.b	d3,$a(a0)
 	rts
 
+; 0x2232d : a0 = text, d2.w = colour, d3.w = blinks : message of the left screen (8D20) : the text copied to 8CF7,
+; at the bottom of the screen (y = [9F40] - 6) ; nothing in a view without the cockpit (3077) or with the screen
+; damaged (mode 0). Keeps d2-d7/a2-a6.
+disp_2232d:
+	tst.w	$3077(a5)
+	bne.s	.f
+	move.l	a0,-(sp)
+	moveq	#0,d0
+	bsr	F_22029
+	move.l	(sp)+,a1
+	tst.w	d0
+	beq.s	.f
+	lea	$8D20(a5),a0
+	tst.l	$b(a0)
+	beq.s	.a
+	movem.l	d2-d3/a1,-(sp)
+	bsr	disp_21aa4		; (the old message removed : drawn in the background colour)
+	movem.l	(sp)+,d2-d3/a1
+.a:	lea	$8CF7(a5),a0
+.c:	move.b	(a1)+,(a0)+
+	bne.s	.c
+	lea	$8D20(a5),a0
+	move.w	#$9F02,(a0)
+	move.w	$9F3A(a5),2(a0)
+	move.w	$9F40(a5),4(a0)
+	subq.w	#6,4(a0)
+	move.w	d2,6(a0)
+	move.w	d2,8(a0)
+	move.w	#$8CF7,$b(a0)
+	move.w	#SEG_DS,$d(a0)
+	move.b	d3,$a(a0)
+.f:	rts
+
 ; 0x23385 : end of the locking
 disp_23385:
 	cmp.w	#-1,$6638(a5)

@@ -121,9 +121,19 @@ def F_240b1(m):
 
 # --- random damage (0x2deda) --------------------------------------------------------------------------
 def F_2de87(m, i, lim):
-    if s8(m.b(0xD24C + i)) > lim:
-        raise ia.NotModelled("damage and message (0x2de87)")
-    return 0
+    """Repair of system i of the player : its damage (byte D24C + i) above lim : one level less, message of
+    the left screen (format [0xD7D] with the system's name [0x94E + 2 i] : "<name> FIXD", colour [2E1A], 8
+    blinks) ; returns 1, else 0."""
+    if s8(m.b(0xD24C + i)) <= lim:
+        return 0
+    m.sb(0xD24C + i, m.b(0xD24C + i) - 1)
+    import cockpit
+    fmt = T.string_near(m, 0xD7D)
+    if fmt.count(b"%s") != 1 or b"%" in fmt.replace(b"%s", b""):
+        raise ia.NotModelled("format %r (0x2de87)" % fmt)
+    text = fmt.replace(b"%s", T.string_near(m, m.w(0x94E + 2 * i)))
+    cockpit.F_2232d(m, text, m.b(0x2E1A), 8)
+    return 1
 
 
 def F_2deda(m, si):

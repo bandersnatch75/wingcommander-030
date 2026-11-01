@@ -181,6 +181,18 @@ def F_21b11(m, si, c, x, y, off, seg, col, n):
     m.sb(si + 0xA, n)
 
 
+def F_2232d(m, text, col, n):
+    """Message of the left screen (8D20) : the text (stack of the caller) copied to 8CF7, at the bottom of the
+    screen (y = [9F40] - 6), colour col, n blinks ; nothing in a view without the cockpit (3077) or with the
+    screen damaged (mode 0)."""
+    if m.w(0x3077) != 0 or ia.F_22029(m, 0) == 0:
+        return
+    if m.l(0x8D2B) != 0:
+        F_21aa4(m, 0x8D20)
+    m.d[0x8CF7:0x8CF7 + len(text) + 1] = text + b"\0"
+    F_21b11(m, 0x8D20, 0x9F02, m.w(0x9F3A), s16(m.w(0x9F40) - 6), 0x8CF7, m.ds, col, n)
+
+
 def F_21b81(m, off, seg, col, n):
     """Message of the right screen (8D2F), at the bottom of the screen (y = [9F54] - 6)."""
     F_21b11(m, 0x8D2F, 0x9F24, m.w(0x9F4E), s16(m.w(0x9F54) - 6), off, seg, col, n)

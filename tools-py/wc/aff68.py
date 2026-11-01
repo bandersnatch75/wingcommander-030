@@ -784,6 +784,12 @@ def main():
                 u.mu.mem_write(DGROUP + 0xC255, bytes([m.d[0xC255]]))
                 m.sw(0xC280, int(env["SERIES_END"]))
                 u.mu.mem_write(DGROUP + 0xC280, struct.pack(">h", int(env["SERIES_END"])))
+        if env.get("DAMAGE"):                    # DAMAGE=t:i:v,... : damage of the player's system i (D24C + i) set to
+            for d_ in env["DAMAGE"].split(","):  #  v at turn t, both sides (the repairs of 0x2deda)
+                dt, di, dv = (int(x, 0) for x in d_.split(":"))
+                if t == dt:
+                    m.sb(0xD24C + di, dv)
+                    u.mu.mem_write(DGROUP + 0xD24C + di, bytes([dv & 0xFF]))
         if nav and t % nav == nav // 2:
             n = m.b(0x660D)
             if 0 <= n < m.b(0xBD18):
