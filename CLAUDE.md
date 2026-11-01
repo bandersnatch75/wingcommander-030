@@ -188,6 +188,8 @@ Old (French) names -> new : `docs/english-names.txt`.
   aff68 `DAMAGE=t:i:v,...` : damage of the player's system i (byte D24C + i) set to v at turn t (repairs) ;
   `-DRIGHT_EVERY=n` (with INSTR_HALF ; the game : 2) : the right screen one instruments' frame in n, the radar
   every one (`screens_part`, `right_logic`) ; aff68 `DEFS=INSTR_HALF,RIGHT_EVERY=2`, `STATE_LOG=file` ;
+  `-DCHECK_VW` : after each copy of the view, the screen against the view (BENCH : `MEASURE VW n`, 0 ; the only check
+  of the marks : aff68, CHECK_TC and CHECK_RT do not see a missing mark) ; `-DNO_SU_MARK` : the ships' original box first ;
   `-DNO_RT` : the view's copy in true colour by su_copy's loop (`rt_build` / `rt_copy`) ; `-DCHECK_RT` : the old
   copy after rt_copy, what it still writes in `MEASURE RT n` (0 ; aff68 does not cover rt_copy) ; `flight_fast` (set by the
   program except on 68060 ; `FAST=0` in aff68) : 64-bit `mulu.l` / `divu.l` in flight.i and ia.i (`fm_r`) ;

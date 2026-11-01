@@ -135,7 +135,11 @@ disp_8939:
 	cmp.w	#4,d5
 	beq.s	.d
 	bsr	param_object
+	ifd	NO_SU_MARK
 	bsr	su_draw
+	else
+	bsr	su_draw_m		; (the drawing's own box marked)
+	endc
 	bra.s	.o
 .d:	move.l	V_SCENERY(a5),p_img
 	move.w	V_VIEW(a5,d4.w),p_idx

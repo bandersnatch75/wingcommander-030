@@ -439,6 +439,34 @@ su_draw:
 .f:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
+	ifnd	NO_SU_MARK
+; su_draw for the view's objects (0x8939) : without the original's box first (0x708 : su_box_raw, only for the
+; marks ; ~1/3 of the drawing's time) : the drawing's own box marked after it (scl_box, scl_nboite : every
+; path of scl_draw sets them, all the pixels written inside). The same pixels ; marks only around them (the
+; copy of the view compares what is marked : its result the same).
+su_draw_m:
+	movem.l	d2-d7/a2-a6,-(sp)
+	bsr	surface
+	move.l	p_img,d0
+	move.w	p_idx,d1
+	bsr	image_addr
+	beq.s	.f
+	move.l	a0,-(sp)
+	bsr	scl_params
+	move.l	(sp)+,a0
+	clr.w	scl_nboite
+	bsr	scl_draw
+	tst.w	scl_nboite
+	beq.s	.f
+	movem.w	scl_box,d2-d3/d6-d7	; (x0, y0, x1, y1)
+	move.w	d3,d0
+	move.w	d7,d1
+	move.w	d6,d3
+	bsr	mark_zone
+.f:	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+	endc
+
 ; lines d0.w to d1.w (included) of the surface marked, on their whole width (mark_zone).
 ; Keeps the registers.
 mark_lines:
@@ -1001,6 +1029,9 @@ su_copy:
 	move.w	6(a1),d5		; oy
 	addq.l	#8,a1
 	clr.w	rc_rest
+	ifd	CHECK_VW
+	move.l	a1,vw_list
+	endc
 	ifd	CHECK_RT
 	sf	rt_check
 	endc
@@ -1245,6 +1276,9 @@ su_copy:
 	endc
 	bra	.s
 .f:
+	ifd	CHECK_VW
+	bsr	vw_check
+	endc
 	bsr	vz_erase		; marks cleared
 	lea	disp_lines+SCR_WRITTEN,a0
 	moveq	#200/4-1,d0
@@ -1252,6 +1286,61 @@ su_copy:
 	dbra	d0,.z2
 	movem.l	(sp)+,d2-d7/a2-a6
 	rts
+
+	ifd	CHECK_VW
+; (check, -DCHECK_VW) after su_copy : every segment of the entry, the screen (a4, a6) against the view (a2, a3 ;
+; d4, d5 = ox, oy) : the bytes differing added to vw_bad (BENCH : MEASURE VW n) : the marks missed something.
+vw_check:
+	movem.l	d0-d7/a0-a1,-(sp)
+	move.l	vw_list,a1
+	moveq	#0,d6			; (rest of a segment of several lines)
+.s:	tst.w	d6
+	bgt.s	.sl
+	move.w	(a1)+,d1		; x
+	cmp.w	#-1,d1
+	beq.s	.f
+	move.w	(a1)+,d2		; y
+	move.w	(a1)+,d3		; n
+	bra.s	.sd
+.sl:	moveq	#0,d1
+	addq.w	#1,d2
+	move.w	d6,d3
+.sd:	move.w	d1,d0			; (cut at the end of the line, like su_copy)
+	add.w	d3,d0
+	sub.w	#320,d0
+	bgt.s	.sm
+	moveq	#0,d0
+	bra.s	.sn
+.sm:	sub.w	d0,d3
+.sn:	move.w	d0,d6
+	move.w	d2,d7
+	sub.w	d5,d7			; line of the view
+	moveq	#0,d0
+	move.w	(a3,d7.w*2),d0
+	move.w	d1,d7
+	sub.w	d4,d7
+	add.w	d7,d0
+	lea	(a2,d0.l),a0		; view
+	moveq	#0,d0
+	move.w	(a6,d2.w*2),d0
+	add.w	d1,d0
+	move.l	a4,d7
+	add.l	d0,d7			; screen
+	exg	d7,a1
+	bra.s	.c2
+.c:	cmpm.b	(a0)+,(a1)+
+	beq.s	.c2
+	addq.l	#1,vw_bad
+.c2:	dbra	d3,.c
+	exg	d7,a1
+	bra.s	.s
+.f:	movem.l	(sp)+,d0-d7/a0-a1
+	rts
+	section	bss
+vw_list:	ds.l	1
+vw_bad:		ds.l	1
+	section	text
+	endc
 
 	ifnd	NO_RT
 ; a1 = segments (x, y, n ; -1 : end) of su_copy's entry -> rt_seg : the same segments cut by screen line

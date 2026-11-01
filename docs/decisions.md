@@ -1677,3 +1677,13 @@ in `CLAUDE.md` (Architecture decisions).
   length (`-DNO_FAR_TEST` : without) ; the subtractions inlined (v_copy + v_minus). aff68 0 difference (campaign
   3 seeds, TrainSim 2 opponents, SKIP=3, INSTR_HALF + RIGHT_EVERY=2). Hatari : idle 36.0 -> 36.9 %,
   flight_length_r 3.3 -> 2.9 %.
+- **2026-11-01 : the ships' drawing (owner's choice)** : Hatari's profile by function, a fight : the ships (su_draw,
+  572 calls in the window, ~2.4 a frame) ~2.6 % of the cycles, of which the original's box first (su_box_raw,
+  box_right, rot_* in "box only" mode : only for the marks of the view) ~1/3. `su_draw_m` (pilots.i, from 0x8939 ;
+  `-DNO_SU_MARK` : su_draw) : scl_draw first, then its own box marked (scl_box : every path sets it, all the pixels
+  written inside). The erasure (su_erase) keeps the original's box (it fills it). Hatari : idle 37.1 -> 37.4 %.
+  **A check that was missing** : aff68 (no true colour, the copy's old loop) and CHECK_TC / CHECK_RT (the screen
+  against itself) did not see marks that miss a drawing (a test without the ships' marks : all 0). `-DCHECK_VW`
+  (pilots.i vw_check, after each su_copy : every segment of the entry, the screen against the view ; BENCH :
+  `MEASURE VW n`) : that test 60, su_draw_m 0 (VOLMFR's fight, the TrainSim with the score above and in the view,
+  the campaign's autopilot). To use for every change of the marks.
