@@ -460,7 +460,7 @@ brief_face:
 
 ; 0x35b0c : d0.w = mouth, d1.w = eyes : image of a close-up : background (according to [9770] and [165D]), face
 ; [9888] image 0, eyes (image eyes + 0xB at (98A4, 98A6)) and mouth (image mouth + 1 at (98A0,
-; 98A2)) if > -1, accessory ([9890] image max(165B, 1), 1661), foregrounds [9AE0] (1659 = 5 : image
+; 98A2)) if > -1, accessory ([9890] image min(165B, 1), 1661), foregrounds [9AE0] (1659 = 5 : image
 ; 10 ; 6 : 10 and 11) ; stars first when 165F (0x3b07b)
 brief_face_image:
 	movem.l	d4-d7,-(sp)
@@ -514,9 +514,9 @@ brief_face_image:
 	moveq	#0,d0
 	moveq	#0,d1
 	move.l	$9890(a5),d2
-	move.w	$165B(a5),d3
+	move.w	$165B(a5),d3		; (min, 0x70a0 : the colonel, 0 : image 0)
 	cmp.w	#1,d3
-	bge.s	.o1
+	ble.s	.o1
 	moveq	#1,d3
 .o1:	bsr	brief_image
 .o2:	cmp.w	#5,d5
@@ -649,6 +649,149 @@ office_end:
 	move.w	#$c7,$9eac(a5)
 	moveq	#0,d0
 	rts
+
+; --- the medal ceremony (0x33511 ; model : briefing.medal) ---------------------------------------------
+; d0.w = the medal k (3006) : the Golden Sun (3) a second time : nothing (-> d0 = 1 ; 3006 = -1) ; else music
+; 0x25, scene and subtitles (0x542b, 0x54aa), BRIEFING.VGA blocks 8 at [1422] and 10 at [988C], [976E] = k, one
+; more of it (C244 + k), 0x34b2e mode 5 ([9770]) ; db_m = its lines (mission.bin, part 13). -> d0 = 0
+medal_start:
+	cmp.w	#3,d0
+	bne.s	.a
+	tst.b	$C247(a5)
+	ble.s	.a
+	move.w	#-1,$3006(a5)
+	moveq	#1,d0
+	rts
+.a:	move.w	d0,$976E(a5)
+	addq.b	#1,$C244(a5,d0.w)
+	SND	$7eeb,#$25,#2,#1
+	bsr	db_542b
+	bsr	F_54aa
+	move.l	#HANDLE_BRIEF+8,$1422(a5)
+	move.l	#HANDLE_BRIEF+10,$988C(a5)
+	move.w	#5,$9770(a5)
+	move.l	data_mission+52,d0
+	lea	data_mission+2,a0	; (one list)
+	add.l	d0,a0
+	move.l	a0,db_m
+	moveq	#0,d0
+	rts
+
+; after the lines : 0x34b2e's end (subtitle, faces ; the stars' images if 165F), [988C] and [1422] released,
+; the music stopped, scene released, clipping of the whole screen (0x5490) ; 3006 = -1 (0x4080e). -> d0 = 0
+medal_end:
+	bsr	fu_eulogy_end
+	cmp.w	#1,$165f(a5)
+	bne.s	.s
+	bsr	bar_3ef82
+	clr.w	$165f(a5)
+.s:	clr.l	$988C(a5)
+	clr.l	$1422(a5)
+	SND	$7f11
+	clr.w	$9ed6(a5)
+	clr.w	$9ea8(a5)
+	move.w	#$c7,$9eac(a5)
+	move.w	#-1,$3006(a5)
+	moveq	#0,d0
+	rts
+
+; 0x33af9 : the dress uniform ([988C] image 1, [1422] image 0xB), the rank ([1422] image rank + 0x21 at (0xFD,
+; 0x26), mirrored at (0x43, 0x26)), the ribbons (C249 + k, k < 12 : image k + 0xD, rows of 0xB pixels from x 0xBC,
+; 3 lines lower beyond 0xE8), the medals (C244 + k, k < 5 : x [140E + 2 k] ; k < 3 : an image k + 0x19 per medal,
+; 2 lines apart, then image k + 0x1C). Keeps d4-d7.
+brief_decorations:
+	movem.l	d4-d7,-(sp)
+	moveq	#0,d0
+	moveq	#0,d1
+	move.l	$988C(a5),d2
+	moveq	#1,d3
+	bsr	brief_image
+	moveq	#0,d0
+	moveq	#0,d1
+	move.l	$1422(a5),d2
+	moveq	#$b,d3
+	bsr	brief_image
+	moveq	#0,d0
+	move.w	$C240(a5),d0
+	move.w	$1E(a5,d0.l),d4
+	add.w	#$21,d4			; (rank + 0x21)
+	move.w	#$fd,d0
+	moveq	#$26,d1
+	move.l	$1422(a5),d2
+	move.w	d4,d3
+	bsr	brief_image
+	moveq	#$43,d0
+	moveq	#$26,d1
+	move.w	d4,d3
+	move.w	#$ff,d6
+	moveq	#$10,d7
+	bsr	brief_su
+	move.w	#$bc,d4			; x
+	moveq	#$4e,d5			; y
+	moveq	#0,d6			; k
+.r:	tst.b	$C249(a5,d6.w)
+	beq.s	.r1
+	cmp.w	#$e8,d4
+	blt.s	.r0
+	addq.w	#3,d5
+	move.w	#$bc,d4
+.r0:	move.w	d4,d0
+	move.w	d5,d1
+	move.l	$1422(a5),d2
+	move.w	d6,d3
+	add.w	#$d,d3
+	bsr	brief_image
+	add.w	#$b,d4
+.r1:	addq.w	#1,d6
+	cmp.w	#12,d6
+	blt.s	.r
+	addq.w	#5,d5			; (y0 of the medals)
+	moveq	#0,d6
+.m:	moveq	#0,d7
+	move.b	$C244(a5,d6.w),d7
+	beq.s	.m3
+	move.w	d6,d0
+	add.w	d0,d0
+	move.w	$140E(a5,d0.w),d4	; x
+	move.w	d5,-(sp)
+	cmp.w	#3,d6
+	bge.s	.m2
+	ext.w	d7
+	bra.s	.m1b
+.m1:	move.w	d4,d0
+	move.w	d5,d1
+	move.l	$1422(a5),d2
+	move.w	d6,d3
+	add.w	#$19,d3
+	bsr	brief_image
+	addq.w	#2,d5
+.m1b:	dbra	d7,.m1
+.m2:	move.w	d4,d0
+	move.w	d5,d1
+	move.l	$1422(a5),d2
+	move.w	d6,d3
+	add.w	#$1c,d3
+	bsr	brief_image
+	move.w	(sp)+,d5
+.m3:	addq.w	#1,d6
+	cmp.w	#5,d6
+	blt.s	.m
+	movem.l	(sp)+,d4-d7
+	rts
+
+; SUPERTM's image [1422] d3.w at (d0.w, d1.w) in the buffer of the scene, angle 0, scale d6.w, flags d7.w
+; (su_draw). Modifies d0-d1/a0-a1.
+brief_su:
+	move.w	#BR_SCENE,p_desc
+	clr.w	p_dclip
+	move.w	d0,p_x
+	move.w	d1,p_y
+	move.l	$1422(a5),p_img
+	move.w	d3,p_idx
+	clr.w	p_angle
+	move.w	d6,p_scl
+	move.w	d7,p_flags
+	bra	su_draw
 
 ; a0 = condition (bytes, 0 at the end) -> d0.w = line aimed at by the first true operation, or -1
 ; (0x3455c ; operations : briefing.condition). Keeps the other registers.
@@ -1189,9 +1332,16 @@ brief_codes:
 	moveq	#0,d1
 	bsr	brief_dec
 	bra	.l
-.a:	cmp.b	#'A',d0
-	beq.s	.nm
-	cmp.b	#'W',d0
+.a:	cmp.b	#'A',d0			; the medal's name ([1418 + 2 [976E]])
+	bne.s	.w
+	move.w	$976E(a5),d1
+	add.w	d1,d1
+	moveq	#0,d2
+	move.w	$1418(a5,d1.w),d2
+	lea	(a5,d2.l),a2
+	bsr	.cat
+	bra	.l
+.w:	cmp.b	#'W',d0
 	beq.s	.nm
 	bra	.l
 .over:	clr.b	(a1)
@@ -1200,7 +1350,7 @@ brief_codes:
 	bne.s	.cat
 	subq.l	#1,a1
 	rts
-.nm:	NONMOD	138			; (code $A or $W of the briefing)
+.nm:	NONMOD	138			; (code $W of the briefing)
 
 ; d0.w = value (signed), d1.w = width (zeros on the left, sign included ; 0 : none) : digits
 ; appended at a1 (like printf %0nd). Modifies d0-d1.
@@ -1277,6 +1427,12 @@ brief_step:
 .c1:	move.w	br_scene,d1
 	cmp.w	#17,d1			; (funeral : ceremony)
 	beq	.s17d
+	cmp.w	#6,d1			; (the medal ceremony : 6, 7, 8, 16)
+	blt.s	.c1m
+	cmp.w	#8,d1
+	ble	.mdd
+.c1m:	cmp.w	#16,d1
+	beq	.mdd
 	cmp.w	#9,d1			; (the colonel's office : 9, 12 to 15)
 	beq	.ofd
 	cmp.w	#12,d1
@@ -1399,9 +1555,17 @@ brief_step:
 	cmp.w	#17,d0
 	beq	.s17
 	cmp.w	#12,d0
-	blt.s	.a20
+	blt.s	.a6
 	cmp.w	#15,d0
 	ble	.s12
+.a6:	cmp.w	#6,d0
+	beq	.m6
+	cmp.w	#7,d0
+	beq	.m7
+	cmp.w	#8,d0
+	beq	.m8
+	cmp.w	#16,d0
+	beq	.m16
 .a20:	cmp.w	#20,d0
 	blt.s	.nm
 	cmp.w	#30,d0
@@ -1592,6 +1756,167 @@ brief_step:
 	bsr	brief_image
 	bra	.image
 
+.mdd:	move.w	#-1,$165B(a5)		; the medal ceremony : preparation 0x34c77 (165B = -1) ; a line without
+	move.l	br_txt,a0		;  text : nothing more (0x34d82)
+	tst.b	(a0)
+	beq	.over
+	bsr	brief_codes		; subtitle (0x355e4 ; A98E filled with 2E16 ; 0x109b2 at 16D8 / 16E3 /
+	move.w	#$a98e,d0		;  16EE / 16F9 for 16, 6, 7, 8 : x 0, y 160, colour [9886])
+	move.b	$2e16(a5),d1
+	bsr	m_fill
+	lea	txt_args,a1
+	clr.l	(a1)+
+	move.l	#$a0,(a1)+
+	moveq	#0,d0
+	move.b	$9886+1(a5),d0
+	move.l	d0,(a1)+
+	move.l	#DIGITS,(a1)+
+	move.w	br_scene,d1
+	move.w	#$16d8,d0
+	cmp.w	#16,d1
+	beq.s	.mdf
+	move.w	#$16e3,d0
+	cmp.w	#6,d1
+	beq.s	.mdf
+	move.w	#$16ee,d0
+	cmp.w	#7,d1
+	beq.s	.mdf
+	move.w	#$16f9,d0
+.mdf:	bsr	ch_ds
+	bsr	txt_buffer
+	move.w	#1,br_phase
+	clr.w	br_n
+	move.w	br_scene,d0
+	cmp.w	#6,d0
+	bne.s	.mdi7
+	move.l	br_phon,a0		; 6 : the phonetics (like scene 2)
+	lea	br_lph,a1
+	bsr	br_lphon
+	bra	.m6
+.mdi7:	cmp.w	#7,d0
+	bne.s	.mdi8
+	move.w	$976E(a5),d0		; 7 : from (x [140E + 2 [976E]], 0x57), n = 200
+	add.w	d0,d0
+	move.w	$140E(a5,d0.w),md_x
+	move.w	#$57,md_y
+	move.w	#200,md_c
+	bra	.m7
+.mdi8:	cmp.w	#8,d0
+	bne	.m16
+	move.b	$2e16(a5),d0		; 8 : the scene filled, the timer of the line, si = 8 (0x33a1d : the
+	bsr	brief_fill		;  dispatcher's si, the scene)
+	move.w	br_duration,md_t
+	move.w	#8,md_si
+	bra	.m8
+
+.m16:	move.w	br_n,d4			; 0x33681 : the hangar's doors open (81 images, si = 2 n), then the wait,
+	cmp.w	#$51,d4			;  then the medal's piece (0x7eeb(p, 1, -1) : table at cs:0x4ca)
+	bne.s	.m16i
+	move.w	$976E(a5),d0
+	cmp.w	#4,d0
+	bhi.s	.m16w
+	move.b	.m16t(pc,d0.w),d0
+	move.w	d0,md_music
+.m16w:	bsr	.waiting
+	bra	.wait
+.m16t:	dc.b	$27,$27,$28,$26,$28,0
+.m16i:	move.w	d4,d5
+	add.w	d5,d5
+	moveq	#0,d0
+	moveq	#0,d1
+	move.l	$1422(a5),d2
+	moveq	#$29,d3
+	bsr	brief_image
+	moveq	#$5c,d0
+	sub.w	d5,d0
+	moveq	#$40,d1
+	move.l	$1422(a5),d2
+	moveq	#$2b,d3
+	bsr	brief_image
+	move.w	d5,d0
+	add.w	#$e4,d0
+	moveq	#$40,d1
+	move.l	$1422(a5),d2
+	moveq	#$2c,d3
+	bsr	brief_image
+	moveq	#0,d0
+	moveq	#$40,d1
+	move.l	$1422(a5),d2
+	moveq	#$2a,d3
+	bsr	brief_image
+	move.w	#$13f,d0
+	moveq	#$40,d1
+	moveq	#$2a,d3
+	move.w	#$100,d6
+	moveq	#$10,d7
+	bsr	brief_su
+	addq.w	#1,br_n
+	bra	.image
+
+.m6:	lea	br_ph,a0		; 0x337e4 : the speaker's mouth (phonetics), [1422] image v + 1 at (0x79, 8)
+	bsr	br_done
+	beq.s	.m6e
+	lea	br_ph,a0
+	bsr	br_lpas
+	bsr	.m6bg
+	move.w	br_ph+8,d3
+	bmi	.image
+	addq.w	#1,d3
+	moveq	#$79,d0
+	moveq	#8,d1
+	move.l	$1422(a5),d2
+	bsr	brief_image
+	bra	.image
+.m6e:	bsr	.m6bg			; (the end : the mouth closed, then the wait)
+	bsr	.waiting
+	bra	.image
+.m6bg:	moveq	#0,d0
+	moveq	#0,d1
+	move.l	$988C(a5),d2
+	moveq	#0,d3
+	bsr	brief_image
+	moveq	#0,d0
+	moveq	#0,d1
+	move.l	$1422(a5),d2
+	moveq	#0,d3
+	bra	brief_image
+
+.m7:	cmp.w	#$20,br_n		; 0x33941 : the medal zoomed in (32 images, scale 51 200 / n), then the wait
+	bne.s	.m7i
+	bsr	.waiting
+	bra	.wait
+.m7i:	bsr	brief_decorations
+	move.l	#$c800,d6
+	divu.w	md_c,d6
+	move.w	md_x,d0
+	move.w	md_y,d1
+	moveq	#$c,d3
+	moveq	#0,d7
+	bsr	brief_su
+	subq.w	#1,md_x
+	addq.w	#2,md_y
+	subq.w	#1,md_c
+	addq.w	#1,br_n
+	bra	.image
+
+.m8:	tst.w	md_t			; 0x33a1d : the applause until the timer of the line ends ([1422] image
+	beq.s	.m8e			;  0x26 + si % 3), then the wait
+	subq.w	#1,md_t
+	addq.w	#1,md_si
+	bsr	.m6bg
+	moveq	#0,d3
+	move.w	md_si,d3
+	divu.w	#3,d3
+	swap	d3
+	add.w	#$26,d3
+	moveq	#0,d0
+	moveq	#0,d1
+	move.l	$1422(a5),d2
+	bsr	brief_image
+	bra	.image
+.m8e:	bsr	.waiting
+	bra	.wait
+
 .s3:	move.w	br_n,d4			; 0x34037 : tracking shot (32 frames)
 	beq	.s3d
 	subq.w	#1,d4			; (step si of the previous frame)
@@ -1754,7 +2079,13 @@ brief_step:
 	subq.w	#1,br_n
 	moveq	#BR_STEP,d0
 	LEAVE
-.over:	tst.w	br_post
+.over:	tst.w	md_music		; (scene 16 : the medal's piece, after the wait)
+	beq.s	.ov2
+	moveq	#0,d1
+	move.w	md_music,d1
+	clr.w	md_music
+	SND	$7eeb,d1,#1,#-1
+.ov2:	tst.w	br_post
 	beq.s	.fin2
 	clr.w	br_post
 	clr.l	$9888(a5)		; (commander freed)
@@ -1909,6 +2240,12 @@ br_n:		ds.w	1		; frame, or wait steps left
 br_iterated:	ds.w	1		; (gestures, close-ups : at least one step done)
 br_mint:	ds.w	1		; timer of the close-ups (steps ; -1 : not started)
 br_post:	ds.w	1		; (1 : commander freed at the end)
+md_x:		ds.w	1		; the medal ceremony : scene 7's place, its counter (n), scene 8's
+md_y:		ds.w	1		;  timer and si, the piece after scene 16 (0 : none)
+md_c:		ds.w	1
+md_t:		ds.w	1
+md_si:		ds.w	1
+md_music:	ds.w	1
 br_x0:		ds.w	1		; tracking shot (0x34037)
 br_xc:		ds.w	1
 br_xf:		ds.w	1

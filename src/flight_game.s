@@ -272,6 +272,20 @@ main:
 	beq	.quit
 	bra	.bar
 	endc
+	ifd	START_MEDAL		; (test : the medal ceremony at once, medal START_MEDAL - 1, like after
+	move.w	#1,$300c(a5)		;  Enyo 2 won ; then the bar of McAuliffe)
+	move.b	#2,$c256(a5)
+	clr.b	$c255(a5)
+	move.w	#START_MEDAL-1,$3006(a5)
+	move.b	#2,fm_ns
+	moveq	#1,d0
+	moveq	#1,d1
+	bsr	F_3601a
+	bsr	medal_play
+	cmp.l	#-1,d0
+	beq	.quit
+	bra	.bar
+	endc
 	ifd	START_BAR
 	move.w	#1,$300c(a5)		; (test : the bar first, the mouse on Shotglass ; series 1,
 	move.b	#1,$c256(a5)		;  mission 0)
@@ -382,6 +396,9 @@ main:
 	ifnd	AUTOTEST		; the next mission : the colonel's office (2FFA = 1), date, the TrainSim
 	bsr	office_play		;  of the other pilots, back to the bar (0x40514 called again ; the
 	cmp.l	#-1,d0			;  scenes not done yet : stop)
+	beq	.quit
+	bsr	medal_play		; (the medal ceremony, 3006)
+	cmp.l	#-1,d0
 	beq	.quit
 	lea	fm_between,a0
 	bsr	logique
@@ -1079,6 +1096,32 @@ office_play:
 	tst.w	nm_code
 	bne.s	.nm
 	lea	office_end,a0
+	bra	logique
+.nm:	moveq	#-1,d0
+.r:	rts
+.f:	moveq	#0,d0
+	rts
+
+; The medal ceremony (0x33511 ; 3006 : the medal ; the campaign not finished), after the colonel's office
+; (briefing.i medal_*) -> d0.l = -1 : a branch not modelled.
+medal_play:
+	lea	state_mem,a5
+	cmp.w	#-1,$3006(a5)
+	beq.s	.f
+	cmp.b	#-1,fm_ns
+	beq.s	.f
+	move.w	$3006(a5),d0
+	lea	medal_start,a0
+	bsr	logique
+	tst.l	d0
+	bmi.s	.r
+	bne.s	.f			; (the Golden Sun a second time : nothing)
+	clr.w	brief_k
+	lea	debrief_un,a0
+	bsr	replies_loop
+	tst.w	nm_code
+	bne.s	.nm
+	lea	medal_end,a0
 	bra	logique
 .nm:	moveq	#-1,d0
 .r:	rts

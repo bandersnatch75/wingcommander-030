@@ -58,7 +58,7 @@ OPS = {"init": 0, "stage": 1, "turn": 2, "mission": 3, "briefing": 4, "step": 5,
        "debrief_start": 10, "debrief_rep": 11, "debrief_end": 12,
        "fm_before": 13, "fm_after": 14, "fm_end": 15, "fu_start": 16, "fu_cer": 17, "fu_end": 18, "fm_next": 19,
        "map_start": 20, "map_draw": 21, "map_event": 22, "map_finish": 23, "turn_rest": 24,
-       "fm_between": 25, "office_start": 26, "office_end": 27}
+       "fm_between": 25, "office_start": 26, "office_end": 27, "medal_start": 28, "medal_end": 29}
 
 ENTRY_CODE = """
 	org	$1000
@@ -118,6 +118,12 @@ disp_entry:
 	beq	office_start		; (the colonel's office : 0x35e33)
 	cmp.w	#27,d0
 	beq	office_end
+	cmp.w	#28,d0
+	bne.s	.e29
+	move.w	d1,d0			; (the medal ceremony : 0x33511, d1 = the medal)
+	bra	medal_start
+.e29:	cmp.w	#29,d0
+	beq	medal_end
 	bra	loop_turn_rest
 .e19:	cmp.w	#19,d0
 	bne.s	.e15
@@ -790,10 +796,15 @@ def main():
                 m.sw(0xC280, int(env["SERIES_END"]))
                 u.mu.mem_write(DGROUP + 0xC280, struct.pack(">h", int(env["SERIES_END"])))
             for f in env.get("OFFICE", "").split(","):   # OFFICE=2FFA=1,2FFC=1,... : words of the DGROUP
-                if f:                                    #  (the colonel's office : its conditions)
-                    a, v = (int(x, 16) for x in f.split("="))
-                    m.sw(a, v)
-                    u.mu.mem_write(DGROUP + a, struct.pack(">h", v))
+                if f:                                    #  (the colonel's office : its conditions ; C244b=2 :
+                    k_, v_ = f.split("=")                #  a byte, the medals C244, the ribbons C249)
+                    a, v = int(k_.rstrip("b"), 16), int(v_, 16)
+                    if k_.endswith("b"):
+                        m.sb(a, v)
+                        u.mu.mem_write(DGROUP + a, bytes([v & 0xFF]))
+                    else:
+                        m.sw(a, v)
+                        u.mu.mem_write(DGROUP + a, struct.pack(">h", v))
         if env.get("DAMAGE"):                    # DAMAGE=t:i:v,... : damage of the player's system i (D24C + i) set to
             for d_ in env["DAMAGE"].split(","):  #  v at turn t, both sides (the repairs of 0x2deda)
                 dt, di, dv = (int(x, 0) for x in d_.split(":"))
@@ -1115,6 +1126,21 @@ def debriefing_case(m, u, a, b):
         if not compare(m, u, "end of the office", views=True):
             return 1
         print(f"  (the colonel's office : lines {r[0]}, {r[1]} images) : 0 gap")
+    if ns != 0xFF and m.w(0x3006) != -1:  # the medal ceremony (0x33511)
+        k = m.w(0x3006)
+        on = briefing.medal_start(m, k)
+        nm68 = u.call("medal_start", d1=k)
+        if nm68 or not compare(m, u, "start of the medal", views=True):
+            return 1
+        if on:
+            r = lines_case(m, u, briefing.medal_replies(), "medal")
+            if r is None:
+                return 1
+            briefing.medal_end(m)
+            u.call("medal_end")
+            if not compare(m, u, "end of the medal", views=True):
+                return 1
+            print(f"  (the medal ceremony {k} : lines {r[0]}, {r[1]} images) : 0 gap")
     if ns != 0xFF and m.w(0x3006) == -1 and m.w(0x3008) == -1:
         mission.F_40473(m)               # date, the other pilots in the TrainSim (0x40c66), 1BB6
         mission.F_40c66(m)

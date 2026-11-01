@@ -40,7 +40,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLS15.PRG "$ROOT"/build/tests/VOLI3.PRG "$ROOT"/build/tests/VOLMFI3.PRG \
    "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$ROOT"/build/tests/VOLJN.PRG "$ROOT"/build/tests/VOLJL.PRG \
    "$ROOT"/build/tests/VOLC2.PRG "$ROOT"/build/tests/VOLC3.PRG "$ROOT"/build/tests/VOLC4.PRG \
-   "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$ROOT"/build/tests/VOLOF.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$ROOT"/build/tests/VOLOF.PRG "$ROOT"/build/tests/VOLMD.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
@@ -126,8 +126,11 @@ V24 The campaign after Enyo (since 2026-11-01 : the 40 missions in WCDATA\MISSIO
     land, debriefing, next mission). Note : the cockpit, the enemies, a "Branch not modelled n" (n), a freeze.
     Since 2026-11-01 every mission of these series should play to its end : the capital ships (Fralthi, the
     carriers) fire their lasers and flak, ships jump in, ambushes appear ; a "Branch not modelled n" : note n.
-    The end of a series stops on "Branch not modelled 205 / 206" (the medal,
-    the cinematic between two systems : not done yet) : expected.
+    The end of a series stops on "Branch not modelled 206" (the cinematic between two systems : not done yet) :
+    expected ; the medal ceremony plays before it (since 2026-11-01).
+V27 VOLMD.PRG : the medal ceremony at once (the Silver Star), then the bar of McAuliffe : the hangar's doors, the
+    colonel reading the citation, the medal zooming in onto the uniform, the colonel saluting (blue sleeve), the
+    applause, music. Space : next line.
 V26 VOLOF.PRG : the colonel's office at once (like after Enyo 2 won with a promotion), then the bar of McAuliffe :
     the door, the office and its stars, the colonel, Blair, music. Space : next line.
 V25 VOL.PRG : the campaign from the menu. Lose Enyo (objectives missed, e.g. the Drayman lost in Enyo 2 ; land after

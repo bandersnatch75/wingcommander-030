@@ -196,7 +196,8 @@ def F_355e4(m, src):
     """Text src (bytes) with its codes replaced in DIGITS : $C callsign of the player ([C240] +
     0xE), $N / $P his name, $R his rank (17BE ; double '.' avoided), $S name of the series (9574), $T time
     ([9556] : bytes hour, minutes : %02d:%02d), $D date ([9558] : day, year : %03d.%03d of the year
-    then of the day), $E (12E8, 12E6), $K / $L (9E12, 9E16 : %d) ; A, W : outside the model ; other : nothing."""
+    then of the day), $E (12E8, 12E6), $K / $L (9E12, 9E16 : %d), $A the medal ([1418 + 2 [976E]]) ; W : outside
+    the model ; other : nothing."""
     m.d[DIGITS] = 0
     p = m.w(0xC240) & 0xFFFF
     i = 0
@@ -230,7 +231,9 @@ def F_355e4(m, src):
             _strcat(m, _dec(m.w(0x9E12)))
         elif c == 0x4C:
             _strcat(m, _dec(m.w(0x9E16)))
-        elif c in (0x41, 0x57):
+        elif c == 0x41:                      # the medal's name ([1418 + 2 [976E]])
+            _strcat(m, T.string_near(m, m.w(0x1418 + 2 * m.w(0x976E))))
+        elif c == 0x57:
             raise ia.NotModelled("code $%c of the briefing (0x355e4)" % c)
     _strcat(m, src[i:])
     return DIGITS
@@ -389,8 +392,8 @@ def _face_image(m, D, mouth, eyes):
         P.tm_image(m, D, m.w(0x98A4), m.w(0x98A6), m.l(0x9888), eyes + 0xB)
     if mouth > -1:
         P.tm_image(m, D, m.w(0x98A0), m.w(0x98A2), m.l(0x9888), mouth + 1)
-    if m.w(0x1661):                      # accessory (scene + 0x40) : [9890] image max(speaker, 1)
-        P.tm_image(m, D, 0, 0, m.l(0x9890), max(m.w(0x165B), 1))
+    if m.w(0x1661):                      # accessory (scene + 0x40) : [9890] image min(speaker, 1) (0x70a0)
+        P.tm_image(m, D, 0, 0, m.l(0x9890), min(m.w(0x165B), 1))
     if c in (5, 6):
         if c == 6:
             P.tm_image(m, D, 0, 0, m.l(0x9AE0), 0xA)
@@ -698,6 +701,166 @@ def office(m):
     office_end(m)
 
 
+# --- the medal ceremony (0x33511 : 0x34b2e mode 5 ; BRIEFING.000 block 2, BRIEFING.VGA blocks 8 at [1422] and 10
+# at [988C]) ------------------------------------------------------------------------------------------------------
+MEDAL_SCENES = (6, 7, 8, 16)
+FILE_MEDAL = 2                          # (BRIEFING.000 block 2 : lines at its +0, texts at its +4)
+MUSICS_MEDAL = (0x25, 0x26, 0x27, 0x28)
+MEDAL_MUSIC = (0x27, 0x27, 0x28, 0x26, 0x28)   # (0x33681's table at cs:0x4ca : the piece after the hangar's doors)
+
+
+def _medal_subtitle(m, r, fmt):
+    """Subtitle of the medal's scenes (0x355e4 ; A98E filled with 2E16 ; 0x109b2 at fmt : x 0, y 160, colour
+    [9886])."""
+    import cockpit
+    F_355e4(m, r[4])
+    P.tm_fill(m, 0xA98E, m.b(0x2E16) & 0xFF)
+    T.F_109b2(m, cockpit.string_ds(m, fmt), 0, 0xA0, m.w(0x9886) & 0xFF, DIGITS)
+
+
+def _medal_decorations(m):
+    """0x33af9 : the dress uniform ([988C] image 1, [1422] image 0xB), the rank ([1422] image rank + 0x21 at
+    (0xFD, 0x26), mirrored at (0x43, 0x26)), the ribbons (C249 + k, k < 12 : image k + 0xD, rows of 0xB pixels from
+    x 0xBC, the next row 3 lines lower beyond 0xE8), the medals (C244 + k, k < 5 : x [140E + 2 k] ; k < 3 : one
+    image k + 0x19 per medal, 2 lines apart, then image k + 0x1C)."""
+    img, bg = m.l(0x1422), m.l(0x988C)
+    P.tm_image(m, SCENE, 0, 0, bg, 1)
+    P.tm_image(m, SCENE, 0, 0, img, 0xB)
+    rank = m.w((m.w(0xC240) & 0xFFFF) + 0x1E) + 0x21
+    P.tm_image(m, SCENE, 0xFD, 0x26, img, rank)
+    P.su_draw(m, SCENE, 0x43, 0x26, img, rank, 0, 0xFF, 0x10)
+    x, y = 0xBC, 0x4E
+    for k in range(12):
+        if m.b(0xC249 + k):
+            if x >= 0xE8:
+                y, x = y + 3, 0xBC
+            P.tm_image(m, SCENE, x, y, img, k + 0xD)
+            x += 0xB
+    y0 = y + 5
+    for k in range(5):
+        n = m.b(0xC244 + k)
+        if n:
+            x, y = m.w(0x140E + 2 * k), y0
+            if k < 3:
+                for _ in range(n):
+                    P.tm_image(m, SCENE, x, y, img, k + 0x19)
+                    y += 2
+            P.tm_image(m, SCENE, x, y, img, k + 0x1C)
+
+
+def _medal_scene(m, r, d, s):
+    """Scenes 16 (0x33681 : the hangar's doors open, 81 images, then the piece of the medal [976E]), 6 (0x337e4 :
+    the speaker's mouth, the line's phonetics like scene 2, [1422] image v + 1 at (0x79, 8)), 7 (0x33941 : the
+    medal zoomed in from (x [140E + 2 [976E]], 0x57), 32 images, scale 51 200 / n, n from 200) and 8 (0x33a1d :
+    the applause, an image per step until the timer of the line ends : [1422] image 0x26 + (9 + k) % 3) ; then the
+    wait of the line (0x7adb)."""
+    img, bg = m.l(0x1422), m.l(0x988C)
+    if s == 16:
+        _medal_subtitle(m, r, 0x16D8)
+        for si in range(0, 0xA2, 2):
+            P.tm_image(m, SCENE, 0, 0, img, 0x29)
+            P.tm_image(m, SCENE, 0x5C - si, 0x40, img, 0x2B)
+            P.tm_image(m, SCENE, si + 0xE4, 0x40, img, 0x2C)
+            P.tm_image(m, SCENE, 0, 0x40, img, 0x2A)
+            P.su_draw(m, SCENE, 0x13F, 0x40, img, 0x2A, 0, 0x100, 0x10)
+            yield IMAGE
+        yield from _wait(steps_of(d))
+        k = m.w(0x976E)
+        if 0 <= k <= 4:
+            m.display(0x7EEB, MEDAL_MUSIC[k], 1, -1)
+        return
+    if s == 6:
+        _medal_subtitle(m, r, 0x16E3)
+        ph = _List(list_phonetic(m, r[5]))
+        while not ph.finished():
+            ph.step()
+            P.tm_image(m, SCENE, 0, 0, bg, 0)
+            P.tm_image(m, SCENE, 0, 0, img, 0)
+            if ph.v > -1:
+                P.tm_image(m, SCENE, 0x79, 8, img, ph.v + 1)
+            yield IMAGE
+        P.tm_image(m, SCENE, 0, 0, bg, 0)
+        P.tm_image(m, SCENE, 0, 0, img, 0)
+        yield IMAGE
+        yield from _wait(steps_of(d))
+        return
+    if s == 7:
+        import barracks
+        _medal_subtitle(m, r, 0x16EE)
+        x, y, n = m.w(0x140E + 2 * m.w(0x976E)), 0x57, 200
+        for _ in range(0x20):
+            _medal_decorations(m)
+            P.su_draw(m, SCENE, x, y, img, 0xC, 0, barracks._div(0xC800, n) & 0xFFFF, 0)
+            x, y, n = x - 1, y + 2, n - 1
+            yield IMAGE
+        yield from _wait(steps_of(d))
+        return
+    _medal_subtitle(m, r, 0x16F9)                # 8
+    P.tm_fill(m, SCENE, m.b(0x2E16) & 0xFF)
+    for k in range(steps_of(d)):
+        P.tm_image(m, SCENE, 0, 0, bg, 0)
+        P.tm_image(m, SCENE, 0, 0, img, 0)
+        P.tm_image(m, SCENE, 0, 0, img, (9 + k) % 3 + 0x26)
+        yield IMAGE
+    yield from _wait(steps_of(d))
+
+
+def medal_replies():
+    """Lines of the medal ceremony (BRIEFING.000 block 2)."""
+    return replies_block(mission.block(FILE, FILE_MEDAL), 0, 4)
+
+
+def medal_start(m, k):
+    """0x33511 before the lines (k : the medal, 3006) : the four pieces (0x3f764), music 0x25 (0x7eeb(0x25, 2,
+    1)), scene and subtitles (0x542b, 0x54aa), BRIEFING.VGA blocks 8 at [1422] and 10 at [988C], [976E] = k,
+    one more of it (C244 + k), 0x34b2e mode 5 ([9770]). The Golden Sun (k = 3) a second time : nothing (-> 0 ;
+    3006 = -1, like after the ceremony)."""
+    if k == 3 and ia._s8(m.b(0xC247)) > 0:
+        m.sw(0x3006, -1)                 # (0x4080e, after the call)
+        return 0
+    for p in MUSICS_MEDAL:
+        m.display(0x3F764, p)
+    m.display(0x7EEB, 0x25, 2, 1)
+    m.display(0x542B)
+    mission.F_54aa(m)
+    m.sl(0x1422, m.display_l(0x72DB, FILE_BRIEFING, 8, 0))
+    m.sl(0x988C, m.display_l(0x72DB, FILE_BRIEFING, 10, 0))
+    m.sw(0x976E, k)
+    m.sb(0xC244 + k, m.b(0xC244 + k) + 1)
+    m.sw(0x9770, 5)
+    return 1
+
+
+def medal_end(m):
+    """0x33511 after the lines : 0x34b2e's end (subtitle cleared, faces freed), [988C] and [1422] freed (0x70c4),
+    the music stopped (0x7f11), font 0 (0x7550), scene freed (0x5490), the pieces released (0x3f7b4) ; 3006 = -1
+    (0x4080e, the caller's)."""
+    import funeral
+    funeral.eulogy_end(m)
+    if m.w(0x165F) == 1:
+        mission.F_3ef82(m)
+        m.sw(0x165F, 0)
+    m.display(0x70C4, 0x988C)
+    m.display(0x70C4, 0x1422)
+    m.display(0x7F11)
+    m.display(0x7550, 0)
+    m.display(0x5490)
+    for p in MUSICS_MEDAL:
+        m.display(0x3F7B4, p)
+    m.sw(0x3006, -1)                     # (0x4080e, after the call)
+
+
+def medal(m, k):
+    """0x33511 (the medal k, 3006, after the debriefing), step by step (IMAGE or STEP)."""
+    if not medal_start(m, k):
+        return
+    reps, prev = medal_replies(), None
+    for j in cont(m, reps):
+        yield from play(m, reps[j], prev)
+        prev = scene_played(reps[j], prev)
+    medal_end(m)
+
+
 def _room_frame(m, si):                 # 0x33c57 : frame si (wall screen si, heads of the audience)
     _room(m, SCENE, si, lambda p: m.b((m.w(0x137B + 16 * p) & 0xFFFF) + si))
 
@@ -723,6 +886,11 @@ def play(m, r, prev):
         return
     if s_ == 17:                             # 0x3a314 : ceremony of the funeral (funeral.py)
         yield from _ceremony(m, r, d)
+        return
+    if s_ in MEDAL_SCENES:                   # the medal ceremony (0x33511) : preparation 0x34c77 (165B = -1)
+        m.sw(0x165B, -1)
+        if r[4]:
+            yield from _medal_scene(m, r, d, s_)
         return
     if s_ in OFFICE_SCENES:                  # 0x35232 : the colonel's office (0x35e33)
         _office_prep(m, s_, prev)

@@ -14,7 +14,9 @@
 # the carrier and lands ; the flags OFFICE="2FFA=1,2FFC=1,..." (words of the DGROUP, default below : promotion,
 # ejection and Golden Sun, new fighter) written then ; the lines played in mode 4 ([9770] = 4) compared (the
 # first line seen : its state is the debriefing's, not compared).
-# Usage : check_anim.py [-d] [-i DIR] [-b K] [-o]
+# -m K : the medal ceremony (0x33511, 0x34b2e mode 5) of the medal K : the same landing, 3006 = K written then (and
+# the flags OFFICE, default none).
+# Usage : check_anim.py [-d] [-i DIR] [-b K] [-o] [-m K]
 import struct
 import sys
 from pathlib import Path
@@ -66,7 +68,9 @@ class MemAnim(MemOrig):
 def main():
     lines = (bench.ROOT / "tools-py/wc/scripts/campaign.txt").read_text().splitlines()
     talk = int(sys.argv[sys.argv.index("-b") + 1]) if "-b" in sys.argv else None
-    office = "-o" in sys.argv
+    medal = int(sys.argv[sys.argv.index("-m") + 1]) if "-m" in sys.argv else None
+    office = "-o" in sys.argv or medal is not None   # (the same landing ; mode : 4 office, 5 medal)
+    mode = 5 if medal is not None else 4
     if office:
         script = lines
     elif talk is None:
@@ -96,7 +100,10 @@ def main():
         for _ in range(60):
             b.tick()
         check_ia.place_landing(b, ds * 16)
-        flags = __import__("os").environ.get("OFFICE", "2FFA=1,2FFC=1,2FFE=1,C27A=1,3000=1,C242=2,3002=0")
+        flags = __import__("os").environ.get("OFFICE", "" if medal is not None else
+                                             "2FFA=1,2FFC=1,2FFE=1,C27A=1,3000=1,C242=2,3002=0")
+        if medal is not None:
+            flags = ",".join(x for x in (flags, "3006=%X" % medal) if x)
         for f in flags.split(","):
             a_, v_ = (int(x, 16) for x in f.split("="))
             b.mu.mem_write(ds * 16 + a_, struct.pack("<h", v_))
@@ -115,7 +122,7 @@ def main():
         args = struct.unpack("<4H", mu.mem_read(sp + 4, 8))
         if 0x9ED6 not in args:
             return
-        if office and struct.unpack("<H", mu.mem_read(ds * 16 + 0x9770, 2))[0] != 4:
+        if office and struct.unpack("<H", mu.mem_read(ds * 16 + 0x9770, 2))[0] != mode:
             return
         rep = None
         for _ in range(8):
@@ -146,7 +153,9 @@ def main():
         if reps[n][0] != 4:            # (during the map, 9ED6 describes the buffer of the map)
             last_mem[0] = e
 
-    if office:
+    if medal is not None:
+        reps = [r for r in briefing.medal_replies() if r[0] != briefing.END]
+    elif office:
         reps = [r for r in briefing.office_replies() if r[0] != briefing.END]
     elif talk is None:
         reps = [r for r in briefing.replies(*world.CAMPAIGN) if r[0] != briefing.END]
@@ -161,7 +170,7 @@ def main():
         placed.add(seg * 16 + off)
         b.mu.hook_add(UC_HOOK_CODE, copy, None, seg * 16 + off, seg * 16 + off)
         b.play(script[-1])
-    while b.ticks < t0 + (14000 if office else 5900):
+    while b.ticks < t0 + ((20000 if medal is not None else 14000) if office else 5900):
         b.tick()
         if b.ticks % 30 == 0:
             off, seg = struct.unpack_from("<HH", b.dgroup(), 0x7A5A)
@@ -214,6 +223,9 @@ def main():
         except ia.NotModelled as ex:
             print(f"  reply {kr} (scene {r[0]}) : model : {ex}")
             continue
+        if __import__("os").environ.get("WORDS"):   # (WORDS=165B,1661 : words of the DGROUP at the end of the
+            w_ = [int(x, 16) for x in __import__("os").environ["WORDS"].split(",")]   #  line, original / model)
+            print("    words", [(hex(x), struct.unpack_from("<h", ends[n][0], ds * 16 + x)[0], m.w(x)) for x in w_])
         o = images[n]
         if n == min(images) and talk is None:    # (the first reply seen : its first image, skipped)
             o, mod = o[1:], mod[1:]

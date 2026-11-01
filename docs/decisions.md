@@ -1714,6 +1714,14 @@ in `CLAUDE.md` (Architecture decisions).
   (fighters' order 9, `0x43033`) and 12-4 (big ship of class 0x15 without order, `0x43323`) still stop. Hatari :
   McAuliffe 2 (a build from series 2 mission 2) : the fight at the Fralthi, hits taken.
 - **aff68** : one run at a time (`build/u68` shared : two runs overwrite each other's binary, false gaps).
+- **Then : the medal ceremony (`0x33511`, NONMOD 205 gone)** : model `briefing.medal` (scenes 6, 7, 8, 16 of
+  `0x34b2e` mode 5, `$A`), 68030 `briefing.i` medal_start / medal_end / brief_decorations and the scenes in
+  brief_step, `medal_play` (flight_game.s) after the office ; MISSION.DAT part 13 (converter -3 : BRIEFING.000 block
+  2), IMAGES.DAT blocks 8 and 10 of BRIEFING.VGA ; state map : 1422, 976E, 140E, 1418. Found : the accessory of a
+  close-up is min(165B, 1) (0x70a0), not max. Checked : `check_anim.py -m K` (new : the landing with 3006 = K)
+  against the original, medals 0, 2, 3, 4 : every line compared identical (the first, scene 16, is the debriefing's
+  state : not compared) ; aff68 (`OFFICE=3006=k`, new `C244b=` bytes) medals 0 to 4, with medals and ribbons, after
+  the office, the Golden Sun a second time : 0 gap. VOLMD.PRG (`-DSTART_MEDAL`) : the ceremony at once.
 - **Then (the same day) : order 9 (`0x43033`), the big ship of class 0x15 (`0x43323`)** : model and `ia.i` ; the
   model alone (40 missions, seeds 1 and 3, NAV 250) no longer stops anywhere. aff68 found a 68030 bug of the display
   (series 12 mission 3, turn 835 : a star of the scenery, image 33 at (-1, 2), missing on the screen) : `scf_out`

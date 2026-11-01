@@ -1883,3 +1883,23 @@ captures every 60 ticks).
 - **`0x43323`** (big ship without order) : ship_class 0x15 only : yaw 4 (it turns on itself), its guns (`0x2f0ff`) ;
   series 12 mission 3.
 - Not yet : fighters' orders 1, 7 (met in no mission of the 40 with the model, 2 seeds, NAV 250).
+
+## The medal ceremony (2026-11-01)
+- **`0x33511(k)`** (after the colonel's office, 3006 = the medal k : 0 Bronze Star, 1 Silver Star, 2 Gold Star, 3 Golden
+  Sun, 4 Terran Medal of Valor ; the Golden Sun when C247 > 0 : nothing) : pieces 0x25 to 0x28 (`0x3f764`),
+  `0x7eeb(0x25, 2, 1)`, BRIEFING.000 block 2 (lines at its +0, texts at +4), `0x542b`, `0x54aa`, BRIEFING.VGA block 8
+  at `[1422]` and block 10 at `[988C]`, `[976E]` = k, C244 + k + 1, **`0x34b2e(5, lines, texts)`**, both images freed
+  (`0x70c4`), `0x7f11`, `0x7550(0)`, `0x5490`, the pieces released ; the caller then 3006 = -1.
+- **Scenes of mode 5** (preparation `0x34c77` : 165B = -1 ; subtitle like the office's, formats 16D8 / 16E3 / 16EE /
+  16F9) : **16** `0x33681` the hangar's doors (81 images : [1422] 0x29, 0x2B at 0x5C - si, 0x2C at si + 0xE4, 0x2A
+  and its mirror at 0x13F ; si = 0 to 0xA0 by 2), the wait, then the medal's piece `0x7eeb(p, 1, -1)` (table at
+  cs:0x4ca : 0x27, 0x27, 0x28, 0x26, 0x28) ; **6** `0x337e4` the speaker's mouth (the line's phonetics, read like
+  scene 2 : [1422] image v + 1 at (0x79, 8) over [988C] 0 and [1422] 0) ; **7** `0x33941` the uniform (`0x33af9` :
+  [988C] 1, [1422] 0xB, the rank image + 0x21 at (0xFD, 0x26) and mirrored at (0x43, 0x26), the ribbons C249 + k,
+  the medals C244 + k at x [140E + 2 k]) and the medal zoomed in (32 images from (x [140E + 2 k], 0x57), scale
+  51 200 / n, n from 200) ; **8** `0x33a1d` the applause ([1422] 0x26 + si % 3, si from the dispatcher's 8, until
+  the timer ends) then the wait. Close-ups 20 and 29 as elsewhere ([9770] 5 : background [988C] image [165D]).
+- **`$A`** in the texts : the medal's name ([1418 + 2 [976E]]).
+- **The accessory of a close-up** (the colonel's saluting arm) : [9890] image **min**(165B, 1) (`0x70a0` is mini) :
+  the colonel (165B = 0) image 0, the dress uniform's blue sleeve (the model and the 68030 had max : the brown one ;
+  165B was never 0 before).

@@ -671,8 +671,8 @@ cv_entries:
 ; 13 parts (their offsets : longs) : the missions (6 blocks of the missions file each, cut and in 68000 order),
 ; the cockpits (table of the series, tables of the views), the sizes of the images of the lists 2D22 / 27BF, the
 ; scenery (CAMP.000 block 0), COMMUNIC.DAT, the replies (briefings, debriefings, eulogies), CAMP.000 block 2, the
-; bar's talks, the colonel's office. a0 = output -> d0.l = its length, or -1.
-CV_NPARTS	equ	13
+; bar's talks, the colonel's office, the medal ceremony. a0 = output -> d0.l = its length, or -1.
+CV_NPARTS	equ	14
 cv_mission:
 	movem.l	d1-d7/a0-a6,-(sp)
 	move.l	a0,a5
@@ -818,6 +818,10 @@ cv_mission:
 	bra.s	.tk
 .tf:	bsr	.part			; 12 : the colonel's office
 	moveq	#-2,d0
+	bsr	cv_replies
+	bmi	.e
+	bsr	.part			; 13 : the medal ceremony
+	moveq	#-3,d0
 	bsr	cv_replies
 	bmi	.e
 	bsr	.even
@@ -1002,7 +1006,8 @@ cv_fname:
 
 ; d0.w = part of BRIEFING.000 (0 briefing, 2 debriefing, 4 / 8 / 6 the bar's talks : the campaign's missions,
 ; block 4 series + number, lines at the offset of the word 4 part of the header, texts at 4 part + 4) ; -1 :
-; the eulogies (block 0, list i at 8 i, texts 8 i + 4) ; -2 : the colonel's office (block 1) : at a3 (make_mission.replies) : number of the lists ;
+; the eulogies (block 0, list i at 8 i, texts 8 i + 4) ; -2 : the colonel's office (block 1), -3 : the medal
+; ceremony (block 2) : at a3 (make_mission.replies) : number of the lists ;
 ; per list : series, number, number of the lines, size of the strings ; lines (14 bytes : scene, speaker, c, 0,
 ; duration, offsets of the text, phonetics, animation, condition) ; strings (each ended by 0 ; even) -> N = 1
 ; on an error
@@ -1016,9 +1021,14 @@ cv_replies:
 	tst.w	d7
 	bpl.s	.cc
 	cmp.w	#-2,d7			; the colonel's office : BRIEFING.000 block 1 (lines at its +0, texts at
-	bne.s	.eu			;  its +4), one list (series 0, number 0)
+	blt.s	.md			;  its +4), one list (series 0, number 0) ; -3 the medal : block 2
+	bne.s	.eu
 	move.w	#1,(a3)+
 	moveq	#1,d0
+	bra.s	.of
+.md:	move.w	#1,(a3)+
+	moveq	#2,d0
+.of:
 	moveq	#0,d1
 	moveq	#4,d2
 	moveq	#0,d3

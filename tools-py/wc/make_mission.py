@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # Data of the preparation of a mission (TrainSim, campaign) for the 68030 (src/mission.i), taken from the
 # player's copy (never distributed) : build/data/mission.bin.
-#   +0 : 13 longs, offsets of the parts : missions, cockpits, sizes of the blocks, scenery,
-#     radio texts, briefings, debriefings, eulogies, pilots of the bar, conversations of the bar (3), office ;
+#   +0 : 14 longs, offsets of the parts : missions, cockpits, sizes of the blocks, scenery,
+#     radio texts, briefings, debriefings, eulogies, pilots of the bar, conversations of the bar (3), office,
+#     medal ;
 #   missions : count (word), then per mission : series, number (words), 6 blocks (destination,
 #     size : words ; bytes, even) = what 0x3601a copies from MODULE.000 into the DGROUP ;
 #   cockpits : count, then per cockpit : ship_class, destination (E464), size (bytes), words :
@@ -23,7 +24,7 @@
 #   pilots of the bar (bar.py): CAMP.000 block 2 as it is (8 bytes a series, 2 a mission) ;
 #   conversations of the bar (bar.talk): Shotglass, pilot 1, pilot 2 (BRIEFING.000 parts 4, 8, 6) :
 #   the briefings' format ; the colonel's office (briefing.office : BRIEFING.000 block 1) : the same, one list
-#   ("series" 0, "number" 0).
+#   ("series" 0, "number" 0) ; the medal ceremony (briefing.medal : BRIEFING.000 block 2) : the same.
 # The blocks are in 68000 order (map of the state, state68.py), at their place in the DGROUP.
 # Usage : make_mission.py [OUTPUT]
 import struct
@@ -50,6 +51,7 @@ COCKPITS = (4, 0, 1, 2, 3)               # classes : TrainSim (PCSHIP.V04), Horn
 CAPSULE = 0x108                          # ejection pod : COCKPIT.VGA (file 8), block 8 (0x3b960)
 EULOGIES = 7                               # lists of the eulogies of the funeral (BRIEFING.000 block 0)
 OFFICE = "office"                        # lines of the colonel's office (0x35e33 : BRIEFING.000 block 1)
+MEDAL = "medal"                          # lines of the medal ceremony (0x33511 : BRIEFING.000 block 2)
 TABLE_SERIES = 0x200                     # table of the series of the campaign : CAMP.000 block 1 (at DFCE, 9A88)
 
 
@@ -110,11 +112,13 @@ def main():
     radio = (mission.GAMEDAT / "COMMUNIC.DAT").read_bytes()
     camp = [x for x in MISSIONS if x[0] > 0]
     def replies(part):
-        keys = camp if part not in (None, OFFICE) else [(0, i) for i in range(EULOGIES if part is None else 1)]
+        keys = camp if part not in (None, OFFICE, MEDAL) else [(0, i) for i in range(EULOGIES if part is None else 1)]
         out = struct.pack(">H", len(keys))
         for a, b in keys:
             if part == OFFICE:
                 reps = briefing.office_replies()
+            elif part == MEDAL:
+                reps = briefing.medal_replies()
             elif part is None:
                 reps = briefing.replies_block(mission.block(briefing.FILE, 0), 8 * b, 8 * b + 4)
             else:
@@ -131,7 +135,7 @@ def main():
         return out
     parts = [missions, cockpit, sizes, scenery, radio, replies(briefing.BRIEFING),
              replies(briefing.DEBRIEFING), replies(None), mission.block("CAMP.000", 2)] + \
-        [replies(p) for p in bar.TALK_PARTS] + [replies(OFFICE)]
+        [replies(p) for p in bar.TALK_PARTS] + [replies(OFFICE), replies(MEDAL)]
     head = 4 * len(parts)
     offs, o = [], head
     for x in parts:
