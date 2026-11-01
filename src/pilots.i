@@ -2131,9 +2131,7 @@ scf_out:
 	blt.s	.o
 	cmp.w	s_clip+6,d0
 	bgt.s	.o
-	move.l	d0,-(sp)		; (Z = 0)
-	moveq	#1,d0
-	move.l	(sp)+,d0
+	andi.b	#$fb,ccr		; (Z = 0 ; not by a move of d0 : y0 = 0 gave Z = 1)
 	rts
 .o:	cmp.w	d0,d0			; (Z = 1)
 	rts

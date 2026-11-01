@@ -4259,11 +4259,14 @@ F_4310f:
 	move.w	d4,d0
 	bsr	F_45eaa
 	bra	.c
-.o1:	cmp.w	#1,d0			; (1, 7, 9 : not modelled ; 8, beyond 10 : tactical mode -1, 0x41e94)
+.o1:	cmp.w	#9,d0
+	bne	.o7
+	move.w	d4,d0
+	bsr	F_43033
+	bra	.c
+.o7:	cmp.w	#1,d0			; (1, 7 : not modelled ; 8, beyond 10 : tactical mode -1, 0x41e94)
 	beq	.nm
 	cmp.w	#7,d0
-	beq	.nm
-	cmp.w	#9,d0
 	beq	.nm
 	move.w	d4,d0
 	moveq	#-1,d1
@@ -5062,6 +5065,72 @@ F_42ee7:
 ; d0.w = i : decision of a big ship (type 13) : sequencer, then the order ; without order (-1) :
 ; nothing, except class 0x15 (not modelled) ; 5 : 0x41f68 ; 6 : 0x42a64 ; 7 : 0x42ad1 ; 10 : 0x41ea8 ; the others
 ; by class : 0xF, 0x10 0x43259 ; 0xE, 0x11 to 0x15 0x432f1 ; else the guns at the target (0x4334e).
+; d0.w = i : order 9 (escort of the designated ship D3E6 : 0x43033).
+F_43033:
+	ENTER
+	move.w	d0,d4
+	OW	O_GROUP,d4,d0
+	bsr	F_45353
+	move.w	d0,d5			; j
+	bsr	F_451dd
+	tst.w	d0
+	beq	.a
+	move.w	d4,d0
+	moveq	#0,d1
+	bsr	F_45779
+	bra	.f
+.a:	OW	O_MODE,d4,d0
+	cmp.w	#3,d0
+	bne	.m6
+	move.w	d4,d0
+	move.w	#$dac,d1
+	bsr	F_45cb9
+	tst.w	d0
+	beq	.b
+	move.w	d4,d0
+	move.w	G_CA4A(a5),d1
+	moveq	#6,d2
+	bsr	F_46337
+.b:	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_27e1d
+	cmp.w	#$9c4,d0
+	bge	.c
+	move.w	d4,d0
+	moveq	#3,d1
+	bsr	F_4573c
+	bra	.f
+.c:	move.w	d5,d0
+	move.w	#$2328,d1
+	bsr	F_45cb9
+	tst.w	d0
+	beq	.d
+	move.w	d4,d0
+	bsr	F_4596c
+	bra	.e
+.d:	move.w	d4,d0
+	bsr	F_4593e
+.e:	move.w	d4,d0
+	bsr	F_45440
+	tst.w	d0
+	beq	.f
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_281ac
+	bra	.f
+.m6:	cmp.w	#6,d0
+	bne	.o
+	move.w	d4,d0
+	bsr	F_42069
+	move.w	d0,d1
+	move.w	d4,d0
+	bsr	F_421ac
+	bra	.f
+.o:	move.w	d4,d0
+	moveq	#3,d1
+	bsr	F_457a6
+.f:	LEAVE
+
 F_4334e:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -5071,10 +5140,13 @@ F_4334e:
 	OW	O_ORDER,d4,d0
 	cmp.w	#-1,d0
 	bne	.o5
-	OW	O_CLASS,d4,d0
+	OW	O_CLASS,d4,d0		; (0x43323 : class 0x15 only, yaw 4 and its guns)
 	cmp.w	#$15,d0
 	bne	.f
-	NONMOD	11			; big ship of class 0x15 (0x43323)
+	OWS	O_YAW,d4,#4,d0
+	move.w	d4,d0
+	bsr	F_2f0ff
+	bra	.f
 .o5:	cmp.w	#5,d0
 	bne	.o6
 	move.w	d4,d0

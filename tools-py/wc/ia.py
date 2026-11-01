@@ -2509,7 +2509,9 @@ def F_4310f(m, i):
         F_41ea8(m, i)
     elif o == -1:
         F_45eaa(m, i)
-    elif o in (1, 7, 9):
+    elif o == 9:
+        F_43033(m, i)
+    elif o in (1, 7):
         raise NotModelled("order %d" % o)
     else:                                # (8, beyond 10 : tactical mode -1, 0x41e94)
         F_457a6(m, i, -1)
@@ -4137,6 +4139,34 @@ def F_42ee7(m, i):
         F_457a6(m, i, -1)
 
 
+def F_43033(m, i):
+    """Order 9 (escort of the designated ship D3E6) : without it (0x451dd), order 0 ; mode 3 : an enemy aiming at
+    i within 3 500 -> combat ; within 2 500 of it : mode 3 again (0x4573c) ; else the maximum speed if an enemy
+    aims at it within 9 000, cruise speed otherwise, and towards it once the angles are reached ; mode 6 :
+    combat ; the others : mode 3."""
+    j = F_45353(m, m.o(0xD3E6, i))
+    if F_451dd(m, j):
+        F_45779(m, i, 0)
+        return
+    mode = m.o(0xCDE2, i)
+    if mode == 3:
+        if F_45cb9(m, i, 0xDAC):
+            F_46337(m, i, m.w(0xCA4A), 6)
+        if F_27e1d(m, i, j) < 0x9C4:
+            F_4573c(m, i, 3)
+            return
+        if F_45cb9(m, j, 0x2328):
+            F_4596c(m, i)
+        else:
+            F_4593e(m, i)
+        if F_45440(m, i):
+            F_281ac(m, i, j)
+    elif mode == 6:
+        F_421ac(m, i, F_42069(m, i))
+    else:
+        F_457a6(m, i, 3)
+
+
 def F_42466(m, i):
     """Order 4 of a ship of team 0 (wingman of the player) according to his tactical mode : -1 -> 8,
     4 / 6 combat, 8 formation (0x422ac), 9 turn (0x423f4), the others -> -1."""
@@ -4471,15 +4501,13 @@ def F_434cf(m, s):
 
 
 def F_4334e(m, i):
-    """Decision of a big ship (type 13) : sequencer, then the order ; without order (-1), nothing
-    except ship_class 0x15 (not modelled) ; 5 : 0x41f68 ; 6 : 0x42a64 ; 7 : 0x42ad1 ; 10 : 0x41ea8 ; the
+    """Decision of a big ship (type 13) : sequencer, then the order ; without order (-1) : 0x43323 ; 5 : 0x41f68 ; 6 : 0x42a64 ; 7 : 0x42ad1 ; 10 : 0x41ea8 ; the
     others by ship_class : 0xF, 0x10 0x43259 ; 0xE, 0x11 to 0x15 0x432f1 ; else the guns at the target (0x43409)."""
     if F_43e01(m, i):
         return
     o = m.o(0xAE4C, i)
     if o == -1:
-        if m.o(CLASS, i) == 0x15:
-            raise NotModelled("type 13 of ship_class 0x15 (0x43323)")
+        F_43323(m, i)
     elif o == 5:
         F_41f68(m, i)
     elif o == 6:
@@ -4494,6 +4522,13 @@ def F_4334e(m, i):
         F_432f1(m, i)
     else:
         _big_guns(m, i)
+
+
+def F_43323(m, i):
+    """Big ship without order : ship_class 0x15 only : yaw 4 (it turns on itself) and its guns."""
+    if m.o(CLASS, i) == 0x15:
+        m.so(0xBD9A, i, 4)
+        F_2f0ff(m, i)
 
 
 def _big_guns(m, i):

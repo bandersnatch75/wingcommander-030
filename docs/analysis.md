@@ -1876,4 +1876,10 @@ captures every 60 ticks).
 - **Dormant ship (type 1) `0x434cf`** (`0x2b06b`) : `0x27ead(0, s)`, BFC2 + 1 ; beyond 1 000 with BFC2 > 1 000, or
   BFC2 > 200, 1 000 < distance < 4 000, cos > 80 : TYPE = BB8E. `0x42d29` (escort joining) : the enemy within
   10 000 three times nearer than the leader (or the leader dormant) : `0x4567e`, it as target.
-- Not yet : fighters' orders 1, 7, 9 (7-2 : order 9), the big ship of class 0x15 without order (`0x43323`, 12-4).
+- **Order 9 `0x43033`** (escort of the designated ship D3E6) : without it (`0x451dd`) order 0 ; mode 3 : an enemy
+  aiming at it within 3 500 -> combat (`0x46337`) ; within 2 500 of the ship : `0x4573c(3)` ; else maximum speed if an
+  enemy aims at the ship within 9 000, cruise speed otherwise, towards it once its angles are reached (`0x281ac`) ;
+  mode 6 combat ; others mode 3. Met in series 7 mission 1 only, where the ship to escort (group 13) is absent : order 0.
+- **`0x43323`** (big ship without order) : ship_class 0x15 only : yaw 4 (it turns on itself), its guns (`0x2f0ff`) ;
+  series 12 mission 3.
+- Not yet : fighters' orders 1, 7 (met in no mission of the 40 with the model, 2 seeds, NAV 250).

@@ -1714,6 +1714,12 @@ in `CLAUDE.md` (Architecture decisions).
   (fighters' order 9, `0x43033`) and 12-4 (big ship of class 0x15 without order, `0x43323`) still stop. Hatari :
   McAuliffe 2 (a build from series 2 mission 2) : the fight at the Fralthi, hits taken.
 - **aff68** : one run at a time (`build/u68` shared : two runs overwrite each other's binary, false gaps).
+- **Then (the same day) : order 9 (`0x43033`), the big ship of class 0x15 (`0x43323`)** : model and `ia.i` ; the
+  model alone (40 missions, seeds 1 and 3, NAV 250) no longer stops anywhere. aff68 found a 68030 bug of the display
+  (series 12 mission 3, turn 835 : a star of the scenery, image 33 at (-1, 2), missing on the screen) : `scf_out`
+  (pilots.i) gave Z = 0 by `move.l (sp)+,d0`, which sets Z from d0 = y0 : an image partly outside on the left with
+  its top on line 0 of the view was taken as wholly outside, neither drawn nor marked ; now `andi.b #$fb,ccr`. aff68
+  NAV=250 seed 3 : 15 missions (Enyo to series 13) and the TrainSim 1 to 3 : 0 difference ; 12-3 to its end.
 - **2026-11-01 : a ship in close-up (owner : "il ralentit quand un vaisseau est en très gros plan")** : `-DCLOSE_UP=t`
   (autotest, landing.i cu_place ; `CLOSE_D` : distance, default 60) : from turn t the player placed at each turn in
   front of the first ship, facing it : the view filled with it. Hatari's profile of that window : rt_copy 16 %, the
