@@ -2323,14 +2323,17 @@ def F_42c7c(m, i):
 
 
 def F_41f68(m, i):
-    """Order 5, flight : nose towards the top of the world (the bottom for odd i), afterburner one time
+    """Order 5, flight : its leader (C960) fleeing too : its place in the formation (0x44473) ; team 0 : the
+    navigation (0x41ea8) ; else nose towards the top of the world (the bottom for odd i), afterburner one time
     in two or if an enemy is left within 16 000, else maximum speed ; disappears
     (0x286e6) beyond 16 000 from the player."""
     c = m.o(0xC960, i)
-    if not F_451dd(m, c) and m.o(0xAE4C, c) == 5:
-        raise NotModelled("escorte en fuite (0x44473)")
-    if m.o(TEAM, i) == 0:
-        raise NotModelled("navigation (0x41ea8)")
+    if not F_451dd(m, c) and m.o(0xAE4C, c) == 5:   # (its leader fleeing too : its place in the formation)
+        F_44473(m, i)
+        return
+    if m.o(TEAM, i) == 0:                # (team 0 : the navigation, 0x41ea8)
+        F_41ea8(m, i)
+        return
     _aim_vec(m, i, 0, [0, -256 if i & 1 else 256, 0])
     if F_44ee4(m, i) and (percent(m) < 50 or F_45afa(m, i, 16000)):
         F_2f80d(m, i, 40)
@@ -2484,8 +2487,9 @@ def F_427bb(m, i):
 
 
 def F_4310f(m, i):
-    """Decision of a ship at each step : sequencer (0x43e01), then the order (AE4C + 2 i) ;
-    countdown of byte C942 + i."""
+    """Decision of a ship at each step : sequencer (0x43e01), then the order (AE4C + 2 i : table at cs:0x1473 of
+    0x4310f, order + 1 ; order 0 : 0x427bb, its test of team 0 is on the address BE94, never zero) ; countdown of
+    byte C942 + i."""
     if F_43e01(m, i):
         return
     o = m.o(0xAE4C, i)
@@ -2499,8 +2503,16 @@ def F_4310f(m, i):
         F_425d0(m, i)
     elif o == 5:
         F_41f68(m, i)
-    else:
+    elif o == 6:
+        F_42a64(m, i)
+    elif o == 10:
+        F_41ea8(m, i)
+    elif o == -1:
+        F_45eaa(m, i)
+    elif o in (1, 7, 9):
         raise NotModelled("order %d" % o)
+    else:                                # (8, beyond 10 : tactical mode -1, 0x41e94)
+        F_457a6(m, i, -1)
     if m.b(0xC942 + i) > 0:
         m.sb(0xC942 + i, m.b(0xC942 + i) - 1)
 
@@ -4156,8 +4168,8 @@ def F_42caa(m, i, j, d):                 # join j (aim, rarely turn ; afterburne
 
 
 def F_42d29(m, i, j):
-    """Modes 1 and 8 of order 2 : join the leader j ; enemy near -> fight it (0x4567e,
-    not modelled) ; within 5 000 : mode 4 (combat)."""
+    """Modes 1 and 8 of order 2 : join the leader j ; enemy within 10 000, three times nearer than j (or j dormant,
+    type 1) : the group scatters (0x4567e), the enemy as target ; within 5 000 : mode 4 (combat)."""
     d = F_27e1d(m, i, j) & 0xFFFF
     if m.o(TYPE, j) != 1:
         threshold = m16(70 - 15 * maxi(0, mini(4, m.o(PILOT, i))))
@@ -4166,7 +4178,9 @@ def F_42d29(m, i, j):
             return
     e = F_45a56(m, i, 10000)
     if e != -1 and ((m16(m.w(DIST) * 3) & 0xFFFF) < d or m.o(TYPE, j) == 1):
-        raise NotModelled("group combat (0x4567e)")
+        F_4567e(m, i)                    # (the group scatters, the enemy as target)
+        m.sb(TARGET + i, e)
+        return
     if d < 5000:
         F_46337(m, i, j, 4)
     else:
@@ -4445,9 +4459,21 @@ def F_436e0(m, i):
         _aim_and_rush(m, i)
 
 
+def F_434cf(m, s):
+    """Dormant ship (type 1, an ambush) : perception of s by the player (0x27f24 = 0x27ead(0, s)), counter BFC2 + 1 ;
+    beyond 1 000 of him with the counter above 1 000, or the counter above 200 within 1 000 to 4 000 in front of
+    him (cos > 80) : it takes its type (BB8E)."""
+    F_27ead(m, 0, s)
+    m.so(0xBFC2, s, m.o(0xBFC2, s) + 1)
+    d, c = m.w(DIST), m.o(0xBFC2, s)
+    if d > 1000 and c > 1000 or c > 200 and 1000 < d < 4000 and m.w(COS_I) > 0x50:
+        m.so(TYPE, s, m.o(0xBB8E, s))
+
+
 def F_4334e(m, i):
     """Decision of a big ship (type 13) : sequencer, then the order ; without order (-1), nothing
-    except ship_class 0x15 (not modelled) ; 5 : 0x41f68 ; 6 : 0x42a64 ; the others : not modelled."""
+    except ship_class 0x15 (not modelled) ; 5 : 0x41f68 ; 6 : 0x42a64 ; 7 : 0x42ad1 ; 10 : 0x41ea8 ; the
+    others by ship_class : 0xF, 0x10 0x43259 ; 0xE, 0x11 to 0x15 0x432f1 ; else the guns at the target (0x43409)."""
     if F_43e01(m, i):
         return
     o = m.o(0xAE4C, i)
@@ -4458,8 +4484,329 @@ def F_4334e(m, i):
         F_41f68(m, i)
     elif o == 6:
         F_42a64(m, i)
+    elif o == 10:
+        F_41ea8(m, i)
+    elif o == 7:
+        F_42ad1(m, i)
+    elif m.o(CLASS, i) in (0xF, 0x10):
+        F_43259(m, i)
+    elif m.o(CLASS, i) in (0xE, 0x11, 0x12, 0x13, 0x14, 0x15):
+        F_432f1(m, i)
     else:
-        raise NotModelled("order %d of a type 13 (0x4334e)" % o)
+        _big_guns(m, i)
+
+
+def _big_guns(m, i):
+    """0x43409 (the other big ships, other orders) : target C284 (CA4A), absent : the closest enemy within 15 000
+    (0x45a56 -> CA4A) ; stage 0x10 : maximum speed ; target still absent : a new one (0x43e60), else none :
+    stage -1 ; present : the guns (0x2f0ff). Other stage : with CA4A, maximum speed, stage 0x10, CA4A as
+    target, the guns ; else cruise speed."""
+    m.sw(0xCA4A, _s8(m.b(TARGET + i)))
+    if F_451dd(m, m.w(0xCA4A)):
+        F_45a56(m, i, 0x3A98)
+    if m.o(0xC364, i) == 0x10:
+        F_4596c(m, i)
+        if F_451dd(m, _s8(m.b(TARGET + i))):
+            F_43e60(m, i)
+            if F_451dd(m, _s8(m.b(TARGET + i))):
+                F_457fa(m, i, -1)
+        else:
+            F_2f0ff(m, i)
+    elif m.w(0xCA4A) != -1:
+        F_4596c(m, i)
+        m.so(0xC364, i, 0x10)
+        m.sb(TARGET + i, m.w(0xCA4A))
+        F_2f0ff(m, i)
+    else:
+        F_4593e(m, i)
+
+
+def _s8(v):
+    v &= 0xFF
+    return v - 0x100 if v & 0x80 else v
+
+
+def F_431cb(m, i):
+    """Big ship around the point of the current wave (689B + 0x4D C178, radius 68A7 / 2) : its angles reached and
+    beyond radius - 750 : towards the point (beyond the radius) or across it (0x282c9) ; turns bounded to 10."""
+    w = 0x4D * m.w(0xC178)
+    r = m.w(0x68A7 + w) >> 1
+    p = 0x689B + w
+    d = F_27de1(m, i, p)
+    if F_45440(m, i) and m16(r - 750) < d:
+        if d > r:
+            F_28177(m, i, p)
+        else:
+            F_282c9(m, i, p)
+    F_4522e(m, i, 10)
+
+
+def F_281c7(m, i, j):                    # aim away from j (the vector j -> i)
+    _aim_vec(m, i, 0, [s32(a - b) for a, b in zip(m.vec(pv(i)), m.vec(pv(j)))])
+
+
+def F_43259(m, i):
+    """Big ship of ship_class 0xF / 0x10 (carriers) : an enemy aiming at it within 3 000 (0x45cb9 -> CA4A) :
+    maximum speed, CA4A as target, its shots at it (0x2ea1d) ; its angles reached : one time in five a random turn
+    (yaw and roll +-90), else away from it ; no such enemy : cruise speed, the wave's point (0x431cb)."""
+    if F_45cb9(m, i, 0xBB8):
+        F_4596c(m, i)
+        m.sb(TARGET + i, m.w(0xCA4A))
+        F_2ea1d(m, i, m.w(0xCA4A))
+        if F_45440(m, i):
+            if random(m, 4) == 0:
+                m.so(AIMED_YAW, i, F_44de3(m, 0x5A))
+                m.so(AIMED_ROLL, i, F_44de3(m, 0x5A))
+            else:
+                F_281c7(m, i, m.w(0xCA4A))
+    else:
+        F_4593e(m, i)
+        F_431cb(m, i)
+
+
+def F_432f1(m, i):
+    """Big ship of ship_class 0xE, 0x11 to 0x15 (cruisers, destroyers) : its guns (0x2f0ff) : something fired at :
+    no target, half speed ; else cruise speed ; then the wave's point (0x431cb)."""
+    if F_2f0ff(m, i):
+        m.sb(TARGET + i, -1)
+        F_4590e(m, i)
+    else:
+        F_4593e(m, i)
+    F_431cb(m, i)
+
+
+# --- guns of the big ships (0x2f0ff) -----------------------------------------------------------------
+def F_45dcf(m, i, dmax):
+    """Enemies of i (ships of type >= 12, not destroyed, of another team) within dmax : their numbers at AE3C
+    (bytes, -1 at the end), their distances at A9A2 (words) -> their count."""
+    n = 0
+    for s in range(10):
+        if m.o(TYPE, s) < 0xC or m.o(STATE, s) == 9 or m.o(TEAM, s) == m.o(TEAM, i):
+            continue
+        d = F_27e1d(m, i, s)
+        if d < dmax:
+            m.sb(0xAE3C + n, s)
+            m.sw(0xA9A2 + 2 * n, d)
+            n += 1
+    m.sb(0xAE3C + n, -1)
+    return n
+
+
+def _start_point(m, i, n):              # (0x284c7 into a vector of the stack)
+    o = [m.w(0x6302 + 6 * n + 2 * k) for k in range(3)]
+    ax = [m.vec(a + 12 * i) for a in (RIGHT, TOP, FRONT)]
+    return [s32(c + sum(lmul(o[k], ax[k][x]) for k in range(3))) for x, c in enumerate(m.vec(pv(i)))]
+
+
+def _unit(m, v):                         # (0x2754f on a copy)
+    n = s32(m.t.length(v))
+    return [fdiv(c, n) for c in v] if n else v
+
+
+def F_27455(m, a, b):                    # cos(a, b) x 100 (vectors given by value)
+    d = flight.dot(_unit(m, a), _unit(m, b))
+    return cdiv(m16(m16(d) * 100), 0x100)
+
+
+def F_2ee9e(m, pj, pi, t):
+    """Angle test of a gun at t of i (centre pi) at j (centre pj) : cos(pi - pj, pi - t) x 100."""
+    return F_27455(m, [s32(a - b) for a, b in zip(pi, pj)], [s32(a - b) for a, b in zip(pi, t)])
+
+
+def F_2ef57(m, v):                       # v or -v at random
+    return v if random(m, 1) else m16(-v)
+
+
+def F_2ef75(m, a, b, c):                 # +- min(c, random(a) + b), x 256
+    return s32(F_2ef57(m, mini(c, m16(random(m, a) + b))) << 8)
+
+
+def F_2e8ec(m, s, p, n):                 # speed of s towards p, of length n
+    m.svec(SPEED + 12 * s, [s32(a - b) for a, b in zip(p, m.vec(pv(s)))])
+    import asteroids
+    asteroids.F_283ee(m, SPEED + 12 * s, n)
+
+
+def F_2eeee(m, i, s, d, p):
+    """Laser bolt s of i (ship_class 0x1B) towards p : its life 5 to 0x1B steps (d / [55A5] - 5 - random(8)),
+    speed [55A5]."""
+    v = m.w(0x55A5)
+    F_2cacc(m, s, 0x1B, i)
+    r = random(m, 8)
+    m.so(0xBB8E, s, mini(0x1B, maxi(5, m16(cdiv(d, v) - 5 - r))))
+    F_2e8ec(m, s, p, v)
+
+
+def F_2efa6(m, i, d, t):
+    """Shot of a gun of i at its target (C284) at distance d, from t : object s (ship_class 0x30) ; the point aimed :
+    the target + on each axis +-min(1 500, random(max(400, d / 4)) + |speed| x 16) ; random(100) < 40 with
+    the delay BB8E at -1, or < 8 : a laser bolt from t (0x2eeee), the delay 7 + rand() x 10 / 0x8000 ; else a
+    flak burst at the point (0x2e67f, power [55A3]) -> s (-1 : no free place)."""
+    j = _s8(m.b(TARGET + i))
+    s = F_2c918(m, 0x30, i)
+    if s == -1:
+        return -1
+    a = maxi(0x190, m16(d) >> 2)
+    b = m16(F_2d1ed(m, j) << 4)
+    off = [F_2ef75(m, a, b, 0x5DC) for _ in range(3)]
+    p = [s32(x + y) for x, y in zip(m.vec(pv(j)), off)]
+    r = random(m, 100)
+    if m.o(0xBB8E, i) == -1 and r < 0x28 or r < 8:
+        m.svec(pv(s), t)
+        F_2eeee(m, i, s, d, p)
+        m.so(0xBB8E, i, c_rand(m) * 10 // 0x8000 + 7)
+    else:
+        m.svec(pv(s), p)
+        F_2e67f(m, s, m.w(0x55A3))
+    return s
+
+
+def F_2f0ff(m, i):
+    """Guns of a big ship : enemies within 5 000 (0x45dcf) ; none -> 0. Each weapon, one time in three : from
+    its starting point t (0x284c7), an enemy drawn among them : not a laser (0x1B) : fired (0x2f228) one time in
+    15 if the cos of the angle (t, j) x 100 (0x2ee9e) is above 50 ; laser : the first enemy from it with the cos
+    at least 25 (0x2efa6, its distance) ; that enemy as target. -> 1."""
+    n = F_45dcf(m, i, 0x1388) - 1
+    if n == -1:
+        return 0
+    k = -1
+    while True:                          # (the count read again at each weapon : a missile fired can remove its own)
+        k += 1
+        if k >= _s8(m.b(_weapon(i, 0))):
+            break
+        a = _weapon(i, k) + 1
+        if random(m, 2):
+            continue
+        t = _start_point(m, i, m.w(a + 2))
+        r = di = random(m, n)
+        while True:
+            j = _s8(m.b(0xAE3C + di))
+            c = F_2ee9e(m, m.vec(pv(j)), m.vec(pv(i)), t)
+            if m.w(a) != 0x1B:
+                if c > 0x32 and random(m, 0xE) == 0:
+                    m.sb(TARGET + i, j)
+                    F_2f228(m, i, k)
+                break
+            if c >= 0x19:
+                m.sb(TARGET + i, j)
+                F_2efa6(m, i, m.w(0xA9A2 + 2 * di), t)
+                break
+            di += 1
+            if di > n:
+                di = 0
+            if di == r:
+                break
+    return 1
+
+
+# --- order 7 : arrival by a jump (0x42ad1) ----------------------------------------------------------------
+def F_30279(m, i):
+    """Jump in : the flash (like 0x30325) ; a new object of type 0x39 (shooter i) at the place and speed of i,
+    then i : manoeuvre -1, BB8E = 6 ; without a free object : C8AE + i = its ship_class, i becomes the type 0x39."""
+    m.display(0x7A5E, 0xA812, m.b(0x2E17) & 0xFF)
+    m.sw(0xB4, 1)
+    d = F_286b8(m)
+    if d != -1:
+        F_2cacc(m, d, 0x39, i)
+        _copy_vec(m, POS + 0xC * d, POS + 0xC * i)
+        _copy_vec(m, SPEED + 0xC * d, SPEED + 0xC * i)
+        m.so(MANOEUVRE, i, -1)
+        m.so(0xBB8E, i, 6)
+    else:
+        m.sb(0xC8AE + i, m.o(CLASS, i))
+        F_2cacc(m, i, 0x39, i)
+
+
+def F_301d6(m, i):
+    """Arrival of i by a jump : the navigation point of kind 0 of the current wave (0x30190(0, C178)) visited
+    (bit 1, unless the point of the list at its index is of kind 1 : 0x227cf), the next objective if it is the chosen
+    one (0x22ab4) ; i placed at random 2 000 to 5 000 from the player (0x312a4) ; the jump (0x30279) ; maximum
+    speed ; order 10 (team 0) or 0 (0x4573c)."""
+    import instruments
+    di = F_30190(m, 0, m.w(0xC178))
+    if di != -1:
+        if m.w(0xD25B + 0x19 * _s8(m.b(0xC462 + di))) != 1:
+            instruments.F_227cf(m, di, 1)
+        if _s8(m.b(0x660D)) == di:
+            instruments.F_22ab4(m)
+    F_312a4(m, i, 0x7D0, 0x1388)
+    F_30279(m, i)
+    m.sl(SETPOINT + 4 * i, s32(m.o(0xAE60, i) << 8))
+    F_2d20f(m, i)
+    F_4573c(m, i, 10 if m.o(TEAM, i) == 0 else 0)
+
+
+def F_42ad1(m, i):                       # order 7 : stage 7, then the jump in (0x301d6)
+    if m.o(0xC364, i) == 7:
+        F_301d6(m, i)
+    else:
+        F_457fa(m, i, 7)
+
+
+# --- order 10 : navigation along the points (0x41ea8) ----------------------------------------------------
+def F_30190(m, kind, x):                 # first navigation point of the kind (and of byte D25D x, -1 : any)
+    for si in range(_s8(m.b(0xBD18))):
+        if m.w(0xD25B + 0x19 * si) == kind and (x == -1 or _s8(m.b(0xD25D + 0x19 * si)) == x):
+            return si
+    return -1
+
+
+def F_28318(m, i, j):                    # aim along the front of j
+    if j != -1:
+        _aim_vec(m, i, 0, m.vec(FRONT + 12 * j))
+
+
+def F_41d40(m, i):
+    """Order 10, stage 0 (0x462c6 ; own orders 5 only) : the leader (662C) beyond 16 000 of the player disappears
+    (0x286e6) ; big ship : cruise speed, else afterburner when below the maximum speed (0x2f80d) ; towards its
+    point (CA6A + 0xC i) ; the order's point (ADC4) : within 5 000, stage 8, state 5, stopped ; another :
+    within 1 500, that navigation point visited (bit 1, unless of kind 1 : 0x227cf), the next point (0x46164)."""
+    if F_462c6(m, i, 0):
+        return
+    if m.b(0xC236 + i) & 7 != 5:
+        return
+    if i == m.w(0x662C) and F_27e1d(m, i, 0) > 0x3E80:
+        F_286e6(m, i)
+    if m.o(TYPE, i) == 13:
+        F_4593e(m, i)
+    elif F_44ee4(m, i):
+        F_2f80d(m, i, 10)
+    p = 0xCA6A + 0xC * i
+    if F_45440(m, i):
+        F_28177(m, i, p)
+    d = F_27de1(m, i, p)
+    if F_26ec9(m, p, 0xADC4 + 0xC * i):
+        if d < 0x1388:
+            F_457fa(m, i, 8)
+            F_4588f(m, i, 5)
+            m.svec(SPEED + 12 * i, [0, 0, 0])
+    elif d < 0x5DC:
+        n = _s8(m.b(0xC462 + _s8(m.b(0xC8AE + i))))
+        if m.w(0xD25B + 0x19 * n) != 1:
+            import instruments
+            instruments.F_227cf(m, n, 1)
+        F_46164(m, i, p)
+
+
+def F_41ea8(m, i):
+    """Order 10 (and 5 of team 0 : 0x41f68) by the stage C364 : -1 : stage 0 ; team 0 with order 5 : its point =
+    the first navigation point of kind 1 (0x30190) ; else the first of the list (0x4624e) ; 0 : 0x41d40 ; 8 : its
+    angles reached, aims along the leader of the wave's ship (955E : 0x45353, 0x28318) ; others : tactical mode -1
+    (0x41e94)."""
+    st = m.o(0xC364, i)
+    if st == -1:
+        F_457fa(m, i, 0)
+        if m.o(TEAM, i) == 0 and m.o(0xAE4C, i) == 5:
+            _copy_vec(m, 0xCA6A + 0xC * i, 0xD263 + 0x19 * F_30190(m, 1, -1))
+        else:
+            F_4624e(m, i, 0xCA6A + 0xC * i)
+    elif st == 0:
+        F_41d40(m, i)
+    elif st == 8:
+        if F_45440(m, i):
+            F_28318(m, i, F_45353(m, m.w(0x955E)))
+    else:
+        F_457a6(m, i, -1)
 
 
 # --- order 6 : travel along the navigation points, then jump out (transport of Enyo 2) ---------------
@@ -4697,7 +5044,8 @@ def F_2b06b(m):
     for i in range(61):
         t = m.o(TYPE, i)
         if t == 1:
-            raise NotModelled("object of type 1 (0x434cf)")
+            F_434cf(m, i)
+            continue
         if t <= 3:
             continue
         F_2b67b(m, i)

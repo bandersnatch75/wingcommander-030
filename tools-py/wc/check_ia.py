@@ -7,7 +7,8 @@
 # (offsets in hex ; default : all). -m : at each entry into 0x477e8, manoeuvre forced (stage
 # 0) if the ship has another one : to check those the TrainSim does not choose ; -t : the
 # player aims at the opponent (mouse on its position on the screen) and fires (button held) ; -c : every
-# 60 steps, the opponent is placed against the player (impact of ships) ; -a N : key A (auto
+# 60 steps, the opponent is placed against the player (impact of ships) ; -v N : every N steps, the player at the
+# chosen navigation point ; -a N : key A (auto
 # pilot) at step N ; -e N : Ctrl E (ejection) at step N ; -l N : at step N, player placed in front of
 # the carrier (radius + 400), facing it, B8 / C9C = 1 (landing) ; -g : functions of the overlays
 # recognised at each instruction (slow ; overlays moved after their reading) ; -q : no random keys or mouse (the path of the script) ; -p : hooks placed before
@@ -141,6 +142,12 @@ FUNCTIONS = {
     # roots
     0x42C7C: (ia.F_42c7c, 1, 0), 0x41F68: (ia.F_41f68, 1, 0), 0x421AC: (ia.F_421ac, 2, 0),
     0x42DF7: (ia.F_42df7, 1, 0), 0x4310F: (ia.F_4310f, 1, 0),
+    # big ships (orders 0, 7, 10 ; their guns), dormant ships (2026-11-01)
+    0x4334E: (ia.F_4334e, 1, 0), 0x2F0FF: (ia.F_2f0ff, 1, 16), 0x45DCF: (ia.F_45dcf, 2, 16),
+    0x431CB: (ia.F_431cb, 1, 0), 0x43259: (ia.F_43259, 1, 0), 0x432F1: (ia.F_432f1, 1, 0),
+    0x281C7: (ia.F_281c7, 2, 0), 0x41EA8: (ia.F_41ea8, 1, 0), 0x41D40: (ia.F_41d40, 1, 0),
+    0x30190: (ia.F_30190, 2, 16), 0x28318: (ia.F_28318, 2, 0), 0x42AD1: (ia.F_42ad1, 1, 0),
+    0x301D6: (ia.F_301d6, 1, 0), 0x30279: (ia.F_30279, 1, 0), 0x434CF: (ia.F_434cf, 1, 0),
     # collisions and damage
     0x8EE0: (ia.F_8ee0, 2, 16), 0x28434: (ia.F_28434, 1, 16),
     # lifetime, explosions
@@ -303,10 +310,13 @@ def main():
     auto, everywhere_g, quiet, eject, landing = None, False, False, None, None
     radio_keys = []                      # (-r "N:key,N:key" : keys pressed at step N of the record ;
                                          #  "N:a+b" : b 150 ticks after a, the map of N suspending the flight)
-    near = None
+    near, visit = None, None
     while a[:1] in (["-m"], ["-t"], ["-c"], ["-k"], ["-p"], ["-s"], ["-a"], ["-g"], ["-q"], ["-e"], ["-l"],
-                    ["-r"], ["-n"]):
-        if a[0] == "-r":
+                    ["-r"], ["-n"], ["-v"]):
+        if a[0] == "-v":                 # every N steps, the player at the chosen navigation point (like
+            visit = int(a[1])            #  aff68 NAV=N : 800 before it)
+            a = a[2:]
+        elif a[0] == "-r":
             radio_keys = sorted((int(x.split(":")[0]), x.split(":")[1]) for x in a[1].split(","))
             a = a[2:]
         elif a[0] == "-a":                 # autopilot : key A at step N of the recording
@@ -810,9 +820,10 @@ def main():
     def wait_empty():                  # (true if a checked call is in progress)
         return any(v for v in waiting.values()) or wait_disp or before_site or wait_ent
 
-    last_impact = [None]
+    last_impact, last_visit = [None], [None]
     rate = [b.step, b.ticks, 0]               # (RATE=1 : steps of the original per second, at 4 000 cycles)
-    while b.step < p0 + npas and b.ticks < t0 + 8 * npas and b.done is None:
+    budget = int(__import__("os").environ.get("MAX_TICKS", 8 * npas))   # (MAX_TICKS : a long path before the flight)
+    while b.step < p0 + npas and b.ticks < t0 + budget and b.done is None:
         if RATE and b.ticks - rate[1] >= 60:
             rate[2] += 1
             print(f"RATE second {rate[2]} : {b.step - rate[0]} steps", flush=True)
@@ -868,6 +879,13 @@ def main():
         if near is not None and b.step >= p0 + near:
             place_landing(b, ds, int(__import__("os").environ.get("NEAR_GAP", "3000")), False)
             near = None
+        if visit and (b.step - p0) % visit == visit // 2 and last_visit[0] != b.step:
+            last_visit[0] = b.step
+            g = bytes(b.mu.mem_read(ds, 0x10000))
+            n = struct.unpack_from("<b", g, 0x660D)[0]
+            if 0 <= n < struct.unpack_from("<b", g, 0xBD18)[0]:
+                x, y, z = struct.unpack_from("<3i", g, 0xD263 + 0x19 * n)
+                b.mu.mem_write(ds + ia.pv(0), struct.pack("<3i", x, y, z - 800))
         if landing is not None and b.step >= p0 + landing:
             place_landing(b, ds)
             landing = None

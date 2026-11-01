@@ -1840,3 +1840,40 @@ captures every 60 ticks).
   (`496D`), its +2 = [496F] = 0x200 (not 0xD) ; no pointer at +1 : nothing.
 - **BRIEFING.000** : blocks 43 and 47 empty (series 10 mission 3, 11 mission 3 : no such missions) ; block 44 (series
   11 mission 0) : the talks of the two pilots (parts 6, 8) are their END line alone, its texts past the block.
+
+## Big ships' orders, their guns, the dormant ships (2026-11-01)
+- **`0x4334e`** (decision of a type 13 ; table at cs:0x1777, cs = 0x41d40, order + 1) : -1 `0x43323`, 5 `0x41f68`, 6
+  `0x42a64`, 7 `0x42ad1`, 10 `0x41ea8` ; the others (0 to 4, 8, 9) by ship_class : 0xF, 0x10 (carriers) `0x43259`
+  ; 0xE, 0x11 to 0x15 `0x432f1` ; else `0x43409` (CA4A = target, absent : the closest enemy within 15 000
+  `0x45a56` ; stage 0x10 : maximum speed, target lost : `0x43e60`, still none : stage -1 ; else the guns
+  `0x2f0ff` ; another stage : with CA4A, maximum speed, stage 0x10, the guns ; else cruise speed).
+  Fighters (`0x4310f`, table at cs:0x1473) : -1 `0x45eaa`, 0 `0x427bb` (its test of team 0 is on the address
+  BE94 : never taken), 1 `0x42b7e`, 2 `0x42df7`, 3 `0x42ee7`, 4 `0x425d0`, 5 `0x41f68`, 6 `0x42a64`, 7 `0x42ad1`, 9
+  `0x43033`, 10 `0x41ea8`, others `0x41e94`.
+- **`0x43259`** : an enemy aiming at it within 3 000 (`0x45cb9`) : maximum speed, it as target, its shots
+  (`0x2ea1d`), its angles reached : one time in five yaw and roll `0x44de3(90)`, else away from it (`0x281c7`) ;
+  else cruise speed and `0x431cb` (around the point of the wave C178 : beyond radius / 2 - 750, towards it or
+  across it `0x282c9` ; `0x4522e(10)`). **`0x432f1`** : the guns ; fired : no target, half speed ; else cruise ;
+  `0x431cb`.
+- **Guns `0x2f0ff`** : enemies within 5 000 (`0x45dcf` : AE3C bytes, A9A2 distances) ; each weapon (count C472 +
+  0x33 i read again each time) one time in three (`0x86b6(2)` = 0) : its starting point t (`0x284c7`), an enemy
+  drawn (`0x86b6(n - 1)`), cos(pi - pj, pi - t) x 100 (`0x2ee9e` -> `0x27455` : both normalised, `0x273f4`,
+  x 100 on 16 bits, `idiv` 256) : not a laser (0x1B) : > 50 and one time in 15 : `0x2f228` ; laser : the first
+  enemy from it with >= 25 : `0x2efa6`. **`0x2efa6`** : object of class 0x30 (`0x2c918`) ; point = target + on each
+  axis +- min(1 500, random(max(400, d / 4)) + |speed| x 16) (`0x2ef75`, `0x2ef57`) ; random(100) < 40 with BB8E =
+  -1, or < 8 : laser bolt (`0x2eeee` : class 0x1B, life clamp(d / [55A5] - 5 - random(8), 5, 0x1B), speed [55A5]
+  towards the point `0x2e8ec`), the shooter's delay 7 + rand() x 10 / 0x8000 ; else flak : `0x2e67f(s, [55A3])`.
+- **Order 10 `0x41ea8`** (also order 5 of team 0 in `0x41f68`, whose leader fleeing : `0x44473`) : stage -1 : stage 0,
+  its point = the first navigation point of kind 1 (`0x30190(1, -1)`) for team 0 in order 5, else `0x4624e` ; 0
+  `0x41d40` (`0x462c6` ; own orders 5 ; the leader 662C beyond 16 000 : `0x286e6` ; type 13 cruise speed, else
+  afterburner below the maximum ; towards CA6A ; the order's point within 5 000 : stage 8, state 5, stopped ;
+  another within 1 500 : the point visited `0x227cf` unless of kind 1, `0x46164`) ; 8 : along the front of the
+  leader of 955E (`0x45353`, `0x28318`) ; others `0x41e94`.
+- **Order 7 `0x42ad1`** : stage 7 then the jump in `0x301d6` : the point of kind 0 of wave C178 visited (`0x227cf`,
+  unless the point of C462 at its index is of kind 1), `0x22ab4` if chosen ; `0x312a4(i, 2 000, 5 000)` ; `0x30279`
+  (flash, a type 0x39 object at its place, manoeuvre -1, BB8E = 6 ; no room : C8AE + i = class) ; setpoint the
+  maximum speed (`0x2d20f`) ; order 10 (team 0) or 0.
+- **Dormant ship (type 1) `0x434cf`** (`0x2b06b`) : `0x27ead(0, s)`, BFC2 + 1 ; beyond 1 000 with BFC2 > 1 000, or
+  BFC2 > 200, 1 000 < distance < 4 000, cos > 80 : TYPE = BB8E. `0x42d29` (escort joining) : the enemy within
+  10 000 three times nearer than the leader (or the leader dormant) : `0x4567e`, it as target.
+- Not yet : fighters' orders 1, 7, 9 (7-2 : order 9), the big ship of class 0x15 without order (`0x43323`, 12-4).

@@ -357,7 +357,9 @@ F_6f38:					;  calls them, does nothing without a card : 772C = 0)
 	moveq	#0,d0
 	rts
 nav_22bb7:				; (instruments.i : not here ; order 6 of a transport, campaign only :
-	NONMOD	207			;  not in the TrainSim)
+nav_22ab4:				;  not in the TrainSim ; 0x22ab4 and 0x2d20f (autopilot.i) : the jump in
+F_2d20f:				;  of a big ship, order 7)
+	NONMOD	207
 
 	section	data
 name:	dc.b	"IAT.BIN",0

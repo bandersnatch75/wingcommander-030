@@ -192,6 +192,7 @@ GLOBALS = (
     # names, counters, frame, symbols of the types, orders
     (0x1114, 2, 2), (0x95C6, 2, 2), (0x95CA, 20, 2), (0x95F2, 4 * 20, 2), (0x96B6, 4 * 23, 2),
     (0x1180, 2, 2), (0x117C, 1, 4), (0x1118, 5 * 8, 2), (0x1192, 11, 2),
+    (0xA9A2, 10, 2),                               # distances of the enemies of the guns (0x45dcf)
     # introduction (intro.py) : the musicians' letters (pointers) and places, the blocks, the music's
     # position, 2E14
     (0x39C9, 10, 2), (0x39DD, 4 * 10, 2), (0x9E66, 14, 4), (0x7730, 1, 2), (0x2E14, 1, 2),

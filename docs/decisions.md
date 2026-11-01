@@ -1687,6 +1687,33 @@ in `CLAUDE.md` (Architecture decisions).
   (pilots.i vw_check, after each su_copy : every segment of the entry, the screen against the view ; BENCH :
   `MEASURE VW n`) : that test 60, su_draw_m 0 (VOLMFR's fight, the TrainSim with the score above and in the view,
   the campaign's autopilot). To use for every change of the marks.
+
+## 2026-11-01 : big ships' orders, their guns, the dormant ships
+- **What stopped the missions after Enyo** (the model with the player brought to each navigation point,
+  `NAV=250`, 40 missions) : big ships' order 0 (cruisers, carriers, the others : `0x4334e` by ship_class), 7 (the jump
+  in) and 10 (navigation) ; the fighters' orders -1, 6, 10 (`0x4310f`) ; order 5 of team 0 and of an escort whose
+  leader flees ; the dormant ships (type 1, ambushes : `0x434cf`) ; the group combat called by the escort's join
+  (`0x42d29`, `0x4567e` already modelled).
+- **Done** (analysis.md "Big ships' orders...") : model `ia.py` (`F_4334e`, `_big_guns`, `F_43259`, `F_432f1`,
+  `F_431cb`, `F_281c7`, the guns `F_2f0ff` / `F_45dcf` / `F_2efa6` / `F_2eeee` / `F_2ef75` / `F_27455`, order 10
+  `F_41ea8` / `F_41d40` / `F_30190` / `F_28318`, order 7 `F_42ad1` / `F_301d6` / `F_30279`, `F_434cf`, `F_4310f`,
+  `F_41f68`, `F_42d29`) ; 68030 `ia.i` (the same, `cos_vec100` : 0x27455's division towards zero ; the jump in's
+  flash by the jump out's display, the same effect), `combat.i` (type 1 in `F_2b06b`) ; state map : A9A2 (the
+  distances of the guns, 10 words) ; IAT.PRG : stubs `nav_22ab4`, `F_2d20f` (campaign only).
+- **Found** : the guns read the weapon count again at each weapon (a missile fired removes its own) : the model had
+  it once (aff68 found it, McAuliffe 2 turn 572).
+- **Checked** : against the original, `check_ia.py -g -q -v 120` (new `-v N` : the player at the chosen navigation
+  point every N steps) on McAuliffe 2, 3, Brimstone 2, 3, Chengdu 1, series 13 mission 2 (600 steps each) : every new
+  function 0 gap (0x4334e up to 944 calls, 0x43259, 0x431cb 64, 0x41ea8 130, 0x41d40 129, 0x434cf 538, 0x42d29
+  188) ; the only gaps : the player's position written by `-v` in the middle of a call spanning a tick (artefact).
+  The guns (`0x2f0ff`, `0x45dcf`, `0x432f1`) never ran in those runs : not checked against the original yet
+  (McAuliffe 2 at the Fralthi : `-g` needs more than 9 000 ticks before the take-off, over an hour ; to redo with
+  `MAX_TICKS=30000`) ; they are checked 68030 against the model only.
+  68030 against the model, aff68 `NAV=250` seed 3, 2 500 turns : McAuliffe 1 to 3, Gateway 3, Brimstone 2, 3, Chengdu
+  1, 2, series 7-1, 8-1, 11-3, 12-1, 13-1, 13-2, Enyo 2 : 0 difference. The model, 40 missions (2 seeds) : only 7-2
+  (fighters' order 9, `0x43033`) and 12-4 (big ship of class 0x15 without order, `0x43323`) still stop. Hatari :
+  McAuliffe 2 (a build from series 2 mission 2) : the fight at the Fralthi, hits taken.
+- **aff68** : one run at a time (`build/u68` shared : two runs overwrite each other's binary, false gaps).
 - **2026-11-01 : a ship in close-up (owner : "il ralentit quand un vaisseau est en très gros plan")** : `-DCLOSE_UP=t`
   (autotest, landing.i cu_place ; `CLOSE_D` : distance, default 60) : from turn t the player placed at each turn in
   front of the first ship, facing it : the view filled with it. Hatari's profile of that window : rt_copy 16 %, the

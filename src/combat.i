@@ -4881,7 +4881,9 @@ F_2b06b:
 	move.w	O_TYPE(a5,d7.w),d0
 	cmp.w	#1,d0
 	bne	.a
-	NONMOD	92
+	move.w	d4,d0			; (a dormant ship : 0x434cf)
+	bsr	F_434cf
+	bra	.n1
 .a:	cmp.w	#3,d0
 	ble	.n1
 	move.w	d4,d0

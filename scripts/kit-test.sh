@@ -124,8 +124,8 @@ V24 The campaign after Enyo (since 2026-11-01 : the 40 missions in WCDATA\MISSIO
     VOLC2.PRG McAuliffe (Scimitar), VOLC3.PRG Gateway (Hornet), VOLC4.PRG Gimle (Raptor, Rapier),
     VOLC5.PRG Brimstone (Scimitar), VOLC6.PRG Chengdu (Hornet). Fly each mission to its end if you can (CT60 :
     land, debriefing, next mission). Note : the cockpit, the enemies, a "Branch not modelled n" (n), a freeze.
-    Expected stops (not done yet) : McAuliffe 2, Brimstone 2 and 3, Chengdu 1 (big ships), McAuliffe 3,
-    Gateway 3, Chengdu 2 ; clean to the end : McAuliffe 1, Gateway 1 and 2, Gimle 1 to 3, Brimstone 1, Chengdu 3.
+    Since 2026-11-01 every mission of these series should play to its end : the capital ships (Fralthi, the
+    carriers) fire their lasers and flak, ships jump in, ambushes appear ; a "Branch not modelled n" : note n.
     The end of a series stops on "Branch not modelled 205 / 206" (the medal,
     the cinematic between two systems : not done yet) : expected.
 V26 VOLOF.PRG : the colonel's office at once (like after Enyo 2 won with a promotion), then the bar of McAuliffe :

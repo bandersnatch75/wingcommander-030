@@ -136,7 +136,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   (`src/intro.i`, model `intro.py`, `check_intro.py [-n]` against the original, `INTRO=1 aff68.py 0 1` ;
   `-DNO_INTRO` : without), then the attract demo (`src/attract.i`, model `attract.py`, `DEMO=n aff68.py 0 1` :
   a key at the n-th check ; `check_ia.py -q -s tools-py/wc/scripts/demo.txt N` against the original) ; `KEYS="t:code,..." aff68.py` : keys at turn t ("c1f" : with Ctrl ; Ctrl S, Ctrl M : sound effects,
-  music off / on) ; `check_ia.py -r "step:key"` (`-n N` : near the carrier at step N, it as target, no clearance : `NEAR_GAP`, 8 000 ; `NEAR_VISIT=k,...` points visited ; `SHOT=file.png` : the bench's screen at the end ; landing requested : `-n 20 -r "45:c,55:2,65:1"`),
+  music off / on) ; `check_ia.py -r "step:key"` (`-v N` : every N steps the player at the chosen navigation point, like aff68 NAV ; `-n N` : near the carrier at step N, it as target, no clearance : `NEAR_GAP`, 8 000 ; `NEAR_VISIT=k,...` points visited ; `SHOT=file.png` : the bench's screen at the end ; landing requested : `-n 20 -r "45:c,55:2,65:1"`),
   `check_pc.py -k "step:key"` (bench.KEYS : f1-f12...) ; the sound on a Roland MT-32 : model
   `tools-py/wc/music.py` (the sequencer and the sound effects of WC.EXE, the Roland driver of STRAX.DRV),
   `check_music.py [-s SCRIPT] [-6] TICKS` against the original (the bench's MPU-401, `BENCH_CFG="v r904 z"` ;
@@ -214,7 +214,8 @@ Old (French) names -> new : `docs/english-names.txt`.
   Relaunch (DSP by Dsp_ExecBoot, stop command 8 at the exit) : `RELVOLG.PRG` (twice `VOLRG.PRG`,
   `-DNO_WAIT`). Internal P of the DSP : hot routines before `end_int` (< $200, checked by dsp.py).
   `scripts/profile_flight.sh [START [END [N]]]` : Hatari's profiler in flight (`-DPROFILE`).
-  **68030 display against the world of the Falcon in Python** : `tools-py/wc/aff68.py [OPPONENT
+  **68030 display against the world of the Falcon in Python** (one run at a time : it assembles into `build/u68`, two runs
+  overwrite each other's binary and show false gaps) : `tools-py/wc/aff68.py [OPPONENT
   [TURNS [SEED]]] [-i FILE.png]` (Unicorn, ~15 s for 1 000 turns : DGROUP, screen, view, heap,
   DAC compared with `world.py` after the stage and each turn ; `KEEP=start-end` : writes into the
   DGROUP with the routine ; campaign : `AUTO=n` key A at turn n (images of the cinematics compared ;

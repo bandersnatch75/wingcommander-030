@@ -4117,11 +4117,15 @@ F_41f68:
 	OW	O_ORDER,d5,d0
 	cmp.w	#5,d0
 	bne	.a
-	NONMOD	4
+	move.w	d4,d0			; (its leader fleeing too : its place in the formation)
+	bsr	F_44473
+	bra	.f
 .a:	OW	O_TEAM,d4,d0
 	tst.w	d0
 	bne	.b
-	NONMOD	5
+	move.w	d4,d0			; (team 0 : the navigation)
+	bsr	F_41ea8
+	bra	.f
 .b:	lea	-12(sp),sp
 	move.l	sp,a0
 	bsr	v_zero
@@ -4236,9 +4240,34 @@ F_4310f:
 	bsr	F_425d0
 	bra	.c
 .o5:	cmp.w	#5,d0
-	bne	.nm
+	bne	.o6
 	move.w	d4,d0
 	bsr	F_41f68
+	bra	.c
+.o6:	cmp.w	#6,d0
+	bne	.o10
+	move.w	d4,d0
+	bsr	F_42a64
+	bra	.c
+.o10:	cmp.w	#10,d0
+	bne	.om
+	move.w	d4,d0
+	bsr	F_41ea8
+	bra	.c
+.om:	cmp.w	#-1,d0
+	bne	.o1
+	move.w	d4,d0
+	bsr	F_45eaa
+	bra	.c
+.o1:	cmp.w	#1,d0			; (1, 7, 9 : not modelled ; 8, beyond 10 : tactical mode -1, 0x41e94)
+	beq	.nm
+	cmp.w	#7,d0
+	beq	.nm
+	cmp.w	#9,d0
+	beq	.nm
+	move.w	d4,d0
+	moveq	#-1,d1
+	bsr	F_457a6
 .c:	tst.b	O_C942(a5,d4.w)
 	ble	.f
 	subq.b	#1,O_C942(a5,d4.w)
@@ -5031,8 +5060,8 @@ F_42ee7:
 	bsr	F_457a6
 .f:	LEAVE
 ; d0.w = i : decision of a big ship (type 13) : sequencer, then the order ; without order (-1) :
-; nothing, except class 0x15 (not modelled) ; 5 : 0x41f68 ; 6 : 0x42a64 ; the others : not modelled
-; (0x4334e).
+; nothing, except class 0x15 (not modelled) ; 5 : 0x41f68 ; 6 : 0x42a64 ; 7 : 0x42ad1 ; 10 : 0x41ea8 ; the others
+; by class : 0xF, 0x10 0x43259 ; 0xE, 0x11 to 0x15 0x432f1 ; else the guns at the target (0x4334e).
 F_4334e:
 	move.l	d4,-(sp)
 	move.w	d0,d4
@@ -5052,12 +5081,790 @@ F_4334e:
 	bsr	F_41f68
 	bra	.f
 .o6:	cmp.w	#6,d0
-	bne	.nm
+	bne	.o7
 	move.w	d4,d0
 	bsr	F_42a64
+	bra	.f
+.o7:	cmp.w	#7,d0
+	bne	.o10
+	move.w	d4,d0
+	bsr	F_42ad1
+	bra	.f
+.o10:	cmp.w	#10,d0
+	bne	.cl
+	move.w	d4,d0
+	bsr	F_41ea8
+	bra	.f
+.cl:	OW	O_CLASS,d4,d0		; the other orders by class : 0xF, 0x10 ; 0xE, 0x11 to 0x15 ; the others
+	cmp.w	#$f,d0
+	beq	.cf
+	cmp.w	#$10,d0
+	bne	.ce
+.cf:	move.w	d4,d0
+	bsr	F_43259
+	bra	.f
+.ce:	cmp.w	#$e,d0
+	beq	.cg
+	cmp.w	#$11,d0
+	blt	.cx
+	cmp.w	#$15,d0
+	bgt	.cx
+.cg:	move.w	d4,d0
+	bsr	F_432f1
+	bra	.f
+.cx:	move.w	d4,d0
+	bsr	big_guns
 .f:	move.l	(sp)+,d4
 	rts
-.nm:	NONMOD	12			; order of a big ship (0x4334e)
+
+; d0.w = i : the other big ships, the other orders (0x43409 in 0x4334e) : target C284 (CA4A), absent : the closest
+; enemy within 15 000 (0x45a56 -> CA4A) ; stage 0x10 : maximum speed ; target still absent : a new one
+; (0x43e60), else none : stage -1 ; present : the guns (0x2f0ff). Other stage : with CA4A, maximum speed,
+; stage 0x10, CA4A as target, the guns ; else cruise speed.
+big_guns:
+	ENTER
+	move.w	d0,d4
+	OB	O_TARGET,d4,d0
+	move.w	d0,G_CA4A(a5)
+	bsr	F_451dd
+	tst.w	d0
+	beq.s	.a
+	move.w	d4,d0
+	move.w	#$3a98,d1
+	bsr	F_45a56
+.a:	OW	O_C364,d4,d0
+	cmp.w	#$10,d0
+	bne.s	.b
+	move.w	d4,d0
+	bsr	F_4596c
+	OB	O_TARGET,d4,d0
+	bsr	F_451dd
+	tst.w	d0
+	beq.s	.g
+	move.w	d4,d0
+	bsr	F_43e60
+	OB	O_TARGET,d4,d0
+	bsr	F_451dd
+	tst.w	d0
+	beq.s	.f
+	move.w	d4,d0
+	moveq	#-1,d1
+	bsr	F_457fa
+	bra.s	.f
+.b:	cmp.w	#-1,G_CA4A(a5)
+	beq.s	.c
+	move.w	d4,d0
+	bsr	F_4596c
+	OWS	O_C364,d4,#$10,d0
+	move.w	G_CA4A(a5),d0
+	OBS	O_TARGET,d4,d0,d1
+.g:	move.w	d4,d0
+	bsr	F_2f0ff
+	bra.s	.f
+.c:	move.w	d4,d0
+	bsr	F_4593e
+.f:	LEAVE
+
+; d0.w = i : big ship around the point of the current wave (689B + 0x4D C178, radius 68A7 / 2) : its angles
+; reached and beyond radius - 750 : towards the point (beyond the radius) or across it (0x282c9) ; turns
+; bounded to 10 (0x431cb).
+F_431cb:
+	ENTER
+	move.w	d0,d4
+	move.w	$c178(a5),d0
+	muls.w	#$4d,d0
+	lea	$689b(a5,d0.l),a2
+	move.w	$68a7(a5,d0.l),d5
+	asr.w	#1,d5			; r
+	move.w	d4,d0
+	move.l	a2,a0
+	bsr	F_27de1
+	move.w	d0,d6			; d
+	move.w	d4,d0
+	bsr	F_45440
+	tst.w	d0
+	beq.s	.b
+	move.w	d5,d0
+	sub.w	#750,d0
+	cmp.w	d6,d0
+	bge.s	.b
+	move.w	d4,d0
+	move.l	a2,a0
+	cmp.w	d5,d6
+	ble.s	.c
+	bsr	p_aim_point
+	bra.s	.b
+.c:	bsr	F_282c9
+.b:	move.w	d4,d0
+	moveq	#10,d1
+	bsr	F_4522e
+	LEAVE
+
+; d0.w = i, d1.w = j : aim away from j (the vector j -> i) (0x281c7).
+F_281c7:
+	movem.l	d4-d5,-(sp)
+	lea	-12(sp),sp
+	move.w	d0,d4
+	move.w	d1,d5
+	OV	O_POS,d4,a0,d0
+	move.l	sp,a1
+	bsr	v_copy
+	OV	O_POS,d5,a0,d0
+	move.l	sp,a1
+	bsr	v_minus
+	move.w	d4,d0
+	moveq	#0,d1
+	move.l	sp,a0
+	bsr	p_aim_vec
+	lea	12(sp),sp
+	movem.l	(sp)+,d4-d5
+	rts
+
+; d0.w = i : big ship of class 0xF / 0x10 (carriers) (0x43259) : an enemy aiming at it within 3 000 (0x45cb9 ->
+; CA4A) : maximum speed, CA4A as target, its shots at it (0x2ea1d) ; its angles reached : one time in five a
+; random turn (yaw and roll +-90), else away from it ; no such enemy : cruise speed, the wave's point (0x431cb).
+F_43259:
+	ENTER
+	move.w	d0,d4
+	move.w	#$bb8,d1
+	bsr	F_45cb9
+	tst.w	d0
+	beq	.n
+	move.w	d4,d0
+	bsr	F_4596c
+	move.w	G_CA4A(a5),d0
+	OBS	O_TARGET,d4,d0,d1
+	move.w	d4,d0
+	move.w	G_CA4A(a5),d1
+	bsr	F_2ea1d
+	move.w	d4,d0
+	bsr	F_45440
+	tst.w	d0
+	beq.s	.f
+	moveq	#4,d0
+	bsr	m_random
+	tst.w	d0
+	bne.s	.a
+	moveq	#$5a,d0
+	bsr	F_44de3
+	OWS	O_AIMED_L,d4,d0,d1
+	moveq	#$5a,d0
+	bsr	F_44de3
+	OWS	O_AIMED_R,d4,d0,d1
+	bra.s	.f
+.a:	move.w	d4,d0
+	move.w	G_CA4A(a5),d1
+	bsr	F_281c7
+	bra.s	.f
+.n:	move.w	d4,d0
+	bsr	F_4593e
+	move.w	d4,d0
+	bsr	F_431cb
+.f:	LEAVE
+
+; d0.w = i : big ship of class 0xE, 0x11 to 0x15 (cruisers, destroyers) (0x432f1) : its guns (0x2f0ff) : something
+; fired at : no target, half speed ; else cruise speed ; then the wave's point (0x431cb).
+F_432f1:
+	move.l	d4,-(sp)
+	move.w	d0,d4
+	bsr	F_2f0ff
+	tst.w	d0
+	beq.s	.n
+	OBS	O_TARGET,d4,#-1,d0
+	move.w	d4,d0
+	bsr	F_4590e
+	bra.s	.p
+.n:	move.w	d4,d0
+	bsr	F_4593e
+.p:	move.w	d4,d0
+	bsr	F_431cb
+	move.l	(sp)+,d4
+	rts
+
+; --- guns of the big ships (0x2f0ff) ------------------------------------------------------------------
+; d0.w = i, d1.w = dmax -> d0 = count of the enemies of i (ships of type >= 12, not destroyed, of another team)
+; within dmax : their numbers at AE3C (bytes, -1 at the end), their distances at A9A2 (words) (0x45dcf).
+F_45dcf:
+	ENTER
+	move.w	d0,d4
+	move.w	d1,d5
+	moveq	#0,d6			; n
+	moveq	#0,d7			; s
+.l:	OW	O_TYPE,d7,d0
+	cmp.w	#$c,d0
+	blt.s	.n
+	OW	O_STATE,d7,d0
+	cmp.w	#9,d0
+	beq.s	.n
+	OW	O_TEAM,d7,d0
+	OW	O_TEAM,d4,d1
+	cmp.w	d1,d0
+	beq.s	.n
+	move.w	d4,d0
+	move.w	d7,d1
+	bsr	F_27e1d
+	cmp.w	d5,d0
+	bge.s	.n
+	move.b	d7,G_GROUP(a5,d6.w)
+	move.w	d6,d1
+	add.w	d1,d1
+	move.w	d0,$a9a2(a5,d1.w)
+	addq.w	#1,d6
+.n:	addq.w	#1,d7
+	cmp.w	#10,d7
+	blt.s	.l
+	move.b	#-1,G_GROUP(a5,d6.w)
+	move.w	d6,d0
+	ext.l	d0
+	LEAVE
+
+; a0, a1 = vectors (normalised in place : copies) -> d0 = cos x 100 (0x27455 : 0x2754f twice, 0x273f4 ; the
+; product kept on 16 bits, / 256 towards zero ; cos100 : the perception's, / 256 by a shift).
+cos_vec100:
+	move.l	a1,-(sp)
+	bsr	m_norm
+	move.l	a0,-(sp)
+	move.l	4(sp),a0
+	bsr	m_norm
+	move.l	(sp)+,a0
+	move.l	(sp)+,a1
+	bsr	m_scal
+	muls.w	#100,d0
+	ext.l	d0
+	divs.w	#256,d0
+	ext.l	d0
+	rts
+
+; d0.w = a, d1.w = b, d2.w = c -> d0.l = +- min(c, random(a) + b) x 256 (0x2ef75, 0x2ef57).
+F_2ef75:
+	movem.l	d4-d5,-(sp)
+	move.w	d1,d4
+	move.w	d2,d5
+	bsr	m_random
+	add.w	d4,d0
+	cmp.w	d5,d0
+	ble.s	.m
+	move.w	d5,d0
+.m:	move.w	d0,d4
+	moveq	#1,d0
+	bsr	m_random
+	tst.w	d0
+	bne.s	.p
+	neg.w	d4
+.p:	move.w	d4,d0
+	ext.l	d0
+	asl.l	#8,d0
+	movem.l	(sp)+,d4-d5
+	rts
+
+; d0.w = i, d1.w = s, d2.w = d, a0 = point p : laser bolt s of i (class 0x1B) towards p : its life 5 to 0x1B
+; steps (d / [55A5] - 5 - random(8)), speed [55A5] towards p (0x2eeee, 0x2e8ec).
+F_2eeee:
+	ENTER
+	move.w	d0,d4
+	move.w	d1,d5
+	move.w	d2,d6
+	move.l	a0,a2
+	move.w	$55a5(a5),d7		; v
+	move.w	d5,d0
+	moveq	#$1b,d1
+	move.w	d4,d2
+	bsr	F_2cacc
+	moveq	#8,d0
+	bsr	m_random
+	move.w	d0,d1
+	move.w	d6,d0
+	ext.l	d0
+	divs.w	d7,d0
+	subq.w	#5,d0
+	sub.w	d1,d0
+	cmp.w	#5,d0
+	bge.s	.a
+	moveq	#5,d0
+.a:	cmp.w	#$1b,d0
+	ble.s	.b
+	moveq	#$1b,d0
+.b:	OWS	O_BB8E,d5,d0,d1
+	move.l	a2,a0			; speed = p - position, of length v
+	OV	O_SPEED,d5,a1,d0
+	bsr	v_copy
+	OV	O_POS,d5,a0,d0
+	OV	O_SPEED,d5,a1,d1
+	bsr	v_minus
+	OV	O_SPEED,d5,a0,d0
+	move.w	d7,d6
+	bsr	a_length
+	LEAVE
+
+; d0.w = i, d1.w = d, a0 = t -> d0 = s (-1 : no free place) : shot of a gun of i at its target (C284) at
+; distance d, from t (0x2efa6) : object s (class 0x30) ; the point aimed : the target + on each axis
+; +-min(1 500, random(max(400, d / 4)) + |speed| x 16) ; random(100) < 40 with the delay BB8E at -1, or < 8 :
+; a laser bolt from t (0x2eeee), the delay 7 + rand() x 10 / 0x8000 ; else a flak burst at the point (0x2e67f,
+; power [55A3]).
+F_2efa6:
+	ENTER_L	24
+	move.w	d0,d4			; i
+	move.w	d1,d5			; d
+	move.l	a0,a2			; t
+	OB	O_TARGET,d4,d6		; j
+	moveq	#$30,d0
+	move.w	d4,d1
+	bsr	F_2c918
+	move.w	d0,d7			; s
+	cmp.w	#-1,d0
+	beq	.f
+	move.w	d5,d0
+	asr.w	#2,d0
+	cmp.w	#$190,d0
+	bge.s	.a
+	move.w	#$190,d0
+.a:	move.w	d0,a3			; a
+	move.w	d6,d0
+	bsr	F_2d1ed
+	lsl.w	#4,d0
+	move.w	d0,a4			; b
+	moveq	#0,d1			; (offsets on the three axes at -24(a6))
+.o:	move.w	d1,-(sp)
+	move.w	a3,d0
+	move.w	a4,d1
+	move.w	#$5dc,d2
+	bsr	F_2ef75
+	move.w	(sp)+,d1
+	move.l	d0,-24(a6,d1.w)
+	addq.w	#4,d1
+	cmp.w	#12,d1
+	blt.s	.o
+	OV	O_POS,d6,a0,d0		; p = position of j + offsets (at -12(a6))
+	lea	-12(a6),a1
+	bsr	v_copy
+	lea	-24(a6),a0
+	lea	-12(a6),a1
+	bsr	v_plus
+	moveq	#100,d0
+	bsr	m_random
+	OW	O_BB8E,d4,d1
+	cmp.w	#-1,d1
+	bne.s	.r8
+	cmp.w	#$28,d0
+	blt.s	.bolt
+.r8:	cmp.w	#8,d0
+	bge.s	.flak
+.bolt:	move.l	a2,a0
+	OV	O_POS,d7,a1,d0
+	bsr	v_copy
+	move.w	d4,d0
+	move.w	d7,d1
+	move.w	d5,d2
+	lea	-12(a6),a0
+	bsr	F_2eeee
+	bsr	c_rand
+	mulu.w	#10,d0
+	moveq	#15,d1
+	lsr.l	d1,d0
+	addq.w	#7,d0
+	OWS	O_BB8E,d4,d0,d1
+	bra.s	.f
+.flak:	lea	-12(a6),a0
+	OV	O_POS,d7,a1,d0
+	bsr	v_copy
+	move.w	d7,d0
+	move.w	$55a3(a5),d1
+	bsr	F_2e67f
+.f:	move.w	d7,d0
+	ext.l	d0
+	LEAVE_L
+
+; d0.w = i -> d0 = 0 (no enemy within 5 000) or 1 : guns of a big ship (0x2f0ff) : the enemies (0x45dcf) ; each
+; weapon, one time in three : from its starting point t (0x284c7), an enemy j drawn among them : not a laser
+; (0x1B) : fired (0x2f228) one time in 15 if the cos of the angle (t, j) x 100 (0x2ee9e) is above 50 ; laser : the
+; first enemy from it with the cos at least 25 (0x2efa6, its distance) ; that enemy as target.
+F_2f0ff:
+	ENTER_L	36
+	move.w	d0,d4			; i
+	move.w	#$1388,d1
+	bsr	F_45dcf
+	subq.w	#1,d0
+	move.w	d0,d7			; n
+	bmi	.z
+	moveq	#0,d6			; k
+	bra	.kt
+.k:	moveq	#2,d0
+	bsr	m_random
+	tst.w	d0
+	bne	.kn
+	move.w	d4,d0			; a2 = the weapon : type (word), starting point (word at +2)
+	mulu.w	#$33,d0
+	move.w	d6,d1
+	mulu.w	#5,d1
+	add.l	d1,d0
+	lea	O_WEAPONS+1(a5,d0.l),a2
+	move.w	d4,d0
+	move.w	2(a2),d1
+	lea	-12(a6),a0		; t
+	bsr	F_284c7
+	move.w	d7,d0
+	bsr	m_random
+	move.w	d0,d5			; r
+	move.w	d0,a4			; di
+.j:	move.w	a4,d0
+	move.b	G_GROUP(a5,d0.w),d0
+	ext.w	d0
+	move.w	d0,a3			; j
+	OV	O_POS,d4,a0,d0		; (0x2ee9e : cos(pi - pj, pi - t))
+	lea	-24(a6),a1
+	bsr	v_copy
+	move.w	a3,d1
+	OV	O_POS,d1,a0,d0
+	lea	-24(a6),a1
+	bsr	v_minus
+	OV	O_POS,d4,a0,d0
+	lea	-36(a6),a1
+	bsr	v_copy
+	lea	-12(a6),a0
+	lea	-36(a6),a1
+	bsr	v_minus
+	lea	-24(a6),a0
+	lea	-36(a6),a1
+	bsr	cos_vec100
+	cmp.w	#$1b,(a2)
+	beq.s	.las
+	cmp.w	#$32,d0
+	ble	.kn
+	moveq	#$e,d0
+	bsr	m_random
+	tst.w	d0
+	bne	.kn
+	move.w	a3,d0
+	OBS	O_TARGET,d4,d0,d1
+	move.w	d4,d0
+	move.w	d6,d1
+	bsr	F_2f228
+	bra	.kn
+.las:	cmp.w	#$19,d0
+	blt.s	.nx
+	move.w	a3,d0
+	OBS	O_TARGET,d4,d0,d1
+	move.w	a4,d1
+	add.w	d1,d1
+	move.w	$a9a2(a5,d1.w),d1
+	move.w	d4,d0
+	lea	-12(a6),a0
+	bsr	F_2efa6
+	bra	.kn
+.nx:	addq.w	#1,a4
+	move.w	a4,d0
+	cmp.w	d7,d0
+	ble.s	.nr
+	sub.l	a4,a4
+	moveq	#0,d0
+.nr:	cmp.w	d5,d0
+	bne	.j
+.kn:	addq.w	#1,d6
+.kt:	move.w	d4,d0
+	mulu.w	#$33,d0
+	move.b	O_WEAPONS(a5,d0.l),d0
+	ext.w	d0
+	cmp.w	d0,d6
+	blt	.k
+	moveq	#1,d0
+	LEAVE_L
+.z:	moveq	#0,d0
+	LEAVE_L
+
+; --- order 7 : arrival by a jump (0x42ad1) ------------------------------------------------------------
+; d0.w = i : jump in (0x30279) : the flash (the jump out's display : disp_flash), B4 = 1 ; a new object of type
+; 0x39 (shooter i) at the place and speed of i, then i : manoeuvre -1, BB8E = 6 ; without a free object : C8AE +
+; i = its class, i becomes the type 0x39.
+F_30279:
+	ENTER
+	move.w	d0,d4
+	move.l	#$30325,d0		; (the same flash as 0x30325)
+	bsr	call_display
+	move.w	#1,$b4(a5)
+	bsr	F_286b8
+	move.w	d0,d5
+	cmp.w	#-1,d5
+	beq.s	.x
+	move.w	d5,d0
+	moveq	#$39,d1
+	move.w	d4,d2
+	bsr	F_2cacc
+	OV	O_POS,d4,a0,d0
+	OV	O_POS,d5,a1,d0
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0),(a1)
+	OV	O_SPEED,d4,a0,d0
+	OV	O_SPEED,d5,a1,d0
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	move.l	(a0),(a1)
+	OWS	O_MANOEUVRE,d4,#-1,d0
+	OWS	O_BB8E,d4,#6,d0
+	bra.s	.f
+.x:	OW	O_CLASS,d4,d0
+	OBS	O_C8AE,d4,d0,d1
+	move.w	d4,d0
+	moveq	#$39,d1
+	move.w	d4,d2
+	bsr	F_2cacc
+.f:	LEAVE
+
+; d0.w = i : arrival of i by a jump (0x301d6) : the navigation point of kind 0 of the current wave (0x30190(0,
+; C178)) visited (bit 1, unless the point of the list at its index is of kind 1 : 0x227cf), the next objective
+; if it is the chosen one (0x22ab4) ; i placed at random 2 000 to 5 000 from the player (0x312a4) ; the jump
+; (0x30279) ; maximum speed ; order 10 (team 0) or 0 (0x4573c).
+F_301d6:
+	ENTER
+	move.w	d0,d4
+	moveq	#0,d0
+	move.w	$c178(a5),d1
+	bsr	F_30190
+	move.w	d0,d5			; di
+	cmp.w	#-1,d0
+	beq.s	.p
+	move.b	$c462(a5,d5.w),d0
+	ext.w	d0
+	muls.w	#$19,d0
+	cmp.w	#1,$d25b(a5,d0.l)
+	beq.s	.c
+	move.w	d5,d0
+	muls.w	#$19,d0
+	or.b	#1,$d25e(a5,d0.l)
+.c:	move.b	$660d(a5),d0
+	ext.w	d0
+	cmp.w	d5,d0
+	bne.s	.p
+	bsr	nav_22ab4
+.p:	move.w	d4,d0
+	move.w	#$7d0,d1
+	move.w	#$1388,d2
+	bsr	F_312a4
+	move.w	d4,d0
+	bsr	F_30279
+	OW	$ae60,d4,d0
+	ext.l	d0
+	asl.l	#8,d0
+	OLS	O_SETPOINT,d4,d0,d1
+	move.w	d4,d0
+	bsr	F_2d20f
+	moveq	#10,d1
+	OW	O_TEAM,d4,d0
+	tst.w	d0
+	beq.s	.o
+	moveq	#0,d1
+.o:	move.w	d4,d0
+	bsr	F_4573c
+	LEAVE
+
+; d0.w = i : order 7 (0x42ad1) : stage 7, then the jump in (0x301d6).
+F_42ad1:
+	OW	O_C364,d0,d1
+	cmp.w	#7,d1
+	beq	F_301d6
+	moveq	#7,d1
+	bra	F_457fa
+
+; --- order 10 : navigation along the points (0x41ea8) -------------------------------------------------
+; d0.w = kind, d1.w = x (-1 : any) -> d0 = first navigation point of the kind (and of byte D25D x), or -1
+; (0x30190).
+F_30190:
+	move.l	d4,-(sp)
+	moveq	#0,d2			; si
+	move.b	NAV_N(a5),d3
+	ext.w	d3
+	bra.s	.t
+.l:	move.w	d2,d4
+	muls.w	#$19,d4
+	cmp.w	$d25b(a5,d4.l),d0
+	bne.s	.n
+	cmp.w	#-1,d1
+	beq.s	.y
+	move.b	$d25d(a5,d4.l),d4
+	ext.w	d4
+	cmp.w	d1,d4
+	beq.s	.y
+.n:	addq.w	#1,d2
+.t:	cmp.w	d3,d2
+	blt.s	.l
+	moveq	#-1,d0
+	bra.s	.f
+.y:	move.w	d2,d0
+	ext.l	d0
+.f:	move.l	(sp)+,d4
+	rts
+
+; d0.w = i, d1.w = j : aim along the front of j (0x28318).
+F_28318:
+	cmp.w	#-1,d1
+	beq.s	.f
+	OV	O_FRONT,d1,a0,d2
+	moveq	#0,d1
+	bra	p_aim_vec
+.f:	rts
+
+; d0.w = i : order 10, stage 0 (0x41d40) : (0x462c6 ; own orders 5 only) ; the leader (662C) beyond 16 000 of
+; the player disappears (0x286e6) ; big ship : cruise speed, else afterburner when below the maximum speed
+; (0x2f80d) ; towards its point (CA6A + 0xC i) ; the order's point (ADC4) : within 5 000, stage 8, state 5,
+; stopped ; another : within 1 500, that navigation point visited (bit 1, unless of kind 1 : 0x227cf), the next
+; point (0x46164).
+F_41d40:
+	ENTER
+	move.w	d0,d4
+	moveq	#0,d1
+	bsr	F_462c6
+	tst.w	d0
+	bne	.f
+	OB	O_C236,d4,d0
+	and.w	#7,d0
+	cmp.w	#5,d0
+	bne	.f
+	cmp.w	G_WINGMAN(a5),d4
+	bne.s	.a
+	move.w	d4,d0
+	moveq	#0,d1
+	bsr	F_27e1d
+	cmp.w	#$3e80,d0
+	ble.s	.a
+	move.w	d4,d0
+	bsr	F_286e6
+.a:	OW	O_TYPE,d4,d0
+	cmp.w	#13,d0
+	bne.s	.b
+	move.w	d4,d0
+	bsr	F_4593e
+	bra.s	.c
+.b:	move.w	d4,d0
+	bsr	F_44ee4
+	tst.w	d0
+	beq.s	.c
+	move.w	d4,d0
+	moveq	#10,d1
+	bsr	F_2f80d
+.c:	OV	O_CA6A,d4,a2,d0
+	move.w	d4,d0
+	bsr	F_45440
+	tst.w	d0
+	beq.s	.d
+	move.w	d4,d0
+	move.l	a2,a0
+	bsr	p_aim_point
+.d:	move.w	d4,d0
+	move.l	a2,a0
+	bsr	F_27de1
+	move.w	d0,d5
+	move.l	a2,a0
+	OV	O_ADC4,d4,a1,d0
+	bsr	F_26ec9
+	tst.w	d0
+	beq.s	.e
+	cmp.w	#$1388,d5
+	bge	.f
+	move.w	d4,d0
+	moveq	#8,d1
+	bsr	F_457fa
+	move.w	d4,d0
+	moveq	#5,d1
+	bsr	F_4588f
+	OV	O_SPEED,d4,a0,d0
+	bsr	v_zero
+	bra.s	.f
+.e:	cmp.w	#$5dc,d5
+	bge.s	.f
+	OB	O_C8AE,d4,d0
+	move.b	$c462(a5,d0.w),d0
+	ext.w	d0
+	muls.w	#$19,d0
+	cmp.w	#1,$d25b(a5,d0.l)
+	beq.s	.g
+	or.b	#1,$d25e(a5,d0.l)
+.g:	move.w	d4,d0
+	move.l	a2,a0
+	bsr	F_46164
+.f:	LEAVE
+
+; d0.w = i : order 10 (and 5 of team 0 : 0x41f68) by the stage C364 (0x41ea8) : -1 : stage 0 ; team 0 with order
+; 5 : its point = the first navigation point of kind 1 (0x30190) ; else the first of the list (0x4624e) ; 0 :
+; 0x41d40 ; 8 : its angles reached, aims along the leader of the wave's ship (955E : 0x45353, 0x28318) ;
+; others : tactical mode -1 (0x41e94).
+F_41ea8:
+	ENTER
+	move.w	d0,d4
+	OW	O_C364,d4,d0
+	cmp.w	#-1,d0
+	beq.s	.m1
+	tst.w	d0
+	beq.s	.s0
+	cmp.w	#8,d0
+	beq.s	.s8
+	move.w	d4,d0
+	moveq	#-1,d1
+	bsr	F_457a6
+	bra	.f
+.s0:	move.w	d4,d0
+	bsr	F_41d40
+	bra	.f
+.s8:	move.w	d4,d0
+	bsr	F_45440
+	tst.w	d0
+	beq.s	.f
+	move.w	$955e(a5),d0
+	bsr	F_45353
+	move.w	d0,d1
+	move.w	d4,d0
+	bsr	F_28318
+	bra.s	.f
+.m1:	move.w	d4,d0
+	moveq	#0,d1
+	bsr	F_457fa
+	OW	O_TEAM,d4,d0
+	tst.w	d0
+	bne.s	.l
+	OW	O_ORDER,d4,d0
+	cmp.w	#5,d0
+	bne.s	.l
+	moveq	#1,d0
+	moveq	#-1,d1
+	bsr	F_30190
+	muls.w	#$19,d0
+	lea	$d263(a5,d0.l),a0
+	OV	O_CA6A,d4,a1,d0
+	bsr	v_copy
+	bra.s	.f
+.l:	OV	O_CA6A,d4,a0,d0
+	move.w	d4,d0
+	bsr	F_4624e
+.f:	LEAVE
+
+; d0.w = s : dormant ship (type 1, an ambush) (0x434cf) : perception of s by the player (0x27f24 = 0x27ead(0,
+; s)), counter BFC2 + 1 ; beyond 1 000 of him with the counter above 1 000, or the counter above 200 within
+; 1 000 to 4 000 in front of him (cos > 80) : it takes its type (BB8E).
+F_434cf:
+	move.l	d4,-(sp)
+	move.w	d0,d4
+	move.w	d4,d1
+	moveq	#0,d0
+	bsr	F_27ead
+	OW	$bfc2,d4,d0
+	addq.w	#1,d0
+	OWS	$bfc2,d4,d0,d1
+	move.w	G_DIST(a5),d1
+	cmp.w	#1000,d1
+	ble.s	.b
+	cmp.w	#1000,d0
+	bgt.s	.y
+.b:	cmp.w	#200,d0
+	ble.s	.f
+	cmp.w	#4000,d1
+	bge.s	.f
+	cmp.w	#1000,d1
+	ble.s	.f
+	cmp.w	#$50,G_COS_I(a5)
+	ble.s	.f
+.y:	OW	O_BB8E,d4,d0
+	OWS	O_TYPE,d4,d0,d1
+.f:	move.l	(sp)+,d4
+	rts
 
 ; --- order 6 : travel along the navigation points, then jump out (transport of Enyo 2) ---------------
 ; a0, a1 = points (3 longs) -> d0 = 1 if they are equal (0x26ec9).
@@ -5500,15 +6307,20 @@ F_42d29:
 .b:	move.w	d4,d0
 	move.w	#10000,d1
 	bsr	F_45a56
+	move.w	d0,d7			; (the enemy)
 	cmp.w	#-1,d0
 	beq	.c
 	move.w	G_DIST(a5),d0
 	mulu.w	#3,d0
 	cmp.w	d6,d0
-	bcs	.nm
+	bcs	.gc
 	OW	O_TYPE,d5,d0
 	cmp.w	#1,d0
-	beq	.nm
+	bne	.c
+.gc:	move.w	d4,d0			; the group scatters (0x4567e), the enemy as target
+	bsr	F_4567e
+	OBS	O_TARGET,d4,d7,d0
+	bra	.f
 .c:	cmp.w	#5000,d6
 	bcc	.rej
 	move.w	d4,d0
@@ -5516,7 +6328,6 @@ F_42d29:
 	moveq	#4,d2
 	bsr	F_46337
 .f:	LEAVE
-.nm:	NONMOD	10
 
 ; --- radio messages, named pilots (10C8, 11E9) -------------------------------------------------------
 ; d0.w = i, d1.w = msg : radio message of i (byte D236, said later by the cockpit).
