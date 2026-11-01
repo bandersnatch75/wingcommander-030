@@ -1503,4 +1503,19 @@ in `CLAUDE.md` (Architecture decisions).
   is drawn / erased without tm_image's frame (11 registers, a call per line ; inline marks, a byte fill) ; the cut
   ones go to tm_image. aff68 0 difference (c 1000, TrainSim). Hatari, VOLMFH's fight : 0x8939 3.83 -> 3.41 ms,
   0x8897 2.25 -> 2.04, 0x53bb 3.00 -> 2.83 : ~0.8 ms per drawn turn.
+- **The view's copy to the screen (0x53bb, su_copy) in true colour** : counted at a fight, ~180 segments of the entry
+  per frame, ~45 with something written, ~400 groups of 4 pixels compared, ~14 changed. Hatari's profiler : su_copy
+  6.0 % of the cycles (the fight's window), 4.6 cycles per instruction, an instruction cache miss for nearly every
+  instruction : the 68030 has 256 bytes of instruction cache, su_copy's path for a segment ~450 bytes (on the Falcon
+  the code is in the ST-RAM : each miss is a bus read). A first try (the segments by line, su_copy's loop fed by
+  them) did fewer instructions but more misses (the new code away from the loop) : 8.6 %. Done : `rt_build` cuts
+  the entry's segments by screen line once (key : [9EB2], the entry ; built again after 0x87c1, a new view, or
+  another surface : rc_all) into rt_seg (y, count, then x, n ; only the lines with segments) ; `rt_copy` (true colour
+  screen only) goes through them in a short loop : a line skipped at once when nothing is written in it (view's
+  marks, SCR_WRITTEN), each segment cut to the written extent, compared by longs ; the rare parts (a group changed :
+  index and true colour ; the gauges' cells and the score : jg_dirty / sc_dirty) outside the loop. Hatari's profiler :
+  3.0 % (half), 3.6 cycles per instruction, misses / 5. `-DNO_RT` : without. `-DCHECK_RT` : the old copy run after
+  rt_copy, what it still writes counted (BENCH : `MEASURE RT n`) : 0 at VOLMFH's fight, the TrainSim (score above
+  and in the view), the campaign's autopilot (a test that skips lines : 14 323 ; CHECK_TC does not see it, aff68
+  neither : its model has no true colour screen).
 

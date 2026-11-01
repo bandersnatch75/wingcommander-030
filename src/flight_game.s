@@ -2600,6 +2600,17 @@ mesurer:
 	move.l	check_tc,d0
 	bsr	utoa
 	endc
+	ifd	CHECK_RT		; (rt_copy : what the old copy still wrote after it : MEASURE RT n)
+	move.b	#13,(a0)+
+	move.b	#10,(a0)+
+	lea	msg_b1(pc),a1
+	bsr	copy_str
+	move.b	#'R',(a0)+
+	move.b	#'T',(a0)+
+	move.b	#' ',(a0)+
+	move.l	rt_bad,d0
+	bsr	utoa
+	endc
 	move.b	#13,(a0)+
 	move.b	#10,(a0)+
 	clr.b	(a0)

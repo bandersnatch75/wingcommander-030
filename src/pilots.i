@@ -950,6 +950,38 @@ su_copy:
 	move.w	6(a1),d5		; oy
 	addq.l	#8,a1
 	clr.w	rc_rest
+	ifd	CHECK_RT
+	sf	rt_check
+	endc
+	ifnd	NO_RT
+	tst.b	rc_all			; (the segments by line : rt_build, rt_copy)
+	bne.s	.nt
+	tst.l	disp_tc
+	beq.s	.s
+	move.w	$9eb2(a5),d0		; (key : the cockpit's table of the views, the entry)
+	swap	d0
+	move.w	rc_rect,d0
+	tst.b	rt_ok
+	beq.s	.tb
+	cmp.l	rt_key,d0
+	beq.s	.tk
+.tb:	move.l	d0,rt_key
+	bsr	rt_build
+	tst.b	rt_ok
+	beq.s	.s
+.tk:	bsr	rt_copy
+	ifnd	CHECK_RT
+	bra	.f
+	endc
+	ifd	CHECK_RT		; (check : the old copy after it, what it still writes counted : rt_bad)
+	st	rt_check
+	bra	.s
+	endc
+.nt:	sf	rt_ok			; (another surface or entry : built again next time)
+	endc
+	ifd	CHECK_RT
+	sf	rt_check
+	endc
 .s:	sf	rs_on
 	move.w	rc_rest,d3		; (continuation of a segment of several lines)
 	bgt.s	.sl
@@ -1114,6 +1146,12 @@ su_copy:
 	beq.s	.dr			; (all equal : Z of the last cmpm)
 	move.l	-4(a0),d6
 	move.l	d6,-4(a5)
+	ifd	CHECK_RT
+	tst.b	rt_check
+	beq.s	.k1
+	addq.l	#1,rt_bad
+.k1:
+	endc
 	move.l	a5,d1
 	add.l	d1,d1			; true colour pixels of the group : -8(a3,d1.l)
 	moveq	#0,d7
@@ -1136,6 +1174,12 @@ su_copy:
 .db:	move.b	(a0)+,d6
 	cmp.b	(a5)+,d6
 	beq.s	.db2
+	ifd	CHECK_RT
+	tst.b	rt_check
+	beq.s	.k2
+	addq.l	#1,rt_bad
+.k2:
+	endc
 	move.b	d6,-1(a5)
 	move.b	d6,d7
 	move.l	a5,d1
@@ -1149,13 +1193,244 @@ su_copy:
 	bne	.rn
 	endc
 	bra	.s
-.f:	bsr	vz_erase		; marks cleared
+.f:
+	bsr	vz_erase		; marks cleared
 	lea	disp_lines+SCR_WRITTEN,a0
 	moveq	#200/4-1,d0
 .z2:	clr.l	(a0)+
 	dbra	d0,.z2
 	movem.l	(sp)+,d2-d7/a2-a6
 	rts
+
+	ifnd	NO_RT
+; a1 = segments (x, y, n ; -1 : end) of su_copy's entry -> rt_seg : the same segments cut by screen line
+; (those of several lines as su_copy cuts them), grouped by line in the order of the lines : for each line
+; with segments, y, count, then count x (x, n) ; y = -1 : end. rt_ok : done (0 : too many segments or a line
+; outside the screen : su_copy goes through the list).
+RT_MAX	equ	1024			; (words of rt_seg : 2 per line, 2 per segment, the end)
+rt_build:
+	movem.l	d0-d6/a0-a2,-(sp)
+	sf	rt_ok
+	lea	rt_cnt,a0
+	moveq	#200/2-1,d0
+.z:	clr.l	(a0)+
+	dbra	d0,.z
+	moveq	#0,d4			; pass 0 : counted, 1 : written
+	moveq	#0,d6			; (words)
+.p:	move.l	a1,a2
+.w:	move.w	(a2)+,d1		; x
+	cmp.w	#-1,d1
+	beq.s	.we
+	move.w	(a2)+,d2		; y
+	move.w	(a2)+,d3		; n
+.wl:	move.w	d1,d0			; (cut at the end of the line : su_copy's .sd)
+	add.w	d3,d0
+	sub.w	#320,d0
+	bgt.s	.w1
+	moveq	#0,d0
+	bra.s	.w2
+.w1:	sub.w	d0,d3
+.w2:	cmp.w	#200,d2
+	bhs	.x			; (outside the screen)
+	tst.w	d4
+	bne.s	.wf
+	lea	rt_cnt,a0
+	tst.w	(a0,d2.w*2)
+	bne.s	.w3
+	addq.w	#2,d6			; (the line's y, count)
+.w3:	addq.w	#1,(a0,d2.w*2)
+	addq.w	#2,d6
+	bra.s	.wn
+.wf:	lea	rt_pos,a0
+	move.w	(a0,d2.w*2),d5
+	addq.w	#4,(a0,d2.w*2)
+	lea	rt_seg,a0
+	move.w	d1,(a0,d5.w)
+	move.w	d3,2(a0,d5.w)
+.wn:	tst.w	d0
+	ble.s	.w
+	moveq	#0,d1			; (rest : the next line from x = 0)
+	move.w	d0,d3
+	addq.w	#1,d2
+	bra.s	.wl
+.we:	tst.w	d4
+	bne.s	.ok
+	cmp.w	#RT_MAX-1,d6
+	bhi.s	.x
+	lea	rt_cnt,a0		; headers ; rt_pos : first segment of each line (bytes)
+	lea	rt_seg,a2
+	moveq	#0,d1
+.c:	move.w	(a0)+,d2
+	beq.s	.c2
+	move.w	d1,(a2)+		; y, count
+	move.w	d2,(a2)+
+	move.l	a2,d0
+	sub.l	#rt_seg,d0
+	move.w	d0,800-2(a0)		; (rt_pos)
+	lsl.w	#2,d2
+	add.w	d2,a2
+.c2:	addq.w	#1,d1
+	cmp.w	#200,d1
+	blt.s	.c
+	move.w	#-1,(a2)
+	moveq	#1,d4
+	bra	.p
+.ok:	st	rt_ok
+.x:	movem.l	(sp)+,d0-d6/a0-a2
+	rts
+
+; su_copy to the screen in true colour (disp_tc) through rt_seg : su_copy's .dir for the lines of the view
+; written (vz_x0 / vz_x1) or of the screen (SCR_WRITTEN), each segment cut to the written extent ; the
+; same bytes, true colour pixels, marks. A short loop (68030 : 256 bytes of instruction cache ; su_copy's
+; whole path for a segment did not fit, each instruction read from the memory) : the rare parts (a group
+; changed, the gauges' cells, the score) outside it. a2 = view, a3 its lines, a4 = screen, a6 its lines,
+; d4 = ox, d5 = oy.
+rt_copy:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	disp_tc,d0		; (the true colour pixel of the byte at A : rt_tcd + 2 A)
+	move.l	a4,d1
+	add.l	d1,d1
+	sub.l	d1,d0
+	move.l	d0,rt_tcd
+	lea	rt_seg,a1
+.l:	move.w	(a1)+,d2		; y
+	bmi	.e
+	move.w	(a1)+,d3		; segments
+	subq.w	#1,d3
+	move.w	d2,d6
+	sub.w	d5,d6			; (line of the view)
+	lea	disp_lines+SCR_WRITTEN,a0
+	tst.b	(a0,d2.w)
+	bne.s	.lw
+	lea	vz_x0,a0
+	move.w	(a0,d6.w*2),d0		; written extent of the line of the view, in screen x
+	move.w	512(a0,d6.w*2),d1
+	cmp.w	d0,d1
+	blt.s	.sk
+	add.w	d4,d0
+	add.w	d4,d1
+.lh:	moveq	#0,d7			; rt_src : the view's byte of x = 0 of the screen ; rt_dst : the screen's
+	move.w	(a3,d6.w*2),d7
+	lea	(a2,d7.l),a0
+	sub.w	d4,a0
+	move.l	a0,rt_src
+	move.w	(a6,d2.w*2),d7
+	lea	(a4,d7.l),a0
+	move.l	a0,rt_dst
+	sf	rt_slow
+	cmp.w	jg_by0,d2		; (cells of the gauges, score : rt_dirty for each segment)
+	blt.s	.l1
+	cmp.w	jg_by1,d2
+	ble.s	.l2
+.l1:
+	ifd	SCORE_SCREEN
+	cmp.w	#SC_Y1,d2
+	bgt.s	.s
+	else
+	bra.s	.s
+	endc
+.l2:	st	rt_slow
+	bra.s	.s
+.lw:	move.w	#-$8000,d0		; (the whole segments)
+	move.w	#$7fff,d1
+	bra.s	.lh
+.sk:	addq.w	#1,d3			; line skipped
+	lsl.w	#2,d3
+	add.w	d3,a1
+	bra	.l
+.s:	movem.w	(a1)+,d6-d7		; x, n -> x0 = max (x, d0), x1 = min (x + n - 1, d1)
+	add.w	d6,d7
+	subq.w	#1,d7
+	cmp.w	d0,d6
+	bge.s	.s1
+	move.w	d0,d6
+.s1:	cmp.w	d1,d7
+	ble.s	.s2
+	move.w	d1,d7
+.s2:	sub.w	d6,d7			; n - 1
+	bmi.s	.sn
+	tst.b	rt_slow
+	bne	.dirty
+.sd:	move.l	rt_src,a0
+	add.w	d6,a0
+	move.l	rt_dst,a5
+	add.w	d6,a5
+	addq.w	#1,d7
+	move.w	d7,d6
+	lsr.w	#2,d6
+	bra.s	.c2
+.c:	cmpm.l	(a0)+,(a5)+
+	bne	.chg
+.c2:	dbra	d6,.c
+	and.w	#3,d7
+	bra.s	.b2
+.b:	cmpm.b	(a0)+,(a5)+
+	bne	.chb
+.b2:	dbra	d7,.b
+.sn:	dbra	d3,.s
+	bra	.l
+.e:	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+; (rare parts)
+.chg:	movem.l	d0-d1/d6/a2-a3,-(sp)	; group changed : index and true colour (palette disp_tc_pal)
+	move.l	-4(a0),d6
+	move.l	d6,-4(a5)
+	move.l	rt_tcd,a3
+	move.l	disp_tc_pal,a2
+	move.l	a5,d1
+	add.l	d1,d1
+	moveq	#0,d0
+	rol.l	#8,d6
+	move.b	d6,d0
+	move.w	(a2,d0.w*2),-8(a3,d1.l)
+	rol.l	#8,d6
+	move.b	d6,d0
+	move.w	(a2,d0.w*2),-6(a3,d1.l)
+	rol.l	#8,d6
+	move.b	d6,d0
+	move.w	(a2,d0.w*2),-4(a3,d1.l)
+	rol.l	#8,d6
+	move.b	d6,d0
+	move.w	(a2,d0.w*2),-2(a3,d1.l)
+	movem.l	(sp)+,d0-d1/d6/a2-a3
+	bra	.c2
+.chb:	move.b	-1(a0),-1(a5)		; byte changed
+	movem.l	d0-d1/a2-a3,-(sp)
+	move.l	rt_tcd,a3
+	move.l	disp_tc_pal,a2
+	move.l	a5,d1
+	add.l	d1,d1
+	moveq	#0,d0
+	move.b	-1(a0),d0
+	move.w	(a2,d0.w*2),-2(a3,d1.l)
+	movem.l	(sp)+,d0-d1/a2-a3
+	bra	.b2
+.dirty:	movem.l	d0-d3,-(sp)		; cells of the gauges (and score) : x d6 to d6 + d7, line d2
+	move.w	d6,d1
+	move.w	d6,d0
+	add.w	d7,d0
+	move.w	d0,d3
+	exg	d1,d2
+	move.w	d1,d0
+	bsr	jg_dirty
+	movem.l	(sp)+,d0-d3
+	ifd	SCORE_SCREEN
+	cmp.w	#SC_Y1,d2
+	bgt.s	.dy
+	movem.l	d0-d3,-(sp)
+	move.w	d6,d1
+	move.w	d6,d0
+	add.w	d7,d0
+	move.w	d0,d3
+	exg	d1,d2
+	move.w	d1,d0
+	bsr	sc_dirty
+	movem.l	(sp)+,d0-d3
+.dy:
+	endc
+	bra	.sd
+	endc
+
 
 ; a0 = destination, d0.w + 1 bytes (nothing if d0 < 0) of colour d1.b, in longs (bus of
 ; the ST-RAM : 4 bytes per access instead of one). a0 advances ; d0-d1 destroyed.
@@ -2293,6 +2568,23 @@ rc_all:	ds.b	1
 rc_rest:	ds.w	1		; su_copy : rest of a segment of several lines, its line
 rc_y:		ds.w	1
 	even
+	ifnd	NO_RT
+rt_ok:		ds.b	1		; su_copy's segments by line (rt_build) : done
+	ifd	CHECK_RT
+rt_check:	ds.b	1
+	even
+rt_bad:		ds.l	1		; (groups and bytes the old copy wrote after rt_copy)
+	endc
+rt_slow:	ds.b	1		; (rt_copy : line of the gauges or the score)
+rt_key:		ds.l	1		; ([9EB2], entry)
+rt_tcd:		ds.l	1		; (rt_copy : disp_tc - 2 x screen ; the line's view and screen bytes at
+rt_src:		ds.l	1		;  x = 0)
+rt_dst:		ds.l	1
+rt_cnt:		ds.w	200
+		ds.w	200
+rt_pos:		ds.w	200		; (rt_cnt + 800)
+rt_seg:		ds.w	RT_MAX
+	endc
 disp_tc:		ds.l	1		; true colour screen (0 : none ; direct copy of the view)
 tc_direct:	ds.b	1		; (tm_copy : to the screen in true colour directly)
 	even

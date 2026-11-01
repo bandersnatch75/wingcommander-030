@@ -494,6 +494,11 @@ F_87c1:
 	move.w	4(a0),$3be8(a5)
 	move.w	6(a0),$3bea(a5)
 	move.w	d1,$3bec(a5)
+	ifd	DISPLAY
+	ifnd	NO_RT
+	sf	rt_ok			; (su_copy's segments by line built again : the cockpit may have changed)
+	endc
+	endc
 	rts
 
 ; d0.w = v : view v of the cockpit (0x3ea73) : geometry, rectangle of the view (A816..A81C), view 0 :
