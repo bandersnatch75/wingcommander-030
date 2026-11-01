@@ -47,7 +47,7 @@ import flight  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "build/u68"
 MODULES = ["flight.i", "ia.i", "combat.i", "loop.i", "mission.i", "asteroids.i", "scale.i", "pilots.i",
-           "text.i", "cockpit.i", "instruments.i", "departure.i", "navmap.i", "briefing.i", "autopilot.i", "death.i", "ejection.i", "landing.i", "debriefing.i", "mission_end.i", "funeral.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i", "intro.i", "attract.i"]
+           "text.i", "cockpit.i", "instruments.i", "departure.i", "navmap.i", "briefing.i", "autopilot.i", "death.i", "ejection.i", "landing.i", "debriefing.i", "mission_end.i", "funeral.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i", "intro.i", "attract.i", "ending.i"]
 SYMS = ["disp_cine", "disp_fade_seen", "disp_images", "disp_screen", "disp_view", "disp_heap", "disp_map", "disp_dac", "si_6e29",
         "nm_code", "disp_script", "disp_near", "disp_far", "disp_skip", "flight_fast", "map_request", "ems_on",
         "snd_n68", "snd_log68"] + (["instr_half"] if "INSTR_HALF" in __import__("os").environ.get("DEFS", "") else [])
@@ -59,7 +59,8 @@ OPS = {"init": 0, "stage": 1, "turn": 2, "mission": 3, "briefing": 4, "step": 5,
        "fm_before": 13, "fm_after": 14, "fm_end": 15, "fu_start": 16, "fu_cer": 17, "fu_end": 18, "fm_next": 19,
        "map_start": 20, "map_draw": 21, "map_event": 22, "map_finish": 23, "turn_rest": 24,
        "fm_between": 25, "office_start": 26, "office_end": 27, "medal_start": 28, "medal_end": 29,
-       "cine_start": 30, "cine_title_end": 31, "cine_end": 32}
+       "cine_start": 30, "cine_title_end": 31, "cine_end": 32, "en_victory": 33, "en_defeat": 34,
+       "en_credits": 35}
 
 ENTRY_CODE = """
 	org	$1000
@@ -135,6 +136,15 @@ disp_entry:
 	beq	cine_title_end
 	cmp.w	#32,d0
 	beq	cine_end
+	cmp.w	#33,d0
+	beq	en_victory
+	cmp.w	#34,d0
+	beq	en_defeat
+	cmp.w	#35,d0
+	bne.s	.e36
+	move.w	d1,d0			; (the credits : d1 = with fireworks)
+	bra	en_credits
+.e36:
 	bra	loop_turn_rest
 .e19:	cmp.w	#19,d0
 	bne.s	.e15
@@ -1093,6 +1103,7 @@ def debriefing_case(m, u, a, b):
     import briefing
     from unicorn.m68k_const import UC_M68K_REG_D0
     ns, nm, played = mission.end_before_debrief(m, a, b)
+    ns &= 0xFF                           # (the next series : -1 the end of the campaign)
     nm68 = u.call("fm_before")
     j68 = u.mu.reg_read(UC_M68K_REG_D0) & 0xFFFF
     if nm68 or j68 != played or not compare(m, u, "before the debriefing", views=True):
@@ -1137,7 +1148,7 @@ def debriefing_case(m, u, a, b):
         if not compare(m, u, "end of the office", views=True):
             return 1
         print(f"  (the colonel's office : lines {r[0]}, {r[1]} images) : 0 gap")
-    if ns != 0xFF and m.w(0x3006) != -1:  # the medal ceremony (0x33511)
+    if m.w(0x3006) != -1:                # the medal ceremony (0x33511 ; the end of the campaign too)
         k = m.w(0x3006)
         on = briefing.medal_start(m, k)
         nm68 = u.call("medal_start", d1=k)
@@ -1152,6 +1163,8 @@ def debriefing_case(m, u, a, b):
             if not compare(m, u, "end of the medal", views=True):
                 return 1
             print(f"  (the medal ceremony {k} : lines {r[0]}, {r[1]} images) : 0 gap")
+    if ns == 0xFF:                       # the end of the campaign (ending.py / ending.i)
+        return ending_case(m, u)
     if ns != 0xFF and m.w(0x3008) != -1:  # the cinematic of the end of the series (0x4847b)
         c, v = m.w(0x3008), m.w(0x300A)
         g = briefing.cinematic_start(m, c, v)
@@ -1180,6 +1193,38 @@ def debriefing_case(m, u, a, b):
         if not compare(m, u, "date and TrainSim of the other pilots", views=True):
             return 1
         print("date and TrainSim of the other pilots : 0 gap")
+    return 0
+
+
+def ending_case(m, u):
+    """The end of the campaign (after the medal) : by 3008 the victory (0x40), the defeat (0x41) ; the credits
+    (with fireworks after the victory) ; each image compared, then the state."""
+    import ending
+    c = m.w(0x3008)
+    if c not in (0x40, 0x41, -1):
+        print(f"end of the campaign : 3008 = {c} (a cinematic first : not driven here)")
+        return 1
+    for name, run, op, d1 in ((("victory", lambda: ending.victory(m), "en_victory", 0),) if c == 0x40 else
+                              (("defeat", lambda: ending.defeat(m), "en_defeat", 0),) if c == 0x41 else ()) + \
+            (("credits", lambda: ending.credits(m, 1 if c == 0x40 else 0), "en_credits", 1 if c == 0x40 else 0),):
+        u.images_model.clear()
+        u.cine_n[0] = 0
+        u.cine_gaps.clear()
+        m.image = lambda: u.images_model.append(bytes(m.ram[0xA0000:0xA0000 + 64000]))
+        try:
+            run()
+        except ia.NotModelled as e:
+            print(f"{name} : model : {e}")
+            return 1
+        nm = u.call(op, d1=d1)
+        if nm:
+            print(f"{name} : branch not modelled {nm}")
+            return 1
+        print(f"  ({name} : {len(u.images_model)} images, 68030 {u.cine_n[0]}, {len(u.cine_gaps)} different)")
+        if u.cine_gaps or u.cine_n[0] != len(u.images_model) or not compare(m, u, name, views=True):
+            print(f"{name} : gaps {u.cine_gaps[:4]}")
+            return 1
+    print("end of the campaign : 0 gap")
     return 0
 
 

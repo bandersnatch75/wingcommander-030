@@ -152,7 +152,9 @@ Old (French) names -> new : `docs/english-names.txt`.
   aff68 `OFFICE=2FFA=1,...` ; `C244b=2` : a byte) ; `VOLMD.PRG` (`-DSTART_MEDAL=k+1`) : the medal ceremony at once,
   briefing.medal, `check_anim.py -m k`, aff68 `OFFICE=3006=k` ; `VOLCN.PRG` (`-DSTART_CINE=c+1`, `-DCINE_V=v`) : a
   cinematic of a series' end at once, briefing.cinematic, `check_anim.py -c c:v`, aff68 `MISSION=0 LANDING=30
-  OFFICE=3008=c,300A=v` ; campaign missions in the model and aff68 : `SERIES=s MISSION=m` (world.CAMPAIGN ; series 1 to 6 checked) ;
+  OFFICE=3008=c,300A=v` ; `VOLEN.PRG` / `VOLED.PRG` (`-DSTART_END=1/2`) : the end of the campaign, ending.py /
+  ending.i, aff68 `SERIES=12 (13) MISSION=3 LANDING=30 SERIES_END=30000`, `check_end.py -v/-d` against the original ;
+  campaign missions in the model and aff68 : `SERIES=s MISSION=m` (world.CAMPAIGN ; series 1 to 6 checked) ;
   **rate of the flight** : the original's, variable (`fly`, `turn_cost`, `src/rate.i` made by
   `tools-py/wc/rate_fit.py collect NAME SCRIPT|ENEMY STEPS` then `fit NAME...` ; `-DFIXED_RATE`, implied by AUTOTEST :
   25 fixed steps/s ; `VOLRT.PRG` + `ZONE='$3f0-$3f8' scripts/memtrace.sh` : turns and ticks ; `RATE=1 check_ia.py` :

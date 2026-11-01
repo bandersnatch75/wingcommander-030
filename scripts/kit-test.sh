@@ -40,7 +40,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLS15.PRG "$ROOT"/build/tests/VOLI3.PRG "$ROOT"/build/tests/VOLMFI3.PRG \
    "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$ROOT"/build/tests/VOLJN.PRG "$ROOT"/build/tests/VOLJL.PRG \
    "$ROOT"/build/tests/VOLC2.PRG "$ROOT"/build/tests/VOLC3.PRG "$ROOT"/build/tests/VOLC4.PRG \
-   "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$ROOT"/build/tests/VOLOF.PRG "$ROOT"/build/tests/VOLMD.PRG "$ROOT"/build/tests/VOLCN.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$ROOT"/build/tests/VOLOF.PRG "$ROOT"/build/tests/VOLMD.PRG "$ROOT"/build/tests/VOLCN.PRG "$ROOT"/build/tests/VOLEN.PRG "$ROOT"/build/tests/VOLED.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
@@ -127,7 +127,9 @@ V24 The campaign after Enyo (since 2026-11-01 : the 40 missions in WCDATA\MISSIO
     Since 2026-11-01 every mission of these series should play to its end : the capital ships (Fralthi, the
     carriers) fire their lasers and flak, ships jump in, ambushes appear ; a "Branch not modelled n" : note n.
     The end of a series (since 2026-11-01) : the medal ceremony, the cinematic of another system, then the next
-    series. Only the end of the campaign stops ("Branch not modelled 203").
+    series ; after series 12 or 13 the end of the campaign (V29).
+V29 VOLEN.PRG / VOLED.PRG : the end of the campaign at once (the victory / the defeat), the dress uniform (a key),
+    "The End" (fireworks after the victory), "For Now...", then the introduction again.
 V28 VOLCN.PRG : a cinematic of the end of a series at once (McAuliffe's), then the bar : "Meanwhile...", the
     Kilrathi marines and the scientists, the lines under the picture, music. Space : next line.
 V27 VOLMD.PRG : the medal ceremony at once (the Silver Star), then the bar of McAuliffe : the hangar's doors, the

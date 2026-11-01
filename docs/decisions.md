@@ -1714,6 +1714,20 @@ in `CLAUDE.md` (Architecture decisions).
   (fighters' order 9, `0x43033`) and 12-4 (big ship of class 0x15 without order, `0x43323`) still stop. Hatari :
   McAuliffe 2 (a build from series 2 mission 2) : the fight at the Fralthi, hits taken.
 - **aff68** : one run at a time (`build/u68` shared : two runs overwrite each other's binary, false gaps).
+- **Then : the end of the campaign (NONMOD 203 gone)** : model `ending.py` (victory 0x3d7fc, defeat 0x3de42, credits
+  0x3e189, the uniform 0x33479 ; the flight engine like attract.py) ; 68030 `ending.i` (en_victory, en_defeat,
+  en_credits, en_uniform, en_3d760), `end_play` (flight_game.s : the medal, the ending, the credits, then the
+  introduction again ; the uniform waits for a key, 10 s at most : en_key_hook) ; IMAGES.DAT : TITLE.VGA blocks 2
+  and 5 ; state map 2B42 to 2B67, 1426, 62FA ; aff68 : ns compared as a byte (-1 : the end), ending_case. Found :
+  random(3) is 0 to 3, the 4th pattern of the fighters reads the 6 bytes after the table (2B60). The victory's two
+  locals never set : the pairs' first counter 4 on the game's path (read by check_end.py), zq then set before its
+  use. Checked : aff68 SERIES=12 / 13 MISSION=3 LANDING=30 SERIES_END : the victory 291 images, the defeat 260, the
+  credits 322 : 0 gap ; Hatari VOLEN / VOLED (`-DSTART_END`). Against the original (`check_end.py -v / -d` : the
+  bench lands Enyo 1 as the last mission of series 12 / 13) : the same number of images (250 + 41, 260), but not
+  the same pixels : the model starts from a new World (F_mission, 0x3f63c), not from the original's flight state
+  (the wave's ships, the stars) ; compared by eye (SHOW=k) : the Tiger's Claw, the planet, the flash, the texts at
+  the same places and images ; only the wave 0x12 / 0x13's ships differ (they depend on the pilots' records left
+  by the game).
 - **Then : the cinematics between two systems (`0x4847b`, NONMOD 206 gone)** : model `briefing.cinematic` (the
   objects' interpreter `0x47c2e` on the block in memory : the original's own memory in check_anim, World's blocks ;
   the pointers the model writes kept aside, m.cine_ptr : World's blocks lie beyond the first MB) ; 68030 `briefing.i`

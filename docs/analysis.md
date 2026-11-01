@@ -1929,3 +1929,30 @@ captures every 60 ticks).
   = 1), **B** v a label, **J** v (the step's end, to the label : `0x47b52`, whose sizes of the opcodes : A L Q 3, B G
   J R W 2, E P S 1, X 10, D up to 0xFF), **G** v (to the label) ; then +12 counts down, or +12 = T, +8 = here, the
   targets tested (`0x47bfa` : beyond the target in the direction of the last addition, or on it).
+
+## The end of the campaign (2026-11-01)
+- **`0x4077a`, the next series -1** (series 12 and 13 : the records' +6 / +8 -1) : the medal (3006) ; by 3008 (+5) :
+  0x40 `0x3d7fc` the victory then `0x3e189(1)`, 0x41 `0x3de42` the defeat then `0x3e189(0)`, -1 `0x3e189(0)`, else
+  `0x4847b` then `0x3e189(300A = 0)` ; 300C = 0 ; `0x40514` returns 0 : the menu. The office and the funeral : not
+  at the end. 3006 / 3008 not reset there.
+- **`0x3d7fc`** : piece 0x21, `0x3f51e(0)`, AC = 2, 2E06 = 0, `0x30e9f(0x12)`, TITLE.VGA blocks 3 (the planet) and 2
+  (the Tiger's Claw, the fighters) ; `0x3d760` (a ship : the first free object, type 3, the axes of 0x3F reset and
+  turned by -4 in yaw, at 30 000 x 256 along its front ; BB02, BEB2 = class, B8F6 = 0x50, its image C754) ; 3BCC =
+  1, camera script 6714 ; 250 steps : texts 2B42 / 2B44 / 2B46 at 0, 100, 180 (format 2CA3) ; on a rendered step :
+  from 90 the planet's B8F6 + 1 ; while C42A < z (z from -1500, + 15 each step) : 16 pairs of fighters (locals of
+  0x16 bytes : x, y, z ; projected x / z, y / z, scale 0x10000 / z, gone below 16 ; then z + 100, y + 4000 ; [7A8A]
+  image 1 of block 2), before 170 every 8 images a pair (the first two free : random(3) = 0 to 3 a pattern of
+  2B4E, 6 bytes : the 4th reads the words after the table ; x = z (zq dx >> 8), y = z (zq dy >> 8) + y0, the second
+  dx - 4 ; zq : the Claw's scale of the previous image), the Tiger's Claw (image 0, scale zq = 0x40000 / z, y +
+  y0 / z ; y0 from -70 000, + 200) ; `0x53bb`, `0x5415`. Its counter of pairs and zq start from its stack (never
+  set). Then TITLE.VGA block 5 on the screen (image 0, then 1 to 17 and 12 to 17 again, 40 x 8 ticks), faded out ;
+  3BCE = AC = 0, 2E06 = 1.
+- **`0x3de42`** : piece 0x22, `0x3f51e(C256)`, `0x30e9f(0x13)`, block 2, [62FA] = OBJECTS.VGA block 14 if absent,
+  camera 67D4, text 2B48 ; 260 steps : while C42A < z (from -1000) and before 198 the Tiger's Claw ; y0 + 400 ; z + v
+  (15, + 10 a step after 170) ; at 150 text 2B4A, 190 an explosion (0x39) at the camera + its front x 0x271000
+  (C6D2 x 4), 198 the view filled with 2E17 and B4 = 1, 210 text 2B4C.
+- **`0x3e189(f)`** : `0xea79`, piece 0x17, `0x542b`, **`0x33479`** (the dress uniform : [1422] BRIEFING.VGA block 8,
+  [988C] = 0, `0x33af9`, the text [1426] "$R $N, aka $C. $S system, dateline $D." in colour 2E17, a key `0x79fe`),
+  A83C and the scene filled, `0x3ade0`, TITLE.VGA blocks 17 (fireworks) and 1 ; "The End" (2B66, `0x3e665` y 0x3A)
+  faded in ; 320 images : with fireworks a spark born when random(100) < 40 or beyond 280 ; `0x3ae00` ; before 160
+  "The End", beyond 190 the music fading (`0xc2ee`) and "For Now..." (2B68).

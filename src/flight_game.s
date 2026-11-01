@@ -272,6 +272,22 @@ main:
 	beq	.quit
 	bra	.bar
 	endc
+	ifd	START_END		; (test : the end of the campaign at once : 1 the victory, 2 the defeat ; then the
+	move.w	#1,$300c(a5)		;  introduction again)
+	move.b	#-1,$c256(a5)
+	clr.b	$c255(a5)
+	move.w	#-1,$3006(a5)
+	move.w	#$3f+START_END,$3008(a5)
+	move.b	#-1,fm_ns
+	moveq	#1,d0
+	moveq	#1,d1
+	bsr	F_3601a
+	bsr	end_play
+	cmp.l	#-1,d0
+	beq	.quit
+	bsr	.scrn
+	bra	.restart
+	endc
 	ifd	START_CINE		; (test : the cinematic START_CINE - 1 at once (variant CINE_V, default 0),
 	move.w	#1,$300c(a5)		;  like after the end of a series ; then the bar of McAuliffe)
 	move.b	#2,$c256(a5)
@@ -402,7 +418,7 @@ main:
 	move.w	#1,disp_dac_change	; (cinematic : first image converted entirely ; the shadow
 					;  of the conversion may differ from the screen shown)
 	cmp.l	#1,d0			; campaign, landing (AE = 1 : 0x3f459, 0x3c22e, landing.i)
-	bne.s	.fej
+	bne	.fej
 	bsr	clock50
 	move.l	d0,last
 	lea	F_landing,a0
@@ -422,7 +438,14 @@ main:
 	bsr	cine_play		; (the cinematic of the end of the series, 3008)
 	cmp.l	#-1,d0
 	beq	.quit
-	lea	fm_between,a0
+	cmp.b	#-1,fm_ns		; the end of the campaign : the medal, the victory or the defeat (or the
+	bne.s	.fmb			;  cinematic), the credits, then the introduction again (0x40514 : 0)
+	bsr	end_play
+	cmp.l	#-1,d0
+	beq	.quit
+	bsr	.scrn
+	bra	.restart
+.fmb:	lea	fm_between,a0
 	bsr	logique
 	cmp.l	#-1,d0
 	beq	.quit
@@ -1193,6 +1216,90 @@ cine_play:
 .nm:	moveq	#-1,d0
 .r:	rts
 .f:	moveq	#0,d0
+	rts
+
+; The end of the campaign (0x4077a, the next series -1 ; ending.i) : the medal (3006), then by 3008 : 0x40 the
+; victory and the credits with fireworks, 0x41 the defeat and the credits, -1 the credits, else the series'
+; cinematic and the credits (fireworks if 300A = 0) ; 300C = 0. -> d0.l = -1 : a branch not modelled.
+end_play:
+	lea	state_mem,a5
+	move.l	#end_key,en_key_hook
+	cmp.w	#-1,$3006(a5)
+	beq.s	.e
+	move.w	$3006(a5),d0
+	lea	medal_start,a0
+	bsr	logique
+	tst.l	d0
+	bmi	.r
+	bne.s	.e
+	clr.w	brief_k
+	lea	debrief_un,a0
+	bsr	replies_loop
+	tst.w	nm_code
+	bne	.nm
+	lea	medal_end,a0
+	bsr	logique
+.e:	moveq	#0,d4			; (fireworks)
+	move.w	$3008(a5),d0
+	cmp.w	#-1,d0
+	beq.s	.c
+	cmp.w	#$40,d0
+	bne.s	.d
+	lea	en_victory,a0
+	bsr	logique
+	tst.l	d0
+	bmi.s	.r
+	moveq	#1,d4
+	bra.s	.c
+.d:	cmp.w	#$41,d0
+	bne.s	.m
+	lea	en_defeat,a0
+	bsr	logique
+	tst.l	d0
+	bmi.s	.r
+	bra.s	.c
+.m:	tst.w	$300A(a5)		; (another cinematic : 0x4847b)
+	seq	d4
+	and.w	#1,d4
+	move.b	#0,fm_ns		; (cine_play : the campaign not finished)
+	bsr	cine_play
+	move.b	#-1,fm_ns
+	tst.l	d0
+	bmi.s	.r
+.c:	lea	state_mem,a5
+	move.w	d4,d0
+	lea	en_credits,a0
+	bsr	logique
+	tst.l	d0
+	bmi.s	.r
+	clr.w	$300C(a5)
+	moveq	#0,d0
+.r:	clr.l	en_key_hook
+	rts
+.nm:	moveq	#-1,d0
+	bra.s	.r
+; the uniform's wait (0x79fe) : a key, a click, or 10 s
+end_key:
+	movem.l	d0-d7/a0-a6,-(sp)
+	move.l	screen_front,a0		; (the subtitle drawn after the image : the screen shown)
+	bsr	disp_convert
+	move.l	screen_front,a0
+	bsr	show_screen
+	bsr	clock50
+	move.l	d0,d4
+.w:	bsr	vsync
+	lea	keys,a0
+	tst.b	KEY_ESC(a0)
+	bne.s	.f
+	tst.b	KEY_SPACE(a0)
+	bne.s	.f
+	tst.b	mouse_buttons
+	bne.s	.f
+	bsr	clock50
+	sub.l	d4,d0
+	cmp.l	#500,d0
+	blo.s	.w
+.f:	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 
 ; The introduction (intro.i : F_492c0) : an image per VBL at most, the music's clock the real VBLs ;
@@ -3294,6 +3401,7 @@ msg_vw:		dc.b	", view : ",0
 	include	"barracks.i"
 	include	"intro.i"
 	include	"attract.i"
+	include	"ending.i"
 	ifd	MT32
 	include	"music.i"
 	include	"sound.i"
