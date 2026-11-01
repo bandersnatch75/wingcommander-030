@@ -38,7 +38,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLMFGN.PRG "$ROOT"/build/tests/DSPT.PRG \
    "$ROOT"/build/tests/VOLMFH.PRG "$ROOT"/build/tests/VOLMFB.PRG \
    "$ROOT"/build/tests/VOLS15.PRG "$ROOT"/build/tests/VOLI3.PRG "$ROOT"/build/tests/VOLMFI3.PRG \
-   "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG \
+   "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$ROOT"/build/tests/VOLJN.PRG \
    "$ROOT"/build/tests/VOLC2.PRG "$ROOT"/build/tests/VOLC3.PRG "$ROOT"/build/tests/VOLC4.PRG \
    "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
