@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Main program (to replace by the game) and test variants (build/tests/)
 GAME   := DEMO
-TESTS := CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLS15 VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3 VOLMFR
+TESTS := CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLS15 VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3 VOLMFR VOLJN VOLC2 VOLC3 VOLC4 VOLC5 VOLC6
 
 all: build/$(GAME).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -119,6 +119,17 @@ build/tests/VOLDT.PRG: $(VOL_DEPS)
 # VOLDB : VOLDT with the attract demo's view shortened by 35 lines at the top and the bottom (-DDEMO_BOX=35)
 build/tests/VOLDB.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DDEMO_TRACE=1 -DDEMO_BOX=35
 build/tests/VOLDB.PRG: $(VOL_DEPS)
+# VOLC2 to VOLC6 : the game (VOL.PRG's options) starting at the first mission of series 2 to 6 (McAuliffe, Gateway,
+#   then the next systems) : its briefing, the take-off, the flight, then the campaign goes on ; START_CLASS : the
+#   ship_class flown that the end of the series before gives (CAMP.000 block 1 : 2, 0, 3, 2, 0)
+VOLC_OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DSTART_MISSION=1 -DSTART_BRIEFING=1 \
+  -DSTART_SCRAMBLE=1
+build/tests/VOLC2.PRG: OPTS := $(VOLC_OPTS) -DSTART_SERIES=2 -DSTART_CLASS=2
+build/tests/VOLC3.PRG: OPTS := $(VOLC_OPTS) -DSTART_SERIES=3 -DSTART_CLASS=0
+build/tests/VOLC4.PRG: OPTS := $(VOLC_OPTS) -DSTART_SERIES=4 -DSTART_CLASS=3
+build/tests/VOLC5.PRG: OPTS := $(VOLC_OPTS) -DSTART_SERIES=5 -DSTART_CLASS=2
+build/tests/VOLC6.PRG: OPTS := $(VOLC_OPTS) -DSTART_SERIES=6 -DSTART_CLASS=0
+build/tests/VOLC2.PRG build/tests/VOLC3.PRG build/tests/VOLC4.PRG build/tests/VOLC5.PRG build/tests/VOLC6.PRG: $(VOL_DEPS)
 # VOLDS : the game with the attract demo at the original's pace, the late steps without their image (-DDEMO_SKIP)
 build/tests/VOLDS.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DDEMO_SKIP=1
 build/tests/VOLDS.PRG: $(VOL_DEPS)
@@ -203,6 +214,10 @@ build/tests/VOLMFGN.PRG: $(VOL_DEPS)
 # VOLMFH : VOLMF as the game is now on the 68030 (DSP projection, instruments one frame in two)
 build/tests/VOLMFH.PRG: OPTS := -DBENCH=1 -DCAMPAIGN=1 -DAUTOPILOT=1 -DBENCH_FIGHT=5 -DDSP_GEOM=1 -DINSTR_HALF=1
 build/tests/VOLMFH.PRG: $(VOL_DEPS)
+# VOLJN : the game (VOL.PRG) with the joypad's Pause ignored (-DPAD_NO_PAUSE : are false Pauses the joypad's
+#   jerks ?)
+build/tests/VOLJN.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DPAD_NO_PAUSE=1
+build/tests/VOLJN.PRG: $(VOL_DEPS)
 # VOLMFR : VOLMFH as the game is now (the flash short, the right screen one instruments' frame in two)
 build/tests/VOLMFR.PRG: OPTS := -DBENCH=1 -DCAMPAIGN=1 -DAUTOPILOT=1 -DBENCH_FIGHT=5 -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2
 build/tests/VOLMFR.PRG: $(VOL_DEPS)
@@ -244,7 +259,7 @@ build/tests/VOLBV.PRG: $(VOL_DEPS)
 # BORDT : colour of the border in true colour on a real Falcon (test V5)
 build/tests/BORDT.PRG: src/border_t.s src/falcon.i
 # CONVT : test of the 68030 converter (src/convert.i ; scripts/conv_test.sh : CONV\*.DAT against WCDATA\*.DAT)
-build/tests/CONVT.PRG: src/convt.s src/convert.i build/data/convtab.i
+build/tests/CONVT.PRG: src/convt.s src/convert.i build/data/convtab.i build/data/datasizes.i
 build/data/convtab.i: tools-py/wc/make_convtab.py tools-py/wc/start_state.py tools-py/wc/state68.py tools-py/wc/make_images.py tools-py/wc/make_mission.py
 	$(PY) tools-py/wc/make_convtab.py
 # the data of the player's copy, read at the start (src/datafiles.i) : WCDATA\*.DAT and their sizes

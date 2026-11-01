@@ -1564,3 +1564,46 @@ in `CLAUDE.md` (Architecture decisions).
   `STATE_LOG=file aff68.py ...` (objects' types, states, positions, target, AE at each turn) identical for all
   these pacings. CHECK_TC / CHECK_RT 0. Hatari's profiler, a fight : idle 32.7 -> 34.9 % (tx_chr 2.7 -> 1.9) ;
   the right screen shows a slightly older value (the range of the navigation). `VOLMFR.PRG` : its measure.
+
+## 2026-11-01 : the campaign after Enyo (series 2 to 6 flyable)
+- **What stopped it** : `mission.bin` held only the TrainSim and Enyo 1 and 2 (NONMOD 128 for any other mission),
+  the cockpits only the TrainSim's and the Hornet's (NONMOD 133), IMAGES.DAT no Rapier, Scimitar, Raptor cockpit
+  nor the ships of the next systems (NONMOD 61). Enyo has only two missions : after Enyo 2 the table of the series
+  (CAMP.000 block 1) sends a winner to series 2 (McAuliffe, Scimitar) and a loser to series 3 (Gateway, Hornet).
+- **Done** : MISSION.DAT holds the 40 missions of the 13 series (`make_mission.SERIES_MISSIONS`, checked against
+  the table ; the converter's offsets in longs : past 64 KB from series 12), the tables of the views of the
+  4 cockpits (classes 0 to 3 : `cv_cockpits`), IMAGES.DAT the files PCSHIP.V01-V03, SHIPTYPE.V13, SHIP.V04, V05,
+  V07, V15-V18, V20, V21 (4.5 -> 6.9 MB ; VOL.PRG needs 10.4 MB). The cockpit's table of views in 68000 order
+  (`state68.VIEWS_SIZE`, was the Hornet's only) ; the hands' buffers one line too short for the Scimitar's
+  rectangle (49 lines : `hand_buf1/2` $4000 like the segments) ; an empty talk of the bar (series 11 mission 0 :
+  its END line's texts past the block : empty, Python and converter) ; the model's circle symbol of the map
+  (0x3259c passes x, y, r, 0, colour, 1 to every symbol : the 0 is the circle's "filled" ; the 68030 was right).
+- **Not done (the campaign stops there)** : the scenes between two series : `0x35e33` (Colonel Halcyon's office :
+  promotion, new fighter ; music 0x24, BRIEFING.VGA block 7, `0x34b2e(4, ...)` on BRIEFING.000 block 1 : scenes 9,
+  12 to 15 of the replies' engine not modelled) : NONMOD 204, so winning Enyo stops before McAuliffe ; the medal
+  (0x33511, 205) ; the cinematics between systems (`3008` : 0 after series 2 and 3, 1 after 4 to 6 ; MIDGAME.V00-V05 ;
+  206). Series 7, 8, 11, 12, 13 : order 0 of a big ship (type 13, `0x4334e`) not modelled (the model stops at the
+  launch of 7-1, 7-2, 8-1, 11-3, 12-1, 13-1, 13-2).
+- **Tests** : `SERIES=s MISSION=m aff68.py c ...` (world.CAMPAIGN) ; VOL.PRG `-DSTART_SERIES=s -DSTART_CLASS=c`
+  with START_MISSION ; `VOLC2.PRG` to `VOLC6.PRG` : the game from the first mission of series 2 to 6, briefing and
+  take-off (hardware tests V24, V25).
+- **Checked** : aff68, series 2 to 6, the 15 missions : 2 000 turns (seed 1) and 2 500 turns with the player placed at
+  the navigation points (NAV=250, seed 3), the briefings (BRIEFING=1), the landing, debriefing and the next mission
+  (LANDING=30) : 0 difference ; Enyo 2 ended lost (`MISSION=1 LANDING=30 SERIES_END=0`) : series 3, the date and the
+  TrainSim of the pilots 0 gap. Converter (`scripts/conv_test.sh 8000`) : MISSION.DAT and IMAGES.DAT identical
+  (STATE.DAT differs at 9F5A since e952997 : the views' vectors, written again by VOL.PRG at its start). Hatari :
+  VOLC2 (briefing, flight, fight at Nav 1, death, funeral), VOLC3 (Gateway 1 : asteroids, Nav 1 reached).
+- **2026-11-01 : the red flash still slow on the machine (owner, kit 13:30 : "the filling of the screen is visible" ;
+  the fluidity in big progress)** : pal_part tested each pixel of the lines of the changed colour (~5 instructions a
+  pixel, the view's ~40 000 pixels, twice per impact ; on the machine more than a frame : the true colour screen
+  seen being written). One colour changed (the flash : 191, the view's background ; a light) : `.one`, by groups of
+  4 pixels : the group equal to the colour 4 times : 2 longs written ; no byte of it (x ^ c : (x - $01010101) & ~x &
+  $80808080 = 0) : nothing ; else pixel by pixel ; the lines of the colour noted once a line (pp_rec), not at each
+  pixel. Placed after `.seen` : put between the loop and `.seen` it parted them by more than 256 bytes (the
+  instruction cache : 2 000 -> 228 000 misses). Hatari, the fight's window : pal_part 2.0 -> 1.8 % (mostly lights) ;
+  the flash's frame : ~6 instructions per 4 pixels instead of ~16 + .seen. CHECK_TC 0 over a flight to the death
+  (a test that writes nothing for the groups of the colour : 65 535). `-DNO_PP_ONE` : without.
+- **The joypad (owner : "still not like the keyboard")** : in the game the joypad is the arrows held (ent_vk, the same
+  events as the keyboard's arrows at each step), sampled at each VBL : a difference can only come from the reading on
+  the machine. Most likely : false Pauses (a Pause read from the joypad pauses the game). `VOLJN.PRG`
+  (`-DPAD_NO_PAUSE`) : the game without the joypad's Pause, to compare.

@@ -287,12 +287,14 @@ read_pad:
 	bset	#7,d0			; A = fire (JOY_FIRE)
 	bset	#PAD_A,d2
 .a:	move.b	d0,pad
+	ifnd	PAD_NO_PAUSE		; (-DPAD_NO_PAUSE : the joypad's Pause ignored ; test of false Pauses)
 	btst	#0,d1			; Pause : seen at both reads of row 0 (the first, right after the choice
 	bne.s	.p			;  of the row, may be read before the row has settled : a false Pause
 	move.w	JPAD_BUTTONS,d1		;  paused the game, which then waited for a new button : the joypad
 	btst	#0,d1			;  seemed to answer badly, the keyboard did not)
 	bne.s	.p
 	bset	#PAD_PAUSE,d2
+	endc
 .p:	lea	pad_keymap,a0
 	moveq	#1,d1			; rows 1-3 : B, C, Option (bit = number of the row) and keys
 .l:	moveq	#-1,d0

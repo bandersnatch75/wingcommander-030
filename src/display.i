@@ -281,6 +281,7 @@ pal_part:
 	beq.s	.c1
 	addq.w	#1,d5
 .c1:	dbra	d0,.c
+	move.w	d5,pp_count
 	moveq	#0,d0
 	tst.w	d5
 	beq	.f
@@ -327,6 +328,10 @@ pal_part:
 	add.l	d0,a1
 	add.l	d0,a1
 	moveq	#0,d1
+	ifnd	NO_PP_ONE
+	cmp.w	#1,pp_count		; one colour changed (the red flash : the view's background) : by groups
+	beq	.one			;  of 4 pixels, those all of it written as 2 longs
+	endc
 .y:	moveq	#320/4-1,d7
 .p:	move.l	(a0)+,d0
 	rol.l	#8,d0
@@ -336,7 +341,7 @@ pal_part:
 	move.w	(a3,d1.w*2),(a1)
 	tst.b	pp_rec
 	beq.s	.p1
-	bsr.s	.seen
+	bsr	.seen
 .p1:	rol.l	#8,d0
 	move.b	d0,d1
 	tst.b	(a4,d1.w)
@@ -344,7 +349,7 @@ pal_part:
 	move.w	(a3,d1.w*2),2(a1)
 	tst.b	pp_rec
 	beq.s	.p2
-	bsr.s	.seen
+	bsr	.seen
 .p2:	rol.l	#8,d0
 	move.b	d0,d1
 	tst.b	(a4,d1.w)
@@ -352,7 +357,7 @@ pal_part:
 	move.w	(a3,d1.w*2),4(a1)
 	tst.b	pp_rec
 	beq.s	.p3
-	bsr.s	.seen
+	bsr	.seen
 .p3:	rol.l	#8,d0
 	move.b	d0,d1
 	tst.b	(a4,d1.w)
@@ -360,7 +365,7 @@ pal_part:
 	move.w	(a3,d1.w*2),6(a1)
 	tst.b	pp_rec
 	beq.s	.p4
-	bsr.s	.seen
+	bsr	.seen
 .p4:	addq.l	#8,a1
 	dbra	d7,.p
 	addq.w	#1,d3
@@ -376,6 +381,63 @@ pal_part:
 	ble.s	.s2
 	move.w	d3,512(a5,d1.w*2)
 .s2:	rts
+	ifnd	NO_PP_ONE
+; one colour changed : d4.l = its index in the 4 bytes, d5.l = its true colour in 2 words ; a group of 4 pixels
+; equal to d4 : 2 longs written, else its pixels one by one (.y's steps, without the table pp_flags)
+.one:	lea	pp_flags,a6		; the colour
+	moveq	#0,d4
+.o0:	tst.b	(a6,d4.w)
+	bne.s	.o1
+	addq.w	#1,d4
+	bra.s	.o0
+.o1:	move.w	(a3,d4.w*2),d5
+	move.w	d5,d6
+	swap	d5
+	move.w	d6,d5
+	move.b	d4,d6			; (byte, then the 4 bytes)
+	lsl.w	#8,d4
+	move.b	d6,d4
+	move.w	d4,d6
+	swap	d4
+	move.w	d6,d4
+	move.l	#$01010101,a4
+.oy:	moveq	#320/4-1,d7
+	sub.l	a6,a6			; (the colour seen on the line : noted once at its end, pp_rec)
+.op:	move.l	(a0)+,d0
+	eor.l	d4,d0			; (bytes 0 : the colour)
+	beq.s	.oa
+	move.l	d0,d6			; a byte 0 ? (x - $01010101) & ~x & $80808080
+	sub.l	a4,d6
+	not.l	d6
+	or.l	d0,d6
+	not.l	d6
+	and.l	#$80808080,d6
+	bne.s	.om
+	addq.l	#8,a1			; (none : nothing written)
+.on:	dbra	d7,.op
+	cmp.w	#0,a6
+	beq.s	.ol
+	tst.b	pp_rec
+	beq.s	.ol
+	move.b	d4,d1			; (lines of the colour noted)
+	bsr	.seen
+.ol:	addq.w	#1,d3
+	dbra	d2,.oy
+	bra	.done
+.oa:	move.l	d5,(a1)+		; the 4 of the colour
+	move.l	d5,(a1)+
+	move.w	#1,a6
+	bra.s	.on
+.om:	moveq	#4-1,d6			; some of the colour (d0 : their bytes 0)
+	move.w	#1,a6
+.oq:	rol.l	#8,d0
+	tst.b	d0
+	bne.s	.or
+	move.w	d5,(a1)
+.or:	addq.l	#2,a1
+	dbra	d6,.oq
+	bra.s	.on
+	endc
 
 ; the lines of the colours forgotten (a new view, a whole conversion : they may be anywhere). Keeps the registers.
 pp_reset:
@@ -394,6 +456,8 @@ pp_flags:	ds.b	256
 pp_lo:		ds.w	256		; first and last line where each colour was seen ($7FFF : unknown)
 pp_hi:		ds.w	256
 pp_rec:		ds.b	1		; (pal_part : the lines of the colours noted during this reading)
+	even
+pp_count:	ds.w	1		; (pal_part : colours changed)
 	even
 	section	text
 	endc
