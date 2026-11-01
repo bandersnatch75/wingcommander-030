@@ -11,7 +11,8 @@
 #        block 1 = starting palette (GAME.PAL, 768 bytes of 6 bits), block 2 = map of the 68000 state
 #        (state68.state_map : address, number, size in words ; end 0), block 3 = |cos| then |sin| of
 #        SUPERTM.DRV (2 x 360 bytes, 255 = 1).
-# Blocks : those the display of the TrainSim and of missions 1 and 2 of the campaign uses (recorded on the world of the Falcon, world.py) ;
+# Blocks : those the display of the TrainSim and of the campaign uses (recorded on the world of the Falcon, world.py ; the
+# series after Enyo : every cockpit and ship file) ;
 # a missing handle is a branch not modelled for the 68030.
 # Usage : make_images.py [OUTPUT]
 import struct
@@ -47,6 +48,11 @@ BLOCKS = {
     22: [0, 1, 2], 23: [0, 1, 2], 24: [0, 1, 2], 25: [0, 1, 2],   # SHIPTYPE.V00 to V03
     30: None,            # SHIP.V08 : Tiger's Claw
     28: None,            # SHIP.V06 : Drayman (transport of Enyo 2)
+    # the next series (2 to 13) : cockpits of the Rapier, Scimitar, Raptor ; the other ships (fighters, big ships)
+    18: None, 19: None, 20: None,                      # PCSHIP.V01 to V03
+    35: [0, 1, 2],                                     # SHIPTYPE.V13
+    26: None, 27: None, 29: None,                      # SHIP.V04, V05, V07
+    37: None, 38: None, 39: None, 40: None, 42: None, 43: None,   # SHIP.V15 to V18, V20, V21
     # briefing (scenes : briefing.py)
     4: [0, 1, 2, 3, 4, 5, 6, 9],   # BRIEFING.VGA : backgrounds, wall screen, commander, gestures, audience
                          #  (bodies, heads), debriefing room, funeral (funeral.py)

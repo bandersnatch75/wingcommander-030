@@ -2705,8 +2705,8 @@ p_angle:	ds.w	1
 p_scl:		ds.w	1
 p_flags:		ds.w	1
 p_col:		ds.w	1
-hand_buf1:	ds.b	320*48		; the hands' buffers (segments $B000, $B400 : A96E, 9F14)
-hand_buf2:	ds.b	320*48
+hand_buf1:	ds.b	$4000		; the hands' buffers (segments $B000, $B400 : A96E, 9F14 ; 51 lines of 320,
+hand_buf2:	ds.b	$4000		;  the Scimitar's rectangle : 49)
 noise_state:	ds.l	1		; (su_noise ; 0 at the start, like the model)
 p_rect:		ds.w	1
 p_rest:		ds.w	1

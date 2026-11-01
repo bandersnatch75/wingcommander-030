@@ -1575,22 +1575,30 @@ in `CLAUDE.md` (Architecture decisions).
   4 cockpits (classes 0 to 3 : `cv_cockpits`), IMAGES.DAT the files PCSHIP.V01-V03, SHIPTYPE.V13, SHIP.V04, V05,
   V07, V15-V18, V20, V21 (4.5 -> 6.9 MB ; VOL.PRG needs 10.4 MB). The cockpit's table of views in 68000 order
   (`state68.VIEWS_SIZE`, was the Hornet's only) ; the hands' buffers one line too short for the Scimitar's
-  rectangle (49 lines : `hand_buf1/2` $4000 like the segments) ; an empty talk of the bar (series 11 mission 0 :
+  rectangle (49 lines : `hand_buf1/2` $4000 like the segments) ; the orders' table of the map (1192) : 11 words in
+  the state map, not 6 ("Rendezvous", order 9, read byte-swapped : Brimstone 2, Chengdu 1) ; the escorts' images
+  freed at the landing with an empty place (class -1, `0x30afb` : the original reads [496F] = 0x200, not 0xD, no
+  pointer : nothing ; McAuliffe 1 and 2) ; an empty talk of the bar (series 11 mission 0 :
   its END line's texts past the block : empty, Python and converter) ; the model's circle symbol of the map
   (0x3259c passes x, y, r, 0, colour, 1 to every symbol : the 0 is the circle's "filled" ; the 68030 was right).
 - **Not done (the campaign stops there)** : the scenes between two series : `0x35e33` (Colonel Halcyon's office :
   promotion, new fighter ; music 0x24, BRIEFING.VGA block 7, `0x34b2e(4, ...)` on BRIEFING.000 block 1 : scenes 9,
   12 to 15 of the replies' engine not modelled) : NONMOD 204, so winning Enyo stops before McAuliffe ; the medal
   (0x33511, 205) ; the cinematics between systems (`3008` : 0 after series 2 and 3, 1 after 4 to 6 ; MIDGAME.V00-V05 ;
-  206). Series 7, 8, 11, 12, 13 : order 0 of a big ship (type 13, `0x4334e`) not modelled (the model stops at the
-  launch of 7-1, 7-2, 8-1, 11-3, 12-1, 13-1, 13-2).
+  206). In flight, the AI of the next systems (the player placed at each navigation point, NAV=250 : the model
+  stops there, the 68030 on the same NONMOD) : orders 0 and 10 of a big ship (type 13, `0x4334e` : McAuliffe 2,
+  Brimstone 2 and 3, Chengdu 1 ; series 7, 8, 11, 12, 13 already at the launch), an object of type 1 (`0x434cf` :
+  McAuliffe 3, Gateway 3), the wingman's escort fleeing (`0x44473`, Chengdu 2). Flown to their end without one :
+  McAuliffe 1, Gateway 1 and 2, Gimle 1 to 3, Brimstone 1, Chengdu 3.
 - **Tests** : `SERIES=s MISSION=m aff68.py c ...` (world.CAMPAIGN) ; VOL.PRG `-DSTART_SERIES=s -DSTART_CLASS=c`
   with START_MISSION ; `VOLC2.PRG` to `VOLC6.PRG` : the game from the first mission of series 2 to 6, briefing and
   take-off (hardware tests V24, V25).
-- **Checked** : aff68, series 2 to 6, the 15 missions : 2 000 turns (seed 1) and 2 500 turns with the player placed at
-  the navigation points (NAV=250, seed 3), the briefings (BRIEFING=1), the landing, debriefing and the next mission
-  (LANDING=30) : 0 difference ; Enyo 2 ended lost (`MISSION=1 LANDING=30 SERIES_END=0`) : series 3, the date and the
-  TrainSim of the pilots 0 gap. Converter (`scripts/conv_test.sh 8000`) : MISSION.DAT and IMAGES.DAT identical
+- **Checked** : aff68, series 2 to 6 (McAuliffe, Gateway, Gimle, Brimstone, Chengdu), the 15 missions : 2 000 turns
+  (seed 1), the briefings (BRIEFING=1), the landing, debriefing and the next mission (LANDING=30) : 0 difference ;
+  2 500 turns with the player placed at the navigation points (NAV=250, seed 3) : 0 difference up to the branches
+  above ; the briefing's map of Brimstone 2 against the original (`WC_ARGS="Origin s5 m1"
+  MAP_SCRIPT=tools-py/wc/scripts/enyo2.txt check_map.py`) : 0 pixel ; Enyo 2 ended lost (`MISSION=1 LANDING=30
+  SERIES_END=0`) : series 3, the date and the TrainSim of the pilots 0 gap. Converter (`scripts/conv_test.sh 8000`) : MISSION.DAT and IMAGES.DAT identical
   (STATE.DAT differs at 9F5A since e952997 : the views' vectors, written again by VOL.PRG at its start). Hatari :
   VOLC2 (briefing, flight, fight at Nav 1, death, funeral), VOLC3 (Gateway 1 : asteroids, Nav 1 reached).
 - **2026-11-01 : the red flash still slow on the machine (owner, kit 13:30 : "the filling of the screen is visible" ;

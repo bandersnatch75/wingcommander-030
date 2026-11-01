@@ -141,9 +141,10 @@ ct_files:	dc.b	"MODULE.000",0,"BRIEFING.000",0,"MUSIC.MID",0,"STRAX.DRV",0,"WING
 	even
 
 	include	"convert.i"
+	include	"datasizes.i"
 
 	section	bss
 ct_state:	ds.b	$10000
-ct_out:		ds.b	$480000
+ct_out:		ds.b	DF_IMAGES	; (the biggest file)
 		ds.b	4096
 stack_top:

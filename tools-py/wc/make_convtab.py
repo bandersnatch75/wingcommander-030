@@ -84,7 +84,8 @@ def main():
     for a, b in MM.MISSIONS:
         L.append(f"\tdc.w\t{a},{b}")
         for off, n, dest in MM.cuts(a, b):
-            L.append(f"\tdc.w\t${off:x},${n:x},${dest:x}")
+            L.append(f"\tdc.l\t${off:x}")
+            L.append(f"\tdc.w\t${n:x},${dest:x}")
     import make_images as MI                 # IMAGES.DAT : the blocks taken (file, count or -1 : all, blocks)
     import scale
     L.append(f"CV_RECOLOUR\tequ\t${MI.RECOLOUR:x}")

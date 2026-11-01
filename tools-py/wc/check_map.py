@@ -2,7 +2,8 @@
 # Checks the navigation map of the briefing (navmap.F_32a62) against the original : the bench plays the
 # briefing of the campaign up to the copy of the map to the screen (TM.DRV [7A5A] : 9ED6 -> 9EA2) ; the
 # model redoes the map on a copy of the original's memory ; identical buffer (260 x 156)
-# expected. Usage : check_map.py [-i FOLDER] (images : original, model)
+# expected. Usage : check_map.py [-i FOLDER] (images : original, model) ; another mission : MAP_SCRIPT=script (up to
+# its line "click 300 50") with WC_ARGS, e.g. WC_ARGS="Origin s5 m1" MAP_SCRIPT=tools-py/wc/scripts/enyo2.txt
 import struct
 import sys
 from pathlib import Path
@@ -27,7 +28,8 @@ def buffer(ram, ds):
 
 
 def main():
-    lines = (bench.ROOT / "tools-py/wc/scripts/campaign.txt").read_text().splitlines()
+    script = __import__("os").environ.get("MAP_SCRIPT", "tools-py/wc/scripts/campaign.txt")
+    lines = (bench.ROOT / script).read_text().splitlines()
     k = [i for i, l in enumerate(lines) if "click 300 50" in l][0]
     b = bench.Bench()
     b.play("\n".join(lines[:k + 1]))

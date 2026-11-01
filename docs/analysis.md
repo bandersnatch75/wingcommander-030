@@ -1808,3 +1808,30 @@ captures every 60 ticks).
   (`QUIET=1 NEAR=20 KEYS=... aff68.py c 150`, both cases : 0 gap). The count of the points (byte `BD18`) is
   at `BD19` on the 68030 (`NAV_N` : the word of object -1 of the types) : also fixed in the objectives of the
   debriefing (`briefing.i`, condition 37 / 38).
+
+## The campaign after Enyo (2026-11-01)
+- **Table of the series** (CAMP.000 block 1, 13 records of 0x5A bytes ; `0x40301`) : +2 number of missions (2 for
+  Enyo, 3 for series 2 to 11, 4 for 12 and 13), +3 threshold of the points (word), +5 cinematic of its end (`3008` ;
+  -1 none : Enyo ; 0, 1, 2, 3 ; 0x40 / 0x41 : the two ends of the campaign, series 12 and 13), +6 / +7 next series
+  and ship_class if the threshold is reached, +8 / +9 else (Enyo : 2 Scimitar / 3 Hornet ; series 2 : 4 / 5 ; 3 :
+  5 / 6 ; ... ; 12, 13 : -1, the end). Missions at +0xA + 0x14 k : +0 medal, +2 its threshold (word), +4 the points of
+  the objectives (bytes). The ship_class flown in a mission is the mission's own (the player's record : series 4
+  : Raptor then Rapier), `C242` only feeds the conditions of the lines and the change of fighter (`3002`, `2FFA`).
+- **Cockpits** : PCSHIP.V00 to V03 (classes 0 Hornet, 1 Rapier, 2 Scimitar, 3 Raptor), block 6 the table of the views
+  (3 704, 2 996, 4 190, 2 546 bytes) ; the hands' rectangle (`4798 + 8 c`) : y 152 to 199 (48 lines) for the
+  Hornet, 151 to 199 (49) for the Scimitar.
+- **`0x35e33`** (between two missions when `2FFA` = 1 : promotion, ejection, new fighter) : flag 0x23 of segment
+  0x268 cleared, music 0x24, `0x3ab(0x24, 2, 1)`, BRIEFING.000 block 1 (lines at its +0, texts at +4), BRIEFING.VGA
+  block 7 at `[988C]`, **`0x34b2e(4, lines, texts)`**, both freed, music 0x24 stopped. The lines : Colonel
+  Halcyon's office (scenes 9, 12, 13, 14, 15, close-ups 20 and 29 ; conditions 16 to 28 : promotion, ejection and the
+  Golden Sun, the new squadron by ship_class).
+- **Series** : 2 McAuliffe, 3 Gateway, 4 Gimle, 5 Brimstone, 6 Chengdu. **Not modelled yet** (met by the model) :
+  big ships' orders 0 and 10 (`0x4334e`, type 13 : the launch of series 7 missions 1, 2, 8 (1), 11 (3), 12 (1),
+  13 (1, 2) ; at the navigation points of McAuliffe 2, Brimstone 2 and 3, Chengdu 1), an object of type 1
+  (`0x434cf` : McAuliffe 3, Gateway 3), the escort of a wingman fleeing (`0x44473` : Chengdu 2).
+- **Map** : the orders' table `1192` has 11 entries ("Patrol" ... "Goto Warp", "err", "err", "Rendezvous", "err") ;
+  `0x3259c` calls every symbol with (x, y, r, 0, colour, 1) (the circle, shape 2 : its "filled" = 0).
+- **`0x30afb` with an empty place** (class -1 : the landing of McAuliffe 1 and 2) : the record "before" the table
+  (`496D`), its +2 = [496F] = 0x200 (not 0xD) ; no pointer at +1 : nothing.
+- **BRIEFING.000** : blocks 43 and 47 empty (series 10 mission 3, 11 mission 3 : no such missions) ; block 44 (series
+  11 mission 0) : the talks of the two pilots (parts 6, 8) are their END line alone, its texts past the block.

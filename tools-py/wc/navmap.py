@@ -224,7 +224,9 @@ def F_3242f(m, x, y, r, col, aye):
     _occupy(m, x, y, r, aye)
 
 
-SYMBOLS = {1: F_322c9, 2: F_32219, 3: F_323e5, 4: F_3242f}
+# symbols of the navigation points by shape (0x3259c calls each with x, y, r, 0, colour, 1 : the 0 is the circle's
+# "filled")
+SYMBOLS = {1: F_322c9, 2: lambda m, x, y, r, col, aye: F_32219(m, x, y, r, 0, col, aye), 3: F_323e5, 4: F_3242f}
 
 
 def F_324af(m, x0, y0, x1, y1):

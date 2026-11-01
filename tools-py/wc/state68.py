@@ -80,7 +80,7 @@ GLOBALS = (
     (0xA864, 1, 4), (0x9D66, 4, 4), (0x9D7E, 1, 4), (0x5D57, 1, 4),
     (0x3BE0, 6, 2), (0x3BEC, 1, 2), (0x8DE6, 2, 2), (0x9EB2, 1, 2), (0x9F3A, 4, 2), (0x9F4E, 4, 2),
     (0xE464, 0x118, 2),                            # table of the views of the cockpit (PCSHIP.V04, block 6 ;
-                                                   #  PCSHIP.V00 : VIEWS_HORNET)
+                                                   #  PCSHIP.V00 to V03 : VIEWS_SIZE)
     (0x955C, 1, 2),                                # record of the mission
 ) + tuple((0x9156 + 0x40 * k + o, 1, 2) for k in range(16) for o in (0, 2)   # navigation points
 ) + (                                              #  (type, index ; then the text, bytes)
@@ -190,7 +190,7 @@ GLOBALS = (
     # navigation map (navmap.py) : scale, centre, names per point and extent, occupied rectangles,
     # names, counters, frame, symbols of the types, orders
     (0x1114, 2, 2), (0x95C6, 2, 2), (0x95CA, 20, 2), (0x95F2, 4 * 20, 2), (0x96B6, 4 * 23, 2),
-    (0x1180, 2, 2), (0x117C, 1, 4), (0x1118, 5 * 8, 2), (0x1192, 6, 2),
+    (0x1180, 2, 2), (0x117C, 1, 4), (0x1118, 5 * 8, 2), (0x1192, 11, 2),
     # introduction (intro.py) : the musicians' letters (pointers) and places, the blocks, the music's
     # position, 2E14
     (0x39C9, 10, 2), (0x39DD, 4 * 10, 2), (0x9E66, 14, 4), (0x7730, 1, 2), (0x2E14, 1, 2),
@@ -298,9 +298,11 @@ def state_map():
     return _MAP
 
 
-# table of the views of the cockpit of the Hornet (PCSHIP.V00, block 6 : 3 704 bytes, words), at E464 when
-# the cockpit loaded (BFF4, byte) is that of ship_class 0 ; that of the TrainSim (ship_class 4) : the state map
-VIEWS_HORNET = (0xE464, 3704 // 2, 2)
+# tables of the views of the cockpits of the campaign (PCSHIP.V00 to V03, block 6 : words ; their sizes in
+# bytes by ship_class), at E464 when the cockpit loaded (BFF4, byte) is one of them ; that of the TrainSim
+# (ship_class 4) : the state map
+VIEWS_AT = 0xE464
+VIEWS_SIZE = {0: 3704, 1: 2996, 2: 4190, 3: 2546}
 
 
 def map_runs():
@@ -317,15 +319,15 @@ def map_runs():
 
 def convert(d, smap=None, views=False):
     """68000 image (64 KB) from a little-endian DGROUP (and conversely : swapping twice
-    the same fields gives back the starting image). views : table of the views of the Hornet converted even
+    the same fields gives back the starting image). views : table of the views of the cockpit converted even
     when freed (0x3f459 : the 68030 leaves it in place, in its order)."""
     output = bytearray(d[:0x10000])
-    if smap is None and d[0xBFF4] == 0 and (views or d[0x2E10] + d[0x2E11] == 1):   # (Hornet
-        # loaded ; 2E10 = 1 : a word, in one order or in the other)
-        a, n, t = VIEWS_HORNET
-        for k in range(0x118, n):
-            v = struct.unpack_from("<H", d, a + t * k)[0]
-            struct.pack_into(">H", output, a + t * k, v)
+    if smap is None and d[0xBFF4] in VIEWS_SIZE and (views or d[0x2E10] + d[0x2E11] == 1):   # (a cockpit
+        # of the campaign loaded ; 2E10 = 1 : a word, in one order or in the other)
+        a = VIEWS_AT
+        for k in range(0x118, VIEWS_SIZE[d[0xBFF4]] // 2):
+            v = struct.unpack_from("<H", d, a + 2 * k)[0]
+            struct.pack_into(">H", output, a + 2 * k, v)
     for a, n, t in (state_map() if smap is None else smap):
         f = {2: "H", 4: "I"}[t]
         for k in range(n):

@@ -484,6 +484,16 @@ class Aff68:
         try:
             mu.emu_start(0x1000, RETURN, count=200_000_000)
         except UcError as e:
+            if __import__("os").environ.get("DBG_CRASH"):
+                from unicorn.m68k_const import UC_M68K_REG_A0, UC_M68K_REG_D0 as R0
+                sy = symbols()
+                print("regs d", [hex(mu.reg_read(R0 + k)) for k in range(8)],
+                      "a", [hex(mu.reg_read(UC_M68K_REG_A0 + k)) for k in range(8)])
+                sp = mu.reg_read(UC_M68K_REG_A7)
+                for k in range(0, 400, 2):
+                    v = struct.unpack(">L", mu.mem_read(sp + k, 4))[0]
+                    if 0x1000 <= v < 0x100000:
+                        print("  stack", hex(k), place(sy, v))
             raise RuntimeError(f"{op} : {e} (pc {mu.reg_read(UC_M68K_REG_PC):#x})")
         return struct.unpack(">h", mu.mem_read(self.addr["nm_code"], 2))[0]
 

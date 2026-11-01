@@ -39,9 +39,13 @@ import mission  # noqa: E402
 import briefing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-# missions (series, number) : the TrainSim (series 0 : the 4 opponents), the campaign (series 1 : Enyo 1 and 2)
-MISSIONS = [(0, b) for b in range(4)] + [(1, 0), (1, 1)]
-COCKPITS = (4, 0)                        # classes : TrainSim (PCSHIP.V04), Hornet (PCSHIP.V00)
+# missions of the 13 series of the campaign (table of the series, CAMP.000 block 1 : byte +2 of each record ;
+# checked by main)
+SERIES_MISSIONS = (2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4)
+# missions (series, number) : the TrainSim (series 0 : the 4 opponents), the campaign (series 1 to 13)
+MISSIONS = [(0, b) for b in range(4)] + [(a + 1, b) for a, n in enumerate(SERIES_MISSIONS) for b in range(n)]
+COCKPITS = (4, 0, 1, 2, 3)               # classes : TrainSim (PCSHIP.V04), Hornet, Rapier, Scimitar, Raptor
+                                         #  (PCSHIP.V00 to V03)
 CAPSULE = 0x108                          # ejection pod : COCKPIT.VGA (file 8), block 8 (0x3b960)
 EULOGIES = 7                               # lists of the eulogies of the funeral (BRIEFING.000 block 0)
 TABLE_SERIES = 0x200                     # table of the series of the campaign : CAMP.000 block 1 (at DFCE, 9A88)
@@ -72,6 +76,8 @@ def main():
     exe = (ROOT / "orig/gog/WC.EXE").read_bytes()
     m = ia.Mem(start_state.state_falcon(exe, 0), None)
     name = mission.fname(m, m.w(0x1E6E + 2 * m.w(0x9D90)))
+    t = mission.block("CAMP.000", 1)
+    assert tuple(t[0x5A * a + 2] for a in range(len(t) // 0x5A)) == SERIES_MISSIONS, "table of the series"
     missions = struct.pack(">H", len(MISSIONS))
     for a, b in MISSIONS:                # (same cut as 0x3601a)
         missions += struct.pack(">HH", a, b)

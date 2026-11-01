@@ -242,8 +242,15 @@ main:
 	bra.s	.brk
 	endc
 	ifd	START_MISSION
-	move.w	#1,$300c(a5)		; (test : a mission at once : briefing, flight ; series 1,
-	move.b	#1,$c256(a5)		;  mission START_MISSION - 1)
+	move.w	#1,$300c(a5)		; (test : a mission at once : briefing, flight ; series 1, or
+	ifd	START_SERIES		;  START_SERIES, mission START_MISSION - 1 ; the ship_class flown
+	move.b	#START_SERIES,$c256(a5)	;  C242 : START_CLASS, that the end of the series before gives)
+	else
+	move.b	#1,$c256(a5)
+	endc
+	ifd	START_CLASS
+	move.w	#START_CLASS,$c242(a5)
+	endc
 	move.b	#START_MISSION-1,$c255(a5)
 	st	campaign_on
 	bra	.tm2

@@ -113,9 +113,11 @@ V24 The campaign after Enyo (since 2026-11-01 : the 40 missions in WCDATA\MISSIO
     cockpits ; the first start converts the copy again : WCDATA bigger, ~7 MB). Each one starts at the first mission
     of a series, with its briefing (Space : next line, Esc : skip), the take-off, then the flight ; after a landing
     the campaign goes on (debriefing, bar, barracks, the next mission) :
-    VOLC2.PRG McAuliffe (Scimitar), VOLC3.PRG Gateway (Hornet), VOLC4.PRG series 4 (Raptor, Rapier),
-    VOLC5.PRG series 5 (Scimitar), VOLC6.PRG series 6 (Hornet). Fly each mission to its end if you can (CT60 :
+    VOLC2.PRG McAuliffe (Scimitar), VOLC3.PRG Gateway (Hornet), VOLC4.PRG Gimle (Raptor, Rapier),
+    VOLC5.PRG Brimstone (Scimitar), VOLC6.PRG Chengdu (Hornet). Fly each mission to its end if you can (CT60 :
     land, debriefing, next mission). Note : the cockpit, the enemies, a "Branch not modelled n" (n), a freeze.
+    Expected stops (not done yet) : McAuliffe 2, Brimstone 2 and 3, Chengdu 1 (big ships), McAuliffe 3,
+    Gateway 3, Chengdu 2 ; clean to the end : McAuliffe 1, Gateway 1 and 2, Gimle 1 to 3, Brimstone 1, Chengdu 3.
     The end of a series stops on "Branch not modelled 204 / 205 / 206" (the office of the colonel, the medal,
     the cinematic between two systems : not done yet) : expected.
 V25 VOL.PRG : the campaign from the menu. Lose Enyo (objectives missed, e.g. the Drayman lost in Enyo 2 ; land after

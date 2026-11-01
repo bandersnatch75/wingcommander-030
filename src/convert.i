@@ -705,8 +705,7 @@ cv_mission:
 	bsr	cv_block
 	tst.l	d0
 	bmi	.e
-	moveq	#0,d1
-	move.w	(a4)+,d1		; offset
+	move.l	(a4)+,d1		; offset
 	moveq	#0,d2
 	move.w	(a4)+,d2		; length
 	moveq	#0,d3
@@ -727,7 +726,7 @@ cv_mission:
 	bcs.s	.mk
 .mi2:	dbra	d6,.mi
 	bsr	.part			; 1 : the cockpits
-	move.w	#4,(a3)+
+	move.w	#7,(a3)+
 	lea	cv_n_camp(pc),a0
 	moveq	#1,d0
 	lea	cv_tmp,a1
@@ -743,12 +742,15 @@ cv_mission:
 	move.l	a3,a1
 	bsr	cv_conv
 	add.l	d1,a3
-	moveq	#4,d0			; the tables of the views : the TrainSim's, the Hornet's, the pod's
+	lea	cv_cockpits(pc),a2	; the tables of the views : the TrainSim's, the Hornet's, the Rapier's,
+.vc:	move.w	(a2)+,d0		;  the Scimitar's, the Raptor's, the pod's
+	bmi.s	.vd
+	move.l	a2,-(sp)
 	bsr	.views
+	move.l	(sp)+,a2		; (flags of .views kept)
 	bmi	.e
-	moveq	#0,d0
-	bsr	.views
-	bmi	.e
+	bra.s	.vc
+.vd:
 	move.w	#$108,d0
 	bsr	.views
 	bmi	.e
@@ -1031,13 +1033,13 @@ cv_replies:
 .k:	tst.w	(a6)
 	beq.s	.k1
 	addq.w	#1,d1
-.k1:	lea	4+6*6(a6),a6
+.k1:	lea	4+6*8(a6),a6
 .k2:	dbra	d0,.k
 	move.w	d1,(a3)+
 	bra.s	.cm2
 .cm:	move.w	(a4),d3			; series
 	move.w	2(a4),d4		; number
-	lea	4+6*6(a4),a4
+	lea	4+6*8(a4),a4
 	tst.w	d3
 	beq.s	.cm2
 	move.w	d3,d0			; block 4 series + number
@@ -1065,6 +1067,8 @@ cv_replies:
 	tst.l	d0
 	bmi	.le
 	lea	cv_tmp,a4
+	move.l	a4,d7			; (end of the block)
+	add.l	d0,d7
 	moveq	#0,d0			; lines
 	move.b	1(a4,d1.w),d0
 	lsl.w	#8,d0
@@ -1123,7 +1127,7 @@ cv_replies:
 	moveq	#-1,d0
 	rts
 ; d1.w = the offset in the line of the word of a text : its offset in the strings (word at a3), then the
-; string copied to a1 (with its 0)
+; string copied to a1 (with its 0) ; d7 = end of the block
 .str:	move.l	a1,d0
 	sub.l	d6,d0
 	move.w	d0,(a3)+
@@ -1132,8 +1136,12 @@ cv_replies:
 	lsl.w	#8,d0
 	move.b	(a5,d1.w),d0
 	lea	(a6,d0.l),a0
+	cmp.l	d7,a0			; (past the end of the block : empty ; the END line of a talk without
+	bhs.s	.s0			;  lines, series 11 mission 0)
 .s:	move.b	(a0)+,(a1)+
 	bne.s	.s
+	rts
+.s0:	clr.b	(a1)+
 	rts
 
 ; --- IMAGES.DAT (make_images.py) ------------------------------------------------------------------------
@@ -1634,6 +1642,8 @@ cv_n_pal:	dc.b	"GAMEDAT",92,"GAME.PAL",0
 cv_n_stm:	dc.b	"SUPERTM.DRV",0
 
 cv_n_camp:	dc.b	"CAMP.000",0
+	even
+cv_cockpits:	dc.w	4,0,1,2,3,-1	; classes of the tables of the views (make_mission.COCKPITS), then the pod
 cv_n_comm:	dc.b	"GAMEDAT",92,"COMMUNIC.DAT",0
 cv_n_brief:	dc.b	"BRIEFING.000",0
 

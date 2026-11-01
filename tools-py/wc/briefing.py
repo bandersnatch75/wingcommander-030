@@ -40,7 +40,9 @@ def replies_block(b, orec, otxt):
     rec = struct.unpack_from("<H", b, orec)[0]
     txt = struct.unpack_from("<H", b, otxt)[0]
 
-    def s(o):
+    def s(o):                            # (past the end of the block : empty ; the END line of a talk
+        if txt + o >= len(b):            #  without lines, series 11 mission 0)
+            return b""
         return b[txt + o:b.index(b"\0", txt + o)]
     out, k = [], rec
     while True:

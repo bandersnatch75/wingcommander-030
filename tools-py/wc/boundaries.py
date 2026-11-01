@@ -269,13 +269,17 @@ def f_30afb(m, place):
     """Images of the ship_class of the place (C13A + 0xD place) freed : ship_class of type 0xD (0x307ab :
     images of the ships of the ship_class, 9 = r + 9) ; then, if loaded (r + 1), the three pointers
     and those of the record of the ship_class (+0x67, +0x18, +0x6B), and those of the ships of type >= 0xB of
-    the ship_class ; 0x16 : outside the model, 0x17 : nothing more."""
+    the ship_class ; 0x16 : outside the model, 0x17 : nothing more ; -1 (empty place) : nothing."""
     r = 0xC13A + 0xD * place
     c = m.b(r)
     c = c - 256 if c > 127 else c
-    if c >= 0x3A or c < 0:
+    if c >= 0x3A or c < -1:
         raise ia.NotModelled("ship_class %d outside the table (0x30afb)" % c)
     cl = 0x49DC + 0x6F * c
+    if c == -1:                          # (an empty place, the landing of McAuliffe : the original reads the
+        if m.w(cl + 2) == 0xD or m.l(r + 1) != 0:     #  "record" before the table, [496F] = 0x200, then
+            raise ia.NotModelled("ship_class -1 (0x30afb)")   #  finds no pointer : nothing)
+        return
     if m.w(cl + 2) == 0xD:
         for s in range(1, 10):           # 0x307ab
             if m.o(ia.CLASS, s) == c:

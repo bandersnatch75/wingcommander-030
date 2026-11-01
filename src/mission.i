@@ -294,14 +294,19 @@ f_70c4:					; d0.w = address : memory freed, null pointer
 ; d0.w = place : images of the class of the place (C13A + 0xD place) freed (0x30afb) : class of
 ; type 0xD (0x307ab : images of the ships of the class ; r + 9) ; then, if loaded (r + 1), the
 ; three pointers, those of the class record (+0x67, +0x18, +0x6B) and those of the ships of type
-; >= 0xB of the class ; 0x16 : not modelled, 0x17 : nothing more.
+; >= 0xB of the class ; 0x16 : not modelled, 0x17 : nothing more ; -1 (empty place) : nothing.
 f_30afb:
 	movem.l	d4-d6/a2-a3,-(sp)
 	mulu.w	#$d,d0
 	lea	$c13a(a5,d0.l),a2
 	move.b	(a2),d4
 	ext.w	d4			; class
-	cmp.w	#$39,d4
+	cmp.w	#-1,d4			; (-1, an empty place : the original reads the "record" before the
+	bne.s	.n1			;  table, [496F] = 0x200, not 0xD, then finds no pointer : nothing)
+	tst.l	1(a2)
+	beq	.f
+	bra	.outside
+.n1:	cmp.w	#$39,d4
 	bhi	.outside			; (unsigned : negative too)
 	move.w	d4,d0
 	bsr	record_class

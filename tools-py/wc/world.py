@@ -434,8 +434,8 @@ def scrn(m):
     return im
 
 
-CAMPAIGN = (1, int(__import__("os").environ.get("MISSION", "0")))   # campaign mission played (series,
-                                                                    #  number : MISSION=n, Enyo 1 by default)
+CAMPAIGN = (int(__import__("os").environ.get("SERIES", "1")),      # campaign mission played (series :
+             int(__import__("os").environ.get("MISSION", "0")))     #  SERIES=s, number : MISSION=n ; Enyo 1)
 
 
 def opponent(x):
