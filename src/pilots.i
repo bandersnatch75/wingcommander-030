@@ -209,6 +209,57 @@ image_addr:
 	moveq	#0,d0			; Z = 1
 	rts
 
+	ifnd	NO_SC_FAST
+; d0.l = pointer of an image block -> a0 = the block (image_addr without the index), Z = 1 if absent.
+; Modifies d0-d1. (scb_draw / scb_erase : once per frame.)
+image_block:
+	swap	d0			; handle of images.bin in hdl_table (file < 64, block
+	cmp.w	#$100,d0		;  < 64) : read in place ; else by far_addr
+	blo.s	.l0
+	cmp.w	#$140,d0
+	bhs.s	.l0
+	sub.w	#$100,d0		; file
+	lsl.w	#6,d0
+	swap	d0
+	subq.w	#1,d0			; block - 1
+	cmp.w	#64,d0
+	bhs.s	.l1
+	move.l	d0,a0
+	swap	d0
+	add.w	a0,d0			; file x 64 + block - 1
+	lea	hdl_table,a0
+	move.l	(a0,d0.w*4),a0
+	cmp.w	#0,a0
+	bne.s	.t
+	move.w	d0,a0			; (absent from the table : handle rebuilt, far_addr)
+	lsr.w	#6,d0
+	add.w	#$100,d0
+	swap	d0
+	move.w	a0,d0
+	and.w	#63,d0
+	addq.w	#1,d0
+	bra.s	.m
+.l1:	addq.w	#1,d0			; (handle given back : block, then segment)
+	swap	d0
+	lsr.w	#6,d0
+	add.w	#$100,d0
+.l0:	swap	d0
+.m:	move.l	d0,-(sp)
+	swap	d0
+	tst.w	d0
+	beq.s	.non
+	move.l	(sp),d0
+	move.w	d1,-(sp)
+	bsr	far_addr
+	move.w	(sp)+,d1
+	addq.l	#4,sp
+.t:	moveq	#1,d0			; Z = 0
+	rts
+.non:	addq.l	#4,sp
+	moveq	#0,d0			; Z = 1
+	rts
+	endc
+
 ; p_desc -> s_base (address of the segment), s_table (address of the table of the lines in a5),
 ; s_clip (clipping of the descriptor, or p_clip if p_dclip). Modifies d0-d1/a0-a1.
 surface:
@@ -1810,6 +1861,150 @@ sc_erase:
 .g:	movem.l	(sp)+,d0-d5/a0-a3
 	bra	tm_erase_image
 
+; The scenery's images of a frame (0x8939 / 0x8897 : ~40 a frame at a fight, most of them outside the view) :
+; the surface of the view, the block of the images (V_SCENERY), the clipping found once (scb_st : 0 at the
+; start of the loop, 1 ready, 2 not usable : sc_draw / sc_erase) ; then for each one the index, its rectangle,
+; nothing if wholly outside, drawn / erased here if wholly inside, else sc_draw / sc_erase. d1.w = index (p_idx,
+; p_img, p_x, p_y set). Keep the registers.
+scb_draw:
+	movem.l	d0-d5/a0-a4,-(sp)
+	bsr	scb_rect		; -> Z = 1 inside (d0-d3, a0), N = 1 outside, else partly / not usable
+	bmi.s	.f
+	bne.s	.g
+	bsr	scf_mark
+	lea	8(a0),a2		; segments (tm_image's loop)
+	move.l	scb_table,a3
+	move.l	scb_base,a4
+	move.w	p_y,d0
+	add.w	d0,d0
+	add.w	d0,a3
+	move.w	p_x,d4
+.n:	move.w	(a2)+,d3		; n
+	beq.s	.f
+	move.w	(a2)+,d0		; x
+	move.w	(a2)+,d2		; y
+	moveq	#0,d1
+	move.w	(a3,d2.w*2),d1
+	add.w	d0,d1
+	add.w	d4,d1
+	cmp.w	#1,d3
+	bne.s	.n2
+	move.b	(a2),(a4,d1.l)
+	addq.l	#2,a2
+	bra.s	.n
+.n2:	lea	(a4,d1.l),a0
+	move.w	d3,d1
+	lsr.w	#2,d1
+	bra.s	.nl2
+.nl:	move.l	(a2)+,(a0)+
+.nl2:	dbra	d1,.nl
+	moveq	#3,d1
+	and.w	d3,d1
+	bra.s	.nb2
+.nb:	move.b	(a2)+,(a0)+
+.nb2:	dbra	d1,.nb
+	btst	#0,d3
+	beq.s	.n
+	addq.l	#1,a2
+	bra.s	.n
+.f:	movem.l	(sp)+,d0-d5/a0-a4
+	rts
+.g:	movem.l	(sp)+,d0-d5/a0-a4
+	bra	sc_draw
+
+scb_erase:
+	movem.l	d0-d5/a0-a3,-(sp)
+	bsr	scb_rect
+	bmi.s	.f
+	bne.s	.g
+	bsr	scf_mark
+	move.b	p_col+1,d5		; lines y0 to y1, columns x0 to x1 in p_col (fill_rect's bytes)
+	move.l	scb_table,a1
+	move.l	scb_base,a2
+	move.w	d3,d4
+	sub.w	d2,d4			; width - 1
+	sub.w	d0,d1			; lines - 1
+.y:	moveq	#0,d2
+	move.w	(a1,d0.w*2),d2
+	add.w	d3,d2
+	sub.w	d4,d2			; (x0)
+	lea	(a2,d2.l),a0
+	move.w	d4,d2
+.x:	move.b	d5,(a0)+
+	dbra	d2,.x
+	addq.w	#1,d0
+	dbra	d1,.y
+.f:	movem.l	(sp)+,d0-d5/a0-a3
+	rts
+.g:	movem.l	(sp)+,d0-d5/a0-a3
+	bra	sc_erase
+
+; d1.w = index -> a0 = image, d0-d3 = y0, y1, x0, x1 ; Z = 1 wholly inside the clipping, N = 1 wholly
+; outside, else (partly, or not usable) N = 0 Z = 0. Modifies d0-d5/a0-a1.
+scb_rect:
+	cmp.w	#C_VIEW,p_desc		; (the view, its own clipping : else the general way)
+	bne.s	.g
+	tst.w	p_dclip
+	bne.s	.g
+	move.b	scb_st,d0
+	beq.s	.i
+	subq.b	#1,d0
+	bne.s	.g
+.k:	move.l	scb_blk,a0
+	and.l	#$ffff,d1
+	cmp.l	(a0),d1
+	bhs.s	.g			; (index outside the block : the general way)
+	add.l	4(a0,d1.l*4),a0
+	movem.w	(a0),d2-d5		; right, left, top, bottom
+	move.w	p_y,d0
+	move.w	d0,d1
+	sub.w	d4,d0			; y0
+	add.w	d5,d1			; y1
+	move.w	p_x,d4
+	move.w	d4,d5
+	sub.w	d3,d4			; x0
+	add.w	d2,d5			; x1
+	move.w	d4,d2
+	move.w	d5,d3
+	lea	scb_clip,a1		; x0, y0, x1, y1
+	cmp.w	(a1),d2
+	blt.s	.p
+	cmp.w	2(a1),d0
+	blt.s	.p
+	cmp.w	4(a1),d3
+	bgt.s	.p
+	cmp.w	6(a1),d1
+	bgt.s	.p
+	cmp.w	d0,d0			; (Z = 1)
+	rts
+.p:	cmp.w	(a1),d3			; partly or wholly outside
+	blt.s	.o
+	cmp.w	4(a1),d2
+	bgt.s	.o
+	cmp.w	2(a1),d1
+	blt.s	.o
+	cmp.w	6(a1),d0
+	bgt.s	.o
+.g:	moveq	#1,d0			; (N = 0, Z = 0)
+	rts
+.o:	moveq	#-1,d0			; (N = 1)
+	rts
+.i:	move.b	#2,scb_st		; first image of the loop : the context
+	bsr	surface
+	cmp.b	#S_VIEW,s_kind
+	bne.s	.g
+	move.l	p_img,d0
+	bsr	image_block
+	beq.s	.g
+	move.l	a0,scb_blk
+	move.l	s_clip,scb_clip
+	move.l	s_clip+4,scb_clip+4
+	move.l	s_table,scb_table
+	move.l	s_base,scb_base
+	move.b	#1,scb_st
+	move.w	p_idx,d1
+	bra	.k
+
 ; d2-d5 = right, left, top, bottom -> d0 y0, d1 y1, d2 x0, d3 x1 ; Z = 1 if inside s_clip
 scf_rect:
 	move.w	p_y,d0
@@ -2569,6 +2764,14 @@ rc_rest:	ds.w	1		; su_copy : rest of a segment of several lines, its line
 rc_y:		ds.w	1
 	even
 	ifnd	NO_RT
+	ifnd	NO_SC_FAST
+scb_st:		ds.b	1		; scb_rect : 0 to find, 1 ready, 2 not usable
+	even
+scb_blk:	ds.l	1		; (block of the images, clipping of the view, its lines, its base)
+scb_clip:	ds.w	4
+scb_table:	ds.l	1
+scb_base:	ds.l	1
+	endc
 rt_ok:		ds.b	1		; su_copy's segments by line (rt_build) : done
 	ifd	CHECK_RT
 rt_check:	ds.b	1

@@ -1518,4 +1518,13 @@ in `CLAUDE.md` (Architecture decisions).
   rt_copy, what it still writes counted (BENCH : `MEASURE RT n`) : 0 at VOLMFH's fight, the TrainSim (score above
   and in the view), the campaign's autopilot (a test that skips lines : 14 323 ; CHECK_TC does not see it, aff68
   neither : its model has no true colour screen).
+- **The 68030's instruction cache, the logic and the scenery (Hatari's profiler, a fight, VBL 1000-1500)** : most
+  routines miss the cache on most of their instructions (called once per object, other code in between) ; their
+  cost follows the bytes of code run, not the instructions. `flight_length_r` (4.5 %, the most called) : 322 bytes,
+  FACTOR_R expanded twice : one copy called twice (`.fac`), the second run in the cache : 3.5 %. The scenery's images :
+  `scb_draw` / `scb_erase` (pilots.i, from 0x8939 / 0x8897) find the view's surface, the block of the images
+  (`image_block` : image_addr without the index) and the clipping once a frame (`scb_st`), then for each image only
+  the index and the rectangle (`scb_rect`) : nothing if wholly outside, drawn / erased if wholly inside, else
+  sc_draw / sc_erase ; idle time 31.9 -> 32.7 % (1 % against no fast path at all, `-DNO_SC_FAST`). aff68 0 difference
+  (a test that skips the drawing : found), CHECK_TC / CHECK_RT 0.
 

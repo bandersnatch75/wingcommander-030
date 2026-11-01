@@ -113,9 +113,12 @@ disp_8939:
 	lea	V_LIST(a5),a2
 	move.w	#C_VIEW,p_desc
 	clr.w	p_dclip
+	ifnd	NO_SC_FAST
+	sf	scb_st
+	endc
 .o:	move.w	(a2)+,d4
 	cmp.w	#-1,d4
-	beq.s	.f
+	beq	.f
 	move.w	V_TYPE(a5,d4.w),d5
 	beq.s	.o
 	move.w	d4,V_CURRENT(a5)
@@ -139,9 +142,10 @@ disp_8939:
 	ifd	NO_SC_FAST
 	bsr	tm_image
 	else
-	bsr	sc_draw			; (a small image wholly in the view : without tm_image's frame)
+	move.w	V_VIEW(a5,d4.w),d1
+	bsr	scb_draw		; (the scenery's images : the context found once a frame)
 	endc
-	bra.s	.o
+	bra	.o
 .f:	LEAVE
 
 ; 0x8897 : clearing of each object of the list at the place of its last drawing (background).
@@ -151,6 +155,9 @@ disp_8897:
 	move.w	#C_VIEW,p_desc
 	clr.w	p_dclip
 	bsr	col_bg
+	ifnd	NO_SC_FAST
+	sf	scb_st
+	endc
 .o:	move.w	(a2)+,d4
 	cmp.w	#-1,d4
 	beq.s	.f
@@ -172,7 +179,8 @@ disp_8897:
 	ifd	NO_SC_FAST
 	bsr	tm_erase_image
 	else
-	bsr	sc_erase
+	move.w	V_VIEW(a5,d4.w),d1
+	bsr	scb_erase
 	endc
 	bra.s	.o
 .f:	LEAVE

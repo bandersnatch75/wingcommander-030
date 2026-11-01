@@ -421,18 +421,20 @@ ls_k:		ds.w	1
 .order:	move.l	a0,-(sp)
 	move.l	d2,a0			; b2
 	move.l	d0,a1			; m
-	FACTOR_R			; factor(m, b1)
+	bsr.s	.fac			; factor(m, b1)
 	move.w	d0,d1
 	move.l	a1,d0
 	MUL16_8				; h
 	move.l	d0,a1
 	move.l	a0,d1
-	FACTOR_R			; factor(h, b2)
+	bsr.s	.fac			; factor(h, b2)
 	move.w	d0,d1
 	move.l	a1,d0
 	MUL16_8
 	move.l	(sp)+,a0
 	move.l	(sp)+,a1
+	rts
+.fac:	FACTOR_R			; (once : the routine in less than the 256 bytes of the instruction cache)
 	rts
 
 ; a0, a1 -> vectors ; d0 = sum of the fmul of the components (0x273f4). Destroys d1-d7.
