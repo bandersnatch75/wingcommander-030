@@ -198,6 +198,14 @@ disp_fill_view:
 disp_7a46:
 	move.l	disp_arg,d1
 	move.w	disp_col,d2
+	ifd	FLASH_PAINT		; (-DFLASH_PAINT : the flash painted in the true colour screen, the palette
+	cmp.w	#191,d2			;  unchanged : fl_want while 9EFC >= 0x24 ; display.i fl_update)
+	bne.s	.np
+	cmp.w	#$24,(a5,d1.l)
+	sge	fl_want
+	rts
+.np:
+	endc
 	ifd	FLASH_SHORT		; (-DFLASH_SHORT : the red flash of an impact (colour 191, 9EFC : red 0x30 down to
 	cmp.w	#191,d2			;  0 by 4 a frame, a palette changed at each frame) in two steps : full red
 	bne.s	.nf			;  while it is at 0x24 or more, then 0 : two changes of the palette per impact)

@@ -1626,3 +1626,13 @@ in `CLAUDE.md` (Architecture decisions).
   (state68.py : 0x94E, 9 words). aff68 `DAMAGE=t:i:v,...` (a system's damage set at turn t, both sides) : `DAMAGE=
   20:0:3,20:2:3 aff68.py c 4000` : repairs ("Ion drive FIXD"), 0 difference (also with INSTR_HALF, RIGHT_EVERY=2) ;
   conv_test.sh : STATE.DAT identical but for the view vectors (computed by the 68030 at the start).
+- **The red flash simplified (owner : still too slow with pal_part's groups ; "les deux à comparer")** :
+  `-DFLASH_PAINT=1 / 2` (display.i fl_update / fl_span ; disp_7a46 sets fl_want while 9EFC >= 0x24) : the palette
+  unchanged ; at the end of disp_convert the pixels of colour 191 (the view's background) painted red ($C000) in
+  the true colour screen, through the view's segments by line (rt_seg) : 1 one line in two (the whole view, half the
+  pixels), 2 a frame of 6 pixels (the 6 first and last lines of the view, the 6 first and last pixels of the others,
+  following the cockpit's window) ; at the end the same pixels given back (the palette's colour : exact, the copy of
+  the view having written the changed ones meanwhile). A whole conversion forgets it (fl_on cleared, painted
+  again). CHECK_TC skipped while it is painted : 0 wrong pixel over a flight to the death for both. A test build
+  blinking it (Hatari captures) : the view red one line in two / a red frame, then exactly back. `VOLFH.PRG`,
+  `VOLFC.PRG` in the kit.

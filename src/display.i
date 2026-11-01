@@ -133,6 +133,9 @@ disp_convert:
 	movem.l	d2-d7/a2-a6,-(sp)
 	bsr	txm_clear		; (text mark pending)
 	move.l	a0,a2
+	ifd	FLASH_PAINT
+	move.l	a0,fl_tc
+	endc
 	lea	disp_pal565,a3
 	tst.w	disp_dac_change
 	beq.s	.d
@@ -199,7 +202,11 @@ disp_convert:
 	lea	640(a2),a2
 	addq.l	#2,d4
 	dbra	d5,.y
-.over:	movem.l	(sp)+,d2-d7/a2-a6
+.over:
+	ifd	FLASH_PAINT
+	bsr	fl_update
+	endc
+	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 .whole:
 	ifd	FIGHT_TRACE		; (whole conversions counted at $3e8)
@@ -228,8 +235,168 @@ disp_convert:
 	move.b	d0,d1
 	move.w	(a3,d1.w*2),(a2)+
 	dbra	d7,.t
+	ifd	FLASH_PAINT
+	sf	fl_on			; (the whole screen as the palette : no flash painted any more)
+	bsr	fl_update
+	endc
 	movem.l	(sp)+,d2-d7/a2-a6
 	rts
+
+	ifd	FLASH_PAINT
+; -DFLASH_PAINT=1 / 2 : the red flash of an impact without the palette (colour 191, the view's background ; the
+; whole view written again in true colour took more than a frame on the 68030, its filling seen) : painted in the
+; true colour screen over the pixels of colour 191 of the view (its segments by line, rt_seg) : 1 one line in two,
+; 2 a frame of FL_W pixels along the view's edges ; given back the same way (the palette's colour) at its end.
+; disp_7a46 sets fl_want ; at the end of disp_convert : fl_update. Between, the copy of the view writes the
+; palette's colour (holes in the red) ; given back exactly : the pixels of colour 191 then.
+FL_COL	equ	191
+FL_W	equ	6
+FL_RED	equ	$C000			; (red 0x30 of 6 bits, RGB565)
+fl_update:
+	move.b	fl_want,d0
+	cmp.b	fl_on,d0
+	beq	.r
+	tst.b	rt_ok			; (the view's segments by line : else nothing)
+	beq	.r
+	movem.l	d0-d7/a0-a4,-(sp)
+	move.b	d0,fl_on
+	move.w	disp_pal565+2*FL_COL,d5	; the colour : the palette's, or red
+	tst.b	d0
+	beq.s	.c
+	move.w	#FL_RED,d5
+.c:	move.w	d5,d6
+	swap	d5
+	move.w	d6,d5
+	move.l	#FL_COL*$01010101,d4
+	lea	rt_seg,a2		; first and last lines of the view : d2, d3
+	move.w	(a2),d2
+	bmi	.f
+	move.l	a2,a3
+.l0:	move.w	(a3)+,d0
+	bmi.s	.l1
+	move.w	d0,d3
+	move.w	(a3)+,d0
+	lsl.w	#2,d0
+	add.w	d0,a3
+	bra.s	.l0
+.l1:
+.y:	move.w	(a2)+,d1		; line
+	bmi	.f
+	move.w	(a2)+,a4		; segments
+	move.w	d1,d0
+	mulu.w	#320,d0
+	move.l	disp_screen,a0
+	add.l	d0,a0			; (index of x = 0)
+	move.l	fl_tc,a1
+	add.l	d0,a1
+	add.l	d0,a1			; (true colour of x = 0)
+	ifeq	FLASH_PAINT-1
+	move.w	d1,d0			; one line in two : the whole segments
+	sub.w	d2,d0
+	btst	#0,d0
+	bne	.skip
+.s:	movem.w	(a2)+,d0/d7		; x, n
+	bsr	fl_span
+	subq.w	#1,a4
+	cmp.w	#0,a4
+	bne.s	.s
+	bra.s	.y
+	else
+	move.w	d1,d0			; a frame : the lines near the first and the last : the whole segments
+	sub.w	d2,d0
+	cmp.w	#FL_W,d0
+	blt.s	.s
+	move.w	d3,d0
+	sub.w	d1,d0
+	cmp.w	#FL_W,d0
+	bge.s	.e
+.s:	movem.w	(a2)+,d0/d7		; x, n
+	bsr	fl_span
+	subq.w	#1,a4
+	cmp.w	#0,a4
+	bne.s	.s
+	bra	.y
+.e:	move.w	(a2),d0			; the others : FL_W pixels at the line's left end and right end
+	moveq	#FL_W,d7
+	bsr	fl_span
+	move.w	a4,d0
+	subq.w	#1,d0
+	lsl.w	#2,d0
+	movem.w	(a2,d0.w),d0/d7		; (last segment : x, n)
+	add.w	d7,d0
+	moveq	#FL_W,d7
+	sub.w	d7,d0
+	bsr	fl_span
+	endc
+.skip:	move.w	a4,d0
+	lsl.w	#2,d0
+	add.w	d0,a2
+	bra	.y
+.f:	movem.l	(sp)+,d0-d7/a0-a4
+.r:	rts
+
+; pixels d0.w (x) to d0 + d7 - 1 of the line (a0 : index of x = 0, a1 : its true colour) : those of colour FL_COL
+; (d4 : 4 times) in d5 (2 pixels). Keeps d2-d5/a0-a4.
+fl_span:
+	tst.w	d7
+	ble	.r
+	movem.l	d6/a0-a1,-(sp)
+	add.w	d0,a0
+	add.w	d0,a1
+	add.w	d0,a1
+.h:	move.l	a0,d0			; (bytes until the index is long aligned)
+	and.w	#3,d0
+	beq.s	.l4
+	cmp.b	#FL_COL,(a0)+
+	bne.s	.h1
+	move.w	d5,(a1)
+.h1:	addq.l	#2,a1
+	subq.w	#1,d7
+	bgt.s	.h
+	bra.s	.x
+.l4:	move.w	d7,d6
+	lsr.w	#2,d6
+	bra.s	.l2
+.l:	move.l	(a0)+,d0
+	cmp.l	d4,d0
+	bne.s	.m
+	move.l	d5,(a1)+
+	move.l	d5,(a1)+
+	bra.s	.l2
+.m:	rol.l	#8,d0
+	cmp.b	#FL_COL,d0
+	bne.s	.m1
+	move.w	d5,(a1)
+.m1:	rol.l	#8,d0
+	cmp.b	#FL_COL,d0
+	bne.s	.m2
+	move.w	d5,2(a1)
+.m2:	rol.l	#8,d0
+	cmp.b	#FL_COL,d0
+	bne.s	.m3
+	move.w	d5,4(a1)
+.m3:	rol.l	#8,d0
+	cmp.b	#FL_COL,d0
+	bne.s	.m4
+	move.w	d5,6(a1)
+.m4:	addq.l	#8,a1
+.l2:	dbra	d6,.l
+	and.w	#3,d7
+	bra.s	.t2
+.t:	cmp.b	#FL_COL,(a0)+
+	bne.s	.t1
+	move.w	d5,(a1)
+.t1:	addq.l	#2,a1
+.t2:	dbra	d7,.t
+.x:	movem.l	(sp)+,d6/a0-a1
+.r:	rts
+	section	bss
+fl_tc:		ds.l	1		; (disp_convert : the true colour screen)
+fl_want:	ds.b	1		; the flash wanted (disp_7a46), painted (fl_update)
+fl_on:		ds.b	1
+	even
+	section	text
+	endc
 
 	ifd	CHECK_TC
 ; (check) true colour screen a0 computed again from the index screen : pixels differing
@@ -238,6 +405,10 @@ disp_check:
 	movem.l	d0-d3/a0-a3,-(sp)
 	tst.w	disp_dac_change		; (palette changed, not yet converted : nothing)
 	bne.s	.f
+	ifd	FLASH_PAINT
+	tst.b	fl_on			; (the flash painted over the palette's colours : not checked)
+	bne.s	.f
+	endc
 	move.l	disp_screen,a1
 	lea	disp_pal565,a2
 	move.l	#64000-1,d2
