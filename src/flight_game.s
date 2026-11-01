@@ -495,6 +495,12 @@ main:
 	move.l	#$ffff,d0
 .vt:	bsr	utoa
 	endc
+	ifd	CHECK_VW		; (the screen against the view after each copy)
+	lea	msg_vw(pc),a1
+	bsr	copy_str
+	move.l	vw_bad,d0
+	bsr	utoa
+	endc
 	ifd	PLAY_STATS		; the flights : seconds, steps (drawn), steps / s, images / s, ms per drawn
 	bsr	play_stats		;  step, late beyond TURNS_MAX
 	endc
@@ -2404,6 +2410,15 @@ autotest:
 	move.l	(sp)+,a5
 .an:
 	endc
+	ifd	CLOSE_UP		; (VOLCU, measure : from turn CLOSE_UP, at each turn the player placed in
+	cmp.l	#CLOSE_UP,d0		;  front of the first ship (type 12, 1-9) at its radius + CLOSE_D, facing
+	blo.s	.cu			;  it, motionless : a ship in close-up)
+	move.l	a5,-(sp)
+	move.l	a1,a5
+	bsr	cu_place
+	move.l	(sp)+,a5
+.cu:
+	endc
 	ifd	EJECTION		; (VOLEJ : ejection at turn EJECTION, AE = 2 forced : ejection.i)
 	cmp.l	#EJECTION,d0
 	bne.s	.ej
@@ -3133,6 +3148,9 @@ msg_ae:		dc.b	"End of the flight : AE = ",0
 msg_turns:	dc.b	", turns : ",0
 	ifd	CHECK_TC
 msg_vt:		dc.b	", wrong pixels : ",0
+	endc
+	ifd	CHECK_VW
+msg_vw:		dc.b	", view : ",0
 	endc
 	even
 

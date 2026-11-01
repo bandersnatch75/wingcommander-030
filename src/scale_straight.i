@@ -355,6 +355,12 @@ DR_LINE	macro
 	add.w	d2,a4
 	endm
 
+SEG_FILL	set	0		; (dr_seg0 : the pixels' columns in longs ; 8 bits, -DNO_SEG_FILL : bytes)
+	ifnd	NO_SEG_FILL
+	ifeq	SCL_BPP-1
+SEG_FILL	set	1
+	endc
+	endc
 ; Segment at 0 degree : d0 = r, d1 = c0, d7 = n, a1 = pixels. Screen lines of line r, then
 ; for each pixel its columns.
 dr_seg0:
@@ -363,11 +369,58 @@ dr_seg0:
 	move.w	(a0,d0.w),d4		; ya
 	move.w	2(a0,d0.w),d6		; yb
 	cmp.w	d6,d4
-	bge.s	.f
+	bge	.f
 	lsl.w	#2,d1
 	lea	dr_txc,a5
 	add.w	d1,a5			; intervals of the segment's columns
 	subq.w	#1,d7
+	ifne	SEG_FILL		; (8 bits : a pixel's columns in longs, 4 bytes per write : the bus of the
+.y:	move.w	d4,d3			;  ST-RAM is 16 bits, a byte costs a whole access ; enlargement : a pixel
+	muls	#SCL_LINE,d3		;  on several columns and lines)
+	move.l	scl_target,a2
+	add.l	d3,a2
+	move.l	a5,a0
+	move.l	a1,a6
+	move.w	d7,d1
+.p:	moveq	#0,d5
+	move.b	(a6)+,d5
+	move.w	(a0)+,d2		; xa
+	move.w	(a0)+,d3		; xb
+	sub.w	d2,d3
+	ble.s	.v
+	lea	(a2,d2.w),a4
+	cmp.w	#4,d3
+	bhs.s	.lg
+	subq.w	#1,d3
+.w1:	move.b	d5,(a4)+
+	dbra	d3,.w1
+.v:	dbra	d1,.p
+	addq.w	#1,d4
+	cmp.w	d6,d4
+	blt.s	.y
+	bra.s	.f
+.lg:	move.b	d5,d0			; (4 bytes or more : the colour in the 4 bytes of a long)
+	lsl.w	#8,d5
+	move.b	d0,d5
+	move.w	d5,d0
+	swap	d5
+	move.w	d0,d5
+	move.l	a4,d0			; (even address first)
+	btst	#0,d0
+	beq.s	.al
+	move.b	d5,(a4)+
+	subq.w	#1,d3
+.al:	move.w	d3,d0
+	lsr.w	#2,d0
+	bra.s	.ll2
+.ll:	move.l	d5,(a4)+
+.ll2:	dbra	d0,.ll
+	and.w	#3,d3
+	bra.s	.lb2
+.lb:	move.b	d5,(a4)+
+.lb2:	dbra	d3,.lb
+	bra.s	.v
+	else
 .y:	move.w	d4,d3			; line d4
 	muls	#SCL_LINE,d3
 	move.l	scl_target,a2
@@ -398,6 +451,7 @@ dr_seg0:
 	addq.w	#1,d4
 	cmp.w	d6,d4
 	blt.s	.y
+	endc
 .f:	move.l	a1,a6			; (a6 : restored by the caller)
 	lea	-6(a1),a6
 	rts

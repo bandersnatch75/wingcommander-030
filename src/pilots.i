@@ -1432,30 +1432,39 @@ rt_copy:
 	add.l	d1,d1
 	sub.l	d1,d0
 	move.l	d0,rt_tcd
+	movem.l	a2-a4/a6,rt_vbase	; (the surfaces, ox, oy kept : a3 = rt_tcd, a6 = the palette, a4 =
+	move.w	d4,rt_ox		;  vz_x0 for the loop ; d4, d5 : the changed groups' work)
+	move.w	d5,rt_oy
+	move.l	d0,a3
+	move.l	disp_tc_pal,a6
+	lea	vz_x0,a4
 	lea	rt_seg,a1
 .l:	move.w	(a1)+,d2		; y
 	bmi	.e
 	move.w	(a1)+,d3		; segments
 	subq.w	#1,d3
 	move.w	d2,d6
-	sub.w	d5,d6			; (line of the view)
+	sub.w	rt_oy,d6		; (line of the view)
 	lea	disp_lines+SCR_WRITTEN,a0
 	tst.b	(a0,d2.w)
 	bne.s	.lw
-	lea	vz_x0,a0
-	move.w	(a0,d6.w*2),d0		; written extent of the line of the view, in screen x
-	move.w	512(a0,d6.w*2),d1
+	move.w	(a4,d6.w*2),d0		; written extent of the line of the view, in screen x
+	move.w	512(a4,d6.w*2),d1
 	cmp.w	d0,d1
 	blt.s	.sk
-	add.w	d4,d0
-	add.w	d4,d1
+	add.w	rt_ox,d0
+	add.w	rt_ox,d1
 .lh:	moveq	#0,d7			; rt_src : the view's byte of x = 0 of the screen ; rt_dst : the screen's
-	move.w	(a3,d6.w*2),d7
-	lea	(a2,d7.l),a0
-	sub.w	d4,a0
+	move.l	rt_vtab,a0
+	move.w	(a0,d6.w*2),d7
+	move.l	rt_vbase,a0
+	add.l	d7,a0
+	sub.w	rt_ox,a0
 	move.l	a0,rt_src
-	move.w	(a6,d2.w*2),d7
-	lea	(a4,d7.l),a0
+	move.l	rt_stab,a0
+	move.w	(a0,d2.w*2),d7
+	move.l	rt_sbase,a0
+	add.l	d7,a0
 	move.l	a0,rt_dst
 	sf	rt_slow
 	cmp.w	jg_by0,d2		; (cells of the gauges, score : rt_dirty for each segment)
@@ -1512,38 +1521,31 @@ rt_copy:
 .e:	movem.l	(sp)+,d0-d7/a0-a6
 	rts
 ; (rare parts)
-.chg:	movem.l	d0-d1/d6/a2-a3,-(sp)	; group changed : index and true colour (palette disp_tc_pal)
-	move.l	-4(a0),d6
-	move.l	d6,-4(a5)
-	move.l	rt_tcd,a3
-	move.l	disp_tc_pal,a2
-	move.l	a5,d1
-	add.l	d1,d1
-	moveq	#0,d0
-	rol.l	#8,d6
-	move.b	d6,d0
-	move.w	(a2,d0.w*2),-8(a3,d1.l)
-	rol.l	#8,d6
-	move.b	d6,d0
-	move.w	(a2,d0.w*2),-6(a3,d1.l)
-	rol.l	#8,d6
-	move.b	d6,d0
-	move.w	(a2,d0.w*2),-4(a3,d1.l)
-	rol.l	#8,d6
-	move.b	d6,d0
-	move.w	(a2,d0.w*2),-2(a3,d1.l)
-	movem.l	(sp)+,d0-d1/d6/a2-a3
+.chg:	move.l	-4(a0),d4		; group changed : index and true colour (a6 : the palette, disp_tc_pal ;
+	move.l	d4,-4(a5)		;  a3 : rt_tcd ; nothing saved : a close-up changes most groups)
+	move.l	a5,d5
+	add.l	d5,d5
+	lea	-8(a3,d5.l),a2
+	moveq	#0,d5
+	rol.l	#8,d4
+	move.b	d4,d5
+	move.w	(a6,d5.w*2),(a2)+
+	rol.l	#8,d4
+	move.b	d4,d5
+	move.w	(a6,d5.w*2),(a2)+
+	rol.l	#8,d4
+	move.b	d4,d5
+	move.w	(a6,d5.w*2),(a2)+
+	rol.l	#8,d4
+	move.b	d4,d5
+	move.w	(a6,d5.w*2),(a2)
 	bra	.c2
-.chb:	move.b	-1(a0),-1(a5)		; byte changed
-	movem.l	d0-d1/a2-a3,-(sp)
-	move.l	rt_tcd,a3
-	move.l	disp_tc_pal,a2
-	move.l	a5,d1
-	add.l	d1,d1
-	moveq	#0,d0
-	move.b	-1(a0),d0
-	move.w	(a2,d0.w*2),-2(a3,d1.l)
-	movem.l	(sp)+,d0-d1/a2-a3
+.chb:	moveq	#0,d4			; byte changed
+	move.b	-1(a0),d4
+	move.b	d4,-1(a5)
+	move.l	a5,d5
+	add.l	d5,d5
+	move.w	(a6,d4.w*2),-2(a3,d5.l)
 	bra	.b2
 .dirty:	movem.l	d0-d3,-(sp)		; cells of the gauges (and score) : x d6 to d6 + d7, line d2
 	move.w	d6,d1
@@ -2872,6 +2874,12 @@ rt_key:		ds.l	1		; ([9EB2], entry)
 rt_tcd:		ds.l	1		; (rt_copy : disp_tc - 2 x screen ; the line's view and screen bytes at
 rt_src:		ds.l	1		;  x = 0)
 rt_dst:		ds.l	1
+rt_vbase:	ds.l	1		; (rt_copy : a2-a4/a6 of su_copy : the view, its lines, the screen, its
+rt_vtab:	ds.l	1		;  lines ; ox, oy)
+rt_sbase:	ds.l	1
+rt_stab:	ds.l	1
+rt_ox:		ds.w	1
+rt_oy:		ds.w	1
 rt_cnt:		ds.w	200
 		ds.w	200
 rt_pos:		ds.w	200		; (rt_cnt + 800)

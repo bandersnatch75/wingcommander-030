@@ -488,6 +488,57 @@ ap_place:
 	rts
 	endc
 
+; (VOLCU : flight_game.s autotest) player in front of the first ship (type 12, objects 1-9) at its radius +
+; CLOSE_D, facing it, motionless : a ship in close-up. Keeps the registers.
+	ifd	CLOSE_UP
+	ifnd	CLOSE_D
+CLOSE_D	equ	60
+	endc
+cu_place:
+	movem.l	d0-d4/a0-a1,-(sp)
+	moveq	#1,d4
+.s:	OW	O_TYPE,d4,d0
+	cmp.w	#12,d0
+	bne.s	.n
+	OW	O_STATE,d4,d0
+	cmp.w	#9,d0
+	bne.s	.c
+.n:	addq.w	#1,d4
+	cmp.w	#10,d4
+	blt.s	.s
+	bra	.f
+.c:	OW	O_RADIUS,d4,d2
+	add.w	#CLOSE_D,d2
+	ext.l	d2
+	OV	O_FRONT,d4,a0,d0
+	OV	O_POS,d4,a1,d0
+	moveq	#0,d3
+.p:	move.l	(a0,d3.w),d0
+	muls.l	d2,d0
+	add.l	(a1,d3.w),d0
+	move.l	d0,O_POS(a5,d3.w)
+	move.l	(a0,d3.w),d0
+	neg.l	d0
+	move.l	d0,O_FRONT(a5,d3.w)
+	addq.w	#4,d3
+	cmp.w	#12,d3
+	blt.s	.p
+	OV	O_RIGHT,d4,a0,d0
+	lea	O_RIGHT(a5),a1
+	moveq	#3-1,d3
+.d:	move.l	(a0)+,d0
+	neg.l	d0
+	move.l	d0,(a1)+
+	dbra	d3,.d
+	OV	O_TOP,d4,a0,d0
+	lea	O_TOP(a5),a1
+	bsr	v_copy
+	lea	O_SPEED(a5),a0
+	bsr	v_zero
+.f:	movem.l	(sp)+,d0-d4/a0-a1
+	rts
+	endc
+
 	section	bss
 ap_snd:		ds.l	1		; handle of the landing's sound
 ap_pn:		ds.l	1		; its pan

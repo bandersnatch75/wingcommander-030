@@ -1687,3 +1687,16 @@ in `CLAUDE.md` (Architecture decisions).
   (pilots.i vw_check, after each su_copy : every segment of the entry, the screen against the view ; BENCH :
   `MEASURE VW n`) : that test 60, su_draw_m 0 (VOLMFR's fight, the TrainSim with the score above and in the view,
   the campaign's autopilot). To use for every change of the marks.
+- **2026-11-01 : a ship in close-up (owner : "il ralentit quand un vaisseau est en très gros plan")** : `-DCLOSE_UP=t`
+  (autotest, landing.i cu_place ; `CLOSE_D` : distance, default 60) : from turn t the player placed at each turn in
+  front of the first ship, facing it : the view filled with it. Hatari's profile of that window : rt_copy 16 %, the
+  ship's drawing dr_seg0 9.4 %, the erasure fill_bytes 5 % (idle 11 %). (1) `rt_copy` : the changed groups (most of
+  them in a close-up) no longer save and restore registers : the palette (a6) and rt_tcd (a3) kept in registers, the
+  surfaces, ox, oy in memory (rt_vbase... read per line) : 15.9 -> 12.7 %. (2) `dr_seg0` (scale_straight.i, a pixel on
+  several columns and lines at 0 / 180 degrees) : the runs of 4 bytes or more written in longs (`SEG_FILL`, 8 bits ;
+  `-DNO_SEG_FILL` : bytes) : the ST-RAM's bus is 16 bits, a byte costs a whole access : half the accesses on the
+  machine ; Hatari 10.6 -> 7.4 %. (A first try copying the first line to the next ones did 3 x fewer instructions
+  but read and wrote as many bytes : no gain.) Checks : scale_test.sh with straight angles (`S="SMIN SMAX 1"`,
+  enlargement and reduction, 8 and 16 bits : 1 600 cases 0 gap ; a test that skips the longs : 16 cases), aff68 0,
+  CHECK_TC / CHECK_RT / CHECK_VW 0 (fight, TrainSim ; the close-up : 479 copies, 0 ; the exit message of an
+  AUTOTEST flight prints CHECK_VW's count too).
