@@ -412,7 +412,7 @@ ent_state:
 
 	section	data
 ; PC codes -> other Atari key (0 : none ; up to $53, the Atari key of the same code counts
-; too) : numeric pad 7 8 9 4 5 6 1 2 3 0 . * Enter
+; too) : numeric pad 7 8 9 4 5 6 1 2 3 0 . * Enter ; F12 (no such key on the Atari) : Help
 pc_atari:
 	dcb.b	$1c,0
 	dc.b	$72			; $1c Enter : also the pad's Enter
@@ -420,7 +420,9 @@ pc_atari:
 	dc.b	$66			; $37 pad's *
 	dcb.b	$47-$38,0
 	dc.b	$67,$68,$69,0,$6a,$6b,$6c,0,$6d,$6e,$6f,$70,$71	; $47-$53
-	dcb.b	$80-$54,0
+	dcb.b	$58-$54,0
+	dc.b	$62			; $58 F12 : Help
+	dcb.b	$80-$59,0
 	even
 
 	section	bss

@@ -190,7 +190,8 @@ FUNCTIONS = {
 # music (0x7eeb)
 DISPLAY = (0x2232D, 0x222FA, 0x247FE, 0x221A9, 0x7EEB, 0x5363, 0x5386,
              0x21AA4, 0x21BAC,    # (radio : a screen's message removed, the menu's prompt)
-             0x23EE1, 0x61DB,     # (keys V, F8, M : message in the view)
+             0x23EE1, 0x61DB,     # (keys V, F8, M, Ctrl + / - : message in the view)
+             0x62CF, 0x4843D,     # (Ctrl V : the version in a box, a key ; F12 : frozen until F9)
              0x106BD,             # (F6 : free memory -> full screen 4 or 6)
              # rendering and cockpit (drawing, dust 0x2a9a6, flames of the engines 0x2f8ea / 0x2fab7)
              0x24C6D, 0x23AA2, 0x2F8EA, 0x2FAB7, 0x8818, 0x8939, 0x23C9E, 0x221E2,

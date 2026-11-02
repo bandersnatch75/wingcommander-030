@@ -601,8 +601,8 @@ F_6347:
 	move.b	KEY(a5),d0
 	ext.w	d0
 	bmi	.ts
-	cmp.w	#$58,d0
-	beq	.tc
+	cmp.w	#$58,d0			; F12 : the game frozen until F9 (0x4843d ; VOL.PRG : hook_freeze)
+	beq	.f12
 	cmp.w	#$3b,d0			; F1-F7 : front, left, right, rear views, chase (again :
 	blt.s	.tf			;  C9D toggled), tactical, target (if any) ; no new press needed
 	cmp.w	#$41,d0			;  (0x6690...)
@@ -823,6 +823,14 @@ F_6347:
 	beq	.ts
 	cmp.b	d1,d0
 	bne	.tk
+.f12:
+	ifd	DISPLAY
+	move.l	hook_freeze,d0
+	beq	.ts
+	move.l	d0,a0
+	jsr	(a0)
+	endc
+	bra	.ts
 .tc:	NONMOD	101			; key of the campaign
 .ts:	move.b	KEY(a5),d5
 	ext.w	d5
@@ -856,7 +864,21 @@ F_6347:
 	bne	.cs
 	tst.b	bc_keyboard
 	beq	.cs1
-	NONMOD	102
+	ext.w	d1			; Ctrl + / - (0x630f) : one frame in B2 (1 to 5), "%d FRAMES SKIPPED."
+	add.w	$b2(a5),d1		;  (B2 - 1 ; 0x61db)
+	bgt.s	.cf1
+	moveq	#1,d1
+.cf1:	cmp.w	#5,d1
+	ble.s	.cf2
+	moveq	#5,d1
+.cf2:	move.w	d1,$b2(a5)
+	ifd	DISPLAY
+	move.b	d1,d0
+	add.b	#'0'-1,d0
+	lea	$25e(a5),a0
+	bsr	lp_61db
+	endc
+	bra	.b6
 .cs1:	move.b	d1,d0
 	ext.w	d0
 	bsr	F_2fe2e
@@ -908,11 +930,22 @@ F_6347:
 	moveq	#6,d0
 	bsr	F_2a1bd
 	bra	.b6
-.k7:	cmp.w	#$26,d5
-	bne	.k8
+.k7:	cmp.w	#$26,d5			; L : the manual locking 6641 toggled, sound 0x5de ; the right screen in
+	bne	.k8			;  targetting (3) : 0x221a9(1) (0x6993)
 	tst.w	d4
 	beq	.b6
-	NONMOD	105
+	tst.w	$6641(a5)
+	seq	d0
+	and.w	#1,d0
+	move.w	d0,$6641(a5)
+	SFX	#$5de,#0,#$7f,#$40,#1,#1
+	moveq	#1,d0
+	bsr	F_22029
+	cmp.w	#3,d0
+	bne	.b6
+	move.l	#$221a9,d0
+	bsr	call_display
+	bra	.b6
 .k8:	cmp.w	#$32,d5			; Ctrl M : the music off (0x8436 : stopped, 652 = 0, 0xc9cf(0)) / on
 	bne.s	.k8v			;  (0x844f : 652 = 1, 0xc9cf(1))
 	tst.w	d4
@@ -936,7 +969,30 @@ F_6347:
 	beq	.b6
 	tst.b	bc_keyboard
 	beq	.b6
-	NONMOD	106
+	ifd	DISPLAY
+	lea	VERSION_TEXT(a5),a1	; Ctrl V (0x62cf) : 0x61db(9999, "WING COMMANDER VER. %s", [A8]) : the
+	lea	$22d(a5),a0		;  box of the pause with this text, a key
+.cv:	move.b	(a0)+,d0
+	cmp.b	#'%',d0
+	bne.s	.cv2
+	addq.l	#1,a0
+	move.w	#$a8,d0			; ([A8] : not in the map, the PC's order)
+	bsr	pc_word
+	and.l	#$ffff,d0
+	lea	(a5,d0.l),a2
+.cv1:	move.b	(a2)+,(a1)+
+	bne.s	.cv1
+	subq.l	#1,a1
+	bra.s	.cv
+.cv2:	move.b	d0,(a1)+
+	bne.s	.cv
+	move.w	#VERSION_TEXT,pz_text
+	move.w	#1,disp_col
+	move.l	#$62af,d0
+	bsr	call_display
+	clr.w	pz_text
+	endc
+	bra	.b6
 .k9:	cmp.w	#$39,d5			; Space : fire
 	bne	.k10
 	bsr	F_59ea
@@ -988,6 +1044,46 @@ AP_KEY	equ	$1e
 	dc.b	$3b,$3c,$3d,$3e,$3f,$40,$41,$42,$43,$58,0
 .cons:	dc.b	$c,-1,$4a,-1,$d,1,$4e,1,0
 	even
+
+VERSION_TEXT	equ	$F8E0		; (Ctrl V : the version's text ; the original : on its stack)
+
+	ifd	DISPLAY
+; a0 = format (one %d), d0.b = the digit : 0x61db(0, format, n) : the old message stopped and cleared, the
+; text in 8DF8, colour 2E1A, duration (min(5, length / 2) + 5) x (ADC + 1) (0x610a)
+lp_61db:
+	movem.l	d2-d3/a0-a1,-(sp)
+	movem.l	d0/a0,-(sp)
+	moveq	#1,d0
+	bsr	radio_2372e		; (modifies d3, a0)
+	movem.l	(sp)+,d0/a0
+	move.b	d0,d3
+	lea	$8DF8(a5),a1
+	moveq	#0,d2
+.c:	move.b	(a0)+,d0
+	cmp.b	#'%',d0
+	bne.s	.c1
+	addq.l	#1,a0
+	move.b	d3,d0
+.c1:	move.b	d0,(a1)+
+	beq.s	.e
+	addq.w	#1,d2
+	bra.s	.c
+.e:	lsr.w	#1,d2
+	cmp.w	#5,d2
+	ble.s	.e1
+	moveq	#5,d2
+.e1:	addq.w	#5,d2
+	move.b	$ADC(a5),d0
+	ext.w	d0
+	addq.w	#1,d0
+	muls	d0,d2
+	move.l	#(SEG_DS<<16)|$8DF8,d0
+	moveq	#0,d1
+	move.b	$2E1A(a5),d1
+	bsr	radio_23ee1
+	movem.l	(sp)+,d2-d3/a0-a1
+	rts
+	endc
 
 ; --- minimal rendering : projection (110B), time of the TrainSim (03BE) ------------------------------
 m_rotate:				; d0.w = angle, a0, a1 = vectors, d1.w = yaw

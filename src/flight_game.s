@@ -170,6 +170,7 @@ main:
 	move.l	#disp_hook_r,hook_fast
 	move.l	#image_cine,hook_image
 	move.l	#pause_wait,hook_pause	; (P : cockpit.i disp_62af)
+	move.l	#freeze_wait,hook_freeze	; (F12 : loop.i)
 	move.l	#wait_db,hook_wait	; (debriefing : debriefing.i)	; (autopilot : autopilot.i ; death : death.i)
 	move.l	#fade_screen,hook_fade	; (death : death.i)
 	move.l	#fade_in_screen,en_fadein	; (the ending's "The End" : ending.i)
@@ -950,6 +951,30 @@ pause_wait:
 	or.w	pad_keys,d0
 	rts
 	endc
+
+; F12 (hook_freeze, 0x4843d) : the game frozen until F9 is pressed (the original : the keyboard's driver,
+; DOS's keys until F9), the keys released ; the time frozen given back to the flight (as the pause).
+freeze_wait:
+	movem.l	d0-d7/a0-a6,-(sp)
+	bsr	clock50
+	move.l	d0,d7
+	bsr	kb_reset
+.k:	bsr	vsync
+	bsr	kb_next
+	cmp.w	#$43,d0			; F9
+	bne.s	.k
+.u:	bsr	vsync			; (released : all the keys)
+	lea	keys,a0
+	moveq	#128-1,d0
+.u1:	tst.b	(a0)+
+	dbne	d0,.u1
+	bne.s	.u
+	bsr	clock50
+	move.l	d0,last
+	sub.l	d7,d0
+	add.l	d0,fly_ticks
+	movem.l	(sp)+,d0-d7/a0-a6
+	rts
 
 ; Esc held (hook_esc : the cinematics of the flight) -> d0.w <> 0
 esc_held:

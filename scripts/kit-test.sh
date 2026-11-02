@@ -128,6 +128,9 @@ V24 The campaign after Enyo (since 2026-11-01 : the 40 missions in WCDATA\MISSIO
     carriers) fire their lasers and flak, ships jump in, ambushes appear ; a "Branch not modelled n" : note n.
     The end of a series (since 2026-11-01) : the medal ceremony, the cinematic of another system, then the next
     series ; after series 12 or 13 the end of the campaign (V29).
+V32 VOL.PRG, a mission of the campaign : Help (the PC's F12) : the game frozen until F9 ; L : the target locked or
+    not (a sound) ; Ctrl + (several times), Ctrl - : "n FRAMES SKIPPED." in the view, fewer images ; Ctrl V : the box
+    "WING COMMANDER VER. F3.1" until a key. Note : a freeze, a message.
 V31 VOLME.PRG : the barracks, the mouse on "View your medals" (the window above the bunks) : Return : the dress
     uniform and its subtitle ; a key : the barracks again.
 V30 VOLSV.PRG : the barracks, the mouse on slot 0's "Save this campaign" (the nearest bunk's foot) : Return, type a

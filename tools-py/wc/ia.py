@@ -5829,7 +5829,9 @@ def F_6347(m):
                 m.sw(0xC6, 0)
                 F_5f6c(m)
                 mission.F_2a1a4(m, 4, m.b(0x6600))
-        elif (si and k != 0x1E) or k in (0x41, 0x58):
+        elif k == 0x58:                      # F12 (no new press needed) : the game frozen until F9 (0x4843d :
+            m.display(0x4843D)               #  the keyboard's driver ; nothing in the DGROUP)
+        elif (si and k != 0x1E) or k == 0x41:
             raise NotModelled("key %x of the campaign (0x6347)" % k)
     k = m.b(0x6609)
     if k in (0x11, 0x14, 0x20, 0x22):        # cockpit (0x24c6d(i, mode) : W 0 1, T 1 3, D 0 2, G 0 1)
@@ -5838,9 +5840,12 @@ def F_6347(m):
     elif k == 1:                             # Esc : end of the TrainSim
         return -1
     elif k in (0x0C, 0x4A, 0x0D, 0x4E):
-        if ctrl:
-                raise NotModelled("Ctrl + / - (rate of the rendering, 0x630f)")
-        F_2fe2e(m, -1 if k in (0x0C, 0x4A) else 1)
+        if ctrl:                             # Ctrl + / - (0x630f) : one frame in B2 (1 to 5), "%d FRAMES
+            b2 = min(max(m.w(0xB2) + (-1 if k in (0x0C, 0x4A) else 1), 1), 5)    #  SKIPPED." (B2 - 1)
+            m.sw(0xB2, b2)
+            m.display(0x61DB, 0, 0x25E, b2 - 1)
+        else:
+            F_2fe2e(m, -1 if k in (0x0C, 0x4A) else 1)
     elif k == 0x0E:
         m.sl(SETPOINT, 0)
     elif k in (0x0F, 0x37):
@@ -5859,9 +5864,13 @@ def F_6347(m):
                 if m.w(0x6643) == 1 and s != -1:
                     import mission
                     mission.F_2a1bd(m, 6, s)  # camera on the decoy
-    elif k == 0x26:
-        if si:
-            raise NotModelled("sound (L, 0x6993)")
+    elif k == 0x26:                          # L : the manual locking 6641 toggled, sound 0x5de ; the right
+        if si:                               #  screen in targetting (3) : 0x221a9(1)
+            import cockpit
+            m.sw(0x6641, 0 if m.w(0x6641) else 1)
+            cockpit.sound(m, 0x5DE, 0, 0, 0x7F, 0x40, 1, 1)
+            if F_22029(m, 1) == 3:
+                m.display(0x221A9, 1)
     elif k == 0x32:
         if si and ctrl:                      # Ctrl M : the music off (0x8436 : stopped, 652 = 0, 0xc9cf(0))
             if m.w(0x652) == 1:              #  / on (0x844f : 652 = 1, 0xc9cf(1))
@@ -5872,8 +5881,8 @@ def F_6347(m):
                 m.sw(0x652, 1)
                 m.display(0xC9CF, 1)
     elif k == 0x2F:
-        if si and ctrl:
-            raise NotModelled("Ctrl V (0x62cf)")
+        if si and ctrl:                      # Ctrl V (0x62cf) : 0x61db(9999, "WING COMMANDER VER. %s", [A8]) :
+            m.display(0x62CF)                #  the box of the pause with the version, a key
     elif k == 0x39:
         F_59ea(m)
     elif k == 0x1E and m.w(0x3077) == 0:     # A : autopilot (right screen : navigation)

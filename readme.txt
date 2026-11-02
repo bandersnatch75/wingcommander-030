@@ -95,6 +95,10 @@ Those of the PC version (see its manual): keyboard and mouse. The main ones:
   N                         navigation map
   F1-F7, F9                 views
   P                         pause (a key: go on)
+  Help                      the PC's F12: the game frozen until F9
+  L                         lock the target
+  Ctrl + / Ctrl -           one frame in 1 to 5 drawn
+  Ctrl V                    the version
   Esc                       skip a scene; in the title menu: quit
 
 Joypad on port A (Falcon): directions = arrows, A = fire, B = missile,

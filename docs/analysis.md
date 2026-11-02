@@ -1997,3 +1997,16 @@ captures every 60 ticks).
   the time kept, 98B8 filled again, 9EA8 = 0, 9EAC = 9EE0 = 0xC7, the scene (`0x38429`), the mouse shown, a step
   (`0x389f0`). On the PC's screen : black at the top, the uniform in lines 24 to 151, the subtitle under it.
 - Checked : `check_medals.py` (the model on the original's memory : the scene and the subtitle identical).
+
+## The last keys of the flight (2026-11-02)
+- Common part of `0x6347` (`0x67a6`, key [6609] : 1-0x1C table cs:0x1CC4, cs base 0x3BE0 ; above : comparisons) :
+  - **- / =, keypad - / +** (0xC, 0xD, 0x4A, 0x4E) : without Ctrl the set point (`0x2fe2e`) ; with Ctrl **`0x630f(d)`** :
+    B2 = min(max(B2 + d, 1), 5) (`0x70b2` max, `0x70a0` min ; one frame in B2 : `0x6b06`), `0x61db(0, "%d FRAMES
+    SKIPPED.", B2 - 1)`.
+  - **L** (0x26, new press, `0x6993`) : 6641 (the manual locking) toggled, sound 0x5de (0, 0x7F, 0x40, 1, 1), the right
+    screen in mode 3 (`0x22029(1)`) : `0x221a9(1)`.
+  - **Ctrl V** (0x2F, `0x6937` -> **`0x62cf`**) : `0x61db(9999, "WING COMMANDER VER. %s", [A8] : "F3.1")` : 9999 : the box
+    of the pause (`0x37b40(1, text)`), `0x6137` (a key), closed.
+  - **G** (0x22) `0x24c6d(0, 1)`, **D** (0x20) `0x24c6d(0, 2)`.
+- **F12** (campaign, no new press needed, `0x4843d`) : the keyboard's driver (segment 0xB0, +0x11 = 1, +0xE = 1), DOS's
+  keys (`0x1cc6` : int 21h 07) until the extended key F9 (0, 0x43), +0x11 = 0 : the game frozen until F9.

@@ -254,12 +254,15 @@ disp_24c6d:
 ; 0x62af (P : pause ; disp_col 0 : Ctrl P, the wait only) : the box of 0x37b40 on the screen (frame 2E1A, inside
 ; 2E18, "GAME PAUSED" (DGROUP:221) centred, font 1, colours 2E17 / 2E18 ; x 159 - w / 2 to 161 + w / 2, w its
 ; width ; lines of 1E5C (PC words) : 40 to 60 ; context FD80, descriptor FDA0), a key awaited (0x6137 :
-; hook_pause), the screen given back (0x37c59). Model : world._62af.
+; hook_pause), the screen given back (0x37c59). Model : world._62af. pz_text : the text (DGROUP ; 0 : $221).
 PZ_CTX		equ	$FD80
 PZ_DESC		equ	$FDA0
 disp_62af:
 	ENTER
-	tst.w	disp_col
+	tst.w	pz_text
+	bne.s	.tx
+	move.w	#$221,pz_text
+.tx:	tst.w	disp_col
 	beq	.wait
 	move.w	TX_CTX(a5),-(sp)
 	lea	PZ_CTX(a5),a0
@@ -267,7 +270,9 @@ disp_62af:
 	move.b	$2e17(a5),d1
 	move.b	$2e18(a5),d2
 	bsr	F_74e5
-	lea	$221(a5),a2		; width of the text (0xd20d)
+	moveq	#0,d0			; width of the text (0xd20d ; pz_text : "GAME PAUSED", or
+	move.w	pz_text,d0		;  the version : Ctrl V, 0x62cf)
+	lea	(a5,d0.l),a2
 	moveq	#0,d4
 .wl:	move.b	(a2)+,d0
 	beq.s	.we
@@ -339,7 +344,8 @@ disp_62af:
 	addq.w	#6,d0
 	move.w	d0,4(a0)
 	move.b	#2,$10(a0)
-	move.l	#(SEG_DS<<16)|$221,d0
+	move.l	#SEG_DS<<16,d0
+	move.w	pz_text,d0
 	bsr	txt_paragraph
 	bsr	.wt
 	move.w	#C_SCREEN,p_desc	; the screen given back, marked
@@ -2298,8 +2304,10 @@ am_loc:		ds.w	4
 disp_nb:		ds.b	16
 disp_skip:	ds.b	1		; 1 : turn without a frame (flight_game.s)
 	even
+hook_freeze:	ds.l	1		; 0x4843d (F12) : frozen until F9 (VOL.PRG : flight_game.s)
 hook_pause:	ds.l	1		; 0x6137 (P) : the screen shown, a key awaited (VOL.PRG : flight_game.s)
 pz_save:	ds.b	320*32		; the screen under the box of the pause
+pz_text:	ds.w	1		; its text (DGROUP ; 0 : "GAME PAUSED", $221)
 	even
 disp_hash:	ds.l	128*4		; (disp_hash_init)
 	ifd	BENCH

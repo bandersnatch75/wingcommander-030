@@ -332,7 +332,23 @@ def _7a46(m, a=None, c=None):
         m.dac[3 * c + k] = m.w(a + 2 * k) & 0x3F
 
 
-def _62af(m, msg=1):
+VERSION_TEXT = 0xF8E0                    # (Ctrl V : the version's text ; the original : on its stack)
+
+
+def _62cf(m):
+    """0x62cf (Ctrl V) : 0x61db(9999, "WING COMMANDER VER. %s" (DGROUP:22D), [A8]) : the box of the pause
+    (0x37b40(1, text)) with this text (in VERSION_TEXT), a key."""
+    t = T_string(m, 0x22D).replace(b"%s", T_string(m, m.w(0xA8) & 0xFFFF)) + b"\0"
+    m.d[VERSION_TEXT:VERSION_TEXT + len(t)] = t
+    _62af(m, 1, VERSION_TEXT)
+
+
+def T_string(m, a):
+    import wctext as T
+    return T.string_near(m, a)
+
+
+def _62af(m, msg=1, text=0x221):
     """0x62af (P : pause ; msg 0 : Ctrl P, the wait only) : the box of 0x37b40 on the screen (frame 2E1A, inside
     2E18, "GAME PAUSED" (DGROUP:221) centred, font 1, colours 2E17 / 2E18 ; x 159 - w / 2 to 161 + w / 2, w its
     width ; lines of 1E5C : 40 to 60), a key awaited (0x6137 ; VOL.PRG : hook_pause), the screen given back
@@ -346,7 +362,7 @@ def _62af(m, msg=1):
     c, d = 0xFD80, 0xFDA0
     mission.F_74e5(m, c, 1, m.b(0x2E17) & 0xFF, m.b(0x2E18) & 0xFF)
     f = m.lin(m.l(c + 6))
-    w = sum(m.ram[f + 4 + ch] for ch in b"GAME PAUSED")
+    w = sum(m.ram[f + 4 + ch] for ch in T_string(m, text))
     x0, x1 = 159 - w // 2, 161 + w // 2
     y0, y1 = m.w(0x1E5E), m.w(0x1E62)
     for k in range(16):
@@ -359,7 +375,7 @@ def _62af(m, msg=1):
     m.sw(c + 2, x0)
     m.sw(c + 4, y0 + 6)
     m.sb(c + 0x10, 2)
-    T.paragraph(m, (DS << 16) | 0x221)
+    T.paragraph(m, (DS << 16) | text)
     self_screen(m)[:] = scr
     m.sw(0x80CC, old)
 
@@ -370,6 +386,8 @@ def self_screen(m):                        # (the VGA screen : A000:0000, 64 000
 
 DISPLAYS = {
     0x62AF: _62af,
+    0x62CF: _62cf,
+    0x4843D: lambda m: 0,                     # (F12 : frozen until F9 ; VOL.PRG : hook_freeze)
     0x7A46: _7a46,
     0x3F068: lambda m, c: cockpit.F_3f068(m, c),
     0x3EA73: lambda m, v: instruments.F_3ea73(m, v),

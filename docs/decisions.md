@@ -1817,3 +1817,20 @@ in `CLAUDE.md` (Architecture decisions).
   bench's screen afterwards : black at the top, the uniform, the subtitle : like the Falcon's) ; aff68 SAVE (shown,
   too soon, again) and BARRACKS 0 gap ; Hatari `VOLME.PRG` (the barracks, the mouse on "View your medals" :
   Return, the uniform, a key, the barracks).
+
+## 2026-11-02 : the last keys of the flight (NONMOD 101 for F12, 102, 105, 106)
+- **Asked by the owner** (the branches a player can reach by a key). Model ia.F_6347 (and world `_62cf`, `_62af`
+  with a text) ; 68030 loop.i : F12 (hook_freeze : flight_game.s `freeze_wait`, the time frozen given back like
+  the pause), Ctrl + / - (lp_61db : the message of 0x61db with one digit), L, Ctrl V (disp_62af's text pz_text :
+  the version in VERSION_TEXT F8E0 ; [A8] read in the PC's order : not in the map).
+- **F12 on the Falcon : Help** (no F11 / F12 on the Atari's keyboard ; inputs.i pc_atari : PC code $58 -> Help).
+- Found on the way : `radio_2372e` modifies d3 and a0 (lp_61db keeps them).
+- **Checked** : `check_ia.py -q -s scripts/campaign.txt -r "...l...,ctrl-equal,ctrl--,-,ctrl-v+space"` : 0x6347 and
+  0x6b06 0 gap (bench.py : key name "equal" for '=', the '+' of -r being a separator ; F12 : the bench's DOS input
+  does not give F9, the game stays frozen : not compared) ; the box of Ctrl V : the model's pixels identical to the
+  bench's (100, 40)-(220, 60) ; aff68 (`KEYS=...` campaign, L, Ctrl = / -, keypad + / -, Ctrl V, F12) 0 gap ; Hatari :
+  Help freezes the flight (images unchanged until F9). Seen in passing : F9 (the chase view of the next ship) in a
+  test starting the mission at once (-DSTART_MISSION) shows the attract demo's objects left in memory (a variant
+  of test, not the game : not changed).
+- **Left** : NONMOD 101 for the other campaign keys the model does not know, 100 (view 8), 107 (debugging keys) ;
+  D (the damage screen, 0x24c6d(0, 2)) and the "same mode" of G and T still do nothing.
