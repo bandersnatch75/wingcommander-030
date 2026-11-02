@@ -277,9 +277,125 @@ def tm_frame(m, desc, xa, ya, xb, yb, colour):
             m.ram[s.addr(xb, y)] = c
 
 
+def _line_clipped(m, s, xa, ya, xb, yb, c):
+    """TM.DRV 0x3ce7 : an oblique segment crossing the clipping (ya < yb) : steep (dy > dx : 0x3cf5) or
+    shallow (0x3eaa) ; the part before the clipping skipped by 16-bit products and divisions (the
+    accumulator of Bresenham carried on), then the steps counted to the clipping's edge."""
+    X0, Y0, X1, Y1 = s.clip
+    sgn = _s16(xa - xb)
+    dxa, dy = abs(sgn), (yb - ya) & 0xFFFF
+    inc = -1 if sgn > 0 else 1
+
+    def plot(x, y):
+        m.ram[s.addr(x, y)] = c
+    if dxa < dy:                                  # steep : one point per line
+        cnt, cx, bx = dxa, dy, dy >> 1
+        b0, x, y = bx, xa, ya
+        if y < Y0:
+            a = Y0 - y
+            cx = _s16(cx - a)
+            if cx < 0:
+                return
+            q, r = divmod(a * dxa, dy)
+            x = _s16(x + inc * q)
+            cnt = _s16(cnt - q)
+            bx = bx + r
+            if bx >= dy:
+                bx -= dy
+                x += inc
+                cnt -= 1
+            y = Y0
+            if (sgn > 0 and x < X0) or (sgn <= 0 and x > X1):
+                return
+        d = _s16(x - X1) if sgn >= 0 else _s16(X0 - x)
+        if d > 0:
+            a = (_s16(xa - X1) if sgn >= 0 else _s16(X0 - xa)) & 0xFFFF
+            bx, cx, y = b0, dy, ya
+            q, r = divmod(a * dy, dxa)
+            di = q + (1 if r + bx >= dy else 0)
+            r2 = (di * dxa + bx) % dy
+            q2, bx = divmod(r2, dxa)
+            di -= q2
+            cx = _s16(cx - di)
+            if cx < 0:
+                return
+            y += di
+            if y > Y1:
+                return
+            x = X0 if sgn < 0 else X1
+        if xb < X0:
+            lim = _s16(xb - X0) + cnt
+        elif xb > X1:
+            lim = _s16(X1 - xb) + cnt
+        else:
+            lim = cnt
+        if yb > Y1:
+            cx -= yb - Y1
+        while True:
+            plot(x, y)
+            cx -= 1
+            if cx < 0:
+                return
+            y += 1
+            bx += dxa
+            if bx >= dy:
+                lim -= 1
+                if lim < 0:
+                    return
+                bx -= dy
+                x += inc
+    cx, bx = dxa, dxa >> 1                        # shallow : one point per column
+    b0, x, y = bx, xa, ya
+    a = _s16(x - X1) if sgn >= 0 else _s16(X0 - x)
+    if a > 0:
+        cx = _s16(cx - a)
+        if cx < 0:
+            return
+        q, r = divmod(a * dy, dxa)
+        y += q
+        bx += r
+        if bx >= dxa:
+            bx -= dxa
+            y += 1
+        if y > Y1:
+            return
+        x = X1 if sgn > 0 else X0
+    if y < Y0:
+        x, y, bx, cx = xa, ya, b0, dxa
+        a = Y0 - y
+        q, r = divmod(a * dxa, dy)
+        si = q + (1 if r + bx >= dxa else 0)
+        r2 = (si * dy + bx) % dxa
+        q2, bx = divmod(r2, dy)
+        si -= q2
+        cx = _s16(cx - si)
+        if cx < 0:
+            return
+        x = _s16(x + inc * si)
+        if (sgn > 0 and x < X0) or (sgn <= 0 and x > X1):
+            return
+        y = Y0
+    if X0 - xb > 0:
+        cx -= X0 - xb
+    if xb - X1 > 0:
+        cx -= xb - X1
+    while True:
+        plot(x, y)
+        cx -= 1
+        if cx < 0:
+            return
+        x += inc
+        bx += dy
+        if bx >= dxa:
+            bx -= dxa
+            y += 1
+            if y > Y1:
+                return
+
+
 def tm_line(m, desc, xa, ya, xb, yb, colour):
     """Entry 14 (0x3a12) : segment ; horizontal and vertical clipped ; oblique entirely inside the
-    clipping : Bresenham steps of the original (0x3c32) ; oblique to clip : outside the model."""
+    clipping : Bresenham steps of the original (0x3c32) ; oblique to clip : _line_clipped (0x3ce7)."""
     import ia
     s = Surface(m, desc)
     x0, y0, x1, y1 = s.clip
@@ -305,7 +421,8 @@ def tm_line(m, desc, xa, ya, xb, yb, colour):
     e6a = _s16(xa - xb)
     dx, dy = abs(e6a), (yb - ya) & 0xFFFF
     if not (x0 <= xa <= x1 and x0 <= xb <= x1 and yb <= y1 and ya >= y0):
-        raise ia.NotModelled("oblique line clipped (TM 0x3ce7)")
+        _line_clipped(m, s, xa, ya, xb, yb, c)
+        return
     step = -1 if e6a > 0 else 1
     x, y = xa, ya
     if dx < dy:

@@ -2679,8 +2679,281 @@ tm_line:
 	bra.s	.xl
 .f:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
-.nm:	movem.l	(sp)+,d2-d7/a2-a6
-	NONMOD	62
+.nm:	bsr	line_clipped		; (oblique, crossing the clipping)
+	bra	.f
+
+; TM.DRV 0x3ce7 : d0-d3 = xa, ya, xb, yb (ya < yb), a1 = s_clip, d5.b = colour : an oblique segment crossing the
+; clipping : steep (dy > dx : 0x3cf5) or shallow (0x3eaa) ; the part before the clipping skipped by 16-bit
+; products and divisions (the accumulator of Bresenham carried on), then the steps counted to the clipping's
+; edge (model : pilots._line_clipped).
+line_clipped:
+	movem.w	(a1),d4/d6-d7/a2	; (x0, y0, x1, y1)
+	movem.w	d4/d6-d7,lc_x0
+	move.w	a2,lc_y1
+	movem.w	d0-d3,lc_xa		; xa, ya, xb, yb
+	move.w	d0,d4
+	sub.w	d2,d4
+	move.w	d4,lc_sgn		; xa - xb
+	moveq	#1,d6			; inc
+	tst.w	d4
+	ble.s	.p
+	moveq	#-1,d6
+	neg.w	d4
+.p:	neg.w	d4
+	move.w	d6,lc_inc
+	move.w	d4,lc_dxa		; |xa - xb|
+	move.w	d3,d6
+	sub.w	d1,d6
+	move.w	d6,lc_dy		; yb - ya
+	cmp.w	d6,d4
+	bhs	.shallow
+	; --- steep
+	move.w	d4,lc_cnt
+	move.w	d6,lc_cx
+	lsr.w	#1,d6
+	move.w	d6,lc_bx
+	move.w	d6,lc_b0
+	move.w	d0,lc_x
+	move.w	d1,lc_y
+	cmp.w	lc_y0,d1
+	bge	.s1
+	move.w	lc_y0,d4		; a = y0 - y
+	sub.w	d1,d4
+	sub.w	d4,lc_cx
+	bmi	.f
+	mulu.w	lc_dxa,d4
+	divu.w	lc_dy,d4		; q (low), r (high)
+	move.w	d4,d0
+	muls.w	lc_inc,d0
+	add.w	d0,lc_x
+	sub.w	d4,lc_cnt
+	swap	d4
+	add.w	d4,lc_bx
+	move.w	lc_bx,d0
+	cmp.w	lc_dy,d0
+	blt.s	.s0
+	sub.w	lc_dy,d0
+	move.w	d0,lc_bx
+	move.w	lc_inc,d0
+	add.w	d0,lc_x
+	subq.w	#1,lc_cnt
+.s0:	move.w	lc_y0,lc_y
+	move.w	lc_x,d0
+	tst.w	lc_sgn
+	ble.s	.s0b
+	cmp.w	lc_x0,d0
+	blt	.f
+	bra	.s1
+.s0b:	cmp.w	lc_x1,d0
+	bgt	.f
+.s1:	tst.w	lc_sgn			; x clipped at the start ?
+	bmi.s	.s1n
+	move.w	lc_x,d0
+	sub.w	lc_x1,d0
+	move.w	lc_xa,d4
+	sub.w	lc_x1,d4
+	bra.s	.s1c
+.s1n:	move.w	lc_x0,d0
+	sub.w	lc_x,d0
+	move.w	lc_x0,d4
+	sub.w	lc_xa,d4
+.s1c:	tst.w	d0
+	ble	.s2
+	move.w	lc_b0,lc_bx
+	move.w	lc_dy,lc_cx
+	move.w	lc_ya,lc_y
+	mulu.w	lc_dy,d4		; a x dy / dxa
+	divu.w	lc_dxa,d4
+	move.l	d4,d0
+	swap	d0			; r
+	add.w	lc_bx,d0
+	cmp.w	lc_dy,d0
+	blo.s	.s1d
+	addq.w	#1,d4			; di
+.s1d:	moveq	#0,d0
+	move.w	d4,d0
+	mulu.w	lc_dxa,d0
+	moveq	#0,d1
+	move.w	lc_bx,d1
+	add.l	d1,d0
+	divu.w	lc_dy,d0
+	clr.w	d0
+	swap	d0			; (di x dxa + bx) % dy
+	divu.w	lc_dxa,d0
+	sub.w	d0,d4			; di - q2
+	swap	d0
+	move.w	d0,lc_bx
+	sub.w	d4,lc_cx
+	bmi	.f
+	add.w	d4,lc_y
+	move.w	lc_y,d0
+	cmp.w	lc_y1,d0
+	bgt	.f
+	move.w	lc_x1,lc_x
+	tst.w	lc_sgn
+	bge.s	.s2
+	move.w	lc_x0,lc_x
+.s2:	move.w	lc_cnt,d0		; the steps in x left
+	move.w	lc_xb,d1
+	cmp.w	lc_x0,d1
+	bge.s	.s2a
+	sub.w	lc_x0,d1
+	add.w	d1,d0
+	bra.s	.s2c
+.s2a:	cmp.w	lc_x1,d1
+	ble.s	.s2c
+	sub.w	lc_x1,d1
+	sub.w	d1,d0
+.s2c:	move.w	d0,lc_lim
+	move.w	lc_yb,d0
+	sub.w	lc_y1,d0
+	ble.s	.sl
+	sub.w	d0,lc_cx
+.sl:	movem.w	lc_x,d1-d2		; (x, y)
+	bsr	point_c
+	subq.w	#1,lc_cx
+	bmi	.f
+	addq.w	#1,lc_y
+	move.w	lc_bx,d0
+	add.w	lc_dxa,d0
+	move.w	d0,lc_bx
+	cmp.w	lc_dy,d0
+	blt.s	.sl
+	subq.w	#1,lc_lim
+	bmi	.f
+	sub.w	lc_dy,d0
+	move.w	d0,lc_bx
+	move.w	lc_inc,d0
+	add.w	d0,lc_x
+	bra.s	.sl
+	; --- shallow
+.shallow:
+	move.w	d4,lc_cx
+	lsr.w	#1,d4
+	move.w	d4,lc_bx
+	move.w	d4,lc_b0
+	move.w	d0,lc_x
+	move.w	d1,lc_y
+	tst.w	lc_sgn
+	bmi.s	.h0n
+	move.w	d0,d4
+	sub.w	lc_x1,d4
+	bra.s	.h0c
+.h0n:	move.w	lc_x0,d4
+	sub.w	d0,d4
+.h0c:	tst.w	d4
+	ble.s	.h1
+	sub.w	d4,lc_cx
+	bmi	.f
+	mulu.w	lc_dy,d4
+	divu.w	lc_dxa,d4
+	add.w	d4,lc_y
+	swap	d4
+	add.w	lc_bx,d4
+	cmp.w	lc_dxa,d4
+	blt.s	.h0d
+	sub.w	lc_dxa,d4
+	addq.w	#1,lc_y
+.h0d:	move.w	d4,lc_bx
+	move.w	lc_y,d0
+	cmp.w	lc_y1,d0
+	bgt	.f
+	move.w	lc_x0,lc_x
+	tst.w	lc_sgn
+	ble.s	.h1
+	move.w	lc_x1,lc_x
+.h1:	move.w	lc_y,d0			; clipped at the top ?
+	cmp.w	lc_y0,d0
+	bge	.h2
+	move.w	lc_xa,lc_x
+	move.w	lc_ya,lc_y
+	move.w	lc_b0,lc_bx
+	move.w	lc_dxa,lc_cx
+	move.w	lc_y0,d4
+	sub.w	lc_ya,d4
+	mulu.w	lc_dxa,d4		; a x dxa / dy
+	divu.w	lc_dy,d4
+	move.l	d4,d0
+	swap	d0
+	add.w	lc_bx,d0
+	cmp.w	lc_dxa,d0
+	blo.s	.h1d
+	addq.w	#1,d4			; si
+.h1d:	moveq	#0,d0
+	move.w	d4,d0
+	mulu.w	lc_dy,d0
+	moveq	#0,d1
+	move.w	lc_bx,d1
+	add.l	d1,d0
+	divu.w	lc_dxa,d0
+	clr.w	d0
+	swap	d0			; (si x dy + bx) % dxa
+	divu.w	lc_dy,d0
+	sub.w	d0,d4
+	swap	d0
+	move.w	d0,lc_bx
+	sub.w	d4,lc_cx
+	bmi	.f
+	move.w	d4,d0
+	muls.w	lc_inc,d0
+	add.w	d0,lc_x
+	move.w	lc_x,d0
+	tst.w	lc_sgn
+	ble.s	.h1e
+	cmp.w	lc_x0,d0
+	blt	.f
+	bra.s	.h1f
+.h1e:	cmp.w	lc_x1,d0
+	bgt	.f
+.h1f:	move.w	lc_y0,lc_y
+.h2:	move.w	lc_x0,d0		; the columns left
+	sub.w	lc_xb,d0
+	ble.s	.h2a
+	sub.w	d0,lc_cx
+.h2a:	move.w	lc_xb,d0
+	sub.w	lc_x1,d0
+	ble.s	.hl
+	sub.w	d0,lc_cx
+.hl:	movem.w	lc_x,d1-d2
+	bsr	point_c
+	subq.w	#1,lc_cx
+	bmi.s	.f
+	move.w	lc_inc,d0
+	add.w	d0,lc_x
+	move.w	lc_bx,d0
+	add.w	lc_dy,d0
+	move.w	d0,lc_bx
+	cmp.w	lc_dxa,d0
+	blt.s	.hl
+	sub.w	lc_dxa,d0
+	move.w	d0,lc_bx
+	addq.w	#1,lc_y
+	move.w	lc_y,d0
+	cmp.w	lc_y1,d0
+	ble.s	.hl
+.f:	rts
+
+	section	bss
+lc_x0:		ds.w	1		; (the clipping)
+lc_y0:		ds.w	1
+lc_x1:		ds.w	1
+lc_y1:		ds.w	1
+lc_xa:		ds.w	1		; (the segment)
+lc_ya:		ds.w	1
+lc_xb:		ds.w	1
+lc_yb:		ds.w	1
+lc_x:		ds.w	1		; (the point)
+lc_y:		ds.w	1
+lc_sgn:		ds.w	1
+lc_inc:		ds.w	1
+lc_dxa:		ds.w	1
+lc_dy:		ds.w	1
+lc_cx:		ds.w	1
+lc_bx:		ds.w	1
+lc_b0:		ds.w	1
+lc_cnt:		ds.w	1
+lc_lim:		ds.w	1
+	section	text
 
 ; Entry 7 (0x14a0) / 8 (0x1636, p_rest <> 0) : rectangle of image p_img / p_idx at (p_x, p_y),
 ; clipped, copy of the screen into the far buffer p_buf (lines of the width of the image), or

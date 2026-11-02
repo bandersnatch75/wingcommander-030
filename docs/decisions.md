@@ -1889,3 +1889,8 @@ in `CLAUDE.md` (Architecture decisions).
   frame ; 7 in the logic : the pod, geometry 0 ; beyond 7 : nothing), 123, 140 ([7680] : the images in EMS pages :
   not on the Falcon). State map : 8D8C. Checked : aff68 1 480 turns of the campaign with NAV (2 cracks, the death,
   the funeral) 0 difference ; check_pc 24bba (campaign, nav points) 0 gap.
+- **Batch 4, the clipped line (62).** TM.DRV's line (entry 14, 0x3a12) with an end outside the window takes its
+  clipped path (0x3ce7) : the top and the sides cut by 16-bit mul / div, the Bresenham accumulator carried on from
+  the cut point, the step limits of the original. Model pilots._line_clipped, 68030 pilots.i line_clipped.
+  Checked : the model against the original driver run in Unicorn (15 000 random segments, 0 different), the
+  68030 against the model (3 000 segments, 0 different).
