@@ -2061,7 +2061,8 @@ barracks_play:
 .over:	move.l	#$7f11,d0		; (0x38cf4 : the music stopped)
 	bra	call_snd
 
-; The barracks' results BR_SLOT, BR_FIRST (d0.w) : a slot's zone (0x38943 : savegame.i, its boxes and
+; The barracks' results BR_SLOT, BR_FIRST, BR_MEDALS (d0.w) : "View your medals" (the uniform, until a key
+; or a click), a slot's zone (0x38943 : savegame.i, its boxes and
 ; the keys they wait for ; SAVEGAME.WLD written after a save : sg_write ; failed, "Error: Game %s not
 ; saved." ; then the slots' texts and the scene again), "Load a game first." (0x38061 : until a key or a
 ; click). The mouse cursor is not shown meanwhile (the original hides it). -> d0.l = 0, or -1 (a branch
@@ -2070,6 +2071,8 @@ br_action:
 	movem.l	d2-d7/a2-a4,-(sp)
 	cmp.w	#BR_FIRST,d0
 	beq	.first
+	cmp.w	#BR_MEDALS,d0
+	beq	.medals
 	lea	.begin(pc),a0
 	bsr	.logic
 	bmi	.r
@@ -2134,6 +2137,17 @@ br_action:
 	bmi.s	.r
 	moveq	#0,d0
 	bra.s	.r
+.medals:
+	lea	br_medals_start,a0	; "View your medals" : the uniform until a key or a click (0x79fe)
+	bsr	.logic
+	bmi	.r
+	beq.s	.mz
+	bsr	.keyclick
+	lea	br_medals_end,a0
+	bsr	.logic
+	bmi	.r
+.mz:	moveq	#0,d0
+	bra	.r
 .logic:	move.l	a0,nc_call		; (routine a0 -> d7.l = its d0.w, or -1 : N = 1 ; the screen shown)
 	lea	.call(pc),a0
 	bsr	logique

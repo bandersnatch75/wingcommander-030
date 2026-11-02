@@ -1804,3 +1804,16 @@ in `CLAUDE.md` (Architecture decisions).
   `VOLSV.PRG` (the barracks, the mouse on slot 0's "Save" : Return, TEST, Return : the bunk taken, the file
   written), `VOLLD.PRG` (on "Awaken" : Return, Y, "Loading Game...") ; VOL.PRG with the intro skipped : the menu's
   three buttons, C -> the barracks.
+
+## 2026-11-02 : "View your medals" in the barracks (0x38be4)
+- **Asked by the owner** ("ok faisons le view your medals"). The dress uniform of the end of the campaign (0x33479,
+  already ported : ending.uniform, ending.i en_uniform), from the barracks' zone 19 with a game (without one :
+  "Load a game first."), the double click's delay kept like the killboard's.
+- **Model** barracks.py : click -> VIEW_MEDALS, `medals_start` (0x3601a, the delay, 0x542b's scene : the screen
+  from line 24, the uniform until its key), `medals_end` (the time, the screen filled, the whole screen and scene
+  again, the scene, a step). **68030** barracks.i `br_medals_start` / `br_medals_end`, barracks_click -> BR_MEDALS
+  (2) ; flight_game.s br_action : the uniform until a key or a click.
+- **Checked** : `check_medals.py` against the original : the scene and the subtitle identical to the pixel (the
+  bench's screen afterwards : black at the top, the uniform, the subtitle : like the Falcon's) ; aff68 SAVE (shown,
+  too soon, again) and BARRACKS 0 gap ; Hatari `VOLME.PRG` (the barracks, the mouse on "View your medals" :
+  Return, the uniform, a key, the barracks).

@@ -1987,3 +1987,13 @@ captures every 60 ticks).
   installed) ; Continue : 3004 = 1, `0x40514` : the barracks (a game to load).
 - Checked : `check_save.py` (the bench saves, loads, replaces, escapes, without a game ; the screens at each wait, the
   scene at the end, the slots written, the DGROUP after a load) : the model identical.
+
+## "View your medals" (2026-11-02)
+- The barracks' zone 19 (`0x38be4`) : without a game (300C = 0) `0x38061` ("Load a game first.") ; else
+  `0x3601a(C256, C255)` (the mission's data : the subtitle's system and date), `0xe86e` (the keys flushed) ; if more
+  than [84C0] ticks of [84B4] since the last time ([bp-0xa], 0 at the start ; signed) : the mouse hidden, 98B8 filled
+  with 2E16, 9EE0 = 0x7F (the scene cut), 9EA8 = 0x18, 9EAC = 0x97 (the screen's lines 24 to 151), **`0x33479`** (the
+  dress uniform with the medals and ribbons, its subtitle, a key `0x79fe` : the same as at the end of the campaign),
+  the time kept, 98B8 filled again, 9EA8 = 0, 9EAC = 9EE0 = 0xC7, the scene (`0x38429`), the mouse shown, a step
+  (`0x389f0`). On the PC's screen : black at the top, the uniform in lines 24 to 151, the subtitle under it.
+- Checked : `check_medals.py` (the model on the original's memory : the scene and the subtitle identical).

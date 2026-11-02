@@ -129,7 +129,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   "Mission Hangar" -> the briefing, "Return to the Bar" -> the bar ; the saved games (the bunks :
   `src/savegame.i`, model `savegame.py`, GAMEDAT\SAVEGAME.WLD in the PC's format ; `SAVE=1 aff68.py`,
   `check_save.py` against the original ; `VOLSV.PRG` / `VOLLD.PRG` : the barracks with the mouse on slot 0's
-  "Save" / "Awaken", Return clicks ; "Continue Campaign" on the menu when a slot is used) ; Shotglass, the pilots : their
+  "Save" / "Awaken", Return clicks ; "View your medals" : the dress uniform, `check_medals.py`, `VOLME.PRG` ; "Continue Campaign" on the menu when a slot is used) ; Shotglass, the pilots : their
   conversation (`bar_talk` ; `check_anim.py -b k` : against the original ; `-DSTART_BAR` : VOL.PRG
   starts in the bar, mouse on Shotglass ; with `-DSTART_BOARD` : on the killboard,
   `bar_killboard`) ; the TrainSim -> a flight ; in flight, the radio (C, 1-9 : `src/radio.i`, model

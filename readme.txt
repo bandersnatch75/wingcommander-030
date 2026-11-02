@@ -58,7 +58,7 @@ program converts again by itself.
   - Saving and loading a game in the barracks (the bunks), and "Continue
     Campaign" on the title menu. The games are in GAMEDAT\SAVEGAME.WLD, in
     the format of the PC version: a game saved on the PC loads here, and
-    back.
+    back. "View your medals" in the barracks.
   - The whole campaign: the 13 systems and their 40 missions, from Enyo to
     the end, with the cockpit and its screens (weapons, target, navigation,
     radio), the pilot's hands, the radio, the navigation map, the views,
@@ -73,8 +73,7 @@ program converts again by itself.
   - Music and sound effects on a Roland MT-32.
 
 Not there yet: the damage screen (D), the
-joystick (the joypad works), the sound without an MT-32, the medals in
-the barracks. When the game reaches something not
+joystick (the joypad works), the sound without an MT-32. When the game reaches something not
 done yet, it goes back to the desktop with the message "Branch not
 modelled" and a number. If it crashes, it goes back to the desktop with
 "Exception", a number and two addresses: please note that line.

@@ -40,7 +40,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLS15.PRG "$ROOT"/build/tests/VOLI3.PRG "$ROOT"/build/tests/VOLMFI3.PRG \
    "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$ROOT"/build/tests/VOLJN.PRG "$ROOT"/build/tests/VOLJL.PRG \
    "$ROOT"/build/tests/VOLC2.PRG "$ROOT"/build/tests/VOLC3.PRG "$ROOT"/build/tests/VOLC4.PRG \
-   "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$ROOT"/build/tests/VOLOF.PRG "$ROOT"/build/tests/VOLMD.PRG "$ROOT"/build/tests/VOLCN.PRG "$ROOT"/build/tests/VOLEN.PRG "$ROOT"/build/tests/VOLED.PRG "$ROOT"/build/tests/VOLSV.PRG "$ROOT"/build/tests/VOLLD.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$ROOT"/build/tests/VOLOF.PRG "$ROOT"/build/tests/VOLMD.PRG "$ROOT"/build/tests/VOLCN.PRG "$ROOT"/build/tests/VOLEN.PRG "$ROOT"/build/tests/VOLED.PRG "$ROOT"/build/tests/VOLSV.PRG "$ROOT"/build/tests/VOLLD.PRG "$ROOT"/build/tests/VOLME.PRG "$OUT/WC/" || exit 1
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
@@ -128,6 +128,8 @@ V24 The campaign after Enyo (since 2026-11-01 : the 40 missions in WCDATA\MISSIO
     carriers) fire their lasers and flak, ships jump in, ambushes appear ; a "Branch not modelled n" : note n.
     The end of a series (since 2026-11-01) : the medal ceremony, the cinematic of another system, then the next
     series ; after series 12 or 13 the end of the campaign (V29).
+V31 VOLME.PRG : the barracks, the mouse on "View your medals" (the window above the bunks) : Return : the dress
+    uniform and its subtitle ; a key : the barracks again.
 V30 VOLSV.PRG : the barracks, the mouse on slot 0's "Save this campaign" (the nearest bunk's foot) : Return, type a
     name, Return : the bunk taken (a pilot asleep), WC\GAMEDAT\SAVEGAME.WLD written (the game goes on, no freeze).
     Then VOLLD.PRG (the mouse on the same bunk's "Awaken") : Return, Y : "Loading Game...". Then VOL.PRG : the menu

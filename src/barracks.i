@@ -1,5 +1,6 @@
-; barracks.i - the barracks (0x38a1d ; model : tools-py/wc/barracks.py ; the medals come later) :
-; background (RECROOM.VGA block 0xC, image 0), the 8 slots of SAVEGAME.WLD (savegame.i), animated : the
+; barracks.i - the barracks (0x38a1d ; model : tools-py/wc/barracks.py) :
+; background (RECROOM.VGA block 0xC, image 0), the 8 slots of SAVEGAME.WLD (savegame.i), "View your
+; medals" (the dress uniform : ending.i en_uniform), animated : the
 ; slots' blinking lights, a drop falling from the tap (a sound when it lands, then a splash), a
 ; flickering lamp ; status line (the text of the zone under the mouse). Each
 ; routine is one step of the model (aff68 BARRACKS=1 compares them) ; the interactive loop is in
@@ -14,7 +15,9 @@ BR_HANGAR	equ	16
 BR_BAR		equ	17
 BR_DOS		equ	18
 BR_SLOT		equ	0		; (barracks_click's results : 0 a slot's zone (br_zone), 1 "Load a game
-BR_FIRST	equ	1		;  first.", 7 the mission, 8 back to the bar, 9 quit)
+BR_FIRST	equ	1		;  first.", 2 "View your medals", 7 the mission, 8 back to the bar, 9 quit)
+BR_MEDALS	equ	2
+BR_MEDALS_Z	equ	19
 BR_MISSION	equ	7
 BR_BACK		equ	8
 BR_QUIT		equ	9
@@ -85,6 +88,7 @@ barracks_start:
 	move.w	#1,br_lamp
 	clr.w	br_tick
 	clr.w	br_text
+	clr.l	br_medal_t
 	bsr	sg_open
 	bsr	sg_slot_texts
 	bsr	bk_scene
@@ -125,6 +129,50 @@ bk_scene:
 	addq.w	#1,d7
 	cmp.w	#8,d7
 	blt.s	.s
+	LEAVE
+
+; "View your medals" with a game (0x38be4) : the mission's data (0x3601a(C256, C255) : the subtitle's system
+; and date) ; unless the double click's delay ([84C0] ticks of [84B4]) has not passed since the last time (->
+; d0.w = 0) : the screen filled (2E16), the scene the screen from line 24 (db_542b ; the original : 9ED6 cut
+; at y 0x7F, the screen's clipping lines 24 to 151), the dress uniform and its subtitle (en_uniform, 0x33479
+; until its key) -> 1.
+br_medals_start:
+	ENTER
+	move.b	$c256(a5),d0
+	ext.w	d0
+	move.b	$c255(a5),d1
+	ext.w	d1
+	bsr	F_3601a
+	move.l	$84b4(a5),d0
+	sub.l	br_medal_t,d0
+	cmp.l	$84c0(a5),d0
+	bgt.s	.go
+	moveq	#0,d0
+	LEAVE
+.go:	bsr	db_542b
+	bsr	en_uniform
+	moveq	#1,d0
+	LEAVE
+
+; after the uniform's key : the time kept ; the screen filled with 2E16 ; the whole screen's clipping, the
+; scene the whole screen again ; the scene (0x38429), a step (0x389f0).
+br_medals_end:
+	ENTER
+	move.l	$84b4(a5),br_medal_t
+	move.w	#C_SCREEN,d0
+	move.b	$2e16(a5),d1
+	bsr	m_fill
+	clr.w	$9ea8(a5)
+	move.w	#$c7,$9eac(a5)
+	move.w	#BAR_SCENE,d0
+	move.w	#C_SCREEN,d1
+	bsr	ts_copy_desc
+	clr.w	BAR_SCENE+4(a5)
+	clr.w	BAR_SCENE+6(a5)
+	move.w	#$13f,BAR_SCENE+8(a5)
+	move.w	#$c7,BAR_SCENE+$a(a5)
+	bsr	bk_scene
+	bsr	barracks_step
 	LEAVE
 
 ; end of 0x38943 (a slot's zone, savegame.i) : the slots' texts (0x38385), the scene (0x38429)
@@ -296,7 +344,8 @@ barracks_status:
 ; d0.w = x, d1.w = y : a click, Enter or Space (0x3693e : the first zone holding it) -> d0.w =
 ; BR_SLOT (a slot's zone, br_zone : 0x38943, savegame.i), BR_MISSION ("Mission Hangar", with a game :
 ; [300C]), BR_BACK ("Return to the Bar", likewise ; without a game, BR_FIRST : "Load a game first."),
-; BR_QUIT ("Exit to DOS" ; the original asks first), else -1 (the medals : later)
+; BR_MEDALS ("View your medals", with a game ; else BR_FIRST), BR_QUIT ("Exit to DOS" ; the original asks
+; first), else -1
 barracks_click:
 	lea	BR_ZONES(a5),a0
 	moveq	#0,d2
@@ -320,7 +369,14 @@ barracks_click:
 	cmp.w	#BR_HANGAR,d2
 	beq.s	.g
 	cmp.w	#BR_BAR,d2
+	beq.s	.g
+	cmp.w	#BR_MEDALS_Z,d2
 	bne.s	.no
+	moveq	#BR_FIRST,d0
+	tst.w	$300c(a5)
+	beq.s	.r
+	moveq	#BR_MEDALS,d0
+	rts
 .g:	moveq	#BR_FIRST,d0
 	tst.w	$300c(a5)
 	beq.s	.r
@@ -351,4 +407,5 @@ br_lamp:	ds.w	1
 br_tick:	ds.w	1		; t's word at the last drop step
 br_text:	ds.w	1		; the status line's text
 br_zone:	ds.w	1		; the slot's zone clicked (BR_SLOT)
+br_medal_t:	ds.l	1		; [84B4] when the medals were seen last
 	section	text

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# The barracks (0x38a1d; the medals, 0x33479, come later): background (file 5 block 0xC, image 0),
+# The barracks (0x38a1d): background (file 5 block 0xC, image 0),
 # the 8 slots of SAVEGAME.WLD (savegame.py; a used slot: its picture i + 1; its light 9, else 0xA),
 # animated: the slots' blinking lights, a drop falling from the tap (a sound when it lands, then a
 # splash), a flickering lamp; status line (the text of the zone under the mouse); a click, Enter or
 # Space on a zone: a slot's (0x38943: load, save: savegame.py), 7 "Mission Hangar" (the mission), 8
-# "Return to the Bar" (without a game: "Load a game first."), "Exit to DOS". The original draws the
+# "Return to the Bar" (without a game: "Load a game first."), "View your medals" (the dress uniform,
+# ending.uniform), "Exit to DOS". The original draws the
 # scene into a buffer off the screen (9ED6) and copies it; here the scene is the screen itself (same
 # pixels). Same conventions as bar.py.
 import sys
@@ -29,7 +30,8 @@ EMPTY_SLOT = 0x1E04     # far pointer: "Save this campaign  " (the text of an em
 PICTURES = 0x1DE4       # (x, y) of each slot's picture
 DEFAULT_TEXT = bar.DEFAULT_TEXT
 HANGAR, BAR, DOS, MEDALS = 16, 17, 18, 19
-MISSION, BACK_TO_BAR, QUIT, FIRST = 7, 8, "quit", "first"   # (a slot's zone k : ("slot", k))
+MISSION, BACK_TO_BAR, QUIT, FIRST, VIEW_MEDALS = 7, 8, "quit", "first", "medals"   # (a slot's zone k :
+                                                                                    #  ("slot", k))
 
 
 class Barracks:
@@ -81,6 +83,7 @@ def start(m):
         s.period[i] = ia.F_ae23(m, 0xC, 0) + 0xD
     s.drop_y, s.drop_v, s.drop_wait, s.splash = -99, 0, 0x14, 0x31
     s.lamp_count, s.lamp, s.tick, s.text = 0, 1, 0, 0
+    s.medal_t = 0                        # (the last time the medals were seen : [bp-0xa])
     savegame.open_file(m)
     s.used = savegame.slot_texts(m)
     scene(m, s)
@@ -184,7 +187,7 @@ def click(m, s, x, y):
     """A click, Enter or Space at (x, y) (0x3693e: the first zone holding it) -> ("slot", k) (0x38943:
     savegame.begin), MISSION ("Mission Hangar", with a game loaded: [300C]), BACK_TO_BAR (likewise;
     without a game, FIRST: 0x38061, "Load a game first."), QUIT ("Exit to DOS"; the original asks
-    first, 0x38812), or None (the medals: not done yet)."""
+    first, 0x38812), VIEW_MEDALS (with a game; else FIRST), or None."""
     k = 0
     while m.w(ZONES + 10 * k) != -1:
         e = ZONES + 10 * k + 2
@@ -197,11 +200,41 @@ def click(m, s, x, y):
         return ("slot", k)
     if k == DOS:
         return QUIT
-    if k not in (HANGAR, BAR):
+    if k not in (HANGAR, BAR, MEDALS):
         return None
     if m.w(0x300C) == 0:
         return FIRST
-    return {HANGAR: MISSION, BAR: BACK_TO_BAR}[k]
+    return {HANGAR: MISSION, BAR: BACK_TO_BAR, MEDALS: VIEW_MEDALS}[k]
+
+
+def medals_start(m, s):
+    """"View your medals" with a game (0x38be4): the mission's data (0x3601a(C256, C255): the subtitle's
+    system and date); unless the double click's delay ([84C0] ticks of [84B4]) has not passed since the
+    last time (-> 0): the screen filled with 2E16 (98B8), the scene the screen from line 24 (Falcon; the
+    original: 9ED6 cut at y 0x7F; the screen's clipping lines 24 to 151: 0x542b's), the dress uniform
+    with the medals and ribbons and its subtitle (ending.uniform: 0x33479 until its key) -> 1."""
+    import ending
+    import mission
+    mission.F_3601a(m, mission._s8(m.b(0xC256)), mission._s8(m.b(0xC255)))
+    if ia.s32(m.l(0x84B4) - s.medal_t) <= ia.s32(m.l(0x84C0)):
+        return 0
+    m.display(0x542B)
+    ending.uniform(m)
+    return 1
+
+
+def medals_end(m, s):
+    """After its key: the time kept; the screen filled with 2E16; the whole screen's clipping, the scene the
+    whole screen again; the scene (0x38429), a step (0x389f0)."""
+    s.medal_t = m.l(0x84B4) & 0xFFFFFFFF
+    if bar._has_screen(m):
+        P.tm_fill(m, SCREEN, m.b(0x2E16) & 0xFF)
+    m.sw(0x9EA8, 0)
+    m.sw(0x9EAC, 0xC7)
+    m.d[SCENE:SCENE + 0x10] = m.d[SCREEN:SCREEN + 0x10]
+    bar._desc_full(m, SCENE)
+    scene(m, s)
+    step(m, s)
 
 
 def finish(m, s):

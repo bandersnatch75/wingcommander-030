@@ -1394,7 +1394,7 @@ def barracks_case(m, u):
         if c68 != s.cursor or not compare(m, u, f"barracks : step {n} (mouse {x}, {y})"):
             print("cursor : 68030", c68, "model", s.cursor)
             return 1
-    codes = {None: 0xFFFF, BK.MISSION: 7, BK.BACK_TO_BAR: 8, BK.QUIT: 9, BK.FIRST: 1}
+    codes = {None: 0xFFFF, BK.MISSION: 7, BK.BACK_TO_BAR: 8, BK.QUIT: 9, BK.FIRST: 1, BK.VIEW_MEDALS: 2}
     for game in (0, 1):
         m.sw(0x300C, game)
         u.mu.mem_write(DGROUP + 0x300C, struct.pack(">h", game))
@@ -1420,7 +1420,8 @@ def save_case(m, u):
     screen, SAVEGAME.WLD in memory and what is to be written) : the file missing (made again), a save
     (the name key by key : the model replayed from the start of the name for each prefix), loads (no ;
     yes, the DGROUP changed before ; a game of the Secret Missions : refused), a replace, an escape,
-    without a game ("Load a game first."), the title menu's test."""
+    without a game ("Load a game first."), "View your medals" (shown, too soon, again), the title menu's
+    test."""
     import barracks as BK
     import savegame as SG
     import trainsim as TS
@@ -1538,6 +1539,22 @@ def save_case(m, u):
     if not compare(m, u, "slot 5 : Secret Missions") or not slot_zone("load slot 5 (Secret Missions)", 10,
                                                                         list(b"y")):
         return 1
+    shown = []
+    for n, clock in enumerate((5000, 5010, 5100)):   # "View your medals" : shown, too soon, again
+        m.sl(0x84B4, clock)
+        u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", clock))
+        r = BK.medals_start(m, s)
+        r68 = u.function("br_medals_start") & 0xFFFF
+        if r68 != r or not compare(m, u, f"medals {n} : the uniform"):
+            print(f"medals {n} : 68030 {r68}, model {r}")
+            return 1
+        shown.append(r)
+        if r:
+            BK.medals_end(m, s)
+            u.function("br_medals_end")
+            if not compare(m, u, f"medals {n} : the barracks again"):
+                return 1
+    print("  (medals shown :", shown, ")")
     r = SG.has_game(m)
     r68 = u.function("sg_has_game") & 0xFFFF
     m.savegame[SG.SLOT * 5 + SG.USED:SG.SLOT * 6] = bytes(SG.SLOT - SG.USED)
