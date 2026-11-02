@@ -43,7 +43,8 @@ At the first start the program checks your copy (size and CRC32 of each
 file it reads; a file missing or different is named on the screen), then
 converts it into the folder WCDATA (about 15 seconds, 3 MB written). The
 next starts read WCDATA directly; WC.EXE and GAMEDAT are then no longer
-needed. To convert again, delete the folder WCDATA ; a new version of the
+needed (but the saved games go in GAMEDAT\SAVEGAME.WLD: the folder is made
+again if you delete it). To convert again, delete the folder WCDATA ; a new version of the
 program converts again by itself.
 
 
@@ -54,6 +55,10 @@ program converts again by itself.
   - The introduction, the demo and the title menu.
   - A new campaign: the TrainSim, the high scores, the bar (Shotglass, the
     pilots, the killboard), the barracks, the briefing, the take-off.
+  - Saving and loading a game in the barracks (the bunks), and "Continue
+    Campaign" on the title menu. The games are in GAMEDAT\SAVEGAME.WLD, in
+    the format of the PC version: a game saved on the PC loads here, and
+    back.
   - The whole campaign: the 13 systems and their 40 missions, from Enyo to
     the end, with the cockpit and its screens (weapons, target, navigation,
     radio), the pilot's hands, the radio, the navigation map, the views,
@@ -68,8 +73,8 @@ program converts again by itself.
   - Music and sound effects on a Roland MT-32.
 
 Not there yet: the damage screen (D), the
-joystick (the joypad works), saving and loading a game, the sound without
-an MT-32. When the game reaches something not
+joystick (the joypad works), the sound without an MT-32, the medals in
+the barracks. When the game reaches something not
 done yet, it goes back to the desktop with the message "Branch not
 modelled" and a number. If it crashes, it goes back to the desktop with
 "Exception", a number and two addresses: please note that line.

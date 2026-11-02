@@ -1,7 +1,7 @@
-; barracks.i - the barracks (0x38a1d ; model : tools-py/wc/barracks.py ; the saved games and the medals
-; come later) : background (RECROOM.VGA block 0xC, image 0), the 8 slots of SAVEGAME.WLD (none yet on the
-; Falcon : all empty), animated : the slots' blinking lights, a drop falling from the tap (a sound when
-; it lands, then a splash), a flickering lamp ; status line (the text of the zone under the mouse). Each
+; barracks.i - the barracks (0x38a1d ; model : tools-py/wc/barracks.py ; the medals come later) :
+; background (RECROOM.VGA block 0xC, image 0), the 8 slots of SAVEGAME.WLD (savegame.i), animated : the
+; slots' blinking lights, a drop falling from the tap (a sound when it lands, then a splash), a
+; flickering lamp ; status line (the text of the zone under the mouse). Each
 ; routine is one step of the model (aff68 BARRACKS=1 compares them) ; the interactive loop is in
 ; flight_game.s (barracks_play). The scene is the screen itself (the original : a buffer off the screen,
 ; copied : same pixels). To include after bar.i.
@@ -13,7 +13,9 @@ BR_PICTURES	equ	$1DE4		; (x, y) of each slot's picture
 BR_HANGAR	equ	16
 BR_BAR		equ	17
 BR_DOS		equ	18
-BR_MISSION	equ	7		; (bar_click's results : 7 the mission, 8 back to the bar, 9 quit)
+BR_SLOT		equ	0		; (barracks_click's results : 0 a slot's zone (br_zone), 1 "Load a game
+BR_FIRST	equ	1		;  first.", 7 the mission, 8 back to the bar, 9 quit)
+BR_MISSION	equ	7
 BR_BACK		equ	8
 BR_QUIT		equ	9
 
@@ -27,8 +29,8 @@ br_image:
 
 ; 0x38a1d until its loop : scene = the whole screen ; status line (context 9900, zones 1D12, texts
 ; 1E0C) ; slots : each one's counter 0xae23(13) and period 13 + 0xae23(12) ; drop off (-99), its
-; countdown 20, splash ended (0x31), lamp on ; texts of the empty slots ; the scene (0x38429 :
-; background, each slot's light 0xA, its picture and light 9 when used) ; mouse at (160, 100).
+; countdown 20, splash ended (0x31), lamp on ; SAVEGAME.WLD (sg_open : made again if it is not
+; there) ; the slots' texts (sg_slot_texts) ; the scene (bk_scene) ; mouse at (160, 100).
 barracks_start:
 	ENTER
 	SND	$7eeb,#$23,#2,#1	; the barracks' music
@@ -72,8 +74,6 @@ barracks_start:
 	move.w	d0,(a0,d7.w*2)
 	lea	br_last,a0
 	clr.l	(a0,d7.w*4)
-	lea	br_used,a0
-	clr.b	(a0,d7.w)		; (no saved games yet)
 	addq.w	#1,d7
 	cmp.w	#8,d7
 	blt.s	.c
@@ -85,12 +85,19 @@ barracks_start:
 	move.w	#1,br_lamp
 	clr.w	br_tick
 	clr.w	br_text
-	lea	BR_TEXTS(a5),a0		; texts of the 16 zones of the empty slots
-	move.l	BR_EMPTY_SLOT(a5),d0
-	moveq	#16-1,d1
-.t:	move.l	d0,(a0)+
-	dbra	d1,.t
-	moveq	#0,d0			; the scene
+	bsr	sg_open
+	bsr	sg_slot_texts
+	bsr	bk_scene
+	move.w	#$a0,$84a4(a5)
+	move.w	#$64,$84a6(a5)
+	move.w	#$a0,$84ee(a5)
+	move.w	#$64,$84f0(a5)
+	LEAVE
+
+; 0x38429 : the background, each slot's light 0xA, or its picture and light 9 when used
+bk_scene:
+	ENTER
+	moveq	#0,d0
 	moveq	#0,d1
 	moveq	#0,d3
 	bsr	br_image
@@ -118,10 +125,13 @@ barracks_start:
 	addq.w	#1,d7
 	cmp.w	#8,d7
 	blt.s	.s
-	move.w	#$a0,$84a4(a5)
-	move.w	#$64,$84a6(a5)
-	move.w	#$a0,$84ee(a5)
-	move.w	#$64,$84f0(a5)
+	LEAVE
+
+; end of 0x38943 (a slot's zone, savegame.i) : the slots' texts (0x38385), the scene (0x38429)
+br_slot_end:
+	ENTER
+	bsr	sg_slot_texts
+	bsr	bk_scene
 	LEAVE
 
 ; 0x389f0, every 2 ticks of 60 Hz : the lights' panel (0x19), the tap's wall (0x24) ; t = [84B4] / 3 ;
@@ -284,8 +294,9 @@ barracks_status:
 	LEAVE
 
 ; d0.w = x, d1.w = y : a click, Enter or Space (0x3693e : the first zone holding it) -> d0.w =
-; BR_MISSION ("Mission Hangar", with a game : [300C]), BR_BACK ("Return to the Bar", likewise), BR_QUIT
-; ("Exit to DOS" ; the original asks first), else -1 (slots, medals, "Load a game first." : later)
+; BR_SLOT (a slot's zone, br_zone : 0x38943, savegame.i), BR_MISSION ("Mission Hangar", with a game :
+; [300C]), BR_BACK ("Return to the Bar", likewise ; without a game, BR_FIRST : "Load a game first."),
+; BR_QUIT ("Exit to DOS" ; the original asks first), else -1 (the medals : later)
 barracks_click:
 	lea	BR_ZONES(a5),a0
 	moveq	#0,d2
@@ -299,11 +310,20 @@ barracks_click:
 	blt.s	.n
 	cmp.w	8(a0),d1
 	bgt.s	.n
+	moveq	#BR_SLOT,d0
+	move.w	d2,br_zone
+	cmp.w	#16,d2
+	blt.s	.r
 	moveq	#BR_QUIT,d0
 	cmp.w	#BR_DOS,d2
 	beq.s	.r
+	cmp.w	#BR_HANGAR,d2
+	beq.s	.g
+	cmp.w	#BR_BAR,d2
+	bne.s	.no
+.g:	moveq	#BR_FIRST,d0
 	tst.w	$300c(a5)
-	beq.s	.no
+	beq.s	.r
 	moveq	#BR_MISSION,d0
 	cmp.w	#BR_HANGAR,d2
 	beq.s	.r
@@ -330,4 +350,5 @@ br_lamp_count:	ds.w	1
 br_lamp:	ds.w	1
 br_tick:	ds.w	1		; t's word at the last drop step
 br_text:	ds.w	1		; the status line's text
+br_zone:	ds.w	1		; the slot's zone clicked (BR_SLOT)
 	section	text

@@ -1771,3 +1771,36 @@ in `CLAUDE.md` (Architecture decisions).
   enlargement and reduction, 8 and 16 bits : 1 600 cases 0 gap ; a test that skips the longs : 16 cases), aff68 0,
   CHECK_TC / CHECK_RT / CHECK_VW 0 (fight, TrainSim ; the close-up : 479 copies, 0 ; the exit message of an
   AUTOTEST flight prints CHECK_VW's count too).
+
+## 2026-11-02 : the saved games (0x38943, SAVEGAME.WLD)
+- **Asked by the owner** ("il faut implementer la sauvegarde / chargement").
+- **Format** : SAVEGAME.WLD in the player's GAMEDAT folder, the PC's format byte for byte (the slot's parts in the
+  PC's order) : a game saved on the PC loads on the Falcon and back ; the file of GOG (8 empty slots) is used as it
+  is ; missing or of another size : made again (written whole), like the original. The bytes the original leaves
+  from its stack (after the name, the slots of a new file) : 0.
+- **Model** `tools-py/wc/savegame.py` (new) : the file in m.savegame, the writes in m.save_writes ; the boxes
+  (0x379c0 : the screen under kept) ; begin / load_answer / replace_answer / name_start / name_keys / load / save ;
+  barracks.py : the slots used and their texts from the file, `scene`, `slot_end`, click -> ("slot", k), FIRST
+  ("Load a game first." for "Mission Hangar" and "Return to the Bar" without a game). What the original keeps in
+  its far heap or on its stack is in the DGROUP : the texts "Awaken X." (F800, 0x19 bytes each : 24 characters at
+  most), the name (F8C8), the box's text (F8E0) ; the box's context and descriptor : the pause's (FD80, FDA0).
+- **68030** `src/savegame.i` (new ; sg_open, sg_slot_texts, sg_box / sg_window / sg_text / sg_close, sg_begin,
+  sg_load_answer, sg_load, sg_replace_answer, sg_name_start, sg_name_key, sg_save ; the parts copied through
+  disp_map) ; `barracks.i` : bk_scene, br_slot_end, barracks_click -> BR_SLOT (br_zone), BR_FIRST ; the line editor
+  of the TrainSim's name made general (`trainsim.i` le_start : from the field's text, n characters, mode 1 upper
+  case / 2 digits ; le_key -> 0, 1 Enter, 2 Escape ; ts_edit_start / ts_ne_key use them). `flight_game.s` :
+  sg_read / sg_write (GEMDOS : Fopen, Fread ; Fopen, Fseek, Fwrite ; missing : Fcreate, GAMEDAT : Dcreate), barracks_play reads the
+  file (and writes it when made again), br_action (scene_play's results 0-1 : the boxes, their keys, Y / N, the
+  name until Enter or Escape, "Loading Game..." 1 s, a key or a click after "Load a game first.", the error 20
+  ticks then a key) ; the title menu : three buttons when a slot is used, "Continue Campaign" -> the barracks (no
+  game loaded : load one, or save the one loaded).
+- **Not like the original** : a game of the Secret Missions (C282 not 0 : saved by the PC) is not loaded ("Error:
+  Game %d not loaded." : the original's text ; the Secret Missions are not ported, 9A8A stays 0).
+- **Checked** : `check_save.py` against the original (bench) : 9 actions (save in an empty slot, load no / yes
+  after the DGROUP changed, replace no / yes with Backspace, Escape, an empty even zone, without a game, "Mission
+  Hangar" without a game) : every box identical to the pixel, the scene after, the slots written, the DGROUP after
+  the load ; aff68 `SAVE=1` (the file made again, each key of the names, loads, the Secret Missions refused, the
+  menu's test) 0 gap ; BARRACKS, MENU (Continue Campaign by C and by a click), NEW_CAMPAIGN, BAR : 0 gap. Hatari :
+  `VOLSV.PRG` (the barracks, the mouse on slot 0's "Save" : Return, TEST, Return : the bunk taken, the file
+  written), `VOLLD.PRG` (on "Awaken" : Return, Y, "Loading Game...") ; VOL.PRG with the intro skipped : the menu's
+  three buttons, C -> the barracks.

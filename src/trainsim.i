@@ -530,16 +530,30 @@ ts_41116:
 .f:	move.w	#TS_AREA,d0
 	bra	m_fill
 
-; field d0.w (DGROUP) emptied, then its editing started (0x40e8a) : the line cut to its place,
-; filled with colour 2 (2E16 if FF), the text and the cursor
+; field d0.w (DGROUP) emptied, then its editing started (13 characters at most : le_start)
 ts_edit_start:
-	ENTER
-	move.w	d0,tsn_field
 	moveq	#0,d1
 	move.w	d0,d1
 	clr.b	(a5,d1.l)
-	clr.b	tsn_buf
-	clr.w	tsn_len
+	moveq	#$d,d1
+	moveq	#0,d2
+; d0.w = field (DGROUP), d1.w = characters at most, d2.w = mode (1 : upper case, 2 : digits only) :
+; its editing started from its text (0x40e8a) : the line cut to its place, filled with colour 2 (2E16
+; if FF), the text and the cursor
+le_start:
+	ENTER
+	move.w	d0,tsn_field
+	move.w	d1,tsn_max
+	move.w	d2,tsn_mode
+	moveq	#0,d1
+	move.w	d0,d1
+	lea	(a5,d1.l),a0
+	lea	tsn_buf,a1
+	moveq	#-1,d1
+.t:	addq.w	#1,d1
+	move.b	(a0)+,(a1)+
+	bne.s	.t
+	move.w	d1,tsn_len
 	bsr	tx_ctx
 	move.b	$b(a1),tsn_b0
 	cmp.b	#$ff,$b(a1)
@@ -552,10 +566,13 @@ ts_edit_start:
 	move.w	(a1),d1
 	bsr	ts_copy_desc
 	move.w	#TS_EDIT_DESC,(a1)
+	lea	tsn_buf,a0		; (x, y, x + width of the text, y + height)
+	bsr	ts_text_width
+	move.w	d0,d3
+	add.w	tsn_x,d3
 	bsr	ts_ctx_h
-	move.w	tsn_x,d1		; (x, y, x + width of the empty text, y + height)
+	move.w	tsn_x,d1
 	move.w	tsn_y,d2
-	move.w	d1,d3
 	move.w	d2,d4
 	add.w	d0,d4
 	move.w	#TS_EDIT_DESC,d0
@@ -617,10 +634,37 @@ ts_ne_start:
 	bsr	ts_field
 	LEAVE
 
-; d0.b = key (ASCII) : one key of the line editor (0x40e8a ; Enter : field written, the callsign field
-; next ; Escape : field emptied, edited again ; Backspace ; characters : alphanumeric (C type table
-; 8573), a space but not first, 13 at most) -> d0.w = 1 when both fields are done, else 0
+; d0.b = key (ASCII) : one key of the name entry : the line editor (le_key) ; Enter : the callsign field
+; next ; Escape : field emptied, edited again -> d0.w = 1 when both fields are done, else 0
 ts_ne_key:
+	ENTER
+	bsr	le_key
+	cmp.w	#2,d0
+	beq.s	.esc
+	tst.w	d0
+	beq.s	.no
+	tst.w	tsn_which
+	bne	.done
+	move.w	#1,tsn_which		; the callsign
+	move.w	TS_TEXT_CTX+4(a5),d1
+	add.w	#$a,d1
+	move.w	#TS_CALLSIGN,d0
+	move.w	$c240(a5),d2
+	add.w	#$e,d2
+	bsr	ts_field
+	bra.s	.no
+.esc:	move.w	tsn_field,d0
+	bsr	ts_edit_start
+.no:	moveq	#0,d0
+	LEAVE
+.done:	moveq	#1,d0
+	LEAVE
+
+; d0.b = key (ASCII) : one key of the line editor (0x40e8a ; Enter, the text not empty : field written,
+; the context put back -> 1 ; Escape, the text not empty : the context's descriptor put back -> 2 ;
+; Backspace ; characters : alphanumeric (C type table 8573), a space but not first, tsn_max at most ;
+; mode 1 : upper case, 2 : digits only) -> d0.w = 0, or 1, 2
+le_key:
 	ENTER
 	and.w	#$ff,d0
 	move.w	d0,d7
@@ -639,16 +683,8 @@ ts_ne_key:
 	bsr	tx_ctx
 	move.w	tsn_desc,(a1)
 	move.b	tsn_b0,$b(a1)
-	tst.w	tsn_which
-	bne	.done
-	move.w	#1,tsn_which		; the callsign
-	move.w	TS_TEXT_CTX+4(a5),d1
-	add.w	#$a,d1
-	move.w	#TS_CALLSIGN,d0
-	move.w	$c240(a5),d2
-	add.w	#$e,d2
-	bsr	ts_field
-	bra	.no
+	moveq	#1,d0
+	LEAVE
 .esc:	cmp.w	#$1b,d7			; Escape
 	bne.s	.bs
 	tst.w	tsn_len
@@ -656,9 +692,8 @@ ts_ne_key:
 	bsr	ts_uncursor
 	bsr	tx_ctx
 	move.w	tsn_desc,(a1)
-	move.w	tsn_field,d0
-	bsr	ts_edit_start
-	bra	.no
+	moveq	#2,d0
+	LEAVE
 .bs:	cmp.w	#8,d7			; Backspace
 	bne	.ch
 	tst.w	tsn_len
@@ -704,7 +739,8 @@ ts_ne_key:
 	move.w	tsn_len,d0
 	clr.b	(a0,d0.w)
 	bra	.no
-.ch:	cmp.w	#$d,tsn_len
+.ch:	move.w	tsn_len,d0
+	cmp.w	tsn_max,d0
 	bge	.no
 	move.b	$8573(a5,d7.w),d0
 	and.b	#$e,d0
@@ -713,7 +749,19 @@ ts_ne_key:
 	bne	.no
 	tst.w	tsn_len
 	beq	.no
-.ok:	bsr	ts_uncursor
+.ok:	cmp.w	#1,tsn_mode
+	bne.s	.m2
+	btst	#3,$8573(a5,d7.w)	; (upper case)
+	beq.s	.ok2
+	sub.w	#$20,d7
+	bra.s	.ok2
+.m2:	cmp.w	#2,tsn_mode
+	bne.s	.ok2
+	cmp.w	#'0',d7			; (digits only)
+	blt	.no
+	cmp.w	#'9',d7
+	bgt	.no
+.ok2:	bsr	ts_uncursor
 	lea	tsn_buf,a0
 	move.w	tsn_len,d0
 	move.b	d7,(a0,d0.w)
@@ -726,8 +774,6 @@ ts_ne_key:
 	bsr	ts_print
 	bsr	ts_cursor
 .no:	moveq	#0,d0
-	LEAVE
-.done:	moveq	#1,d0
 	LEAVE
 
 ; --- high score screen (0x412d2) ------------------------------------------------------------------
@@ -986,7 +1032,7 @@ ts_hs_scroll_step:
 	LEAVE
 
 	section	bss
-tsn_buf:	ds.b	16		; name entry : the edited text
+tsn_buf:	ds.b	18		; line editor (name entry, the saved games' names) : the edited text
 tsn_len:	ds.w	1		; its length
 tsn_field:	ds.w	1		; field (DGROUP)
 tsn_which:	ds.w	1		; 0 : last name, 1 : callsign
@@ -994,6 +1040,9 @@ tsn_x:		ds.w	1		; position of the edited text
 tsn_y:		ds.w	1
 tsn_desc:	ds.w	1		; descriptor of the context, put back at the end
 tsn_b0:		ds.b	1		; its colour 2, put back at the end
+	even
+tsn_max:	ds.w	1		; characters at most
+tsn_mode:	ds.w	1		; 1 : upper case, 2 : digits only
 	even
 tsh_cockpit:	ds.l	1		; high score screen : TrainSim cockpit (images)
 tsh_line:	ds.w	1		; height of a line of the table

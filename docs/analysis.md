@@ -1956,3 +1956,34 @@ captures every 60 ticks).
   A83C and the scene filled, `0x3ade0`, TITLE.VGA blocks 17 (fireworks) and 1 ; "The End" (2B66, `0x3e665` y 0x3A)
   faded in ; 320 images : with fireworks a spark born when random(100) < 40 or beyond 280 ; `0x3ae00` ; before 160
   "The End", beyond 190 the music fading (`0xc2ee`) and "For Now..." (2B68).
+
+## The saved games (2026-11-02)
+- **SAVEGAME.WLD** (GAMEDAT) : 8 slots of 0x33C bytes (0x19E0 ; another size, missing : `0x37d38` makes it again,
+  `0x37cc8` : "game n", +0x11 = 0, the rest the stack's). A slot : +0 the name (0x11 bytes, a 0 inside ; after it the
+  stack's bytes), +0x11 used, +0x12 the pilots' records (9912, 0x156), +0x168 the player's record and the campaign
+  (C240, 0x44 : C255 the mission, C256 the series, C260 the wingmen alive, C280 the points, C282 the campaign, 0 Vega),
+  +0x1AC the navigation points (D256, 0x190) ; the DGROUP's bytes as they are (the PC's order). Read slot by slot
+  (`0x381e3` : opened, sought, read ; used : the read OK and +0x11 not 0), written slot by slot (`0x37efd`).
+- **The barracks' 16 zones of the slots** (the 8 bunks, zones 2 i and 2 i + 1) : texts (`0x38385`, `0x38344`) : used,
+  "Awaken %Fs." (`0x37e40`, in the far heap) and [1E08], empty [1E04] twice ("Save this campaign  ").
+  **`0x38943(scene, background, state, zone)`** (the mouse hidden) : slot zone / 2 empty -> saved (`0x380b9`) ; used,
+  even zone -> loaded (`0x38856` then `0x38263`), odd -> replaced (`0x388c2` then `0x380b9`) ; then the texts again and
+  the scene (`0x38429`), the mouse shown.
+- **Boxes** (overlay `0x379c0`) : `0x37b40(font, text)` : a window over 1E5C (24, 40, 296, 60) in 2E16 opened and closed
+  at once (no pixel left : for the widths in the font), then x 0x9F - w / 2 to 0xA1 + w / 2 (w : `0xd20d`), y 40 to 60,
+  colours 2E17 / 2E18, frame 2E1A, the text centred at y0 + 6 (`0x37ab9` : "%P") ; the barracks' boxes : font 0.
+  `0x37c59` closes it (the screen given back). `0x616e` (errors) : the box, `0x6137` (20 ticks, a key), closed.
+- **`0x380b9(slot)`** : without a game (300C = 0) `0x38061` ("Load a game first." : the events flushed, `0x79fe`, closed) ;
+  the name : the slot's text ([1E04] : empty ; after its first space, cut at its '.') ; **`0x37f6c(0x28, 0x18,
+  "Game Name: ", name, 16, 1)`** : the 1E5C window again for the widths, then x1 = x0 + (w(prompt) + n w("M")) x 16 /
+  15, y1 = y0 + 0x14 ; the prompt at (x0 + 3, y0 + 6) left aligned, **`0x40e8a(name, 16, 1)`** (upper case) ; Enter :
+  the slot built (the name, +0x11 = 1, the three parts) and written ; failed : "Error: Game %s not saved.".
+- **`0x38856`** : "Awaken %s? (Y/N)" (the slot not read : "Error: data may be bad." first), `0xa0:2` a key, 'Y' ->
+  **`0x38263`** : "Loading Game...", the slot read (failed : "Error: Game %d not loaded.") ; the parts copied back,
+  9D90 = 9D92 = C282, the tables of the series (file [1E66 + 2 C282] blocks 0 and 1 at [9A68], [9A88]), `0x367a0`
+  (98CA : the records' pointers, C240 = 9A42, 9558 = C274, 9556 = C278), 300C = 1, `0xee36(60)`, closed.
+  **`0x388c2`** : without a game `0x38061` ; "Replace %s? (Y/N)" (the slot not read : "FAULTY DATA").
+- **Title menu** : `0x37c7e` (a used slot -> "Continue Campaign" ; its C282 > 0 : 9A8A = 1, the Secret Missions
+  installed) ; Continue : 3004 = 1, `0x40514` : the barracks (a game to load).
+- Checked : `check_save.py` (the bench saves, loads, replaces, escapes, without a game ; the screens at each wait, the
+  scene at the end, the slots written, the DGROUP after a load) : the model identical.

@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-# The barracks (0x38a1d; the saved games, 0x38943, and the medals, 0x33479, come later): background
-# (file 5 block 0xC, image 0), the 8 slots of SAVEGAME.WLD (a used slot: its picture i + 1; its
-# light 9, else 0xA), animated: the slots' blinking lights, a drop falling from the tap (a sound
-# when it lands, then a splash), a flickering lamp; status line (the text of the zone under the
-# mouse); a click, Enter or Space on a zone: 7 "Mission Hangar" (the mission), 8 "Return to the
-# Bar", "Exit to DOS". The original draws the scene into a buffer off the screen (9ED6) and copies
-# it; here the scene is the screen itself (same pixels). The Falcon has no saved games yet: the
-# slots are all empty (the original's SAVEGAME.WLD, made by 0x37cc8 when missing: 8 empty slots).
-# Same conventions as bar.py.
+# The barracks (0x38a1d; the medals, 0x33479, come later): background (file 5 block 0xC, image 0),
+# the 8 slots of SAVEGAME.WLD (savegame.py; a used slot: its picture i + 1; its light 9, else 0xA),
+# animated: the slots' blinking lights, a drop falling from the tap (a sound when it lands, then a
+# splash), a flickering lamp; status line (the text of the zone under the mouse); a click, Enter or
+# Space on a zone: a slot's (0x38943: load, save: savegame.py), 7 "Mission Hangar" (the mission), 8
+# "Return to the Bar" (without a game: "Load a game first."), "Exit to DOS". The original draws the
+# scene into a buffer off the screen (9ED6) and copies it; here the scene is the screen itself (same
+# pixels). Same conventions as bar.py.
 import sys
 from pathlib import Path
 
@@ -16,6 +15,7 @@ import bar  # noqa: E402
 import cockpit  # noqa: E402
 import ia  # noqa: E402
 import pilots as P  # noqa: E402
+import savegame  # noqa: E402
 import wctext as T  # noqa: E402
 
 BARRACKS_FILE, BARRACKS_BLOCK = 5, 0xC
@@ -29,7 +29,7 @@ EMPTY_SLOT = 0x1E04     # far pointer: "Save this campaign  " (the text of an em
 PICTURES = 0x1DE4       # (x, y) of each slot's picture
 DEFAULT_TEXT = bar.DEFAULT_TEXT
 HANGAR, BAR, DOS, MEDALS = 16, 17, 18, 19
-MISSION, BACK_TO_BAR, QUIT = 7, 8, "quit"
+MISSION, BACK_TO_BAR, QUIT, FIRST = 7, 8, "quit", "first"   # (a slot's zone k : ("slot", k))
 
 
 class Barracks:
@@ -46,8 +46,8 @@ def _div(a, b):                          # 0x47c8 (signed, towards 0)
 
 
 def slots_used(m):
-    """0x381e3 for each slot: a game saved there (byte +0x11 of its 0x33C bytes). None yet."""
-    return [0] * 8
+    """0x381e3 for each slot: a game saved there (byte +0x11 of its 0x33C bytes)."""
+    return [savegame.slot(m, i)[1] for i in range(8)]
 
 
 def start(m):
@@ -81,11 +81,16 @@ def start(m):
         s.period[i] = ia.F_ae23(m, 0xC, 0) + 0xD
     s.drop_y, s.drop_v, s.drop_wait, s.splash = -99, 0, 0x14, 0x31
     s.lamp_count, s.lamp, s.tick, s.text = 0, 1, 0, 0
-    s.used = slots_used(m)
-    for i in range(8):                   # (used slots: their texts, 0x37e40 / [1E08]: later)
-        for a in (TEXTS + 8 * i, TEXTS + 8 * i + 4):
-            m.sw(a, m.w(EMPTY_SLOT))
-            m.sw(a + 2, m.w(EMPTY_SLOT + 2))
+    savegame.open_file(m)
+    s.used = savegame.slot_texts(m)
+    scene(m, s)
+    for a, v in ((0x84A4, 0xA0), (0x84A6, 0x64), (0x84EE, 0xA0), (0x84F0, 0x64)):
+        m.sw(a, v)
+    return s
+
+
+def scene(m, s):
+    """0x38429: the background, each slot's light 0xA, or its picture and light 9 when used."""
     _image(m, 0, 0, s, 0)
     for i in range(8):
         light = 0xA
@@ -93,9 +98,12 @@ def start(m):
             _image(m, m.w(PICTURES + 4 * i), m.w(PICTURES + 4 * i + 2), s, i + 1)
             light = 9
         _image(m, 0x8F + (i % 2) * 0x1F, 0xA7 + (i // 2) * 5, s, light)
-    for a, v in ((0x84A4, 0xA0), (0x84A6, 0x64), (0x84EE, 0xA0), (0x84F0, 0x64)):
-        m.sw(a, v)
-    return s
+
+
+def slot_end(m, s):
+    """End of 0x38943: the slots' texts (0x38385), the scene (0x38429)."""
+    s.used = savegame.slot_texts(m)
+    scene(m, s)
 
 
 def step(m, s):
@@ -173,9 +181,10 @@ def zone_at(m, x, y):
 
 
 def click(m, s, x, y):
-    """A click, Enter or Space at (x, y) (0x3693e: the first zone holding it) -> MISSION ("Mission
-    Hangar", with a game loaded: [300C]), BACK_TO_BAR (likewise), QUIT ("Exit to DOS"; the
-    original asks first, 0x38812), or None (slots, medals, "Load a game first.": not done yet)."""
+    """A click, Enter or Space at (x, y) (0x3693e: the first zone holding it) -> ("slot", k) (0x38943:
+    savegame.begin), MISSION ("Mission Hangar", with a game loaded: [300C]), BACK_TO_BAR (likewise;
+    without a game, FIRST: 0x38061, "Load a game first."), QUIT ("Exit to DOS"; the original asks
+    first, 0x38812), or None (the medals: not done yet)."""
     k = 0
     while m.w(ZONES + 10 * k) != -1:
         e = ZONES + 10 * k + 2
@@ -184,11 +193,15 @@ def click(m, s, x, y):
         k += 1
     else:
         return None
+    if k < 16:
+        return ("slot", k)
     if k == DOS:
         return QUIT
-    if m.w(0x300C) == 0:
+    if k not in (HANGAR, BAR):
         return None
-    return {HANGAR: MISSION, BAR: BACK_TO_BAR}.get(k)
+    if m.w(0x300C) == 0:
+        return FIRST
+    return {HANGAR: MISSION, BAR: BACK_TO_BAR}[k]
 
 
 def finish(m, s):

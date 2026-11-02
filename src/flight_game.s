@@ -333,10 +333,13 @@ main:
 	bsr	intro_play		; the introduction (the conductor), then the title : the attract
 	bsr	demo_play		;  demo, the menu
 	endc
-	bsr	title_menu		; title menu : Start Vega Campaign, or keys 1 to 4 : TrainSim
-	lea	state_mem,a5
+	bsr	title_menu		; title menu : Start Vega Campaign, Continue Campaign, or keys 1 to 4 :
+	lea	state_mem,a5		;  TrainSim
 	tst.w	d0
 	bmi	.quit			; (Esc : quit)
+	cmp.w	#TM_CONTINUE,d0		; Continue Campaign : the barracks (0x40514 with 3004 : a game to load)
+	beq.s	.cont
+	tst.w	d0
 	bne.s	.tm
 	bsr	new_campaign		; (new campaign : the TrainSim forced, its Game Over, the name, the
 	lea	state_mem,a5		;  high scores)
@@ -350,6 +353,8 @@ main:
 	bmi	.quit			; (Esc : quit)
 	cmp.w	#BAR_TRAINSIM,d0
 	beq.s	.tm2
+	bra.s	.brk
+.cont:	bsr	fm_loop_start
 .brk:	bsr	barracks_play		; the barracks : "Mission Hangar" -> the mission, "Return to the
 	lea	state_mem,a5		;  Bar"
 	cmp.l	#BR_BACK,d0
@@ -1398,13 +1403,14 @@ ip_fadein:				; (0xf1e8 : from the colour of the scene's corner, a step per VBL)
 ; Title menu (title_menu.i), interactive : mouse (relative moves of ikbd.i, left button : click),
 ; new key presses (S, C, Enter, Space ; 1 to 4 : the TrainSim against that opponent, a test until
 ; the bar is done ; Esc : quit) ; the cursor drawn over a clean copy of the screen, shown when it
-; changes. No saved game yet : two buttons ; Secret Missions not installed (9A8A = 0) : their
-; message until a new key or click. -> d0.w = 0 Start Vega Campaign, $100 + n : TrainSim against
-; opponent n (0 to 3), -1 : Esc.
+; changes. A saved game in SAVEGAME.WLD : three buttons ; Secret Missions not installed (9A8A = 0) :
+; their message until a new key or click. -> d0.w = 0 Start Vega Campaign, 1 Continue Campaign, $100 +
+; n : TrainSim against opponent n (0 to 3), -1 : Esc.
 title_menu:
 	movem.l	d2-d7/a2-a4,-(sp)
+	bsr	sg_read			; (a saved game : three buttons, 0x37c7e)
 	lea	state_mem,a5
-	moveq	#0,d0			; (no saved game)
+	bsr	sg_has_game
 	bsr	tm_start
 	bsr	.clean
 	bsr	.held
@@ -2039,16 +2045,242 @@ bar_play:
 	dc.w	45			; (9 ticks of 60 Hz)
 	dc.l	bar_talk		; (clicks 0-2 : a conversation, 3 : the killboard)
 
-; The barracks (barracks.i), interactive : a step every 2 ticks of 60 Hz. -> d0.l = BR_MISSION,
-; BR_BACK, BR_QUIT, or -1 (Esc, or a branch not done).
+; The barracks (barracks.i), interactive : a step every 2 ticks of 60 Hz ; SAVEGAME.WLD read first (made
+; again when it is not there : written whole) ; a slot's zone, "Load a game first." : br_action. -> d0.l
+; = BR_MISSION, BR_BACK, BR_QUIT, or -1 (Esc, or a branch not done).
 barracks_play:
+	bsr	sg_read
+	lea	sg_open,a0
+	bsr	logique
+	bsr	sg_write
 	lea	.tab(pc),a0
 	bra	scene_play
 .tab:	dc.l	barracks_start,barracks_step,barracks_status,barracks_click,.over
 	dc.w	10			; (2 ticks of 60 Hz)
-	dc.l	0
+	dc.l	br_action
 .over:	move.l	#$7f11,d0		; (0x38cf4 : the music stopped)
 	bra	call_snd
+
+; The barracks' results BR_SLOT, BR_FIRST (d0.w) : a slot's zone (0x38943 : savegame.i, its boxes and
+; the keys they wait for ; SAVEGAME.WLD written after a save : sg_write ; failed, "Error: Game %s not
+; saved." ; then the slots' texts and the scene again), "Load a game first." (0x38061 : until a key or a
+; click). The mouse cursor is not shown meanwhile (the original hides it). -> d0.l = 0, or -1 (a branch
+; not done).
+br_action:
+	movem.l	d2-d7/a2-a4,-(sp)
+	cmp.w	#BR_FIRST,d0
+	beq	.first
+	lea	.begin(pc),a0
+	bsr	.logic
+	bmi	.r
+	cmp.w	#SG_FIRST_BOX,d7
+	beq	.fb
+	cmp.w	#SG_NAME_EDIT,d7
+	beq	.name
+	cmp.w	#SG_LOAD_ASK,d7
+	beq.s	.load
+	bsr	.key			; "Replace %s? (Y/N)"
+	lea	.repl(pc),a0
+	bsr	.logic
+	bmi	.r
+	cmp.w	#SG_NAME_EDIT,d7
+	beq.s	.name
+	bra	.end
+.load:	bsr	.key			; "Awaken %s? (Y/N)"
+	lea	.lans(pc),a0
+	bsr	.logic
+	bmi	.r
+	tst.w	d7
+	beq	.end
+	cmp.w	#2,d7
+	beq.s	.err
+	moveq	#50,d0			; "Loading Game..." : 60 ticks of 60 Hz (0xee36)
+	bsr	.ticks
+	bra.s	.close
+.name:	bsr	.key			; the name, until Enter or Escape
+	lea	.nkey(pc),a0
+	bsr	.logic
+	bmi	.r
+	tst.w	d7
+	beq.s	.name
+	cmp.w	#1,d7
+	bne.s	.end
+	bsr	sg_write
+	tst.l	d0
+	beq.s	.end
+	lea	sg_save_failed,a0
+	bsr	.logic
+	bmi	.r
+.err:	moveq	#17,d0			; 0x6137 : 20 ticks, then a key
+	bsr	.ticks
+	bsr	.key
+	bra.s	.close
+.fb:	bsr	.keyclick
+.close:	lea	sg_close,a0
+	bsr	.logic
+	bmi.s	.r
+.end:	lea	br_slot_end,a0
+	bsr	.logic
+	bmi.s	.r
+	moveq	#0,d0
+.r:	movem.l	(sp)+,d2-d7/a2-a4
+	rts
+.first:	lea	sg_first,a0		; 0x38061 (not a slot : no redrawing)
+	bsr	.logic
+	bmi.s	.r
+	bsr	.keyclick
+	lea	sg_close,a0
+	bsr	.logic
+	bmi.s	.r
+	moveq	#0,d0
+	bra.s	.r
+.logic:	move.l	a0,nc_call		; (routine a0 -> d7.l = its d0.w, or -1 : N = 1 ; the screen shown)
+	lea	.call(pc),a0
+	bsr	logique
+	move.l	d0,d7
+	bmi.s	.l1
+	move.w	#1,disp_dac_change
+	bsr	screen_show
+	tst.l	d7
+.l1:	rts
+.call:	move.w	sg_key,d0
+	move.l	nc_call,a0
+	jsr	(a0)
+	and.l	#$ffff,d0
+	rts
+.begin:	move.w	br_zone,d0
+	bra	sg_begin
+.repl:	bra	sg_replace_answer
+.lans:	bra	sg_load_answer
+.nkey:	bra	sg_name_key
+.key:	bsr	kb_reset		; a key (its character) -> sg_key
+.k:	bsr	vsync
+	bsr	kb_next
+	tst.w	d0
+	beq.s	.k
+	bsr	kb_ascii
+	tst.w	d0
+	beq.s	.k
+	move.w	d0,sg_key
+	rts
+.keyclick:				; a key or a click (0x79fe)
+	bsr	kb_reset
+	move.b	mouse_buttons,tmn_buttons
+.kc:	bsr	vsync
+	bsr	kb_next
+	tst.w	d0
+	bne.s	.kf
+	move.b	mouse_buttons,d0
+	move.b	tmn_buttons,d1
+	move.b	d0,tmn_buttons
+	not.b	d1
+	and.b	d1,d0
+	beq.s	.kc
+.kf:	rts
+.ticks:	move.l	d0,d2			; d0 VBL of 50 Hz
+	bsr	clock50
+	add.l	d0,d2
+.t:	bsr	vsync
+	bsr	clock50
+	cmp.l	d2,d0
+	blt.s	.t
+	rts
+
+; SAVEGAME.WLD (GAMEDAT, the player's folder) read into sg_file (savegame.i) : sg_size = its length (one
+; byte more is read : a bigger file is seen), -1 if it is not there
+sg_read:
+	movem.l	d0-d2/a0-a2,-(sp)
+	move.l	#-1,sg_size
+	clr.l	sg_wr_len
+	clr.w	-(sp)			; Fopen(name, read)
+	pea	sg_name(pc)
+	move.w	#$3d,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	tst.l	d0
+	bmi.s	.f
+	move.w	d0,d2
+	pea	sg_file
+	move.l	#SG_SIZE+1,-(sp)
+	move.w	d2,-(sp)
+	move.w	#$3f,-(sp)		; Fread
+	trap	#1
+	lea	12(sp),sp
+	tst.l	d0
+	bmi.s	.c
+	move.l	d0,sg_size
+.c:	move.w	d2,-(sp)
+	move.w	#$3e,-(sp)		; Fclose
+	trap	#1
+	addq.l	#4,sp
+.f:	movem.l	(sp)+,d0-d2/a0-a2
+	rts
+
+; What savegame.i left to write (sg_wr_off, sg_wr_len : 0 nothing) written into SAVEGAME.WLD (Fopen, Fseek,
+; Fwrite ; missing : Fcreate, the whole file ; the folder GAMEDAT missing : Dcreate first) -> d0.l = 0, or -1
+; (not written)
+sg_write:
+	movem.l	d1-d3/a0-a2,-(sp)
+	moveq	#0,d3
+	tst.l	sg_wr_len
+	beq	.f
+	move.w	#2,-(sp)		; Fopen(name, read and write)
+	pea	sg_name(pc)
+	move.w	#$3d,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	tst.l	d0
+	bpl.s	.o
+	bsr	.create			; Fcreate : the whole file
+	bpl.s	.n
+	pea	sg_dir(pc)		; (GAMEDAT missing, deleted after the conversion : Dcreate)
+	move.w	#$39,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	bsr	.create
+	bmi.s	.e
+.n:	clr.l	sg_wr_off
+	move.l	#SG_SIZE,sg_wr_len
+.o:	move.w	d0,d2
+	clr.w	-(sp)			; Fseek(offset, handle, from the start)
+	move.w	d2,-(sp)
+	move.l	sg_wr_off,-(sp)
+	move.w	#$42,-(sp)
+	trap	#1
+	lea	10(sp),sp
+	lea	sg_file,a0
+	add.l	sg_wr_off,a0
+	move.l	a0,-(sp)		; Fwrite
+	move.l	sg_wr_len,-(sp)
+	move.w	d2,-(sp)
+	move.w	#$40,-(sp)
+	trap	#1
+	lea	12(sp),sp
+	cmp.l	sg_wr_len,d0
+	beq.s	.c
+	moveq	#-1,d3
+.c:	move.w	d2,-(sp)
+	move.w	#$3e,-(sp)		; Fclose
+	trap	#1
+	addq.l	#4,sp
+	tst.l	d0
+	bpl.s	.k
+.e:	moveq	#-1,d3
+.k:	clr.l	sg_wr_len
+.f:	move.l	d3,d0
+	movem.l	(sp)+,d1-d3/a0-a2
+	rts
+.create:
+	clr.w	-(sp)
+	pea	sg_name(pc)
+	move.w	#$3c,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	tst.l	d0
+	rts
+sg_name:	dc.b	"GAMEDAT",92,"SAVEGAME.WLD",0
+sg_dir:		dc.b	"GAMEDAT",0
+	even
 
 ; d0.w = k : the bar's conversation k (bar_talk_start ; replies played by replies_loop, with
 ; their conditions : debrief_un ; bar_talk_end), or 3 : the killboard (bar_killboard, shown until a
@@ -2108,6 +2340,10 @@ scene_play:
 	tst.l	d0
 	bne	.err
 	lea	state_mem,a5
+	ifd	START_BR_X		; (test : the mouse on a zone of the barracks)
+	move.w	#START_BR_X,$84ee(a5)
+	move.w	#START_BR_Y,$84f0(a5)
+	endc
 	ifd	START_BAR
 	move.w	#112,$84ee(a5)
 	move.w	#77,$84f0(a5)
@@ -3407,6 +3643,7 @@ msg_vw:		dc.b	", view : ",0
 	include	"trainsim.i"
 	include	"bar.i"
 	include	"barracks.i"
+	include	"savegame.i"
 	include	"intro.i"
 	include	"attract.i"
 	include	"ending.i"
@@ -3524,6 +3761,7 @@ bt_k:		ds.w	1		; bar_talk : the conversation
 nc_c282:	ds.w	1		; C282, 9D90 kept during the stages
 nc_9d90:	ds.w	1
 nc_key:		ds.w	1		; key given to ts_ne_key
+sg_key:		ds.w	1		; key given to savegame.i (br_action)
 tmn_buttons:	ds.b	1		; mouse buttons last seen
 tmn_show:	ds.b	1		; cursor moved or screen changed : to be shown
 	even

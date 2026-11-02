@@ -47,7 +47,7 @@ import flight  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "build/u68"
 MODULES = ["flight.i", "ia.i", "combat.i", "loop.i", "mission.i", "asteroids.i", "scale.i", "pilots.i",
-           "text.i", "cockpit.i", "instruments.i", "departure.i", "navmap.i", "briefing.i", "autopilot.i", "death.i", "ejection.i", "landing.i", "debriefing.i", "mission_end.i", "funeral.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "radio.i", "intro.i", "attract.i", "ending.i"]
+           "text.i", "cockpit.i", "instruments.i", "departure.i", "navmap.i", "briefing.i", "autopilot.i", "death.i", "ejection.i", "landing.i", "debriefing.i", "mission_end.i", "funeral.i", "title_menu.i", "trainsim.i", "bar.i", "barracks.i", "savegame.i", "radio.i", "intro.i", "attract.i", "ending.i"]
 SYMS = ["disp_cine", "disp_fade_seen", "disp_images", "disp_screen", "disp_view", "disp_heap", "disp_map", "disp_dac", "si_6e29",
         "nm_code", "disp_script", "disp_near", "disp_far", "disp_skip", "flight_fast", "map_request", "ems_on",
         "snd_n68", "snd_log68"] + (["instr_half"] if "INSTR_HALF" in __import__("os").environ.get("DEFS", "") else [])
@@ -741,6 +741,8 @@ def main():
         return bar_case(m, u)
     if __import__("os").environ.get("BARRACKS"):
         return barracks_case(m, u)
+    if __import__("os").environ.get("SAVE"):
+        return save_case(m, u)
     if __import__("os").environ.get("INTRO"):
         return intro_case(m, u)
     if __import__("os").environ.get("DEMO"):
@@ -1392,17 +1394,159 @@ def barracks_case(m, u):
         if c68 != s.cursor or not compare(m, u, f"barracks : step {n} (mouse {x}, {y})"):
             print("cursor : 68030", c68, "model", s.cursor)
             return 1
-    codes = {None: 0xFFFF, BK.MISSION: 7, BK.BACK_TO_BAR: 8, BK.QUIT: 9}
+    codes = {None: 0xFFFF, BK.MISSION: 7, BK.BACK_TO_BAR: 8, BK.QUIT: 9, BK.FIRST: 1}
     for game in (0, 1):
         m.sw(0x300C, game)
         u.mu.mem_write(DGROUP + 0x300C, struct.pack(">h", game))
         for x, y in places:
             r = BK.click(m, s, x, y)
             r68 = u.function("barracks_click", d0=x, d1=y) & 0xFFFF
-            if r68 != codes[r]:
+            if isinstance(r, tuple):         # (a slot's zone : 0, the zone in br_zone)
+                z68 = struct.unpack(">h", u.read(u.syms["br_zone"], 2))[0]
+                r, r68 = (0, r[1]), (r68, z68)
+            elif r68 != codes[r]:
+                r, r68 = codes[r], r68
+            else:
+                continue
+            if r68 != r:
                 print(f"barracks : click ({x}, {y}) [300C] {game} : 68030 {r68}, model {r}")
                 return 1
     print("barracks : 0 gap")
+    return 0
+
+
+def save_case(m, u):
+    """SAVE=1 : the saved games (savegame.py / savegame.i) in the barracks after the init, compared (DGROUP,
+    screen, SAVEGAME.WLD in memory and what is to be written) : the file missing (made again), a save
+    (the name key by key : the model replayed from the start of the name for each prefix), loads (no ;
+    yes, the DGROUP changed before ; a game of the Secret Missions : refused), a replace, an escape,
+    without a game ("Load a game first."), the title menu's test."""
+    import barracks as BK
+    import savegame as SG
+    import trainsim as TS
+    if not hasattr(u, "syms"):
+        u.syms = {n: a for a, n in symbols()}
+
+    def set_w(a, v):
+        if v < 0:
+            m.sb(a, -v)
+            u.mu.mem_write(DGROUP + a, bytes([-v]))
+            return
+        m.sw(a, v)
+        u.mu.mem_write(DGROUP + a, struct.pack(">h", v))
+
+    def file_ok(when):
+        got = u.read(u.syms["sg_file"], SG.FILE_SIZE)
+        if got != bytes(m.savegame):
+            d = [k for k in range(SG.FILE_SIZE) if got[k] != m.savegame[k]]
+            print(f"{when} : SAVEGAME.WLD : {len(d)} bytes different from {d[0]:#x} (68030 "
+                  f"{got[d[0]:d[0] + 8].hex()}, model {bytes(m.savegame[d[0]:d[0] + 8]).hex()})")
+            return False
+        off, n = struct.unpack(">LL", u.read(u.syms["sg_wr_off"], 8))
+        w = m.save_writes[-1] if getattr(m, "save_writes", None) else None
+        if (n and w is None) or (w and (off, n) != (w[0], len(w[1]))):
+            print(f"{when} : to be written : 68030 {off:#x} {n:#x}, model {w and (w[0], len(w[1]))}")
+            return False
+        u.mu.mem_write(u.syms["sg_wr_len"], bytes(4))
+        m.save_writes = []
+        return True
+
+    def step(name, f68, fm, **regs):
+        r = fm()
+        r68 = u.function(f68, **regs) & 0xFFFF
+        if r68 != (r & 0xFFFF) or (r != SG.NAME_EDIT and (not compare(m, u, name) or not file_ok(name))):
+            print(f"{name} : 68030 {r68}, model {r}")
+            return None
+        return r
+
+    u.mu.mem_write(u.syms["sg_size"], struct.pack(">l", -1))       # (the file missing)
+    m.savegame = None
+    s = BK.start(m)
+    u.function("barracks_start")
+    if not compare(m, u, "barracks : start (SAVEGAME.WLD made again)") or not file_ok("start"):
+        return 1
+    set_w(0x300C, 1)
+
+    def name_edit(name, keys):
+        """The name's editor (begin or replace done ; the 68030 has started the editor, the model starts it
+        with its first key : compared from the first key) : each prefix of the keys."""
+        base = (bytes(m.d[:0x10000]), bytes(m.ram[0xA0000:0xA0000 + 64000]), bytearray(m.savegame),
+                m.box_saved, m.box_ctx)
+        for n in range(1, len(keys) + 1):
+            m.d[:0x10000], m.ram[0xA0000:0xA0000 + 64000] = base[0], base[1]
+            m.savegame, m.box_saved, m.box_ctx = bytearray(base[2]), base[3], base[4]
+            m.save_writes = []
+            try:
+                ok = TS.edit(m, SG.NAME, SG.NAME_MAX, 1, iter(keys[:n]))
+                SG.close(m)
+                done = SG.save(m) if ok else 2
+            except ia.NotModelled:
+                done = 0
+            d68 = u.function("sg_name_key", d0=keys[n - 1]) & 0xFFFF
+            if d68 != done or not compare(m, u, f"{name} : {n} keys") or not file_ok(f"{name} : {n} keys"):
+                print(f"{name}, key {n} : 68030 {d68}, model {done}")
+                return False
+        return True
+
+    def end(name):
+        BK.slot_end(m, s)
+        u.function("br_slot_end")
+        return compare(m, u, f"{name} : end")
+
+    def slot_zone(name, zone, keys, writes=()):
+        for a, v in writes:
+            set_w(a, v)
+        w = step(f"{name} : begin", "sg_begin", lambda: SG.begin(m, s.used, zone), d0=zone)
+        if w is None:
+            return False
+        if w == SG.REPLACE_ASK:
+            w = step(f"{name} : answer", "sg_replace_answer", lambda: SG.replace_answer(m, keys[0]), d0=keys[0])
+            keys = keys[1:]
+            if w is None:
+                return False
+        if w == SG.LOAD_ASK:
+            r = step(f"{name} : answer", "sg_load_answer", lambda: SG.load_answer(m, keys[0]), d0=keys[0])
+            if r is None:
+                return False
+            if r and step(f"{name} : closed", "sg_close", lambda: SG.close(m) or 0) is None:
+                return False
+        elif w == SG.NAME_EDIT:
+            if not name_edit(name, keys):
+                return False
+        elif w == SG.FIRST_BOX:
+            if step(f"{name} : closed", "sg_close", lambda: SG.close(m) or 0) is None:
+                return False
+        return end(name)
+    changed = ((0xC255, -2), (0xC256, -5), (0xC280, 0x1234), (0x9912 + 0x20, 7), (0x9D90, 1))   # (-n : byte)
+    for name, zone, keys, writes in (
+            ("save slot 0", 1, list(b"test") + [0x0D], ()),
+            ("load slot 0 : no", 0, list(b"n"), changed),
+            ("load slot 0", 0, list(b"Y"), ()),
+            ("replace slot 0", 1, list(b"y") + [8] + list(b"x2 a") + [0x0D], ()),
+            ("replace slot 0 : no", 1, list(b"N"), ()),
+            ("save slot 1 : escape", 3, list(b"ab") + [0x1B], ()),
+            ("save slot 4 (even zone)", 8, list(b"Long name of 20 chars") + [8, 0x0D], ()),
+            ("save slot 2 : no game", 4, [], ((0x300C, 0),))):
+        if not slot_zone(name, zone, keys, writes):
+            return 1
+    set_w(0x300C, 1)                     # a game of the Secret Missions in slot 5 : not loaded
+    m.savegame[SG.SLOT * 5 + SG.USED] = 1
+    m.savegame[SG.SLOT * 5 + SG.C282_AT] = 1
+    u.mu.mem_write(u.syms["sg_file"], bytes(m.savegame))
+    BK.slot_end(m, s)
+    u.function("br_slot_end")
+    if not compare(m, u, "slot 5 : Secret Missions") or not slot_zone("load slot 5 (Secret Missions)", 10,
+                                                                        list(b"y")):
+        return 1
+    r = SG.has_game(m)
+    r68 = u.function("sg_has_game") & 0xFFFF
+    m.savegame[SG.SLOT * 5 + SG.USED:SG.SLOT * 6] = bytes(SG.SLOT - SG.USED)
+    m.savegame[:SG.FILE_SIZE] = SG.empty_file()
+    u.mu.mem_write(u.syms["sg_file"], bytes(m.savegame))
+    if r68 != r or (u.function("sg_has_game") & 0xFFFF) != SG.has_game(m):
+        print("has_game : 68030", r68, "model", r)
+        return 1
+    print("save : 0 gap")
     return 0
 
 
@@ -1483,6 +1627,8 @@ def menu_case(m, u):
                     (TM.KEY, TM.KEY_C, 0, 0), (TM.KEY, TM.KEY_ENTER, 60, 50)]),
         (True, 0, [(TM.CLICK, 0, 48, 38), (TM.KEY, TM.KEY_SPACE, 150, 150), (TM.KEY, TM.KEY_C, 0, 0)]),
         (True, 0, [(TM.KEY, TM.KEY_S, 0, 0)]),
+        (True, 0, [(TM.KEY, 0x32, 160, 100), (TM.KEY, TM.KEY_C, 0, 0)]),       # (Continue Campaign)
+        (True, 0, [(TM.CLICK, 0, 160, 100)]),
         (False, 1, [(TM.CLICK, 0, 160, 100)]),
     )
     for saved, secret, events in cells:

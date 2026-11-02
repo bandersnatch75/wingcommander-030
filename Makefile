@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Main program (to replace by the game) and test variants (build/tests/)
 GAME   := DEMO
-TESTS := CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLS15 VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3 VOLMFR VOLJN VOLJL VOLC2 VOLC3 VOLC4 VOLC5 VOLC6 VOLOF VOLMD VOLCN VOLEN VOLED
+TESTS := CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLS15 VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3 VOLMFR VOLJN VOLJL VOLC2 VOLC3 VOLC4 VOLC5 VOLC6 VOLOF VOLMD VOLCN VOLEN VOLED VOLSV VOLLD
 
 all: build/$(GAME).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -98,7 +98,7 @@ build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/state68.py tools
 # VOLA : simulated commands (captures)
 VOL_DEPS := src/flight_game.s src/rate.i src/flight.i src/ia.i src/combat.i src/loop.i src/mission.i src/asteroids.i src/inputs.i \
 	src/ikbd.i src/falcon.i build/data/datasizes.i src/datafiles.i src/convert.i build/data/convtab.i $(SCL_SRC) src/pilots.i \
-	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/scramble.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
+	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/scramble.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/savegame.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
 	src/music.i src/sound.i build/data/music.bin \
 	build/data/c2p8.i build/data/view_vectors.i
 # VOL (the game, WINGCOM.PRG of the releases) : on the 68030, the projection on the DSP, the instruments one
@@ -139,6 +139,14 @@ build/tests/VOLOF.PRG: $(VOL_DEPS)
 #   2 Gold Star, 3 Golden Sun, 4 Terran Medal of Valor ; like after Enyo 2 won), then the bar of McAuliffe
 build/tests/VOLMD.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DSTART_MEDAL=2
 build/tests/VOLMD.PRG: $(VOL_DEPS)
+# VOLSV, VOLLD : the game starting in the barracks with a game (-DSTART_BARRACKS), the mouse on a slot's zone
+#   (START_BR_X, START_BR_Y : VOLSV slot 0 "Save this campaign" (120, 90), VOLLD slot 0 "Awaken" (143, 91)) :
+#   Return clicks there (Hatari : scripts/keyseq.sh)
+build/tests/VOLSV.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DSTART_BARRACKS=1 \
+  -DSTART_BR_X=120 -DSTART_BR_Y=90
+build/tests/VOLLD.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DSTART_BARRACKS=1 \
+  -DSTART_BR_X=143 -DSTART_BR_Y=91
+build/tests/VOLSV.PRG build/tests/VOLLD.PRG: $(VOL_DEPS)
 # VOLCN : the game starting with a cinematic of the end of a series (-DSTART_CINE=c+1 : the cinematic c, 0 to 3 ;
 #   -DCINE_V=v : its variant, 1 : the threshold of the points not reached), then the bar of McAuliffe
 build/tests/VOLCN.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DSTART_CINE=1
