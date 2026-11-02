@@ -579,6 +579,69 @@ F_5aed:
 	dbra	d0,.cp
 	movem.l	(sp)+,d4-d5
 	rts
+; 0x5fce : view 8 (the chase view on a capital ship, F9) : its keys (the key of the step taken, 6609 = 0) :
+; Return : 6609 = 0x29, 6600 - 1 ; Insert : the camera's axes reset (right x, front y, top -z) ; Home / End :
+; the distance C98 -/+ 0x3200 ; up / down : pitch -7 / 7 (top and front), left / right : yaw 7 / -7 (right
+; and front) ; another key : left.
+F_5fce:
+	cmp.w	#8,$6624(a5)
+	bne	.f
+	moveq	#0,d0
+	move.b	KEY(a5),d0
+	clr.b	KEY(a5)
+	cmp.w	#$1c,d0
+	bne.s	.i
+	move.b	#$29,KEY(a5)
+	subq.b	#1,$6600(a5)
+	rts
+.i:	cmp.w	#$52,d0
+	bne.s	.h
+	lea	O_RIGHT+12*CAMERA_OBJECT(a5),a0
+	move.l	#$100,(a0)+
+	clr.l	(a0)+
+	clr.l	(a0)
+	lea	O_TOP+12*CAMERA_OBJECT(a5),a0
+	clr.l	(a0)+
+	clr.l	(a0)+
+	move.l	#-$100,(a0)
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a0
+	clr.l	(a0)+
+	move.l	#$100,(a0)+
+	clr.l	(a0)
+	rts
+.h:	cmp.w	#$47,d0
+	bne.s	.e
+	sub.l	#$3200,$c98(a5)
+	rts
+.e:	cmp.w	#$4f,d0
+	bne.s	.u
+	add.l	#$3200,$c98(a5)
+	rts
+.u:	moveq	#-7,d1
+	cmp.w	#$48,d0
+	beq.s	.p
+	moveq	#7,d1
+	cmp.w	#$50,d0
+	bne.s	.l
+.p:	move.w	d1,d0			; pitch (0x27641 : top, front)
+	lea	O_TOP+12*CAMERA_OBJECT(a5),a0
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a1
+	moveq	#0,d1
+	bra	m_rotate
+.l:	moveq	#7,d1
+	cmp.w	#$4b,d0
+	beq.s	.y
+	moveq	#-7,d1
+	cmp.w	#$4d,d0
+	bne.s	.o
+.y:	move.w	d1,d0			; yaw (0x277cc : right, front)
+	lea	O_RIGHT+12*CAMERA_OBJECT(a5),a0
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a1
+	moveq	#1,d1
+	bra	m_rotate
+.o:	move.b	d0,KEY(a5)		; (another key : left)
+.f:	rts
+
 ; Commands of the step (0x6347 ; TrainSim, and campaign without its own keys) -> d0 = 0, or -1
 ; (Esc : end).
 F_6347:
@@ -593,10 +656,8 @@ F_6347:
 	cmp.b	KEY(a5),d0
 	beq	.s
 	moveq	#1,d4
-.s:	cmp.w	#8,$6624(a5)
-	bne	.v
-	NONMOD	100
-.v:	tst.w	G_TRAINSIM(a5)		; keys of the campaign (jump table 0x6392 ; without
+.s:	bsr	F_5fce			; (view 8 : its keys)
+	tst.w	G_TRAINSIM(a5)		; keys of the campaign (jump table 0x6392 ; without
 	bne	.ts			; new press : nothing, except F7 and F12)
 	move.b	KEY(a5),d0
 	ext.w	d0
@@ -778,7 +839,7 @@ F_6347:
 	bsr	F_2a1a4
 	bra	.ts
 .tv9:	cmp.w	#$31,d0			; N : the right screen in navigation (0x24c6d(1, 5)) ; already :
-	bne.s	.tvn			;  the navigation map (0x32e7f : played by the caller, map_request)
+	bne	.tvn			;  the navigation map (0x32e7f : played by the caller, map_request)
 	tst.w	d4
 	beq	.ts
 	moveq	#1,d0
@@ -800,7 +861,10 @@ F_6347:
 	SFX	#$5de,#0,#$7f,#1,#1,#1	; (0x24c6d(1, 5) : its sound, pan i = 1)
 	st	map_request
 	bra	.ts
-.nmn:	NONMOD	222			; (screen damaged : 0x222fa)
+.nmn:	moveq	#1,d0			; (screen damaged : 0x24c6d's noise and message, 0x222fa)
+	moveq	#$17,d1
+	bsr	scr_222fa
+	bra	.ts
 .tvn:
 	endc
 	cmp.w	#$1f,d0			; Ctrl S : the sound effects off / on (0x8418 / 0x8427 : those
@@ -831,7 +895,7 @@ F_6347:
 	jsr	(a0)
 	endc
 	bra	.ts
-.tc:	NONMOD	101			; key of the campaign
+.tc:	bra	.ts			; (a key of the campaign not handled : nothing)
 .ts:	move.b	KEY(a5),d5
 	ext.w	d5
 	lea	.cockpit(pc),a0
@@ -1016,18 +1080,8 @@ F_6347:
 	bsr	call_display
 .k10b:	bsr	F_210be
 	endc
-.b6:	tst.w	$b6(a5)			; debugging keys
-	beq	.z
-	cmp.w	#$32,d5
-	beq	.nm
-	cmp.w	#$24,d5
-	beq	.nm
-	cmp.w	#$2c,d5
-	beq	.nm
-	cmp.w	#$53,d5
-	bne	.z
-.nm:	NONMOD	107
-.z:	moveq	#0,d0
+.b6:					; (B6 : the original's debugging keys, with its command line's
+.z:	moveq	#0,d0			;  option : never on the Falcon)
 .f:	ext.l	d0
 	LEAVE
 .cockpit:

@@ -5112,7 +5112,7 @@ F_2988d:
 	lea	O_POS(a5),a0
 	bra	p_orient
 .c12:	cmp.w	#12,d0
-	bne.s	.nm
+	bne.s	.c8
 	lea	O_RIGHT+12*CAMERA_OBJECT(a5),a1	; autopilot : the camera slides to its
 	lea	O_POS+12*CAMERA_OBJECT(a5),a0	;  left (10 per step) and follows the player
 	move.l	#-$a00,d0
@@ -5123,6 +5123,34 @@ F_2988d:
 	moveq	#CAMERA_OBJECT,d0	; (0x26c90)
 	lea	O_POS(a5),a0
 	bra	p_orient
+.c8:	cmp.w	#8,d0			; chase view on a capital ship (0x29a1d) : behind object 6600 along
+	bne	.nm			;  the camera's front, at the distance C98 ; plus its speed if not zero
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	move.l	a1,a0
+	move.l	$c98(a5),d0
+	bsr	v_times
+	move.b	$6600(a5),d0
+	ext.w	d0
+	OV	O_POS,d0,a0,d1
+	lea	-12(sp),sp
+	move.l	sp,a1
+	bsr	v_copy
+	lea	O_POS+12*CAMERA_OBJECT(a5),a0
+	bsr	v_minus			; (pos(6600) - front x C98)
+	move.l	sp,a0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	lea	12(sp),sp
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
+	bsr	m_long
+	tst.l	d0
+	beq.s	.c8f
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
+	lea	O_POS+12*CAMERA_OBJECT(a5),a1
+	bsr	v_plus
+.c8f:	rts
 .nm:	NONMOD	94
 ; View 10 (ejection) : inside the pod, the camera is object 6600.
 p_view_capsule:

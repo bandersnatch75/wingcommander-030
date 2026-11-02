@@ -1847,3 +1847,16 @@ in `CLAUDE.md` (Architecture decisions).
   24022` (5 calls, the wingman in view) : 0 gap against the original ; aff68 (new :
   `DMG="t:sl,..."`) 420 turns with D, G, W, T and damage : 0 difference ; Hatari (a campaign flight) : D "DAMAGE
   REPORT / NO INTERNAL DAMAGE", G the weapons, T the targetting.
+
+## 2026-11-02 : eliminating the last branches not modelled (owner : "eliminons tout ce qui reste")
+- **Batch 1, the flight's keys and view 8.** View 8 = F5 / F9 on a capital ship (type 13 : `0x2a1bd(4)` -> 8) :
+  `0x2a5b6` (the camera's axes : right = 6600's, top = - its front, front = its top ; still), `0x29a1d` (each step :
+  pos(6600) - front x C98, plus the camera's speed if not zero), `0x5fce` (its keys, called by `0x6347` each step :
+  Return 6609 = 0x29 and 6600 - 1, Insert the axes reset, Home / End C98 -/+ 0x3200, arrows pitch / yaw 7). Model
+  ia.F_5fce, ia.F_2988d, mission.F_2a1bd ; 68030 loop.i F_5fce, mission.i .v8, combat.i .c8 ; state map C98. View 5
+  is only reachable by the attract demo's camera script (not used) : not done. NONMOD 101 (the campaign keys : all of
+  them handled, checked by aff68 with every key) and 107 (the original's debugging keys, B6 : its command line's
+  option) : nothing ; 222 (N, the navigation screen damaged) : the noise and the message (0x222fa) like 0x24c6d.
+  Checked : check_ia (campaign, F9 on the Tiger's Claw, the keys of view 8) 6347 / 2988d / 2a1bd 0 gap ; aff68 0
+  difference (the random keys of aff68's script press Return : 6600 then goes below 0, the camera reads memory
+  before the objects' arrays : not comparable, the original reads garbage there too).

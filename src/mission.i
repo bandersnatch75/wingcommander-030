@@ -1231,6 +1231,8 @@ F_2a1bd:
 	beq	.v14
 	cmp.w	#6,d4
 	beq	.v6
+	cmp.w	#8,d4
+	beq	.v8
 	endc
 	NONMOD	131			; other view (0x2a1bd)
 	ifd	DISPLAY
@@ -1263,6 +1265,26 @@ F_2a1bd:
 	bra	.c2
 .v14:	moveq	#1,d0			; tactical (F6) : full screen, camera placed (0x2c530)
 	bsr	p_view_tactical
+	bra	.c2
+.v8:	moveq	#4,d0			; (F5 / F9 on a capital ship, 0x2a5b6) full screen ; the camera's
+	bsr	disp_3ea73		;  axes : right = 6600's, top = - its front, front = its top ; still
+	move.b	$6600(a5),d4
+	ext.w	d4
+	OV	O_RIGHT,d4,a0,d0
+	lea	O_RIGHT+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	OV	O_FRONT,d4,a0,d0
+	lea	O_TOP+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	move.l	a1,a0
+	bsr	v_neg
+	OV	O_TOP,d4,a0,d0
+	lea	O_FRONT+12*CAMERA_OBJECT(a5),a1
+	bsr	v_copy
+	moveq	#CAMERA_OBJECT,d0
+	bsr	o_reorthonormalise
+	lea	O_SPEED+12*CAMERA_OBJECT(a5),a0
+	bsr	v_zero
 	bra	.c2
 .v7:	moveq	#4,d0			; target (F7) : full screen, axes of the camera = the
 	bsr	disp_3ea73		;  player's, speed zero (camera : 0x2988d)

@@ -5331,6 +5331,12 @@ def F_2988d(m):                          # camera (object 61) according to the v
             m.svec(FRONT + 12 * k, t)
             F_27c33(m, k)
         m.svec(pv(k), [s32(a + b) for a, b in zip(m.vec(pv(k)), m.vec(SPEED + 12 * k))])
+    elif view == 8:                       # chase view on a capital ship (0x29a1d) : behind object 6600
+        k, t = CAMERA_OBJECT, _s8(m.b(0x6600))   #  along the camera's front, at the distance C98 ; plus the
+        d = [fmul(c, m.l(0xC98)) for c in m.vec(FRONT + 12 * k)]   #  camera's speed if not zero
+        m.svec(pv(k), [s32(a - b) for a, b in zip(m.vec(pv(t)), d)])
+        if s32(m.t.length(m.vec(SPEED + 12 * k))):
+            v_plus(m, pv(k), SPEED + 12 * k, pv(k))
     elif view == 7:                       # target (F7, 0x29dfb) : camera 300 to the right of the
         t = m.b(0xC284) & 0xFF            #  player, its front towards the target, moved back by 600
         if t == 0xFF:                     #  along it ; no target : back to the cockpit
@@ -5797,6 +5803,39 @@ def F_5f6c(m):
             return
 
 
+CAM_RIGHT, CAM_TOP, CAM_FRONT = (a + 12 * 0x3D for a in (RIGHT, TOP, FRONT))   # (B192, B492, B792)
+
+
+def F_5fce(m):
+    """View 8 (the chase view on a capital ship, F9) : its keys (the key of the step taken, 6609 = 0) :
+    Return : 6609 = 0x29, 6600 - 1 ; Insert : the camera's axes reset (right x, front y, top -z) ; Home /
+    End : the distance C98 -/+ 0x3200 ; up / down : pitch -7 / 7 (0x27641, top and front), left / right :
+    yaw 7 / -7 (0x277cc, right and front) ; another key : left."""
+    k = m.b(0x6609)
+    if m.w(0x6624) != 8:
+        return
+    m.sb(0x6609, 0)
+    if k == 0x1C:
+        m.sb(0x6609, 0x29)
+        m.sb(0x6600, m.b(0x6600) - 1)
+    elif k == 0x52:
+        m.svec(CAM_RIGHT, [0x100, 0, 0])
+        m.svec(CAM_TOP, [0, 0, -0x100])
+        m.svec(CAM_FRONT, [0, 0x100, 0])
+    elif k in (0x47, 0x4F):
+        m.sl(0xC98, s32(m.l(0xC98) + (-0x3200 if k == 0x47 else 0x3200)))
+    elif k in (0x48, 0x50):
+        a, b = flight.rotate(m.t, -7 if k == 0x48 else 7, m.vec(CAM_TOP), m.vec(CAM_FRONT))
+        m.svec(CAM_TOP, a)
+        m.svec(CAM_FRONT, b)
+    elif k in (0x4B, 0x4D):
+        a, b = flight.rotate(m.t, 7 if k == 0x4B else -7, m.vec(CAM_RIGHT), m.vec(CAM_FRONT), yaw=True)
+        m.svec(CAM_RIGHT, a)
+        m.svec(CAM_FRONT, b)
+    else:
+        m.sb(0x6609, k)
+
+
 def F_6347(m):
     """Commands of the step (TrainSim) : event queue, stick, rotation speeds, then the key
     of the step : Space shot, Tab / keypad * afterburner, + / - setpoint, Backspace setpoint 0,
@@ -5806,8 +5845,7 @@ def F_6347(m):
     F_5a2e(m)
     si = 1 if m.b(0x660A) != m.b(0x6609) else 0
     ctrl = m.keyboard[0]
-    if m.w(0x6624) == 8:
-        raise NotModelled("view 8 (0x5fce)")
+    F_5fce(m)
     if m.w(0x3077) == 0 and m.b(0x6609) in KEYS_CAMPAIGN:
         k = m.b(0x6609)                      # (without a new press : nothing, like the original)
         if k == 0x12:                        # Ctrl E : ejection (0x64c0), if the seat (system 7,
@@ -5875,8 +5913,7 @@ def F_6347(m):
                 mission.F_2a1a4(m, 4, m.b(0x6600))
         elif k == 0x58:                      # F12 (no new press needed) : the game frozen until F9 (0x4843d :
             m.display(0x4843D)               #  the keyboard's driver ; nothing in the DGROUP)
-        elif (si and k != 0x1E) or k == 0x41:
-            raise NotModelled("key %x of the campaign (0x6347)" % k)
+
     k = m.b(0x6609)
     if k in (0x11, 0x14, 0x20, 0x22):        # cockpit (0x24c6d(i, mode) : W 0 1, T 1 3, D 0 2, G 0 1)
         if si:
@@ -5935,9 +5972,8 @@ def F_6347(m):
             if F_22029(m, 1) != 5:
                 m.display(0x24C6D, 1, 5)
             F_210be(m)
-    if m.w(0xB6) and k in (0x32, 0x24, 0x2C, 0x53):
-        raise NotModelled("debugging keys (B6)")
-    return 0
+    return 0                              # (B6 : the original's debugging keys, with its command line's
+                                          #  option : never on the Falcon)
 
 
 # --- autopilot (key A ; overlay 10C4 : 0x210be) -------------------------------------------------------
