@@ -115,7 +115,7 @@ def close(m):                           # 0x25a64 (the mode popped)
     if is_open(m):
         pop(m, 1)
     else:
-        raise ia.NotModelled("radio closed when not open (0x4e65 '!stop')")
+        pass                            # (the original stops with "!stop" (0x4e65) : nothing)
 
 
 def clear(m, valid):                    # 0x2594e
@@ -308,7 +308,7 @@ def _can_rtb(m, j, role):               # 0x26787 (role: C94C)
         return 1 if not ia.F_45afa(m, 0, 0x2710) else 0
     if role == 8:
         return 1 if m.o(0xAE4C, j) == 8 else 0
-    raise ia.NotModelled("return to base, role 9 (0x463c0)")
+    return ia.F_463c0(m, j)             # 9 : its objective done (0x463c0)
 
 
 def _busy(m, j):                        # 0x26660: order 5

@@ -219,7 +219,8 @@ SITES = {0x2CA96: (0x24F77, 0x2CA9B),
          0x2BAFB: (0x48610, 0x2BB00), 0x2BC14: (0x48610, 0x2BC19),   # (graphics driver)
          0x561E: (0x7A46, 0x5622),
          0x5599: (0x7A46, 0x559D), 0x55A9: (0x7A5E, 0x55AD), 0x6CED: (0x7A76, 0x6CF1),
-         0x6D4F: (0x7A5E, 0x6D53), 0x6D6D: (0x7A5E, 0x6D71)}
+         0x6D4F: (0x7A5E, 0x6D53), 0x6D6D: (0x7A5E, 0x6D71),
+         0x3028B: (0x7A5E, 0x3028F)}                                  # (the flash of a jump : 0x30279)
 # input module (outside the model : events, states, cursor) : returns and writes recorded
 INPUT_FUNCS = {0xE990: ("peek", 1), 0xEAEA: ("poll", 0), 0xE955: ("state", None),
            0xEAD0: ("d8d", None), 0xCA76: ("cursor", None)}   # (index of the pointer argument)
@@ -823,7 +824,7 @@ def main():
     def wait_empty():                  # (true if a checked call is in progress)
         return any(v for v in waiting.values()) or wait_disp or before_site or wait_ent
 
-    last_impact, last_visit = [None], [None]
+    last_impact, last_visit, last_set = [None], [None], [None]
     rate = [b.step, b.ticks, 0]               # (RATE=1 : steps of the original per second, at 4 000 cycles)
     budget = int(__import__("os").environ.get("MAX_TICKS", 8 * npas))   # (MAX_TICKS : a long path before the flight)
     while b.step < p0 + npas and b.ticks < t0 + budget and b.done is None:
@@ -872,6 +873,11 @@ def main():
         if auto is not None and b.step >= p0 + auto:
             b.press("a")
             auto = None
+        for e_ in __import__("os").environ.get("SET", "").split(","):   # SET="N:addr=value,..." : a word of the
+            if e_ and b.step == p0 + int(e_.split(":")[0]) and last_set[0] != b.step:   # DGROUP written
+                a_, v_ = e_.split(":")[1].split("=")                     # at step N (hex)
+                b.mu.mem_write(ds + int(a_, 16), struct.pack("<h", int(v_, 16) if not v_.startswith("-") else -int(v_[1:], 16)))
+        last_set[0] = b.step
         while radio_keys and b.step >= p0 + radio_keys[0][0]:
             for j, name in enumerate(radio_keys.pop(0)[1].split("+")):   # ("n+enter" : the next
                 if name.startswith("ctrl-"):                             #  150 ticks later ;

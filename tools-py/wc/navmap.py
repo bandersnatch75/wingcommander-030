@@ -482,8 +482,8 @@ def F_328d0(m, colon):
 def flight_start(m):
     """0x32e7f up to its loop : state of the input module kept (84EE, 0x1A bytes), radio message
     stopped, buffer of the view freed, screen : frame (COCKPIT.VGA block 1), the map (0x32c1c,
-    0x32e2e), the mouse on the selected point -> state ; None if no point can be selected (the
-    original then waits for a key : not done)."""
+    0x32e2e), the mouse on the selected point -> state ; s.none : no point can be selected (the original
+    then waits for a key or a click and 20 ticks, then the end : flight_finish)."""
     import cockpit
     s = FlightMap()
     s.inputs = bytes(m.d[0x84EE:0x84EE + 0x1A])
@@ -500,8 +500,9 @@ def flight_start(m):
     m.boundary(0x10612, p)
     F_32c1c(m)
     F_32e2e(m)
-    if all(mission.F_228ee(m, n) for n in range(m.b(0xBD18))):
-        raise ia.NotModelled("map without a point to select (0x32f39)")
+    s.none = all(mission.F_228ee(m, n) for n in range(m.b(0xBD18)))
+    if s.none:                           # (0x32f39 : a key awaited, 20 ticks, then flight_finish)
+        return s
     F_32dcc(m)
     return s
 

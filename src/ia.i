@@ -4264,18 +4264,141 @@ F_4310f:
 	move.w	d4,d0
 	bsr	F_43033
 	bra	.c
-.o7:	cmp.w	#1,d0			; (1, 7 : not modelled ; 8, beyond 10 : tactical mode -1, 0x41e94)
-	beq	.nm
-	cmp.w	#7,d0
-	beq	.nm
+.o7:	cmp.w	#1,d0			; (8, beyond 10 : tactical mode -1, 0x41e94)
+	bne.s	.o7b
 	move.w	d4,d0
+	bsr	F_42b7e
+	bra	.c
+.o7b:	cmp.w	#7,d0
+	bne.s	.o8
+	move.w	d4,d0
+	bsr	F_42ad1
+	bra	.c
+.o8:	move.w	d4,d0
 	moveq	#-1,d1
 	bsr	F_457a6
 .c:	tst.b	O_C942(a5,d4.w)
 	ble	.f
 	subq.b	#1,O_C942(a5,d4.w)
 .f:	LEAVE
-.nm:	NONMOD	7
+
+; d0.w = i, d1.w = j : order 1, mode 1 (0x42afd) : towards j at the cruise speed, aiming at it once the angles are
+; reached ; closer than 1 000 : mode 5, aiming along it.
+F_42afd:
+	movem.l	d4-d5,-(sp)
+	move.w	d0,d4
+	move.w	d1,d5
+	bsr	F_4593e
+	move.w	d4,d0
+	bsr	F_45440
+	tst.w	d0
+	beq.s	.a
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_281ac
+.a:	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_27e1d
+	cmp.w	#$3e8,d0
+	bge.s	.f
+	move.w	d4,d0
+	moveq	#5,d1
+	bsr	F_457a6
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_28318
+.f:	movem.l	(sp)+,d4-d5
+	rts
+
+; d0.w = i, d1.w = j : order 1, mode 5 (0x42b50) : at the speed of j, aiming along it once the angles are reached.
+F_42b50:
+	movem.l	d4-d5,-(sp)
+	move.w	d0,d4
+	move.w	d1,d5
+	bsr	F_4598f
+	move.w	d4,d0
+	bsr	F_45440
+	tst.w	d0
+	beq.s	.f
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_28318
+.f:	movem.l	(sp)+,d4-d5
+	rts
+
+; d0.w = i : order 1 (0x42b7e : escort of the ship of record D3E6 + 2 i, 0x45353) : without it (0x451dd), order
+; 0 (0x45779) ; one step in 4 (C236 + i) an enemy aiming at it (0x45d23) closer than 3 000 : attacked (0x46337,
+; mode 6) ; not in mode 1 and 4 steps out of 8, farther than 5 000 : mode 1 ; then by the mode : -1 : 5 ; 1 :
+; 0x42afd ; 5 : 0x42b50 ; 6 : a target (0x42069, 0x421ac) ; others : mode -1 (0x41e94).
+F_42b7e:
+	ENTER
+	move.w	d0,d4
+	OW	$D3E6,d4,d0
+	bsr	F_45353
+	move.w	d0,d5			; j
+	bsr	F_451dd
+	tst.w	d0
+	beq.s	.a
+	move.w	d4,d0
+	moveq	#0,d1
+	bsr	F_45779
+	LEAVE
+.a:	move.b	$C236(a5,d4.w),d0
+	and.b	#3,d0
+	bne.s	.b
+	move.w	d5,d0
+	bsr	F_45d23
+	tst.w	d0
+	beq.s	.b
+	cmp.w	#$bb8,$CE96(a5)
+	bge.s	.b
+	move.w	d4,d0
+	move.w	$CA4A(a5),d1
+	moveq	#6,d2
+	bsr	F_46337
+.b:	OW	$CDE2,d4,d0
+	cmp.w	#1,d0
+	beq.s	.c
+	move.b	$C236(a5,d4.w),d0
+	and.b	#7,d0
+	cmp.b	#4,d0
+	bne.s	.c
+	move.w	d4,d0
+	move.w	d5,d1
+	bsr	F_27e1d
+	cmp.w	#$1388,d0
+	ble.s	.c
+	move.w	d4,d0
+	moveq	#1,d1
+	bsr	F_457a6
+.c:	OW	$CDE2,d4,d0
+	move.w	d4,d1
+	exg	d0,d1			; (d0 = i, d1 = mode)
+	cmp.w	#-1,d1
+	bne.s	.m1
+	moveq	#5,d1
+	bsr	F_457a6
+	LEAVE
+.m1:	cmp.w	#1,d1
+	bne.s	.m5
+	move.w	d5,d1
+	bsr	F_42afd
+	LEAVE
+.m5:	cmp.w	#5,d1
+	bne.s	.m6
+	move.w	d5,d1
+	bsr	F_42b50
+	LEAVE
+.m6:	cmp.w	#6,d1
+	bne.s	.mo
+	bsr	F_42069
+	move.w	d0,d1
+	move.w	d4,d0
+	bsr	F_421ac
+	LEAVE
+.mo:	moveq	#-1,d1
+	bsr	F_457a6
+	LEAVE
 
 ; --- orders (11E9, 11CA) -----------------------------------------------------------------------------
 ; d0.w = case -> 1 if a friend (team 1) in flight : 0 any friend ; 1 not in order 5 within 16 000

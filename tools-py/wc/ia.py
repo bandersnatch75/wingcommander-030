@@ -2555,8 +2555,10 @@ def F_4310f(m, i):
         F_45eaa(m, i)
     elif o == 9:
         F_43033(m, i)
-    elif o in (1, 7):
-        raise NotModelled("order %d" % o)
+    elif o == 1:
+        F_42b7e(m, i)
+    elif o == 7:
+        F_42ad1(m, i)
     else:                                # (8, beyond 10 : tactical mode -1, 0x41e94)
         F_457a6(m, i, -1)
     if m.b(0xC942 + i) > 0:
@@ -4813,6 +4815,50 @@ def F_301d6(m, i):
     m.sl(SETPOINT + 4 * i, s32(m.o(0xAE60, i) << 8))
     F_2d20f(m, i)
     F_4573c(m, i, 10 if m.o(TEAM, i) == 0 else 0)
+
+
+def F_42afd(m, i, j):
+    """Order 1, mode 1 : towards j at the cruise speed (0x4593e), aiming at it once the angles are reached ;
+    closer than 1 000 : mode 5, aiming along it."""
+    F_4593e(m, i)
+    if F_45440(m, i):
+        F_281ac(m, i, j)
+    if F_27e1d(m, i, j) < 0x3E8:
+        F_457a6(m, i, 5)
+        F_28318(m, i, j)
+
+
+def F_42b50(m, i, j):
+    """Order 1, mode 5 : at the speed of j (0x4598f), aiming along it once the angles are reached."""
+    F_4598f(m, i, j)
+    if F_45440(m, i):
+        F_28318(m, i, j)
+
+
+def F_42b7e(m, i):
+    """Order 1 (escort of the ship of record D3E6 + 2 i : 0x45353) : without it (0x451dd), order 0 (0x45779) ;
+    one step in 4 (C236 + i) an enemy aiming at it (0x45d23) closer than 3 000 : attacked (0x46337, mode 6) ; not
+    in mode 1 and 4 steps out of 8 (C236 + i & 7), farther than 5 000 : mode 1 ; then by the mode (CDE2) : -1 :
+    5 ; 1 : 0x42afd ; 5 : 0x42b50 ; 6 : a target (0x42069, 0x421ac) ; others : mode -1 (0x41e94)."""
+    j = F_45353(m, m.o(0xD3E6, i))
+    if F_451dd(m, j):
+        F_45779(m, i, 0)
+        return
+    if _s8(m.b(0xC236 + i)) & 3 == 0 and F_45d23(m, j) and m.w(0xCE96) < 0xBB8:
+        F_46337(m, i, m.w(0xCA4A), 6)
+    if m.o(0xCDE2, i) != 1 and _s8(m.b(0xC236 + i)) & 7 == 4 and F_27e1d(m, i, j) > 0x1388:
+        F_457a6(m, i, 1)
+    mode = m.o(0xCDE2, i)
+    if mode == -1:
+        F_457a6(m, i, 5)
+    elif mode == 1:
+        F_42afd(m, i, j)
+    elif mode == 5:
+        F_42b50(m, i, j)
+    elif mode == 6:
+        F_421ac(m, i, F_42069(m, i))
+    else:
+        F_457a6(m, i, -1)
 
 
 def F_42ad1(m, i):                       # order 7 : stage 7, then the jump in (0x301d6)

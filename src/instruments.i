@@ -2276,8 +2276,8 @@ screens_left:
 	bra.s	.b
 .a3:	bsr	dmg_2523f
 	bra.s	.b
-.a8:	cmp.w	#8,d0
-	beq	.nm0
+.a8:					; (mode 8 : the original's "INFO DISPLAY", 0x439b0 : set by its
+					;  debugging keys, B6 : never on the Falcon)
 .b:	moveq	#0,d0
 	bsr	F_22029
 	tst.w	d0
@@ -2287,7 +2287,6 @@ screens_left:
 .c:	lea	$8D20(a5),a0
 	bsr	msg_21b55
 	rts
-.nm0:	NONMOD	88			; (screen 0 : mode 8)
 
 	ifd	RIGHT_EVERY
 ; -DRIGHT_EVERY=n (with INSTR_HALF, on the 68030 : instr_half) : in the instruments' frames, the right screen

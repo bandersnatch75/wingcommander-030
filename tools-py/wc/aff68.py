@@ -803,6 +803,12 @@ def main():
         h = (t + 1) * 12 // 5
         m.sl(0x84B4, h)
         u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", h))
+        for e_ in env.get("SET", "").split(","):   # SET="t:addr=value,..." : a word of the DGROUP written at
+            if e_ and int(e_.split(":")[0]) == t:   #  turn t (hex ; -v : negative)
+                a_, v_ = e_.split(":")[1].split("=")
+                v_ = -int(v_[1:], 16) if v_.startswith("-") else int(v_, 16)
+                m.sw(int(a_, 16), v_)
+                u.mu.mem_write(DGROUP + int(a_, 16), struct.pack(">h", v_))
         for e_ in env.get("DMG", "").split(","):   # DMG="t:sl,..." : at turn t the player's system s damaged
             if e_ and int(e_.split(":")[0]) == t:   #  to level l (D24C + s : the damage report, key D)
                 sl = e_.split(":")[1]

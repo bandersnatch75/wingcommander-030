@@ -30,8 +30,7 @@ def F_53bb(m):
         m.sw(SCREEN + 6, 0)
     else:
         P.su_copy(m, VIEW, SCREEN, m.w(0x3BEC) & 0xFFFF)
-    if m.w(0xBE):
-        raise ia.NotModelled("debugging texts (0x4e82)")
+    # (BE : the original's debugging texts, 0x4e82 : set by its debugging keys, B6 : never on the Falcon)
 
 
 def strip_trainsim(m):

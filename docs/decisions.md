@@ -1860,3 +1860,14 @@ in `CLAUDE.md` (Architecture decisions).
   Checked : check_ia (campaign, F9 on the Tiger's Claw, the keys of view 8) 6347 / 2988d / 2a1bd 0 gap ; aff68 0
   difference (the random keys of aff68's script press Return : 6600 then goes below 0, the camera reads memory
   before the objects' arrays : not comparable, the original reads garbage there too).
+- **Batch 2, the radio, the map, the orders 1 and 7, the debugging displays.** 221 (the radio closed when not open :
+  the original stops with "!stop", 0x4e65) : nothing ; 222 (return to base, role 9) : 0x463c0 (ia.F_463c0, F_463c0
+  in combat.i) ; 223 (a message beyond 12) : nothing, like the original's switch ; 230 (the map without a point to
+  select, 0x32f39) : the map shown until a key or a click, 20 ticks, the end (map_play) ; 129 (0x319f2 with the map's
+  scale, 1114 : cleared just before the only call) : the scale (0x319c3) ; NONMOD 7 : order 1 (0x42b7e, the escort of
+  the ship of record D3E6 : 0x42afd mode 1, 0x42b50 mode 5) and order 7 (0x42ad1, already modelled, not dispatched)
+  ; 71 ([BE] : the original's debugging texts) and 88 (the left screen's mode 8 : "INFO DISPLAY", 0x439b0) : only set
+  by the debugging keys (B6) : removed. check_ia : new `SET="N:addr=value,..."` (a word of the DGROUP written at
+  step N ; aff68 : the same at turn t), the flash of a jump (0x3028b, [7A5E]) recorded at its site ; orders 1 and 7
+  forced on the TrainSim's enemy and on the wingman of Enyo 1 : 0x4310f 0 gap (246 to 1 200 calls) ; aff68 0
+  difference.

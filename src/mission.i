@@ -683,7 +683,22 @@ p_map:
 	move.w	d0,2(a0)
 	tst.w	$1114(a5)
 	beq	.f
-	NONMOD	129			; enlarged map (0x319c3)
+	movem.l	d0-d2,-(sp)		; (the map's scale, 0x319c3 : x / e + 0x4B, 0x43 - y / e ; 1114 is
+	move.w	$1116(a5),d2		;  cleared before the only call : like the original all the same)
+	move.w	(a0),d0
+	sub.w	$95C6(a5),d0
+	ext.l	d0
+	divs	d2,d0
+	add.w	#$4B,d0
+	move.w	d0,(a0)
+	move.w	2(a0),d1
+	sub.w	$95C8(a5),d1
+	ext.l	d1
+	divs	d2,d1
+	neg.w	d1
+	add.w	#$43,d1
+	move.w	d1,2(a0)
+	movem.l	(sp)+,d0-d2
 .f:	rts
 
 ; Navigation points of the mission (records of 0x40 bytes at 9156, end -1) -> table of 0x19

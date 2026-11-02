@@ -2576,7 +2576,26 @@ map_play:
 	bsr	logique
 	tst.l	d0
 	bmi	.r
-	move.w	#1,disp_dac_change	; (screen converted whole)
+	beq.s	.go
+	move.w	#1,disp_dac_change	; no point to select (0x32f39) : the map shown until a key or a click,
+	bsr	screen_show		;  20 ticks, the end
+	bsr	kb_reset
+	move.b	mouse_buttons,tmn_buttons
+.np:	bsr	vsync
+	bsr	kb_next
+	tst.w	d0
+	bne.s	.np1
+	move.b	mouse_buttons,d0
+	move.b	tmn_buttons,d1
+	move.b	d0,tmn_buttons
+	not.b	d1
+	and.b	d1,d0
+	beq.s	.np
+.np1:	moveq	#17-1,d2
+.np2:	bsr	vsync
+	dbra	d2,.np2
+	bra	.fin
+.go:	move.w	#1,disp_dac_change	; (screen converted whole)
 	clr.w	bar_cursor
 	bsr	kb_reset
 	clr.l	mouse_dx
@@ -2629,7 +2648,7 @@ map_play:
 	bsr	vsync
 	tst.l	d5
 	beq	.l
-	lea	map_fl_finish,a0
+.fin:	lea	map_fl_finish,a0
 	bsr	logique
 	move.w	#1,disp_dac_change
 .r:	movem.l	(sp)+,d2-d7/a2-a4

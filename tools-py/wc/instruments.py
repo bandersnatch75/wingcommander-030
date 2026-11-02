@@ -607,8 +607,7 @@ def F_24a1f_left(m):
             F_2523f(m)
     elif mode == 0:                          # damaged : the noise
         F_249ca(m, 0)
-    elif mode == 8:
-        raise ia.NotModelled("screen 0, mode %d" % mode)
+    # (mode 8 : the original's "INFO DISPLAY", 0x439b0 : set by its debugging keys, B6 : never on the Falcon)
     if ia.F_22029(m, 0) == 0:
         m.sl(0x8D2B, 0)
     else:

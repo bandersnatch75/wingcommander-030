@@ -100,8 +100,11 @@ def F_46068(m, p):
 def F_319f2(m, ax, ay, x, z):           # point of the map (x / 100 / 256, z / 100 / 256)
     m.sw(ax, m16(ldiv(x, 100) >> 8))
     m.sw(ay, m16(ldiv(z, 100) >> 8))
-    if m.w(0x1114):
-        raise ia.NotModelled("navmap agrandie (0x319c3)")
+    if m.w(0x1114):                       # (the map's scale, 0x319c3 : 1114 cleared before the only call)
+        import navmap
+        x, y = navmap.F_319c3(m, m.w(ax), m.w(ay))
+        m.sw(ax, x)
+        m.sw(ay, y)
 
 
 def F_31c3e(m):

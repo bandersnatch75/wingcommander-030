@@ -1231,7 +1231,7 @@ map_fl_start:
 	bsr	image_en
 	bsr	map_32c1c
 	bsr	map_32e2e
-	moveq	#0,d4			; (a point to select ? else : not done)
+	moveq	#0,d4			; (a point to select ? else -> 1 : 0x32f39, a key awaited, the end)
 .p:	move.b	NAV_N(a5),d0
 	ext.w	d0
 	cmp.w	d0,d4
@@ -1245,7 +1245,8 @@ map_fl_start:
 .ok:	bsr	map_32dcc
 	moveq	#0,d0
 	LEAVE
-.nm:	NONMOD	230			; (map without a point to select : 0x32f39)
+.nm:	moveq	#1,d0			; (no point to select : map_play waits for a key or a click, then 20
+	LEAVE				;  ticks, then map_fl_finish)
 
 ; map_fl_draw : top of the loop (0x32fdf) : the map redrawn if the selection changed (with a sound),
 ; the player (blinking : 2E17 / 2E1F, clock / 15), the time (colon : clock / 60)

@@ -185,10 +185,10 @@ rd_open:
 ; the menu closed (0x25a64)
 rd_close:
 	bsr	rd_open
-	beq	.nm
+	beq	.f			; (not open : the original stops with "!stop" ; nothing)
 	moveq	#1,d0
 	bra	rd_pop
-.nm:	NONMOD	221			; (closed when not open : '!stop')
+.f:	rts
 
 ; d0.w = valid : options cleared (0x2594e)
 rd_clear:
@@ -604,19 +604,21 @@ rd_can_rtb:
 	and.w	#1,d0
 	bra	.f
 .r8:	cmp.w	#8,d1
-	bne	.nm
+	bne	.r9
 	move.w	d4,d0
 	add.w	d0,d0
 	cmp.w	#8,O_ORDER(a5,d0.w)
 	seq	d0
 	and.w	#1,d0
 	bra	.f
+.r9:	move.w	d4,d0			; 9 : its objective done (0x463c0)
+	bsr	F_463c0
+	bra	.f
 .y:	moveq	#1,d0
 	bra	.f
 .n:	moveq	#0,d0
 .f:	move.l	(sp)+,d4
 	rts
-.nm:	NONMOD	222			; (return to base, role 9 : 0x463c0)
 
 ; d0.w = j -> d0.w = 1 if engaged : role 10 and an enemy behind the player (0x4549b), or role 11
 ; and a friend flying (0x45299(0)) (0x26695)
@@ -804,7 +806,7 @@ rd_267f7:
 	moveq	#9,d1
 	bsr	F_24410
 	LEAVE
-.nm:	NONMOD	223			; (message beyond 12)
+.nm:	LEAVE				; (beyond 12 : nothing, like the original's switch)
 
 ; Objectives of the points not yet done (0x26470) : kind (D25B + 0x19 n, until -1), ship record r (byte
 ; D25D ; 6E80 + 0x2A r) ; kinds 0, 1, 3 : done when visited (flag 1) ; 4 : its state (+0x26) 3 ; 2 by the

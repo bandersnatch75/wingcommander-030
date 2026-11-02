@@ -402,10 +402,7 @@ disp_53bb:
 	move.w	#C_SCREEN,p_desc2
 	clr.w	p_dclip
 	move.w	$3BEC(a5),p_rect
-	bsr	su_copy
-	tst.w	$be(a5)
-	bne	.nm2
-	rts
+	bra	su_copy
 .v4:	move.w	#$18,C_SCREEN+6(a5)	; full screen : view copied (TM [7A5A]), at y = 24 for the 4
 .v5:
 	ifd	DEMO_BOX		; (the attract demo : only the view's lines DEMO_BOX to 199 - DEMO_BOX
@@ -429,11 +426,8 @@ disp_53bb:
 	move.w	#C_SCREEN,p_desc2
 	clr.w	p_dclip
 	bsr	tm_copy
-.v5e:	clr.w	C_SCREEN+6(a5)
-	tst.w	$be(a5)
-	bne	.nm2
-	rts
-.nm2:	NONMOD	71
+.v5e:	clr.w	C_SCREEN+6(a5)		; (BE : the original's debugging texts, 0x4e82 : set by its
+	rts				;  debugging keys, B6 : never on the Falcon)
 
 ; 0x6cd6 : top strip of the view filled with the background (TM 17), under the texts of the TrainSim.
 disp_strip:
