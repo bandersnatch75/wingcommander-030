@@ -1162,10 +1162,7 @@ p_view_object:
 	neg.l	d0
 	move.l	d0,(a2)
 	lea	-12(a6),a0
-	bsr	p_spherical
-	tst.l	d0
-	bne	.a
-	NONMOD	110
+	bsr	p_spherical		; (zero vector : 0, 0 ; the original : uninitialised variables)
 .a:	move.w	d1,d5			; azimuth
 	move.w	d2,d6			; elevation
 	moveq	#OBJ63,d0
@@ -1224,10 +1221,7 @@ F_29246:
 	lea	-48(a6),a1
 	bsr	v_copy
 	lea	-12(a6),a0
-	bsr	p_spherical
-	tst.l	d0
-	bne	.a
-	NONMOD	111
+	bsr	p_spherical		; (zero vector : 0, 0 ; the original : uninitialised variables)
 .a:	move.w	d2,d6			; elevation
 	move.w	d1,d0			; yaw -azimuth : A, C
 	neg.w	d0
@@ -1254,10 +1248,7 @@ F_29246:
 	lea	-72(a6),a1
 	bsr	v_frame
 	lea	-60(a6),a0
-	bsr	p_spherical
-	tst.l	d0
-	bne	.b
-	NONMOD	112
+	bsr	p_spherical		; (zero vector : 0, 0 ; the original : uninitialised variables)
 .b:	move.w	d2,d0			; elevation band
 	ext.l	d0
 	divs.w	#30,d0

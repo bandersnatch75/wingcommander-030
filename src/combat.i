@@ -1336,10 +1336,7 @@ F_28434:
 p_lights:
 	movem.l	d4-d5,-(sp)
 	OV	G_CAMERA,d0,a0,d1
-	bsr	p_spherical
-	tst.l	d0			; zero vector : azimuth and elevation not written by
-	bne	.l			; the original (uninitialised variables)
-	NONMOD	32
+	bsr	p_spherical		; (zero vector : 0, 0 ; the original : uninitialised variables)
 .l:	move.w	d1,d4			; azimuth
 	move.w	d2,d5			; elevation
 	move.w	d5,d0
@@ -3125,8 +3122,10 @@ F_2db23:
 	add.w	d6,O_C17A(a5)
 	cmp.w	#1,d6
 	ble	.l
-	moveq	#3,d0			; (choice of the voice)
+	moveq	#3,d0			; a crack of the cockpit, one of 4 at random (0x247fe)
 	bsr	m_random
+	and.l	#$ffff,d0
+	move.l	d0,disp_arg
 	move.l	#$247fe,d0
 	bsr	call_display
 .l:	tst.w	d6
@@ -3467,10 +3466,13 @@ F_2e36e:
 	move.w	d0,d5			; k
 	cmp.w	#-1,d5
 	bne	.a
-	OW	O_TYPE,d4,d0
+	OW	O_TYPE,d4,d0		; (no free object : s itself ; type 13 : its images freed, 0x70c4)
 	cmp.w	#13,d0
 	bne	.a0
-	NONMOD	60
+	move.w	d4,d0
+	lsl.w	#2,d0
+	add.w	#$c754,d0
+	bsr	f_70c4
 .a0:	OWS	O_BFE0,d4,#-1,d0
 	move.w	d4,d5
 	bra	.b
@@ -4821,8 +4823,8 @@ F_2c0d0:
 	bge	F_3e81e			; (the attract demo : the ship's script)
 .a:	cmp.w	#12,d1
 	beq	F_4310f
-	cmp.w	#1,d1
-	beq	.nm
+	cmp.w	#1,d1			; (a dormant ship : F_2b06b already calls it itself)
+	beq	F_434cf
 	cmp.w	#13,d1
 	beq	F_4334e
 	cmp.w	#10,d1
@@ -4863,7 +4865,6 @@ F_2c0d0:
 	bsr	p_aim_and_rush
 .f:	move.l	(sp)+,d4
 .r:	rts
-.nm:	NONMOD	91
 ; d0.w = i : energy of the guns (BE3A) going back up towards 100 (0x2fd92).
 F_2fd92:
 	move.l	d4,-(sp)
@@ -5151,7 +5152,8 @@ F_2988d:
 	lea	O_POS+12*CAMERA_OBJECT(a5),a1
 	bsr	v_plus
 .c8f:	rts
-.nm:	NONMOD	94
+.nm:	rts				; (view 5, 0x29a7b : only the attract demo's camera script could set it,
+					;  it does not : nothing)
 ; View 10 (ejection) : inside the pod, the camera is object 6600.
 p_view_capsule:
 	move.l	d4,-(sp)
@@ -5439,7 +5441,7 @@ cs_command:
 	rts
 .so:	move.w	d1,$3bcc(a5)
 	rts
-.nm:	NONMOD	201			; other command of the scripted camera
+.nm:	rts				; (the other commands : not used by the game's scripts ; nothing)
 ; next argument of the script -> d0.l (signed word) ; keeps a0-a1
 cs_arg:	moveq	#0,d1
 	move.w	$9e9e(a5),d1

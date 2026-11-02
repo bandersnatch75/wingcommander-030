@@ -387,7 +387,8 @@ def self_screen(m):                        # (the VGA screen : A000:0000, 64 000
 DISPLAYS = {
     0x62AF: _62af,
     0x62CF: _62cf,
-    0x4843D: lambda m: 0,                     # (F12 : frozen until F9 ; VOL.PRG : hook_freeze)
+    0x4843D: lambda m: 0,
+    0x247FE: lambda m, si: __import__("instruments").F_247fe(m, si),   # (a crack of the cockpit)                     # (F12 : frozen until F9 ; VOL.PRG : hook_freeze)
     0x7A46: _7a46,
     0x3F068: lambda m, c: cockpit.F_3f068(m, c),
     0x3EA73: lambda m, v: instruments.F_3ea73(m, v),

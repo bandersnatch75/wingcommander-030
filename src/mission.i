@@ -246,9 +246,7 @@ f_307f9:
 	beq	.cap
 	cmp.w	#$c,d0
 	beq	.cap
-	tst.w	$7680(a5)
-	beq	.b
-	NONMOD	123			; images in paged memory
+	bra	.b			; ([7680] : the original's images in EMS pages ; not on the Falcon)
 .b:	handle	d5,#$25,d0
 	move.l	d0,9(a2)
 	move.l	d0,$6b(a3)
@@ -322,9 +320,7 @@ f_30afb:
 .vn:	addq.w	#1,d6
 	cmp.w	#10,d6
 	blt.s	.v
-	tst.w	$7680(a5)
-	beq.s	.v2
-	NONMOD	140			; images in paged memory
+					; ([7680] : the original's images in EMS pages ; not on the Falcon)
 .v2:	clr.l	9(a2)
 	clr.l	$6b(a3)
 .c:	tst.l	1(a2)
@@ -391,7 +387,7 @@ f_3f068:
 	bne	.a
 	cmp.b	$bff4(a5),d4
 	beq	.f
-	NONMOD	125			; other cockpit (0x3f459)
+	clr.w	$2e10(a5)		; (another cockpit loaded : freed first, 0x3f459 ; here its flag)
 .a:	move.w	#1,$2e10(a5)
 	move.b	d4,$bff4(a5)
 	move.b	d4,d0
@@ -531,10 +527,16 @@ f_3ea73:
 .v:	cmp.w	#4,d4			; (4 : full screen ; frame 2E06 : display only ; 6 : full
 	bls	.g			;  screen 320 x 200, geometry 5)
 	cmp.w	#6,d4
-	bne.s	.nm
+	bne.s	.n7
 	moveq	#5,d4
 	bra.s	.g
-.nm:	NONMOD	126			; other view (0x3ea73)
+.n7:	cmp.w	#7,d4			; (7 : the ejection pod, geometry 0 ; 5 : like 4 ; beyond : nothing)
+	bne.s	.n5
+	moveq	#0,d4
+	bra.s	.g
+.n5:	cmp.w	#5,d4
+	bne	.f
+	moveq	#4,d4
 .g:	move.w	d4,d0
 	bsr	F_87c1
 	move.w	#1,$c2(a5)
@@ -1249,7 +1251,8 @@ F_2a1bd:
 	cmp.w	#8,d4
 	beq	.v8
 	endc
-	NONMOD	131			; other view (0x2a1bd)
+	bra	.c2			; (view 5, 0x2a27d : only the attract demo's camera script could set it,
+					;  it does not : nothing)
 	ifd	DISPLAY
 .v6:	moveq	#4,d0			; camera on the decoy (Return, 6643 = 1 ; 0x2a636) : full screen ;
 	bsr	disp_3ea73		;  camera 600 to the right of the decoy 6626, the player's top, its

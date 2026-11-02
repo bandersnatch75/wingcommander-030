@@ -3002,7 +3002,7 @@ def F_2d349(m, src, tgt, deg, d):
 def _lights(m, i):                      # side of the player hit by i (lights A868-A886)
     L, az, el = _spherical(m, m.vec(CAMERA + 12 * i))
     if L == 0:                           # (0x27262 does not write azimuth and elevation : uninitialised
-        raise NotModelled("voyants : vector nul (0x27262)")   #  variables of the original)
+        az = el = 0                      #  variables of the original ; here 0)
     if m16(abs(el)) < 45:
         if m16(abs(az)) < 45:
             m.sw(0xA86E, 0x38)
@@ -3260,9 +3260,8 @@ def F_2db23(m, src, deg, k):
     cl = m.w(0xBFF8)
     pick = _byte8(random(m, 10))
     m.so(0xC17A, 0, m.o(0xC17A, 0) + si)
-    if si > 1:
-        random(m, 3)                     # (choice of the voice)
-        m.display(0x247FE)
+    if si > 1:                           # a crack of the cockpit, one of 4 at random (0x247fe)
+        m.display(0x247FE, random(m, 3))
     while si > 0:
         si -= 1
         r = m.b(0xCB8 + zone * 0x14 + 2 * random(m, 9))
@@ -3438,8 +3437,8 @@ def F_2e36e(m, s):
     t = m.o(0xC6D2, s) & 0xFFFF
     k = F_286b8(m)
     if k == -1:
-        if m.o(TYPE, s) == 13:
-            raise NotModelled("memory of a type 13 freed (0x70c4)")
+        if m.o(TYPE, s) == 13:           # (no free object : s itself ; type 13 : its images freed, 0x70c4)
+            m.display(0x70C4, 0xC754 + 4 * s)
         m.so(0xBFE0, s, -1)
         k = s
     else:
@@ -5099,8 +5098,8 @@ def F_42a64(m, i):
 
 
 def F_2c0d0(m, i):
-    """Decision of object i according to its type : 12 fighter (0x4310f), 10 missile, 11 decoy
-    (every 4 steps) ; 1, 13 : not modelled."""
+    """Decision of object i according to its type : 12 fighter (0x4310f), 13 big ship (0x4334e), 1 dormant
+    (0x434cf), 10 missile, 11 decoy (every 4 steps)."""
     if m.w(0xAC) == 4:
         return
     if m.w(0xAC) == 2 and m.o(TYPE, i) >= 12:
@@ -5111,8 +5110,8 @@ def F_2c0d0(m, i):
         F_4310f(m, i)
     elif t == 13:
         F_4334e(m, i)
-    elif t == 1:
-        raise NotModelled("decision of type %d" % t)
+    elif t == 1:                         # (a dormant ship : 0x2b06b already calls it itself)
+        F_434cf(m, i)
     elif t == 10:
         F_43536(m, i)
     elif t == 11:
@@ -5271,8 +5270,7 @@ def F_4a3b0(m):
                 if m.o(0xC974, si) == n:
                     m.sw(0x3BCC, si)
                     break
-        elif 0 <= op <= 0x10 and op != 0xD:
-            raise NotModelled("command %d of the scripted camera (0x4a3b0)" % op)
+        # (the other commands : not used by the game's scripts ; nothing)
         if m.w(m.w(0x9E9E) & 0xFFFF) == 0xD:
             return
 
@@ -5395,8 +5393,7 @@ def F_2988d(m):                          # camera (object 61) according to the v
         m.svec(FRONT + 12 * k, d)
         m.svec(pv(k), [s32(a + fmul(c, -0x25800)) for a, c in zip(p, d)])
         F_27c33(m, k)
-    else:
-        raise NotModelled("view %d (0x2988d)" % view)
+    # (view 5, 0x29a7b : only the attract demo's camera script could set it, it does not : nothing)
 
 
 def F_2c530(m, init):
@@ -6182,8 +6179,8 @@ OBJ63 = 0x3F                               # (work object of the views)
 def _view_object(m, i, v):                 # 0x29178 (type 3) : angle of the object seen from the camera
     v = [s32(-c) for c in v]
     L, az, el = _spherical(m, v)
-    if L == 0:
-        raise NotModelled("view of an object on the camera (0x29178)")
+    if L == 0:                           # (zero vector : the original's angles uninitialised ; here 0)
+        az = el = 0
     F_27ae2(m, OBJ63)
     _rotate_object(m, OBJ63, m16(-az), "yaw")
     _rotate_object(m, OBJ63, m16(-el), "pitch")
@@ -6232,8 +6229,8 @@ def F_29246(m, i, v):
     A, B, C = m.vec(0xC74), m.vec(0xC80), m.vec(0xC8C)
     v = [s32(-c) for c in v]
     L, az, el = _spherical(m, v)
-    if L == 0:
-        raise NotModelled("ship on the camera (0x29246)")
+    if L == 0:                           # (zero vector : the original's angles uninitialised ; here 0)
+        az = el = 0
     A, C = flight.rotate(m.t, m16(-az), A, C, yaw=True)
     B, C = flight.rotate(m.t, m16(-el), B, C)
     B = flight.normalise(m.t, B)
@@ -6241,8 +6238,8 @@ def F_29246(m, i, v):
     w1 = _in_frame(m, C, i)
     w2 = _in_frame(m, m.vec(CAMERA_TOP), i)
     L, a2, e2 = _spherical(m, w1)
-    if L == 0:
-        raise NotModelled("view of a ship (0x29246)")
+    if L == 0:                           # (zero vector : the original's angles uninitialised ; here 0)
+        a2 = e2 = 0
     az, el = a2, e2
     strip = int(el / 30) + 3
     r = el - int(el / 30) * 30

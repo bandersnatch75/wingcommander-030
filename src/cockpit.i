@@ -784,7 +784,8 @@ disp_3c000:
 	move.w	d6,p_scl
 	clr.w	p_flags
 	rts
-.nm:	NONMOD	135			; (tube outside the view)
+.nm:	LEAVE				; (outside the view : the original's rectangle not written ; never :
+					;  the tube is around the centre)
 
 disp_5363:				; 0x5363 : buffer of the view freed (0xe101)
 	clr.w	C_VIEW(a5)
@@ -807,7 +808,8 @@ letter_x1:
 	beq.s	.nm
 	move.w	scl_raw+4,d0
 	rts
-.nm:	NONMOD	72
+.nm:	moveq	#0,d0			; (outside the view : the original's rectangle not written ; here 0 ;
+	rts				;  never with the game's letters)
 
 ; advance after a letter : d0.w = x1 of its box, d1.w = e -> d0.w = x1 + 1 + (2 e >> 8)
 letter_step:
@@ -2267,6 +2269,7 @@ disp_table:
 	dc.l	$3E516,disp_get_ready
 	dc.l	$83F6,disp_83f6
 	dc.l	$221A9,disp_221a9
+	dc.l	$247FE,disp_247fe
 	dc.l	$3C000,disp_3c000
 	dc.l	$5363,disp_5363
 	dc.l	$5386,view_5386

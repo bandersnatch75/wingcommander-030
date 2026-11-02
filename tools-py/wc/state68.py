@@ -200,6 +200,7 @@ GLOBALS = (
     (0xA9A2, 10, 2),                               # distances of the enemies of the guns (0x45dcf)
     # damage report (0x25100 : the screen's places of the 9 systems, their names, the levels' names ; its state)
     (0xC98, 1, 4),                                 # (view 8 : the camera's distance)
+    (0x8D8C, 1, 2),                                # (the crack of the cockpit : 0x247fe)
     (0x92A, 18, 2), (0x94E, 9, 2), (0x969, 5, 2), (0x8DE8, 1, 2), (0x8DEA, 1, 2), (0x8DEC, 2, 2), (0x8DF2, 2, 2),
     # introduction (intro.py) : the musicians' letters (pointers) and places, the blocks, the music's
     # position, 2E14

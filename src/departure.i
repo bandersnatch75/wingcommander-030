@@ -222,7 +222,7 @@ disp_3f068:
 	bne.s	.a
 	cmp.b	$BFF4(a5),d4
 	beq	.f
-	NONMOD	101			; (other cockpit 0x3f459)
+	bsr	F_3f459			; (another cockpit loaded : freed first)
 .a:	move.w	#1,$2E10(a5)
 	move.b	d4,$BFF4(a5)
 	move.b	d4,d0
@@ -235,8 +235,10 @@ disp_3f068:
 .z:	clr.b	$8CA8(a5,d0.w)
 	clr.b	I_FLAGS(a5,d0.w)
 	dbra	d0,.z
-	tst.w	$8D96(a5)		; (0x5363)
-	bgt	.nm1
+	tst.w	$8D96(a5)		; (0x5363 ; a radio message in progress : stopped, 0x26004)
+	ble.s	.nr
+	bsr	radio_26004
+.nr:
 	tst.w	C_VIEW(a5)
 	beq.s	.b
 	clr.w	C_VIEW(a5)		; (0xe101)
@@ -393,8 +395,6 @@ disp_3f068:
 	ble.s	.f
 .ae:	move.b	#1,$AE0(a5)
 .f:	LEAVE
-.nm1:	NONMOD	102			; (0x26004)
-.nm2:	NONMOD	103
 .champs:	dc.w	4,$46BC,5,$46D0,2,$46E4,3,$46F8,-1
 
 ; 0x3118d (preparation of the mission) : radio texts of the named pilots of the 32 records (class 6EA0 - 5 :
@@ -529,7 +529,8 @@ dac_word:
 	move.l	(sp)+,a1
 	rts
 
-; 0x245c7 : four fixed lights (block 4 of the cockpit's file)
+; 0x245c7 : the cracks of the cockpit (8CB2 + 2 i = 1 : image i of block 4 of the cockpit's file, at 7B8 / 7BA +
+; 0x10 cockpit + 4 i) ; the block freed (handles : nothing)
 lights_245c7:
 	movem.l	d4-d5,-(sp)
 	tst.l	$75B(a5)
@@ -678,7 +679,7 @@ disp_3ea73:
 	handle	#8,#7,d0
 	bra.s	.v4c
 .v4a:	cmp.w	#4,d4			; 4 (autopilot) 320 x 128 at y = 24 : frame
-	bne	.nm2			;  (COCKPIT.VGA block 6, if 2E06 = 1)
+	bne	.v5			;  (COCKPIT.VGA block 6, if 2E06 = 1)
 	moveq	#4,d5
 	cmp.w	#1,$2E06(a5)
 	bne.s	.v4g
@@ -708,8 +709,15 @@ disp_3ea73:
 .r4:	move.l	(a0)+,(a1)+
 	dbra	d0,.r4
 	bra	.f
-.nm2:	NONMOD	105			; (other view of the cockpit)
-.nm3:	NONMOD	106			; (0x243eb)
+.v5:	moveq	#4,d5			; 5 : like 4 without its frame (geometry 4) ; beyond 7 : nothing (never)
+	cmp.w	#5,d4
+	beq	.v4g
+	lea	ea_saved,a0
+	lea	C_SCREEN(a5),a1
+	moveq	#4-1,d0
+.r5:	move.l	(a0)+,(a1)+
+	dbra	d0,.r5
+	bra	.f
 
 ; --- PC word at any address (map) --------------------------------------------------------------------
 ; d0.w = address in the DGROUP -> d0.w = little-endian PC word that is there (the fields of the

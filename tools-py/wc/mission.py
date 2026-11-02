@@ -459,8 +459,7 @@ def F_2a1bd(m, v, obj):
         m.svec(ia.POS + 12 * 0x3D, ia.F_26cfa(m, 0, 0x1F4, 0, 0x7D0))
         m.svec(ia.SPEED + 12 * 0x3D, [0, 0, 0])
         ia._orient(m, 0x3D, m.vec(ia.POS))          # (0x26c90)
-    else:
-        raise ia.NotModelled("view %d (0x2a1bd)" % v)
+    # (view 5, 0x2a27d : only the attract demo's camera script could set it, it does not : nothing)
     if m.w(0x3BCE) == 1:
         m.sw(0x3BCE, 0)
         ia.F_2988d(m)

@@ -673,7 +673,8 @@ def _box_letter(m, c, e):
     tmp = 0xFFF0                               # (local rectangle of the original : on its stack)
     saved = bytes(m.d[tmp:tmp + 8])
     if not P.su_box(m, VIEW, 0, 0, m.l(0x9D60), c, 0, e, 0, tmp):
-        raise ia.NotModelled("letter outside the view (0x3e490)")
+        m.d[tmp:tmp + 8] = saved         # (outside the view : the original's rectangle not written ; here
+        return 0                         #  0 ; never with the game's letters)
     x1 = m.w(tmp + 4)
     m.d[tmp:tmp + 8] = saved
     return x1
@@ -764,7 +765,8 @@ def F_3c000(m, n):
     tmp = 0xFFF0                               # (local rectangle of the original : on its stack)
     saved = bytes(m.d[tmp:tmp + 8])
     if not P.su_box(m, VIEW, x, y, m.l(0x9D58), 1, 0, si, 0, tmp):
-        raise ia.NotModelled("tube outside the view (0x3c000)")
+        m.d[tmp:tmp + 8] = saved         # (outside the view : the original's rectangle not written ; here
+        return                           #  nothing drawn ; never : the tube is around the centre)
     x0, x1 = m.w(tmp), m.w(tmp + 4)
     m.d[tmp:tmp + 8] = saved
     P.su_draw(m, VIEW, s16(x0 - 1), y, m.l(0x9D58), 0, 0, si, 0)
@@ -867,7 +869,7 @@ def F_3f068(m, cls):
     if m.w(0x2E10) == 1:
         if byte(m, 0xBFF4) == cls & 0xFF:
             return
-        raise ia.NotModelled("other cockpit (0x3f459)")
+        mission.F_3f459(m)                   # (another cockpit loaded : freed first)
     m.sw(0x2E10, 1)
     m.sb(0xBFF4, cls)
     m.sb(0x9D64, cls + 0x11)
@@ -877,8 +879,8 @@ def F_3f068(m, cls):
     for i in range(7):                        # 0x21ccb
         m.sb(0x8CA8 + i, 0)
         m.sb(0x8D8E + i, 0)
-    if F_221c4(m):                            # 0x5363
-        raise ia.NotModelled("end of the target of the communications (0x26004)")
+    if F_221c4(m):                            # 0x5363 (a radio message in progress : stopped)
+        F_26004(m)
     if m.w(0xA812) != 0:
         m.boundary(0xE101, 0xA812)
     list_images(m, 0x2DD0, s8(m.b(0x9D64)))

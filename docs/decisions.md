@@ -1871,3 +1871,21 @@ in `CLAUDE.md` (Architecture decisions).
   step N ; aff68 : the same at turn t), the flash of a jump (0x3028b, [7A5E]) recorded at its site ; orders 1 and 7
   forced on the TrainSim's enemy and on the wingman of Enyo 1 : 0x4310f 0 gap (246 to 1 200 calls) ; aff68 0
   difference.
+- **Batch 3, the geometry, the cockpit, the views.** A zero vector (32, 84, 85, 110-112 : an object exactly on the
+  camera) : 0x27262 writes neither the azimuth nor the elevation, its callers read uninitialised variables : here
+  0 and 0 (p_spherical, model's callers). 60 (a fireball for a big ship without a free object) : the ship itself, its
+  images freed (0x70c4). 91 (the decision of a type 1, dormant, ship) : 0x434cf, like the original's table (0x2b06b
+  calls it itself). 72, 135 (a letter of "Get Ready", the launch tube, outside the view : the original's rectangle
+  not written) : 0 / nothing. 94, 131 (view 5 : only the attract demo's camera script could set it, it does not)
+  and 201 (another command of that script) : nothing. 80 (the repair message's format) : each %s the name, the
+  other % as they are, 79 characters. **The cracks of the cockpit (0x247fe, 92, 93)** : a hit of more than 1 on
+  the player (campaign, the cockpit's view) : one of 4 cracks at random (8CB2 + 2 si, once each) : without the
+  animation's block (COCKPIT.VGA 5 at [763], the EMS list 2D5E : the Falcon loads it on the 68040 / 68060 with the
+  hands) drawn at once (0x245c7 : what we called "four fixed lights") ; with it, 8 images, the crack drawn at the
+  third (0x24660, in the hands' buffer too) ; the block freed when no animation runs (as the original : at the
+  first frame, so in practice the cracks are drawn at once). The port called 0x247fe as a display without
+  handler : the cracks were missing. 95 : a dead label. 101, 125 (another cockpit loaded : 0x3f459 first), 102 (a
+  radio message in progress : stopped, 0x26004), 103 : dead, 105, 126 (view 5 of the cockpit : like 4 without its
+  frame ; 7 in the logic : the pod, geometry 0 ; beyond 7 : nothing), 123, 140 ([7680] : the images in EMS pages :
+  not on the Falcon). State map : 8D8C. Checked : aff68 1 480 turns of the campaign with NAV (2 cracks, the death,
+  the funeral) 0 difference ; check_pc 24bba (campaign, nav points) 0 gap.

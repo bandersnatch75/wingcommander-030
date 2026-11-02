@@ -2415,13 +2415,18 @@ F_449d4:
 	LEAVE
 
 ; --- aiming (110B) ---------------------------------------------------------------------------------
-; a0 = vector -> d0 = length (0 : zero), d1 = azimuth, d2 = elevation (0x27262).
+; a0 = vector -> d0 = length (0 : zero), d1 = azimuth, d2 = elevation (0x27262 ; a zero vector : the
+; original writes neither, its callers read uninitialised variables : here 0).
 p_spherical:
 	movem.l	d4-d5/a2,-(sp)
 	move.l	a0,a2
 	bsr	m_long
 	move.l	d0,d4			; L
-	beq	.f
+	bne.s	.n
+	moveq	#0,d1
+	moveq	#0,d2
+	bra	.f
+.n:
 	move.l	(a2),d0
 	move.l	8(a2),d1
 	bsr	m_hypot

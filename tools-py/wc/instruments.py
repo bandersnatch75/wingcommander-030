@@ -151,10 +151,8 @@ def F_2de87(m, i, lim):
         return 0
     m.sb(0xD24C + i, m.b(0xD24C + i) - 1)
     import cockpit
-    fmt = T.string_near(m, 0xD7D)
-    if fmt.count(b"%s") != 1 or b"%" in fmt.replace(b"%s", b""):
-        raise ia.NotModelled("format %r (0x2de87)" % fmt)
-    text = fmt.replace(b"%s", T.string_near(m, m.w(0x94E + 2 * i)))
+    fmt = T.string_near(m, 0xD7D)        # (WC.EXE's : "%s FIXD" ; each %s the name, the other % as they
+    text = fmt.replace(b"%s", T.string_near(m, m.w(0x94E + 2 * i)))[:79]   #  are, 79 characters at most)
     cockpit.F_2232d(m, text, m.b(0x2E1A), 8)
     return 1
 
@@ -445,8 +443,8 @@ def F_231de(m):
         if col is None:
             continue
         L, az, el = ia._spherical(m, m.vec(0xCE9A + 12 * i))
-        if L == 0:
-            raise ia.NotModelled("object on the camera (0x27262)")
+        if L == 0:                       # (zero vector : the original's angles uninitialised ; here 0)
+            az = el = 0
         if ia.s32(L) >= 0xEA6000:
             continue
         F_22ed7(m, i, az, el)
@@ -456,8 +454,8 @@ def F_231de(m):
     if ia.F_22029(m, 1) == 5:            # chosen navigation point : image 2 of [A84C]
         import mission
         L, az, el = mission.F_230d2(m, 1)
-        if L == 0:
-            raise ia.NotModelled("navigation point on the camera (0x230d2)")
+        if L == 0:                       # (zero vector : the original's angles uninitialised ; here 0)
+            az = el = 0
         F_22ed7(m, 0xA, az, el)
         P.tm_save(m, SCREEN, m.l(0x8CBE), m.w(0x8CBA), m.w(0x8CBC), m.l(0xA84C), 2)
         P.tm_image(m, SCREEN, m.w(0x8CBA), m.w(0x8CBC), m.l(0xA84C), 2)
@@ -707,19 +705,53 @@ def F_22e95(m):
 
 
 # --- cursor of the messages and miscellaneous ---------------------------------------------------------
+def F_247fe(m, si):
+    """A crack of the cockpit (a hit of more than 1 ; si : 0-3 at random) : once each (8CB2 + 2 si), in the
+    cockpit's view of the campaign (6624 = 0, 3077 = 0) : 8D8C = si ; without its animation (763 : with EMS)
+    : the cracks drawn at once (0x245c7) ; else, none animating : its place (7B8 / 7BA + 0x10 cockpit + 4 si :
+    8D3E, 8D40), the animation from its start (767 = 0x7FFF)."""
+    if m.w(0x6624) != 0 or m.w(0x3077) != 0 or m.w(0x8CB2 + 2 * si) != 0:
+        return
+    m.sw(0x8CB2 + 2 * si, 1)
+    m.sw(0x8D8C, si)
+    if m.l(0x763) == 0:
+        F_245c7(m)
+        return
+    if F_215d3(m):
+        return
+    t = (s8(m.b(0xBFF4)) << 4) + 4 * si
+    m.sw(0x8D3E, m.w(0x7B8 + t))
+    m.sw(0x8D40, m.w(0x7BA + t))
+    m.sw(0x767, 0x7FFF)
+
+
+def F_24660(m):
+    """Frame 3 of the crack's animation : the crack (image 8D8C of block 4 of the cockpit's file) drawn at
+    8D3E / 8D40 on the screen, and in the hands' buffer 9F14 (with them : A88C ; minus A982 / A984) ; the block
+    freed."""
+    if m.l(0x75B) == 0:
+        m.sl(0x75B, m.boundary(0x72DB, s8(m.b(0x9D64)), 4, 0))
+    P.tm_image(m, SCREEN, m.w(0x8D3E), m.w(0x8D40), m.l(0x75B), m.w(0x8D8C))
+    if m.l(0xA88C) != 0:
+        P.tm_image(m, 0x9F14, s16(m.w(0x8D3E) - m.w(0xA982)), s16(m.w(0x8D40) - m.w(0xA984)),
+                   m.l(0x75B), m.w(0x8D8C))
+    m.boundary(0x70C4, 0x75B, 0)
+
+
 def F_2472c(m):
-    """Cursor of the messages (75F, 763..767) : animated then released."""
+    """The crack's animation (75F, 763..767 ; 0x247fe) : 8 images ; its sound at the first ; at the third the
+    crack drawn (0x24660) ; over : the animation's block freed (the next cracks : at once, 0x245c7)."""
     if m.w(0x767) == 0x7FFF:
         m.sw(0x767, 0)
     if not F_215d3(m):
         if m.l(0x763) != 0:
-            raise ia.NotModelled("memory of the cursor freed (0x70c4)")
+            m.boundary(0x70C4, 0x763, 0)
         return
     if m.w(0x767) == 0:
         sound(m, 0x5EE, m.ds, 0, 0x7F, div(s16(m.w(0x8D3E) * 2), 5), 3, 1)
     m.sw(0x767, m.w(0x767) + 1)
     if m.w(0x767) == 3:
-        raise ia.NotModelled("cursor of the messages (0x24660)")
+        F_24660(m)
     if F_215d3(m) and m.l(0x763) != 0 and m.l(0x75F) != 0:
         P.tm_save(m, SCREEN, m.l(0x75F), m.w(0x8D3E), m.w(0x8D40),
                     m.l(0x763), m.w(0x767))
@@ -797,9 +829,11 @@ def F_249ea(m):
 HAND_SEGS = (0xB000, 0xB400)
 
 
-def hands_load(m):
+def hands_load(m):                       # (the EMS list 2D5E : the hands, the cracks' animation)
     if m.l(0xA88C) == 0:
         m.sl(0xA88C, m.boundary(0x72DB, 2, 3, 0))
+    if m.l(0x763) == 0:
+        m.sl(0x763, m.boundary(0x72DB, 8, 5, 0))
 
 
 def F_3f20f(m):
@@ -1293,8 +1327,15 @@ def F_3ea73(m, v):
         F_5386(m)
         m.d[0x9EA2:0x9EB2] = saved
         return
-    if v not in (0, 1, 2, 3):
-        raise ia.NotModelled("view %d of the cockpit (0x3ea73)" % v)
+    if v not in (0, 1, 2, 3):                # (5 : like 4 without its frame, geometry 4 ; beyond 7 :
+        if v == 5:                           #  nothing ; never)
+            boundaries.F_87c1(m, 4)
+            m.sw(0xC2, 1)
+            for k, val in enumerate((0, 0, m.w(0x3BE0) - 1, m.w(0x3BE2) - 1)):
+                m.sw(0xA816 + 2 * k, val)
+            F_5386(m)
+        m.d[0x9EA2:0x9EB2] = saved
+        return
     if m.l(0x9D66 + 4 * v) != 0:             # image 0 of block v of the cockpit's file (kept at
         P.tm_image(m, SCREEN, 0, 0, m.l(0x9D66 + 4 * v), 0)    #  9D66 + 4 v, else loaded)
     else:

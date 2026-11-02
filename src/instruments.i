@@ -298,20 +298,22 @@ repair_2de87:
 	cmp.b	#'%',d0
 	bne.s	.k
 	cmp.b	#'s',(a1)
-	bne.s	.nm
+	bne.s	.k			; (another % : as it is)
 	addq.l	#1,a1
 	move.l	a1,-(sp)
 	lea	(a5,d1.l),a1
 .n:	move.b	(a1)+,d0
 	beq.s	.n2
 	cmp.l	a2,a0
-	bhs.s	.nm
+	bhs.s	.n3
 	move.b	d0,(a0)+
 	bra.s	.n
+.n3:	addq.l	#4,sp			; (79 characters at most)
+	bra.s	.e
 .n2:	move.l	(sp)+,a1
 	bra.s	.c
 .k:	cmp.l	a2,a0
-	bhs.s	.nm
+	bhs.s	.e
 	move.b	d0,(a0)+
 	bra.s	.c
 .e:	clr.b	(a0)
@@ -325,7 +327,6 @@ repair_2de87:
 .no:	moveq	#0,d0
 .f:	movem.l	(sp)+,d2-d3/a2
 	rts
-.nm:	NONMOD	80			; (format of 0x2de87 other than one "%s", or too long)
 RP_LEN	equ	80			; (the original's buffer : 0x50 bytes)
 	section	bss
 rp_buf:		ds.b	RP_LEN
@@ -1165,9 +1166,7 @@ radar_231de:
 	move.w	d4,d0
 	muls	#12,d0
 	lea	$CE9A(a5,d0.l),a0
-	bsr	p_spherical		; d0 = L, d1 = az, d2 = el
-	tst.l	d0
-	beq	.nm
+	bsr	p_spherical		; d0 = L, d1 = az, d2 = el (zero : 0, 0)
 	cmp.l	#$EA6000,d0
 	bge	.n
 	move.w	d4,d0
@@ -1194,9 +1193,7 @@ radar_231de:
 	cmp.w	#5,d0			; chosen navigation point : image 2 of [A84C]
 	bne.s	.cb
 	moveq	#1,d0
-	bsr	F_230d2
-	tst.l	d0
-	beq	.nm2
+	bsr	F_230d2			; (zero : 0, 0)
 	moveq	#10,d0
 	bsr	point_22ed7
 	move.w	#C_SCREEN,p_desc
@@ -1226,8 +1223,6 @@ radar_231de:
 	move.w	I_PY(a5,d4.w),d2
 	bsr	point_screen
 .f:	LEAVE
-.nm:	NONMOD	84			; (object on the camera)
-.nm2:	NONMOD	85			; (navigation point on the camera)
 
 ; 0x22ed7 : radar point of object d0.w (10 : navigation point) for azimuth d1.w and
 ; elevation d2.w : x = az / 4 (|az| < 45) or az / 6, y = -el / 3, + centre, bounds (475C + 12
@@ -1289,9 +1284,13 @@ hands_load:
 	tst.b	ems_on			; (68040 / 68060 only)
 	beq.s	.f
 	tst.l	$A88C(a5)
-	bne.s	.f
+	bne.s	.c
 	handle	#2,#3,d0
 	move.l	d0,$A88C(a5)
+.c:	tst.l	$763(a5)		; (the EMS list 2D5E : the cracks' animation too, COCKPIT.VGA block 5)
+	bne.s	.f
+	handle	#8,#5,d0
+	move.l	d0,$763(a5)
 .f:	rts
 
 ; 0x3f20f : A97E = the screen's descriptor clipped to the class's rectangle (4798 + 8 c -> A982) ; buffers
@@ -2322,8 +2321,7 @@ messages_2472c:
 	clr.w	$767(a5)
 .a:	cmp.w	#8,$767(a5)
 	blt.s	.b
-	tst.l	$763(a5)
-	bne.s	.nm
+	clr.l	$763(a5)		; (over : the animation's block freed, 0x70c4 ; the next cracks at once)
 	rts
 .b:	tst.w	$767(a5)
 	bne.s	.c
@@ -2336,7 +2334,9 @@ messages_2472c:
 	move.l	(sp)+,d4
 .c:	addq.w	#1,$767(a5)
 	cmp.w	#3,$767(a5)
-	beq.s	.nm2
+	bne.s	.c3
+	bsr	crack_24660
+.c3:
 	cmp.w	#8,$767(a5)
 	bge.s	.f
 	tst.l	$763(a5)
@@ -2349,8 +2349,63 @@ messages_2472c:
 	bsr	tm_image
 	st	$712(a5)
 .f:	rts
-.nm:	NONMOD	92			; (memory of the cursor freed)
-.nm2:	NONMOD	93			; (cursor of the messages 0x24660)
+
+; 0x247fe (disp_arg = si, 0-3 at random ; a hit of more than 1) : a crack of the cockpit : once each (8CB2 + 2 si),
+; in the cockpit's view of the campaign (6624 = 0, 3077 = 0) : 8D8C = si ; without its animation (763 : with EMS,
+; the 68040 / 68060) : the cracks drawn at once (0x245c7) ; else, none animating : its place (7B8 / 7BA + 0x10
+; cockpit + 4 si : 8D3E, 8D40), the animation from its start (767 = 0x7FFF).
+disp_247fe:
+	move.l	disp_arg,d0
+	tst.w	$6624(a5)
+	bne.s	.f
+	tst.w	$3077(a5)
+	bne.s	.f
+	move.w	d0,d1
+	add.w	d1,d1
+	tst.w	$8CB2(a5,d1.w)
+	bne.s	.f
+	move.w	#1,$8CB2(a5,d1.w)
+	move.w	d0,$8D8C(a5)
+	tst.l	$763(a5)
+	beq	lights_245c7
+	cmp.w	#8,$767(a5)		; (one animating : 0x215d3)
+	blt.s	.f
+	move.b	$BFF4(a5),d1
+	ext.w	d1
+	lsl.w	#4,d1
+	lsl.w	#2,d0
+	add.w	d0,d1
+	move.w	$7B8(a5,d1.w),$8D3E(a5)
+	move.w	$7BA(a5,d1.w),$8D40(a5)
+	move.w	#$7FFF,$767(a5)
+.f:	rts
+
+; 0x24660 : frame 3 of the crack's animation : the crack (image 8D8C of block 4 of the cockpit's file) drawn at
+; 8D3E / 8D40 on the screen, and in the hands' buffer 9F14 (with them : A88C ; minus A982 / A984)
+crack_24660:
+	movem.l	d0-d2/a0-a1,-(sp)
+	move.b	$9D64(a5),d0
+	ext.w	d0
+	handle	d0,#4,d1
+	move.l	d1,p_img
+	move.w	#C_SCREEN,p_desc
+	clr.w	p_dclip
+	move.w	$8D8C(a5),d0
+	move.w	$8D3E(a5),d1
+	move.w	$8D40(a5),d2
+	bsr	image_en
+	tst.l	$A88C(a5)
+	beq.s	.f
+	move.w	#$9F14,p_desc
+	clr.w	p_dclip
+	move.w	$8D8C(a5),d0
+	move.w	$8D3E(a5),d1
+	sub.w	$A982(a5),d1
+	move.w	$8D40(a5),d2
+	sub.w	$A984(a5),d2
+	bsr	image_en
+.f:	movem.l	(sp)+,d0-d2/a0-a1
+	rts
 
 ; 0x224e6 : weapon leaving on the weapons screen (76D : image in [A864])
 weapon_224e6:
@@ -2491,7 +2546,6 @@ disp_24bba:
 .a:	SUBP	weapon_224e6,14
 	SUBP	end_249ea,15
 	rts
-.nm2:	NONMOD	95
 
 ; Turn without a frame (disp_skip : catching up of VOL.PRG) : from 0x24bba, only what changes the state of
 ; the game (world.py, instruments.F_24bba_logic) : target, damage, navigation points, and in the cockpit
