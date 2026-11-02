@@ -2208,7 +2208,7 @@ disp_nothing:
 
 ; hash table of the displays (128 entries of 16 bytes : offset, routine, rank * 8 in
 ; disp_table ; empty : 0), key (offset ^ offset >> 5) & 127, without collision for disp_table (checked here :
-; collision -> NONMOD 200).
+; collision -> INTERR 200).
 disp_hash_init:
 	lea	disp_hash,a0
 	move.w	#128*4-1,d0
@@ -2242,7 +2242,7 @@ disp_hash_init:
 	addq.w	#8,d2
 	bra.s	.e
 .f:	rts
-.nm:	NONMOD	200
+.nm:	INTERR	200
 
 	section	data
 disp_skipped:				; (turns without a frame : nothing)

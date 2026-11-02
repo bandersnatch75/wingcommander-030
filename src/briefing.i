@@ -121,11 +121,19 @@ brief_play:
 	btst	#6,d0
 	beq.s	.ac
 	move.w	#1,$1661(a5)
-.ac:	moveq	#$3f,d1			; (beyond 0x3b, 6 bits : no preparation, the scene of the
-	and.w	d0,d1			;  previous one goes on ; 255 : continuation of a close-up)
+.ac:	moveq	#$3f,d1			; (beyond 0x3b, 6 bits, and 18, 19, 31 to 49 : no preparation, the
+	and.w	d0,d1			;  scene of the previous one goes on ; 255 : continuation of a close-up)
 	cmp.w	#$3b,d1
-	bls.s	.sc
-	move.w	br_prev,d1
+	bhi.s	.pv
+	cmp.w	#18,d1
+	beq.s	.pv
+	cmp.w	#19,d1
+	beq.s	.pv
+	cmp.w	#31,d1
+	blt.s	.sc
+	cmp.w	#49,d1
+	bgt.s	.sc
+.pv:	move.w	br_prev,d1
 .sc:	move.w	d1,br_scene
 	move.w	d1,br_last_scene
 	move.b	1(a1),d0		; colour of the speaker at 9886 (0xff : that of the previous one)
@@ -1606,7 +1614,7 @@ brief_scene:
 	cmp.w	#20,d0
 	blt.s	.s
 	cmp.w	#30,d0
-	bgt	.nm
+	bgt	.no
 	sub.w	#20,d0
 	bra	brief_face
 .s:	tst.w	d0
@@ -1631,11 +1639,11 @@ brief_scene:
 	clr.l	$9888(a5)		; (freed after the image : 0x35061)
 	rts
 .s3:	cmp.w	#3,d0
-	bne	.nm
+	bne	.no
 	move.b	$15FA(a5),d0
 	ext.w	d0
 	bra	brief_commander
-.nm:	NONMOD	139			; (scene of the briefing)
+.no:	rts				; (other scenes : nothing drawn before their animation)
 
 ; a1 = line, a2 = text : area of the subtitle (y 160 to 199) cleared, text centred (font 0,
 ; colour of the speaker [2E34 + 2 p]) ; context and descriptor in LOCALS (copies of 9EE6 and 9EA2)
@@ -1689,7 +1697,7 @@ brief_subtitle:
 ; 0x355e4 : a0 = text (address) -> DIGITS, codes replaced : $C call sign of the player ([C240] + 0xE),
 ; $N / $P his name, $R his rank (17BE ; double '.' avoided), $S series (9574), $T time ([9556] : %02d:%02d
 ; of the bytes hour, minutes), $D date ([9558] : %03d.%03d of the year then of the day), $E (12E8, 12E6),
-; $K / $L (9E12, 9E16 : %d) ; A, W : not modelled ; other : nothing
+; $K / $L (9E12, 9E16 : %d), $A the medal, $W k the string [986A + 2 k] ; other : nothing
 brief_codes:
 	ENTER
 	lea	DIGITS(a5),a1
@@ -1793,8 +1801,17 @@ brief_codes:
 	lea	(a5,d2.l),a2
 	bsr	.cat
 	bra	.l
-.w:	cmp.b	#'W',d0
-	beq.s	.nm
+.w:	cmp.b	#'W',d0		; the string [986A + 2 k], k : the next character ('0' + n : the
+	bne	.l			;  name of pilot n, 98CA + 2 n)
+	move.b	(a0)+,d1
+	ext.w	d1
+	add.w	d1,d1
+	moveq	#0,d2
+	move.w	$986A(a5,d1.w),d2
+	lea	(a5,d2.l),a2
+	bsr	.cat
+	tst.b	-1(a0)
+	beq.s	.over
 	bra	.l
 .over:	clr.b	(a1)
 	LEAVE
@@ -1802,7 +1819,6 @@ brief_codes:
 	bne.s	.cat
 	subq.l	#1,a1
 	rts
-.nm:	NONMOD	138			; (code $W of the briefing)
 
 ; d0.w = value (signed), d1.w = width (zeros on the left, sign included ; 0 : none) : digits
 ; appended at a1 (like printf %0nd). Modifies d0-d1.
@@ -1930,11 +1946,11 @@ brief_step:
 	clr.w	br_iterated
 	move.w	#-1,br_mint
 	move.w	br_scene,d0
-	cmp.w	#20,d0			; (close-ups : B0 = 1, 0x3595f)
-	blt.s	.i0
-	cmp.w	#30,d0
-	bgt.s	.i0
-	move.w	#1,$B0(a5)
+	cmp.w	#20,d0			; (close-ups, and before any scene : B0 = 1, 0x3595f)
+	bge.s	.ic
+	tst.w	d0
+	bpl.s	.i0
+.ic:	move.w	#1,$B0(a5)
 .i0:
 	cmp.w	#10,d0			; (debriefing : tracking shot of the room)
 	bne.s	.i11
@@ -1977,10 +1993,11 @@ brief_step:
 	lea	16(a0),a0
 	dbra	d0,.iz
 	rts
-.iv:	cmp.w	#20,d0
-	blt.s	.if
-	cmp.w	#30,d0
-	bgt.s	.if
+.iv:	cmp.w	#20,d0			; (close-ups, and before any scene : the original's default)
+	bge.s	.iv2
+	tst.w	d0
+	bpl.s	.if
+.iv2:
 	move.l	br_phon,a0
 	lea	br_lph,a1
 	bsr	br_lphon
@@ -2026,12 +2043,7 @@ brief_step:
 	beq	.m8
 	cmp.w	#16,d0
 	beq	.m16
-.a20:	cmp.w	#20,d0
-	blt.s	.nm
-	cmp.w	#30,d0
-	bgt.s	.nm
-	bra	.sv
-.nm:	NONMOD	139			; (animation of a scene of the briefing)
+.a20:	bra	.sv			; (close-ups 20 to 30, and the original's default : no scene yet)
 
 .s1:	bsr	.waiting		; 0x36424 (1) : nothing, wait
 	bra	.wait

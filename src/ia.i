@@ -193,6 +193,14 @@ NONMOD	macro				; branch not modelled (code \1)
 	move.w	#\1,d0
 	bra	flight_not_modelled
 	endm
+DATAERR	macro				; the game's data not those expected (another campaign, a damaged
+	move.w	#$4000+\1,d0		;  file) : "Data error n"
+	bra	flight_not_modelled
+	endm
+INTERR	macro				; a guard of the port itself : "Internal error n"
+	move.w	#$2000+\1,d0
+	bra	flight_not_modelled
+	endm
 
 ; --- hooks -------------------------------------------------------------------------------------------
 flight_not_modelled:

@@ -80,7 +80,7 @@ fu_start:
 	move.w	#3,$9770(a5)
 	moveq	#0,d0
 	LEAVE
-.nm:	NONMOD	202			; (file of the eulogies [1E6A + 2 [9D90]] : another campaign)
+.nm:	DATAERR	202			; (file of the eulogies [1E6A + 2 [9D90]] : another campaign)
 .init:	dc.w	$9aa8,$b4,$9aaa,$46,$9a8e,0,$9a8c,0,$9b16,$1e,$9b18,0,$9ab2,$70,$9b0c,$10
 	dc.w	$9ab6,2,$9ab0,4
 

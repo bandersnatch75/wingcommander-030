@@ -1894,3 +1894,23 @@ in `CLAUDE.md` (Architecture decisions).
   the cut point, the step limits of the original. Model pilots._line_clipped, 68030 pilots.i line_clipped.
   Checked : the model against the original driver run in Unicorn (15 000 random segments, 0 different), the
   68030 against the model (3 000 segments, 0 different).
+- **Batch 5, the texts, the briefing, the guards.** 63 : the new line at the bottom of a text area (0xd955) makes
+  the area scroll (0xd996 : each line from y0 + h copied to y - h by TM entry 1, then the lines from y1 - h + 1
+  filled with colour 2 by 0x10a00 / entry 2, h - 1 of them : the last line, y1, not cleared, like the original ;
+  its variables 80DA / 80DC ; y kept) : wctext.scroll, text.i tx_scroll. 64 : the justified paragraph (0xd72f,
+  alignment other than 0 to 2 : not the last line nor one too wide) : the spaces at the start and the first word
+  as they are, then the room left shared between the next spaces (quotient 80F2, one pixel more for the first
+  ones, remainder 80F1) : wctext.justified, txt_paragraph .jus. 138 : `$W k` (0x355e4) the string
+  [986A + 2 k] ('0' + n : 98CA + 2 n, the name of pilot n). 139 : the dispatcher's tables (0x34b2e) : scenes 18,
+  19, 31 to 49 without preparation (the previous scene goes on), the animation's default (and before any scene)
+  the close-up's ; other scenes : nothing drawn before their animation. None of 138 / 139 is used by the Vega
+  campaign's lines. Checked : `check_text.py` (new : the original called in the bench against the model, the
+  68030 against the model ; random areas, texts, alignments, colours) : scroll and paragraph 0 different ;
+  check_anim 19 / 19 lines ; aff68 `BRIEFING=1` (Enyo 1 and other series) 0 difference.
+- **The guards** : what is left is not a branch of the game. New macros (ia.i) : `DATAERR n` ("Data error n" :
+  the files are not those expected) for 100, 120, 128, 133, 143 (a block, a mission, a cockpit, a class missing
+  from the data) and 202, 210 (the eulogies' file, the bar's conversations of another campaign : [9D90] <> 0,
+  never with the Vega campaign) ; `INTERR n` ("Internal error n" : the port itself) for 60 (a segment the port
+  does not map), 61, 107 (a block missing from images.bin), 200 (the displays' hash table). The exit message
+  (flight_game.s) tells them apart (bits 14 / 13 of nm_code). NONMOD stays only in iat.s (the TrainSim's
+  test build, 207 : routines not included there).

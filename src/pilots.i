@@ -73,7 +73,7 @@ far_addr:
 	move.l	disp_heap,a0
 	add.l	d0,a0
 	rts
-.nm:	NONMOD	60
+.nm:	INTERR	60			; (a segment the port does not know)
 .zero:	dc.l	0
 
 ; d0.l = handle ($100 + file : offset block + 1) -> a0 = start of the block (images.bin). Modifies
@@ -117,7 +117,7 @@ handle_addr:
 	dbra	d2,.e
 	move.l	(sp)+,d2
 	clr.l	disp_derp
-	NONMOD	61
+	INTERR	61			; (an image block missing from images.bin)
 .ok:	move.l	8(a0),d0
 	move.l	disp_images,a0
 	add.l	d0,a0

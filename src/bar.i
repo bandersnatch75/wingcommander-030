@@ -732,7 +732,7 @@ bar_talk_start:
 	beq.s	.nm
 	moveq	#0,d0
 	LEAVE
-.nm:	NONMOD	210			; (no conversation for this mission : another campaign)
+.nm:	DATAERR	210			; (no conversation for this mission : another campaign)
 
 ; after the replies (model : bar.talk_end) : 0x34b2e's end (subtitle, faces ; the close-ups' stars) ;
 ; the bar back : [988C] released, whole screen, the window and its stars (6, to the left),

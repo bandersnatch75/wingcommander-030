@@ -55,9 +55,10 @@ def replies_block(b, orec, otxt):
 
 
 def scene_played(r, prev):
-    """Scene of line r (0x34b2e) : beyond 0x3b (6 bits), no preparation : that of the
-    previous one goes on (255 : the continuation of a close-up)."""
-    return prev if r[0] & 0x3F > 0x3B else r[0] & 0x3F
+    """Scene of line r (0x34b2e) : beyond 0x3b (6 bits), and 18, 19, 31 to 49 (its table's default), no
+    preparation : that of the previous one goes on (255 : the continuation of a close-up)."""
+    s = r[0] & 0x3F
+    return prev if s > 0x3B or s in (18, 19) or 31 <= s <= 49 else s
 
 
 # --- conditions of the lines (0x3455c) ----------------------------------------------------------------
@@ -196,8 +197,8 @@ def F_355e4(m, src):
     """Text src (bytes) with its codes replaced in DIGITS : $C callsign of the player ([C240] +
     0xE), $N / $P his name, $R his rank (17BE ; double '.' avoided), $S name of the series (9574), $T time
     ([9556] : bytes hour, minutes : %02d:%02d), $D date ([9558] : day, year : %03d.%03d of the year
-    then of the day), $E (12E8, 12E6), $K / $L (9E12, 9E16 : %d), $A the medal ([1418 + 2 [976E]]) ; W : outside
-    the model ; other : nothing."""
+    then of the day), $E (12E8, 12E6), $K / $L (9E12, 9E16 : %d), $A the medal ([1418 + 2 [976E]]), $W k the
+    string [986A + 2 k] ; other : nothing."""
     m.d[DIGITS] = 0
     p = m.w(0xC240) & 0xFFFF
     i = 0
@@ -233,8 +234,10 @@ def F_355e4(m, src):
             _strcat(m, _dec(m.w(0x9E16)))
         elif c == 0x41:                      # the medal's name ([1418 + 2 [976E]])
             _strcat(m, T.string_near(m, m.w(0x1418 + 2 * m.w(0x976E))))
-        elif c == 0x57:
-            raise ia.NotModelled("code $%c of the briefing (0x355e4)" % c)
+        elif c == 0x57:                      # the string [986A + 2 k], k : the next character ('0' + n : the
+            k = src[i] if i < len(src) else 0  #  name of pilot n, 98CA + 2 n)
+            i += 1
+            _strcat(m, T.string_near(m, m.w(0x986A + 2 * (k - 256 if k > 127 else k))))
     _strcat(m, src[i:])
     return DIGITS
 
@@ -424,7 +427,7 @@ def scene(m, D, s, c=0xFE):
     """First image of scene s in buffer D (c : 3rd byte of the line, kept at 1659 except FE) :
     0 room and wall screen (0x33c57, frame 0), 1 room (0x33da0), 5 end (0x33e5e, frame 0) ; 2 and 3
     commander in front of the screen (0x35061 ; 0x34037 : image [15FA] of its animation) ; 20 to 30 close-up
-    of speaker s - 20 (0x357c2). Other scenes (4 : navigation map) : outside the model."""
+    of speaker s - 20 (0x357c2). Other scenes : nothing (4 : the navigation map, plan)."""
     if c != 0xFE:
         m.sw(0x1659, c - 256 if c > 127 else c)
     if 20 <= s <= 30:
@@ -441,10 +444,7 @@ def scene(m, D, s, c=0xFE):
         m.sl(0x9888, 0)
     elif s == 3:
         _commander(m, D, m.b(0x15FA))
-    elif s in (10, 11):                  # (debriefing : nothing before the animation)
-        pass
-    else:
-        raise ia.NotModelled("scene %d of the briefing" % s)
+    # (10, 11 : the debriefing, and the others : nothing before the animation)
 
 
 TABLE_PLAN = 0x830C + 2 * 4     # (Falcon : map on the screen from line 4)
@@ -1182,6 +1182,8 @@ def play(m, r, prev):
     if r[2] != 0xFE:
         m.sw(0x1659, r[2] - 256 if r[2] > 127 else r[2])
     s_, d = scene_played(r, prev), r[3]
+    if s_ is None:                           # (no scene yet : the original's -2, its tables' default)
+        s_ = -1
     if r[1] != 0xFF:                         # colour of the speaker (0xff : that of the previous one)
         m.sw(0x9886, m.w(COLOURS + 2 * r[1]))
     if prev == 4 and s_ != 4:
@@ -1304,7 +1306,8 @@ def play(m, r, prev):
                     m.sb(0x137D + 16 * p, f + 1)
             yield IMAGE
         yield from _wait(steps_of(d))
-    elif 20 <= s_ <= 30:                     # 0x3595f : close-up, mouth and eyes
+    else:                                    # 0x3595f : close-up, mouth and eyes (20 to 30 ; the default of
+                                             #  the original's table : before any scene too)
         ph = _List(list_phonetic(m, r[5]))
         an = _List(list_animation(r[6]) if r[6] else [(-1, 0)])
         close_timer = None
@@ -1330,8 +1333,6 @@ def play(m, r, prev):
             _face_image(m, SCENE, -1, -1)
             yield IMAGE
             yield from _wait(steps_of(d))
-    else:
-        raise ia.NotModelled("animation of scene %d of the briefing" % s_)
 
 
 # --- debriefing of the commander (0x35cf8) ------------------------------------------------------------

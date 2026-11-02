@@ -73,10 +73,12 @@ program converts again by itself.
   - Music and sound effects on a Roland MT-32.
 
 Not there yet: the joystick (the joypad works), the sound without an
-MT-32. When the game reaches something not
-done yet, it goes back to the desktop with the message "Branch not
-modelled" and a number. If it crashes, it goes back to the desktop with
-"Exception", a number and two addresses: please note that line.
+MT-32. No path of the original's code is left marked "not done" (the
+old "Branch not modelled" exit is gone). If the game's files are not those it expects (another Wing
+Commander, a damaged copy), it goes back to the desktop with "Data
+error" and a number; "Internal error" and a number is a fault of the
+port. If it crashes, it goes back to the desktop with "Exception", a
+number and two addresses: please note that line.
 
 
 ------------------------------------------------------------------------------

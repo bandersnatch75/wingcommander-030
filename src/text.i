@@ -60,7 +60,7 @@ tx_return:
 	move.l	(sp)+,a1
 	rts
 
-; 0xd955 : x = x0 ; y += height (bottom of the area reached : scrolling, not modelled)
+; 0xd955 : x = x0 ; y += height (bottom of the area reached : the area scrolls, y kept)
 tx_line:
 	movem.l	d2/a1-a2,-(sp)
 	bsr	tx_return
@@ -69,12 +69,71 @@ tx_line:
 	add.w	4(a1),d0
 	bsr	tx_desc
 	cmp.w	$a(a0),d0
-	bge.s	.nm
+	bge.s	.s
 	move.w	d0,4(a1)
-	movem.l	(sp)+,d2/a1-a2
+.f:	movem.l	(sp)+,d2/a1-a2
 	rts
-.nm:	movem.l	(sp)+,d2/a1-a2
-	NONMOD	63
+.s:	bsr	tx_scroll
+	bra.s	.f
+
+; 0xd996 : the area of the descriptor goes up by the height h of the font : lines y0 + h to y1 copied to
+; y - h (TM entry 1, x0 to x1), then the lines from y1 - h + 1 filled with colour 2 of the context (0x10a00,
+; TM entry 2), h of them cut at y1 (the last line, y1, not cleared : like the original). a1 = context,
+; a2 = font.
+tx_scroll:
+	movem.l	d2-d7/a1-a4,-(sp)
+	move.l	a1,a4
+	bsr	tx_top
+	move.w	d0,d7			; h
+	move.w	(a4),p_desc
+	clr.w	p_dclip
+	bsr	surface
+	movem.w	s_clip,d4-d6/a3		; x0, y0, x1, y1 (a3.w)
+	sub.w	d4,d6			; width - 1
+	move.w	d5,d3
+	add.w	d7,d3			; y = y0 + h
+.c:	cmp.w	a3,d3
+	bgt.s	.e
+	move.w	d4,d1
+	move.w	d3,d2
+	bsr	pixel_addr_raw
+	move.l	a0,a1			; source
+	sub.w	d7,d2
+	move.w	d4,d0
+	add.w	d6,d0
+	bsr	pixel_addr
+	move.w	d6,d0
+.cb:	move.b	(a1)+,(a0)+
+	dbra	d0,.cb
+	addq.w	#1,d3
+	bra.s	.c
+.e:	move.w	a3,d3
+	sub.w	d7,d3
+	addq.w	#1,d3		; y = y1 - h + 1
+	move.w	d7,d5			; k = h, minus 1 if y + h > y1
+	move.w	d3,d0
+	add.w	d7,d0
+	cmp.w	a3,d0
+	ble.s	.k
+	subq.w	#1,d5
+.k:	tst.w	d5
+	ble.s	.f
+.l:	move.w	d4,d1
+	move.w	d3,d2
+	move.w	d4,d0
+	add.w	d6,d0
+	bsr	pixel_addr
+	move.w	d6,d0
+	moveq	#0,d1
+	move.b	$b(a4),d1
+	bsr	fill_bytes
+	addq.w	#1,d3
+	subq.w	#1,d5
+	bne.s	.l
+.f:	move.w	d3,$80DA(a5)		; (variables of 0x10a00 : the line, the lines left)
+	clr.w	$80DC(a5)
+	movem.l	(sp)+,d2-d7/a1-a4
+	rts
 
 ; 0xd8f2 : character d0.b (13 : return, 10 : next line). Keeps d2-d7/a2-a6.
 tx_chr:
@@ -587,7 +646,7 @@ tx_width_chr:
 	rts
 
 ; 0xd596 / 0xd5a9 : paragraph, string d0.l (far pointer) ; alignment [ctx + $10] : 0
-; left, 1 right, 2 centre, other : not modelled. Variables of the original (DGROUP) : 80E2
+; left, 1 right, 2 centre, other : justified. Variables of the original (DGROUP) : 80E2
 ; (string), 80E6 (position), 80E8 / 80EA (line), 80EC / 80EE (x0, x1), 80F0 (alignment), 80F3
 ; (room), 80F5 (width).
 txt_paragraph:
@@ -687,7 +746,7 @@ txt_paragraph:
 	add.w	d1,2(a4)
 	bra.s	.tr
 .c0:	tst.b	d0
-	bne.s	.nm
+	bne	.jus
 .tr:	cmp.w	$80EA(a5),d6		; characters of the line
 	bhs.s	.tf
 	move.b	(a3,d6.l),d0
@@ -711,8 +770,80 @@ txt_paragraph:
 	bra.s	.sp
 .f:	movem.l	(sp)+,d2-d7/a2-a4
 	rts
-.nm:	movem.l	(sp)+,d2-d7/a2-a4
-	NONMOD	64
+; justified (0xd72f) : not the last line of the paragraph, nor one that does not fit : the spaces at its
+; start, then its first word, as they are ; the room left shared between the next spaces (quotient 80F2,
+; one more pixel for the first ones : remainder 80F1)
+.jus:	move.w	$80F5(a5),d1
+	cmp.w	$80F3(a5),d1
+	bhs	.tj
+	moveq	#0,d0
+	move.w	$80EA(a5),d0
+	move.b	-1(a3,d0.l),d1
+	beq	.tj
+	cmp.b	#10,d1
+	beq	.tj
+.js:	moveq	#0,d6			; the spaces
+	move.w	$80E8(a5),d6
+	cmp.b	#' ',(a3,d6.l)
+	bne.s	.jw
+	bsr.s	.jc
+	bra.s	.js
+.jw:	moveq	#0,d6			; the word
+	move.w	$80E8(a5),d6
+	cmp.b	#' ',(a3,d6.l)
+	beq.s	.jn
+	bsr.s	.jc
+	bra.s	.jw
+.jc:	move.b	(a3,d6.l),d0		; character d6 written, 80F5 minus its width, 80E8 + 1
+	bsr	tx_chr
+	move.b	(a3,d6.l),d0
+	bsr	tx_width_chr
+	sub.w	d0,$80F5(a5)
+	addq.w	#1,$80E8(a5)
+	rts
+.jn:	move.w	$80EE(a5),d4		; room left : x1 - x + 1 - 80F5
+	sub.w	2(a4),d4
+	addq.w	#1,d4
+	sub.w	$80F5(a5),d4
+	moveq	#0,d2			; spaces of the rest
+	moveq	#0,d6
+	move.w	$80E8(a5),d6
+.jk:	cmp.w	$80EA(a5),d6
+	bhs.s	.jq
+	cmp.b	#' ',(a3,d6.l)
+	bne.s	.jk2
+	addq.w	#1,d2
+.jk2:	addq.w	#1,d6
+	bra.s	.jk
+.jq:	and.w	#$ff,d2			; (div cl)
+	beq.s	.tj
+	and.l	#$ffff,d4
+	divu	d2,d4
+	move.b	d4,$80F2(a5)
+	swap	d4
+	move.b	d4,$80F1(a5)
+	moveq	#0,d6
+	move.w	$80E8(a5),d6
+.jt:	cmp.w	$80EA(a5),d6
+	bhs	.tf
+	move.b	(a3,d6.l),d3
+	beq	.tf
+	move.b	d3,d0
+	bsr	tx_chr
+	cmp.b	#' ',d3
+	bne.s	.jt2
+	moveq	#0,d0
+	move.b	$80F2(a5),d0
+	add.w	d0,2(a4)
+	tst.b	$80F1(a5)
+	beq.s	.jt2
+	subq.b	#1,$80F1(a5)
+	addq.w	#1,2(a4)
+.jt2:	addq.w	#1,d6
+	bra.s	.jt
+.tj:	moveq	#0,d6			; the line as it is, from 80E8
+	move.w	$80E8(a5),d6
+	bra	.tr
 
 ; 0x7597 : paragraph of a string of the DGROUP d0.w with context d1.w at (d2.w, d3.w), alignment
 ; d4.b ; +$C and +$10 of the context given back afterwards.

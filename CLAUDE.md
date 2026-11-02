@@ -74,6 +74,9 @@ Old (French) names -> new : `docs/english-names.txt`.
   screen, DAC compared after each piece of the original ; `-p` from the preparation, `-t` the mouse
   aims and fires, `-w` pauses between the waves, `-n` player placed at the chosen navigation point every
   100 steps, `-r` radio message forced every 60 ; 0 gap expected ; docs/analysis.md "Cockpit").
+  `check_text.py [scroll|para|scroll68|para68|all] [N [SEED]]` : the text area's scrolling and the paragraph
+  (justified included) : original / model, 68030 / model, random cases, 0 different expected. Exits :
+  "Data error n" (`DATAERR` : the files not those expected), "Internal error n" (`INTERR` : the port).
   **`bench.py [TICKS] [-s script] [-p states.npz] [-i folder]`** : the whole WC.EXE in Unicorn
   (minimal DOS/BIOS, deterministic 60 Hz clock, scripted keyboard and mouse, VGA captures) ;
   `-p` : DGROUP at each flight step, read by `state.py states.npz [STEP...]` ; path up to the

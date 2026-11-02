@@ -422,11 +422,16 @@ boundary without effect (only the writes of the model are then compared).
   0x109b2 : into the buffer of the context) ; character 0xd8f2 (TM entry 0 : direct copy if the
   colours of the context are those of the font, otherwise recolouring through the table of the driver,
   0xFF transparent ; new line before x1) ; paragraph 0xd5a9 (lines broken at the spaces,
-  left / right / centre ; justified : outside the model).
+  left / right / centre ; justified `0xd72f` : the spaces at the start and the first word as they are,
+  then the room left shared between the next spaces, the quotient `80F2` each and one more pixel for the
+  first ones, the remainder `80F1` ; not the last line of a paragraph nor one that does not fit) ; new line
+  `0xd955` at the bottom of the area : the area scrolls up by the font's height (`0xd996` : TM entry 1 copies a
+  line, entry 2 fills one ; the lines from y1 - h + 1 filled with colour 2, cut at y1 : the last line, y1, not
+  cleared ; y kept).
 - **Drivers** (TM.DRV, entry k = word k + 1 of its table) : 0 character, 5 DAC register, 6 image
   without scale, 7 / 8 save / restore of the rectangle of an image, 9 erasing of this
   rectangle, 11 filled clipping, 12 point, 13 read of a point (0xFF00 + colour, 0xFFFF
-  outside), 14 segment (horizontal, vertical, oblique unclipped ; oblique clipped : outside the model),
+  outside), 14 segment (horizontal, vertical, oblique ; clipped : `0x3ce7`),
   17 filled rectangle, 18 frame ; SUPERTM : 0 drawing, 1 erasing, 2 bounding box, 3 copy of
   the view by segments.
 - **Peculiarities reproduced** : uninitialised `si` read by 0x2deda (register of 0x6e29 : [8501]
@@ -853,7 +858,7 @@ what the original does between the choice of the opponent and the first step, an
   The model stores the local variables of the original in `FC00` (context, frame, texts) : the
   pointers `80CC` / `80E2` to the stack of the original are accepted.
 - **Limits** : a message longer than the screen (`"Wait for Tiger's Claw"`) makes the text scroll
-  (`0xd996`, not modelled).
+  (`0xd996`, see Texts).
 
 ### Briefing (2026-10-26)
 - **`BRIEFING.000`** : block 4 x series + number (Enyo 1 : block 4) ; at the head, 10 offsets (long
@@ -870,7 +875,8 @@ what the original does between the choice of the opponent and the first step, an
 - **Codes** (`0x355e4`, jump table from A to W) : `$C` callsign, `$N` / `$P` name, `$R` rank, `$S`
   series (`9574`), `$T` time (`[9556]` : bytes hour, minutes, `%02d:%02d`), `$D` date (`[9558]` :
   day, year, `%03d.%03d` of the year then of the day), `$E` (`12E8`, `12E6`), `$K` / `$L` (kills :
-  `9E12`, `9E16`), `$A` (medal, `1418`), `$W` (`986A`) ; other : nothing.
+  `9E12`, `9E16`), `$A` (medal, `1418`), `$W k` (the string `[986A + 2 k]`, k the next character : `'0' + n` gives `98CA + 2 n`, the name of
+  pilot n ; not used by the Vega campaign's texts) ; other : nothing.
 - **Date and time of the campaign** : `C274` (day 110, year 2654) and `C278` (6 h 00), copied at
   startup from the DGROUP of the file (`17FC`), just before the pilot records (`180C`) ;
   `[9556]` = `C278`, `[9558]` = `C274`.
@@ -887,6 +893,10 @@ what the original does between the choice of the opponent and the first step, an
   head, number of images, table of the images per frame), angles per frame `14E8 + 0x18 p + 2 f`,
   offsets `1428` / `1488 + 0xC p + f` : heads and bodies scaled by SUPERTM (`[7A8A]`).
   Background of the close-ups according to the 3rd byte of the line (`[1659]`, table of `0x357c2`).
+  The dispatcher's two tables (preparation, `cs:0x1cd9`, 60 entries ; animation, `cs:0x1c73`, 51) : scenes
+  18, 19, 31 to 49 have no preparation (the previous scene goes on, like beyond 0x3b) ; the animation's
+  default (and before any scene, `si` = -2) is the close-up's (`0x4a0:0x2f`). The Vega campaign's lines use
+  none of them.
 - **Check** (`check_scenes.py`) : first image of each scene (at the moment of its first
   copy to the screen), model on the memory of the original : 16 scenes out of 16 identical (pixels
   drawn ; 129 transparent pixels of the room keep in the original the previous contents).

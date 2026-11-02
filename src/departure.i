@@ -71,7 +71,7 @@ size_image:
 	move.l	(sp)+,d2
 	rts
 .nm:	move.l	(sp)+,d2
-	NONMOD	100
+	DATAERR	100
 
 ; --- text contexts -----------------------------------------------------------------------------------
 ; 0x74e5 : context d0.w, font d1.w (block of file 0, kept at 9EB4 + 4 n), colours d2.b, d3.b
@@ -791,7 +791,7 @@ images_block:
 	beq.s	.ok
 .n:	lea	16(a0),a0
 	dbra	d2,.e
-	NONMOD	107
+	INTERR	107			; (a special block missing from images.bin)
 .ok:	move.l	8(a0),d0
 	move.l	disp_images,a0
 	add.l	d0,a0

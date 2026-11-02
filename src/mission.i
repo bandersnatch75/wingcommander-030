@@ -69,7 +69,7 @@ f_3e96f:
 	cmp.w	4(a2),d2		; block
 	beq	.tt
 .ts:	dbra	d1,.t
-	NONMOD	120			; unknown size of a block
+	DATAERR	120			; unknown size of a block
 .tt:	cmp.l	d4,d3
 	bge	.n
 	handle	2(a2),4(a2),d1
@@ -201,7 +201,7 @@ f_307f9:
 	bgt.s	.outside
 	cmp.w	#-1,d4
 	bge.s	.inside
-.outside:	NONMOD	143			; class outside the table
+.outside:	DATAERR	143			; class outside the table
 .inside:	mulu.w	#$d,d1
 	lea	$c13a(a5,d1.l),a2
 	tst.l	1(a2)
@@ -368,7 +368,7 @@ f_30afb:
 	blt.s	.o
 .f:	movem.l	(sp)+,d4-d6/a2-a3
 	rts
-.outside:	NONMOD	143			; class outside the table
+.outside:	DATAERR	143			; class outside the table
 .ast:	dc.w	$5b9b,$5970,$5b2c,$5abd,$5a4e,$59df,$5901
 
 ; d0.w = screen, d1.w = mode : mode of a cockpit screen (stack reset) (0x22048).
@@ -463,7 +463,7 @@ views_cockpit:
 	move.w	(a0)+,d2
 	add.l	d2,a0
 .ts:	dbra	d1,.t
-	NONMOD	133			; cockpit missing from the data
+	DATAERR	133			; cockpit missing from the data
 .f:	rts
 
 ; d0.w = v : geometry of view v (0x87c1) : table of the views of the cockpit ([9EB2] : offset of
@@ -575,7 +575,7 @@ F_3601a:
 	add.l	d4,a0
 	dbra	d3,.mb
 .ms:	dbra	d2,.m
-	NONMOD	128			; mission missing from the data
+	DATAERR	128			; mission missing from the data
 .t:	move.l	(sp)+,d4
 	moveq	#6-1,d3
 .c:	moveq	#0,d0

@@ -86,13 +86,42 @@ def retour(m):
     m.sw(c + 2, m.w((m.w(c) & 0xFFFF) + 4))
 
 
+def scroll(m):
+    """0xd996 : the area of the descriptor goes up by the height h of the font : each line y from y0 + h to y1
+    copied to y - h (TM entry 1, 0x4a66 : x0 to x1), then the lines from y1 - h + 1 filled with colour 2 of the
+    context (0x10a00 : TM entry 2, 0x4a3f), h of them cut at y1 : the last line (y1) is not cleared."""
+    from pc import Surface
+    c = ctx(m)
+    d = m.w(c) & 0xFFFF
+    s = Surface(m, d)
+    x0, y0, x1, y1 = (s16(v) for v in s.clip)
+    h = m.fw(font(m))
+    n = x1 - x0 + 1
+    y = y0 + h
+    while y <= y1:
+        a, b = s.addr(x0, y), s.addr(x0, y - h)
+        m.ram[b:b + n] = m.ram[a:a + n]
+        y += 1
+    y = y1 - h + 1
+    k = h - 1 if y + h > y1 else h
+    col = m.b(c + 0xB) & 0xFF
+    for _ in range(k):
+        a = s.addr(x0, y)
+        m.ram[a:a + n] = bytes([col]) * n
+        y += 1
+    m.sw(0x80DA, y)                       # (its variables : the line, the lines left)
+    m.sw(0x80DC, 0)
+
+
 def new_line(m):
-    """0xd955 : x = x0 ; y += height of the font, or scrolling of the area (0xd996, outside the model)."""
+    """0xd955 : x = x0 ; y += height of the font, or (the bottom of the area reached) the area scrolls (0xd996),
+    y kept."""
     retour(m)
     c = ctx(m)
     y = m.w(c + 4) + m.fw(font(m))
     if y >= m.w((m.w(c) & 0xFFFF) + 0xA):
-        raise ia.NotModelled("scrolling of the text (0xd996)")
+        scroll(m)
+        return
     m.sw(c + 4, y)
 
 
@@ -206,10 +235,49 @@ def _write(m, fmt, args, output):
             output(k)
 
 
+def justified(m, c, chr__, width):
+    """0xd72f : a justified line (not the last one of the paragraph, nor one that does not fit) : the spaces at
+    its start, then its first word, written as they are (80E8 advances, 80F5 minus their widths) ; the room
+    left (x1 - x + 1 - 80F5) shared between the spaces of the rest : each one gets the quotient (80F2) more,
+    the first ones (remainder, 80F1) one more pixel. -> False : the line written as it is by the caller (no
+    space left, or a line not to justify)."""
+    end = m.w(0x80EA) & 0xFFFF
+    if (m.w(0x80F5) & 0xFFFF) >= (m.w(0x80F3) & 0xFFFF) or chr__(end - 1) in (0, 10):
+        return False
+    for stop in (False, True):            # (the spaces, then the word)
+        while True:
+            si = m.w(0x80E8) & 0xFFFF
+            al = chr__(si)
+            if (al == 0x20) == stop:
+                break
+            chr_(m, al)
+            m.sw(0x80F5, m.w(0x80F5) - width(al))
+            m.sw(0x80E8, si + 1)
+    dx = (m.w(0x80EE) - m.w(c + 2) + 1 - m.w(0x80F5)) & 0xFFFF
+    begin = m.w(0x80E8) & 0xFFFF
+    n = sum(1 for i in range(begin, end) if chr__(i) == 0x20) & 0xFFFF
+    if n == 0:
+        return False
+    q, r = dx // (n & 0xFF), dx % (n & 0xFF)          # (div cl : a quotient beyond 255 would stop the PC)
+    m.sb(0x80F1, r)
+    m.sb(0x80F2, q)
+    for i in range(begin, end):
+        al = chr__(i)
+        if al == 0:
+            break
+        chr_(m, al)
+        if al == 0x20:
+            m.sw(c + 2, m.w(c + 2) + (q & 0xFF))
+            if m.b(0x80F1) & 0xFF:
+                m.sb(0x80F1, m.b(0x80F1) - 1)
+                m.sw(c + 2, m.w(c + 2) + 1)
+    return True
+
+
 def paragraph(m, p):
     """0xd596 / 0xd5a9 : string p (far pointer) in lines cut at the spaces before x1 of the
-    descriptor ; alignment [ctx + 0x10] : 0 left, 1 right, 2 centre, other : justified (outside
-    the model). Work variables of the original : 80E2 (string), 80E6 (position), 80E8 / 80EA (start,
+    descriptor ; alignment [ctx + 0x10] : 0 left, 1 right, 2 centre, other : justified
+    (0xd72f). Work variables of the original : 80E2 (string), 80E6 (position), 80E8 / 80EA (start,
     end of the line), 80EC / 80EE (x0, x1), 80F0 (alignment), 80F3 (room), 80F5 (width)."""
     c = ctx(m)
     m.sw(0x80E2, p)
@@ -268,12 +336,13 @@ def paragraph(m, p):
         elif al == 2:
             if chr__(begin) != 0 and span <= place:
                 m.sw(c + 2, m.w(c + 2) + ((place - span + 1) & 0xFFFF) // 2)
-        elif al != 0:
-            raise ia.NotModelled("paragraph justifie (0xd72f)")
-        for i in range(begin, m.w(0x80EA) & 0xFFFF):
-            if chr__(i) == 0:
-                break
-            chr_(m, chr__(i))
+        elif al != 0 and justified(m, c, chr__, width):
+            begin = None
+        if begin is not None:
+            for i in range(m.w(0x80E8) & 0xFFFF, m.w(0x80EA) & 0xFFFF):
+                if chr__(i) == 0:
+                    break
+                chr_(m, chr__(i))
         si = m.w(0x80EA) & 0xFFFF
         m.sw(0x80E6, si)
         al = chr__(si - 1)

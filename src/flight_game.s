@@ -548,8 +548,16 @@ main:
 .m0:
 	lea	msg_ae(pc),a1
 	move.w	d0,nm_code
-.m1:	bsr	copy_str
+.m1:	move.w	nm_code,d1		; (DATAERR, INTERR : the data or the port, not a branch of the game)
+	btst	#14,d1
+	beq.s	.m1i
+	lea	msg_data(pc),a1
+.m1i:	btst	#13,d1
+	beq.s	.m1c
+	lea	msg_int(pc),a1
+.m1c:	bsr	copy_str
 	move.w	nm_code,d0
+	and.w	#$1fff,d0
 	bsr	utoa
 .m2:	lea	msg_turns(pc),a1
 	bsr	copy_str
@@ -3662,6 +3670,8 @@ st_dtime:	ds.l	1		; (ticks of 200 Hz of the drawn steps)
 	section	text
 	endc
 msg_nm:		dc.b	"Branch not modelled ",0
+msg_data:	dc.b	"Data error ",0
+msg_int:	dc.b	"Internal error ",0
 msg_esc:	dc.b	"Quit (Esc)",0
 msg_ae:		dc.b	"End of the flight : AE = ",0
 msg_turns:	dc.b	", turns : ",0
