@@ -9,7 +9,8 @@
 # Usage : check_pc.py [-p] [-t] [-w] [-n] [-r] [-k N:KEY,...] [-s SCRIPT] [-i FOLDER] [OPPONENT] [STEP [SEED]] [SITE...]
 # (-s tools-py/wc/scripts/campaign.txt : first mission of the campaign ; -n : every 100 steps,
 # player placed near the chosen navigation point (660D) : arrival 0x22bb7 ; -r : every 60 steps,
-# radio message waiting (D236 + k, 0 to 10) for a random ship k : 0x26230 ; -k : keys at step N)
+# radio message waiting (D236 + k, 0 to 10) for a random ship k : 0x26230 ; -k : keys at step N ; "N:dmgSL" :
+# the player's system S damaged to level L at step N, D24C + S)
 import random
 import struct
 import sys
@@ -372,7 +373,11 @@ def main():
                 k = rnd.choice(ks)
                 mu.mem_write(ds * 16 + 0xD236 + k, bytes([rnd.randint(0, 10)]))
         while step_keys and b.step >= p0 + step_keys[0][0]:
-            b.press(step_keys.pop(0)[1])
+            k_ = step_keys.pop(0)[1]
+            if k_.startswith("dmg"):         # "N:dmgSL" : the player's system S damaged to level L (D24C + S)
+                mu.mem_write(ds * 16 + 0xD24C + int(k_[3]), bytes([int(k_[4])]))
+            else:
+                b.press(k_)
         if b.ticks % 50 == 0:
             hook()
         if shot:

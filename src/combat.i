@@ -513,6 +513,89 @@ F_2c9c0:
 	move.l	#$221a9,d0
 	bsr	call_display
 .f:	LEAVE
+; d0.w = cur -> d0.w = the gun type after cur among the guns (ship_class +2 = 8) of the player's slots (0x24e80) :
+; the first gun type if cur is not one (or 0x80) ; after the last type 0x80 (all the guns), unless only one type
+gun_24e80:
+	movem.l	d3-d7/a0,-(sp)
+	move.w	d0,d7			; cur
+	moveq	#-1,d6			; the first gun type
+	moveq	#0,d5			; cur found
+	move.b	$C472(a5),d4
+	ext.w	d4
+	lea	$C473(a5),a0
+	bra.s	.t
+.l:	move.w	(a0),d3			; type
+	move.w	d3,d0
+	mulu	#$6F,d0
+	cmp.w	#8,$49DE(a5,d0.l)
+	bne.s	.n
+	cmp.w	#-1,d6
+	bne.s	.c
+	move.w	d3,d6
+.c:	tst.w	d5
+	bne.s	.c2
+	cmp.w	d7,d3
+	bne.s	.n
+	moveq	#1,d5
+	bra.s	.n
+.c2:	cmp.w	d7,d3
+	beq.s	.n
+	move.w	d3,d0
+	bra.s	.r
+.n:	addq.l	#5,a0
+.t:	dbra	d4,.l
+	move.w	d6,d0
+	tst.w	d5
+	beq.s	.r
+	cmp.w	d7,d6
+	beq.s	.r
+	move.w	#$80,d0
+.r:	movem.l	(sp)+,d3-d7/a0
+	rts
+
+; d0.w = t : the player's guns of type t (0x80 : all) ready (+5 = 0), the others not (1) -> d0.w = t, or -1 if
+; none (0x24f0c)
+gun_24f0c:
+	movem.l	d3-d5/a0,-(sp)
+	moveq	#0,d5
+	move.b	$C472(a5),d4
+	ext.w	d4
+	lea	$C473(a5),a0
+	bra.s	.t
+.l:	move.w	(a0),d3
+	move.w	d3,d1
+	mulu	#$6F,d1
+	cmp.w	#8,$49DE(a5,d1.l)
+	bne.s	.n
+	cmp.w	d0,d3
+	beq.s	.y
+	cmp.w	#$80,d0
+	beq.s	.y
+	move.b	#1,4(a0)
+	bra.s	.n
+.y:	clr.b	4(a0)
+	moveq	#1,d5
+.n:	addq.l	#5,a0
+.t:	dbra	d4,.l
+	tst.w	d5
+	bne.s	.r
+	moveq	#-1,d0
+.r:	movem.l	(sp)+,d3-d5/a0
+	rts
+
+; 0x24f77 : G again (the left screen in the weapons) : the next gun type (6630) ; the screen redrawn (0x221a9(0))
+F_24f77:
+	move.w	$6630(a5),d0
+	bsr	gun_24e80
+	bsr	gun_24f0c
+	move.w	d0,$6630(a5)
+	moveq	#0,d0
+	bsr	F_22029
+	cmp.w	#1,d0
+	bne.s	.f
+	clr.w	$CA46(a5)		; (0x221a9(0) : rd_221a9)
+.f:	rts
+
 ; d0.w = t : chosen weapon of the player (6632, 0x24fad) : without a choice, the first of type t (t = -1 :
 ; none), else the first that is not a gun ; with a choice, the next one (looping) that
 ; is neither a gun nor of the same type (byte +5 : 1 the old one, 0 the new one) ; display 0x221a9

@@ -72,8 +72,8 @@ program converts again by itself.
     slows down in a fight like the original did.
   - Music and sound effects on a Roland MT-32.
 
-Not there yet: the damage screen (D), the
-joystick (the joypad works), the sound without an MT-32. When the game reaches something not
+Not there yet: the joystick (the joypad works), the sound without an
+MT-32. When the game reaches something not
 done yet, it goes back to the desktop with the message "Branch not
 modelled" and a number. If it crashes, it goes back to the desktop with
 "Exception", a number and two addresses: please note that line.
@@ -93,6 +93,8 @@ Those of the PC version (see its manual): keyboard and mouse. The main ones:
   A                         autopilot
   C, then 1-9               radio
   N                         navigation map
+  W, G, T, D                the cockpit's screens: weapons, guns, target,
+                            damage report (again: the next one)
   F1-F7, F9                 views
   P                         pause (a key: go on)
   Help                      the PC's F12: the game frozen until F9

@@ -114,8 +114,6 @@ F_24c6d:
 	ENTER
 	move.w	d0,d4
 	move.w	d1,d5
-	cmp.w	#2,d5
-	beq	.f
 	tst.w	$6624(a5)
 	bne	.f
 	moveq	#3,d0
@@ -153,11 +151,21 @@ F_24c6d:
 	bsr	rd_25dc4
 	bra.s	.f
 .s1:	cmp.w	#1,d5
-	bne.s	.f
+	bne.s	.s2
 	cmp.b	#$22,KEY(a5)
-	beq.s	.f
-	moveq	#-1,d0
+	bne.s	.w
+	bsr	F_24f77			; G : the next gun
+	bra.s	.f
+.w:	moveq	#-1,d0			; W : the next weapon
 	bsr	F_24fad
+	bra.s	.f
+.s2:	cmp.w	#2,d5			; D : the next damaged system at once
+	bne.s	.s3
+	clr.w	$8DF2(a5)
+	bra.s	.f
+.s3:	cmp.w	#3,d5			; T : the next target
+	bne.s	.f
+	bsr	tgt_24022
 .f:	LEAVE
 .nm:	move.w	d4,d0			; (damaged : the noise, mode 0 : 0x222fa)
 	moveq	#$17,d1

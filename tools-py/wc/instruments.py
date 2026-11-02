@@ -70,6 +70,29 @@ def F_23f78(m):
     return enemy
 
 
+def F_24022(m):
+    """T again (the right screen in the targetting) : the candidates (0x23f78), the one after the target
+    (C284) in their list (looping ; the first if the target is not there) ; with an enemy among them, the
+    friends (team of the player, BE94) skipped ; none : no target ; a new target : 6638 = -1."""
+    old = s8(m.b(0xC284))
+    enemy = F_23f78(m)
+    n = s8(m.b(0x6649))
+    if n == 0:
+        m.sb(0xC284, 0xFF)
+    else:
+        k = 0
+        while k < n and m.b(0xD240 + k) != m.b(0xC284):
+            k += 1
+        while True:
+            k = (k + 1) % n
+            t = m.b(0xD240 + k)
+            m.sb(0xC284, t)
+            if not enemy or m.w(TEAM + 2 * s8(t)) != m.w(TEAM):
+                break
+    if s8(m.b(0xC284)) != old:
+        m.sw(0x6638, -1)
+
+
 def F_2229e(m):
     sound(m, 0x60E, m.ds, 0, 0x7F, 0x64, 1, 1)
 
@@ -577,9 +600,14 @@ def F_24a1f_left(m):
     if mode == 1:
         if new:
             F_225d3(m)
+    elif mode == 2:                          # D : the damage report
+        if new:
+            F_25100(m)
+        else:
+            F_2523f(m)
     elif mode == 0:                          # damaged : the noise
         F_249ca(m, 0)
-    elif mode in (2, 8):
+    elif mode == 8:
         raise ia.NotModelled("screen 0, mode %d" % mode)
     if ia.F_22029(m, 0) == 0:
         m.sl(0x8D2B, 0)
@@ -1108,6 +1136,90 @@ def F_225d3(m):
                    s16(m.w(0x8DE8) + m.w(0x6454 + 4 * e)), m.l(0xA864), idx)
         n += 1
         si += 5
+
+
+# --- damage report (mode 2 of screen 0, key D) ----------------------------------------------------------
+DAMAGE = 0xD24C                          # damage of the player's 9 systems (0 : none ; 1 to 4 : Light... Destroyed)
+
+
+def _damaged(m):
+    return sum(1 for k in range(9) if s8(m.b(DAMAGE + k)) >= 1)
+
+
+def F_25100(m):
+    """Left screen, mode 2 : the systems damaged counted (8DF7) ; title "DAMAGE REPORT" (0x9EC, centred), line ;
+    none : "NO INTERNAL / DAMAGE" (0x9FA) from y0 + 0x14 ; else the silhouette of the ship (image 0 of [A864] at
+    8DE6 / 8DE8, like the weapons), the cycle started (8DF2 = 1, 8DEA = 1), "%d Unit%c Damaged" at the bottom of
+    the screen (0x2232d, colour 2E1C, blinking -1)."""
+    m.sw(0x8DF4, 0)
+    n = _damaged(m)
+    m.sb(0x8DF7, n)
+    F_2211a(m, 0)
+    T.F_7597(m, 0x9F02, m.w(0x9F3A), m.w(0x9F3C), 0x9EC, 2)
+    y = s16(m.w(0x9F3C) + 6)
+    P.tm_line(m, 0x9F36, s16(m.w(0x9F3A) + 2), y, s16(m.w(0x9F3E) - 2), y, byte(m, 0x2E1C))
+    if n == 0:
+        T.F_7597(m, 0x9F02, m.w(0x9F3A), s16(m.w(0x9F3C) + 0x14), 0x9FA, 2)
+        return
+    k = s8(m.b(0xBFF4))
+    m.sw(0x8DE6, m.w(0x9F3A) + m.w(0x64CE + 4 * k))
+    m.sw(0x8DE8, m.w(0x9F3C) + m.w(0x64D0 + 4 * k))
+    P.tm_image(m, 0x9F36, m.w(0x8DE6), m.w(0x8DE8), m.l(0xA864), 0)
+    m.sw(0x8DF2, 1)
+    m.sw(0x8DEA, 1)
+    import cockpit
+    cockpit.F_2232d(m, b"%d Unit%c Damaged" % (n, 0x20 if n == 1 else 0x73), byte(m, 0x2E1C), -1)
+
+
+def F_2523f(m):
+    """Left screen, mode 2, the next images : the count changed : redrawn (0x221a9(0)) ; else, each 0x19 images
+    (8DF2), the next damaged system (8DF0, looping) : "%s\nDamage: %s" (its name [94E + 2 k], its level [969 + 2
+    level] ; 8DA0) centred from (x0 + 1, y0 + 7), its part of the silhouette (image [960 + k] of [A864] at
+    8DE6 / 8DE8 + [92A + 4 k] : 8DEC / 8DEE ; the screen under it kept in [926]), a line from (x0 + 0x24, y0 +
+    0x16) to it (colour 0xA9) ; 2 images later all of it rubbed out (the part given back, the text and the line
+    in 2E16) ; 8DEA alternates."""
+    old = s8(m.b(0x8DF7))
+    n = _damaged(m)
+    m.sb(0x8DF7, n)
+    if n != old:
+        import radio
+        radio.F_221a9(m, 0)
+        return
+    if n == 0:
+        return
+    m.sw(0x8DF2, m.w(0x8DF2) - 1)
+    if s16(m.w(0x8DF2)) > 0:
+        return
+    x0, y0 = m.w(0x9F3A), m.w(0x9F3C)
+    if m.w(0x8DEA) == 1:
+        m.sw(0x8DF2, 0x19)
+        k, lvl = s8(m.b(0x8DF0)), 0
+        for _ in range(9):
+            k += 1
+            if k >= 9:
+                k = 0
+            lvl = s8(m.b(DAMAGE + k))
+            if lvl >= 1:
+                m.sb(0x8DF0, k)
+                break
+        sy = s8(m.b(0x8DF0))
+        t = b"%s\nDamage: %s\0" % (T.string_near(m, m.w(0x94E + 2 * sy)), T.string_near(m, m.w(0x969 + 2 * lvl)))
+        m.d[0x8DA0:0x8DA0 + len(t)] = t
+        T.F_7597(m, 0x9F02, s16(x0 + 1), s16(y0 + 7), 0x8DA0, 2)
+        m.sb(0x8DF6, m.b(0x960 + sy))
+        m.sw(0x8DEC, m.w(0x92A + 4 * sy) + m.w(0x8DE6))
+        m.sw(0x8DEE, m.w(0x92C + 4 * sy) + m.w(0x8DE8))
+        P.tm_save(m, 0x9F36, m.l(0x926), m.w(0x8DEC), m.w(0x8DEE), m.l(0xA864), s8(m.b(0x8DF6)))
+        P.tm_line(m, 0x9F36, s16(x0 + 0x24), s16(y0 + 0x16), m.w(0x8DEC), m.w(0x8DEE), 0xA9)
+        P.tm_image(m, 0x9F36, m.w(0x8DEC), m.w(0x8DEE), m.l(0xA864), s8(m.b(0x8DF6)))
+    else:
+        P.tm_restore(m, 0x9F36, m.l(0x926), m.w(0x8DEC), m.w(0x8DEE), m.l(0xA864), s8(m.b(0x8DF6)))
+        m.sb(0x9F0C, m.b(0x2E16))
+        T.F_7597(m, 0x9F02, s16(x0 + 1), s16(y0 + 7), 0x8DA0, 2)
+        m.sb(0x9F0C, m.b(0x2E1C))
+        P.tm_line(m, 0x9F36, s16(x0 + 0x24), s16(y0 + 0x16), m.w(0x8DEC), m.w(0x8DEE), byte(m, 0x2E16))
+        m.sw(0x8DF2, 2)
+    m.sw(0x8DEA, 0 if m.w(0x8DEA) else 1)
 
 
 # --- cockpit at the start of a stage (0x3ea73) --------------------------------------------------------

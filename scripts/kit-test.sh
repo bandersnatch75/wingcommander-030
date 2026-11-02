@@ -128,6 +128,9 @@ V24 The campaign after Enyo (since 2026-11-01 : the 40 missions in WCDATA\MISSIO
     carriers) fire their lasers and flak, ships jump in, ambushes appear ; a "Branch not modelled n" : note n.
     The end of a series (since 2026-11-01) : the medal ceremony, the cinematic of another system, then the next
     series ; after series 12 or 13 the end of the campaign (V29).
+V33 VOL.PRG (a mission, or the TrainSim) : D : the damage report ("NO INTERNAL DAMAGE", or after being hit "n Units
+    Damaged" then each system and its level, a line to its part of the fighter) ; D again : the next one ; G twice
+    (Scimitar, Raptor : two kinds of guns) : the next guns ; T twice with ships in view : the next target.
 V32 VOL.PRG, a mission of the campaign : Help (the PC's F12) : the game frozen until F9 ; L : the target locked or
     not (a sound) ; Ctrl + (several times), Ctrl - : "n FRAMES SKIPPED." in the view, fewer images ; Ctrl V : the box
     "WING COMMANDER VER. F3.1" until a key. Note : a freeze, a message.

@@ -1834,3 +1834,16 @@ in `CLAUDE.md` (Architecture decisions).
   of test, not the game : not changed).
 - **Left** : NONMOD 101 for the other campaign keys the model does not know, 100 (view 8), 107 (debugging keys) ;
   D (the damage screen, 0x24c6d(0, 2)) and the "same mode" of G and T still do nothing.
+
+## 2026-11-02 : the damage report (D), the next gun (G), the next target (T)
+- **Asked by the owner** ("fais les trois"). Model : instruments.py `F_25100`, `F_2523f` (screens : mode 2), `F_24022` ;
+  ia.py `F_24e80`, `F_24f0c`, `F_24f77` ; radio.F_24c6d : mode 2 no longer skipped, the same mode : 1 G / W, 2, 3. 68030 :
+  instruments.i `dmg_25100`, `dmg_2523f`, `tgt_24022` ; combat.i `gun_24e80`, `gun_24f0c`, `F_24f77` ; radio.i F_24c6d.
+  State map : 92A (the parts' places), 94E (the systems' names), 969 (the levels' names), 8DE8, 8DEA, 8DEC / 8DEE,
+  8DF2 / 8DF4 (words).
+- **Checked** : `check_pc.py -k "...:d,...:dmgSL..." gratha 760 1 24bba` (new : `N:dmgSL`, a system damaged at step N) :
+  674 turns, the damage report with its cycle (31 parts drawn, 14 given back, 36 lines), G, W, T : 0 gap against the
+  original ; `check_ia.py -g -q -r "...g..." gratha 230 1 24f77` (4 calls) and `-s scripts/campaign.txt -r "...t..." 200 1
+  24022` (5 calls, the wingman in view) : 0 gap against the original ; aff68 (new :
+  `DMG="t:sl,..."`) 420 turns with D, G, W, T and damage : 0 difference ; Hatari (a campaign flight) : D "DAMAGE
+  REPORT / NO INTERNAL DAMAGE", G the weapons, T the targetting.

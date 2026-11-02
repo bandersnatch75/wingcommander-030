@@ -2056,6 +2056,50 @@ def F_2c9c0(m, i, k):
             m.display(0x221A9)
 
 
+def F_24e80(m, s, cur):
+    """The gun type after cur among the guns (ship_class +2 = 8) of the slots of s : the first gun type if
+    cur is not one (or 0x80) ; after the last type 0x80 (all the guns), unless there is only one type."""
+    first, found = -1, 0
+    for k in range(_s8(m.b(0xC472 + 0x33 * s))):
+        typ = m.w(_weapon(s, k) + 1)
+        if m.w(_class(typ) + 2) != 8:
+            continue
+        if first == -1:
+            first = typ
+        if not found:
+            if typ == cur:
+                found = 1
+        elif typ != cur:
+            return typ
+    if found and first != cur:
+        return 0x80
+    return first
+
+
+def F_24f0c(m, s, t):
+    """The guns of s of type t (0x80 : all) ready (+5 = 0), the others not (1) -> t, or -1 if none."""
+    found = 0
+    for k in range(_s8(m.b(0xC472 + 0x33 * s))):
+        e = _weapon(s, k)
+        typ = m.w(e + 1)
+        if m.w(_class(typ) + 2) != 8:
+            continue
+        if typ == t or t == 0x80:
+            m.sb(e + 5, 0)
+            found = 1
+        else:
+            m.sb(e + 5, 1)
+    return t if found else -1
+
+
+def F_24f77(m):
+    """G again (the left screen in the weapons) : the next gun type (6630) ; the screen redrawn (0x221a9(0))."""
+    m.sw(0x6630, F_24f0c(m, 0, F_24e80(m, 0, m.w(0x6630))))
+    if F_22029(m, 0) == 1:
+        import radio
+        radio.F_221a9(m, 0)
+
+
 def F_24fad(m, t):
     """Chosen weapon of the player (6632) : without a choice, the first of type t (t = -1 : none), else
     the first that is not a gun ; with a choice, the next one (looping) that is neither a

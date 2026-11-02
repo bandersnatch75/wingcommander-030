@@ -185,6 +185,8 @@ FUNCTIONS = {
     0x2F726: (ia.F_2f726, 1, 0), 0x2FE2E: (ia.F_2fe2e, 1, 0), 0x2FE88: (ia.F_2fe88, 0, 0),
     0x28D7B: (ia.F_28d7b, 0, 0), 0x6B06: (ia.F_6b06, 0, 16), 0x6CA0: (ia.F_6ca0, 0, 0),
     0x556C: (ia.F_556c, 0, 0), 0x6BFA: (ia.F_6bfa, 0, 0),
+    # G and T again (0x24c6d) : the next gun, the next target
+    0x24F77: (ia.F_24f77, 0, 0), 0x24022: (lambda m: __import__("instruments").F_24022(m), 0, 0),
 }
 # outside the model, writes recorded then replayed : text, lights, voices, weapon selection of the cockpit,
 # music (0x7eeb)

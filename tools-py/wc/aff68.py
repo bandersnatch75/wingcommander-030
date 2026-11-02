@@ -803,6 +803,11 @@ def main():
         h = (t + 1) * 12 // 5
         m.sl(0x84B4, h)
         u.mu.mem_write(DGROUP + 0x84B4, struct.pack(">L", h))
+        for e_ in env.get("DMG", "").split(","):   # DMG="t:sl,..." : at turn t the player's system s damaged
+            if e_ and int(e_.split(":")[0]) == t:   #  to level l (D24C + s : the damage report, key D)
+                sl = e_.split(":")[1]
+                m.sb(0xD24C + int(sl[0]), int(sl[1]))
+                u.mu.mem_write(DGROUP + 0xD24C + int(sl[0]), bytes([int(sl[1])]))
         if env.get("NEAR") and t == int(env["NEAR"]):   # NEAR=n : near the carrier, it as target (radio :
             place_landing(m, u, int(env.get("NEAR_GAP", "8000")), False)   #  landing requested)
         if land is not None and t == land:      # LANDING=n : player in front of the carrier

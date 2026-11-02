@@ -49,6 +49,46 @@ blinker:
 .f:	rts
 
 ; --- choice of the target (0x240b1) --------------------------------------------------------------------
+; 0x24022 : T again (the right screen in the targetting) : the candidates (0x23f78), the one after the target
+; (C284) in their list (looping ; the first if the target is not there) ; with an enemy among them, the friends
+; (team of the player, BE94) skipped ; none : no target ; a new target : 6638 = -1.
+tgt_24022:
+	movem.l	d4-d7,-(sp)
+	move.b	$C284(a5),d7		; (the target before)
+	bsr	cand_23f78
+	move.w	d0,d6			; (an enemy)
+	move.b	$6649(a5),d5
+	ext.w	d5
+	bne.s	.c
+	st	$C284(a5)
+	bra.s	.e
+.c:	moveq	#0,d4
+.l:	cmp.w	d5,d4
+	bge.s	.n
+	move.b	$D240(a5,d4.w),d0
+	cmp.b	$C284(a5),d0
+	beq.s	.n
+	addq.w	#1,d4
+	bra.s	.l
+.n:	addq.w	#1,d4			; (k + 1) % n
+	ext.l	d4
+	divs.w	d5,d4
+	swap	d4
+	move.b	$D240(a5,d4.w),d0
+	move.b	d0,$C284(a5)
+	tst.w	d6
+	beq.s	.e
+	ext.w	d0
+	add.w	d0,d0
+	move.w	$BE94(a5,d0.w),d0
+	cmp.w	$BE94(a5),d0
+	beq.s	.n
+.e:	cmp.b	$C284(a5),d7
+	beq.s	.f
+	move.w	#-1,$6638(a5)
+.f:	movem.l	(sp)+,d4-d7
+	rts
+
 ; 0x23f78 -> d0 = 1 if a candidate is an enemy
 cand_23f78:
 	movem.l	d4-d6,-(sp)
@@ -1822,6 +1862,235 @@ target_2575d:
 	clr.w	$CA48(a5)		;  image (0x221a9 (1)), the mode kept
 	bra	.f
 
+; --- damage report (mode 2 of screen 0, key D) -------------------------------------------------------------
+DMG_SYS		equ	$D24C		; damage of the player's 9 systems (0 : none ; 1 to 4 : Light... Destroyed)
+
+; -> d0.w = the number of the systems damaged. Modifies d1.
+dmg_count:
+	moveq	#0,d0
+	moveq	#9-1,d1
+.l:	tst.b	DMG_SYS(a5,d1.w)
+	ble.s	.n
+	addq.w	#1,d0
+.n:	dbra	d1,.l
+	rts
+
+; 0x25100 : left screen, mode 2 : the systems damaged counted (8DF7) ; title "DAMAGE REPORT" (0x9EC, centred),
+; line ; none : "NO INTERNAL / DAMAGE" (0x9FA) from y0 + 0x14 ; else the silhouette (image 0 of [A864] at
+; 8DE6 / 8DE8), the cycle started (8DF2 = 1, 8DEA = 1), "%d Unit%c Damaged" at the bottom of the screen
+; (0x2232d, colour 2E1C, blinking -1).
+dmg_25100:
+	ENTER
+	clr.w	$8DF4(a5)
+	bsr	dmg_count
+	move.b	d0,$8DF7(a5)
+	move.w	d0,d7
+	moveq	#0,d0
+	bsr	screen_2211a
+	move.w	#$9EC,d0
+	move.w	#$9F02,d1
+	move.w	$9F3A(a5),d2
+	move.w	$9F3C(a5),d3
+	moveq	#2,d4
+	bsr	txt_7597
+	move.w	#$9F36,p_desc
+	clr.w	p_dclip
+	move.w	$9F3A(a5),d0
+	addq.w	#2,d0
+	move.w	d0,p_x
+	move.w	$9F3C(a5),d0
+	addq.w	#6,d0
+	move.w	d0,p_y
+	move.w	d0,p_y2
+	move.w	$9F3E(a5),d0
+	subq.w	#2,d0
+	move.w	d0,p_x2
+	moveq	#0,d0
+	move.b	$2E1C(a5),d0
+	move.w	d0,p_col
+	bsr	tm_line
+	tst.w	d7
+	bne.s	.d
+	move.w	#$9FA,d0
+	move.w	#$9F02,d1
+	move.w	$9F3A(a5),d2
+	move.w	$9F3C(a5),d3
+	add.w	#$14,d3
+	moveq	#2,d4
+	bsr	txt_7597
+	LEAVE
+.d:	move.b	$BFF4(a5),d0
+	ext.w	d0
+	lsl.w	#2,d0
+	move.w	$9F3A(a5),d1
+	add.w	$64CE(a5,d0.w),d1
+	move.w	d1,$8DE6(a5)
+	move.w	$9F3C(a5),d1
+	add.w	$64D0(a5,d0.w),d1
+	move.w	d1,$8DE8(a5)
+	move.w	#$9F36,p_desc
+	clr.w	p_dclip
+	move.l	$A864(a5),p_img
+	moveq	#0,d0
+	move.w	$8DE6(a5),d1
+	move.w	$8DE8(a5),d2
+	bsr	image_en
+	move.w	#1,$8DF2(a5)
+	move.w	#1,$8DEA(a5)
+	lea	dmg_buf,a0		; "%d Unit%c Damaged" (0xA0E)
+	move.b	d7,d0
+	add.b	#'0',d0
+	move.b	d0,(a0)+
+	lea	.u(pc),a1
+.c:	move.b	(a1)+,(a0)+
+	bne.s	.c
+	move.b	#'s',-10(a0)
+	cmp.w	#1,d7
+	bne.s	.p
+	move.b	#' ',-10(a0)
+.p:	lea	dmg_buf,a0
+	moveq	#0,d2
+	move.b	$2E1C(a5),d2
+	moveq	#-1,d3
+	bsr	disp_2232d
+	LEAVE
+.u:	dc.b	" Unit_ Damaged",0
+	even
+
+; 0x2523f : left screen, mode 2, the next images : the count changed : redrawn (0x221a9(0)) ; else, each 0x19
+; images (8DF2), the next damaged system (8DF0, looping) : "%s\nDamage: %s" (0xA42 : its name [94E + 2 k], its
+; level [969 + 2 level] ; in 8DA0) centred from (x0 + 1, y0 + 7), its part of the silhouette (image [960 + k]
+; of [A864] at 8DE6 / 8DE8 + [92A + 4 k] : 8DEC / 8DEE ; the screen under it kept in [926]), a line from (x0 +
+; 0x24, y0 + 0x16) to it (colour 0xA9) ; 2 images later all of it rubbed out (the part given back, the text and
+; the line in 2E16) ; 8DEA alternates.
+dmg_2523f:
+	ENTER
+	move.b	$8DF7(a5),d6
+	ext.w	d6
+	bsr	dmg_count
+	move.b	d0,$8DF7(a5)
+	cmp.w	d6,d0
+	beq.s	.s
+	moveq	#0,d0
+	bsr	rd_221a9
+	LEAVE
+.s:	tst.w	d0
+	beq	.f
+	subq.w	#1,$8DF2(a5)
+	bgt	.f
+	cmp.w	#1,$8DEA(a5)
+	bne	.off
+	move.w	#$19,$8DF2(a5)
+	move.b	$8DF0(a5),d4		; the next damaged system
+	ext.w	d4
+	moveq	#0,d5
+	moveq	#9-1,d3
+.k:	addq.w	#1,d4
+	cmp.w	#9,d4
+	blt.s	.k1
+	moveq	#0,d4
+.k1:	move.b	DMG_SYS(a5,d4.w),d5
+	ext.w	d5
+	cmp.w	#1,d5
+	blt.s	.k2
+	move.b	d4,$8DF0(a5)
+	bra.s	.k3
+.k2:	dbra	d3,.k
+.k3:	move.b	$8DF0(a5),d4
+	ext.w	d4
+	move.w	d4,d0
+	add.w	d0,d0
+	moveq	#0,d1
+	move.w	$94E(a5,d0.w),d1
+	lea	(a5,d1.l),a3		; its name
+	move.w	d5,d0
+	add.w	d0,d0
+	moveq	#0,d1
+	move.w	$969(a5,d0.w),d1
+	lea	(a5,d1.l),a4		; its level
+	lea	$A42(a5),a2		; "%s\nDamage: %s"
+	lea	$8DA0(a5),a1
+.fm:	move.b	(a2)+,d0
+	beq.s	.fe
+	cmp.b	#'%',d0
+	bne.s	.fc
+	addq.l	#1,a2
+.fa:	move.b	(a3)+,(a1)+
+	bne.s	.fa
+	subq.l	#1,a1
+	exg	a3,a4
+	bra.s	.fm
+.fc:	move.b	d0,(a1)+
+	bra.s	.fm
+.fe:	clr.b	(a1)
+	bsr	.text
+	move.b	$8DF0(a5),d4
+	ext.w	d4
+	move.b	$960(a5,d4.w),$8DF6(a5)
+	move.w	d4,d0
+	lsl.w	#2,d0
+	move.w	$92A(a5,d0.w),d1
+	add.w	$8DE6(a5),d1
+	move.w	d1,$8DEC(a5)
+	move.w	$92C(a5,d0.w),d1
+	add.w	$8DE8(a5),d1
+	move.w	d1,$8DEE(a5)
+	bsr	.part
+	clr.w	p_rest
+	bsr	tm_save
+	moveq	#0,d0
+	move.b	#$A9,d0
+	bsr	.line
+	bsr	.part
+	bsr	tm_image
+	bra.s	.t
+.off:	bsr	.part			; rubbed out
+	move.w	#1,p_rest
+	bsr	tm_save
+	move.b	$2E16(a5),$9F0C(a5)
+	bsr	.text
+	move.b	$2E1C(a5),$9F0C(a5)
+	moveq	#0,d0
+	move.b	$2E16(a5),d0
+	bsr	.line
+	move.w	#2,$8DF2(a5)
+.t:	tst.w	$8DEA(a5)
+	seq	d0
+	and.w	#1,d0
+	move.w	d0,$8DEA(a5)
+.f:	LEAVE
+.text:	move.w	#$8DA0,d0
+	move.w	#$9F02,d1
+	move.w	$9F3A(a5),d2
+	addq.w	#1,d2
+	move.w	$9F3C(a5),d3
+	addq.w	#7,d3
+	moveq	#2,d4
+	bra	txt_7597
+.part:	move.w	#$9F36,p_desc		; the system's part : image [8DF6] of [A864] at 8DEC / 8DEE, buffer [926]
+	clr.w	p_dclip
+	move.l	$A864(a5),p_img
+	moveq	#0,d0
+	move.b	$8DF6(a5),d0
+	ext.w	d0
+	move.w	d0,p_idx
+	move.w	$8DEC(a5),p_x
+	move.w	$8DEE(a5),p_y
+	move.l	$926(a5),p_buf
+	rts
+.line:	move.w	#$9F36,p_desc		; d0.w = colour : from (x0 + 0x24, y0 + 0x16) to 8DEC / 8DEE
+	clr.w	p_dclip
+	move.w	d0,p_col
+	move.w	$9F3A(a5),d0
+	add.w	#$24,d0
+	move.w	d0,p_x
+	move.w	$9F3C(a5),d0
+	add.w	#$16,d0
+	move.w	d0,p_y
+	move.w	$8DEC(a5),p_x2
+	move.w	$8DEE(a5),p_y2
+	bra	tm_line
+
 ; 0x225d3 : left screen, mode 1 (weapons)
 weapons_225d3:
 	ENTER
@@ -1999,9 +2268,15 @@ screens_left:
 	moveq	#0,d0			; (mode 0 : damaged, the noise)
 	bsr	scr_249ca
 	bra.s	.b
-.a2:	cmp.w	#2,d0
-	beq	.nm0
-	cmp.w	#8,d0
+.a2:	cmp.w	#2,d0			; D : the damage report
+	bne.s	.a8
+	tst.w	d1
+	beq.s	.a3
+	bsr	dmg_25100
+	bra.s	.b
+.a3:	bsr	dmg_2523f
+	bra.s	.b
+.a8:	cmp.w	#8,d0
 	beq	.nm0
 .b:	moveq	#0,d0
 	bsr	F_22029
@@ -2012,7 +2287,7 @@ screens_left:
 .c:	lea	$8D20(a5),a0
 	bsr	msg_21b55
 	rts
-.nm0:	NONMOD	88			; (screen 0 : mode 2 or 8)
+.nm0:	NONMOD	88			; (screen 0 : mode 8)
 
 	ifd	RIGHT_EVERY
 ; -DRIGHT_EVERY=n (with INSTR_HALF, on the 68030 : instr_half) : in the instruments' frames, the right screen
@@ -2759,6 +3034,7 @@ end_249ea:
 .f:	rts
 
 	section	bss
+dmg_buf:	ds.b	24		; "%d Unit%c Damaged" (the original : on its stack)
 jg_cells:	ds.b	JG_N*JG_T	; (jg_image)
 jg_owner:	ds.l	1		; cell drawing (0 : none)
 fc_y1:		ds.w	1		; (field : y1 of the box)

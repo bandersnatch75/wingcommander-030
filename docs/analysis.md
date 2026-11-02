@@ -2010,3 +2010,26 @@ captures every 60 ticks).
   - **G** (0x22) `0x24c6d(0, 1)`, **D** (0x20) `0x24c6d(0, 2)`.
 - **F12** (campaign, no new press needed, `0x4843d`) : the keyboard's driver (segment 0xB0, +0x11 = 1, +0xE = 1), DOS's
   keys (`0x1cc6` : int 21h 07) until the extended key F9 (0, 0x43), +0x11 = 0 : the game frozen until F9.
+
+## The damage report (D), the next gun (G), the next target (T) (2026-11-02)
+- **`0x24c6d(i, mode)`, the same mode again** (table cs:0x37A3) : 1 : G (key 0x22) **`0x24f77`**, else `0x24fad(-1)` ; 2 :
+  `8DF2` = 0 (the next system at once) ; 3 : **`0x24022`** ; 4 : `0x25f58` ; 5 : `0x32e7f`. The screens (`0x24a1f`) : the
+  left screen in mode 2 : new `0x25100`, else `0x2523f`.
+- **`0x25100`** (damage report) : 8DF4 = 0 ; 8DF7 = the systems with `D24C + k` >= 1 (k 0-8 : Ion drive, Power plant,
+  Shield gen'r, Computer sys, InterCom unit, Target track, Accel absorbers, Ejector system, Repair systems : names
+  [94E + 2 k] ; levels [969 + 2 l] : Ok, Light, Moderate, Heavy, Destroyed) ; `0x2211a(0)`, "DAMAGE REPORT" (0x9EC)
+  centred at (9F3A, 9F3C), line y0 + 6 colour 2E1C ; none : "NO INTERNAL\n\nDAMAGE" (0x9FA) at y0 + 0x14 ; else the
+  silhouette (image 0 of [A864] at 8DE6 / 8DE8 = x0, y0 + [64CE + 4 BFF4]), 8DF2 = 8DEA = 1, "%d Unit%c Damaged" (0xA0E ;
+  's', or ' ' for 1) by `0x2232d(text, 2E1C, -1)`.
+- **`0x2523f`** (each image) : the count again ; changed : `0x221a9(0)` (redrawn) ; 0 : nothing ; 8DF2 - 1 > 0 : nothing ;
+  8DEA = 1 : 8DF2 = 0x19, the next k after 8DF0 with a level >= 1 (looping) ; "%s\nDamage: %s" (0xA42) in 8DA0 centred
+  at (x0 + 1, y0 + 7) ; 8DF6 = [960 + k] (image of its part), 8DEC / 8DEE = 8DE6 / 8DE8 + [92A + 4 k] ; TM 7 (the screen
+  under it into [926]), a line from (x0 + 0x24, y0 + 0x16) to it colour 0xA9, the part drawn ; 8DEA = 0 : TM 8 (given
+  back), the text again in 2E16 (9F0C), the line in 2E16, 8DF2 = 2 ; 8DEA alternates.
+- **`0x24f77`** : 6630 = `0x24f0c(0, 0x24e80(0, 6630))` ; the left screen in mode 1 : `0x221a9(0)`. `0x24e80(s, cur)` : among
+  the slots of s whose ship_class +2 = 8 (guns) : the first type ; cur found : the next different type ; else, cur
+  found and not the first : 0x80 (all) ; else the first. `0x24f0c(s, t)` : those of type t (0x80 : all) +5 = 0, the
+  others 1 ; -> t, or -1 if none.
+- **`0x24022`** : the candidates (`0x23f78` : D240, 6649 ; an enemy among them) ; none : C284 = -1 ; else the index of
+  C284 in D240 (n if absent), then (k + 1) % n, C284 = D240[k], again while an enemy is there and that one is of the
+  player's team (BE94) ; C284 changed : 6638 = -1.
