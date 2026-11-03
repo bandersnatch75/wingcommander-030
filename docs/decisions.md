@@ -1926,6 +1926,7 @@ in `CLAUDE.md` (Architecture decisions).
   The class 6 path (and the hands that come with a stick, analysis.md) stays possible later.
 - Checked : `VOLJS.PRG` (`-DJOY_SIM` : port 1's state simulated by clock50, left, fire, up + right ; `$3e0`
   for scripts/memtrace.sh) : the pad's state, then the logic's key (6609 = $4B, $39) and the stick (C3AC down
-  to -7) ; `VOLJ0.PRG` its control. The images of both stay identical in Hatari, as with the keyboard held
-  in that variant (keytest Space / A : identical) : not a sign against the joystick, to see on the machine
-  (hardware-tests F2b).
+  to -9, 6609 = $39 for fire) ; `VOLJ0.PRG` its control : the images differ (the ship turns towards the
+  Tiger's Claw ; `compare_png.py` takes two folders : given two files it compares nothing and says 0). Found on
+  the way : ent_pad indexed `ent_vk` by `d2.w` after a `move.b` (the caller's high byte : the joypad's keys
+  written outside ent_vk, lost) : `d2` cleared. To check on the machine : hardware-tests V16b, V16 again.
