@@ -1945,3 +1945,33 @@ in `CLAUDE.md` (Architecture decisions).
   operators, envelopes, waveforms, AM / vibrato, feedback) at 24 585 Hz (the codec's 25.175 MHz / 256 / 4) into the
   DAC through the matrix, in the same DSP program as the geometry (the synthesis in the SSI's interrupt, the
   geometry in the foreground : ~6 % of the DSP in a fight). The TT (no DSP) : later.
+
+## 2026-11-03 : the AdLib driver (model ; owner : "Ok lance")
+- **The driver** (STRAX.DRV block 1, `tools-py/wc/adlib.py`) : entries at 2 as the Roland one's (2 start : the
+  timbres of WINGLDR.TIM block 1, a count then 79 records of 48 bytes, 3 silence, 4 the 60 Hz interrupt, 5 note, 6
+  control, 7 bend, 8 program, 9 the port). Its state in its own block (variables and tables, offsets 0x28-0x231 :
+  the header of adlib.py). 9 voices (6 in the rhythm mode) in two circular lists (heads 11 free, 12 in use) : a
+  note on takes the first free voice, else the oldest in use (not for a layer, the timbre's +26 : the next
+  record too) ; off : the voice of the same note, channel and timbre goes back to the free list. A timbre is
+  loaded into its voice only when the voice changes channel or timbre. Pitch = (note << 8) + fraction : the
+  key-tracked note (+27), the bend (range +E), a 4-segment pitch envelope (+12 start, +14-23 rate / target ; the
+  release segment runs on after the note off), the vibrato (a triangle : speed +10, depth +11, the mod wheel x
+  +F) and the detune (+24) ; to a block and F-number through 13 F-numbers interpolated (0x60d). The volume (CC 7)
+  scales the carrier's level with the velocity (+C, +D the sensitivities). The 60 Hz interrupt advances the
+  envelopes and the vibrato and rewrites A0 / B0 of each voice that changed or is detuned (the writes that repeat).
+  Quirks kept : the programs' table filled with the timbres' count at the start (ax as the write routine leaves
+  it), channel 10's controllers also sent to 11-26, the x86's 16-bit products and remainders.
+- **The game's side with the AdLib** (772C = 2, the only card tests of the sound's segment besides 0 / 1 / 3) :
+  after the driver's start (0xc4ae) channels 10-26 get a drum timbre each (programs 0x80, 0x72...
+  `music.ADLIB_DRUMS`) ; a note of channel 10 is played on channel [7967 + n], note [79B4 + n] (0x3bbba,
+  0x3bc25 ; the tables in the DGROUP of WC.EXE). The timbres : one rhythm one (program 44, the bass drum ; the
+  rhythm mode, BD), one layer (program 127) ; the drums of the pieces are melodic voices.
+- **Checked** : `check_adlib.py` (each call into the driver from outside it replayed on the model : the OPL's writes
+  and the driver's block compared after each) : introduction and demo 9 000 ticks (16 925 events, 193 250
+  writes), campaign 20 000 (33 609, 412 373), TrainSim 6 000 (7 470, 108 267) : **0 gap** ; `check_music.py -a`
+  (the game's calls into the driver, music.py's `m.calls`) : the same runs, **0 gap**, the drums of the start
+  too ; the Roland's (`-6`) unchanged. The game's runs leave branches of the driver unreached (the rhythm mode,
+  the layer : no piece nor sound effect of these runs uses programs 44 / 127) : `test_adlib.py` runs the driver
+  itself alone in Unicorn against the model, random calls over all the timbres (and a directed rhythm mode, in
+  and out) : 5 x 50 000 calls, **0 gap** ; unreachable with these timbres : the rhythm voices 7-10, the level's
+  clamps, a bend on a voice without a timbre.
