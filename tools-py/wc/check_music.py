@@ -9,7 +9,10 @@
 # The 60 Hz interrupt is held while the sound's code runs (the calls atomic, as on the Falcon).
 # The data of the pieces and of the envelopes : read in the bench's memory (constant while they play).
 # -6 : src/music.i (the 68030) too, in Unicorn (music68.py), against the original : MIDI bytes and fields.
-# Usage : check_music.py [-s SCRIPT] [-v] [-6] TICKS
+# -a : the AdLib (WINGCMDR.CFG "v a904 z", 772C = 2) : the driver's calls (entries of STRAX.DRV block 1 called by
+#   the game) compared instead of the MIDI bytes (the driver itself : check_adlib.py) ; and the drums' programs
+#   of the start (0xc4ae : music.adlib_drums).
+# Usage : check_music.py [-s SCRIPT] [-v] [-6] [-a] TICKS
 import argparse
 import os
 import struct
@@ -19,6 +22,8 @@ from pathlib import Path
 from unicorn import UC_HOOK_CODE
 
 sys.path.insert(0, str(Path(__file__).parent))
+if "-a" in sys.argv:
+    os.environ["BENCH_CFG"] = "v a904 z"
 os.environ.setdefault("BENCH_CFG", "v r904 z")
 import bench  # noqa: E402
 import music as M  # noqa: E402
@@ -77,6 +82,7 @@ def main():
     ap.add_argument("-s", "--script")
     ap.add_argument("-v", "--verbose", action="store_true")
     ap.add_argument("-6", dest="m68", action="store_true", help="the 68030 too (src/music.i)")
+    ap.add_argument("-a", dest="adlib", action="store_true", help="the AdLib : the driver's calls compared")
     a = ap.parse_args()
     b = bench.Bench()
     ds = b.base + bench.DGROUP
@@ -86,6 +92,7 @@ def main():
     st = {"m": None, "k": 0, "ev": None, "n": 0, "calls": {}, "gap": None, "init": False, "u": None,
           "out68": []}
     mpu = b.mpu
+    calls = []                                       # (-a) the driver's calls by the game : (name, arguments)
 
     def word(o):
         return struct.unpack("<H", b.mu.mem_read(b.mu.reg_read(bench.UC_X86_REG_SS) * 16
@@ -101,13 +108,18 @@ def main():
             return True
         now = bytes(b.mu.mem_read(ds * 16, 0x10000))
         sent = [v for _, v in mpu[st["k"]:]]
+        if a.adlib:
+            sent, m.out = calls[st["kc"]:], m.calls
         gap = [x for x in COMPARED if m.d[x] != now[x] and x not in GAME]
         gap68 = [g for g in st["u"].gaps(now) if g[0] not in GAME] if st["u"] else []
         if m.out == sent and not gap and (not st["u"] or (st["out68"] == sent and not gap68)):
             return True
         name, args, t = ev
-        lines = [f"event {st['n'] - 1} (tick {t}) {name} {[hex(x) for x in args]} : gap",
-                 "  MIDI original : " + bytes(sent).hex(" "), "  MIDI model    : " + bytes(m.out).hex(" ")]
+        lines = [f"event {st['n'] - 1} (tick {t}) {name} {[hex(x) for x in args]} : gap"]
+        if a.adlib:
+            lines += [f"  calls original : {sent}", f"  calls model    : {m.out}"]
+        else:
+            lines += ["  MIDI original : " + bytes(sent).hex(" "), "  MIDI model    : " + bytes(m.out).hex(" ")]
         if st["u"]:
             lines.append("  MIDI 68030    : " + bytes(st["out68"]).hex(" "))
             if gap68:
@@ -123,12 +135,18 @@ def main():
         st["calls"][name] = st["calls"].get(name, 0) + 1
         if name in ("c4ae", "c348"):                 # (the driver's start : its sysex, apart)
             st["init"] = True
+            st.setdefault("kd", len(calls))
             return
         if st["m"] is None:
             if not st["init"]:
                 return
             st["m"] = M.Mem(bytes(b.mu.mem_read(ds * 16, 0x10000)), fb)
             st["k0"] = len(mpu)
+            if a.adlib:                              # (the start's drums : 0xc4ae)
+                d = M.Mem(bytes(st["m"].d), fb)
+                M.adlib_drums(d)
+                got = [c for c in calls[st.get("kd", 0):] if c[0] == "program"]
+                print("the AdLib's drums at the start :", "0 gap" if got == d.calls else f"gap {got}")
             if a.m68:
                 st["u"] = music68.Music68(ds)
                 st["u"].start(b.mu.mem_read(0, 0x100000), st["m"].d)
@@ -139,7 +157,8 @@ def main():
         for x in GAME:
             m.d[x] = now[x]
         m.out = []
-        st["ev"], st["k"] = (name, args, b.ticks), len(mpu)
+        m.calls = []
+        st["ev"], st["k"], st["kc"] = (name, args, b.ticks), len(mpu), len(calls)
         st["n"] += 1
         try:
             if name == "tick":
@@ -175,8 +194,8 @@ def main():
             print(f"tick {b.ticks} : the interrupt in the sound's code (ip {word(0):04x})")
         arrive("tick", [])
 
-    def driver(mu, addr, size, ptr):          # (an entry of the driver called by the game itself)
-        if word(2) != cs:
+    def driver(mu, addr, size, ptr):          # (an entry of the driver called by the game itself ; not by the
+        if word(2) != cs and word(2) not in drv:  #  sound's code, nor by the driver : the AdLib's calls itself)
             name, n = DRIVER[ptr]
             arrive(name, [word(4 + 2 * (n - 1 - k)) for k in range(n)])
 
@@ -188,13 +207,36 @@ def main():
     hooked = []
 
     def at_tick(b):
-        if not hooked and st["m"] is not None:       # (the driver loaded : its entries)
+        if not hooked and st["m"] is not None and not a.adlib:   # (the driver loaded : its entries)
             hooked.append(1)
             for ptr in DRIVER:
                 o, sg = struct.unpack("<HH", b.mu.mem_read(ds * 16 + ptr, 4))
                 b.mu.hook_add(UC_HOOK_CODE, driver, ptr, sg * 16 + o, sg * 16 + o)
 
     b.at_tick.append(at_tick)
+    adl = {}
+    ADLIB = {0x6B5: ("note", 3), 0xAC6: ("control", 3), 0x9DD: ("bend", 3), 0xC16: ("program", 2),
+             0x2E1: ("silence", 0)}
+
+    def adlib_entry(mu, addr, size, off):           # (the AdLib driver's entries : arguments from the last pushed)
+        if word(2) != adl["seg"]:
+            name, n = ADLIB[off]
+            args = tuple(word(4 + 2 * (n - 1 - k)) for k in range(n))
+            if word(2) != cs:                        # (the game itself, 0x492c0 : an event, before its call)
+                arrive(name, list(args))
+            calls.append((name, args))
+
+    def adlib_hooks(b):
+        if "seg" not in adl:
+            o, sg = struct.unpack("<HH", b.mu.mem_read(ds * 16 + 0x8A88, 4))
+            if sg and o == 0x6B5:
+                adl["seg"] = sg
+                for off in ADLIB:
+                    b.mu.hook_add(UC_HOOK_CODE, adlib_entry, off, sg * 16 + off, sg * 16 + off)
+
+    if a.adlib:                                      # (hooked once the driver is loaded : 0xc4c8, after 0xc348)
+        lin = b.base * 16 + 0xC4C8 - 0x1200
+        b.mu.hook_add(UC_HOOK_CODE, lambda mu, addr, size, _: adlib_hooks(b), None, lin, lin)
     deliver = b.deliver
     drv = []
 
@@ -219,7 +261,10 @@ def main():
     if st["gap"]:
         print(st["gap"])
         return 1
-    print(f"music : {st['n']} events, {len(mpu) - st.get('k0', 0)} MIDI bytes (tick {b.ticks}) : 0 gap")
+    if a.adlib:
+        print(f"music (AdLib) : {st['n']} events, {len(calls)} driver calls (tick {b.ticks}) : 0 gap")
+    else:
+        print(f"music : {st['n']} events, {len(mpu) - st.get('k0', 0)} MIDI bytes (tick {b.ticks}) : 0 gap")
     return 0
 
 

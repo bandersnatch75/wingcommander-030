@@ -46,6 +46,7 @@ class Mem:
         self.d = bytearray(d)
         self.fb = fb
         self.out = []
+        self.calls = []                     # the driver's calls : (name, arguments) ; MIDI bytes (m.out) on the MT-32
 
     def ub(self, a):
         return self.d[a & 0xFFFF]
@@ -77,28 +78,48 @@ class Mem:
 
 
 # --- the Roland driver (STRAX.DRV block 0) : channel c from 1 -------------------------------------------
-def note(m, c, n, v):                       # entry 5 (0x38c)
-    m.out += [0x90 + ((c - 1) & 0xF), n & 0x7F, v & 0x7F]
+def note(m, c, n, v):                       # entry 5 (Roland 0x38c, AdLib 0x6b5)
+    m.calls.append(("note", (c, n, v)))
+    if m.w(CARD) == 1:
+        m.out += [0x90 + ((c - 1) & 0xF), n & 0x7F, v & 0x7F]
 
 
-def control(m, c, n, v):                    # entry 6 (0x3c6)
-    m.out += [0xB0 + ((c - 1) & 0xF), n & 0x7F, v & 0x7F]
+def control(m, c, n, v):                    # entry 6 (0x3c6, 0xac6)
+    m.calls.append(("control", (c, n, v)))
+    if m.w(CARD) == 1:
+        m.out += [0xB0 + ((c - 1) & 0xF), n & 0x7F, v & 0x7F]
 
 
-def bend(m, c, lo, hi):                     # entry 7 (0x437)
-    m.out += [0xE0 + ((c - 1) & 0xF), lo & 0x7F, hi & 0x7F]
+def bend(m, c, lo, hi):                     # entry 7 (0x437, 0x9dd)
+    m.calls.append(("bend", (c, lo, hi)))
+    if m.w(CARD) == 1:
+        m.out += [0xE0 + ((c - 1) & 0xF), lo & 0x7F, hi & 0x7F]
 
 
-def program(m, c, p):                       # entry 8 (0x471)
-    m.out += [0xC0 + ((c - 1) & 0xF), p & 0x7F]
+def program(m, c, p):                       # entry 8 (0x471, 0xc16)
+    m.calls.append(("program", (c, p)))
+    if m.w(CARD) == 1:
+        m.out += [0xC0 + ((c - 1) & 0xF), p & 0x7F]
 
 
-def notes_off(m):                           # entry 3 (0x400) : channels 2-10 (then MPU command B9h)
-    for c in range(2, 11):
-        control(m, c, 0x7B, 0)
+def notes_off(m):                           # entry 3 (Roland 0x400 : CC 7B on channels 2-10, then MPU command B9h ;
+    m.calls.append(("silence", ()))         #  AdLib 0x2e1 : the silence)
+    if m.w(CARD) == 1:
+        for c in range(2, 11):
+            m.out += [0xB0 + ((c - 1) & 0xF), 0x7B, 0]
 
 
-# --- pointers --------------------------------------------------------------------------------------------
+# The AdLib's drums (0xc4ae after the driver's start) : channels 10 to 26, one drum timbre each ; a note of
+# channel 10 is played on the channel [7967 + n], note [79B4 + n] (0x3bbba, 0x3bc25).
+ADLIB_DRUMS = (0x80, 0x72, 0x83, 0x71, 0x86, 0x87, 0x85, 0x84, 0x81, 0x88, 0x8D, 0x8F, 0x90, 0x91, 0x93, 0x8C, 0x8B)
+DRUM_CHAN, DRUM_NOTE = 0x7967, 0x79B4
+
+
+def adlib_drums(m):
+    for k, p in enumerate(ADLIB_DRUMS):
+        program(m, 0xA + k, p)
+
+
 def far_add(p, n):
     return (p & 0xFFFF0000) | ((p + n) & 0xFFFF)
 
@@ -473,8 +494,9 @@ def F_ba2a(m):
             mine = m.w(ON) and m.ub(OWNER + c) == 1
             if ev in (0x80, 0x90):
                 v = track_byte(m, t)
-                if mine:
-                    assert not (c == 0xA and m.w(CARD) == 2), "AdLib drums"
+                if mine and c == 0xA and m.w(CARD) == 2:
+                    note(m, m.ub(DRUM_CHAN + b), m.ub(DRUM_NOTE + b), v if ev == 0x90 else 0)
+                elif mine:
                     note(m, c, b, v if ev == 0x90 else 0)
             elif ev == 0xA0:
                 track_byte(m, t)
