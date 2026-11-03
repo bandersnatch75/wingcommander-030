@@ -1930,3 +1930,18 @@ in `CLAUDE.md` (Architecture decisions).
   Tiger's Claw ; `compare_png.py` takes two folders : given two files it compares nothing and says 0). Found on
   the way : ent_pad indexed `ent_vk` by `d2.w` after a `move.b` (the caller's high byte : the joypad's keys
   written outside ent_vk, lost) : `d2` cleared. To check on the machine : hardware-tests F2b, V16 again.
+
+## 2026-11-03 : the sound without an MT-32 (owner : "Ok pour la musique") : survey
+- The original's other drivers : `STRAX.DRV` block 1 AdLib (3 838 bytes ; entries at 2 : 0x27e, 0x284, 0x2e1,
+  0xd49, 0x6b5, 0xac6, 0x9dd, 0xc16, 0x2d3), block 2 PC speaker (1 231) ; the AdLib timbres : `WINGLDR.TIM` block 1
+  (3 793 bytes). GOG's `WINGCMDR.CFG` ("v a904 z") plays the AdLib : that is the reference most players know.
+- The bench records the AdLib's writes (`bench.opl` : tick, register, value ; 388h / 389h). Introduction, 1 800
+  ticks : 36 212 writes (from tick 49) ; register 1 = 0x20 (waveform select on), 8 = 0, BD = 0 (no rhythm mode) :
+  **an OPL2 in its plainest use**, 9 melodic FM channels, 2 operators each, waveforms 0-3. 22.8 writes per tick
+  on average, 201 at most ; A0 / B0 (frequency, key) 30 269 of them, 26 068 writes repeat the register's
+  value (the driver rewrites every channel's frequency at each tick : vibrato / glide, to see).
+- Direction proposed : the AdLib driver modelled (Python, checked against the bench's writes : 0 gap expected),
+  ported to the 68030 (light : the writes go to the DSP) ; the OPL2 synthesised by the DSP (9 channels x 2
+  operators, envelopes, waveforms, AM / vibrato, feedback) at 24 585 Hz (the codec's 25.175 MHz / 256 / 4) into the
+  DAC through the matrix, in the same DSP program as the geometry (the synthesis in the SSI's interrupt, the
+  geometry in the foreground : ~6 % of the DSP in a fight). The TT (no DSP) : later.
