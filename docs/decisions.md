@@ -1914,3 +1914,18 @@ in `CLAUDE.md` (Architecture decisions).
   does not map), 61, 107 (a block missing from images.bin), 200 (the displays' hash table). The exit message
   (flight_game.s) tells them apart (bits 14 / 13 of nm_code). NONMOD stays only in iat.s (the TrainSim's
   test build, 207 : routines not included there).
+
+## 2026-11-03 : the joystick (owner : "Met en place le joystick")
+- The original reads a PC analog stick (game port 0x201, `0xab1c` ; calibration J, `76E0` / `76EC` / `76F0`,
+  values `76FA` / `76FC`, buttons `76FE`) : in the menus it moves the cursor (`0xd015`), in flight it gives
+  class 6 events to `0x5aed` (p_joystick : axes C9 / CB, buttons CD : 1 fire, 2 roll and set speed, both
+  missile). An Atari stick is digital : its full travel at once would be a jump to the end notch. Chosen :
+  the joystick of port 1 (IKBD packets, `joy1` of ikbd.i, the mouse on port 0 kept) as the joypad already
+  is : held keys (inputs.i `ent_joy`, ORed into the joypad's state at each step and at each VBL) :
+  directions = arrows (the keyboard's stick, notch by notch), fire = Space. ikbd.i (the kit's base) unchanged.
+  The class 6 path (and the hands that come with a stick, analysis.md) stays possible later.
+- Checked : `VOLJS.PRG` (`-DJOY_SIM` : port 1's state simulated by clock50, left, fire, up + right ; `$3e0`
+  for scripts/memtrace.sh) : the pad's state, then the logic's key (6609 = $4B, $39) and the stick (C3AC down
+  to -7) ; `VOLJ0.PRG` its control. The images of both stay identical in Hatari, as with the keyboard held
+  in that variant (keytest Space / A : identical) : not a sign against the joystick, to see on the machine
+  (hardware-tests F2b).

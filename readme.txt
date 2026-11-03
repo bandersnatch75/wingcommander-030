@@ -72,8 +72,7 @@ program converts again by itself.
     slows down in a fight like the original did.
   - Music and sound effects on a Roland MT-32.
 
-Not there yet: the joystick (the joypad works), the sound without an
-MT-32. No path of the original's code is left marked "not done" (the
+Not there yet: the sound without an MT-32. No path of the original's code is left marked "not done" (the
 old "Branch not modelled" exit is gone). If the game's files are not those it expects (another Wing
 Commander, a damaged copy), it goes back to the desktop with "Data
 error" and a number; "Internal error" and a number is a fault of the
@@ -108,6 +107,10 @@ Those of the PC version (see its manual): keyboard and mouse. The main ones:
 Joypad on port A (Falcon): directions = arrows, A = fire, B = missile,
 C = afterburner, Option = map, Pause = pause, keypad 0-9 = radio,
 * / # = slower / faster.
+
+Joystick (Atari, the port next to the mouse): directions = arrows, fire =
+fire (Space). The PC game had an analog stick; an Atari stick is on or
+off, so it steers like the arrows held down.
 
 
 ------------------------------------------------------------------------------

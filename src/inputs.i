@@ -11,9 +11,11 @@
 ; then the first event is removed (ENT_POLL), and put back at the end of the queue by ENT_D8D.
 ; Buttons (word 5) : bit 0 a button, bits 1-3 left, right, middle ; bit 4 double click (two
 ; presses within [84C0] ticks). Time : ticks at 60 Hz (clock50 x 6 / 5). Joystick (class 6,
-; callbacks of 0xcfc) : not yet ; port A's joypad as keys held (ent_pad) : directions = arrows, A =
+; callbacks of 0xcfc) : not used ; port A's joypad as keys held (ent_pad) : directions = arrows, A =
 ; Space (fire), B = Return (missile), C = Tab (afterburner), Option = N (map), keypad 0-9 = 0-9 (radio),
-; * = keypad - (slower), # = keypad + (faster), Pause = P (the pause).
+; * = keypad - (slower), # = keypad + (faster), Pause = P (the pause). The joystick of port 1 (IKBD : joy1)
+; likewise : directions = arrows, fire = Space (a digital stick : the keyboard's stick, held arrows, not the
+; original's analog one).
 
 ENT_FILE	equ	32		; events of the queue (16 bytes)
 
@@ -163,7 +165,34 @@ ent_redo:
 ; Port A's joypad (read_pad) -> ent_vk : the keys it holds (Atari codes).
 ent_pad:
 	movem.l	d0-d2/a0-a1,-(sp)
+	ifd	JOY_SIM			; (test VOLJS : port 1's packets simulated, by clock50 ticks : 1500-1999 left,
+	bsr	clock50			;  2000-2149 fire, 2150-2399 up + right)
+	move.l	d0,d1
+	moveq	#0,d0
+	cmp.l	#1500,d1
+	blo.s	.js
+	moveq	#$04,d0
+	cmp.l	#2000,d1
+	blo.s	.js
+	move.b	#$80,d0
+	cmp.l	#2150,d1
+	blo.s	.js
+	moveq	#$09,d0
+	cmp.l	#2400,d1
+	blo.s	.js
+	moveq	#0,d0
+.js:	move.b	d0,joy1
+	move.b	d0,$3e0.w		; (memtrace : the simulated state, ent_pad's calls)
+	addq.w	#1,$3e2.w
+	endc
 	bsr	read_pad
+	bsr	ent_joy
+	ifd	JOY_SIM
+	move.b	pad,$3e4.w
+	move.b	pad_buttons,$3e5.w
+	move.l	$C3AA(a5),$3e6.w	; (the stick : pitch, yaw ; 6609 : the key of the step)
+	move.b	$6609(a5),$3ea.w
+	endc
 	ifd	PAD_LOG
 	bsr	pl_step
 	endc
@@ -220,6 +249,7 @@ ent_pad:
 ; jerky, the keyboard fine"). -> d0.b = 0 (nothing for cmd_accum).
 ent_pad_vbl:
 	bsr	read_pad
+	bsr	ent_joy
 	ifd	PAD_LOG			; (the VBL's samples : count, with a direction, their or / and)
 	addq.b	#1,pl_n
 	move.b	pad,d0
@@ -236,6 +266,16 @@ ent_pad_vbl:
 	move.w	pad_keys,d0
 	or.w	d0,ep_keys
 	moveq	#0,d0
+	rts
+
+; the joystick of port 1 (joy1 : IKBD packets) added to the joypad's state : directions to pad, fire to
+; pad_buttons' A. Modifies d0.
+ent_joy:
+	move.b	joy1,d0
+	bpl.s	.d
+	bset	#PAD_A,pad_buttons
+.d:	and.b	#$0f,d0
+	or.b	d0,pad
 	rts
 
 	ifd	PAD_LOG

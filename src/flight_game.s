@@ -952,7 +952,8 @@ pause_wait:
 	add.l	d0,fly_ticks
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
-.pad:	bsr	read_pad		; -> Z = 0 if the joypad of port A is pressed (directions, buttons, keypad)
+.pad:	bsr	read_pad		; -> Z = 0 if the joypad of port A or the joystick is pressed (directions,
+	bsr	ent_joy			;  buttons, keypad)
 	moveq	#0,d0
 	move.b	pad,d0
 	or.b	pad_buttons,d0
