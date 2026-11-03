@@ -215,6 +215,7 @@ ent_pad:
 	dbra	d0,.z
 	lea	ent_vk,a0
 	lea	.dir(pc),a1		; directions (pad : JOY_UP...) and buttons (pad_buttons : A...)
+	moveq	#0,d2			; (index .w : its high byte must be 0, the caller's d2 is not)
 	move.b	pad,d0
 	moveq	#4-1,d1
 .d:	move.b	(a1)+,d2
