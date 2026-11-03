@@ -1929,4 +1929,4 @@ in `CLAUDE.md` (Architecture decisions).
   to -9, 6609 = $39 for fire) ; `VOLJ0.PRG` its control : the images differ (the ship turns towards the
   Tiger's Claw ; `compare_png.py` takes two folders : given two files it compares nothing and says 0). Found on
   the way : ent_pad indexed `ent_vk` by `d2.w` after a `move.b` (the caller's high byte : the joypad's keys
-  written outside ent_vk, lost) : `d2` cleared. To check on the machine : hardware-tests V16b, V16 again.
+  written outside ent_vk, lost) : `d2` cleared. To check on the machine : hardware-tests F2b, V16 again.
