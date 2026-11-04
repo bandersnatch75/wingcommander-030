@@ -1998,3 +1998,14 @@ in `CLAUDE.md` (Architecture decisions).
   writes and the driver's block, the driver's interrupt an event of its own) : introduction 9 000 ticks (18 380
   events), campaign 20 000 (40 197), TrainSim 6 000 (11 962), **0 gap** ; the Roland's `-6` unchanged ; VOLAD.PRG
   in Hatari : the introduction runs (silent).
+
+## 2026-11-04 : the OPL2's synthesis, model (owner : "Vas y")
+- `tools-py/wc/opl2.py` : the OPL2 as the AdLib driver uses it (9 melodic channels, waveforms 0-3 ; no rhythm mode),
+  written from the chip's behaviour, tables from their formulas ; one code at the chip's rate (49 716 Hz) and at
+  the codec's (24 585 Hz : the chip's steps still run, the sound computed once per output sample). `opl2.py test` :
+  frequency, peak, a release's duration, FM, feedback : self-tests only.
+- **Choice of the rate : 24 585 Hz.** The introduction rendered at both rates (shots/opl/) : owner, by ear : "Sons tres
+  comparables entre les 2 WAVs" ; same RMS (2 364 / 2 362), 0.1 % of the energy above 12.3 kHz.
+- **Not checked yet** : against a reference (Nuked-OPL3 : compiling it was refused by the session's safety check, to
+  ask the owner ; or GOG's DOSBox, by ear and spectra). Nuked-OPL3 (LGPL) was read to write the envelope : its structure
+  and constant tables are close to it, to keep in mind before publishing under MIT. No DSP code yet.
