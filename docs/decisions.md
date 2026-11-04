@@ -2009,3 +2009,15 @@ in `CLAUDE.md` (Architecture decisions).
 - **Not checked yet** : against a reference (Nuked-OPL3 : compiling it was refused by the session's safety check, to
   ask the owner ; or GOG's DOSBox, by ear and spectra). Nuked-OPL3 (LGPL) was read to write the envelope : its structure
   and constant tables are close to it, to keep in mind before publishing under MIT. No DSP code yet.
+
+## 2026-11-04 : the OPL2 against a reference, the lighter synthesis (owner : "Tu peux compiler. Et lance l'allegement")
+- **Reference** : Nuked-OPL3 (LGPL), compiled in `tools/nuked-opl3/` (gitignored, a test tool, never in the repository
+  nor the program). `check_opl2.py WRITES.pkl [FIRST [LAST]]` : opl2.py (exact mode, chip's rate) against it :
+  introduction, ticks 49-1800 : **1 450 878 samples, 0 different**. Two traps of the comparison : OPL3_GenerateStream's
+  resampler lags the chip by one step (OPL3_Generate instead) ; the reference's channels 6-8 sound one sample later
+  (their carriers, slots 15-17, after its mix). Only the introduction's writes so far ; no rhythm mode in opl2.py.
+- **`opl2.Light(rate, eg_every)`** : for the DSP. Per sample and operator : phase (24 bits), a table of 1 024 words per
+  waveform, a multiplication by the gain. Every EG_EVERY samples : envelopes (means of the chip's increments, 64
+  rates), tremolo, vibrato, key ons, gain, increment. Against opl2.py at 24 585 Hz, introduction (differences by band,
+  0-12 kHz ; correlation at the best shift) : EG_EVERY 8 : at most 0.6 dB, 0.989 ; 16 : 1.0 dB, 0.982 ; 32 : 1.8 dB, 0.959 ;
+  64 : 6.6 dB. Its cost on the DSP : not measured yet (estimate : ~350-400 instructions per sample of ~650).

@@ -4,7 +4,8 @@
 # behaviour, to prepare the synthesis on the Falcon's DSP. Tables from their formulas. One step of the chip (49 716
 # per second) : its timers, each operator's envelope and phase ; the sound is computed once per output sample, so
 # the same code renders at the chip's rate (the reference) and at the codec's (RATE_DSP : what the DSP will do).
-# Usage : opl2.py test | opl2.py render WRITES.pkl OUT.wav [RATE [FIRST_TICK [LAST_TICK]]]
+# Usage : opl2.py test | opl2.py render WRITES.pkl OUT.wav [RATE [FIRST_TICK [LAST_TICK [EG_EVERY]]]]
+#   EG_EVERY : the lighter synthesis (class Light).
 #   WRITES.pkl : bench.opl, a list of (tick of 60 Hz, register, value).
 import math
 import pickle
@@ -232,10 +233,123 @@ class Opl2:
         return max(-32768, min(32767, s))
 
 
-def render(writes, rate=RATE_CHIP, first=0, last=None, progress=None):
+# --- the lighter synthesis, what the DSP can afford ------------------------------------------------------------------
+# Once per output sample, for each operator : the phase (24 bits : 10 of index, 14 of fraction), a table per waveform (1
+# 024 words), a multiplication by the gain. Every EG_EVERY samples only : the envelopes, the tremolo, the vibrato, the
+# key ons (averages of the chip's increments, tables of 64 rates ; the level in 9.12 bits), the gain (table of the
+# attenuation), the phase's increment. All integers, as the DSP's.
+WAVES = []
+for _w in range(4):
+    _t = []
+    for _i in range(1024):
+        _v = math.sin((_i + 0.5) * math.pi / 512)
+        if _w == 1 and _i >= 512:
+            _v = 0.0
+        elif _w == 2:
+            _v = abs(_v)
+        elif _w == 3:
+            _v = 0.0 if _i & 0x100 else abs(_v)
+        _t.append(round(_v * 32767))
+    WAVES.append(_t)
+GAIN = [round(4084 * 2 ** (-a / 32)) for a in range(1024)]
+
+
+def rate_delta(rate):
+    """The chip's mean increment of the level per chip step, at a rate (0-63)."""
+    hi, lo = min(rate >> 2, 15), rate & 3
+    return 4.0 if hi == 15 else 2.0 ** (hi - 13) * (4 + lo) / 4
+
+
+class Light(Opl2):
+    def __init__(self, rate=RATE_DSP, eg_every=16):
+        super().__init__(rate)
+        self.eg_every = eg_every
+        self.left = 0
+        steps = eg_every * RATE_CHIP / rate
+        self.clock = 0.0
+        self.steps = steps
+        self.scale = round(RATE_CHIP / rate * 32 * 256)       # (the increment : chip's 9 bits of fraction -> 14, / 256)
+        self.decay = [round(rate_delta(r) * steps * 4096) for r in range(64)]
+        self.attack = [min(32768, round(rate_delta(r) * steps / 8 * 32768)) for r in range(64)]
+        self.gains = [[0, 0] for _ in range(9)]
+        self.incs = [[0, 0] for _ in range(9)]
+        self.lev = [[0x1FF << 12, 0x1FF << 12] for _ in range(9)]
+        self.pha = [[0, 0] for _ in range(9)]
+
+    def eg_update(self):
+        self.clock += self.steps
+        clock = int(self.clock)
+        pos = (clock >> 6) % 210
+        trem = (pos if pos < 105 else 210 - pos) >> 4
+        vib = (clock >> 10) & 7
+        for k, c in enumerate(self.ch):
+            for n, op in enumerate(c.ops):
+                lev = self.lev[k][n]
+                if op.key and op.gen == RELEASE:
+                    op.gen = ATTACK
+                    self.pha[k][n] = 0
+                    if op.ar == 15:
+                        lev = 0
+                elif not op.key:
+                    op.gen = RELEASE
+                r = op.ar if op.gen == ATTACK else op.dr if op.gen == DECAY else op.rr
+                if op.gen == SUSTAIN and op.egt:
+                    r = 0
+                rate = (c.ksv >> (0 if op.ksr else 2)) + (r << 2) if r else 0
+                rate = min(rate, 63)
+                if op.gen == ATTACK:
+                    if r:
+                        lev -= (lev * self.attack[rate]) >> 15
+                    if lev < 4096:
+                        lev = 0
+                        op.gen = DECAY
+                elif r:
+                    lev += self.decay[rate]
+                    if op.gen == DECAY and lev >> 16 >= op.sl:
+                        op.gen = SUSTAIN
+                    if lev >= 0x1F8 << 12:
+                        lev = 0x1FF << 12
+                self.lev[k][n] = lev
+                att = (lev >> 12) + (op.tl << 2) + (op.ksl_val >> KSL_SHIFT[op.ksl]) + (trem if op.am else 0)
+                self.gains[k][n] = GAIN[min(att, 1023)]
+                f = c.fnum
+                if op.vib:
+                    d = (f >> 7) & 7
+                    d = 0 if not vib & 3 else d >> 1 if vib & 1 else d
+                    d >>= 1
+                    f += -d if vib & 4 else d
+                self.incs[k][n] = (((((f << c.block) >> 1) * op.mult) >> 1) * self.scale) >> 8
+
+    def next(self):
+        if self.left == 0:
+            self.left = self.eg_every
+            self.eg_update()
+        self.left -= 1
+        s = 0
+        for k, c in enumerate(self.ch):
+            m, o = c.ops
+            gm, gk = self.gains[k]
+            if not gm and not gk:
+                continue
+            pm, pk = self.pha[k]
+            im, ik = self.incs[k]
+            pm = (pm + im) & 0xFFFFFF
+            pk = (pk + ik) & 0xFFFFFF
+            self.pha[k][0], self.pha[k][1] = pm, pk
+            fb = (m.prev + m.out) >> (9 - c.fb) if c.fb else 0
+            m.prev = m.out
+            m.out = (gm * WAVES[m.wf][((pm >> 14) + fb) & 0x3FF]) >> 15
+            if c.conn:
+                s += m.out + ((gk * WAVES[o.wf][pk >> 14]) >> 15)
+            else:
+                s += (gk * WAVES[o.wf][((pk >> 14) + m.out) & 0x3FF]) >> 15
+        return max(-32768, min(32767, s))
+
+
+def render(writes, rate=RATE_CHIP, first=0, last=None, progress=None, chip=None):
     """The writes (tick, register, value) -> samples (ints), from tick first to tick last ; the writes before first
     are played without sound."""
-    o = Opl2(rate)
+    o = chip or Opl2(rate)
     last = writes[-1][0] + 60 if last is None else last
     out, i = [], 0
     for t in range(first, last):
@@ -290,6 +404,15 @@ def test():
         check(f"frequency at {rate} Hz", abs(f - want) < 2.0, f"{f:.1f} Hz, expected {want:.1f}")
         peak = max(abs(x) for x in s)
         check(f"peak at {rate} Hz", 3900 < peak <= 4096, f"{peak}")
+    o = Light(RATE_DSP, 16)
+    for r, v in ((1, 0x20), (0x20, 0x01), (0x23, 0x01), (0x40, 0x3F), (0x43, 0x00), (0x60, 0xF0), (0x63, 0xF0),
+                 (0x80, 0x00), (0x83, 0x00), (0xC0, 0), (0xA0, 0x44), (0xB0, 0x20 | (4 << 2) | 2)):
+        o.write(r, v)
+    s = [o.next() for _ in range(RATE_DSP * 4)]
+    s = s[RATE_DSP // 4:]
+    f = sum(1 for a, b in zip(s, s[1:]) if a < 0 <= b) / (len(s) / RATE_DSP)
+    want = 0x244 * RATE_CHIP / 2 ** 16
+    check("frequency of the lighter synthesis", abs(f - want) < 0.5, f"{f:.2f} Hz, expected {want:.2f}")
     o = tone(regs=((0x83, 0x01),))
     o.write(0xA0, 0x44)
     o.write(0xB0, 0x20 | (1 << 2) | 1)      # (block 1, F-number < 0x200 : no key scaling of the rate)
@@ -323,7 +446,8 @@ def main():
     rate = int(sys.argv[4]) if len(sys.argv) > 4 else RATE_CHIP
     first = int(sys.argv[5]) if len(sys.argv) > 5 else 0
     last = int(sys.argv[6]) if len(sys.argv) > 6 else None
-    s = render(writes, rate, first, last)
+    chip = Light(rate, int(sys.argv[7])) if len(sys.argv) > 7 else None
+    s = render(writes, rate, first, last, chip=chip)
     save_wav(sys.argv[3], s, rate)
     print(f"{sys.argv[3]} : {len(s) / rate:.1f} s at {rate} Hz, peak {max(abs(x) for x in s)}")
     return 0
