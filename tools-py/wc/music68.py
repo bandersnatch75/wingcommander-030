@@ -14,6 +14,9 @@ from unicorn.m68k_const import (UC_CPU_M68K_M68030, UC_M68K_REG_A0, UC_M68K_REG_
                                 UC_M68K_REG_D0, UC_M68K_REG_D1, UC_M68K_REG_D2, UC_M68K_REG_D3,
                                 UC_M68K_REG_D4, UC_M68K_REG_PC)
 
+sys.path.insert(0, str(Path(__file__).parent))
+import make_music  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 FOLDER = ROOT / "build/u68"
 BASE = 0x400000                 # the PC's first MB
@@ -50,8 +53,8 @@ FIELDS = fields()
 
 def assemble():
     FOLDER.mkdir(parents=True, exist_ok=True)
-    text, bss, in_bss = [], [], False
-    for line in (ROOT / "src/music.i").read_text().splitlines():
+    text, bss, in_bss = [f"CV_ADLIB\tequ\t${make_music.ADLIB_STATE:x}"], [], False
+    for line in ((ROOT / "src/music.i").read_text() + "\n" + (ROOT / "src/adlib.i").read_text()).splitlines():
         s = line.split(";")[0].split()
         if s[:1] == ["section"] or (len(s) > 1 and s[1] == "section"):
             in_bss = s[-1] == "bss"

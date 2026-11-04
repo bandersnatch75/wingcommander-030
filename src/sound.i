@@ -47,6 +47,9 @@ snd_install:
 .c:	clr.b	(a0)+
 	dbra	d0,.c
 	move.w	#1,MU_CARD(a5)
+	ifd	ADLIB				; (-DADLIB : the AdLib, 772C = 2 ; its writes : ad_buf, for the
+	move.w	#2,MU_CARD(a5)			;  synthesis to come)
+	endc
 	move.w	#1,MU_FREE(a5)
 	clr.w	MU_POS(a5)
 	clr.w	MU_BRANCH(a5)
@@ -78,7 +81,10 @@ snd_install:
 	move.l	snd_a5,a5
 	move.l	#snd_hook,hook_snd
 	SND_LOCK				; (the game's volume : 200, set by the original before the
-	move.w	#$c8,d0				;  introduction)
+	ifd	ADLIB				;  introduction)
+	bsr	snd_adlib
+	endc
+	move.w	#$c8,d0
 	bsr	mu_c985
 	SND_UNLOCK
 	movem.l	(sp)+,d0-d7/a0-a6
@@ -267,12 +273,39 @@ mu_timer:
 	move.w	mu_head,$3ec.w
 	move.w	mu_tail,$3ee.w
 	endc
-	bsr	mu_c129
+	cmp.w	#2,MU_CARD(a5)			; (the AdLib's interrupt first, the original's int 8 chain)
+	bne.s	.t
+	bsr	ad_tick
+.t:	bsr	mu_c129
 	bsr	mu_kick
 	movem.l	(sp)+,d0-d7/a0-a6
 	move.w	#$2600,sr
 	bset	#5,MFP_IMRA.w
 	rte
+
+	ifd	ADLIB
+; The AdLib's start (0xc348 : the driver's entry 2, the timbres ; 0xc4ae : the drums' programs, channels 10-26)
+snd_adlib:
+	movem.l	d0-d1/a0,-(sp)
+	lea	music_bin,a0			; (the AdLib's data : the offset after the messages')
+	move.l	(a0),d0
+	lsl.l	#2,d0
+	move.l	8(a0,d0.l),d0
+	add.l	d0,a0
+	bsr	ad_start
+	lea	snd_drums(pc),a0
+	moveq	#$a,d0
+.d:	moveq	#0,d1
+	move.b	(a0)+,d1
+	bsr	mu_prog
+	addq.w	#1,d0
+	cmp.w	#$1a,d0
+	bls.s	.d
+	movem.l	(sp)+,d0-d1/a0
+	rts
+snd_drums:	dc.b	$80,$72,$83,$71,$86,$87,$85,$84,$81,$88,$8d,$8f,$90,$91,$93,$8c,$8b
+	even
+	endc
 
 ; d1.w = number of a piece (block of MUSIC.MID) -> a0 = its address
 snd_piece:

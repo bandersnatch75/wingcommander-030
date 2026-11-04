@@ -502,9 +502,11 @@ cv_lzw:
 	rts
 
 ; --- MUSIC.DAT (make_music.py) --------------------------------------------------------------------------
-; +0 number of pieces (long), their offsets (longs), the offset of the start's messages (long) ; the pieces :
-; the blocks of MUSIC.MID, each at an even offset ; the messages (music.start_messages : STRAX.DRV block 0, the
-; driver ; WINGLDR.TIM block 0, the timbres) : number (word), then per message : length (word), bytes (even).
+; +0 number of pieces (long), their offsets (longs), the offset of the start's messages (long), the offset of the
+; AdLib's data (long) ; the pieces : the blocks of MUSIC.MID, each at an even offset ; the messages
+; (music.start_messages : STRAX.DRV block 0, the driver ; WINGLDR.TIM block 0, the timbres) : number (word), then
+; per message : length (word), bytes (even) ; the AdLib's : STRAX.DRV block 1's first CV_ADLIB bytes, WINGLDR.TIM
+; block 1 (even).
 ; a0 = output -> d0.l = its length, or -1 (a file missing).
 cv_music:
 	movem.l	d1-d7/a0-a6,-(sp)
@@ -516,7 +518,7 @@ cv_music:
 	move.l	d0,d7
 	move.l	d0,(a5)
 	lsl.l	#2,d0
-	lea	8(a5,d0.l),a3		; (the first piece)
+	lea	12(a5,d0.l),a3		; (the first piece)
 	moveq	#0,d6
 .p:	cmp.w	d7,d6
 	bcc.s	.m
@@ -605,6 +607,29 @@ cv_music:
 	addq.w	#1,d6
 .t2:	cmp.w	d5,d6
 	bcs.s	.t
+	move.l	a3,d0			; the AdLib's : its offset
+	sub.l	a5,d0
+	move.l	d7,d1
+	lsl.l	#2,d1
+	move.l	d0,8(a5,d1.l)
+	lea	cv_n_strax(pc),a0	; the driver's first bytes
+	moveq	#1,d0
+	lea	cv_drv,a1
+	bsr	cv_block
+	tst.l	d0
+	bmi	.e
+	lea	cv_drv,a0
+	move.w	#CV_ADLIB-1,d0
+.ad:	move.b	(a0)+,(a3)+
+	dbra	d0,.ad
+	lea	cv_n_tim(pc),a0		; the timbres
+	moveq	#1,d0
+	move.l	a3,a1
+	bsr	cv_block
+	tst.l	d0
+	bmi	.e
+	add.l	d0,a3
+	bsr	.even
 	move.l	a3,d0
 	sub.l	a5,d0
 	bra.s	.f
@@ -1720,7 +1745,7 @@ cv_buf:		ds.b	CV_BUF_SMALL
 cv_name:	ds.b	64
 cv_kept:	ds.b	64
 cv_kept_len:	ds.l	1
-cv_drv:		ds.b	$2000		; (STRAX.DRV block 0)
+cv_drv:		ds.b	$2000		; (STRAX.DRV block 0, then 1)
 cv_tim:		ds.b	$10000		; (WINGLDR.TIM block 0)
 cv_patch:	ds.b	8
 cv_mname:	ds.b	16

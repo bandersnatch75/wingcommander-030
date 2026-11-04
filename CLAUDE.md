@@ -148,8 +148,10 @@ Old (French) names -> new : `docs/english-names.txt`.
   `check_music.py [-s SCRIPT] [-6] TICKS` against the original (the bench's MPU-401, `BENCH_CFG="v r904 z"` ;
   `-6` : `src/music.i` too, in Unicorn, `music68.py`) ; the AdLib (GOG's card) : `check_music.py -a` (the game's calls into
   the driver), model of the driver `tools-py/wc/adlib.py` (STRAX.DRV block 1), **`check_adlib.py [-s SCRIPT] TICKS`** (the
-  bench, `bench.opl` : the OPL's writes and the driver's state, 0 gap expected), **`test_adlib.py [N [SEED]]`** (the
-  driver alone in Unicorn, random calls, ~2 s for 20 000) ; in VOL.PRG (`-DMT32`, unless `-DNO_MUSIC` or
+  bench, `bench.opl` : the OPL's writes and the driver's state, 0 gap expected), **`test_adlib.py [-6] [N [SEED]]`** (the
+  driver alone in Unicorn, random calls, ~2 s for 20 000 ; `-6` : `src/adlib.i` too, `adlib68.py`), `check_music.py -a -6`
+  (music.i + adlib.i against the original's OPL writes) ; `VOLAD.PRG` (`-DADLIB` : 772C = 2, the writes in `ad_buf`,
+  no synthesis yet) ; in VOL.PRG (`-DMT32`, unless `-DNO_MUSIC` or
   AUTOTEST) : `src/sound.i` (772C = 1, the MIDI ACIA by interrupt, Timer A at 60 Hz, the MT-32's start ;
   the game's sound calls : `call_snd` / macros `SND`, `SFX` of ia.i ; data `make_music.py` ->
   `build/data/music.bin`) ; `VOLMU.PRG` (`-DDEBUG_MEM`) : counters at `$3e0` and the bytes sent

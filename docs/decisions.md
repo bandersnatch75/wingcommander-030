@@ -1975,3 +1975,26 @@ in `CLAUDE.md` (Architecture decisions).
   itself alone in Unicorn against the model, random calls over all the timbres (and a directed rhythm mode, in
   and out) : 5 x 50 000 calls, **0 gap** ; unreachable with these timbres : the rhythm voices 7-10, the level's
   clamps, a bend on a voice without a timbre.
+
+## 2026-11-04 : the AdLib driver on the 68030 (owner : "Ok")
+- `src/adlib.i` : the driver of adlib.py, routine by routine (`ad_note`, `ad_ctl`, `ad_bend`, `ad_prog`, `ad_silence`,
+  `ad_tick`, `ad_start`). Its state : the driver's first `CV_ADLIB` (0x2E2) bytes in the PC's byte order (words
+  little-endian, `ad_rdw` / `ad_wrw`) : compared byte for byte with the original's block ; 0x2E2 because a voice
+  without a channel (CHAN FF) reads its bend at E1 + 2 x FF (0x2DF, in the driver's code). The timbres : named by
+  segments as on the PC (the start's : `AD_TSEG` = 0x2000, read from [2A]) ; a segment outside the records (the
+  programs' first value : the count, 0x4F, the PC's low memory 0x4F1) reads zeros (`ad_zero`). The OPL's writes :
+  the ring `ad_buf` (register << 8 | value ; nobody reads it yet : the synthesis to come).
+- MUSIC.DAT : after the start's messages, the AdLib's data (its offset : the header's long after the messages') :
+  STRAX.DRV block 1's first 0x2E2 bytes, then WINGLDR.TIM block 1 (make_music.py, convert.i `cv_music` ;
+  `CV_ADLIB` from make_music.ADLIB_STATE through convtab.i). conv_test : MUSIC.DAT identical (STATE.DAT : the view
+  vectors, 2026-10-31, as before).
+- music.i : 772C = 2 sends the driver's calls to adlib.i (mu_note / mu_ctl / mu_bend / mu_prog ; mu_c622's entry 3 :
+  ad_silence) ; the drums of channel 10 through MU_DRUMCH / MU_DRUMN (7967 / 79B4 : WC.EXE's DGROUP, constant).
+  sound.i (`-DADLIB`, VOLAD.PRG) : 772C = 2, `snd_adlib` (ad_start, the drums' programs of 0xc4ae), no MT-32
+  start ; Timer A : ad_tick then mu_c129 (the original's order : the driver's interrupt first, measured on the
+  bench).
+- **Checked** : `test_adlib.py -6` (the original driver, the model, the 68030 : random calls) 20 000 + 5 x 50 000 +
+  30 000 calls, **0 gap** ; `check_music.py -a -6` (music.i and adlib.i on the 68030 against the original's OPL
+  writes and the driver's block, the driver's interrupt an event of its own) : introduction 9 000 ticks (18 380
+  events), campaign 20 000 (40 197), TrainSim 6 000 (11 962), **0 gap** ; the Roland's `-6` unchanged ; VOLAD.PRG
+  in Hatari : the introduction runs (silent).

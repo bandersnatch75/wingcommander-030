@@ -30,6 +30,8 @@ MU_CHVOL	equ	$7917
 MU_CHPAN	equ	$7922
 MU_PROG		equ	$792D		; program of the music
 MU_LINKS	equ	$7938		; lists of the channels 2-9 (13 bytes : next ; heads 11 free, 12 used)
+MU_DRUMCH	equ	$7967		; the AdLib's drums : channel, note of each note of channel 10 (WC.EXE's)
+MU_DRUMN	equ	$79B4
 MU_PRIO		equ	$7945
 MU_OWNER	equ	$7952		; 0 none, 1 the music, 2 a sound effect
 MU_TICKT	equ	$795F		; time of a MIDI tick (long, 1/65536 of a 60 Hz tick)
@@ -58,15 +60,21 @@ mu_byte:				; d0.b -> the ring
 	move.w	d1,mu_head
 	movem.l	(sp)+,d1/a0
 	rts
-mu_note:				; note d1, velocity d2 (entry 5 : 0x38c)
+mu_note:				; note d1, velocity d2 (entry 5 : 0x38c ; the AdLib's 0x6b5)
+	cmp.w	#2,MU_CARD(a5)
+	beq	ad_note
 	movem.l	d0-d3,-(sp)
 	move.w	#$90,d3
 	bra.s	mu_m3
-mu_ctl:					; controller d1, value d2 (entry 6 : 0x3c6)
+mu_ctl:					; controller d1, value d2 (entry 6 : 0x3c6 ; 0xac6)
+	cmp.w	#2,MU_CARD(a5)
+	beq	ad_ctl
 	movem.l	d0-d3,-(sp)
 	move.w	#$b0,d3
 	bra.s	mu_m3
-mu_bend:				; d1 low, d2 high (entry 7 : 0x437)
+mu_bend:				; d1 low, d2 high (entry 7 : 0x437 ; 0x9dd)
+	cmp.w	#2,MU_CARD(a5)
+	beq	ad_bend
 	movem.l	d0-d3,-(sp)
 	move.w	#$e0,d3
 mu_m3:	subq.w	#1,d0
@@ -81,7 +89,9 @@ mu_m3:	subq.w	#1,d0
 	bsr	mu_byte
 	movem.l	(sp)+,d0-d3
 	rts
-mu_prog:				; program d1 (entry 8 : 0x471)
+mu_prog:				; program d1 (entry 8 : 0x471 ; 0xc16)
+	cmp.w	#2,MU_CARD(a5)
+	beq	ad_prog
 	movem.l	d0-d1,-(sp)
 	subq.w	#1,d0
 	and.w	#$f,d0
@@ -841,7 +851,15 @@ mu_ba2a:
 	beq	.next
 	move.w	d6,d0
 	move.w	d5,d1
-	bsr	mu_note
+	cmp.w	#$a,d0				; (the AdLib's drums : channel [7967 + n], note [79B4 + n])
+	bne.s	.n3
+	cmp.w	#2,MU_CARD(a5)
+	bne.s	.n3
+	moveq	#0,d0
+	move.b	MU_DRUMCH(a5,d5.w),d0
+	moveq	#0,d1
+	move.b	MU_DRUMN(a5,d5.w),d1
+.n3:	bsr	mu_note
 	bra	.next
 .skip:	bsr	mu_tb
 	bra	.next
@@ -1347,6 +1365,8 @@ mu_c622:
 	addq.w	#1,d0
 	cmp.w	#$10,d0
 	ble.s	.o
+	cmp.w	#2,MU_CARD(a5)			; (the driver's entry 3 : the AdLib's silence)
+	beq	ad_silence
 	moveq	#2,d0
 .o2:	bsr	mu_off
 	addq.w	#1,d0

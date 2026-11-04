@@ -3718,6 +3718,7 @@ msg_vw:		dc.b	", view : ",0
 	include	"ending.i"
 	ifd	MT32
 	include	"music.i"
+	include	"adlib.i"
 	include	"sound.i"
 	endc
 	ifd	PRE_VIDEO
@@ -3741,7 +3742,9 @@ pre_video:
 	rts
 .d:
 	ifd	MT32
+	ifnd	ADLIB
 	bsr	snd_mt32
+	endc
 	endc
 	moveq	#1,d0
 .f:	rts

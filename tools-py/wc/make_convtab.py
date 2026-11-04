@@ -87,11 +87,13 @@ def main():
             L.append(f"\tdc.l\t${off:x}")
             L.append(f"\tdc.w\t${n:x},${dest:x}")
     import make_images as MI                 # IMAGES.DAT : the blocks taken (file, count or -1 : all, blocks)
+    import make_music
     import scale
     L.append(f"CV_RECOLOUR\tequ\t${MI.RECOLOUR:x}")
     L.append(f"CV_CMAP_SKIP\tequ\t{MI.CMAP_SKIP}")
     L.append(f"CV_TRIG_COS\tequ\t${scale.TRIG_COS:x}")
     L.append(f"CV_TRIG_SIN\tequ\t${scale.TRIG_SIN:x}")
+    L.append(f"CV_ADLIB\tequ\t${make_music.ADLIB_STATE:x}\t\t; MUSIC.DAT : the AdLib driver's first bytes")
     L.append("cv_iblocks:")
     for f, lst in MI.BLOCKS.items():
         L.append(f"\tdc.w\t{f},-1" if lst is None else f"\tdc.w\t{f},{len(lst)}," + ",".join(map(str, lst)))

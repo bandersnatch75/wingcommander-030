@@ -5,7 +5,8 @@
 # Covers the branches the game's runs do not reach (check_adlib.py : the rhythm mode, the layer) ; never reached
 # with these timbres : rhythm voices 7-10 (only the bass drum, 6), the level's clamps (no sensitivity that high),
 # a bend on a voice without a timbre.
-# Usage : test_adlib.py [N [SEED]]
+# -6 : src/adlib.i (the 68030, adlib68.py) too, against the original : the same writes and state.
+# Usage : test_adlib.py [-6] [N [SEED]]
 import random
 import struct
 import sys
@@ -77,8 +78,10 @@ class Orig:
 
 
 def main():
-    n = int(sys.argv[1]) if len(sys.argv) > 1 else 20000
-    rnd = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 1)
+    argv = [a for a in sys.argv[1:] if a != "-6"]
+    m68 = "-6" in sys.argv
+    n = int(argv[0]) if argv else 20000
+    rnd = random.Random(int(argv[1]) if len(argv) > 1 else 1)
     drv, tim = mission.block("STRAX.DRV", 1), mission.block("WINGLDR.TIM", 1)
     o = Orig(drv, tim)
 
@@ -88,6 +91,10 @@ def main():
     o.call(ENTRY["start"], [TIM, 0])         # (a far pointer : the segment pushed first, then the offset)
     m = A.Drv(o.u.mem_read(DRV * 16, len(drv)), fb)
     m.out = []
+    u = None
+    if m68:
+        import adlib68
+        u = adlib68.AdLib68(drv, tim)
     progs = [tim[1 + 48 * k + 0x2F] for k in range(tim[0])]
     rare = [44, 127, 1]
     counts = {}
@@ -104,16 +111,31 @@ def main():
             getattr(A, name)(m, *args)
         now = o.block()
         gap = [x for x in range(0x28, 0x231) if now[x] != m.d[x]]
-        if got != m.out or gap:
+        out68, gap68 = None, []
+        if u:
+            d = {"note": args, "control": args, "bend": args, "program": args}.get(name, ())
+            out68 = u.call(name, d)
+            b68 = u.block()
+            gap68 = [x for x in range(0x28, 0x231) if now[x] != b68[x]]
+            if list(u.regs()[:len(d)]) != [x & 0xFFFFFFFF for x in d] and d:
+                gap68.append(-1)
+        if got != m.out or gap or (u and (out68 != got or gap68)):
             print(f"call {i} {name} {args} : gap")
             print("  OPL original : " + " ".join(f"{r:02x}={v:02x}" for r, v in got))
             print("  OPL model    : " + " ".join(f"{r:02x}={v:02x}" for r, v in m.out))
             if gap:
                 print("  state : " + ", ".join(f"{x:03x} {now[x]:02x}/{m.d[x]:02x}" for x in gap[:24]))
+            if u:
+                print("  OPL 68030    : " + " ".join(f"{r:02x}={v:02x}" for r, v in out68))
+                if gap68:
+                    print("  68030 : " + ", ".join(f"{x:03x} {now[x]:02x}/{b68[x]:02x}" if x >= 0
+                                                    else "registers not kept" for x in gap68[:24]))
             return False
         if name == "silence":                             # (the silence leaves no voice : start again)
             o.call(ENTRY["start"], [TIM, 0])
             m.d[:] = o.u.mem_read(DRV * 16, len(drv))
+            if u:                                         # (the 68030's start : once, from the file ; here
+                u.u.mem_write(u.syms["ad_st"], bytes(m.d[:adlib68.make_music.ADLIB_STATE]))  # the state)
         return True
 
     # directed first : the rhythm mode entered (program 44), the bass drum, notes off : the mode left (0xbe6)
