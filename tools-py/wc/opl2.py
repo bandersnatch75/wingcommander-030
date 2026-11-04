@@ -30,7 +30,7 @@ for _c, _o in enumerate((0, 1, 2, 8, 9, 10, 16, 17, 18)):
 
 class Op:
     __slots__ = ("am", "vib", "egt", "ksr", "mult", "ksl", "tl", "ar", "dr", "sl", "rr", "wf", "key", "gen", "rout",
-                 "att", "phase", "reset", "out", "prev", "ksl_val")
+                 "att", "phase", "pout", "reset", "out", "prev", "ksl_val")
 
     def __init__(self):
         self.am = self.vib = self.egt = self.ksr = self.ksl = self.tl = 0
@@ -39,7 +39,7 @@ class Op:
         self.gen = RELEASE
         self.rout = 0x1FF
         self.att = 0x1FF
-        self.phase = self.reset = self.out = self.prev = self.ksl_val = 0
+        self.phase = self.pout = self.reset = self.out = self.prev = self.ksl_val = 0
 
 
 class Channel:
@@ -71,8 +71,9 @@ def sample(phase, wf, att):
 
 
 class Opl2:
-    def __init__(self, rate=RATE_CHIP):
+    def __init__(self, rate=RATE_CHIP, exact=False):
         self.rate = rate
+        self.exact = exact          # (the silent channels computed too : their 0 / -1 seed the feedback)
         self.ch = [Channel() for _ in range(9)]
         self.wse = 0
         self.timer = self.eg_timer = self.eg_state = self.eg_add = self.eg_lo = 0
@@ -179,15 +180,14 @@ class Opl2:
             r = 0 if not p & 3 else r >> 1 if p & 1 else r
             r >>= 1                 # (register BD 0 : the shallow vibrato)
             f += -r if p & 4 else r
-        if op.reset:
-            op.phase = 0
-        else:
-            op.phase = (op.phase + ((((f << c.block) >> 1) * op.mult) >> 1)) & 0xFFFFF
+        op.pout = op.phase >> 9             # (the phase of this step : before its increment ; a key on : from 0)
+        op.phase = ((0 if op.reset else op.phase) + ((((f << c.block) >> 1) * op.mult) >> 1)) & 0xFFFFF
 
     def chip_step(self):
         for c in self.ch:
             m, k = c.ops
-            if m.gen == RELEASE and k.gen == RELEASE and not m.key and m.rout == 0x1FF and k.rout == 0x1FF:
+            if not self.exact and m.gen == RELEASE and k.gen == RELEASE and not m.key and m.rout == 0x1FF \
+                    and k.rout == 0x1FF:
                 continue            # (silent : only the envelope's end, nothing to do)
             self.envelope(m, c)
             self.advance(m, c)
@@ -217,17 +217,17 @@ class Opl2:
         s = 0
         for c in self.ch:
             m, k = c.ops
-            if m.rout == 0x1FF and k.rout == 0x1FF:
+            if not self.exact and m.rout == 0x1FF and k.rout == 0x1FF:
                 m.prev = m.out = k.out = 0
                 continue
             fb = (m.prev + m.out) >> (9 - c.fb) if c.fb else 0
             m.prev = m.out
-            m.out = sample((m.phase >> 9) + fb, m.wf, m.att)
+            m.out = sample(m.pout + fb, m.wf, m.att)
             if c.conn:
-                k.out = sample(k.phase >> 9, k.wf, k.att)
+                k.out = sample(k.pout, k.wf, k.att)
                 s += m.out + k.out
             else:
-                k.out = sample((k.phase >> 9) + m.out, k.wf, k.att)
+                k.out = sample(k.pout + m.out, k.wf, k.att)
                 s += k.out
         return max(-32768, min(32767, s))
 
