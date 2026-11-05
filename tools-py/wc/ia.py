@@ -5882,7 +5882,7 @@ def F_5fce(m):
 def F_6347(m):
     """Commands of the step (TrainSim) : event queue, stick, rotation speeds, then the key
     of the step : Space shot, Tab / keypad * afterburner, + / - setpoint, Backspace setpoint 0,
-    Return missile or decoy, Esc end (-1) ; W, G, T, D : displays of the cockpit."""
+    Return missile or decoy, Esc end of the TrainSim (-1) ; W, G, T, D : displays of the cockpit."""
     m.keyboard = m.read_input("keyboard")[0]
     F_5aed(m)
     F_5a2e(m)
@@ -5961,8 +5961,12 @@ def F_6347(m):
     if k in (0x11, 0x14, 0x20, 0x22):        # cockpit (0x24c6d(i, mode) : W 0 1, T 1 3, D 0 2, G 0 1)
         if si:
             m.display(0x24C6D, *{0x11: (0, 1), 0x14: (1, 3), 0x20: (0, 2), 0x22: (0, 1)}[k])
-    elif k == 1:                             # Esc : end of the TrainSim
-        return -1
+    elif k == 1:                             # Esc (0x68d1) : end of the TrainSim ; the campaign : the radio's menu closed
+        if m.w(0x3077):
+            return -1
+        if F_22029(m, 1) == 4:
+            import radio
+            radio.close(m)
     elif k in (0x0C, 0x4A, 0x0D, 0x4E):
         if ctrl:                             # Ctrl + / - (0x630f) : one frame in B2 (1 to 5), "%d FRAMES
             b2 = min(max(m.w(0xB2) + (-1 if k in (0x0C, 0x4A) else 1), 1), 5)    #  SKIPPED." (B2 - 1)

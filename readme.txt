@@ -109,7 +109,9 @@ Those of the PC version (see its manual): keyboard and mouse. The main ones:
   L                         lock the target
   Ctrl + / Ctrl -           one frame in 1 to 5 drawn
   Ctrl V                    the version
-  Esc                       skip a scene; in the title menu: quit
+  Esc                       skip a scene; in the TrainSim: end it; in flight:
+                            close the radio's menu
+  Alt X                     quit to the desktop, at any moment
 
 Joypad on port A (Falcon): directions = arrows, A = fire, B = missile,
 C = afterburner, Option = map, Pause = pause, keypad 0-9 = radio,

@@ -68,6 +68,9 @@ MT32		equ	1
 	endc
 	endc
 	endc
+	ifd	PRE_VIDEO		; (the interactive program : Alt X quits, anywhere, as the original : quit_poll)
+QUIT_KEY	equ	1
+	endc
 	ifd	SND_MENU		; (-DSND_MENU, the game : the choice on the screen of the machine, hardware.i :
 ADLIB		equ	1		;  no sound, the AdLib on the DSP, the MT-32 ; snd_card)
 	endc
@@ -344,7 +347,7 @@ main:
 	bsr	title_menu		; title menu : Start Vega Campaign, Continue Campaign, or keys 1 to 4 :
 	lea	state_mem,a5		;  TrainSim
 	tst.w	d0
-	bmi	.quit			; (Esc : quit)
+	bmi	.quit			; (a branch not done)
 	cmp.w	#TM_CONTINUE,d0		; Continue Campaign : the barracks (0x40514 with 3004 : a game to load)
 	beq.s	.cont
 	tst.w	d0
@@ -358,17 +361,22 @@ main:
 	bsr	bar_play		; the bar : the door -> the barracks, the TrainSim -> a training
 	lea	state_mem,a5		;  flight (its choice of enemy : not yet)
 	tst.l	d0
-	bmi	.quit			; (Esc : quit)
+	bmi	.quit			; (a branch not done)
 	cmp.w	#BAR_TRAINSIM,d0
-	beq.s	.tm2
-	bra.s	.brk
+	bne.s	.brk
+	ifnd	AUTOTEST
+	st	ts_from_bar		; (its end : back to the bar)
+	endc
+	bra.s	.tm2
 .cont:	bsr	fm_loop_start
 .brk:	bsr	barracks_play		; the barracks : "Mission Hangar" -> the mission, "Return to the
 	lea	state_mem,a5		;  Bar"
 	cmp.l	#BR_BACK,d0
 	beq.s	.bar
+	cmp.l	#BR_QUIT,d0			; ("Exit to DOS" : no message)
+	beq	.output
 	cmp.l	#BR_MISSION,d0
-	bne	.quit			; (Esc, "Exit to DOS" : quit)
+	bne	.quit			; (a branch not done)
 	st	campaign_on
 	bra.s	.tm2
 .tm:	and.w	#3,d0			; ($100 + opponent)
@@ -543,12 +551,26 @@ main:
 	rts
 .fm:
 	endc
+	ifd	DISPLAY
+	ifnd	AUTOTEST
+	cmp.l	#-1,d0			; (a flight of the TrainSim over, outside a campaign : from the bar, the bar ; from
+	beq.s	.fm2			;  the keys of the menu, the introduction. The original's "SORRY" and high scores : not yet)
+	tst.b	ts_from_bar
+	beq	.restart
+	sf	ts_from_bar
+	bra	.bar
+.fm2:
+	endc
+	endc
 .quit:	lea	msg,a0			; exit message
 	lea	msg_nm(pc),a1
 	cmp.l	#-1,d0
 	bne.s	.m0
-	tst.w	nm_code			; (-1 without a code : Esc, not a branch)
+	tst.w	nm_code			; (-1 without a code : the end asked, not a branch)
 	bne.s	.m1
+	ifnd	AUTOTEST
+	bra	.output			; (nothing to read)
+	endc
 	lea	msg_esc(pc),a1
 	bsr	copy_str
 	bra.s	.m2
@@ -1503,10 +1525,8 @@ title_menu:
 .kp:	tst.b	(a1,d1.w)		; (held before : not a new press)
 	bne.s	.k1
 	st	(a1,d1.w)
-	cmp.w	#1,d1			; Esc
-	bne.s	.k2
-	moveq	#-1,d0
-	bra	.r
+	cmp.w	#1,d1			; (Esc : nothing, as the original)
+	beq.s	.k1
 .k2:	cmp.w	#5,d1			; 1 to 4 (codes 2 to 5) : TrainSim
 	bgt.s	.k4
 	move.w	d1,d0
@@ -1820,6 +1840,9 @@ fly:
 	bsr	clock50
 	move.l	d0,last
 .loop:
+	ifd	QUIT_KEY
+	bsr	quit_poll
+	endc
 	bsr	clock50		; one turn every two ticks of 50 Hz
 	move.l	d0,d1
 	sub.l	last,d1
@@ -1936,9 +1959,11 @@ new_campaign:
 	lea	state_mem,a5
 	cmp.l	#1,d0
 	beq.s	.won
+	cmp.l	#5,d0			; (Esc : lost, as the original's stage)
+	beq.s	.lost
 	cmp.l	#4,d0
-	bne	.r			; (Esc, a branch not done)
-	move.w	#4,$ae(a5)		; lost : "Game Over"
+	bne	.r			; (a branch not done)
+.lost:	move.w	#4,$ae(a5)		; lost : "Game Over"
 	bsr	clock50
 	move.l	d0,last
 	lea	ts_game_over,a0
@@ -2078,7 +2103,7 @@ new_campaign:
 	rts
 
 ; The bar (bar.i), interactive : a step every 9 ticks of 60 Hz (scene_play). -> d0.l = BAR_DOOR,
-; BAR_TRAINSIM, or -1 (Esc, or a branch not done).
+; BAR_TRAINSIM, or -1 (a branch not done).
 bar_play:
 	lea	.tab(pc),a0
 	bra	scene_play
@@ -2088,7 +2113,7 @@ bar_play:
 
 ; The barracks (barracks.i), interactive : a step every 2 ticks of 60 Hz ; SAVEGAME.WLD read first (made
 ; again when it is not there : written whole) ; a slot's zone, "Load a game first." : br_action. -> d0.l
-; = BR_MISSION, BR_BACK, BR_QUIT, or -1 (Esc, or a branch not done).
+; = BR_MISSION, BR_BACK, BR_QUIT, or -1 (a branch not done).
 barracks_play:
 	bsr	sg_read
 	lea	sg_open,a0
@@ -2385,8 +2410,8 @@ bar_talk:
 ; = y -> d0.w = a result, or -1), finish ; then the step's period in units of 1/300 s ; then a routine
 ; for the results 0-3, after which the scene goes on : d0.w = the result, or 0 : none) : a step each
 ; period (the clock 84B4 : ticks of 60 Hz) ; the mouse (relative moves of ikbd.i) : status line and
-; cursor (bar_cursor) ; a click (left button), Enter or Space on a zone ; Esc : quit. -> d0.l = the
-; click's result, or -1 (Esc).
+; cursor (bar_cursor) ; a click (left button), Enter or Space on a zone. -> d0.l = the
+; click's result, or -1 (a branch not done).
 scene_play:
 	movem.l	d2-d7/a2-a4,-(sp)
 	move.l	a0,scene_tab
@@ -2405,6 +2430,10 @@ scene_play:
 	ifd	START_BOARD
 	move.w	#215,$84ee(a5)		; (the mouse on the killboard)
 	move.w	#62,$84f0(a5)
+	endc
+	ifd	START_TRAINSIM		; (the mouse on the TrainSim)
+	move.w	#50,$84ee(a5)
+	move.w	#120,$84f0(a5)
 	endc
 	endc
 	move.w	#1,disp_dac_change	; (screen converted whole)
@@ -2445,9 +2474,7 @@ scene_play:
 	btst	#0,d0
 	bne.s	.c
 	bsr	kb_next
-	cmp.w	#1,d0			; Esc
-	beq	.q
-	cmp.w	#$1c,d0			; Enter, Space : as a click
+	cmp.w	#$1c,d0			; Enter, Space : as a click (Esc : nothing, as the original)
 	beq.s	.c
 	cmp.w	#$39,d0
 	beq.s	.c
@@ -2734,7 +2761,23 @@ kb_reset:
 	dbra	d0,.h
 	movem.l	(sp)+,d0/a0-a1
 	rts
+	ifd	QUIT_KEY
+; Alt X (the original : its int 8's flag, 0xe769, polled at 0xe969) : the program quits, from the main level of any
+; scene : the stack of main, its exit. Keeps the registers otherwise.
+quit_poll:
+	tst.b	keys+$38
+	beq.s	.f
+	tst.b	keys+$2d
+	beq.s	.f
+	move.l	ex_stack,sp
+	moveq	#0,d0
+	jmp	main_output		; (its exit gives the vectors back)
+.f:	rts
+	endc
 kb_next:
+	ifd	QUIT_KEY
+	bsr	quit_poll
+	endc
 	movem.l	d1/a0-a1,-(sp)
 	lea	keys,a0
 	lea	kb_held,a1
@@ -3859,6 +3902,8 @@ b_t1:		ds.l	1
 b_active:	ds.w	1
 	even
 	endc
+ts_from_bar:	ds.b	1		; a TrainSim asked at the bar
+	even
 ex_stack:	ds.l	1		; stack of main (ex_trap)
 ex_old:		ds.l	7		; vectors 2-8 before ours
 ex_on:		ds.b	1

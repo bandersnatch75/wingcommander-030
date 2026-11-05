@@ -586,6 +586,9 @@ measure_vbl:
 ; has passed since the previous return : 50 returns per second, always at a VBL (the
 ; loops counting the vsyncs keep their duration ; one VBL in 6 is skipped).
 vsync:
+	ifd	QUIT_KEY
+	bsr	quit_poll
+	endc
 	move.w	#37,-(sp)
 	trap	#14
 	addq.l	#2,sp

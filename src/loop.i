@@ -643,7 +643,7 @@ F_5fce:
 .f:	rts
 
 ; Commands of the step (0x6347 ; TrainSim, and campaign without its own keys) -> d0 = 0, or -1
-; (Esc : end).
+; (Esc in the TrainSim : end).
 F_6347:
 	ENTER
 	moveq	#ENT_KEYBOARD,d0
@@ -916,8 +916,21 @@ F_6347:
 	bsr	call_display
 	bra	.b6
 .ck_im:	dc.b	0,1, 1,3, 0,2, 0,1
-.k1:	cmp.w	#1,d5			; Esc
+.k1:	cmp.w	#1,d5			; Esc (0x68d1) : end of the TrainSim ; the campaign : the radio's menu closed
 	bne	.k2
+	ifnd	AUTOTEST		; (the test variants : the end, whatever the flight)
+	ifd	DISPLAY
+	tst.w	$3077(a5)
+	bne.s	.k1e
+	moveq	#1,d0
+	bsr	F_22029
+	cmp.w	#4,d0
+	bne	.b6
+	bsr	rd_close
+	bra	.b6
+.k1e:
+	endc
+	endc
 	moveq	#-1,d0
 	bra	.f
 .k2:	lea	.cons(pc),a0

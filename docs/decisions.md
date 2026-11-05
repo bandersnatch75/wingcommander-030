@@ -2062,3 +2062,18 @@ in `CLAUDE.md` (Architecture decisions).
   if V34 leaves room.
 - **Checked in Hatari** (real time, keys by the command FIFO ; `snd_card` read in memory, the matrix, the DSP's PC) : 1 : 0, 0001 / 0000,
   geom ; 2 : 2, 0091 / 2000, opl ; 3 : 1, 0001 / 0000, geom ; another key ignored, then the time : 2 ; no key : 2. Not on the machine.
+
+## 2026-11-06 : one behaviour for Esc, Alt X to quit (owner : "saut des cinematiques ... en cours de jeu faire ce que faisait l'original")
+- **The original, measured on the bench** (WC.EXE, the key sent in each situation) : Esc does nothing on the title menu, in the bar, in the
+  barracks. In a flight (0x68d1) : TrainSim (3077 <> 0) : -1, AE = 5, then lost : its end ; campaign : the radio's menu closed if it is open
+  (0x22029(1) = 4 : 0x10fa:0x2f, as key C), else nothing : **ia.py and loop.i were wrong**, ending any flight (never tested with Esc in the campaign).
+  Scenes : skipped, as before. **Alt X** (int 8, 0xe769 : flag 0x22, polled at 0xe969) : back to DOS at once, in the three situations tried (menu, bar, flight).
+- **The port** : the same (the campaign's Esc under `ifnd AUTOTEST` : the test variants end by it) ; Alt X : `quit_poll` (`-DQUIT_KEY`, set with PRE_VIDEO),
+  from vsync, kb_next and fly's loop : the stack of main, `main_output`. A normal exit has no message and no wait ("Exit to DOS", Alt X).
+  The forced TrainSim of a new campaign : Esc as lost. Outside a campaign a TrainSim's end no longer quits : from the bar, the bar ; from the menu's
+  keys 1-4 (ours) : `.restart`.
+- **Still missing (the owner told)** : the TrainSim from the bar has no choice of the enemy, no "SORRY" nor high scores (original : SORRY, a key, high
+  scores, a key, the bar).
+- **Checked** : `check_ia.py -s campaign.txt -r "60:esc,120:c,140:esc,170:esc" 200` : F_6347 200 calls, 0 gap ; `KEYS=... aff68.py c 200` : 0 differences ;
+  `TURNS=200 ia68_test.sh 1 24` : 402 steps, 0 gap. `scripts/keyhold.sh` (real presses, Hatari) : menu : Esc nothing, Alt X the desktop ; bar : Esc nothing ;
+  bar, TrainSim, Esc : the bar ; campaign : Esc nothing, C the menu, Esc closed, Alt X the desktop, no message ; VOLAC : still ends by Esc. Not on the machine.
