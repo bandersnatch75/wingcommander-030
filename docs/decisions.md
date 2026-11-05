@@ -2021,3 +2021,16 @@ in `CLAUDE.md` (Architecture decisions).
   rates), tremolo, vibrato, key ons, gain, increment. Against opl2.py at 24 585 Hz, introduction (differences by band,
   0-12 kHz ; correlation at the best shift) : EG_EVERY 8 : at most 0.6 dB, 0.989 ; 16 : 1.0 dB, 0.982 ; 32 : 1.8 dB, 0.959 ;
   64 : 6.6 dB. Its cost on the DSP : not measured yet (estimate : ~350-400 instructions per sample of ~650).
+
+## 2026-11-05 : the OPL2 on the DSP, a first program (owner : "Ok pour n=16")
+- `src/opl.a56` : opl2.Light with EG_EVERY = 16, to the bit : a block of 16 samples in one go (the envelopes' update, then
+  the samples ; one kernel for all, no shortcut : a constant cost) ; everything a write changes is taken at the next
+  block ; the model likewise. Polled host port, no codec, no geometry yet : a prototype. The tables (formulas only, nothing
+  of the game) through the host port. Memory : on the Falcon external Y:n is P:n below $4000, Y:$4000 is Y:0 again
+  (tables at Y:$4000 overwrote the code) : tables from Y:$1000. The DSP56001 has no immediate AND ; REP / DO with 0 repeat
+  65536 times (hence tables and masks rather than shifts by a variable).
+- **Checked** : `scripts/opl_test.sh` (`OPLT.PRG`, `test_opl.py`) : the introduction, **717 472 samples, 0 different** from
+  the model. **Load in Hatari : 53.4 %** (1 067 ticks of 200 Hz for 10 s of sound), the estimate was 350-400 instructions of 650.
+- **The risk** : on the geometry the real DSP took about 2 x Hatari's time (77.5 us against 38.5, hardware-tests V23) : its
+  external memory. Here the kernel is in internal P with its state in internal X, Y, but the waves and the envelopes' update
+  are external. Next : the machine's figure (V34), before the codec's output and the sharing with the geometry.

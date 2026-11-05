@@ -4,7 +4,7 @@
 # behaviour, to prepare the synthesis on the Falcon's DSP. Tables from their formulas. One step of the chip (49 716
 # per second) : its timers, each operator's envelope and phase ; the sound is computed once per output sample, so
 # the same code renders at the chip's rate (the reference) and at the codec's (RATE_DSP : what the DSP will do).
-# Usage : opl2.py test | opl2.py render WRITES.pkl OUT.wav [RATE [FIRST_TICK [LAST_TICK [EG_EVERY]]]]
+# Usage : opl2.py capture TICKS OUT.pkl [SCRIPT] (the AdLib's writes in the bench) | opl2.py test | opl2.py render WRITES.pkl OUT.wav [RATE [FIRST_TICK [LAST_TICK [EG_EVERY]]]]
 #   EG_EVERY : the lighter synthesis (class Light).
 #   WRITES.pkl : bench.opl, a list of (tick of 60 Hz, register, value).
 import math
@@ -261,28 +261,39 @@ def rate_delta(rate):
 
 
 class Light(Opl2):
+    """All integers, as src/opl.a56 (to the bit, test_opl.py) : everything a write changes is taken at the next update
+    of the envelopes (the block of EG_EVERY samples the DSP computes in one go) ; no shortcut for a silent channel."""
+
     def __init__(self, rate=RATE_DSP, eg_every=16):
         super().__init__(rate)
         self.eg_every = eg_every
         self.left = 0
         steps = eg_every * RATE_CHIP / rate
-        self.clock = 0.0
-        self.steps = steps
+        self.stepq = round(steps * 256)                       # (the chip's steps per update, 8 bits of fraction)
+        self.clock = self.tq = 0
         self.scale = round(RATE_CHIP / rate * 32 * 256)       # (the increment : chip's 9 bits of fraction -> 14, / 256)
         self.decay = [round(rate_delta(r) * steps * 4096) for r in range(64)]
-        self.attack = [min(32768, round(rate_delta(r) * steps / 8 * 32768)) for r in range(64)]
+        self.attack = [min(32767, round(rate_delta(r) * steps / 8 * 32768)) for r in range(64)]
         self.gains = [[0, 0] for _ in range(9)]
         self.incs = [[0, 0] for _ in range(9)]
         self.lev = [[0x1FF << 12, 0x1FF << 12] for _ in range(9)]
         self.pha = [[0, 0] for _ in range(9)]
+        self.wfs = [[0, 0] for _ in range(9)]
+        self.conns = [0] * 9
+        self.fbs = [0] * 9                                    # (latched feedback)
+        self.fbv = [0] * 9                                    # (the next sample's)
+        self.prevs = [0] * 9
 
     def eg_update(self):
-        self.clock += self.steps
-        clock = int(self.clock)
-        pos = (clock >> 6) % 210
+        self.clock = (self.clock + self.stepq) & 0xFFFFFF
+        self.tq += self.stepq
+        if self.tq >= 210 << 14:
+            self.tq -= 210 << 14
+        pos = self.tq >> 14
         trem = (pos if pos < 105 else 210 - pos) >> 4
-        vib = (clock >> 10) & 7
+        vib = (self.clock >> 18) & 7
         for k, c in enumerate(self.ch):
+            self.conns[k], self.fbs[k] = c.conn, c.fb
             for n, op in enumerate(c.ops):
                 lev = self.lev[k][n]
                 if op.key and op.gen == RELEASE:
@@ -295,8 +306,7 @@ class Light(Opl2):
                 r = op.ar if op.gen == ATTACK else op.dr if op.gen == DECAY else op.rr
                 if op.gen == SUSTAIN and op.egt:
                     r = 0
-                rate = (c.ksv >> (0 if op.ksr else 2)) + (r << 2) if r else 0
-                rate = min(rate, 63)
+                rate = min((c.ksv >> (0 if op.ksr else 2)) + (r << 2), 63)
                 if op.gen == ATTACK:
                     if r:
                         lev -= (lev * self.attack[rate]) >> 15
@@ -312,13 +322,14 @@ class Light(Opl2):
                 self.lev[k][n] = lev
                 att = (lev >> 12) + (op.tl << 2) + (op.ksl_val >> KSL_SHIFT[op.ksl]) + (trem if op.am else 0)
                 self.gains[k][n] = GAIN[min(att, 1023)]
+                self.wfs[k][n] = op.wf
                 f = c.fnum
                 if op.vib:
                     d = (f >> 7) & 7
                     d = 0 if not vib & 3 else d >> 1 if vib & 1 else d
                     d >>= 1
                     f += -d if vib & 4 else d
-                self.incs[k][n] = (((((f << c.block) >> 1) * op.mult) >> 1) * self.scale) >> 8
+                self.incs[k][n] = ((((((f << c.block) >> 1) * op.mult) >> 1) * self.scale) >> 8) & 0xFFFFFF
 
     def next(self):
         if self.left == 0:
@@ -326,24 +337,23 @@ class Light(Opl2):
             self.eg_update()
         self.left -= 1
         s = 0
-        for k, c in enumerate(self.ch):
-            m, o = c.ops
+        for k in range(9):
             gm, gk = self.gains[k]
-            if not gm and not gk:
-                continue
             pm, pk = self.pha[k]
             im, ik = self.incs[k]
             pm = (pm + im) & 0xFFFFFF
             pk = (pk + ik) & 0xFFFFFF
             self.pha[k][0], self.pha[k][1] = pm, pk
-            fb = (m.prev + m.out) >> (9 - c.fb) if c.fb else 0
-            m.prev = m.out
-            m.out = (gm * WAVES[m.wf][((pm >> 14) + fb) & 0x3FF]) >> 15
-            if c.conn:
-                s += m.out + ((gk * WAVES[o.wf][pk >> 14]) >> 15)
+            wm, wk = self.wfs[k]
+            out = (gm * WAVES[wm][((pm >> 14) + self.fbv[k]) & 0x3FF]) >> 15
+            fb = self.fbs[k]
+            self.fbv[k] = (out + self.prevs[k]) >> (9 - fb) if fb else 0
+            self.prevs[k] = out
+            if self.conns[k]:
+                s += out + ((gk * WAVES[wk][pk >> 14]) >> 15)
             else:
-                s += (gk * WAVES[o.wf][((pk >> 14) + m.out) & 0x3FF]) >> 15
-        return max(-32768, min(32767, s))
+                s += (gk * WAVES[wk][((pk >> 14) + out) & 0x3FF]) >> 15
+        return s
 
 
 def render(writes, rate=RATE_CHIP, first=0, last=None, progress=None, chip=None):
@@ -358,7 +368,7 @@ def render(writes, rate=RATE_CHIP, first=0, last=None, progress=None, chip=None)
             i += 1
         n = ((t + 1 - first) * rate // 60) - ((t - first) * rate // 60)
         for _ in range(n):
-            out.append(o.next())
+            out.append(max(-32768, min(32767, o.next())))
         if progress and t % 60 == 0:
             progress(t)
     return out
@@ -442,6 +452,18 @@ def test():
 def main():
     if sys.argv[1] == "test":
         return test()
+    if sys.argv[1] == "capture":
+        import os
+        os.environ["BENCH_CFG"] = "v a904 z"
+        import bench
+        b = bench.Bench()
+        if len(sys.argv) > 4:
+            b.play(open(sys.argv[4]).read())
+        while b.ticks < int(sys.argv[2]) and b.done is None:
+            b.tick()
+        pickle.dump(b.opl, open(sys.argv[3], "wb"))
+        print(f"{sys.argv[3]} : {len(b.opl)} writes, {b.ticks} ticks")
+        return 0
     writes = pickle.load(open(sys.argv[2], "rb"))
     rate = int(sys.argv[4]) if len(sys.argv) > 4 else RATE_CHIP
     first = int(sys.argv[5]) if len(sys.argv) > 5 else 0

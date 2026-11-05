@@ -27,6 +27,7 @@ cp "$ROOT"/build/tests/PROTO16.PRG "$ROOT"/build/tests/PROTO8B.PRG "$ROOT"/build
 # flight with the real cockpit (docs/hardware-tests.md section V) in WC\ : standalone programs
 # (images.bin included : data of the owner's GOG copy, personal kit, never distributed)
 mkdir -p "$OUT/WC"
+cp "$ROOT"/build/tests/OPLT.PRG "$OUT/WC/" 2>/dev/null	# (the OPL2 on the DSP : V34)
 cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/VOLB.PRG \
    "$ROOT"/build/tests/VOLD.PRG "$ROOT"/build/tests/BORDT.PRG \
    "$ROOT"/build/tests/VOLB8.PRG "$ROOT"/build/tests/VOLBD.PRG \
