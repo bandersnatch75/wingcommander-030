@@ -76,6 +76,8 @@ build/tests/DSPT.PRG: src/dspt.s src/flight.i src/falcon.i build/data/volt.bin b
 	build/data/geom.dsp build/data/loader.boot
 # The OPL2's synthesis on the DSP (scripts/opl_test.sh) : opl.a56 against opl2.Light
 build/tests/OPLT.PRG: src/oplt.s src/falcon.i build/data/oplt.bin build/data/opl.dsp build/data/loader.boot
+build/data/opl_tab.bin: tools-py/wc/test_opl.py tools-py/wc/opl2.py
+	$(PY) tools-py/wc/test_opl.py tables
 build/data/oplt.bin:
 	@echo "build/data/oplt.bin : scripts/opl_test.sh"
 	@touch $@
@@ -218,9 +220,9 @@ build/tests/VOLJS.PRG: OPTS := -DSTART_MISSION=1 -DJOY_SIM=1
 build/tests/VOLJS.PRG: $(VOL_DEPS)
 build/tests/VOLJ0.PRG: OPTS := -DSTART_MISSION=1
 build/tests/VOLJ0.PRG: $(VOL_DEPS)
-# VOLAD : VOL with the AdLib (772C = 2, -DADLIB : src/adlib.i, its writes into ad_buf ; no synthesis yet : silent)
+# VOLAD : VOL with the AdLib (772C = 2, -DADLIB : src/adlib.i, its writes to src/opl.a56, the DSP, the DAC ; no geometry)
 build/tests/VOLAD.PRG: OPTS := -DADLIB
-build/tests/VOLAD.PRG: $(VOL_DEPS)
+build/tests/VOLAD.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin
 # VOLEX : an illegal instruction at turn 100 of Enyo 1 : the exit by ex_trap, its message
 build/tests/VOLEX.PRG: OPTS := -DSTART_MISSION=1 -DTEST_EXCEPTION=100
 build/tests/VOLEX.PRG: $(VOL_DEPS)

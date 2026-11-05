@@ -1,13 +1,15 @@
 ; opl.a56 - the OPL2's synthesis on the DSP56001 : tools-py/wc/opl2.py's Light, to the bit (test_opl.py). 9 channels of 2
 ; operators. A block of 16 samples in one go : first the update of the envelopes (keys, levels, gains, increments,
 ; and what the writes changed), then for each sample and operator : the phase, a table per waveform, the gain.
-; Integers in the a1 / x / y words. A prototype : polled host port, no codec yet, no geometry.
+; Integers in the a1 / x / y words. No geometry yet : VOLAD.PRG, the DSP for the sound alone.
 ;
 ; Protocol (24-bit words through the host port) :
 ;   1 tables : gains 1024 (<< 8), waves 4 x 1024, decay 64, attack 64 (<< 8), operators 32, mult 16, KSL 16, powers 8,
 ;     feedback 8
 ;   2 write : register << 8 | value           3 a block -> its 16 samples
 ;   4 R : R blocks without output -> one word (the bench)
+;   5 : the sound : the words received are writes (fast interrupt, a ring ; -1 : stop), the blocks go to the DAC through
+;     the SSI (fast interrupt, a ring : 16-bit words, left, right ; registers r6, r7 reserved)
 ;
 ; Memory : per sample in internal X, Y (channels at CH, 6 words each : pointers in step), the rest in external Y, above
 ; the code : on the Falcon external Y:n is P:n (n < $4000 ; Y:$4000 is Y:0 again) and X:n is P:$4000 + n.
@@ -17,6 +19,16 @@ HSR	equ	$ffe9
 HRX	equ	$ffeb
 HTX	equ	$ffeb
 BCR	equ	$fffe
+PCC	equ	$ffe1
+HCR	equ	$ffe8
+CRA	equ	$ffec
+CRB	equ	$ffed
+SSISR	equ	$ffee
+TX	equ	$ffef
+IPR	equ	$ffff
+RING	equ	$c0		; X : the DAC's ring, 64 words (2 blocks, left and right)
+INR	equ	$1000		; X : the writes' ring, 1024 words (external : P:$5000)
+WR_MAX	equ	8		; writes taken before a block (a decode ~150 instructions)
 
 CH	equ	$10		; X : fb, phase M, gain M, k, phase C, gain C ; Y : inc M, wave M, prev, conn, inc C, wave C
 OUTB	equ	$80		; X : the block's samples
@@ -32,6 +44,8 @@ V_CH	equ	$a8
 V_WSE	equ	$a9
 V_REG	equ	$aa
 V_VAL	equ	$ab
+V_WP	equ	$ac		; the DAC's ring : next word written
+V_RD	equ	$ad		; the writes' ring : next word read
 
 GAINT	equ	$1000		; external Y : the tables
 WAVES	equ	$1400		; (4 x 1024)
@@ -75,6 +89,14 @@ SCALE8	equ	4240896		; 16566 << 8
 
 	org	p:$0
 	jmp	begin
+	org	p:$10		; SSI : transmit (fast), with exception
+	movep	x:(r7)+,x:TX
+	nop
+	movep	x:(r7)+,x:TX
+	nop
+	org	p:$20		; host port : receive (fast)
+	movep	x:HRX,x:(r6)+
+	nop
 
 	org	p:$40
 ; --- a block's samples ----------------------------------------------------------------------------------------------
@@ -196,36 +218,36 @@ eg_t2	lsr	a			; >> 4
 	lsr	a
 	lsr	a
 	move	a1,x:V_TREM
-	move	#1,n6
-	move	#1,n7
+	move	#1,n0
+	move	#1,n4
 	move	#OPS,r3
 	move	#CHS,r5
 	move	#>CH,x0
 	move	x0,x:V_CH
 	do	#9,eg_ch
-	move	x:V_CH,r6		; modulator : X phase, Y inc
-	move	x:V_CH,r7
-	move	(r6)+
+	move	x:V_CH,r0		; modulator : X phase, Y inc
+	move	x:V_CH,r4
+	move	(r0)+
 	jsr	eg_op
 	move	x:V_CH,x0		; carrier
 	move	#>4,a
 	add	x0,a
-	move	a1,r6
-	move	a1,r7
+	move	a1,r0
+	move	a1,r4
 	jsr	eg_op
 	move	x:V_CH,x0		; the channel's factor, connection
 	move	#>3,a
 	add	x0,a
-	move	a1,r6
+	move	a1,r0
 	move	#C_K,n5
 	nop
 	move	y:(r5+n5),x1
-	move	x1,x:(r6)
-	move	r6,r7
+	move	x1,x:(r0)
+	move	r0,r4
 	move	#C_CONN,n5
 	nop
 	move	y:(r5+n5),x1
-	move	x1,y:(r7)
+	move	x1,y:(r4)
 	move	#>6,a			; next channel
 	add	x0,a
 	move	a1,x:V_CH
@@ -237,7 +259,7 @@ eg_t2	lsr	a			; >> 4
 eg_ch
 	rts
 
-; one operator : r3 its words (-> the next's), r5 its channel, r6 x phase, gain, r7 y inc, wave
+; one operator : r3 its words (-> the next's), r5 its channel, r0 x phase, gain, r4 y inc, wave
 eg_op	move	y:(r3)+,a		; level
 	move	a1,x:V_LEV
 	move	y:(r3)+,b		; stage
@@ -251,7 +273,7 @@ eg_op	move	y:(r3)+,a		; level
 	jne	eg_gen
 	clr	b
 	clr	a
-	move	a1,x:(r6)
+	move	a1,x:(r0)
 	move	y:(r3),a		; (attack rate 15 : at once)
 	move	#>15,x0
 	cmp	x0,a
@@ -365,11 +387,11 @@ eg_g1	move	#>GAINT,x0
 	move	a1,r1
 	nop
 	move	y:(r1),x0
-	move	x0,x:(r6+n6)		; gain
+	move	x0,x:(r0+n0)		; gain
 	move	#O_WFB-2,n3
 	nop
 	move	y:(r3+n3),x0
-	move	x0,y:(r7+n7)		; wave
+	move	x0,y:(r4+n4)		; wave
 	move	#C_FNUM,n5		; the increment
 	nop
 	move	y:(r5+n5),a
@@ -420,7 +442,7 @@ eg_i1	move	a1,x0			; (f << block) >> 1
 	mpy	x0,x1,a
 	rep	#7
 	asl	a
-	move	a1,y:(r7)
+	move	a1,y:(r4)
 	move	(r3)+			; the next operator : 14 words on
 	move	(r3)+
 	move	#12,n3
@@ -835,6 +857,9 @@ loop	jsr	read1
 	move	#>4,x0
 	cmp	x0,a
 	jeq	c_ben
+	move	#>5,x0
+	cmp	x0,a
+	jeq	c_run
 	jmp	loop
 c_wr	jsr	read1
 	jsr	wr
@@ -865,3 +890,82 @@ c_tab	move	#GAINT,r4		; the tables : up to the operators' words
 	move	a1,y:(r4)+
 	nop
 c_t1	jmp	loop
+
+; --- the sound ---------------------------------------------------------------------------------------------------------
+c_run	ori	#3,mr
+	move	#RING,r7
+	movec	#63,m7
+	move	#INR,r6
+	movec	#1023,m6
+	move	#>INR,x0
+	move	x0,x:V_RD
+	move	#>RING,x0
+	move	x0,x:V_WP
+	movep	#$1f8,x:PCC
+	movep	#$4100,x:CRA		; 16-bit words, 2 per frame
+	movep	#$1800,x:CRB		; transmit, network mode
+r_sync	jclr	#6,x:SSISR,r_sync	; on the frame : the first word goes in slot 1 (right) : the ring's last
+	jclr	#2,x:SSISR,r_sync
+	move	#RING+63,r7
+	movep	#$3800,x:IPR		; SSI level 2, host port level 1
+	movep	#$5800,x:CRB		; + transmit interrupt
+	bset	#0,x:HCR		; HRIE
+	andi	#$fc,mr
+r_loop	move	#>WR_MAX,x0		; the writes waiting
+	move	x0,x:V_R
+r_wr	move	r6,x0
+	move	x:V_RD,a
+	cmp	x0,a
+	jeq	r_room
+	move	a1,r1
+	move	#>1,x0
+	add	x0,a
+	move	#>INR+1024,x0
+	cmp	x0,a
+	jlt	r_w1
+	move	#>INR,a
+r_w1	move	a1,x:V_RD
+	move	x:(r1),a
+	move	#>$ffffff,x0		; (the stop)
+	cmp	x0,a
+	jeq	r_stop
+	jsr	wr
+	move	x:V_R,a
+	move	#>1,x0
+	sub	x0,a
+	move	a1,x:V_R
+	jne	r_wr
+r_room	move	r7,a			; room for a block ? (r7 - write) & 63 >= 32
+	move	x:V_WP,x0
+	sub	x0,a
+	move	#>63,x0
+	and	x0,a
+	move	a1,a			; (AND leaves the extension of the subtraction's sign)
+	move	#>32,x0
+	cmp	x0,a
+	jlt	r_room
+	jsr	eg_update
+	jsr	gen16
+	move	#OUTB,r2		; into the ring : 16 bits on top, saturated, left and right
+	move	x:V_WP,r1
+	movec	#63,m1
+	do	#16,r_c1
+	move	x:(r2)+,b
+	rep	#8
+	asl	b
+	move	b,x0
+	move	x0,x:(r1)+
+	move	x0,x:(r1)+
+	nop
+r_c1	move	r1,x0
+	movec	#$ffff,m1
+	move	x0,x:V_WP
+	jmp	r_loop
+r_stop	ori	#3,mr			; silence, the program waits for its reset
+	bclr	#0,x:HCR
+	movep	#0,x:IPR
+	movep	#$1800,x:CRB
+	clr	a
+r_s1	jclr	#6,x:SSISR,r_s1
+	movep	a,x:TX
+	jmp	r_s1

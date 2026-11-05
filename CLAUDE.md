@@ -150,8 +150,8 @@ Old (French) names -> new : `docs/english-names.txt`.
   the driver), model of the driver `tools-py/wc/adlib.py` (STRAX.DRV block 1), **`check_adlib.py [-s SCRIPT] TICKS`** (the
   bench, `bench.opl` : the OPL's writes and the driver's state, 0 gap expected), **`test_adlib.py [-6] [N [SEED]]`** (the
   driver alone in Unicorn, random calls, ~2 s for 20 000 ; `-6` : `src/adlib.i` too, `adlib68.py`), `check_music.py -a -6`
-  (music.i + adlib.i against the original's OPL writes) ; `VOLAD.PRG` (`-DADLIB` : 772C = 2, the writes in `ad_buf`,
-  no synthesis yet) ; the OPL2 : `tools-py/wc/opl2.py` (`test`, `capture`, `render` ; `Opl2` : the chip, **`check_opl2.py`** against Nuked-OPL3 in
+  (music.i + adlib.i against the original's OPL writes) ; `VOLAD.PRG` (`-DADLIB` : 772C = 2, the writes of `ad_buf` to `src/opl.a56`, the DSP,
+  the DAC ; no geometry ; `scripts/sound.sh VOLAD.PRG 2000 out.wav`) ; the OPL2 : `tools-py/wc/opl2.py` (`test`, `capture`, `render` ; `Opl2` : the chip, **`check_opl2.py`** against Nuked-OPL3 in
   `tools/nuked-opl3/`, a test tool, 0 different expected ; `Light` : for the DSP), `src/opl.a56`, **`scripts/opl_test.sh [FIRST [LAST]]`**
   (`OPLT.PRG` : the DSP against `Light`, 0 different expected, and its load) ; in VOL.PRG (`-DMT32`, unless `-DNO_MUSIC` or
   AUTOTEST) : `src/sound.i` (772C = 1, the MIDI ACIA by interrupt, Timer A at 60 Hz, the MT-32's start ;

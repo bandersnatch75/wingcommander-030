@@ -2034,3 +2034,19 @@ in `CLAUDE.md` (Architecture decisions).
 - **The risk** : on the geometry the real DSP took about 2 x Hatari's time (77.5 us against 38.5, hardware-tests V23) : its
   external memory. Here the kernel is in internal P with its state in internal X, Y, but the waves and the envelopes' update
   are external. Next : the machine's figure (V34), before the codec's output and the sharing with the geometry.
+
+## 2026-11-05 : the AdLib to the DAC, in the game without the geometry (owner : "Continue sur la sortie audio")
+- `src/opl.a56`, command 5 : the DSP plays : SSI (16-bit words, left, right ; fast interrupt, r7, ring of 64 words at X:$C0 : 2
+  blocks ; the settings of beast-falcon's sound.a56, seen on the machine), writes through the host port (fast interrupt, r6,
+  ring of 1024 words at X:$1000), at most 8 decoded before a block (a burst of 201 : ~16 ms late at worst), a block as soon
+  as the ring has room. r6, r7 reserved : the envelopes' update moved to r0, r4. Trap : AND leaves the extension of a
+  subtraction's sign (a test always "less" : one block, then silence).
+- `src/sound.i` (`-DADLIB`, VOLAD.PRG : no geometry) : `snd_opl_start` (matrix to the DAC at 24 585 Hz, Dsp_ExecBoot, the
+  program, the tables : `opl_tab.bin`, formulas only), `snd_opl_send` (ad_buf to the DSP, from Timer A, after ad_tick and
+  mu_c129), `snd_opl_stop` (word -1 : silence ; the matrix given back). No MT-32's start.
+- **Checked in Hatari only** (`scripts/sound.sh`, shots/opl/volad.wav, volaf.wav) : VOLAD's introduction : the 6 strongest lines
+  above 100 Hz identical to the model's (116, 194, 292, 438, 656, 874 Hz), the same constant gap at 2-10 s and 12-20 s (3.61-3.62 s :
+  the tempo), envelope correlation 0.87 and 0.82 ; **not explained** : the section 20-27 s does not align (0.55 ; the
+  sound effects follow the frames, which differ from the bench's : a hypothesis, not checked). A flight (`-DADLIB
+  -DSTART_MISSION=1`) runs, sound recorded ; Esc : back to the desktop. Not done : the machine (hardware-tests V34, V35), the
+  sharing with the geometry : VOL.PRG stays on the MT-32, silent without it.

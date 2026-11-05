@@ -2,6 +2,7 @@
 # src/opl.a56 against opl2.Light, to the bit, in Hatari (scripts/opl_test.sh).
 #   test_opl.py case WRITES.pkl FIRST LAST : build/data/oplt.bin (big-endian) : number of the tables' words, the words
 #     (long each) ; number of blocks, per block : its writes' number (word), the writes (register << 8 | value)
+#   test_opl.py tables : build/data/opl_tab.bin : the tables alone (longs ; VOLAD.PRG : formulas only, nothing of the game)
 #   test_opl.py compare WRITES.pkl FIRST LAST : emu/hd/OPLT.BIN (ticks of 200 Hz, blocks of the bench, the samples) against
 #     the model, and the DSP's load
 import pickle
@@ -89,6 +90,10 @@ def compare(writes, first, last):
 
 
 def main():
+    if sys.argv[1] == "tables":
+        t = tables(opl2.Light(opl2.RATE_DSP, EG))
+        (ROOT / "build/data/opl_tab.bin").write_bytes(b"".join(struct.pack(">I", v) for v in t))
+        return 0
     w = pickle.load(open(sys.argv[2], "rb"))
     first, last = int(sys.argv[3]), int(sys.argv[4])
     if sys.argv[1] == "case":
