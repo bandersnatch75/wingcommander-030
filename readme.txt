@@ -23,8 +23,9 @@ trying it and for reporting what you see (section 6).
       Windows: the folder where GOG installed the game.
       Mac: inside the application, Wing Commander.app/Contents/Resources/game.
       The offline installer of GOG can also be unpacked with innoextract.
-  - Optional: a Roland MT-32 (or CM-32L / CM-64) on the MIDI OUT port for
-    the music and the sound effects. Without one, the game is silent.
+  - Optional: a Roland MT-32 (or CM-32L / CM-64) on the MIDI OUT port. Without
+    one, the Falcon's DSP plays the music and the sound effects like the PC's
+    AdLib card (section 4).
 
 
 ------------------------------------------------------------------------------
@@ -70,9 +71,10 @@ program converts again by itself.
     of the campaign the victory or the defeat, then the credits.
   - The pace of the original's fights, measured on a PC of 1990: the game
     slows down in a fight like the original did.
-  - Music and sound effects on a Roland MT-32.
+  - Music and sound effects: a Roland MT-32, or the AdLib card of the PC
+    synthesised by the Falcon's DSP.
 
-Not there yet: the sound without an MT-32. No path of the original's code is left marked "not done" (the
+No path of the original's code is left marked "not done" (the
 old "Branch not modelled" exit is gone). If the game's files are not those it expects (another Wing
 Commander, a damaged copy), it goes back to the desktop with "Data
 error" and a number; "Internal error" and a number is a fault of the
@@ -83,6 +85,11 @@ number and two addresses: please note that line.
 ------------------------------------------------------------------------------
 4. CONTROLS
 ------------------------------------------------------------------------------
+
+At the start, on the screen of the machine, choose the sound: 1 no sound, 2 the
+AdLib on the DSP (Falcon only; without a key, it is chosen after 10 s), 3 a Roland
+MT-32 on the MIDI port. With the AdLib, the DSP plays the sound and no longer
+helps the display: the game is slightly slower in a fight.
 
 Those of the PC version (see its manual): keyboard and mouse. The main ones:
 
@@ -121,7 +128,8 @@ off, so it steers like the arrows held down.
     speed.
   - RGB / TV and VGA monitors detected at startup; clean return to the
     desktop.
-  - The Roland MT-32 driven like on the PC (MIDI OUT port).
+  - The Roland MT-32 driven like on the PC (MIDI OUT port); the PC's AdLib
+    driver, and its OPL2 chip synthesised by the DSP (24 585 Hz).
 
 
 ------------------------------------------------------------------------------

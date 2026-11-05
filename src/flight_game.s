@@ -68,6 +68,9 @@ MT32		equ	1
 	endc
 	endc
 	endc
+	ifd	SND_MENU		; (-DSND_MENU, the game : the choice on the screen of the machine, hardware.i :
+ADLIB		equ	1		;  no sound, the AdLib on the DSP, the MT-32 ; snd_card)
+	endc
 	ifd	SOUND_BENCH		; (-DSOUND_BENCH : the sound in a measure, VOLBS)
 MT32		equ	1
 	endc
@@ -151,6 +154,10 @@ main:
 	bne.s	.step_dsp		;  its 68060 computes faster than the round trips of the host port)
 	cmp.w	#40,cpu_type
 	bhs.s	.step_dsp
+	ifd	SND_MENU		; (the AdLib : the DSP for the sound, the projection on the 68030)
+	cmp.w	#2,snd_card
+	beq.s	.step_dsp
+	endc
 	bsr	dg_load
 	st	dsp_geom
 .step_dsp:
@@ -3741,10 +3748,14 @@ pre_video:
 	moveq	#0,d0
 	rts
 .d:
-	ifd	MT32
-	ifnd	ADLIB
-	bsr	snd_mt32
+	ifd	SND_MENU
+	bsr	screen_sound
 	endc
+	ifd	MT32
+	cmp.w	#1,snd_card
+	bne.s	.d1
+	bsr	snd_mt32
+.d1:
 	endc
 	moveq	#1,d0
 .f:	rts

@@ -38,18 +38,17 @@ SND_UNLOCK	macro
 ; original after its start 0xc4ae), Timer A, call_snd
 snd_install:
 	tst.b	snd_off				; (Esc during the MT-32's start : no sound for the session)
-	beq.s	.i
-	rts
+	bne.s	.n
+	tst.w	snd_card			; (no sound chosen)
+	bne.s	.i
+.n:	rts
 .i:	movem.l	d0-d7/a0-a6,-(sp)
 	move.l	a5,snd_a5
 	lea	MU_SLOTS(a5),a0			; (the state of the DGROUP : bytes of the PC ; the words and
 	move.w	#14*$20-1,d0			;  the longs : set here, 68000 order)
 .c:	clr.b	(a0)+
 	dbra	d0,.c
-	move.w	#1,MU_CARD(a5)
-	ifd	ADLIB				; (-DADLIB : the AdLib, 772C = 2 ; its writes : ad_buf, for the
-	move.w	#2,MU_CARD(a5)			;  synthesis to come)
-	endc
+	move.w	snd_card,MU_CARD(a5)		; (1 the MT-32 ; 2 the AdLib : its writes through ad_buf to the DSP)
 	move.w	#1,MU_FREE(a5)
 	clr.w	MU_POS(a5)
 	clr.w	MU_BRANCH(a5)
@@ -82,8 +81,11 @@ snd_install:
 	move.l	#snd_hook,hook_snd
 	SND_LOCK				; (the game's volume : 200, set by the original before the
 	ifd	ADLIB				;  introduction)
+	cmp.w	#2,snd_card
+	bne.s	.a
 	bsr	snd_opl_start
 	bsr	snd_adlib
+.a:
 	endc
 	move.w	#$c8,d0
 	bsr	mu_c985
@@ -103,7 +105,10 @@ snd_remove:
 	bsr	mu_c622
 	SND_UNLOCK
 	ifd	ADLIB
+	cmp.w	#2,snd_card
+	bne.s	.a
 	bsr	snd_opl_stop
+.a:
 	endc
 	bsr	snd_flush
 	move.w	#13,-(sp)			; Jdisint(Timer A)
@@ -282,7 +287,10 @@ mu_timer:
 	bsr	ad_tick
 .t:	bsr	mu_c129
 	ifd	ADLIB
+	cmp.w	#2,snd_card
+	bne.s	.u
 	bsr	snd_opl_send
+.u:
 	endc
 	bsr	mu_kick
 	movem.l	(sp)+,d0-d7/a0-a6
@@ -314,7 +322,7 @@ snd_opl_start:
 	clr.w	$ffff893a.w
 	clr.w	-(sp)				; Dsp_ExecBoot(loader, 512 words), then the program
 	move.l	#512,-(sp)
-	pea	opl_loader
+	pea	dg_loader
 	move.w	#110,-(sp)
 	trap	#14
 	lea	12(sp),sp
@@ -409,12 +417,16 @@ snd_adlib:
 	rts
 snd_drums:	dc.b	$80,$72,$83,$71,$86,$87,$85,$84,$81,$88,$8d,$8f,$90,$91,$93,$8c,$8b
 	even
-	include	"loader_dsp.i"
 	include	"opl_dsp.i"
+	ifnd	DSP_GEOM		; (else flight_game.s's)
+	include	"loader_dsp.i"
+	endc
 	section	data
-opl_loader:	incbin	"loader.boot"
+	ifnd	DSP_GEOM
+dg_loader:	incbin	"loader.boot"
 	dcb.b	(512-DSP_LOADER_BOOT_WORDS)*3,0
 	even
+	endc
 opl_code:	incbin	"opl.dsp"
 	even
 opl_tables:	incbin	"opl_tab.bin"
@@ -665,5 +677,20 @@ mu_txon:	ds.b	1		; the MIDI ACIA's transmitter interrupt on
 	even
 	ifd	DEBUG_MEM
 snd_log:	ds.b	SND_LOG
+	endc
+	section	text
+
+	section	data
+snd_card:				; 772C : 0 no sound, 1 the MT-32, 2 the AdLib (the choice : hardware.i screen_sound)
+	ifd	SND_MENU
+	dc.w	0
+	endc
+	ifnd	SND_MENU
+	ifd	ADLIB
+	dc.w	2
+	endc
+	ifnd	ADLIB
+	dc.w	1
+	endc
 	endc
 	section	text

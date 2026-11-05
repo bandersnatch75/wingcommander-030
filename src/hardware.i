@@ -1,5 +1,5 @@
 ; hardware.i - the screen of the machine at the start (model : tempest-falcon, beast-falcon src/hardware.i) :
-; machine, processor, TOS, monitor, memories, DSP, the sound (a Roland MT-32 on the MIDI port) ; a machine
+; machine, processor, TOS, monitor, memories, DSP, the sound (-DSND_MENU, the game : its choice, screen_sound ; else a Roland MT-32 on the MIDI port) ; a machine
 ; that does not fit : what is missing, a key, back to the desktop. Written as TOS text (Cconws, VT52
 ; sequences) before any video change : it works in every desktop resolution, monochrome included.
 ; Called by falcon.i (pre_video), in supervisor mode. Return : Z = 1 if the machine does not fit ; mt_line :
@@ -161,12 +161,14 @@ screen_hardware:
 .d:	bsr	mt_txt
 	addq.w	#1,d7
 	ifd	MT32
+	ifnd	SND_MENU
 	move.w	d7,d0			; the sound
 	lea	mt_n_sound(pc),a0
 	bsr	mt_name
 	lea	mt_sound(pc),a0
 	bsr	mt_txt
 	addq.w	#1,d7
+	endc
 	endc
 	addq.w	#1,d7
 
@@ -215,6 +217,73 @@ screen_hardware:
 	moveq	#0,d0			; (Z = 1)
 	movem.l	(sp)+,d1-d7/a0-a6
 	rts
+
+	ifd	SND_MENU
+SS_WAIT		equ	2000		; ticks of 200 Hz without a key : the default choice
+; The choice of the sound (pre_video, after the data : a Falcon's DSP or not ; the choice's lines below mt_line) : keys 1
+; no sound, 2 the AdLib on the DSP (Falcon : the projection then on the 68030), 3 the MT-32 ; without a key, in 10 s : 2 on a
+; Falcon, else 1 -> snd_card, snd_off ; mt_line : after the lines (sound.i : the MT-32's start)
+screen_sound:
+	movem.l	d1-d7/a0-a2,-(sp)
+	move.w	mt_line,d7
+	lea	ss_lines(pc),a2
+	moveq	#6-1,d6
+.t:	move.w	d7,d0
+	move.l	a2,a0
+	cmp.w	#3,d6			; (the third line : not on a machine without the DSP)
+	bne.s	.t1
+	cmp.w	#4,mt_machine
+	beq.s	.t1
+	lea	ss_no_dsp(pc),a0
+.t1:	bsr	mt_centre
+	addq.w	#1,d7
+.t2:	tst.b	(a2)+
+	bne.s	.t2
+	dbra	d6,.t
+	move.w	d7,mt_line
+	bsr	mt_empty
+	move.l	$4ba.w,d5
+	add.l	#SS_WAIT,d5
+.w:	bsr	mt_key
+	bne.s	.k
+	cmp.l	$4ba.w,d5
+	bhi.s	.w
+	moveq	#'1',d0			; (the time : the default)
+	cmp.w	#4,mt_machine
+	bne.s	.c
+	moveq	#'2',d0
+	bra.s	.c
+.k:	move.w	#2,-(sp)		; Bconin(2)
+	move.w	#2,-(sp)
+	trap	#13
+	addq.l	#4,sp
+.c:	cmp.b	#'1',d0
+	bne.s	.c2
+	clr.w	snd_card
+	st	snd_off
+	bra.s	.x
+.c2:	cmp.b	#'2',d0
+	bne.s	.c3
+	cmp.w	#4,mt_machine
+	bne.s	.w
+	move.w	#2,snd_card
+	bra.s	.x
+.c3:	cmp.b	#'3',d0
+	bne.s	.w
+	move.w	#1,snd_card
+.x:	bsr	mt_empty
+	movem.l	(sp)+,d1-d7/a0-a2
+	rts
+ss_lines:
+	dc.b	"SOUND",0
+	dc.b	0
+	dc.b	"1  NO SOUND            ",0
+	dc.b	"2  DSP AD-LIB EMULATION",0
+	dc.b	"3  MT-32 OVER MIDI     ",0
+	dc.b	"PRESS 1, 2 OR 3",0
+ss_no_dsp:	dc.b	"                       ",0
+	even
+	endc
 
 ; Cookie d1 -> d0 (N = 1: missing). Modifies a0.
 mt_cookie:

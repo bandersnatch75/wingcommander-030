@@ -2051,3 +2051,14 @@ in `CLAUDE.md` (Architecture decisions).
   -DSTART_MISSION=1`) runs, sound recorded ; Esc : back to the desktop. Not done : the machine (hardware-tests V34, V35), the
   sharing with the geometry : VOL.PRG stays on the MT-32, silent without it.
 - Owner, VOLAD.PRG in a Hatari window, by ear : "musique ok" (2026-11-05). The envelope's gap at 20-27 s stays unexplained by measure.
+
+## 2026-11-05 : the choice of the sound at the start (owner : "un choix utilisateur ... sur l'ecran detection machine")
+- `-DSND_MENU` (VOL.PRG = the game ; implies ADLIB) : `screen_sound` (hardware.i), on the screen of the machine, after the data :
+  1 no sound, 2 DSP AdLib emulation (hidden on a machine without the DSP), 3 MT-32 over MIDI -> `snd_card` (772C ; `snd_off` for 1).
+  **Without a key, 10 s : 2 on a Falcon, else 1** (my choice, to confirm : scripts and players without a keyboard do not hang ; most
+  have no MT-32). The other variants as before : no choice, no wait, MT-32 (VOLAD : AdLib).
+- **The DSP** : with 2 the geometry is not loaded (`dsp_geom` off : the 68030's projection, the CT60's path), so no sharing to write :
+  on the machine the DSP's projection only saved ~2 ms per turn of ~61 (hardware-tests V23, kit 21:39). The sharing stays possible
+  if V34 leaves room.
+- **Checked in Hatari** (real time, keys by the command FIFO ; `snd_card` read in memory, the matrix, the DSP's PC) : 1 : 0, 0001 / 0000,
+  geom ; 2 : 2, 0091 / 2000, opl ; 3 : 1, 0001 / 0000, geom ; another key ignored, then the time : 2 ; no key : 2. Not on the machine.
