@@ -2050,3 +2050,4 @@ in `CLAUDE.md` (Architecture decisions).
   sound effects follow the frames, which differ from the bench's : a hypothesis, not checked). A flight (`-DADLIB
   -DSTART_MISSION=1`) runs, sound recorded ; Esc : back to the desktop. Not done : the machine (hardware-tests V34, V35), the
   sharing with the geometry : VOL.PRG stays on the MT-32, silent without it.
+- Owner, VOLAD.PRG in a Hatari window, by ear : "musique ok" (2026-11-05). The envelope's gap at 20-27 s stays unexplained by measure.
