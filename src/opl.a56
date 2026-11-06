@@ -31,7 +31,7 @@ TX	equ	$ffef
 IPR	equ	$ffff
 RING	equ	$c0		; X : the DAC's ring, 64 words (2 blocks, left and right)
 INR	equ	$1000		; X : the writes' ring, 1024 words (external : P:$5000)
-WR_MAX	equ	8		; writes taken before a block (a decode ~150 instructions)
+WR_MAX	equ	32		; writes taken before a block (a decode ~150 instructions) ; 8 : a note's writes spread over blocks
 
 CH	equ	$10		; X : fb, phase M, gain M, k, phase C, gain C ; Y : inc M, wave M, prev, conn, inc C, wave C
 OUTB	equ	$80		; X : the block's samples
