@@ -20,6 +20,10 @@ trying it and for reporting what you see (section 6).
     4 MB without accessories (not yet tested on a real one : please report;
     the images are then read from the disk when they are needed),
     RGB monitor / TV (PAL 50 Hz) or VGA monitor, a hard disk.
+  - Or an Atari TT030 with a colour monitor and a hard disk: program
+    WINGTT.PRG. Never tested on a real TT: please report (section 6). TT-RAM
+    is recommended. 256 colours from the TT's palette; no AdLib sound, as the
+    TT has no DSP: no sound, or a Roland MT-32.
   - Your own copy of Wing Commander from GOG: the file WC.EXE and the
     folder GAMEDAT.
       Windows: the folder where GOG installed the game.
@@ -33,6 +37,9 @@ trying it and for reporting what you see (section 6).
 ------------------------------------------------------------------------------
 2. INSTALLATION
 ------------------------------------------------------------------------------
+
+  On a TT030: WINGTT.PRG in place of WINGCOM.PRG below. Each program refuses
+  the other machine and names the right one.
 
   1. Copy WINGCOM.PRG into a folder of the hard disk.
   2. Copy WC.EXE and the whole folder GAMEDAT of your GOG copy into that
@@ -134,6 +141,8 @@ off, so it steers like the arrows held down.
     desktop.
   - The Roland MT-32 driven like on the PC (MIDI OUT port); the PC's AdLib
     driver, and its OPL2 chip synthesised by the DSP (24 585 Hz).
+  - The TT030: its own program, in TT-RAM if there is some, picture doubled
+    in TT low resolution.
 
 
 ------------------------------------------------------------------------------

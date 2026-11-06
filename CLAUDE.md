@@ -21,7 +21,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   the copy (`cv_check`) : size and CRC32 of the files read (`make_convtab.READS` : update it if a converter
   opens a new file). **`make audit`** (`tools-py/audit_release.py [--head] [FILE...]`) : nothing of `orig/gog`
   (32-byte windows, decompressed blocks too) in the git history nor in the files ; **`scripts/release.sh
-  VERSION`** : archive for the testers `build/release/wingcommander-falcon-VERSION.zip` (WINGCOM.PRG = VOL.PRG,
+  VERSION`** : archive for the testers `build/release/wingcommander-falcon-VERSION.zip` (WINGCOM.PRG = VOL.PRG, WINGTT.PRG,
   README.TXT, LICENSE.TXT, LGPL.TXT ; clean tree, readme.txt of that version, audit of HEAD and of the archive), then
   `git tag -a vVERSION`, then **`scripts/publish.sh VERSION NOTES.md`** : one flat commit per version on the
   remote `public` (github.com/plageman75/wingcommander-falcon, parent : the previous public version) and the
@@ -340,7 +340,7 @@ in 6). Desktop in NTSC (real Falcon, original TOS 4.04) : `VsetScreen(.., 3, mod
 of the desktop (60 Hz : logic and music 20 % too fast) ; `set_pal_mode` (falcon.i : VsetMode after
 each VsetScreen that changes the mode) brings 50 Hz back. Safety net : `measure_vbl` (at startup) counts 25 VBLs
 on Timer C and sets `vbl_60` as in VGA (`vbl_measured` ; `-DVBL_60`, `-DNO_VBL_MEASURE`,
-`-DTEST_VBL_MEASURE` : result at `$3e0`, `scripts/memtrace.sh` : 100 in RGB, ~84 in VGA). TT : same executable (cookie `_MCH`, `machine_tt`), drawn in 320x200 and copied in TT low
+`-DTEST_VBL_MEASURE` : result at `$3e0`, `scripts/memtrace.sh` : 100 in RGB, ~84 in VGA). TT : **`WINGTT.PRG`** (`TT_OPTS` of the Makefile : `-DSCREEN8`, window 320, header flags 7 ; no sound or the MT-32 ; `VOLTTAC`, `VOLTTAN`, `VOLTTMO`, `VOLTTBR` : its AUTOTEST paths ; `MACHINE=tt scripts/shot.sh`), each program refusing the other's machine (`hardware.i`) ; `machine_tt` (cookie `_MCH`), drawn in 320x200 and copied in TT low
 (`tt_show`), palette through `palette_addr` (never `$ff9800` directly). CT60 : `flush_caches`,
 `cpusha dc` before each screen change, no instruction missing from the 68060 (64-bit `mulu.l`,
 `movep`...). Never give the Videl the address of a buffer in fast memory (`fast_to_st`).

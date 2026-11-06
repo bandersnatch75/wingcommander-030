@@ -174,9 +174,11 @@ screen_hardware:
 
 	; --- does the machine fit?
 	moveq	#0,d6			; bits : 0 machine, 1 monitor
+	ifd	SCREEN8			; (each machine its program : WINGTT.PRG in 8 bits for the TT's low
+	cmp.w	#3,mt_machine		;  resolution, WINGCOM.PRG in true colour, which the TT does not have)
+	else
 	cmp.w	#4,mt_machine
-	beq.s	.k1
-	cmp.w	#3,mt_machine
+	endc
 	beq.s	.k1
 	bset	#0,d6
 .k1:	tst.w	mt_monitor
@@ -220,22 +222,21 @@ screen_hardware:
 
 	ifd	SND_MENU
 SS_WAIT		equ	2000		; ticks of 200 Hz without a key : the default choice
-; The choice of the sound (pre_video, after the data : a Falcon's DSP or not ; the choice's lines below mt_line) : keys 1
-; no sound, 2 the AdLib on the DSP (Falcon : the projection then on the 68030), 3 the MT-32 ; without a key, in 10 s : 2 on a
-; Falcon, else 1 -> snd_card, snd_off ; mt_line : after the lines (sound.i : the MT-32's start)
+; The choice of the sound (pre_video, after the data ; the choice's lines below mt_line). A Falcon : keys 1 no sound, 2 the
+; AdLib on the DSP (the projection then on the 68030), 3 the MT-32 ; without a key, in 10 s : 2. No DSP (the TT) : 1 no sound,
+; 2 the MT-32 ; without a key : 1. -> snd_card, snd_off ; mt_line : after the lines (sound.i : the MT-32's start)
 screen_sound:
 	movem.l	d1-d7/a0-a2,-(sp)
 	move.w	mt_line,d7
 	lea	ss_lines(pc),a2
 	moveq	#6-1,d6
+	cmp.w	#4,mt_machine
+	beq.s	.t
+	lea	ss_no_dsp(pc),a2
+	moveq	#5-1,d6
 .t:	move.w	d7,d0
 	move.l	a2,a0
-	cmp.w	#3,d6			; (the third line : not on a machine without the DSP)
-	bne.s	.t1
-	cmp.w	#4,mt_machine
-	beq.s	.t1
-	lea	ss_no_dsp(pc),a0
-.t1:	bsr	mt_centre
+	bsr	mt_centre
 	addq.w	#1,d7
 .t2:	tst.b	(a2)+
 	bne.s	.t2
@@ -265,12 +266,14 @@ screen_sound:
 .c2:	cmp.b	#'2',d0
 	bne.s	.c3
 	cmp.w	#4,mt_machine
-	bne.s	.w
+	bne.s	.mt
 	move.w	#2,snd_card
 	bra.s	.x
 .c3:	cmp.b	#'3',d0
 	bne.s	.w
-	move.w	#1,snd_card
+	cmp.w	#4,mt_machine
+	bne.s	.w
+.mt:	move.w	#1,snd_card
 .x:	bsr	mt_empty
 	movem.l	(sp)+,d1-d7/a0-a2
 	rts
@@ -281,7 +284,12 @@ ss_lines:
 	dc.b	"2  DSP AD-LIB EMULATION",0
 	dc.b	"3  MT-32 OVER MIDI     ",0
 	dc.b	"PRESS 1, 2 OR 3",0
-ss_no_dsp:	dc.b	"                       ",0
+ss_no_dsp:
+	dc.b	"SOUND",0
+	dc.b	0
+	dc.b	"1  NO SOUND       ",0
+	dc.b	"2  MT-32 OVER MIDI",0
+	dc.b	"PRESS 1 OR 2",0
 	even
 	endc
 
@@ -514,7 +522,11 @@ mt_empty:
 mt_clear:	dc.b	27,'E',27,'f',0
 mt_cursor:	dc.b	27,'E',0
 mt_title:	dc.b	27,'p'," WING COMMANDER ",27,'q',0
+	ifd	SCREEN8
+mt_subtitle:	dc.b	"ATARI TT030 VERSION",0
+	else
 mt_subtitle:	dc.b	"ATARI FALCON030 VERSION",0
+	endc
 mt_n_machine:	dc.b	"MACHINE",0
 mt_n_cpu:	dc.b	"CPU",0
 mt_n_tos:	dc.b	"TOS",0
@@ -534,7 +546,11 @@ mt_dsp_yes:	dc.b	"YES",0
 mt_dsp_no:	dc.b	"NO",0
 mt_emutos:	dc.b	"EMUTOS ",0
 mt_sorry:	dc.b	"SORRY, THIS GAME NEEDS:",0
-mt_il_machine:	dc.b	"AN ATARI FALCON030 OR TT030",0
+	ifd	SCREEN8
+mt_il_machine:	dc.b	"AN ATARI TT030 (FALCON030 : WINGCOM.PRG)",0
+	else
+mt_il_machine:	dc.b	"AN ATARI FALCON030 (TT030 : WINGTT.PRG)",0
+	endc
 mt_il_monitor:	dc.b	"A COLOUR MONITOR (RGB, TV OR VGA)",0
 mt_key_txt:	dc.b	"PRESS A KEY TO RETURN TO THE DESKTOP",0
 	even

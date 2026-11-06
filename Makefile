@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Main program (to replace by the game) and test variants (build/tests/)
 GAME   := DEMO
-TESTS := CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLS15 VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3 VOLMFR VOLJN VOLJL VOLC2 VOLC3 VOLC4 VOLC5 VOLC6 VOLOF VOLMD VOLCN VOLEN VOLED VOLSV VOLLD VOLME VOLJS VOLJ0 VOLAD OPLT
+TESTS := WINGTT VOLTTAC VOLTTAN VOLTTMO VOLTTBR CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLS15 VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3 VOLMFR VOLJN VOLJL VOLC2 VOLC3 VOLC4 VOLC5 VOLC6 VOLOF VOLMD VOLCN VOLEN VOLED VOLSV VOLLD VOLME VOLJS VOLJ0 VOLAD OPLT
 
 all: build/$(GAME).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -104,7 +104,7 @@ build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/state68.py tools
 # Flight loop (25 steps/s, commands, minimal rendering) from a captured state (VOL_STATE : number) ;
 # VOLA : simulated commands (captures)
 VOL_DEPS := src/flight_game.s src/rate.i src/flight.i src/ia.i src/combat.i src/loop.i src/mission.i src/asteroids.i src/inputs.i \
-	src/ikbd.i src/falcon.i build/data/datasizes.i src/datafiles.i src/convert.i build/data/convtab.i $(SCL_SRC) src/pilots.i \
+	src/ikbd.i src/falcon.i src/hardware.i build/data/datasizes.i src/datafiles.i src/convert.i build/data/convtab.i $(SCL_SRC) src/pilots.i \
 	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/scramble.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/savegame.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
 	src/music.i src/adlib.i src/sound.i build/data/music.bin \
 	build/data/c2p8.i build/data/view_vectors.i
@@ -113,6 +113,16 @@ VOL_DEPS := src/flight_game.s src/rate.i src/flight.i src/ia.i src/combat.i src/
 #   2026-11-01)
 build/tests/VOL.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DFLASH_PAINT=2 -DSND_MENU=1
 build/tests/VOL.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin
+# WINGTT : the game on the TT030 (docs/decisions.md 2026-11-06) : 8 bits, the PC's 320 wide, flags 7 : in TT-RAM ; the sound's
+#   choice : no sound or the MT-32 (no DSP). VOLTT* : its checks, the AUTOTEST paths of VOLAC, VOLAN, VOLMO, VOLBR
+TT_OPTS := -DSCREEN8=1 -DWIN_X0=0 -DWIN_W=320 -tos-flags=7
+build/tests/WINGTT.PRG: OPTS := $(TT_OPTS) -DSND_MENU=1
+build/tests/WINGTT.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin
+build/tests/VOLTTAC.PRG: OPTS := $(TT_OPTS) -DAUTOTEST=1 -DCAMPAIGN=1
+build/tests/VOLTTAN.PRG: OPTS := $(TT_OPTS) -DAUTOTEST=1 -DCAMPAIGN=1 -DLANDING=200
+build/tests/VOLTTMO.PRG: OPTS := $(TT_OPTS) -DAUTOTEST=1 -DCAMPAIGN=1 -DDEATH=200
+build/tests/VOLTTBR.PRG: OPTS := $(TT_OPTS) -DAUTOTEST=1 -DCAMPAIGN=1 -DBRIEFING=1
+build/tests/VOLTTAC.PRG build/tests/VOLTTAN.PRG build/tests/VOLTTMO.PRG build/tests/VOLTTBR.PRG: $(VOL_DEPS)
 # VOLS15 : the game (VOL.PRG) with the reference PC 15 % slower (-DRATE_SLACK=15 : no catching up in the fights)
 build/tests/VOLS15.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DRATE_SLACK=15
 build/tests/VOLS15.PRG: $(VOL_DEPS)

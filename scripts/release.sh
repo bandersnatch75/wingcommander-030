@@ -1,5 +1,5 @@
 #!/bin/bash
-# Release archive for the testers (docs/diffusion.md E5, bring your own GOG copy) : WINGCOM.PRG (= VOL.PRG),
+# Release archive for the testers (docs/diffusion.md E5, bring your own GOG copy) : WINGCOM.PRG (= VOL.PRG), WINGTT.PRG (the TT),
 # README.TXT, LICENSE.TXT and LGPL.TXT (CR/LF) in a WINGCOM folder, zipped into
 # build/release/wingcommander-falcon-VERSION.zip ; no WC.EXE, no GAMEDAT, no WCDATA. Checked : clean git tree,
 # readme.txt of this version, nothing of the copy in the files nor in the tree of HEAD
@@ -13,6 +13,7 @@ make -C "$ROOT" -s < /dev/null > /dev/null 2>&1 || { echo "build failed" >&2; ex
 OUT="$ROOT/build/release"
 rm -rf "$OUT"; mkdir -p "$OUT/WINGCOM"
 cp "$ROOT/build/tests/VOL.PRG" "$OUT/WINGCOM/WINGCOM.PRG" || exit 1
+cp "$ROOT/build/tests/WINGTT.PRG" "$OUT/WINGCOM/WINGTT.PRG" || exit 1
 sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/WINGCOM/README.TXT"
 sed 's/$/\r/' "$ROOT/LICENSE" > "$OUT/WINGCOM/LICENSE.TXT"
 sed 's/$/\r/' "$ROOT/LICENSE-LGPL" > "$OUT/WINGCOM/LGPL.TXT"
