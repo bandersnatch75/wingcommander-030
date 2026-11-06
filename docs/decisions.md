@@ -2113,3 +2113,24 @@ in `CLAUDE.md` (Architecture decisions).
 - **Measured** (`tools-py/wc/image_cache.py`, 27 missions, 900 turns of aff68's quiet flight) : mission's start 35-40 reads, 400-500 KB ; in flight 4-16 reads, 30-252 KB, largest 80 KB, nothing put out : the cache is about twice what a mission needs. A fight with more ships : not measured.
 - **Not known** : the real free memory (TOS 4.04, accessories) ; the time of a read in flight (a hiccup at the arrival of ships : to see on the machine, V39) ; the first installation's duration on a real disk. Below `IMG_MIN` + the screens : a clear message rather than a crash.
 
+
+## 2026-11-06 : a TT030 version ? An evaluation (owner : "Lance l'etude d'une version TT de wing commander")
+- **Verdict : feasible, little work for the picture and the speed ; the open question is the sound without an MT-32.** Nothing built in the repository ; the test programs are outside it. All figures : Hatari 2.6.1, EmuTOS, TT 32 MHz, 4 MB ST-RAM + 64 MB TT-RAM. Not run on a real TT.
+- **Measures, the fight of Enyo 1 (VOLMF8, 5 ships, ms per drawn turn ; budget 40)** :
+  | | turn | conversion | tt_show | total |
+  |---|---|---|---|---|
+  | Falcon 16 MHz (VOLMF8, reference) | 30.91 | 7.95 | - | 38.86 |
+  | TT, program in ST-RAM (flags 0, as built today) | 15.20 | 4.62 | 9.65 | 29.47 |
+  | TT, program in TT-RAM (header flags = 7, patched copy) | 7.00 | 1.45 | 9.55 | 18.00 |
+  VOLMF8 has neither INSTR_HALF nor RIGHT_EVERY : instruments drawn at every frame. VOLMF's loop does not call show_screen : tt_show timed apart (100 copies, 320 x 200 doubled, test program outside the repository ; 288 wide : 8.55).
+- **Estimate on the machine (to confirm)** : the real Falcon took 1.9 to 2.1 x Hatari (V6, TrainSim). The same factor would give ~36 ms in TT-RAM (25 steps/s with frames) and ~59 ms in ST-RAM only (the original's pace in a fight, 52). The factor is not known on a TT : TT-RAM has a 32-bit bus, the Falcon's factor comes from another memory. **Largest unknown** : Hatari counts no bus stealing, and TT low reads 153.6 KB per frame from the ST-RAM at ~60 Hz, while tt_show writes 128 KB per frame there. TT-RAM escapes this, tt_show does not.
+- **Found while evaluating** :
+  1. The game is built in true colour (no SCREEN8) : RGB565 cannot be shown in TT low. Deduced from the code, VOL.PRG not observed in flight on a TT (it waits on the sound's choice). `-DSCREEN8` is a build option : a TT program of its own (or a run-time choice, more work). VOLAC with SCREEN8 flies with the right picture (`shots/tt/flight_8bit_320.png`).
+  2. tt_show's default window is 288 wide (the Amiga's) and crops the PC's 320 (`shots/tt/flight_8bit_288_cropped.png`) : needs `-DWIN_X0=0 -DWIN_W=320`.
+  3. Program header flags 0 : the TOS loads it in ST-RAM ; flags 7 divide the turn by 2.2 in Hatari. Disk reads into TT-RAM on TOS 3.06 and the TT's other uses of the BSS : to check on the machine.
+  4. **Bug (hardware.i, screen_sound)** : the test `cmp.w #3,d6` hides "1 NO SOUND" on a machine without DSP and leaves "2 DSP AD-LIB EMULATION", which then ignores the key (`shots/tt/machine_screen_sound_bug.png`). d6 counts down from 5 : the DSP's line is d6 = 2. "PRESS 1, 2 OR 3" and the title "ATARI FALCON030 VERSION" to adapt too. Not fixed yet.
+  5. Palette : 12 bits against the VGA's 18 : gradients and fades coarser (T3) ; nothing to do but look.
+- **The sound** : the MT-32 (MIDI ACIA, Timer A) should work as it is : not run on a TT. No DSP, so no AdLib path. Options, none measured : (a) the OPL on the 68030, DMA 8 bits at 12 517 Hz (`sound_tt.i` of Beast for the ring) : rough estimate ~25-30 % of the CPU for 18 operators, it would use most of the margin ; (b) music rendered to samples at the first start (0.75 MB per minute, disk and memory ; the director's changes of piece to study) ; (c) the YM2149, simplified. First step proposed : a measure of (a), since `Light` already exists as a model.
+- **Memory** : the 4 MB cache (2026-11-06) should serve a TT with little TT-RAM : not run on a TT. Two TT low screens : 307 KB of ST-RAM.
+- **Margin, if confirmed on the machine** : with TT-RAM, instruments at every frame (no INSTR_HALF), tt_show limited to the changed lines (two screens : marks kept over two frames), scanlines (`tt_scanlines`, half the copy) if the ST-RAM is the limit.
+- **Plan proposed** : (1) fix the sound's screen ; (2) `WINGTT.PRG` : SCREEN8, window 320, flags 7, the whole path checked by captures (the SCREEN8 path has not followed all the true colour's cases : FLASH_PAINT, rt_copy, tm_copy to check) ; (3) a kit for a real TT : T1-T5 + VOLMF8 and the timing of tt_show, in TT-RAM and in ST-RAM only ; (4) according to these figures : the margin above ; (5) the sound. To decide after (3) : one program or two.
