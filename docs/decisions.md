@@ -2090,3 +2090,14 @@ in `CLAUDE.md` (Architecture decisions).
   puts the mouse on the ship) ; the zones : (48, 29, 85, 69), (48, 69, 103, 109), (217, 29, 272, 68), (220, 69, 272, 109) as the original's ; "SORRY" : 61 pixels, the score's digits
   (2010 / 2070) ; Esc on the choice : the bar ; Esc in flight : "Game Over", "SORRY", scores, the bar ; `NEW_CAMPAIGN=1 aff68.py` 0 gap ; ia68_test 24 0 gap. Not compared : the wall's
   score (the port's, since 2026-10-28) stays above "SORRY" and the name entry, where the original has it in the view. Only the first enemy flown ; the other three : the same code. Not on the machine.
+
+## 2026-11-06 : a 4 MB version ? An evaluation (owner : "evaluons la possibilite d'une version 4Mo")
+- **Today** : refused by the TOS (Hatari, `MEMSIZE=4`, EmuTOS) : the program is 11.1 MB : code and data 248 KB ; BSS 11 124 KB : images_bin 7 871, the converter ~1 600 (cv_*, first start only),
+  the rest ~1 650 (data_mission 556, music_bin 217, fac_table 128, state, payload, heap_far 64 each, screen_idx, view_idx, disp_shadow, tmn_clean 62.5 each...). The screen : 128 KB more.
+- **Budget** : 4 096 KB less the TOS (assumed ~350 KB : **not measured on a real 4 MB machine**) : ~3 750 KB ; less the fixed part ~2 030 KB : **~1 700 KB for the images**, ~2 000 KB after easy savings (music by piece ~170, payload 64, tmn_clean 62).
+- **Need, by file** (IMAGES.DAT) : a flight at worst, estimated with whole files : cockpit 266 + COCKPIT.VGA 120 + OBJECTS.VGA 148 + fonts, planets, tables ~70 + 4 to 5 SHIPTYPE ~350 + ~6 SHIP files ~175 each ~1 050 : **~2 000 KB**. Scenes : briefing + faces ~1 300 KB,
+  take-off 680, title 650 : they fit.
+- **Measured** (`tools-py/wc/image_usage.py`, the 40 missions, 900 turns of aff68's quiet flight, arrivals forced) : blocks really read : median 280 KB, at most 728 KB (7_2). **A lower bound only** : no fight, few ships near ; it says a cache by block needs far less than whole files, not the peak.
+- **The way** : (1) the images loaded by block on demand : a miss in `image_addr` / `far_addr` (`hdl_table`) reads the block (Fseek, Fread in WCDATA\IMAGES.DAT), least recently used out, fonts and the blocks in use pinned, a preload at each scene's start to avoid reads in flight ; (2) the converter streaming
+  IMAGES.DAT, its buffers allocated at the first start only ; (3) -DNO_... none : one program, the cache sized by the free memory. Checked by aff68 and the bench with a small cache (stress) : 0 differences expected.
+- **Risks** : pointers kept across a miss (to find : stress) ; a read in flight (5 KB block, seek : a hiccup ; to measure on the machine) ; the real free memory (TOS, accessories) ; the first start's conversion on 4 MB. Nothing built yet.
