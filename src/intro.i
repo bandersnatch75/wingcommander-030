@@ -334,11 +334,15 @@ in_496a2:
 	moveq	#0,d3
 	cmp.b	#$71,d5
 	bne.s	.d
-.n:	cmp.w	#1,$772c(a5)		; the note ('p' : on, 'q' : off ; Roland : channel 10, note 0x25)
+.n:	moveq	#$a,d1			; the note ('p' : on, 'q' : off ; Roland : channel 10, note 0x25 ;
+	moveq	#$25,d2			;  AdLib : channel 18, note 0x30)
+	cmp.w	#1,$772c(a5)
+	beq.s	.nc
+	moveq	#$12,d1
+	moveq	#$30,d2
+	cmp.w	#2,$772c(a5)
 	bne.s	.n1
-	move.l	#$8a88,d0
-	moveq	#$a,d1
-	moveq	#$25,d2
+.nc:	move.l	#$8a88,d0
 	bsr	call_snd
 .n1:	move.w	#1,$B0(a5)
 .d:	bsr	in_due
