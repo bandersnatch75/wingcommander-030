@@ -364,10 +364,12 @@ main:
 	bmi	.quit			; (a branch not done)
 	cmp.w	#BAR_TRAINSIM,d0
 	bne.s	.brk
-	ifnd	AUTOTEST
-	st	ts_from_bar		; (its end : back to the bar)
-	endc
-	bra.s	.tm2
+	st	nc_bar			; the TrainSim (0x419ee) : the choice of the enemy, the stages, the score, the bar
+	bsr	new_campaign
+	lea	state_mem,a5
+	tst.l	d0
+	beq.s	.bar
+	bra	.quit			; (a branch not done)
 .cont:	bsr	fm_loop_start
 .brk:	bsr	barracks_play		; the barracks : "Mission Hangar" -> the mission, "Return to the
 	lea	state_mem,a5		;  Bar"
@@ -553,13 +555,8 @@ main:
 	endc
 	ifd	DISPLAY
 	ifnd	AUTOTEST
-	cmp.l	#-1,d0			; (a flight of the TrainSim over, outside a campaign : from the bar, the bar ; from
-	beq.s	.fm2			;  the keys of the menu, the introduction. The original's "SORRY" and high scores : not yet)
-	tst.b	ts_from_bar
-	beq	.restart
-	sf	ts_from_bar
-	bra	.bar
-.fm2:
+	cmp.l	#-1,d0			; (the keys 1-4 of the menu, ours : a flight, then the introduction)
+	bne	.restart
 	endc
 	endc
 .quit:	lea	msg,a0			; exit message
@@ -1929,7 +1926,13 @@ fly:
 	move.l	screen_back,screen_front
 	move.l	d0,screen_back
 	bra	.loop
-.end:	rts
+.end:	ifd	DISPLAY			; (the loop's end, 0x6f12 : the colours of the lights and of the view's background,
+	move.l	d0,-(sp)		;  a hit's red not left on the next screens)
+	lea	colours_3e9f7,a0
+	bsr	logique
+	move.l	(sp)+,d0
+	endc
+	rts
 
 ; New campaign (0x404c3 with 0x419ee and [3004]) : reset (0x37869) ; the TrainSim from stage 2 with
 ; 4 000 points, the wave forced (mission.i, ts_forced_wave), each stage launched and flown (fly) :
@@ -1939,11 +1942,13 @@ fly:
 ; flight : 5) or -1 (a branch not done).
 new_campaign:
 	movem.l	d2-d7/a2-a4,-(sp)
+	tst.b	nc_bar
+	bne	.bi
 	lea	.reset(pc),a0
 	bsr	logique
 	tst.l	d0
 	bne	.r
-	lea	state_mem,a5
+.go:	lea	state_mem,a5
 	move.w	$c282(a5),nc_c282
 	move.w	$9d90(a5),nc_9d90
 	clr.w	$c282(a5)
@@ -1993,6 +1998,8 @@ new_campaign:
 	bsr	logique
 	tst.l	d0
 	bne	.r
+	tst.b	nc_bar
+	bne	.bs
 	lea	ts_ne_start,a0		; the name and callsign
 	bsr	.logic0
 	bne	.r
@@ -2014,7 +2021,7 @@ new_campaign:
 	bsr	screen_show
 	tst.l	d7
 	beq.s	.k
-	lea	ts_hs_start,a0		; high scores : the table 12 s, then the strip scrolled up (a step
+.hs:	lea	ts_hs_start,a0		; high scores : the table 12 s, then the strip scrolled up (a step
 	bsr	.logic0			;  every 3 ticks of 60 Hz), again, until a key
 	bne	.r
 	move.w	#1,disp_dac_change
@@ -2060,6 +2067,12 @@ new_campaign:
 	bra	.t
 .e:	lea	state_mem,a5		; [3004] = 0, series 0
 	clr.w	$3077(a5)
+	tst.b	nc_bar
+	beq.s	.e1
+	sf	nc_bar			; (at the bar : the campaign's series stay)
+	moveq	#0,d0
+	bra.s	.r
+.e1:
 	clr.w	$3004(a5)
 	clr.w	$c282(a5)
 	clr.w	$9d90(a5)
@@ -2095,8 +2108,58 @@ new_campaign:
 	bsr	F_3f63c
 	move.l	$9d98(a5),d0
 	bsr	ts_score_place
+	move.w	d0,nc_place
 	moveq	#0,d0
 	rts
+.bi:	lea	.bstart(pc),a0		; the TrainSim asked at the bar : its enemy (Esc : back)
+	bsr	logique
+	lea	.btab(pc),a0
+	st	scene_esc
+	bsr	scene_play
+	sf	scene_esc
+	lea	state_mem,a5
+	tst.l	d0
+	bmi.s	.b9
+	cmp.l	#4,d0
+	bge.s	.b8
+	move.w	d0,$3079(a5)
+	bra	.go
+.b8:	moveq	#0,d0
+.b9:	sf	nc_bar
+	bra	.r
+.bstart:
+	clr.w	$3004(a5)
+	clr.w	$307b(a5)
+	clr.w	$3079(a5)
+	clr.l	$9d98(a5)
+	clr.w	$c4(a5)
+	move.b	#4,$bff4(a5)
+	move.b	#$15,$9d64(a5)
+	moveq	#0,d0
+	rts
+.btab:	dc.l	ts_sel_start,ts_sel_none,ts_sel_none,ts_sel_click,ts_sel_none
+	dc.w	45
+	dc.l	0
+.bs:	lea	.btext(pc),a0		; the place, or "SORRY", until a key or a click
+	bsr	logique
+	move.w	#1,disp_dac_change
+	bsr	screen_show
+	bsr	kb_reset
+	move.b	mouse_buttons,tmn_buttons
+.bw:	bsr	vsync
+	bsr	kb_next
+	tst.w	d0
+	bne	.hs
+	move.b	mouse_buttons,d0
+	move.b	tmn_buttons,d1
+	move.b	d0,tmn_buttons
+	not.b	d1
+	and.b	d1,d0
+	btst	#0,d0
+	beq.s	.bw
+	bra	.hs
+.btext:	move.w	nc_place,d0
+	bra	ts_score_text
 .key:	move.w	nc_key,d0
 	bsr	ts_ne_key
 	ext.l	d0
@@ -2412,6 +2475,7 @@ bar_talk:
 ; period (the clock 84B4 : ticks of 60 Hz) ; the mouse (relative moves of ikbd.i) : status line and
 ; cursor (bar_cursor) ; a click (left button), Enter or Space on a zone. -> d0.l = the
 ; click's result, or -1 (a branch not done).
+SCENE_BACK	equ	9
 scene_play:
 	movem.l	d2-d7/a2-a4,-(sp)
 	move.l	a0,scene_tab
@@ -2431,10 +2495,15 @@ scene_play:
 	move.w	#215,$84ee(a5)		; (the mouse on the killboard)
 	move.w	#62,$84f0(a5)
 	endc
-	ifd	START_TRAINSIM		; (the mouse on the TrainSim)
+	endc
+	ifd	START_TRAINSIM		; (test : the mouse on the TrainSim ; its choice : on the first enemy)
 	move.w	#50,$84ee(a5)
 	move.w	#120,$84f0(a5)
-	endc
+	tst.b	nc_bar
+	beq.s	.sts
+	move.w	#60,$84ee(a5)
+	move.w	#40,$84f0(a5)
+.sts:
 	endc
 	move.w	#1,disp_dac_change	; (screen converted whole)
 	bsr	kb_reset
@@ -2474,7 +2543,13 @@ scene_play:
 	btst	#0,d0
 	bne.s	.c
 	bsr	kb_next
-	cmp.w	#$1c,d0			; Enter, Space : as a click (Esc : nothing, as the original)
+	cmp.w	#1,d0			; (Esc : nothing, as the original ; the choice of the enemy : back)
+	bne.s	.nb
+	tst.b	scene_esc
+	beq.s	.nb
+	moveq	#SCENE_BACK,d0
+	bra	.c2
+.nb:	cmp.w	#$1c,d0			; Enter, Space : as a click
 	beq.s	.c
 	cmp.w	#$39,d0
 	beq.s	.c
@@ -3902,8 +3977,9 @@ b_t1:		ds.l	1
 b_active:	ds.w	1
 	even
 	endc
-ts_from_bar:	ds.b	1		; a TrainSim asked at the bar
-	even
+nc_bar:		ds.b	1		; new_campaign : the TrainSim asked at the bar, not a new campaign's
+scene_esc:	ds.b	1		; scene_play : Esc -> SCENE_BACK (else nothing)
+nc_place:	ds.w	1
 ex_stack:	ds.l	1		; stack of main (ex_trap)
 ex_old:		ds.l	7		; vectors 2-8 before ours
 ex_on:		ds.b	1

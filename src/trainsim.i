@@ -386,6 +386,7 @@ TS_WORK_DESC	equ	$FD50		; (rectangles rubbed out)
 TS_CONGRATS	equ	$30AE
 TS_LAST_NAME	equ	$30FB
 TS_CALLSIGN	equ	$3107
+TS_SEL_BLOCK	equ	1		; (the ships' schematics : a block of SHIPTYPE)
 
 ; current context -> a1, its font height -> d0.w. Modifies d1/a0/a2.
 ts_ctx_h:
@@ -632,6 +633,168 @@ ts_ne_start:
 	move.w	#TS_LAST_NAME,d0
 	move.w	$c240(a5),d2
 	bsr	ts_field
+	LEAVE
+
+; --- the TrainSim asked at the bar (0x419ee without 3004) --------------------------------------------------
+; The choice of the enemy (0x415d2), a scene (scene_play) : the cockpit, "SELECT ENEMY" (31B3) in its text area, the 4
+; ships of the TrainSim (files 0x1F-0x22 : SHIPTYPE.V09-V12, images 0 and 2 at their place), the mouse at (160, 100)
+TS_SELECT	equ	$31b3
+ts_sel_start:
+	ENTER
+	move.w	#C_SCREEN,d0
+	moveq	#0,d1
+	bsr	m_fill
+	move.b	$9d64(a5),d1
+	ext.w	d1
+	handle	d1,#0,d2
+	moveq	#0,d0
+	moveq	#0,d1
+	moveq	#0,d3
+	move.w	#C_SCREEN,d4
+	bsr	bar_image
+	bsr	ts_41116
+	bsr	tx_ctx
+	move.w	TS_AREA+4(a5),2(a1)
+	move.w	TS_AREA+6(a5),d0
+	add.w	#$1e,d0
+	move.w	d0,4(a1)
+	move.b	#2,TS_TEXT_CTX+$10(a5)
+	move.w	#TS_SELECT,d0
+	bsr	ch_ds
+	bsr	txt_buffer
+	moveq	#0,d6
+.l:	lea	.places(pc),a0
+	move.w	d6,d0
+	lsl.w	#2,d0
+	move.w	(a0,d0.w),d4			; x
+	move.w	2(a0,d0.w),d5			; y
+	moveq	#$1f,d1
+	add.w	d6,d1
+	handle	d1,#TS_SEL_BLOCK,d2
+	move.l	d2,d7
+	move.w	d4,d0
+	move.w	d5,d1
+	movem.l	d4-d5,-(sp)
+	moveq	#0,d3
+	move.w	#TS_AREA,d4
+	bsr	bar_image
+	movem.l	(sp),d4-d5
+	move.w	d4,d0
+	move.w	d5,d1
+	move.l	d7,d2
+	moveq	#2,d3
+	move.w	#TS_AREA,d4
+	bsr	bar_image
+	move.l	d7,p_img			; its zone : image 0's rectangle at its place
+	clr.w	p_idx
+	bsr	image_extents			; (d2 right, d3 left, d4 top, d5 bottom)
+	move.w	d4,d7
+	move.w	d5,d0
+	movem.l	(sp)+,d4-d5
+	lea	ts_sel_zones,a0
+	move.w	d6,d1
+	lsl.w	#3,d1
+	add.w	d1,a0
+	move.w	d4,d1
+	sub.w	d3,d1
+	move.w	d1,(a0)+
+	move.w	d5,d1
+	sub.w	d7,d1
+	move.w	d1,(a0)+
+	move.w	d4,d1
+	add.w	d2,d1
+	move.w	d1,(a0)+
+	add.w	d5,d0
+	move.w	d0,(a0)
+	addq.w	#1,d6
+	cmp.w	#4,d6
+	blt	.l
+	move.w	#160,$84ee(a5)
+	move.w	#100,$84f0(a5)
+	clr.w	bar_cursor
+	moveq	#0,d0
+	LEAVE
+.places:	dc.w	66,49,75,89,243,49,246,89	; (0x138:5 : the corners of the area, for these images)
+; a step, a move of the mouse : nothing
+ts_sel_none:
+	moveq	#0,d0
+	rts
+; d0.w = x, d1.w = y -> d0.w = the ship there (0-3), or -1
+ts_sel_click:
+	lea	ts_sel_zones,a0
+	moveq	#0,d2
+.l:	cmp.w	(a0),d0
+	blt.s	.n
+	cmp.w	4(a0),d0
+	bgt.s	.n
+	cmp.w	2(a0),d1
+	blt.s	.n
+	cmp.w	6(a0),d1
+	bgt.s	.n
+	move.w	d2,d0
+	rts
+.n:	addq.l	#8,a0
+	addq.w	#1,d2
+	cmp.w	#4,d2
+	blt.s	.l
+	moveq	#-1,d0
+	rts
+
+; The end of a TrainSim asked at the bar (0x4120e without 3004) : the text area, d0.w = the place (-1 : none) :
+; "... YOU HAVE SCORE NUMBER >>>> n <<<< ..." (3113), else "> SORRY < ... YOUR SCORE IS ONLY s0 ..." (3157)
+TS_RANK		equ	$3113
+TS_SORRY	equ	$3157
+TS_TEXT		equ	$FCA0		; (the original : a local)
+ts_score_text:
+	ENTER
+	move.w	d0,d6
+	bsr	ts_41116
+	bsr	tx_ctx
+	move.w	TS_AREA+4(a5),2(a1)
+	move.w	TS_AREA+6(a5),d0
+	addq.w	#2,d0
+	move.w	d0,4(a1)
+	move.b	#2,TS_TEXT_CTX+$10(a5)
+	move.l	$9d98(a5),d1			; the score
+	lea	TS_SORRY(a5),a0
+	tst.w	d6
+	bmi.s	.f
+	moveq	#0,d1				; the place, from 1
+	move.w	d6,d1
+	addq.l	#1,d1
+	lea	TS_RANK(a5),a0
+.f:	lea	TS_TEXT(a5),a1
+.c:	move.b	(a0)+,d0
+	beq.s	.e
+	cmp.b	#'%',d0
+	beq.s	.pc
+	move.b	d0,(a1)+
+	bra.s	.c
+.pc:	move.b	(a0)+,d0			; (%d, %ld : the number)
+	cmp.b	#'l',d0
+	bne.s	.pd
+	addq.l	#1,a0
+.pd:	move.l	d1,d0
+	moveq	#0,d2
+.dv:	moveq	#0,d3
+	divul.l	#10,d3:d0
+	add.b	#'0',d3
+	move.b	d3,-(sp)
+	addq.w	#1,d2
+	tst.l	d0
+	bne.s	.dv
+	subq.w	#1,d2
+.dg:	move.b	(sp)+,(a1)+
+	dbra	d2,.dg
+	bra.s	.c
+.e:	clr.b	(a1)
+	move.w	#TS_TEXT,d0
+	bsr	ch_ds
+	bsr	txt_buffer
+	move.w	#$30ab,d0			; "%P"
+	bsr	ch_ds
+	bsr	txt_buffer
+	moveq	#0,d0
 	LEAVE
 
 ; d0.b = key (ASCII) : one key of the name entry : the line editor (le_key) ; Enter : the callsign field
@@ -1032,6 +1195,7 @@ ts_hs_scroll_step:
 	LEAVE
 
 	section	bss
+ts_sel_zones:	ds.w	4*4		; the choice of the enemy
 tsn_buf:	ds.b	18		; line editor (name entry, the saved games' names) : the edited text
 tsn_len:	ds.w	1		; its length
 tsn_field:	ds.w	1		; field (DGROUP)

@@ -38,7 +38,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   the character (`1` : the key 1) : Esc is `01`. The real time drifts against the VBLs : for a short
   window, rather the debugger (`w $address $ff` at `b VBL = n`, address of `keys` + code : BSS of
   `info basepage` + the offset of a `-L` listing).
-- `scripts/keyhold.sh NAME "OPTIONS" "VBL..." "t:key ..." LAST` : a test build with real presses (held 0.25 s ; `altx`), captures in `shots/esc/NAME/`. `keypress` of the FIFO is too short for the programs reading the keys' state. Keys of the game : Esc skips a scene, ends a TrainSim, closes the radio's menu, else nothing ; Alt X quits (`quit_poll`, `-DQUIT_KEY`). `-DSTART_TRAINSIM` with `-DSTART_BAR` : the mouse on the TrainSim.
+- `scripts/keyhold.sh NAME "OPTIONS" "VBL..." "t:key ..." LAST` : a test build with real presses (held 0.25 s ; `altx`), captures in `shots/esc/NAME/`. `keypress` of the FIFO is too short for the programs reading the keys' state. Keys of the game : Esc skips a scene, ends a TrainSim, closes the radio's menu, else nothing ; Alt X quits (`quit_poll`, `-DQUIT_KEY`). `-DSTART_TRAINSIM` : the mouse on the TrainSim in the bar, on the first ship in its choice (`new_campaign` with `nc_bar`, `ts_sel_*`).
 - `scripts/keytest.sh PROG.PRG CODE` : holds a key down (decimal ST code, 77 = right) and
   captures 2 frames. Always make a control run with a key without effect (30 = A).
 - `scripts/freeze.sh [folder]` : reference captures (`-DFREEZE=n`) ; `tools-py/compare_png.py ref

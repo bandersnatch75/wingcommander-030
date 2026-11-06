@@ -2077,3 +2077,16 @@ in `CLAUDE.md` (Architecture decisions).
 - **Checked** : `check_ia.py -s campaign.txt -r "60:esc,120:c,140:esc,170:esc" 200` : F_6347 200 calls, 0 gap ; `KEYS=... aff68.py c 200` : 0 differences ;
   `TURNS=200 ia68_test.sh 1 24` : 402 steps, 0 gap. `scripts/keyhold.sh` (real presses, Hatari) : menu : Esc nothing, Alt X the desktop ; bar : Esc nothing ;
   bar, TrainSim, Esc : the bar ; campaign : Esc nothing, C the menu, Esc closed, Alt X the desktop, no message ; VOLAC : still ends by Esc. Not on the machine.
+
+## 2026-11-06 : the TrainSim asked at the bar (owner : "terminons le trainsim")
+- The same function as a new campaign's (0x419ee), without 3004 : `new_campaign` with `nc_bar` : stage 0 and score 0 ; the choice of the enemy (0x415d2 : `ts_sel_*`, trainsim.i,
+  a scene_play : the TrainSim's cockpit, "SELECT ENEMY" (31B3), the ships : files 0x1F-0x22 block 1, images 0 and 2 ; zones : image 0's rectangle ; Esc : back to the bar,
+  `scene_esc`) ; the stages, "Victory", "Game Over" as before ; the end (0x4120e without 3004) : `ts_score_text`, the place ("YOU HAVE SCORE NUMBER", 3113) or "SORRY" (3157),
+  until a key or a click, then the high scores until a key, the bar. 0x419ee calls 0x412d2 before the choice : its table does not show in the bench (the click's release ends it at
+  once) : not reproduced. Python model : none for these two screens : compared to the original's screens directly.
+- **A bug of every flight** : the loop's end (0x6e29, 0x6f12 : 0x3e9f7) resets the colours of the lights and of the view's background ; the port did not (`fly`) : after a hit, the radar's
+  lights stayed red on the next screens.
+- **Checked** (held keys, the real path : menu, new campaign, name, high scores, bar, TrainSim) against the bench's screens : the choice : 77 pixels, the cursor's two places (the test
+  puts the mouse on the ship) ; the zones : (48, 29, 85, 69), (48, 69, 103, 109), (217, 29, 272, 68), (220, 69, 272, 109) as the original's ; "SORRY" : 61 pixels, the score's digits
+  (2010 / 2070) ; Esc on the choice : the bar ; Esc in flight : "Game Over", "SORRY", scores, the bar ; `NEW_CAMPAIGN=1 aff68.py` 0 gap ; ia68_test 24 0 gap. Not compared : the wall's
+  score (the port's, since 2026-10-28) stays above "SORRY" and the name entry, where the original has it in the view. Only the first enemy flown ; the other three : the same code. Not on the machine.
