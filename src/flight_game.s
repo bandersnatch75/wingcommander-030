@@ -194,6 +194,9 @@ main:
 	ifd	SCREEN16
 	move.l	screen_front,disp_tc	; (copy of the view directly in true colour : pilots.i)
 	move.l	#disp_pal565,disp_tc_pal
+	move.l	#disp_shadow,d0		; (the direct copies keep the shadow true)
+	sub.l	disp_screen,d0
+	move.l	d0,disp_tc_shd
 	endc
 	else
 	move.l	#c_display,hook_display

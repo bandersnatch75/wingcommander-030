@@ -1204,12 +1204,13 @@ tm_copy:
 	move.w	(a3,d5.w*2),d0
 	add.w	d4,d0
 	lea	(a2,d0.l),a1
-	movem.l	d3-d7/a2-a3,-(sp)
+	movem.l	d3-d7/a2-a4,-(sp)
 	move.l	disp_screen,d7		; a2 = disp_tc - 2 x screen in index : the true colour pixel of
 	add.l	d7,d7			;  the byte at address A is at a2 + 2 A
 	move.l	disp_tc,a2
 	sub.l	d7,a2
 	move.l	disp_tc_pal,a3
+	move.l	disp_tc_shd,a4		; (its byte in the shadow : A + a4)
 	move.w	d6,d3
 	addq.w	#1,d3			; bytes
 	move.w	d3,d0
@@ -1221,6 +1222,7 @@ tm_copy:
 	beq.s	.dr
 	move.l	-4(a1),d6
 	move.l	d6,-4(a0)
+	move.l	d6,-4(a4,a0.l)
 	move.l	a0,d1
 	add.l	d1,d1
 	moveq	#0,d7
@@ -1244,12 +1246,13 @@ tm_copy:
 	cmp.b	(a0)+,d6
 	beq.s	.db2
 	move.b	d6,-1(a0)
+	move.b	d6,-1(a4,a0.l)
 	move.b	d6,d7
 	move.l	a0,d1
 	add.l	d1,d1
 	move.w	(a3,d7.w*2),-2(a2,d1.l)
 .db2:	dbra	d3,.db
-	movem.l	(sp)+,d3-d7/a2-a3
+	movem.l	(sp)+,d3-d7/a2-a4
 .nx:	addq.w	#1,d3
 	addq.w	#1,d5
 	dbra	d7,.l
@@ -1470,13 +1473,14 @@ su_copy:
 	bra	.sx
 ; to the screen with a true colour screen (disp_tc) : each group of 4 pixels compared with the screen
 ; in index, written (index and true colour, palette disp_tc_pal) only if it has changed ; line not
-; marked for the conversion (already done : one byte read less per unchanged pixel)
-.dir:	movem.l	a3/a6,-(sp)
+; marked for the conversion (already done : one byte read less per unchanged pixel) ; the shadow written too (disp_tc_shd)
+.dir:	movem.l	a3-a4/a6,-(sp)
 	move.l	a4,d7			; a3 = disp_tc - 2 x screen in index : the true colour pixel of
 	add.l	d7,d7			;  the byte at address A is at a3 + 2 A (computed only
 	move.l	disp_tc,a3		;  when a group has changed)
 	sub.l	d7,a3
 	move.l	disp_tc_pal,a6
+	move.l	disp_tc_shd,a4
 	move.w	d3,d0
 	lsr.w	#2,d0
 	subq.w	#1,d0
@@ -1486,6 +1490,7 @@ su_copy:
 	beq.s	.dr			; (all equal : Z of the last cmpm)
 	move.l	-4(a0),d6
 	move.l	d6,-4(a5)
+	move.l	d6,-4(a4,a5.l)
 	ifd	CHECK_RT
 	tst.b	rt_check
 	beq.s	.k1
@@ -1521,12 +1526,13 @@ su_copy:
 .k2:
 	endc
 	move.b	d6,-1(a5)
+	move.b	d6,-1(a4,a5.l)
 	move.b	d6,d7
 	move.l	a5,d1
 	add.l	d1,d1
 	move.w	(a6,d7.w*2),-2(a3,d1.l)
 .db2:	dbra	d3,.db
-	movem.l	(sp)+,a3/a6
+	movem.l	(sp)+,a3-a4/a6
 .sx:
 	ifd	VZ_BLOCKS
 	tst.b	rs_on			; (next run of the line)
@@ -1781,6 +1787,10 @@ rt_copy:
 ; (rare parts)
 .chg:	move.l	-4(a0),d4		; group changed : index and true colour (a6 : the palette, disp_tc_pal ;
 	move.l	d4,-4(a5)		;  a3 : rt_tcd ; nothing saved : a close-up changes most groups)
+	move.l	a5,d5			; (the shadow too : disp_tc_shd)
+	add.l	disp_tc_shd,d5
+	move.l	d5,a2
+	move.l	d4,-4(a2)
 	move.l	a5,d5
 	add.l	d5,d5
 	lea	-8(a3,d5.l),a2
@@ -3415,6 +3425,8 @@ rt_pos:		ds.w	200		; (rt_cnt + 800)
 rt_seg:		ds.w	RT_MAX
 	endc
 disp_tc:		ds.l	1		; true colour screen (0 : none ; direct copy of the view)
+disp_tc_shd:	ds.l	1		; disp_shadow - disp_screen : a direct copy writes the shadow too, or a pixel put back
+					;  later to the shadow's value would stay wrong in true colour (death cinematic)
 tc_direct:	ds.b	1		; (tm_copy : to the screen in true colour directly)
 	even
 disp_tc_pal:	ds.l	1		; its palette (256 RGB565 words, display.i)
