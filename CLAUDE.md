@@ -1,4 +1,4 @@
-# Wing Commander -> Atari Falcon030 / TT030
+# Wing Commander 030 : Wing Commander -> Atari Falcon030 / TT030
 
 Port (distributed without anything of the original : the player brings the GOG copy) of Wing Commander (PC DOS VGA, Origin Systems 1990 ; reference : the GOG version) to
 the Atari Falcon030 (then TT030, CT60), tested under Hatari on macOS. Project built with
@@ -21,10 +21,10 @@ Old (French) names -> new : `docs/english-names.txt`.
   the copy (`cv_check`) : size and CRC32 of the files read (`make_convtab.READS` : update it if a converter
   opens a new file). **`make audit`** (`tools-py/audit_release.py [--head] [FILE...]`) : nothing of `orig/gog`
   (32-byte windows, decompressed blocks too) in the git history nor in the files ; **`scripts/release.sh
-  VERSION`** : archive for the testers `build/release/wingcommander-falcon-VERSION.zip` (WINGCOM.PRG = VOL.PRG, WINGTT.PRG,
+  VERSION`** : archive for the testers `build/release/wingcommander-030-VERSION.zip` (WINGCOM.PRG = VOL.PRG, WINGTT.PRG,
   README.TXT, LICENSE.TXT, LGPL.TXT ; clean tree, readme.txt of that version, audit of HEAD and of the archive), then
   `git tag -a vVERSION`, then **`scripts/publish.sh VERSION NOTES.md`** : one flat commit per version on the
-  remote `public` (github.com/plageman75/wingcommander-falcon, parent : the previous public version) and the
+  remote `public` (github.com/plageman75/wingcommander-030, parent : the previous public version) and the
   GitHub Release with the archive. **Never `git push public master`** : the local history quotes texts of the game.
 - `scripts/run.sh [PROG.PRG]` : Hatari in a window (interactive use) ; `JOYPAD=1` : joypad A
   emulated on the keyboard.
@@ -373,6 +373,7 @@ engine renders each frame in software ; the rest is checked on real hardware (`R
   symbols defined further down may be computed wrongly (check in a `-L` listing) ; avoid
   labels that are directives (`image`...) ; check that a variant differs (`md5` of the .PRG).
 - Video address : write `$ff8201`, `$ff8203`, then `$ff820d` (otherwise the low byte is reset to 0).
+- TOS's key click and repeat (conterm `$484`, bits 0, 1) : off from the start, back at the exit (`falcon.i`) : a key held at `install_ikbd` would repeat for ever.
 - MFP under TOS : software end of interrupt (`bclr #n,$fffffa0f/11`).
 - Source code in plain ASCII (tool compatibility), **in English** (since 2026-10-29 : comments,
   labels, names of functions, variables and files ; old names in `docs/english-names.txt`).

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Release archive for the testers (docs/diffusion.md E5, bring your own GOG copy) : WINGCOM.PRG (= VOL.PRG), WINGTT.PRG (the TT),
 # README.TXT, LICENSE.TXT and LGPL.TXT (CR/LF) in a WINGCOM folder, zipped into
-# build/release/wingcommander-falcon-VERSION.zip ; no WC.EXE, no GAMEDAT, no WCDATA. Checked : clean git tree,
+# build/release/wingcommander-030-VERSION.zip ; no WC.EXE, no GAMEDAT, no WCDATA. Checked : clean git tree,
 # readme.txt of this version, nothing of the copy in the files nor in the tree of HEAD
 # (tools-py/audit_release.py --head ; the whole history : make audit).
 # Usage : scripts/release.sh VERSION   (e.g. 0.1 ; then : git tag -a vVERSION)
@@ -19,5 +19,5 @@ sed 's/$/\r/' "$ROOT/LICENSE" > "$OUT/WINGCOM/LICENSE.TXT"
 sed 's/$/\r/' "$ROOT/LICENSE-LGPL" > "$OUT/WINGCOM/LGPL.TXT"
 "$ROOT/tools/venv/bin/python" -I -B "$ROOT/tools-py/audit_release.py" --head "$OUT"/WINGCOM/* ||
   { echo "data of the copy found" >&2; exit 1; }
-( cd "$OUT" && md5 -r WINGCOM/* > MD5.TXT && zip -q -X -r "wingcommander-falcon-$VERSION.zip" WINGCOM )
-cat "$OUT/MD5.TXT"; ls -l "$OUT/wingcommander-falcon-$VERSION.zip"
+( cd "$OUT" && md5 -r WINGCOM/* > MD5.TXT && zip -q -X -r "wingcommander-030-$VERSION.zip" WINGCOM )
+cat "$OUT/MD5.TXT"; ls -l "$OUT/wingcommander-030-$VERSION.zip"

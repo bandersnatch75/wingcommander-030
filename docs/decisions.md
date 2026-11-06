@@ -2164,3 +2164,14 @@ in `CLAUDE.md` (Architecture decisions).
 - **Added** : `VOLTTMF` / `VOLTTMS` (the measure in the fight of Enyo 1, flags 7 / 0), `TTCOPYT` (`src/tt_copy_t.s` : show_screen, 100 copies, doubled lines then scanlines, result after the video's restored, a key). In `WC\` of the kit with `WINGTT.PRG` ; `WINGTT.PRG` also in the kit's `WINGCOM\`, like the release. `kit-test.sh` run in a temporary folder only : the shared kit not regenerated.
 - **Hatari (TT 32 MHz, ms per drawn turn, budget 40)** : TT-RAM 7.12 + 1.66 + copy 9.60 = **18.38** ; ST-RAM 15.37 + 4.70 + 9.60 = **29.67** ; with scanlines (copy 5.40) : 14.18 and 25.47. Same as the study within the noise. The machine decides (T6) ; not run on a real TT.
 - **Trap** : the Makefile is not a prerequisite of the programs : changing `OPTS` alone rebuilds nothing (`make -B target`). `TTCOPYT` measured the 288 window that way until a size check showed it.
+
+## 2026-11-06 : stuck key noise, the TOS's click and repeat off from the start (owner : "bruit de clavier bloque", "ne suffirait il pas de supprimer le clic clavier avant")
+- **Seen** : WINGTT.PRG, no sound chosen, a key noise that does not stop ; not at every run.
+- **Reproduced** (Hatari, TT, sound recorded, keys by the FIFO) : the game takes the ACIA's vector (`install_ikbd`) ~6 s after the choice. A key down at that moment : its release never reaches the TOS, which repeats and clicks for ever (key 1 held 8 s or more : noise to the end of the recording ; 6 s or less : stops at the release). Any key, not just the choice's.
+- **Fix** : `falcon.i` : conterm (`$484`) bits 0 and 1 off from the start, given back at the exit and on the path refused by `pre_video`. Click alone (the owner's proposal) : silent for a normal press ; ~1 s of sound with a key held over 4 s, so the repeat too.
+- **Checked** (Hatari, TT, EmuTOS) : key 1 held 0.1, 1, 6, 12 s : silent recording ; conterm 04 in the game, 07 after the exit.
+- **Left** : a key held at the takeover stays down for the TOS : after the exit, clicks on the desktop until the next key (measured : any key stops them). Rare, harmless : not worth reaching into the TOS's state.
+- **Not shown** : the Falcon : old and new programs gave the same recording, no stuck noise in that test ; the same code runs there. Real TOS 3.06 / 4.04 honouring the repeat bit : to confirm (T8).
+
+## 2026-11-06 : the name, Wing Commander 030 (owner : "puisque c'est desormais un portage falcon et TT")
+- The repository `wingcommander-030`, the archives, the release titles, the readme, the machine's screen. Unchanged : `WINGCOM.PRG`, `WINGTT.PRG`, the local folder. Versions 0.1 to 0.4 stay as published ; GitHub redirects the old address. The readme's trademark notice applies as before.

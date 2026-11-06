@@ -521,7 +521,7 @@ mt_empty:
 
 mt_clear:	dc.b	27,'E',27,'f',0
 mt_cursor:	dc.b	27,'E',0
-mt_title:	dc.b	27,'p'," WING COMMANDER ",27,'q',0
+mt_title:	dc.b	27,'p'," WING COMMANDER 030 ",27,'q',0
 	ifd	SCREEN8
 mt_subtitle:	dc.b	"ATARI TT030 VERSION",0
 	else

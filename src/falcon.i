@@ -67,9 +67,14 @@ start:
 	trap	#1
 	addq.l	#6,sp
 	move.l	d0,old_ssp
-	ifd	PRE_VIDEO
+	move.b	$484.w,old_conterm	; the TOS's key click and repeat off from the start (conterm, bits 0, 1) :
+	and.b	#$fc,$484.w		;  a key held at install_ikbd, its release no longer seen by the TOS, would
+	ifd	PRE_VIDEO		;  repeat and click for ever (2026-11-06) ; given back at the exit
 	bsr	pre_video		; (the program, before any video change, TOS text : Z = 1 to quit)
-	beq	sys_exit
+	bne.s	.pv_go
+	move.b	old_conterm,$484.w
+	bra	sys_exit
+.pv_go:
 	endc
 
 	; save the video state
@@ -150,6 +155,7 @@ start:
 	beq.s	.pr
 	bsr	tt_palette_restore
 .pr:
+	move.b	old_conterm,$484.w	; (the TOS's key click and repeat as they were)
 	move.l	old_ssp,-(sp)		; back to user mode
 	move.w	#$20,-(sp)
 	trap	#1
@@ -657,6 +663,7 @@ old_phys:	ds.l	1
 old_log:	ds.l	1
 screen:		ds.l	1
 old_ssp:	ds.l	1
+old_conterm:	ds.w	1		; (a byte) the TOS's conterm ($484) at the start
 exit_msg:	ds.l	1
 exit_wait:	ds.w	1		; 1 : wait for a key after the exit message
 vsync_tick:	ds.l	1		; (vsync in VGA) clock50 at the previous return

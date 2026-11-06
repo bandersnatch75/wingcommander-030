@@ -1,12 +1,12 @@
 ==============================================================================
-              Wing Commander - Atari Falcon030 port
-                         version 0.4 (test version)
+            Wing Commander 030 - Atari Falcon030 and TT030 port
+                         version 0.5 (test version)
 ==============================================================================
 
-An unofficial, non-commercial port of Wing Commander (PC DOS, Origin
-Systems, 1990) to the Atari Falcon030. The program contains no data and no
-code of the original game: you bring your own copy (the GOG version), and
-the Falcon converts it once, at the first start.
+Wing Commander 030 is an unofficial, non-commercial port of Wing Commander
+(PC DOS, Origin Systems, 1990) to the Atari Falcon030 and TT030. The programs
+contain no data and no code of the original game: you bring your own copy
+(the GOG version), and the Atari converts it once, at the first start.
 
 This is a test version: the game is far from complete. Thank you for
 trying it and for reporting what you see (section 6).
@@ -175,7 +175,7 @@ Thanks to Nuke.YKT for Nuked OPL3 (https://github.com/nukeykt/Nuked-OPL3,
 Copyright (C) 2013-2020 Nuke.YKT, GNU LGPL): the envelope of that synthesis
 was written after reading it, and it was the reference to check it against.
 The sources of the whole port, to change and rebuild it:
-https://github.com/plageman75/wingcommander-falcon
+https://github.com/plageman75/wingcommander-030
 
 Tools used (not included in the program)
   - vasm and vlink (Volker Barthelmann, Frank Wille): 68030 assembler;
