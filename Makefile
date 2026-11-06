@@ -107,7 +107,7 @@ VOL_DEPS := src/flight_game.s src/rate.i src/flight.i src/ia.i src/combat.i src/
 	src/ikbd.i src/falcon.i src/hardware.i build/data/datasizes.i src/datafiles.i src/convert.i build/data/convtab.i $(SCL_SRC) src/pilots.i \
 	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/scramble.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/savegame.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
 	src/music.i src/adlib.i src/sound.i build/data/music.bin \
-	build/data/c2p8.i build/data/view_vectors.i
+	build/data/c2p8.i build/data/view_vectors.i build/data/geom.dsp build/data/loader.boot
 # VOL (the game, WINGCOM.PRG of the releases) : on the 68030, the projection on the DSP, the instruments one
 #   frame in two, the right screen one of those in two, the red flash as a frame (docs/decisions.md 2026-10-31,
 #   2026-11-01)
