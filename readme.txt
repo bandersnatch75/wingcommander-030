@@ -1,6 +1,6 @@
 ==============================================================================
               Wing Commander - Atari Falcon030 port
-                         version 0.3 (test version)
+                         version 0.4 (test version)
 ==============================================================================
 
 An unofficial, non-commercial port of Wing Commander (PC DOS, Origin
