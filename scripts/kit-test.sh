@@ -42,6 +42,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$ROOT"/build/tests/VOLJN.PRG "$ROOT"/build/tests/VOLJL.PRG \
    "$ROOT"/build/tests/VOLC2.PRG "$ROOT"/build/tests/VOLC3.PRG "$ROOT"/build/tests/VOLC4.PRG \
    "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$ROOT"/build/tests/VOLOF.PRG "$ROOT"/build/tests/VOLMD.PRG "$ROOT"/build/tests/VOLCN.PRG "$ROOT"/build/tests/VOLEN.PRG "$ROOT"/build/tests/VOLED.PRG "$ROOT"/build/tests/VOLSV.PRG "$ROOT"/build/tests/VOLLD.PRG "$ROOT"/build/tests/VOLME.PRG "$OUT/WC/" || exit 1
+cp "$ROOT"/build/tests/WINGTT.PRG "$ROOT"/build/tests/VOLTTMF.PRG "$ROOT"/build/tests/VOLTTMS.PRG "$ROOT"/build/tests/TTCOPYT.PRG "$OUT/WC/" || exit 1	# (the TT : section T)
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
@@ -172,11 +173,16 @@ E3b Without an MT-32 : Esc on the machine screen skips the start. E4, E5 : see T
 V3  V7 and V2 on a VGA monitor.
 VOLA.PRG : like VOL.PRG, simulated commands, automatic Esc at turn 400.
 V4  VOLD.PRG : diagnosis of the display (see TESTS.TXT). V5  BORDT.PRG : colour of the border.
+T6  On a TT (other programs of this folder : not for a TT) : WINGTT.PRG, a fight : playable ? Then the measures, a photo
+    of the MEASURE lines of each, a key after each : VOLTTMF.PRG (the fight in TT-RAM, ~1 min), VOLTTMS.PRG (the same
+    in ST-RAM), TTCOPYT.PRG (the copy to the screen, a few seconds ; not counted in the others). Without TT-RAM : VOLTTMS
+    and TTCOPYT are enough. Note the TT-RAM fitted, the ST-RAM, the TOS. See T1-T7 of TESTS.TXT.
 END
 # the testers' archive (scripts/release.sh : WINGCOM.PRG = VOL.PRG, README.TXT, LICENSE.TXT), without the copy :
 # test A7, the installation the way a tester does it
 mkdir -p "$OUT/WINGCOM"
 cp "$ROOT/build/tests/VOL.PRG" "$OUT/WINGCOM/WINGCOM.PRG" || exit 1
+cp "$ROOT/build/tests/WINGTT.PRG" "$OUT/WINGCOM/WINGTT.PRG" || exit 1
 sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/WINGCOM/README.TXT"
 sed 's/$/\r/' "$ROOT/LICENSE" > "$OUT/WINGCOM/LICENSE.TXT"
 sed 's/$/\r/' > "$OUT/A7.TXT" <<'END'

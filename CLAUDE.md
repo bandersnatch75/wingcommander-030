@@ -340,7 +340,7 @@ in 6). Desktop in NTSC (real Falcon, original TOS 4.04) : `VsetScreen(.., 3, mod
 of the desktop (60 Hz : logic and music 20 % too fast) ; `set_pal_mode` (falcon.i : VsetMode after
 each VsetScreen that changes the mode) brings 50 Hz back. Safety net : `measure_vbl` (at startup) counts 25 VBLs
 on Timer C and sets `vbl_60` as in VGA (`vbl_measured` ; `-DVBL_60`, `-DNO_VBL_MEASURE`,
-`-DTEST_VBL_MEASURE` : result at `$3e0`, `scripts/memtrace.sh` : 100 in RGB, ~84 in VGA). TT : **`WINGTT.PRG`** (`TT_OPTS` of the Makefile : `-DSCREEN8`, window 320, header flags 7 ; no sound or the MT-32 ; `VOLTTAC`, `VOLTTAN`, `VOLTTMO`, `VOLTTBR` : its AUTOTEST paths ; `MACHINE=tt scripts/shot.sh`), each program refusing the other's machine (`hardware.i`) ; `machine_tt` (cookie `_MCH`), drawn in 320x200 and copied in TT low
+`-DTEST_VBL_MEASURE` : result at `$3e0`, `scripts/memtrace.sh` : 100 in RGB, ~84 in VGA). TT : **`WINGTT.PRG`** (`TT_OPTS` of the Makefile : `-DSCREEN8`, window 320, header flags 7 ; no sound or the MT-32 ; `VOLTTAC`, `VOLTTAN`, `VOLTTMO`, `VOLTTBR` : its AUTOTEST paths ; `VOLTTMF`, `VOLTTMS` : the fight's measure in TT-RAM, in ST-RAM, `TTCOPYT` : the copy to the screen, not in those measures (T6) ; `MACHINE=tt scripts/shot.sh`), each program refusing the other's machine (`hardware.i`) ; `machine_tt` (cookie `_MCH`), drawn in 320x200 and copied in TT low
 (`tt_show`), palette through `palette_addr` (never `$ff9800` directly). CT60 : `flush_caches`,
 `cpusha dc` before each screen change, no instruction missing from the 68060 (64-bit `mulu.l`,
 `movep`...). Never give the Videl the address of a buffer in fast memory (`fast_to_st`).
