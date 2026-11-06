@@ -189,6 +189,16 @@ handle	macro				; image pointer : \1 = file, \2 = block -> \3 (data register,
 	move.w	\2,\3
 	addq.w	#1,\3
 	endm
+handle_l macro				; the same, where the original loads the block (its mission's tables) :
+	handle	\1,\2,\3		;  read now in the cache, rather than in the middle of the flight
+	ifd	DISPLAY
+	tst.b	img_on
+	beq.s	.hl\@
+	move.l	\3,-(sp)
+	bsr	img_load
+.hl\@:
+	endc
+	endm
 NONMOD	macro				; branch not modelled (code \1)
 	move.w	#\1,d0
 	bra	flight_not_modelled

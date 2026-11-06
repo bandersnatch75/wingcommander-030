@@ -792,7 +792,9 @@ images_block:
 .n:	lea	16(a0),a0
 	dbra	d2,.e
 	INTERR	107			; (a special block missing from images.bin)
-.ok:	move.l	8(a0),d0
+.ok:	tst.b	img_on
+	bne	img_get			; (the cache : there for good)
+	move.l	8(a0),d0
 	move.l	disp_images,a0
 	add.l	d0,a0
 	rts
@@ -801,6 +803,9 @@ images_block:
 ; (128 KB) ; recolouring table, starting palette, trigonometry of SUPERTM, map.
 init_display:
 	movem.l	d2-d4/a2,-(sp)
+	ifd	IMG_STRESS
+	bsr	img_start
+	endc
 	move.l	#$FFFF0001,d0		; recolouring of the characters
 	bsr	images_block
 	lea	disp_recol,a1

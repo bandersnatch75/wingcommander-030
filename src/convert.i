@@ -1226,6 +1226,122 @@ cv_replies:
 .s0:	clr.b	(a1)+
 	rts
 
+; --- GEOMTAB.DAT (test_geom.py write_tables) -------------------------------------------------------------
+; The factor of each quotient of the DGROUP's tree of the motion, by segments, for the DSP's projection (geom.a56) :
+; number of the longs (word), then longs : the word 416E, the 81 starts, the 81 factors, for each 16 k (256)
+; the segment. a0 = output -> d0.l = its length, or -1.
+CV_GEOM_SEGS	equ	81
+CV_LEW	macro				; \1 = address in the DGROUP (register) -> \2.w, the PC's order (a4 : DGROUP)
+	move.w	(a4,\1.l),\2
+	rol.w	#8,\2
+	endm
+cv_geom:
+	movem.l	d1-d7/a0-a6,-(sp)
+	move.l	a0,a5
+	lea	cv_n_exe(pc),a0
+	move.l	#CV_DGROUP_OFF,d0
+	move.l	#CV_DGROUP_LEN,d1
+	lea	cv_tmp,a1
+	bsr	cv_read
+	cmp.l	#CV_DGROUP_LEN,d0
+	bne	.e
+	lea	cv_tmp,a4
+	lea	cv_pix,a2		; the starts (longs)
+	lea	CV_GEOM_SEGS*4(a2),a3	; the factors
+	moveq	#0,d6			; segments
+	moveq	#-1,d3			; the last factor (none)
+	moveq	#0,d7			; q
+.q:	bsr	.factor
+	cmp.l	d3,d0
+	beq.s	.nq
+	cmp.w	#CV_GEOM_SEGS,d6
+	beq	.e
+	move.l	d0,d3
+	move.l	d7,(a2)+
+	move.l	d0,(a3)+
+	addq.w	#1,d6
+.nq:	addq.l	#1,d7
+	cmp.l	#$10000,d7
+	blo.s	.q
+	cmp.w	#CV_GEOM_SEGS,d6
+	bne	.e
+	move.l	a5,a0
+	move.w	#1+2*CV_GEOM_SEGS+256,(a0)+
+	moveq	#0,d0
+	move.w	#$416e,d1
+	and.l	#$ffff,d1
+	CV_LEW	d1,d0
+	move.l	d0,(a0)+
+	lea	cv_pix,a1
+	move.w	#2*CV_GEOM_SEGS-1,d0
+.c:	move.l	(a1)+,(a0)+
+	dbra	d0,.c
+	moveq	#0,d1			; 16 k
+.k:	lea	cv_pix,a1		; the last segment starting at or before it
+	moveq	#-1,d0
+.k1:	addq.l	#1,d0
+	cmp.w	#CV_GEOM_SEGS,d0
+	beq.s	.k2
+	cmp.l	(a1)+,d1
+	bhs.s	.k1
+.k2:	subq.l	#1,d0
+	move.l	d0,(a0)+
+	add.l	#16,d1
+	cmp.l	#256*16,d1
+	blo.s	.k
+	move.l	a0,d0
+	sub.l	a5,d0
+	bra.s	.f
+.e:	moveq	#-1,d0
+.f:	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+; d7.w = the quotient -> d0.l = its factor : the closest of the keys of the tree (Tables.factor). Modifies d1-d2/d4-d5.
+.factor:
+	moveq	#$2a,d5			; the best node
+	move.l	#$4060,d1
+	CV_LEW	d1,d0
+	move.w	d7,d4			; the distance
+	sub.w	d0,d4
+	cmp.w	d0,d7
+	bhs.s	.r0
+	neg.w	d4
+	move.l	#$3f54+$54,d1
+	bra.s	.r1
+.r0:	move.l	#$3f55+$54,d1
+.r1:	moveq	#0,d2
+	move.b	(a4,d1.l),d2		; c
+.w:	cmp.b	#$ff,d2
+	beq.s	.w9
+	move.l	d2,d1
+	add.l	d1,d1
+	add.l	#$4008,d1
+	CV_LEW	d1,d0
+	move.w	d7,d1			; e
+	sub.w	d0,d1
+	cmp.w	d0,d7
+	bhs.s	.w1
+	neg.w	d1
+	move.l	d2,d0
+	add.l	d0,d0
+	add.l	#$3f54,d0
+	bra.s	.w2
+.w1:	move.l	d2,d0
+	add.l	d0,d0
+	add.l	#$3f55,d0
+.w2:	cmp.w	d4,d1
+	bhs.s	.w3
+	move.w	d1,d4
+	move.w	d2,d5
+.w3:	move.b	(a4,d0.l),d2
+	bra.s	.w
+.w9:	moveq	#0,d1
+	move.w	d5,d1
+	add.l	d1,d1
+	add.l	#$40bc,d1
+	moveq	#0,d0
+	CV_LEW	d1,d0
+	rts
+
 ; --- IMAGES.DAT (make_images.py) ------------------------------------------------------------------------
 ; Number of the entries (word), the entries (16 bytes : file, block, kind (0 : prepared, 1 : as it is), 0 (words),
 ; offset, size (longs)), the data (each one padded to 4). The blocks of cv_iblocks (not empty ; file 0 : as it
@@ -1249,7 +1365,16 @@ cv_images:
 	lsl.w	#4,d0
 	lea	2(a5,d0.w),a3		; data
 	move.l	a3,cv_dstart
-	moveq	#1,d6			; pass 2 : the blocks
+	clr.l	cv_flushed
+	clr.b	cv_wbad
+	tst.w	cv_out			; (streamed : the header's room in the file, written at the end)
+	beq.s	.nh
+	move.l	a3,d0
+	sub.l	a5,d0
+	move.l	a5,a0
+	bsr	.write
+	bmi	.e
+.nh:	moveq	#1,d6			; pass 2 : the blocks
 	bsr	.blocks
 	bmi	.e
 	lea	cv_n_tm(pc),a0		; $FFFF 0 : the recolouring of the characters
@@ -1324,8 +1449,24 @@ cv_images:
 	move.l	#720,d1
 	moveq	#3,d0
 	bsr	.copy
-	move.l	a3,d0
+	tst.w	cv_out			; (streamed : the header, in its place)
+	beq.s	.nw
+	tst.b	cv_wbad
+	bne.s	.e
+	clr.w	-(sp)			; Fseek(0, handle, from the start)
+	move.w	cv_out,-(sp)
+	clr.l	-(sp)
+	move.w	#$42,-(sp)
+	trap	#1
+	lea	10(sp),sp
+	move.l	cv_dstart,d0
 	sub.l	a5,d0
+	move.l	a5,a0
+	bsr	.write
+	bmi.s	.e
+.nw:	move.l	a3,d0
+	sub.l	a5,d0
+	add.l	cv_flushed,d0
 	bra.s	.f
 .e:	moveq	#-1,d0
 .f:	movem.l	(sp)+,d1-d7/a0-a6
@@ -1337,6 +1478,7 @@ cv_images:
 	clr.w	(a4)+
 	move.l	a3,d0
 	sub.l	a5,d0
+	add.l	cv_flushed,d0
 	move.l	d0,(a4)+
 	move.l	d1,(a4)+
 	bra.s	.c2
@@ -1349,7 +1491,33 @@ cv_images:
 	beq.s	.pd
 	clr.b	(a3)+
 	bra.s	.pad
-.pd:	rts
+.pd:	tst.w	cv_out			; (streamed : what is there goes to the file, room for the next)
+	beq.s	.pe
+	movem.l	d0-d2/a0-a2,-(sp)
+	move.l	cv_dstart,a0
+	move.l	a3,d0
+	sub.l	a0,d0
+	add.l	d0,cv_flushed
+	move.l	a0,a3
+	bsr	.write
+	bpl.s	.pw
+	st	cv_wbad
+.pw:	movem.l	(sp)+,d0-d2/a0-a2
+.pe:	rts
+; a0 = data, d0.l = length -> N = 1 if they are not all written (a disk full)
+.write:	move.l	d0,-(sp)
+	move.l	a0,-(sp)		; Fwrite(handle, length, data)
+	move.l	d0,-(sp)
+	move.w	cv_out,-(sp)
+	move.w	#$40,-(sp)
+	trap	#1
+	lea	12(sp),sp
+	cmp.l	(sp)+,d0
+	beq.s	.wok
+	moveq	#-1,d0
+	rts
+.wok:	moveq	#0,d0
+	rts
 ; d6 = 0 : d7.w + the number of the blocks not empty ; 1 : the blocks written -> N = 1 on an error
 .blocks:
 	lea	cv_iblocks,a2
@@ -1391,7 +1559,7 @@ cv_images:
 	lea	cv_iname,a0
 	bsr	cv_entry
 	tst.l	d0
-	bmi.s	.oe
+	bmi	.oe
 	cmp.b	#$ff,d4			; (empty : skipped)
 	beq.s	.ok
 	cmp.l	d1,d2
@@ -1405,7 +1573,7 @@ cv_images:
 	lea	cv_tmp,a1
 	bsr	cv_block
 	tst.l	d0
-	bmi.s	.oe
+	bmi	.oe
 	beq.s	.ok
 	move.w	d5,(a4)+		; file, block
 	move.w	d3,(a4)+
@@ -1420,6 +1588,7 @@ cv_images:
 	clr.w	(a4)+
 	move.l	a3,d1
 	sub.l	a5,d1
+	add.l	cv_flushed,d1
 	move.l	d1,(a4)+
 	move.l	d0,(a4)+
 	add.l	d0,a3
@@ -1428,6 +1597,7 @@ cv_images:
 	clr.w	(a4)+
 	move.l	a3,d0
 	sub.l	a5,d0
+	add.l	cv_flushed,d0
 	move.l	d0,(a4)+
 	move.l	d1,(a4)+
 	lea	cv_tmp,a0
@@ -1738,8 +1908,15 @@ cv_t_gamedat:	dc.b	"GAMEDAT",92,0		; (GAMEDAT\ : the backslash by its code)
 	even
 
 CV_BUF_SMALL	equ	$8000			; (INSTALL.DAT, small files)
-CV_FILE_MAX	equ	$a0000			; (the files of GAMEDAT : 516 KB at most)
+CV_FILE_MAX	equ	$80000			; (the files of GAMEDAT : 516 KB at most)
+; The converter's buffers come last in the program's BSS (flight_game.s) : after the data's load, all from
+; cv_tail on is given back to the system (datafiles.i, data_free).
 	section	bss
+cv_tail:
+cv_out:		ds.w	1		; cv_images : handle of the file written as it goes, 0 : all in memory
+cv_flushed:	ds.l	1		; (bytes of its data already written)
+cv_wbad:	ds.b	1		; (a write failed)
+	even
 cv_rfile:	ds.l	1		; (file of the lists of cv_replies, 0 : BRIEFING.000)
 cv_buf:		ds.b	CV_BUF_SMALL
 cv_name:	ds.b	64

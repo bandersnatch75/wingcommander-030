@@ -317,7 +317,9 @@ Old (French) names -> new : `docs/english-names.txt`.
    Falcon (bus stealing of the Videl not emulated : `docs/hardware-tests.md` P1-P5). Chunky variant kept
    (option `CHUNKY`) for the TT (planes) and the CT60.
 4. **Roadmap** : first a version faithful to the original (14 MB, few compromises),
-   "Quality" reference rendering identical to the pixel ; then 4 MB variant, 50 fps, TT, CT60.
+   "Quality" reference rendering identical to the pixel ; 4 MB : the same program, images in a cache of blocks
+   (`pilots.i`, `docs/decisions.md` 2026-11-06 ; `DEFS=IMG_STRESS=size aff68.py`, `scripts/mem_test.sh`,
+   `tools-py/wc/image_cache.py`) ; then 50 fps, TT, CT60.
    Do not close these doors (data that can be precomputed at loading time, rendering by layer).
 5. **The player brings his GOG copy** (`docs/decisions.md` 2026-10-20) : the program and the repository
    contain neither data nor code of the original ; the Falcon recognises the version (manifest),

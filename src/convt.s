@@ -75,6 +75,13 @@ start:
 	lea	ct_n_mission(pc),a0
 	lea	ct_out,a1
 	bsr	ct_write
+	lea	ct_out,a0		; GEOMTAB.DAT
+	bsr	cv_geom
+	tst.l	d0
+	bmi	.err0
+	lea	ct_n_geom(pc),a0
+	lea	ct_out,a1
+	bsr	ct_write
 	lea	ct_out,a0		; IMAGES.DAT
 	bsr	cv_images
 	tst.l	d0
@@ -135,6 +142,7 @@ ct_n_blk:	dc.b	"CONV\B0.BLK",0
 ct_n_music:	dc.b	"CONV\MUSIC.DAT",0
 ct_n_mission:	dc.b	"CONV\MISSION.DAT",0
 ct_n_images:	dc.b	"CONV\IMAGES.DAT",0
+ct_n_geom:	dc.b	"CONV\GEOMTAB.DAT",0
 ct_t_err:	dc.b	"CONVT : a file of GAMEDAT missing",13,10,0
 ct_files:	dc.b	"MODULE.000",0,"BRIEFING.000",0,"MUSIC.MID",0,"STRAX.DRV",0,"WINGLDR.TIM",0
 		dc.b	"CAMP.000",0,"TITLE.VGA",0,"BRIEFING.VGA",0,"FONTS.FNT",0,"PCSHIP.V00",0,0

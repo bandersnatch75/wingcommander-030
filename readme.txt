@@ -16,7 +16,9 @@ trying it and for reporting what you see (section 6).
 1. WHAT YOU NEED
 ------------------------------------------------------------------------------
 
-  - An Atari Falcon030 with 14 MB of memory (16 MHz; a CT60 works too),
+  - An Atari Falcon030 (16 MHz; a CT60 works too) with 14 MB of memory, or
+    4 MB without accessories (not yet tested on a real one : please report;
+    the images are then read from the disk when they are needed),
     RGB monitor / TV (PAL 50 Hz) or VGA monitor, a hard disk.
   - Your own copy of Wing Commander from GOG: the file WC.EXE and the
     folder GAMEDAT.

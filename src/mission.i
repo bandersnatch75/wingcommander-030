@@ -34,7 +34,7 @@ f_3e8f0:
 	cmp.w	#-1,d1
 	bne	.f
 	move.w	d4,d1
-.f:	handle	d1,4(a2),d2
+.f:	handle_l	d1,4(a2),d2
 	move.l	d2,(a5,d0.l)
 .n:	addq.l	#6,a2
 .s:	tst.w	(a2)
@@ -72,7 +72,7 @@ f_3e96f:
 	DATAERR	120			; unknown size of a block
 .tt:	cmp.l	d4,d3
 	bge	.n
-	handle	2(a2),4(a2),d1
+	handle_l	2(a2),4(a2),d1
 	move.l	d1,(a5,d0.l)
 	sub.l	d3,d4
 .n:	addq.l	#6,a2
@@ -89,7 +89,7 @@ f_3eeda:
 	movem.l	d4-d6,-(sp)
 	tst.l	$9f46(a5)
 	bne	.f
-	handle	#$c,#0,d1
+	handle_l	#$c,#0,d1
 	move.l	d1,$9f46(a5)
 	tst.w	$3077(a5)
 	bne	.f
@@ -146,7 +146,7 @@ f_3ede9:
 	bsr	p_rotate_object
 	move.w	(a2),d0			; image
 	addq.w	#1,d0
-	handle	#$c,d0,d1
+	handle_l	#$c,d0,d1
 	OLS	O_C754,d4,d1,d0
 	lea	O_FRONT+12*$3f(a5),a2
 	OV	O_POS,d4,a3,d0
@@ -212,16 +212,16 @@ f_307f9:
 	move.b	d5,$955a(a5)
 	cmp.w	#$16,d4
 	bne	.a
-	handle	#3,#$d,d0		; asteroids : file 3 (classes 0x22 to 0x28)
+	handle_l	#3,#$d,d0		; asteroids : file 3 (classes 0x22 to 0x28)
 	move.l	d0,$5b9b(a5)
-	handle	#3,#$10,d0
+	handle_l	#3,#$10,d0
 	move.l	d0,$5abd(a5)
 	move.l	d0,$59df(a5)
 	move.l	d0,$5901(a5)
 	move.l	d0,1(a2)
 	cmp.w	#2,$9d86(a5)
 	bne.s	.a16
-	handle	#3,#$11,d0
+	handle_l	#3,#$11,d0
 	move.l	d0,$5b2c(a5)
 	move.l	d0,$5a4e(a5)
 	move.l	d0,$5970(a5)
@@ -247,7 +247,7 @@ f_307f9:
 	cmp.w	#$c,d0
 	beq	.cap
 	bra	.b			; ([7680] : the original's images in EMS pages ; not on the Falcon)
-.b:	handle	d5,#$25,d0
+.b:	handle_l	d5,#$25,d0
 	move.l	d0,9(a2)
 	move.l	d0,$6b(a3)
 	moveq	#1,d6
@@ -260,14 +260,14 @@ f_307f9:
 	cmp.w	#10,d6
 	blt	.o
 	bra	.f
-.cap:	handle	d5,#0,d0		; capital ships : +0x67, +0x18, +0x6B
+.cap:	handle_l	d5,#0,d0		; capital ships : +0x67, +0x18, +0x6B
 	move.l	d0,1(a2)
 	move.l	d0,$67(a3)
-	handle	d5,#2,d0
+	handle_l	d5,#2,d0
 	move.l	d0,5(a2)
 	swap	d0			; (+0x18, +0x1A : two words)
 	move.l	d0,$18(a3)
-	handle	d5,#1,d0
+	handle_l	d5,#1,d0
 	move.l	d0,9(a2)
 	move.l	d0,$6b(a3)
 	moveq	#0,d6
@@ -442,7 +442,7 @@ f_3f068:
 	dbra	d1,.p2
 	move.b	$9d64(a5),d0
 	ext.w	d0
-	handle	d0,#5,d1
+	handle_l	d0,#5,d1
 	swap	d1			; (769 and 76B : read as words by 0x2244c)
 	move.l	d1,$769(a5)
 .f:	movem.l	(sp)+,d4/a2
@@ -1463,7 +1463,7 @@ F_3b4ee:
 	move.l	(sp)+,d4
 	bra	F_3b4ee_end
 F_3b4ee_start:
-	handle	#9,#1,d0
+	handle_l	#9,#1,d0
 	move.l	d0,$9d60(a5)
 	move.w	#1,$ac(a5)
 	moveq	#0,d0
@@ -1540,7 +1540,7 @@ F_3c0bb_start:
 	move.w	d0,d4
 	SND	$7eeb,d4,#1,#0
 	move.l	(sp)+,d4
-	handle	#1,#7,d0
+	handle_l	#1,#7,d0
 	move.l	d0,$9d58(a5)
 	move.w	#1,$ac(a5)
 	moveq	#0,d0

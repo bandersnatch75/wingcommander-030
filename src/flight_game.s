@@ -81,7 +81,8 @@ MT32		equ	1
 	include	"ikbd.i"
 	include	"diag.i"
 	include	"datafiles.i"		; (the data of the player's copy : WCDATA\*.DAT, read at the start ;
-	include	"convert.i"		;  made from the copy by the 68030 at the first start)
+	; (convert.i : the last thing of this file, its buffers given back : data_free)
+					;  made from the copy by the 68030 at the first start)
 
 SND_BRIEF_FREE	equ	$134a00		; (call_snd : the briefing's pieces freed, sound.i ; not an offset of the original)
 TURNS_MAX	equ	8		; turns caught up at most per frame (all without a frame except the
@@ -185,7 +186,7 @@ main:
 	move.l	#fade_screen,hook_fade	; (death : death.i)
 	move.l	#fade_in_screen,en_fadein	; (the ending's "The End" : ending.i)
 	move.l	#esc_held,hook_esc	; (death : death.i, Esc shortens it)
-	move.l	#images_bin,disp_images
+	bsr	images_ready		; (disp_images : IMAGES.DAT, or the cache of its blocks)
 	move.l	#screen_idx,disp_screen
 	move.l	#view_idx,disp_view
 	move.l	#heap_far,disp_heap
@@ -4008,6 +4009,7 @@ pal_saved:	ds.l	256		; system palette (registers of the Videl) of the desktop
 old_border:	ds.l	1		; colour register 0 of the desktop
 border_st:	ds.w	1		; register 0 of the ST palette ($ff8240) of the desktop
 	endc
+	cnop	0,4
 state_mem:	ds.b	$10000		; data segment of the original (68000 order), a5
 	ifd	DISPLAY
 screen_idx:	ds.b	64000		; screen of the game in index (VGA of the PC)
@@ -4029,3 +4031,5 @@ b_conv:		ds.l	1
 b_t0:		ds.l	1
 b_n:		ds.w	1
 	endc
+
+	include	"convert.i"		; (last : the end of its BSS is the end of the program, data_free)

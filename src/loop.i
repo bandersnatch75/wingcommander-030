@@ -1425,7 +1425,7 @@ images_type13:
 .l:	move.w	d6,d0
 	add.w	#$16,d0
 	move.b	d0,$914a(a5)
-	handle	d0,d5,d2
+	handle_l	d0,d5,d2
 	move.l	d2,d0
 .m:	move.l	d0,O_C754(a5,d1.w)
 	move.l	#$5386,d0

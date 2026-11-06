@@ -25,6 +25,7 @@ tx_ctx:
 	cmp.l	tx_pol_key,d0		; (same font as the previous time : address kept)
 	bne.s	.c
 	move.l	tx_pol_addr,a2
+	IMG_TOUCH	a2		; (the cache : not the oldest while it is in use)
 	rts
 .c:	move.l	d0,tx_pol_key
 	bsr	far_addr
