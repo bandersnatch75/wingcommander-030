@@ -20,3 +20,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Exception: tools-py/wc/opl2.py and src/opl.a56 (the OPL2's synthesis, in the
+program as the DSP's code) are under the GNU LGPL, version 2.1 or later: see
+LICENSE-LGPL (LGPL.TXT in the release archive). Their envelope was written
+after reading Nuked OPL3, Copyright (C) 2013-2020 Nuke.YKT.

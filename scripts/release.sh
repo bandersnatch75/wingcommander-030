@@ -1,6 +1,6 @@
 #!/bin/bash
 # Release archive for the testers (docs/diffusion.md E5, bring your own GOG copy) : WINGCOM.PRG (= VOL.PRG),
-# README.TXT and LICENSE.TXT (CR/LF) in a WINGCOM folder, zipped into
+# README.TXT, LICENSE.TXT and LGPL.TXT (CR/LF) in a WINGCOM folder, zipped into
 # build/release/wingcommander-falcon-VERSION.zip ; no WC.EXE, no GAMEDAT, no WCDATA. Checked : clean git tree,
 # readme.txt of this version, nothing of the copy in the files nor in the tree of HEAD
 # (tools-py/audit_release.py --head ; the whole history : make audit).
@@ -15,6 +15,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/WINGCOM"
 cp "$ROOT/build/tests/VOL.PRG" "$OUT/WINGCOM/WINGCOM.PRG" || exit 1
 sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/WINGCOM/README.TXT"
 sed 's/$/\r/' "$ROOT/LICENSE" > "$OUT/WINGCOM/LICENSE.TXT"
+sed 's/$/\r/' "$ROOT/LICENSE-LGPL" > "$OUT/WINGCOM/LGPL.TXT"
 "$ROOT/tools/venv/bin/python" -I -B "$ROOT/tools-py/audit_release.py" --head "$OUT"/WINGCOM/* ||
   { echo "data of the copy found" >&2; exit 1; }
 ( cd "$OUT" && md5 -r WINGCOM/* > MD5.TXT && zip -q -X -r "wingcommander-falcon-$VERSION.zip" WINGCOM )

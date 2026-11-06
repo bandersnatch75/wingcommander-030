@@ -22,7 +22,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   opens a new file). **`make audit`** (`tools-py/audit_release.py [--head] [FILE...]`) : nothing of `orig/gog`
   (32-byte windows, decompressed blocks too) in the git history nor in the files ; **`scripts/release.sh
   VERSION`** : archive for the testers `build/release/wingcommander-falcon-VERSION.zip` (WINGCOM.PRG = VOL.PRG,
-  README.TXT, LICENSE.TXT ; clean tree, readme.txt of that version, audit of HEAD and of the archive), then
+  README.TXT, LICENSE.TXT, LGPL.TXT ; clean tree, readme.txt of that version, audit of HEAD and of the archive), then
   `git tag -a vVERSION`, then **`scripts/publish.sh VERSION NOTES.md`** : one flat commit per version on the
   remote `public` (github.com/plageman75/wingcommander-falcon, parent : the previous public version) and the
   GitHub Release with the archive. **Never `git push public master`** : the local history quotes texts of the game.

@@ -159,7 +159,14 @@ their rights holders: they come from your own copy and are not part of
 this program.
 
 The port (the program and its sources) is free software under the MIT
-licence: see LICENSE.TXT.
+licence: see LICENSE.TXT. One exception: the synthesis of the AdLib's chip
+on the DSP is under the GNU LGPL, version 2.1 or later: see LGPL.TXT.
+
+Thanks to Nuke.YKT for Nuked OPL3 (https://github.com/nukeykt/Nuked-OPL3,
+Copyright (C) 2013-2020 Nuke.YKT, GNU LGPL): the envelope of that synthesis
+was written after reading it, and it was the reference to check it against.
+The sources of the whole port, to change and rebuild it:
+https://github.com/plageman75/wingcommander-falcon
 
 Tools used (not included in the program)
   - vasm and vlink (Volker Barthelmann, Frank Wille): 68030 assembler;
