@@ -3870,6 +3870,7 @@ pre_video:
 	moveq	#0,d0
 	rts
 .d:
+	bsr	mt_below		; (the conversion's lines, if any, went well : off the screen)
 	ifd	SND_MENU
 	bsr	screen_sound
 	endc

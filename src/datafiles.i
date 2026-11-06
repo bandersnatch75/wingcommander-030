@@ -407,8 +407,9 @@ df_n_images:	dc.b	"WCDATA\IMAGES.DAT",0
 df_n_music:	dc.b	"WCDATA\MUSIC.DAT",0
 df_n_geom:	dc.b	"WCDATA\GEOMTAB.DAT",0
 df_dir:		dc.b	"WCDATA",0
-df_t_inst:	dc.b	27,"Y",32+18,32,"Converting your copy of Wing Commander (once) :",13,10,0   ; (row 18 : below
-										;  the screen of the machine)
+df_t_inst:	dc.b	27,"Y",32+16,32,"Converting your copy (once only) :",13,10   ; (row 16 : below the
+		dc.b	"It can take a few minutes, please wait.",13,10,0		;  screen of the machine ; 8 lines at most :
+										;  row 24 the last, no scrolling)
 df_t_ok:	dc.b	" done",13,10,0
 df_t_check:	dc.b	"Checking your copy",0
 df_t_copy:	dc.b	13,10,"Your copy of Wing Commander is missing or not the expected one :"

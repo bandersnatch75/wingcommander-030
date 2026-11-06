@@ -2175,3 +2175,8 @@ in `CLAUDE.md` (Architecture decisions).
 
 ## 2026-11-06 : the name, Wing Commander 030 (owner : "puisque c'est desormais un portage falcon et TT")
 - The repository `wingcommander-030`, the archives, the release titles, the readme, the machine's screen. Unchanged : `WINGCOM.PRG`, `WINGTT.PRG`, the local folder. Versions 0.1 to 0.4 stay as published ; GitHub redirects the old address. The readme's trademark notice applies as before.
+
+## 2026-11-06 : the first start, seen as a tester (owner : "un chemin complet de conversion puis de lancement")
+- **Measured** (Hatari, Falcon 16 MHz, the archive of 0.5 in an empty folder, no key ; emulated time, captures every 2 s) : the TOS 6 s, checking and conversion to ~50 s (MISSION.DAT alone ~28 s), the sound's screen 10 s, the introduction at 60 s. Next starts : the sound's screen at 6 s, the introduction at 16 s. Hatari's disk is a folder of the Mac and the real Falcon took ~2 x Hatari elsewhere : a few minutes on a machine is an estimate.
+- **Fixed** : the readme said 15 s and 3 MB (8.5 MB) ; the log's 8 lines from row 18 scrolled the screen and the sound's menu was written over them : the log from row 16, cleared once the data are there (`mt_below`), kept on an error ; "It can take a few minutes, please wait." ; its first line within the TT's 40 columns.
+- **Checked** (Hatari) : fresh install on Falcon and TT, files identical, menu clean ; second start ; a damaged `GAME.PAL` : the log and the file named, no menu. Only an install with a `-DMT32`-only variant and a real machine not run. Version 0.5 as published still has these faults.

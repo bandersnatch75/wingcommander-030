@@ -193,7 +193,7 @@ A7  Installation from your GOG copy, the way a tester does it (folder WINGCOM = 
        Then the introduction. Run it again : no conversion any more.
     3. Wrong copy : delete WCDATA, change one byte of GAMEDAT\GAME.PAL (or rename it), run again :
        the file named on the screen, clean return to the desktop. Put the file back.
-    Hatari : check ~4 s, whole installation ~15 s.
+    Hatari : whole installation ~45 s on a Falcon 16 MHz.
 END
 sed 's/$/\r/' "$ROOT/docs/hardware-tests.md" > "$OUT/TESTS.TXT"
 [ -f "$ROOT/readme.txt" ] && sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/README.TXT"

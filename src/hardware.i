@@ -519,6 +519,15 @@ mt_empty:
 	bra.s	.v
 .f:	rts
 
+; Clears the screen from the first free line (mt_line) down
+mt_below:
+	move.w	mt_line,d0
+	moveq	#0,d1
+	bsr	mt_pos
+	lea	mt_erase(pc),a0
+	bra	mt_txt
+
+mt_erase:	dc.b	27,'J',0
 mt_clear:	dc.b	27,'E',27,'f',0
 mt_cursor:	dc.b	27,'E',0
 mt_title:	dc.b	27,'p'," WING COMMANDER 030 ",27,'q',0

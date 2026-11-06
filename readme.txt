@@ -51,7 +51,8 @@ trying it and for reporting what you see (section 6).
 
 At the first start the program checks your copy (size and CRC32 of each
 file it reads; a file missing or different is named on the screen), then
-converts it into the folder WCDATA (about 15 seconds, 3 MB written). The
+converts it into the folder WCDATA (8.5 MB written; about 45 seconds under
+the Hatari emulator, it can take a few minutes on a real machine). The
 next starts read WCDATA directly; WC.EXE and GAMEDAT are then no longer
 needed (but the saved games go in GAMEDAT\SAVEGAME.WLD: the folder is made
 again if you delete it). To convert again, delete the folder WCDATA ; a new version of the
