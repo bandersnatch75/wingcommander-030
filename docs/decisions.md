@@ -2134,3 +2134,9 @@ in `CLAUDE.md` (Architecture decisions).
 - **Memory** : the 4 MB cache (2026-11-06) should serve a TT with little TT-RAM : not run on a TT. Two TT low screens : 307 KB of ST-RAM.
 - **Margin, if confirmed on the machine** : with TT-RAM, instruments at every frame (no INSTR_HALF), tt_show limited to the changed lines (two screens : marks kept over two frames), scanlines (`tt_scanlines`, half the copy) if the ST-RAM is the limit.
 - **Plan proposed** : (1) fix the sound's screen ; (2) `WINGTT.PRG` : SCREEN8, window 320, flags 7, the whole path checked by captures (the SCREEN8 path has not followed all the true colour's cases : FLASH_PAINT, rt_copy, tm_copy to check) ; (3) a kit for a real TT : T1-T5 + VOLMF8 and the timing of tt_show, in TT-RAM and in ST-RAM only ; (4) according to these figures : the margin above ; (5) the sound. To decide after (3) : one program or two.
+
+## 2026-11-06 : VGA margins, no `clear_margins` needed (a question from the kit's review)
+- **Verdict : no white bands in the game, nothing to change.** The kit's `clear_margins` has its equivalent here : `flight_game.s` (after `.cf`) clears the shown screen's margins after the mode change, `alloc_margin` allocates the second screen black.
+- **Checked** : Hatari, EmuTOS, `MONITOR=vga`, non-black pixels counted in the 40 top and 40 bottom lines of 640 x 480 captures. `VOL.PRG` : 0 from the first frames of the opening to the menu (0.1 s steps). `VOLAC.PRG` in flight : 0. The same with 68060 32 MHz + 64 MB TT-RAM (`fast_active` not read : the fast path is not proven taken).
+- **Seen** : under 0.5 s of all-white screen at the mode change (the whole screen, picture included, cleared by VsetScreen), right after the sound's white screen. Margins clearing would not remove it ; left as it is.
+- **Not checked** : a real Falcon in VGA (TOS 4.04 ; test C1 of the kit), the first start's conversion, every scene.
