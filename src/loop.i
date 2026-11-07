@@ -2077,7 +2077,11 @@ F_2a893:
 	lea	$c9f(a5),a0
 	lea	-12(a6),a1
 	bsr	v_copy
+	ifd	PERF_DUST
+	moveq	#$26,d4			; (4 of the 8 places of the dust)
+	else
 	moveq	#$22,d4
+	endc
 .a:	move.w	#$578,d0
 	moveq	#0,d1
 	bsr	F_ae23
@@ -2140,7 +2144,11 @@ F_2a9a6:
 	bsr	v_copy
 	lea	$b856(a5),a0
 	bsr	v_minus
+	ifd	PERF_DUST
+	moveq	#$26,d4			; (4 of the 8 places of the dust)
+	else
 	moveq	#$22,d4
+	endc
 .s:	OW	O_SCREEN_X,d4,d0
 	cmp.w	#NO_SCREEN,d0
 	bne	.n

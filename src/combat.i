@@ -2237,7 +2237,11 @@ F_2e03b:
 	move.w	d5,d1
 	bsr	p_project_debris
 	addq.w	#1,d7
+	ifd	PERF_BOOM
+	cmp.w	#PERF_DEBRIS,d7
+	else
 	cmp.w	#7,d7
+	endc
 	blt	.dbr
 .ecl:	moveq	#0,d7
 .e:	bsr	F_286b8
@@ -2257,7 +2261,11 @@ F_2e03b:
 	move.w	#$3c,O_CLASS(a5,d1.w)
 	move.w	#$28,O_BB8E(a5,d1.w)
 	addq.w	#1,d7
+	ifd	PERF_BOOM
+	cmp.w	#PERF_FRAGS,d7
+	else
 	cmp.w	#8,d7
+	endc
 	blt	.e
 .f:	LEAVE
 ; d0.w = s, d1.w = k : k around s, random speed + that of s / 2.
@@ -4814,6 +4822,46 @@ F_436e0:
 	ble	.f
 	move.b	$d240(a5),O_TARGET(a5,d4.w)
 .f:	LEAVE
+	ifd	PERF_AI
+; d0.w = i -> Z = 0 : no decision for it at this step : a ship (12, 13) far from the player (a component of
+; the distance above PERF_FAR), one step in two, in flight on the 68030. It keeps its last commands. Modifies
+; d0, d1, a0, a1.
+perf_ai_skip:
+	tst.b	instr_half
+	beq.s	.no
+	tst.w	$ac(a5)
+	bne.s	.no
+	move.w	d0,d1
+	add.w	d1,d1
+	move.w	O_TYPE(a5,d1.w),d1
+	cmp.w	#12,d1
+	blt.s	.no
+	cmp.w	#13,d1
+	bgt.s	.no
+	move.w	G_STEP(a5),d1
+	add.w	d0,d1
+	btst	#0,d1
+	beq.s	.no
+	mulu	#12,d0
+	lea	O_POS(a5),a1
+	lea	(a1,d0.l),a0
+	moveq	#3-1,d0
+.c:	move.l	(a0)+,d1
+	sub.l	(a1)+,d1
+	bpl.s	.p
+	neg.l	d1
+.p:	cmp.l	#PERF_FAR,d1
+	bhi.s	.yes
+	dbra	d0,.c
+.no:	moveq	#0,d0
+	rts
+.yes:
+	ifd	PERF_STATS		; (decisions skipped : $3e0)
+	addq.l	#1,$3e0.w
+	endc
+	moveq	#1,d0
+	rts
+	endc
 ; d0.w = i : decision of object i according to its type (0x2c0d0).
 F_2c0d0:
 	cmp.w	#4,$ac(a5)
@@ -4989,6 +5037,11 @@ F_2b06b:
 	beq	.n1
 .b:	tst.w	d4
 	beq	.c
+	ifd	PERF_AI
+	move.w	d4,d0
+	bsr	perf_ai_skip
+	bne	.c
+	endc
 	move.w	d4,d0
 	bsr	F_2c0d0
 .c:	cmp.w	#10,d4

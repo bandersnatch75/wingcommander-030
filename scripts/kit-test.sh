@@ -30,7 +30,7 @@ cp "$ROOT"/build/tests/PROTO16.PRG "$ROOT"/build/tests/PROTO8B.PRG "$ROOT"/build
 # (images.bin included : data of the owner's GOG copy, personal kit, never distributed)
 mkdir -p "$OUT/WC"
 cp "$ROOT"/build/tests/OPLT.PRG "$ROOT"/build/tests/VOLAD.PRG "$OUT/WC/" 2>/dev/null	# (the OPL2 on the DSP : V34, V35)
-cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/VOLB.PRG \
+cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/WING8.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/VOLB.PRG \
    "$ROOT"/build/tests/VOLD.PRG "$ROOT"/build/tests/BORDT.PRG \
    "$ROOT"/build/tests/VOLB8.PRG "$ROOT"/build/tests/VOLBD.PRG \
    "$ROOT"/build/tests/VOLBG.PRG "$ROOT"/build/tests/VOLBV.PRG "$ROOT"/build/tests/VOLG.PRG \
@@ -41,7 +41,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLMFGN.PRG "$ROOT"/build/tests/DSPT.PRG \
    "$ROOT"/build/tests/VOLMFH.PRG "$ROOT"/build/tests/VOLMFB.PRG \
    "$ROOT"/build/tests/VOLI3.PRG "$ROOT"/build/tests/VOLMFI3.PRG \
-   "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$ROOT"/build/tests/VOLJN.PRG "$ROOT"/build/tests/VOLJL.PRG \
+   "$ROOT"/build/tests/VOLPF.PRG "$ROOT"/build/tests/VOLMFP.PRG "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$ROOT"/build/tests/VOLJN.PRG "$ROOT"/build/tests/VOLJL.PRG \
    "$ROOT"/build/tests/VOLC2.PRG "$ROOT"/build/tests/VOLC3.PRG "$ROOT"/build/tests/VOLC4.PRG \
    "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$ROOT"/build/tests/VOLOF.PRG "$ROOT"/build/tests/VOLMD.PRG "$ROOT"/build/tests/VOLCN.PRG "$ROOT"/build/tests/VOLEN.PRG "$ROOT"/build/tests/VOLED.PRG "$ROOT"/build/tests/VOLSV.PRG "$ROOT"/build/tests/VOLLD.PRG "$ROOT"/build/tests/VOLME.PRG "$OUT/WC/" || exit 1
 cp "$ROOT"/build/tests/WINGTT.PRG "$ROOT"/build/tests/VOLTTMF.PRG "$ROOT"/build/tests/VOLTTMS.PRG "$ROOT"/build/tests/TTCOPYT.PRG "$OUT/WC/" || exit 1	# (the TT : section T)
@@ -53,6 +53,9 @@ Standalone programs (no other file needed), Falcon 14 MB, RGB/TV then VGA.
 True colour screen by default (VOLB8 : 8 bits).
 
 First, since 2026-11-07 (kit of the evening) :
+V47 WING8.PRG : the game (= VOL.PRG) with the 8-bit screen (256 colours) in place of the true colour ; the same
+    data (WCDATA). Machine screen "VERSION - 256 COLOURS" ; play the same fight as with VOL.PRG : more fluid, the
+    same, or slower ? Colours, red flash on a hit, radio texts right ? Then RGB and VGA ; Alt X : clean desktop.
 V46 VOL.PRG, key 2 : the AdLib 3 x louder, a limiter on the peaks : same volume setting as another game ; the
     introduction, its fireworks over the logo, a fight : as loud as the other games ? No crackle, no harsh distortion ?
 V45 VOL.PRG : the flight 15 % slower on a bare Falcon (owner's choice, VOLS15 : now the game) : as VOLS15, music,
@@ -101,9 +104,9 @@ V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~
     photo of all the lines (the DSP's registers now on two lines : LC, R0, LA, SP, R3, R7).
     Kit 21:30 : found (BQ, a variable of the DSP never cleared : answers suppressed). Run DSPT (photo of the last
     line : "op 1 0 op 2 0 op 3 0 ..., DSPT.BIN written" ; bring back DSPT.BIN), then VOLMFG (MEASURE lines).
-    Kit 21:39 : the DSP exact and -2 ms. Now WINGCOM.PRG (the game) on the 68030 : the DSP projection and the
+    Kit 21:39 : the DSP exact and -2 ms. Now WINGFALC.PRG (the game) on the 68030 : the DSP projection and the
     instruments one frame in two. Run VOLMFH.PRG (the same fight measure, like the game now) : photo of the
-    MEASURE lines ; then play a fight with the game (WC/VOL.PRG of the kit = WINGCOM.PRG) : is aiming better ?
+    MEASURE lines ; then play a fight with the game (WC/VOL.PRG of the kit = WINGFALC.PRG) : is aiming better ?
     Batch of kit 22:22+ : (1) VOLMFH then VOLMFB (the copy of the view by blocks of 32 pixels : Hatari no gain,
     the machine decides) : photos of the MEASURE lines ; (2) the game VOL.PRG with the joypad in a fight
     (Pause only if seen twice : does the joypad answer like the keyboard now ? did a "pause" box flash before ?).
@@ -185,24 +188,35 @@ V4  VOLD.PRG : diagnosis of the display (see TESTS.TXT). V5  BORDT.PRG : colour 
 T6  On a TT (other programs of this folder : not for a TT) : WINGTT.PRG, a fight : playable ? Then the measures, a photo
     of the MEASURE lines of each, a key after each : VOLTTMF.PRG (the fight in TT-RAM, ~1 min), VOLTTMS.PRG (the same
     in ST-RAM), TTCOPYT.PRG (the copy to the screen, a few seconds ; not counted in the others). Without TT-RAM : VOLTTMS
-    and TTCOPYT are enough. Note the TT-RAM fitted, the ST-RAM, the TOS. See T1-T7 of TESTS.TXT.
+    and TTCOPYT are enough. Note the TT-RAM fitted, the ST-RAM, the TOS. See T1-T9 of TESTS.TXT.
+    T9 : the introduction's fades, a hit, the death, the funeral : never a frame in the wrong colours.
+V40 VOLPF.PRG : the performance trial (far ships decided one step in two, half the
+    dust, lighter explosions ; instruments as in VOL.PRG). Play the same fight with VOL.PRG then VOLPF.PRG.
+    VOLMFP.PRG then VOLMFR.PRG : their measures in a fight (photo of the MEASURE lines).
 END
-# the testers' archive (scripts/release.sh : WINGCOM.PRG = VOL.PRG, README.TXT, LICENSE.TXT), without the copy :
-# test A7, the installation the way a tester does it
-mkdir -p "$OUT/WINGCOM"
-cp "$ROOT/build/tests/VOL.PRG" "$OUT/WINGCOM/WINGCOM.PRG" || exit 1
+# the testers' archive (scripts/release.sh : WINGFALC.PRG = VOL.PRG, WINGTT.PRG, README.TXT, LICENSE.TXT,
+# LGPL.TXT, the same folder WINGCOM), without the copy : tests A7 / A8, the installation the way a tester does it
+rm -rf "$OUT/WINGCOM"; mkdir -p "$OUT/WINGCOM"
+cp "$ROOT/build/tests/VOL.PRG" "$OUT/WINGCOM/WINGFALC.PRG" || exit 1
 cp "$ROOT/build/tests/WINGTT.PRG" "$OUT/WINGCOM/WINGTT.PRG" || exit 1
 sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/WINGCOM/README.TXT"
 sed 's/$/\r/' "$ROOT/LICENSE" > "$OUT/WINGCOM/LICENSE.TXT"
-sed 's/$/\r/' > "$OUT/A7.TXT" <<'END'
-A7  Installation from your GOG copy, the way a tester does it (folder WINGCOM = the release archive).
-    1. Copy the folder WINGCOM to the disk, then WC.EXE and the whole folder GAMEDAT of the GOG
-       version into it (on the Mac : Wing Commander.app/Contents/Resources/game).
-    2. Run WINGCOM.PRG : "Checking your copy" then the 4 files of WCDATA ; time each step.
-       Then the introduction. Run it again : no conversion any more.
-    3. Wrong copy : delete WCDATA, change one byte of GAMEDAT\GAME.PAL (or rename it), run again :
-       the file named on the screen, clean return to the desktop. Put the file back.
-    Hatari : whole installation ~45 s on a Falcon 16 MHz.
+sed 's/$/\r/' "$ROOT/LICENSE-LGPL" > "$OUT/WINGCOM/LGPL.TXT"
+sed 's/$/\r/' > "$OUT/A8.TXT" <<'END'
+A8  The tester's whole experience, before the release (folder WINGCOM = the release archive, nothing else).
+    Read only WINGCOM\README.TXT, as a tester would : anything unclear or missing in it is a result too.
+    1. A clean folder on the hard disk (no WCDATA, no old WINGCOM.PRG) : copy the folder WINGCOM, then WC.EXE
+       and the whole folder GAMEDAT of the GOG version into it (on the Mac : Wing Commander.app/Contents/
+       Resources/game). Nothing else (not the WCDATA of the folder WC of this kit).
+    2. Run WINGFALC.PRG : the machine's screen (your machine, TOS, monitor, memory right ?), the sound's
+       choice ; "Checking your copy", then the conversion into WCDATA : time each step (Hatari : ~45 s).
+    3. The first start right after : the introduction, the demo, the title menu, "Start Vega Campaign",
+       the TrainSim, the bar, the barracks, a save on a bunk, the briefing, Enyo 1 to its landing.
+    4. Alt X : clean desktop (resolution, colours, mouse, key click). Run WINGFALC.PRG again : no conversion,
+       "Continue Campaign" loads the save.
+    5. In VGA if you can, and with the MT-32 if plugged : the same start.
+    6. WINGTT.PRG on the Falcon : refused, names WINGFALC.PRG.
+    Note : the times, anything that surprised you, any message on the screen (a photo).
 END
 sed 's/$/\r/' "$ROOT/docs/hardware-tests.md" > "$OUT/TESTS.TXT"
 [ -f "$ROOT/readme.txt" ] && sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/README.TXT"

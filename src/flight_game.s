@@ -3866,10 +3866,10 @@ pre_video:
 	bsr	data_load		; (the data of the player's copy : a file missing -> its name, a key,
 	tst.l	d0			;  the desktop)
 	beq.s	.d
-	move.l	d0,-(sp)		; Cconws
-	move.w	#9,-(sp)
-	trap	#1
-	addq.l	#6,sp
+	move.l	d0,a0			; (aligned on the screen of the machine, df_print)
+	bsr	df_print		; (its last CR LF : an empty line)
+	lea	df_key(pc),a0
+	bsr	df_print
 	move.w	#2,-(sp)		; Bconin(2) : a key
 	move.w	#2,-(sp)
 	trap	#13
@@ -3890,6 +3890,8 @@ pre_video:
 	moveq	#1,d0
 .f:	rts
 	include	"hardware.i"
+df_key:	dc.b	"Press a key to return to the desktop.",0
+	even
 	endc
 	include	"departure.i"
 	include	"display.i"

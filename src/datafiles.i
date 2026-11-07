@@ -17,6 +17,10 @@
 ; installation again (data_install).
 data_load:
 	movem.l	d1-d7/a0-a6,-(sp)
+	ifd	PRE_VIDEO
+	move.w	mt_line,df_row		; (the installation's lines, its messages : one empty line below the
+	addq.w	#1,df_row		;  screen of the machine)
+	endc
 	ifd	DISPLAY
 	bsr	images_mem
 	endc
@@ -230,10 +234,17 @@ images_ready:
 ; into its place (its size checked), then written -> d0 = 0, or the address of the error's message.
 data_install:
 	movem.l	d1-d7/a0-a6,-(sp)
+	bsr	df_line
 	pea	df_t_inst(pc)
 	move.w	#9,-(sp)
 	trap	#1
 	addq.l	#6,sp
+	bsr	df_line
+	pea	df_t_wait(pc)
+	move.w	#9,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	bsr	df_line
 	pea	df_t_check(pc)
 	move.w	#9,-(sp)
 	trap	#1
@@ -263,6 +274,7 @@ data_install:
 	bne	.nm
 .pl:
 	endc
+	bsr	df_line
 	move.l	a3,-(sp)		; ("WCDATA\NAME.DAT ")
 	move.w	#9,-(sp)
 	trap	#1
@@ -407,18 +419,68 @@ df_n_images:	dc.b	"WCDATA\IMAGES.DAT",0
 df_n_music:	dc.b	"WCDATA\MUSIC.DAT",0
 df_n_geom:	dc.b	"WCDATA\GEOMTAB.DAT",0
 df_dir:		dc.b	"WCDATA",0
-df_t_inst:	dc.b	27,"Y",32+16,32,"Converting your copy (once only) :",13,10   ; (row 16 : below the
-		dc.b	"It can take a few minutes, please wait.",13,10,0		;  screen of the machine ; 8 lines at most :
-										;  row 24 the last, no scrolling)
-df_t_ok:	dc.b	" done",13,10,0
+df_t_inst:	dc.b	"Converting your copy (once only) :",0	; (each on its line, df_line : 8 lines,
+df_t_wait:	dc.b	"It can take a few minutes, please wait.",0	;  below the screen of the machine)
+df_t_ok:	dc.b	" done",0
+df_t_crlf:	dc.b	13,10,0
 df_t_check:	dc.b	"Checking your copy",0
-df_t_copy:	dc.b	13,10,"Your copy of Wing Commander is missing or not the expected one :"
-df_t_todo:	dc.b	13,10,"copy WC.EXE and the folder GAMEDAT of the GOG version next to this program.",13,10,0
-df_t_your:	dc.b	13,10,13,10,"Your copy of Wing Commander : ",0
-df_t_mem:	dc.b	13,10,"Not enough free memory (remove the accessories), or the disk is full.",13,10,0
+df_t_copy:	dc.b	13,10,"Your copy of Wing Commander",13,10,"is missing, or not the expected one."	; (lines of 38
+df_t_todo:	dc.b	13,10,"Copy WC.EXE and the folder GAMEDAT of",13,10	;  at most : the TT's
+		dc.b	"your GOG copy next to this program.",13,10,0		;  40 columns ; the
+df_t_your:	dc.b	13,10,"Your copy of Wing Commander :",13,10,0		;  block's column, df_print)
+df_t_mem:	dc.b	13,10,"Not enough free memory (remove the",13,10,"accessories), or the disk is full.",13,10,0
 	even
 
+; The cursor at the start of the installation's next line : the column of the block of the screen of the
+; machine (mt_c0, hardware.i), row df_row ; without that screen (tests) : a new line. Keeps the registers.
+df_line:
+	movem.l	d0-d2/a0-a2,-(sp)
+	ifd	PRE_VIDEO
+	move.w	df_row,d0
+	addq.w	#1,df_row
+	move.w	mt_c0,d1
+	bsr	mt_pos
+	else
+	pea	df_t_crlf(pc)
+	move.w	#9,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	endc
+	movem.l	(sp)+,d0-d2/a0-a2
+	rts
+
+	ifd	PRE_VIDEO
+; a0 = a message (lines separated by CR LF) -> each line at the next df_line. Keeps the registers.
+df_print:
+	movem.l	d0-d2/a0-a3,-(sp)
+	move.l	a0,a3
+.l:	bsr	df_line
+	lea	df_msg2,a2
+.c:	move.b	(a3)+,d0
+	beq.s	.e
+	cmp.b	#10,d0
+	beq.s	.n
+	cmp.b	#13,d0
+	beq.s	.c
+	move.b	d0,(a2)+
+	bra.s	.c
+.n:	clr.b	(a2)
+	bsr.s	.o
+	bra.s	.l
+.e:	clr.b	(a2)
+	bsr.s	.o
+	movem.l	(sp)+,d0-d2/a0-a3
+	rts
+.o:	pea	df_msg2
+	move.w	#9,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	rts
+	endc
+
 	section	bss
+df_msg2:		ds.b	256		; (a line of df_print)
+df_row:		ds.w	1		; the installation's next line (df_line)
 df_msg:		ds.b	256
 	cnop	0,4
 payload:	ds.b	DF_STATE

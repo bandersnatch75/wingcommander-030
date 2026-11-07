@@ -174,8 +174,8 @@ screen_hardware:
 
 	; --- does the machine fit?
 	moveq	#0,d6			; bits : 0 machine, 1 monitor
-	ifd	SCREEN8			; (each machine its program : WINGTT.PRG in 8 bits for the TT's low
-	cmp.w	#3,mt_machine		;  resolution, WINGCOM.PRG in true colour, which the TT does not have)
+	ifd	TT_GAME			; (each machine its program : WINGTT.PRG for the TT's low resolution,
+	cmp.w	#3,mt_machine		;  WINGFALC.PRG / WING8.PRG through the Falcon's Videl, which the TT does not have)
 	else
 	cmp.w	#4,mt_machine
 	endc
@@ -536,10 +536,14 @@ mt_erase:	dc.b	27,'J',0
 mt_clear:	dc.b	27,'E',27,'f',0
 mt_cursor:	dc.b	27,'E',0
 mt_title:	dc.b	27,'p'," WING COMMANDER 030 ",27,'q',0
-	ifd	SCREEN8
+	ifd	TT_GAME
 mt_subtitle:	dc.b	"ATARI TT030 VERSION",0
 	else
+	ifd	SCREEN8
+mt_subtitle:	dc.b	"ATARI FALCON030 VERSION - 256 COLOURS",0
+	else
 mt_subtitle:	dc.b	"ATARI FALCON030 VERSION",0
+	endc
 	endc
 mt_n_machine:	dc.b	"MACHINE",0
 mt_n_cpu:	dc.b	"CPU",0
@@ -560,8 +564,8 @@ mt_dsp_yes:	dc.b	"YES",0
 mt_dsp_no:	dc.b	"NO",0
 mt_emutos:	dc.b	"EMUTOS ",0
 mt_sorry:	dc.b	"SORRY, THIS GAME NEEDS:",0
-	ifd	SCREEN8
-mt_il_machine:	dc.b	"AN ATARI TT030 (FALCON030 : WINGCOM.PRG)",0
+	ifd	TT_GAME
+mt_il_machine:	dc.b	"AN ATARI TT030 (FALCON030 : WINGFALC.PRG)",0
 	else
 mt_il_machine:	dc.b	"AN ATARI FALCON030 (TT030 : WINGTT.PRG)",0
 	endc

@@ -104,6 +104,11 @@ disp_palette_tos:
 	lsl.l	#2,d0
 	move.l	d0,(a1)+
 	dbra	d2,.l
+	tst.w	machine_tt		; TT : the palette given with the screen (tt_show, at the VBL that shows
+	beq.s	disp_palette_write	;  it), not now while the previous screen is shown
+	move.l	#disp_pal_v,tt_pal_src
+	st	tt_pal_staged
+	rts
 ; disp_pal_v -> colour registers (palette_addr). Keeps the registers.
 disp_palette_write:
 	movem.l	d0/a0-a1,-(sp)

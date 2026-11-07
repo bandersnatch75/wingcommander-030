@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Main program (to replace by the game) and test variants (build/tests/)
 GAME   := DEMO
-TESTS := WINGTT VOLTTAC VOLTTAN VOLTTMO VOLTTBR VOLTTMF VOLTTMS TTCOPYT CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3 VOLMFR VOLJN VOLJL VOLC2 VOLC3 VOLC4 VOLC5 VOLC6 VOLOF VOLMD VOLCN VOLEN VOLED VOLSV VOLLD VOLME VOLJS VOLJ0 VOLAD OPLT
+TESTS := WINGTT WING8 VOLTTAC VOLTTAN VOLTTMO VOLTTBR VOLTTMF VOLTTMS TTCOPYT CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3 VOLMFR VOLJN VOLJL VOLC2 VOLC3 VOLC4 VOLC5 VOLC6 VOLPF VOLMFP VOLPA VOLPM VOLOF VOLMD VOLCN VOLEN VOLED VOLSV VOLLD VOLME VOLJS VOLJ0 VOLAD OPLT
 
 all: build/$(GAME).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -108,15 +108,19 @@ VOL_DEPS := src/flight_game.s src/rate.i src/flight.i src/ia.i src/combat.i src/
 	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/scramble.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/savegame.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
 	src/music.i src/adlib.i src/sound.i build/data/music.bin \
 	build/data/c2p8.i build/data/view_vectors.i build/data/geom.dsp build/data/loader.boot
-# VOL (the game, WINGCOM.PRG of the releases) : on the 68030, the projection on the DSP, the instruments one
+# VOL (the game, WINGFALC.PRG of the releases) : on the 68030, the projection on the DSP, the instruments one
 #   frame in two, the right screen one of those in two, the red flash as a frame (docs/decisions.md 2026-10-31,
 #   2026-11-01)
 #   ; a bare Falcon : the flight 15 % slower than the reference PC (-DRATE_SLACK=15, docs/decisions.md 2026-11-07)
 build/tests/VOL.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DFLASH_PAINT=2 -DSND_MENU=1 -DRATE_SLACK=15
 build/tests/VOL.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin
+# WING8 : the game of VOL.PRG with the 8-bit screen in planes (-DSCREEN8, c2p8.i) on the Falcon, to compare
+#   with the true colour on the machine (V47) ; no FLASH_PAINT (true colour only : the 8-bit flash is a palette change)
+build/tests/WING8.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DSND_MENU=1 -DRATE_SLACK=15 -DSCREEN8=1
+build/tests/WING8.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin
 # WINGTT : the game on the TT030 (docs/decisions.md 2026-11-06) : 8 bits, the PC's 320 wide, flags 7 : in TT-RAM ; the sound's
 #   choice : no sound or the MT-32 (no DSP). VOLTT* : its checks, the AUTOTEST paths of VOLAC, VOLAN, VOLMO, VOLBR
-TT_OPTS8 := -DSCREEN8=1 -DWIN_X0=0 -DWIN_W=320
+TT_OPTS8 := -DTT_GAME=1 -DSCREEN8=1 -DWIN_X0=0 -DWIN_W=320
 TT_OPTS := $(TT_OPTS8) -tos-flags=7
 build/tests/WINGTT.PRG: OPTS := $(TT_OPTS) -DSND_MENU=1
 build/tests/WINGTT.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin
@@ -286,6 +290,18 @@ build/tests/VOLJL.PRG: $(VOL_DEPS)
 # VOLMFR : VOLMFH as the game is now (the flash short, the right screen one instruments' frame in two)
 build/tests/VOLMFR.PRG: OPTS := -DBENCH=1 -DCAMPAIGN=1 -DAUTOPILOT=1 -DBENCH_FIGHT=5 -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DFLASH_PAINT=2
 build/tests/VOLMFR.PRG: $(VOL_DEPS)
+# VOLPF : the game in the "performance" trial (docs/decisions.md 2026-11-06) : far ships decided one step in two (PERF_FAR : distance << 8),
+#   4 of the 8 dust places, ship deaths with PERF_DEBRIS debris and PERF_FRAGS fragments. VOLMFP : its measure in the
+#   fight, against VOLMFR ; VOLPA, VOLPM : AUTOTEST paths (flight, death), for captures
+PERF_OPTS := -DPERF_AI=1 -DPERF_FAR=768000 -DPERF_DUST=1 -DPERF_BOOM=1 -DPERF_DEBRIS=2 -DPERF_FRAGS=3
+build/tests/VOLPF.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DFLASH_PAINT=2 -DSND_MENU=1 $(PERF_OPTS)
+build/tests/VOLPF.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin
+build/tests/VOLMFP.PRG: OPTS := -DBENCH=1 -DCAMPAIGN=1 -DAUTOPILOT=1 -DBENCH_FIGHT=5 -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DFLASH_PAINT=2 $(PERF_OPTS)
+build/tests/VOLMFP.PRG: $(VOL_DEPS)
+build/tests/VOLPA.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DINSTR_HALF=1 $(PERF_OPTS)
+build/tests/VOLPA.PRG: $(VOL_DEPS)
+build/tests/VOLPM.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DDEATH=200 -DINSTR_HALF=1 $(PERF_OPTS)
+build/tests/VOLPM.PRG: $(VOL_DEPS)
 # VOLMFB : VOLMFH with the copy of the view by blocks of 32 pixels written (-DVZ_BLOCKS ; Hatari : no gain)
 build/tests/VOLMFB.PRG: OPTS := -DBENCH=1 -DCAMPAIGN=1 -DAUTOPILOT=1 -DBENCH_FIGHT=5 -DDSP_GEOM=1 -DINSTR_HALF=1 -DVZ_BLOCKS=1
 build/tests/VOLMFB.PRG: $(VOL_DEPS)

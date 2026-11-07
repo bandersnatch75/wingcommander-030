@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the GOG copy of the game (orig/gog) on the C: drive of Hatari (emu/hd), as the
-# player would : WC.EXE, SM2.EXE and GAMEDAT\ next to WINGCOM.PRG. Gitignored.
+# player would : WC.EXE, SM2.EXE and GAMEDAT\ next to WINGFALC.PRG. Gitignored.
 # Usage : scripts/gog_hd.sh [game_folder]   (default : orig/gog)
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

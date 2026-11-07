@@ -7,7 +7,7 @@ Code, comments, docs and commit messages in English ; explain the choices to the
 Old (French) names -> new : `docs/english-names.txt`.
 
 ## Commands
-- `make` : assembles `src/*.s` -> `build/WINGCOM.PRG` (the game) and `build/tests/*.PRG` (test
+- `make` : assembles `src/*.s` -> `build/DEMO.PRG` (the kit's skeleton) and `build/tests/*.PRG` (test
   variants, tools), data generated in `build/data/` ; everything is copied to `emu/hd/` (= drive
   C: of the Falcon, flat).
 - **Bring your own GOG copy** (docs/decisions.md 2026-10-31) : `VOL.PRG` contains nothing of the original ; it
@@ -21,7 +21,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   the copy (`cv_check`) : size and CRC32 of the files read (`make_convtab.READS` : update it if a converter
   opens a new file). **`make audit`** (`tools-py/audit_release.py [--head] [FILE...]`) : nothing of `orig/gog`
   (32-byte windows, decompressed blocks too) in the git history nor in the files ; **`scripts/release.sh
-  VERSION`** : archive for the testers `build/release/wingcommander-030-VERSION.zip` (WINGCOM.PRG = VOL.PRG, WINGTT.PRG,
+  VERSION`** : archive for the testers `build/release/wingcommander-030-VERSION.zip` (WINGFALC.PRG = VOL.PRG, WINGTT.PRG,
   README.TXT, LICENSE.TXT, LGPL.TXT ; clean tree, readme.txt of that version, audit of HEAD and of the archive), then
   `git tag -a vVERSION`, then **`scripts/publish.sh VERSION NOTES.md`** : one flat commit per version on the
   remote `public` (github.com/plageman75/wingcommander-030, parent : the previous public version) and the
@@ -222,7 +222,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   only the changed ends redrawn (`SCORE_SCREEN`, set by flight_game.s) ; `-DSCORE_VIEW` : in the view like
   the original (`VOLBV.PRG` : measure) ; aff68 / memprof68 assemble without it (reference rendering compared with the
   model) : `DEFS=SCORE_SCREEN` for the variant.
-  The game (VOL.PRG = WINGCOM.PRG) : `-DDSP_GEOM=1 -DINSTR_HALF=1`, active on the 68030 only (instruments one frame in
+  The game (VOL.PRG = WINGFALC.PRG) : `-DDSP_GEOM=1 -DINSTR_HALF=1`, active on the 68030 only (instruments one frame in
   two, `instr_half` ; docs/decisions.md 2026-10-31) ; VOLMF / VOLMF8 / VOLMFG / VOLMFH : the measure in the fight of Enyo 1.
   Features of a PC with EMS (the faces of the radio messages : AE0, cockpit.i `face_*` ; the pilot's hands) : on an
   accelerated machine (`machine_full`, falcon.i : 68040 / 68060, or >= 28 MHz measured with fast memory ; `ems_on`, set by flight_game.s ; `-DEMS_ON` : always ; `EMS=0 aff68.py` : the 68030's game ;
@@ -341,8 +341,8 @@ in 6). Desktop in NTSC (real Falcon, original TOS 4.04) : `VsetScreen(.., 3, mod
 of the desktop (60 Hz : logic and music 20 % too fast) ; `set_pal_mode` (falcon.i : VsetMode after
 each VsetScreen that changes the mode) brings 50 Hz back. Safety net : `measure_vbl` (at startup) counts 25 VBLs
 on Timer C and sets `vbl_60` as in VGA (`vbl_measured` ; `-DVBL_60`, `-DNO_VBL_MEASURE`,
-`-DTEST_VBL_MEASURE` : result at `$3e0`, `scripts/memtrace.sh` : 100 in RGB, ~84 in VGA). TT : **`WINGTT.PRG`** (`TT_OPTS` of the Makefile : `-DSCREEN8`, window 320, header flags 7 ; no sound or the MT-32 ; `VOLTTAC`, `VOLTTAN`, `VOLTTMO`, `VOLTTBR` : its AUTOTEST paths ; `VOLTTMF`, `VOLTTMS` : the fight's measure in TT-RAM, in ST-RAM, `TTCOPYT` : the copy to the screen, not in those measures (T6) ; `MACHINE=tt scripts/shot.sh`), each program refusing the other's machine (`hardware.i`) ; `machine_tt` (cookie `_MCH`), drawn in 320x200 and copied in TT low
-(`tt_show`), palette through `palette_addr` (never `$ff9800` directly). CT60 : `flush_caches`,
+`-DTEST_VBL_MEASURE` : result at `$3e0`, `scripts/memtrace.sh` : 100 in RGB, ~84 in VGA). TT : **`WINGTT.PRG`** (`TT_OPTS` of the Makefile : `-DTT_GAME -DSCREEN8`, window 320, header flags 7 ; no sound or the MT-32 ; `VOLTTAC`, `VOLTTAN`, `VOLTTMO`, `VOLTTBR` : its AUTOTEST paths ; `VOLTTMF`, `VOLTTMS` : the fight's measure in TT-RAM, in ST-RAM, `TTCOPYT` : the copy to the screen, not in those measures (T6) ; `MACHINE=tt scripts/shot.sh`), each program refusing the other's machine (`hardware.i`, on `TT_GAME` ; `WING8.PRG` : the Falcon game in 8 bits, VOL's options + `-DSCREEN8` without FLASH_PAINT, V47) ; `machine_tt` (cookie `_MCH`), drawn in 320x200 and copied in TT low
+(`tt_show`), palette through `palette_addr` (never `$ff9800` directly) ; a palette of disp_convert given with its screen (`tt_pal_staged` -> tt_show -> `pal_stage` -> tt_vbl, T9). CT60 : `flush_caches`,
 `cpusha dc` before each screen change, no instruction missing from the 68060 (64-bit `mulu.l`,
 `movep`...). Never give the Videl the address of a buffer in fast memory (`fast_to_st`).
 

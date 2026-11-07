@@ -2160,6 +2160,16 @@ in `CLAUDE.md` (Architecture decisions).
 - **Checked** (Hatari) : `VOLMO`, its options and the game's : 574 bright pixels beside the logo -> 0. Landing, hangar : the strip gone. `aff68` : 0 gap (300 turns ; the game's options + ejection) : the index does not change. `VOLAC`, `VOLBR`, `VOLMO` at other moments : identical captures, or same frames within a window of 30 VBLs apart from few pixels. The fight (VOLMFH) : turn + conversion 25.58 -> 25.66 ms, within the noise. `MEASURE TC` : 0 before and after in the fight : no effect shown in flight, though the three paths had the fault.
 - **Not checked** : a real Falcon ; other scenes than these. `CHECK_TC` does not cover the cinematics (2026-11-01) : a shadow check there would have found this. Not added.
 
+## 2026-11-06 : a performance trial, VOLPF (owner : "un mix de propositions pour un scenario a tester", the radar stays reactive)
+- **Done, options off by default, `VOL.PRG` identical to the byte** (md5 before / after, also VOLAC, VOLMFR) : `PERF_OPTS` of the Makefile. The AI's option active on the 68030 only (instr_half), in flight (not the demo : `$ac`). The instruments as in VOL.PRG.
+  - `-DPERF_AI`, `-DPERF_FAR=768000` (3 000 << 8) : a ship with a component of its distance to the player above it : F_2c0d0 one step in two (`perf_ai_skip`, by the parity of step + index) ; it keeps its last commands, its AI timers run at half speed. Not the original's behaviour any more.
+  - `-DPERF_DUST` : places 0x26-0x29 only (F_2a893, F_2a9a6) : objects less to project too. The stars unchanged.
+  - `-DPERF_BOOM`, `-DPERF_DEBRIS=2`, `-DPERF_FRAGS=3` : a ship's death (F_2e03b) : 2 debris and 3 fragments (7 and 8).
+- **Programs** : `VOLPF.PRG` (the game), `VOLMFP.PRG` (measure, against VOLMFR), `VOLPA`, `VOLPM` (AUTOTEST flight, death). `-DPERF_STATS` : decisions skipped at $3e0.
+- **Rejected : near ships one line in two** (owner, on the captures : "les rayures ne vont pas marcher" ; code removed, never committed). Tried : ships of 40 lines or columns or more ; rot_straight by even screen lines, rot_reduced by rows of odd start, rot_enlarged by rows of the image. Rows follow the ship's roll : the stripes turn with it, and thicken with the scale in enlargement. No gain measured : VOLMF's fight has no near ship, even at a threshold of 8 pixels.
+- **Hatari, the fight of VOLMF** : turn 24.95 + 0.29 -> 22.87 + 0.41 ms, without a frame 13.50 -> 12.91. Not the same fight (the AI differs). A real fight's measure is still to do (owner : later).
+- **Checked** : the death's cinematic with the lighter explosions (VOLPM). Not checked : aff68 (the model has none of it), STATE_LOG, a real Falcon, the campaign beyond Enyo 1.
+
 ## 2026-11-06 : the TT in the test kit (owner : "Oui, ajoute-les")
 - **Added** : `VOLTTMF` / `VOLTTMS` (the measure in the fight of Enyo 1, flags 7 / 0), `TTCOPYT` (`src/tt_copy_t.s` : show_screen, 100 copies, doubled lines then scanlines, result after the video's restored, a key). In `WC\` of the kit with `WINGTT.PRG` ; `WINGTT.PRG` also in the kit's `WINGCOM\`, like the release. `kit-test.sh` run in a temporary folder only : the shared kit not regenerated.
 - **Hatari (TT 32 MHz, ms per drawn turn, budget 40)** : TT-RAM 7.12 + 1.66 + copy 9.60 = **18.38** ; ST-RAM 15.37 + 4.70 + 9.60 = **29.67** ; with scanlines (copy 5.40) : 14.18 and 25.47. Same as the study within the noise. The machine decides (T6) ; not run on a real TT.
@@ -2231,3 +2241,16 @@ in `CLAUDE.md` (Architecture decisions).
 - **`src/opl.a56`, the ring's copy only** : x 3, above `OUTK` ($6000, 75 % of the range) 1/8 of the rest, then saturated. `opl2.Light` unchanged, `opl2.output` models this step.
 - **Checked** : `opl_test.sh` : still 0 different, 24.4 %. The step itself, a one-off variant sending its output through `OPLT.PRG` : **491 680 samples of random writes against `opl2.output` : 0 different** (209 in the limiter, none saturated : the fuzz is quieter than the finale). Recording of VOLAD in Hatari : the music at RMS ~6 000 to 11 700, peak 31 007, no saturated sample. `scripts/opl_realtime.sh` (burn of the block 5 700 cycles) : 0 underrun in 51 000 blocks, at least 60 words left ; +25 % : 0, at least 46. ~250 cycles a block : the DSP's load ~+2 % on a real one (estimated).
 - **Judged by ear on the machine (V46)**, there is no measure of the other games here : x 3 is a choice (+9.5 dB). Real Falcon, 2026-11-07, owner : "le son est mieux, au niveau maintenant" : kept.
+
+## 2026-11-07 : the Falcon's program renamed WINGFALC.PRG
+- **Owner** : "renommons wingcom.prg en wingfalc.prg" (beside WINGTT.PRG : each machine named). 8 letters : a valid
+  8.3 name (the 7 letters of 2026-10-20 were for TOS 1.62's long paths, not a Falcon's). The release folder stays
+  `WINGCOM`. Renamed in the release and kit scripts, the readme, the docs, the TT program's refusal message.
+- **Checked** (Hatari, a clean disk : the kit's folder WINGCOM + WC.EXE + GAMEDAT, `C:\WINGCOM\WINGFALC.PRG`) : check,
+  conversion (IMAGES, MISSION, MUSIC, GEOMTAB identical to the Mac's ; STATE.DAT : the known 506 bytes of the
+  views' vectors), the sound's choice, the introduction. Next : A8 on the real Falcon before opening to the testers.
+- **The installation's screen aligned** (owner : "oui, aligne") : the conversion's lines and the copy's messages at
+  the column of the screen of the machine's block (`df_line`, `df_print`, datafiles.i : mt_c0, from mt_line + 1),
+  each line 38 columns at most (the TT's 40-column screen cut the file's name before) ; "Press a key to return to the
+  desktop." added under a bad copy's message (it waited for a key without saying so). Hatari, Falcon and TT : a
+  clean install (the same files), GAME.PAL missing.

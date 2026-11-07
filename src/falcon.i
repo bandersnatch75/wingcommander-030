@@ -491,7 +491,15 @@ tt_clear:
 ; The TT's VBL : pal_shadow (the Videl's format : RRRRRRxx GGGGGGxx 00000000 BBBBBBxx) -> the TT's palette
 tt_vbl:
 	movem.l	d0-d3/a0-a1,-(sp)
-	lea	pal_shadow,a0
+	tst.b	tt_pal_flip		; a palette staged by tt_show with its screen : taken at the VBL
+	beq.s	.n			;  where that screen is shown (never one frame before its image)
+	sf	tt_pal_flip
+	lea	pal_stage,a0
+	lea	pal_shadow,a1
+	move.w	#256-1,d3
+.s:	move.l	(a0)+,(a1)+
+	dbra	d3,.s
+.n:	lea	pal_shadow,a0
 	lea	TT_PALETTE.w,a1
 	move.w	#255,d3
 .c:	move.l	(a0)+,d0
@@ -546,10 +554,21 @@ tt_show:
 	lea	WIN_SKIP(a0),a0
 	lea	TT_LINE+WIN_SKIP(a1),a1
 	dbra	d0,.b
-.a:	movem.l	(sp)+,d3-d7/a3-a4
-	move.l	tt_hidden,a0
+.a:	moveq	#0,d3			; palette staged (tt_pal_staged, display.i) : copied now, given to
+	tst.b	tt_pal_staged		;  tt_vbl with the screen (pal_stage, tt_pal_flip)
+	beq.s	.np
+	sf	tt_pal_staged
+	move.l	tt_pal_src,a3
+	lea	pal_stage,a4
+	move.w	#256-1,d0
+.pc:	move.l	(a3)+,(a4)+
+	dbra	d0,.pc
+	moveq	#-1,d3
+.np:	move.l	tt_hidden,a0
 	move.l	tt_visible,tt_hidden
 	move.l	a0,tt_visible
+	move.w	sr,-(sp)		; (no VBL between the screen and its palette)
+	or.w	#$0700,sr
 	move.w	#-1,-(sp)		; Setscreen(-1, a0, -1)
 	move.w	#-1,-(sp)
 	move.l	a0,-(sp)
@@ -557,6 +576,11 @@ tt_show:
 	move.w	#5,-(sp)
 	trap	#14
 	lea	14(sp),sp
+	tst.b	d3
+	beq.s	.nf
+	st	tt_pal_flip
+.nf:	move.w	(sp)+,sr
+	movem.l	(sp)+,d3-d7/a3-a4
 	rts
 
 ; Flush the instruction and data caches (after a code modification). 68030 :
@@ -735,6 +759,10 @@ tt_visible:	ds.l	1		; TT low screens (shown, hidden)
 tt_hidden:	ds.l	1
 tt_vbl_old:	ds.l	1
 pal_shadow:	ds.l	256		; TT : palette in the Videl's format (converted by tt_vbl)
+pal_stage:	ds.l	256		; TT : the palette of the screen given by tt_show, for tt_vbl
+tt_pal_src:	ds.l	1		; TT : palette staged for the next tt_show (Videl's format)
+tt_pal_staged:	ds.b	1		; TT : -1 : tt_pal_src to give with the next screen
+tt_pal_flip:	ds.b	1		; TT : -1 : pal_stage to take at the next VBL
 tt_pal_saved:	ds.w	256		; TT : the system's palette
 cpu_type:	ds.w	1		; 30, 40 or 60 (read_cpu)
 		ds.b	4096
