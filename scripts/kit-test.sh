@@ -9,6 +9,8 @@ OUT="${1:-$ROOT/../kit-test/WING}"
 KIT_ID="${KIT_ID:-KIT $(date '+%Y-%m-%d %H:%M')}"	# (given by ~/Projets/kit-test.sh : the same everywhere)
 GAME="${GAME:-DEMO}"; MAIN_SRC="${MAIN_SRC:-demo.s}"
 VASM="$ROOT/tools/bin/vasmm68k_mot -m68030 -Ftos -nosym -quiet -I $ROOT/src -I $ROOT/build/data"
+# (OPLT.PRG holds the last case of opl_test.sh : always the default one in a kit, test V34)
+( cd "$ROOT" && tools/venv/bin/python tools-py/wc/test_opl.py case build/data/opl_writes.pkl 49 400 ) || exit 1
 make -C "$ROOT" -s || exit 1
 rm -rf "$OUT"; mkdir -p "$OUT"
 cp "$ROOT/build/$GAME.PRG" "$ROOT/build/tests/BANCMEM.PRG" "$ROOT/build/tests/RASTEST.PRG" "$OUT/"
@@ -49,6 +51,13 @@ sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
 Wing Commander - flight of the TrainSim with the real cockpit (tests V of TESTS.TXT)
 Standalone programs (no other file needed), Falcon 14 MB, RGB/TV then VGA.
 True colour screen by default (VOLB8 : 8 bits).
+
+First, the OPL2 on the DSP rewritten (kit of 2026-11-07, afternoon ; it measured 106 % of the real DSP) :
+V34 OPLT.PRG (~30 s to 2 min, nothing on the screen, back to the desktop) : bring back OPLT.BIN (written in
+    this folder). Expected : DSP load ~50 %, all samples as the model's.
+V36 VOL.PRG, key 2 on the machine's screen : the AdLib clean, at the pitch of the original (was noisy and low).
+V41 VOL.PRG, key 2 : the introduction's fireworks over the logo, then a heavy fight : no crackle, no stutter.
+V35 VOLAD.PRG : the AdLib's music, no geometry on the DSP : the same, by ear.
 
 V7  VOLB.PRG : measure (~30 s : 300 turns drawn, then up to 300 without a frame). Note the
     two MEASURE lines (turn + conversion ; turn without a frame) and the displays, then a

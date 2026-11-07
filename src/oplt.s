@@ -7,6 +7,7 @@
 HOST_ISR	equ	$ffffa202
 HOST_DATA	equ	$ffffa204
 OPLT_BENCH	equ	15365		; (10 s of samples)
+OPLT_WORST	equ	3073		; (2 s : the worst block, opl.a56 command 6)
 
 main:
 	move.b	#1,$3e0.w		; (progress, scripts/memtrace.sh : stage, blocks done)
@@ -40,7 +41,7 @@ main:
 	subq.l	#1,d7
 	bpl.s	.t
 	move.b	#3,$3e0.w
-	lea	out_buf+8,a3
+	lea	out_buf+16,a3
 	move.l	(a4)+,d7		; blocks
 	bra.s	.b2
 .b:	move.w	(a4)+,d6		; the writes before it
@@ -73,6 +74,16 @@ main:
 	sub.l	d5,d0
 	move.l	d0,out_buf
 	move.l	#OPLT_BENCH,out_buf+4
+	moveq	#6,d0			; the worst block
+	bsr	dsp_write
+	move.l	#OPLT_WORST,d0
+	bsr	dsp_write
+	move.l	$4ba.w,d5
+	bsr	dsp_read
+	move.l	$4ba.w,d0
+	sub.l	d5,d0
+	move.l	d0,out_buf+8
+	move.l	#OPLT_WORST,out_buf+12
 	move.b	#5,$3e0.w
 	clr.w	-(sp)			; Fcreate("OPLT.BIN")
 	pea	name

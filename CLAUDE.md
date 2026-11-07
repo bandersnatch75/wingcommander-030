@@ -154,7 +154,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   (music.i + adlib.i against the original's OPL writes) ; `VOLAD.PRG` (`-DADLIB` : 772C = 2, the writes of `ad_buf` to `src/opl.a56`, the DSP,
   the DAC ; no geometry ; `scripts/sound.sh VOLAD.PRG 2000 out.wav`) ; the OPL2 : `tools-py/wc/opl2.py` (`test`, `capture`, `render` ; `Opl2` : the chip, **`check_opl2.py`** against Nuked-OPL3 in
   `tools/nuked-opl3/`, a test tool, 0 different expected ; `Light` : for the DSP), `src/opl.a56`, **`scripts/opl_test.sh [FIRST [LAST]]`**
-  (`OPLT.PRG` : the DSP against `Light`, 0 different expected, and its load) ; the choice at the start (`-DSND_MENU`, VOL.PRG only : `screen_sound`, hardware.i,
+  (`OPLT.PRG` : the DSP against `Light`, 0 different expected, its load and the worst block's ; a third argument : other writes, `test_opl.py fuzz OUT.pkl TICKS [SEED]` random ones), **`scripts/opl_realtime.sh [VBL [LOAD [RING]]]`** (VOLAD at the real DSP's speed : the ring's underruns, 0 expected), `scripts/dspprof.sh PROG VBL0 VBL1 src/opl.a56` (profile per routine) ; the choice at the start (`-DSND_MENU`, VOL.PRG only : `screen_sound`, hardware.i,
   `snd_card` ; no key, 10 s : the AdLib on a Falcon ; the AdLib : no geometry on the DSP) ; in VOL.PRG (`-DMT32`, unless `-DNO_MUSIC` or
   AUTOTEST) : `src/sound.i` (772C = `snd_card`, the MIDI ACIA by interrupt, Timer A at 60 Hz, the MT-32's start ;
   the game's sound calls : `call_snd` / macros `SND`, `SFX` of ia.i ; data `make_music.py` ->
