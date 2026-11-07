@@ -1758,6 +1758,13 @@ fly:
 	move.l	d0,last
 	clr.l	credit
 	move.l	#RATE_MIN,cost_last
+	ifd	RATE_SLACK		; (-DRATE_SLACK=n : on a machine not accelerated, the reference PC n % slower :
+	move.l	#RATE_TICK,rate_tick	;  a step late by less than n % is drawn, not caught up by steps without a frame ;
+	bsr	machine_full		;  docs/decisions.md 2026-11-07)
+	bne.s	.pace
+	move.l	#RATE_TICK*(100-RATE_SLACK)/100,rate_tick
+.pace:
+	endc
 .loop:
 	bsr	clock50
 	move.l	d0,d1
@@ -1768,9 +1775,9 @@ fly:
 	move.l	turns,$3f0.w
 	move.l	fly_ticks,$3f4.w
 	endc
-	ifd	RATE_SLACK		; (-DRATE_SLACK=n : the reference PC n % slower : a step late by less
-	mulu.l	#RATE_TICK*(100-RATE_SLACK)/100,d1	;  than n % is drawn, not caught up by steps
-	else				;  without a frame)
+	ifd	RATE_SLACK
+	mulu.l	rate_tick,d1
+	else
 	mulu.l	#RATE_TICK,d1
 	endc
 	add.l	d1,credit
@@ -3993,6 +4000,7 @@ ex_text:	ds.b	128
 cine_pace60:	ds.w	1		; image_cine : 0 an image every 2 ticks of 50 Hz, else every n ticks of 60 Hz
 cine_due:	ds.l	1		;  (the next one, in 1/300 s)
 credit:		ds.l	1		; time not yet played, in instructions of the original (fly)
+rate_tick:	ds.l	1		; credit per tick of 50 Hz (fly, -DRATE_SLACK)
 cost_last:	ds.l	1		; cost of the last turn (turn_cost)
 fly_ticks:	ds.l	1		; ticks of 50 Hz spent in the flight loop (84B4)
 launch_step:	ds.l	1		; steps of the launch (TrainSim : F_3b4ee_step ; campaign : F_3c0bb_step)

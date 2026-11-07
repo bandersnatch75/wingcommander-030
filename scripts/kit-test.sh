@@ -40,7 +40,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/
    "$ROOT"/build/tests/VOLMFG.PRG "$ROOT"/build/tests/VOLMFGD.PRG \
    "$ROOT"/build/tests/VOLMFGN.PRG "$ROOT"/build/tests/DSPT.PRG \
    "$ROOT"/build/tests/VOLMFH.PRG "$ROOT"/build/tests/VOLMFB.PRG \
-   "$ROOT"/build/tests/VOLS15.PRG "$ROOT"/build/tests/VOLI3.PRG "$ROOT"/build/tests/VOLMFI3.PRG \
+   "$ROOT"/build/tests/VOLI3.PRG "$ROOT"/build/tests/VOLMFI3.PRG \
    "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$ROOT"/build/tests/VOLJN.PRG "$ROOT"/build/tests/VOLJL.PRG \
    "$ROOT"/build/tests/VOLC2.PRG "$ROOT"/build/tests/VOLC3.PRG "$ROOT"/build/tests/VOLC4.PRG \
    "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$ROOT"/build/tests/VOLOF.PRG "$ROOT"/build/tests/VOLMD.PRG "$ROOT"/build/tests/VOLCN.PRG "$ROOT"/build/tests/VOLEN.PRG "$ROOT"/build/tests/VOLED.PRG "$ROOT"/build/tests/VOLSV.PRG "$ROOT"/build/tests/VOLLD.PRG "$ROOT"/build/tests/VOLME.PRG "$OUT/WC/" || exit 1
@@ -52,12 +52,11 @@ Wing Commander - flight of the TrainSim with the real cockpit (tests V of TESTS.
 Standalone programs (no other file needed), Falcon 14 MB, RGB/TV then VGA.
 True colour screen by default (VOLB8 : 8 bits).
 
-First, the OPL2 on the DSP rewritten (kit of 2026-11-07, afternoon ; it measured 106 % of the real DSP) :
+First, since 2026-11-07 (kit of the evening) :
+V45 VOL.PRG : the flight 15 % slower on a bare Falcon (owner's choice, VOLS15 : now the game) : as VOLS15, music,
+    cinematics and menus at their pace. With the CT60 : the pace of the original, as before.
 V34 OPLT.PRG (~30 s to 2 min, nothing on the screen, back to the desktop) : bring back OPLT.BIN (written in
-    this folder). Expected : DSP load ~50 %, all samples as the model's.
-V36 VOL.PRG, key 2 on the machine's screen : the AdLib clean, at the pitch of the original (was noisy and low).
-V41 VOL.PRG, key 2 : the introduction's fireworks over the logo, then a heavy fight : no crackle, no stutter.
-V35 VOLAD.PRG : the AdLib's music, no geometry on the DSP : the same, by ear.
+    this folder) : the AdLib's load on the real DSP, ~50 % expected.
 
 V7  VOLB.PRG : measure (~30 s : 300 turns drawn, then up to 300 without a frame). Note the
     two MEASURE lines (turn + conversion ; turn without a frame) and the displays, then a
@@ -106,8 +105,7 @@ V23 VOLMF.PRG then VOLMF8.PRG : the measure in the fight of Enyo 1 (automatic, ~
     Batch of kit 22:22+ : (1) VOLMFH then VOLMFB (the copy of the view by blocks of 32 pixels : Hatari no gain,
     the machine decides) : photos of the MEASURE lines ; (2) the game VOL.PRG with the joypad in a fight
     (Pause only if seen twice : does the joypad answer like the keyboard now ? did a "pause" box flash before ?).
-    Kit 23:50+ : the joypad sampled at each VBL (VOL.PRG). VOLS15.PRG : the game with the pace 15 % slower than the
-    reference PC (no steps without a frame in the fights) : play a fight with VOL.PRG then VOLS15.PRG, which is better ?
+    Kit 23:50+ : the joypad sampled at each VBL (VOL.PRG).
     VOLI3.PRG : the game with the instruments one frame in three (radar, gauges ~6 times a second) ; VOLMFI3.PRG :
     its measure in the fight (photo of the MEASURE lines ; VOLMFH : 54.6 ms per drawn turn).
     VOLDS.PRG : the game with the introduction's demo at the original's pace (the late images skipped) : watch the

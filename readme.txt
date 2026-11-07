@@ -80,7 +80,8 @@ program converts again by itself.
     the medal ceremonies, the cinematics of the other systems; at the end
     of the campaign the victory or the defeat, then the credits.
   - The pace of the original's fights, measured on a PC of 1990: the game
-    slows down in a fight like the original did.
+    slows down in a fight like the original did. On a Falcon that is not
+    accelerated, the flight runs 15 % slower than that, for a smoother image.
   - Music and sound effects: a Roland MT-32, or the AdLib card of the PC
     synthesised by the Falcon's DSP.
 

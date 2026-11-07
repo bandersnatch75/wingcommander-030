@@ -227,6 +227,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   Features of a PC with EMS (the faces of the radio messages : AE0, cockpit.i `face_*` ; the pilot's hands) : on an
   accelerated machine (`machine_full`, falcon.i : 68040 / 68060, or >= 28 MHz measured with fast memory ; `ems_on`, set by flight_game.s ; `-DEMS_ON` : always ; `EMS=0 aff68.py` : the 68030's game ;
   `VOLACE.PRG` : VOLAC with the faces, `VOLBEM.PRG` : VOLB with them, their cost).
+  The pace on a bare Falcon (`-DRATE_SLACK=15`, VOL.PRG : the flight 15 % slower than the reference PC unless `machine_full` ; `fly`, `rate_tick` ; docs/decisions.md 2026-11-07).
   Projection on the DSP (`-DDSP_GEOM`, `src/geom.a56` loaded by `src/loader.a56`, docs/dsp_geometry.md) :
   `VOLG.PRG`, `VOLAG.PRG`, `VOLBG.PRG` ; `scripts/geom_test.sh [N]` (DSPT.PRG : computations and projection of the DSP
   against the model, time), `scripts/geom_tip.sh` (sums of the DGROUP per turn, with / without DSP, `-DSUM_STATE`),

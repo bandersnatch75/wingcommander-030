@@ -2220,3 +2220,8 @@ in `CLAUDE.md` (Architecture decisions).
 - **Real Falcon** (kit 2026-11-07 12:12 + WING 17:00) : owner : "la musique dsp fonctionne" : the music no longer noisy and low (V36). The load itself not measured on the machine yet : the ~50 % is still Hatari x 2 (V34).
 - **Not done** : the geometry stays on the 68030 with the AdLib : ~50 % left on the DSP could hold some of it : to measure on the machine first.
 
+## 2026-11-07 : the game 15 % slower on a bare Falcon (owner : "je ne suis toujours pas satisfait du jeu sur 030 de base. essayons l'option ou on ralentit le jeu de 15%", then, `VOLS15.PRG` played : "vols15 est mieux. faisons en l'option par defaut pour un falcon non accelere")
+- `VOL.PRG` (so `WINGCOM.PRG`) : `-DRATE_SLACK=15` (2026-10-31) : the flight's credit per tick 80 000 -> 68 000, chosen at the start of `fly` by `machine_full` : an accelerated machine keeps the original's pace. Only the flight's loop : the music, the cinematics, the menus unchanged. `WINGTT.PRG` and the measures : not built with it.
+- **Checked in Hatari** (`VOLRT` with the option, Enyo 1 without input) : 030 22.0 -> 18.7 steps/s (-15 %) ; 68060 identical to the step. Hatari cannot judge the feel (its turns ~2 x too fast).
+- **Expected, computed from V40's `VOLMFR`, not measured** : ~15.4 -> ~19.9 images per second in that fight.
+- **A departure from the original's pace, deliberate** : a Falcon with an accelerated 68030 but no fast memory counts as bare (`machine_full`).
