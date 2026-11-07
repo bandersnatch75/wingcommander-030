@@ -1979,6 +1979,13 @@ radio_26230:
 	ENTER
 	move.w	d0,d4			; k
 	move.w	d1,d5			; msg
+	move.l	$70E(a5),d0		; (Falcon : a message expired, not yet cleared : 0x23de7 is skipped on a
+	beq.s	.nc			;  turn without a frame, and 8DF8 is about to be written : its text would stay
+	cmp.l	$70A(a5),d0		;  under the new one for ever)
+	beq.s	.nc
+	moveq	#0,d0
+	bsr	radio_2372e
+.nc:
 	move.w	d4,$B04(a5)
 	move.b	$D1A2(a5,d4.w),d6
 	ext.w	d6			; p

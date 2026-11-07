@@ -559,6 +559,8 @@ def F_26230(m, k, msg):
     pilot D1A2 + k ; B08 : texts 8ED6 + 0x2C B08, read from COMMUNIC.DAT) ; "name: text" (name : callsign
     of the named pilot, name 9-12 of table ACF, or of the ship_class), codes replaced, in the view
     during (min(5, length / 2) + 5) x (ADC + 1) turns. Face (AE0, ADF = 0) : the right screen in mode 6."""
+    if getattr(m, "falcon", False) and m.l(0x70E) != m.l(0x70A) and m.l(0x70E) != 0:
+        F_2372e(m, 0)                    # (Falcon : an expired message, 0x23de7 skipped : cleared before 8DF8 is written)
     m.sw(0xB04, k)
     p = s8(m.b(0xD1A2 + k))
     m.sw(0xB06, p)
