@@ -94,7 +94,11 @@ brief_start:
 ; for the first one)
 brief_play:
 	movem.l	d4/a3,-(sp)
-	move.l	a0,a3
+	tst.w	br_post			; (a line skipped by Space, its end not reached : the commander freed
+	beq.s	.np			;  now, else the next close-up of the same speaker draws his image)
+	clr.w	br_post
+	clr.l	$9888(a5)
+.np:	move.l	a0,a3
 	move.w	d0,d4
 	moveq	#-1,d1			; (previous scene : that of the last line played ; the
 	tst.w	d0			;  conditions of the debriefing skip lines)
@@ -440,9 +444,11 @@ brief_face:
 	bsr	fu_stars_init
 	move.w	#1,$165F(a5)
 .f1:
+	cmp.l	#HANDLE_BRIEF+2,$9888(a5)	; (the commander's image, his line skipped by Space : not a face)
+	beq.s	.lc
 	cmp.w	$165B(a5),d4
 	beq.s	.l
-	clr.l	$9888(a5)
+.lc:	clr.l	$9888(a5)
 .l:	tst.l	$9888(a5)
 	bne.s	.l2
 	moveq	#0,d0
