@@ -166,14 +166,14 @@ main:
 	st	dsp_geom
 .step_dsp:
 	endc
-	cmp.w	#40,cpu_type		; faces of the radio, the pilot's hands : 68040 / 68060 (instruments.i)
-	shs	ems_on
+	bsr	machine_full		; faces of the radio, the pilot's hands : an accelerated machine (instruments.i)
+	sne	ems_on
 	ifd	EMS_ON
 	st	ems_on
 	endc
-	ifd	INSTR_HALF		; (68030 : the instruments drawn one frame in two, instruments.i)
-	cmp.w	#40,cpu_type
-	slo	instr_half
+	ifd	INSTR_HALF		; (a slower 68030 : the instruments drawn one frame in two, instruments.i)
+	bsr	machine_full
+	seq	instr_half
 	endc
 	move.l	#c_sound,hook_sound
 	ifd	DISPLAY

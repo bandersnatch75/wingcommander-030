@@ -340,6 +340,49 @@ fast_to_st:
 .r:	movem.l	(sp)+,d0-d7/a1-a4
 .f:	rts
 
+; The speed of a 68030, measured (0.1 s : a loop in the instruction cache, against the 200 Hz clock ; Hatari : ~195
+; per MHz at 16 and 32 MHz ; the Falcon's registers do not know an accelerator) -> d0.l = MHz. Interrupts on. Keeps
+; the other registers.
+measure_mhz:
+	movem.l	d1-d2,-(sp)
+	move.l	$4ba.w,d1
+.a:	cmp.l	$4ba.w,d1
+	beq.s	.a
+	move.l	$4ba.w,d1
+	add.l	#20,d1
+	moveq	#0,d0
+.l:	move.w	#255,d2
+.i:	dbra	d2,.i
+	addq.l	#1,d0
+	cmp.l	$4ba.w,d1
+	bhi.s	.l
+	add.l	#97,d0			; (rounded)
+	divu.w	#195,d0
+	and.l	#$ffff,d0
+	movem.l	(sp)+,d1-d2
+	rts
+
+; An accelerated machine : a 68040 / 68060, or at least 28 MHz (32 announced) with fast memory -> Z = 0, d0 kept
+; only as the flag ; result kept after the first call. Interrupts on, supervisor.
+machine_full:
+	tst.b	mfull_done
+	bne.s	.r
+	st	mfull_done
+	cmp.w	#40,cpu_type
+	bhs.s	.y
+	cmp.l	#$1357bd13,$5a8.w	; ramvalid : ramtop valid
+	bne.s	.r
+	cmp.l	#$1000000,$5a4.w	; (ramtop : fast memory above 16 MB)
+	bls.s	.r
+	move.l	d0,-(sp)
+	bsr	measure_mhz
+	cmp.l	#28,d0
+	movem.l	(sp)+,d0		; (the flags kept)
+	blo.s	.r
+.y:	st	mfull_flag
+.r:	tst.b	mfull_flag
+	rts
+
 ; Processor (cookie _CPU : 30, 40, 60 ; 30 without cookie) -> cpu_type ; machine (cookie _MCH :
 ; $00020000 = TT) -> machine_tt. In supervisor mode.
 read_cpu:
@@ -664,6 +707,8 @@ old_log:	ds.l	1
 screen:		ds.l	1
 old_ssp:	ds.l	1
 old_conterm:	ds.w	1		; (a byte) the TOS's conterm ($484) at the start
+mfull_done:	ds.b	1		; machine_full : measured
+mfull_flag:	ds.b	1		; machine_full : accelerated
 exit_msg:	ds.l	1
 exit_wait:	ds.w	1		; 1 : wait for a key after the exit message
 vsync_tick:	ds.l	1		; (vsync in VGA) clock50 at the previous return

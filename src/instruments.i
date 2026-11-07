@@ -2484,7 +2484,7 @@ sub_prof:	ds.l	16
 	endc
 	section	bss
 ems_on:		ds.b	1		; 1 : the features of a PC with EMS (faces of the radio : AE0, the pilot's
-					;  hands) : 68040 / 68060 (flight_game.s ; -DEMS_ON : always)
+					;  hands) : an accelerated machine, machine_full (flight_game.s ; -DEMS_ON : always)
 	even
 	section	text
 	ifd	INSTR_HALF

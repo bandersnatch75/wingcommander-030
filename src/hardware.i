@@ -390,8 +390,13 @@ mt_mhz:
 	cmp.w	#4,d1			; Falcon
 	bne.s	.mste
 	btst	#0,$ffff8007.w
-	bne.s	.f
+	bne.s	.fa
 	moveq	#8,d0
+	rts
+.fa:	bsr	measure_mhz		; (an accelerator : the register still says 16)
+	cmp.l	#28,d0
+	bhs.s	.f
+	moveq	#16,d0
 	rts
 .mste:	cmp.w	#2,d1			; Mega STE
 	bne.s	.eight
