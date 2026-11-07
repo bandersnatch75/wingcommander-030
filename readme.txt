@@ -1,6 +1,6 @@
 ==============================================================================
             Wing Commander 030 - Atari Falcon030 and TT030 port
-                         version 0.8 (test version)
+                        version 0.9.1 (test version)
 ==============================================================================
 
 Wing Commander 030 is an unofficial, non-commercial port of Wing Commander
@@ -38,16 +38,16 @@ trying it and for reporting what you see (section 6).
 2. INSTALLATION
 ------------------------------------------------------------------------------
 
-  On a TT030: WINGTT.PRG in place of WINGCOM.PRG below. Each program refuses
+  On a TT030: WINGTT.PRG in place of WINGFALC.PRG below. Each program refuses
   the other machine and names the right one.
 
-  1. Copy WINGCOM.PRG into a folder of the hard disk.
+  1. Copy WINGFALC.PRG into a folder of the hard disk.
   2. Copy WC.EXE and the whole folder GAMEDAT of your GOG copy into that
      same folder:
-         WINGCOM.PRG
+         WINGFALC.PRG
          WC.EXE
          GAMEDAT\...
-  3. Run WINGCOM.PRG from the desktop.
+  3. Run WINGFALC.PRG from the desktop.
 
 At the first start the program checks your copy (size and CRC32 of each
 file it reads; a file missing or different is named on the screen), then
