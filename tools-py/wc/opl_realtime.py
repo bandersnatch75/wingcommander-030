@@ -27,7 +27,7 @@ def sub(a, b):
 sub("\tjsr\twr\n\tmove\tx:V_WN,a\n\tmove\t#>1,x0\n", "\tjsr\twr\n" + burn(60) + "\tmove\tx:V_WN,a\n\tmove\t#>1,x0\n")
 sub("\tmove\tx:V_LEV,a\n\tjmp\teg_gain\n", burn(256) + "\tmove\tx:V_LEV,a\n\tjmp\teg_gain\n")
 sub("\tclr\ta\n\tmove\ta,y:(r5+n5)\n\trts\n", "\tclr\ta\n\tmove\ta,y:(r5+n5)\n" + burn(145) + "\trts\n")
-sub("\tjsr\tgen16\n\tmove\t#OUTB,r2\t\t; into the ring", "\tjsr\tgen16\n" + burn(5450) + """	move	r7,a
+sub("\tjsr\tgen16\n\tmove\t#OUTB,r2\t\t; into the ring", "\tjsr\tgen16\n" + burn(5700) + """	move	r7,a
 	move	x:V_WP,x0
 	sub	x0,a
 	move	#>RINGM,x0

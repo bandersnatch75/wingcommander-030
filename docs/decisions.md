@@ -2225,3 +2225,9 @@ in `CLAUDE.md` (Architecture decisions).
 - **Checked in Hatari** (`VOLRT` with the option, Enyo 1 without input) : 030 22.0 -> 18.7 steps/s (-15 %) ; 68060 identical to the step. Hatari cannot judge the feel (its turns ~2 x too fast).
 - **Expected, computed from V40's `VOLMFR`, not measured** : ~15.4 -> ~19.9 images per second in that fight.
 - **A departure from the original's pace, deliberate** : a Falcon with an accelerated 68030 but no fast memory counts as bare (`machine_full`).
+
+## 2026-11-07 : the AdLib louder at the DAC (owner : "le son de la version ad lib dsp n'est pas tres fort, il faut monter le volume vs autres jeux sur la meme machine")
+- **Why it was low** : the codec has no attenuation (`$ff893a` = 0) ; the samples : the introduction's music at RMS ~2 000 of 32 767 (-24 dB) with peaks of 2 000 to 12 000, but 27 750 in the fireworks' finale (Falcon's writes, V34's case). A plain gain would clip the finale, a gain limited to it would change nothing.
+- **`src/opl.a56`, the ring's copy only** : x 3, above `OUTK` ($6000, 75 % of the range) 1/8 of the rest, then saturated. `opl2.Light` unchanged, `opl2.output` models this step.
+- **Checked** : `opl_test.sh` : still 0 different, 24.4 %. The step itself, a one-off variant sending its output through `OPLT.PRG` : **491 680 samples of random writes against `opl2.output` : 0 different** (209 in the limiter, none saturated : the fuzz is quieter than the finale). Recording of VOLAD in Hatari : the music at RMS ~6 000 to 11 700, peak 31 007, no saturated sample. `scripts/opl_realtime.sh` (burn of the block 5 700 cycles) : 0 underrun in 51 000 blocks, at least 60 words left ; +25 % : 0, at least 46. ~250 cycles a block : the DSP's load ~+2 % on a real one (estimated).
+- **Judged by ear on the machine (V46)**, there is no measure of the other games here : x 3 is a choice (+9.5 dB). Real Falcon, 2026-11-07, owner : "le son est mieux, au niveau maintenant" : kept.

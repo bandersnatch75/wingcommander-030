@@ -117,6 +117,7 @@ STEPQ	equ	8283		; the chip's steps per block, 8 bits of fraction : 16 x 49716 / 
 TQMAX	equ	3440640		; 210 << 14
 SCALE8	equ	4240896		; 16566 << 8
 LEVCL	equ	$1f8000		; the level's limit
+OUTK	equ	$6000		; the output's knee : 75 % of the DAC's range
 LEVMAX	equ	$1ff000
 
 	org	p:$0
@@ -1161,12 +1162,28 @@ r_rm2	move	r7,a			; room for a block ? (r7 - write) & RINGM >= 32
 	jlt	r_rm2
 	jsr	eg_update
 	jsr	gen16
-	move	#OUTB,r2		; into the ring : 16 bits on top, saturated, left and right
-	move	x:V_WP,r1
-	movec	#RINGM,m1
+	move	#OUTB,r2		; into the ring : x 3, above OUTK 1/8 of the rest (the music is far under the DAC's
+	move	x:V_WP,r1		;  range, its loudest peaks near it : opl2.output, docs/decisions.md 2026-11-07),
+	movec	#RINGM,m1		;  16 bits on top, saturated, left and right
+	move	#>OUTK,y1
 	do	#16,r_c1
 	move	x:(r2)+,b
-	rep	#8
+	tfr	b,a
+	asl	b
+	add	a,b
+	tfr	b,a
+	abs	a
+	cmp	y1,a
+	jlt	r_c2
+	sub	y1,a
+	rep	#3
+	asr	a
+	add	y1,a
+	tst	b
+	jge	r_c3
+	neg	a
+r_c3	tfr	a,b
+r_c2	rep	#8
 	asl	b
 	move	b,x0
 	move	x0,x:(r1)+

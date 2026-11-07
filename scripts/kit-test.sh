@@ -53,6 +53,8 @@ Standalone programs (no other file needed), Falcon 14 MB, RGB/TV then VGA.
 True colour screen by default (VOLB8 : 8 bits).
 
 First, since 2026-11-07 (kit of the evening) :
+V46 VOL.PRG, key 2 : the AdLib 3 x louder, a limiter on the peaks : same volume setting as another game ; the
+    introduction, its fireworks over the logo, a fight : as loud as the other games ? No crackle, no harsh distortion ?
 V45 VOL.PRG : the flight 15 % slower on a bare Falcon (owner's choice, VOLS15 : now the game) : as VOLS15, music,
     cinematics and menus at their pace. With the CT60 : the pace of the original, as before.
 V34 OPLT.PRG (~30 s to 2 min, nothing on the screen, back to the desktop) : bring back OPLT.BIN (written in

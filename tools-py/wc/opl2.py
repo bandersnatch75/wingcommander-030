@@ -17,6 +17,7 @@ import wave
 
 RATE_CHIP = 49716
 RATE_DSP = 24585                # 25.175 MHz / 256 / 4
+OUT_KNEE = 0x6000                # (output : opl.a56 OUTK, 75 % of the DAC's range)
 
 MULT = (1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 20, 24, 24, 30, 30)
 KSL = (0, 32, 40, 45, 48, 51, 53, 55, 56, 58, 59, 60, 61, 62, 63, 64)
@@ -357,6 +358,14 @@ class Light(Opl2):
             else:
                 s += (gk * WAVES[wk][((pk >> 14) + out) & 0x3FF]) >> 15
         return s
+
+
+def output(s):
+    """What src/opl.a56 sends to the DAC for a sample of Light : x 3, above OUT_KNEE 1/8 of the rest, saturated (its
+    16 bits on top of a word : the fraction of the 1/8 cut towards minus infinity, after the sign)."""
+    y = abs(s) * 3
+    q = y << 3 if y < OUT_KNEE else (OUT_KNEE << 3) + y - OUT_KNEE
+    return max(-32768, min(32767, (-q if s < 0 else q) >> 3))
 
 
 def render(writes, rate=RATE_CHIP, first=0, last=None, progress=None, chip=None):
