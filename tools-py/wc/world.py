@@ -384,7 +384,20 @@ def self_screen(m):                        # (the VGA screen : A000:0000, 64 000
     return memoryview(m.ram)[0xA0000:0xA0000 + 64000]
 
 
+def _48610(m, k):
+    """0x48610 : object k on the view ? Not projected, or its box (SUPERTM entry 2) outside the clipping of A812 : 0."""
+    sx = struct.unpack("<h", struct.pack("<H", m.w(ia.SCREEN_X + 2 * k) & 0xFFFF))[0]
+    if sx == -0x7FFF:
+        return 0
+    s = P.Surface(m, 0xA812)
+    b = P.scale.box(m.collection(m.l(0xC754 + 4 * k)), m.w(0xBB02 + 2 * k) & 0xFFFF, sx + m.w(0x3BE4),
+                    m.w(0xAD44 + 2 * k) + m.w(0x3BE6), m.w(0xB8F6 + 2 * k) & 0xFFFF, m.w(0xBEB2 + 2 * k),
+                    m.w(0xB7CA + 2 * k) & 0xFFFF, s.clip)
+    return 0 if b is None else 1
+
+
 DISPLAYS = {
+    0x48610: _48610,
     0x62AF: _62af,
     0x62CF: _62cf,
     0x4843D: lambda m: 0,

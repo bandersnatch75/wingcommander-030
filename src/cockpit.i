@@ -2177,6 +2177,35 @@ disp_hook:
 	moveq	#0,d0
 	rts
 
+; 0x48610 : object box_obj on the view ? -> box_ans = 0 : off the view (its box outside the clipping of A812, or not
+; projected) : an asteroid or a stray missile then just goes ; else it strikes (combat.i). Its box : su_box.
+disp_48610:
+	move.w	box_obj,d1
+	OW	O_SCREEN_X,d1,d0
+	cmp.w	#-$7fff,d0
+	bne.s	.v
+	rts
+.v:	add.w	$3BE4(a5),d0
+	move.w	d0,p_x
+	OW	$AD44,d1,d0
+	add.w	$3BE6(a5),d0
+	move.w	d0,p_y
+	move.w	#$A812,p_desc
+	clr.w	p_dclip
+	OL	O_C754,d1,d0
+	move.l	d0,p_img
+	OW	$BB02,d1,d0
+	move.w	d0,p_idx
+	OW	O_BEB2,d1,d0
+	move.w	d0,p_angle
+	OW	$B8F6,d1,d0
+	move.w	d0,p_scl
+	OW	O_B7CA,d1,d0
+	move.w	d0,p_flags
+	bsr	su_box
+	move.w	d0,box_ans
+	rts
+
 ; (hook_fast, ia.i) like disp_hook, but keeps d1-d3/a0-a1 itself (call_display has
 ; nothing left to save) : nothing for a skipped display or one without effect, everything for a real display.
 disp_hook_r:
@@ -2251,6 +2280,7 @@ disp_table:
 	dc.l	$24C6D,disp_24c6d
 	dc.l	$62AF,disp_62af
 	dc.l	$7A46,disp_7a46
+	dc.l	$48610,disp_48610
 	dc.l	$5415,disp_fill_view
 	dc.l	$7A5E,disp_fill_view
 	dc.l	$8818,disp_8818

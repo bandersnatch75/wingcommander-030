@@ -1496,9 +1496,11 @@ p_collision_missile:
 	beq	.f
 	tst.b	O_AE75(a5,d4.w)
 	bgt	.f
-	move.l	#$48610,d0		; (test on the image of the graphics driver : outside the model)
+	move.w	d4,box_obj		; (0x48610 : the missile on the screen ? cockpit.i, disp_48610)
+	clr.w	box_ans
+	move.l	#$48610,d0
 	bsr	call_display
-	tst.w	d0
+	tst.w	box_ans
 	bne	.e
 	tst.w	$6624(a5)
 	beq	.over
@@ -1570,9 +1572,11 @@ p_collision_ship:
 	bne	.b
 	cmp.b	#-1,O_SHOOTER(a5,d5.w)
 	bne	.b
-.a1:	move.l	#$48610,d0
+.a1:	move.w	d5,box_obj		; (0x48610 : j on the screen ? cockpit.i, disp_48610)
+	clr.w	box_ans
+	move.l	#$48610,d0
 	bsr	call_display
-	tst.w	d0
+	tst.w	box_ans
 	bne	.b
 	tst.w	$6624(a5)
 	beq	.a2

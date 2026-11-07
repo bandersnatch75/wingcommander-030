@@ -6618,6 +6618,8 @@ hook_display:	ds.l	1	; displays of the cockpit (outside the model)
 disp_arg:	ds.l	1	; arguments of a display ([7A46] : address of the components, the colour)
 disp_col:	ds.w	1
 hook_fast:	ds.l	1		; (0, or hook that keeps d1-d3/a0-a1 itself)
+box_obj:	ds.w	1		; the object of the display 0x48610
+box_ans:	ds.w	1		; its answer (disp_hook returns 0 : 0 without a display)
 nm_sp:			ds.l	1	; branch not modelled : stack and return
 nm_return:		ds.l	1
 nm_code:		ds.w	1

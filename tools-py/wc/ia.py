@@ -3507,8 +3507,8 @@ def _torque_impact(m, p, f, j):            # 0x28ae9 on vectors
 def _collision_missile(m, i, j):         # 0x2bade
     if m.b(0xC30E + i) == j or m.b(0xAE75 + i) > 0:
         return
-    if not m.display(0x48610) and (m.w(0x6624) == 0 or j != 0):
-        F_286e6(m, i)                    # (test on the image of the graphics driver : outside the model)
+    if not m.display(0x48610, i) and (m.w(0x6624) == 0 or j != 0):
+        F_286e6(m, i)                    # (object i on the view ? world._48610 : outside the model)
     else:
         F_2e7c5(m, i, i)
 
@@ -3534,7 +3534,7 @@ def _collision_ship(m, i, j, rel):
     damage (relative speed^2 / 2) on both sides ; type 13 : i moves back and takes its speed."""
     tj = m.o(TYPE, j)
     if tj == 9 or (tj == 10 and m.b(0xC30E + j) == -1):
-        if not m.display(0x48610) and (m.w(0x6624) == 0 or i != 0):
+        if not m.display(0x48610, j) and (m.w(0x6624) == 0 or i != 0):
             F_286e6(m, j)
     if m.o(TYPE, j) not in (9, 12, 13):
         return
