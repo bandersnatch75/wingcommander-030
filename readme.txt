@@ -16,7 +16,7 @@ trying it and for reporting what you see (section 6).
 1. WHAT YOU NEED
 ------------------------------------------------------------------------------
 
-  - An Atari Falcon030 (16 MHz; a CT60 works too) with 14 MB of memory, or
+  - An Atari Falcon030 (16 MHz; an accelerator or a CT60 works too: at 32 MHz or more with fast RAM, the pilot's hands and the radio's faces too) with 14 MB of memory, or
     4 MB without accessories (not yet tested on a real one : please report;
     the images are then read from the disk when they are needed),
     RGB monitor / TV (PAL 50 Hz) or VGA monitor, a hard disk.
