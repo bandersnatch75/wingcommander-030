@@ -68,6 +68,18 @@ BLOCKS = {
     2: [0, 1, 2, 3],     # PILOTANM.VGA : explosion of the cockpit, pilot ejecting, pod, the hands
 }
 
+# Secret Missions files not in INSTALL.DAT : (file number, name) -> blocks
+SM_BLOCKS = {
+    (mission.FILE_PCSHIP_V05, "PCSHIP.V05"): None,   # SM cockpit class 5 (Scimitar SM variant)
+    (41, "SHIP.V19"): None,                   # SM2 ship class 19
+    (36, "SHIPTYPE.V14"): [0, 1, 2],          # SM2 ship type class 14 (SHIP.V14 does not exist)
+    (67, "MIDGAME.V04"): list(range(7)),       # SM1 cinematics
+    (68, "MIDGAME.V05"): list(range(7)),
+    (69, "MIDGAME.V06"): list(range(7)),       # SM2 cinematics
+    (70, "MIDGAME.V07"): list(range(7)),
+    (71, "MIDGAME.V08"): list(range(7)),
+}
+
 
 RECOLOUR = 0x4819                        # recolouring table of the characters in TM.DRV block 0 (cs:0x4819)
 CMAP_SKIP = 8                            # the palette : 8 bytes after "CMAP" in GAME.PAL
@@ -120,6 +132,17 @@ def main():
             if not b:
                 continue
             p = prepare(b) if f != 0 else None
+            entries.append((f, k, 0 if p else 1, p or b))
+    for (f, fname), lst in SM_BLOCKS.items():
+        path = mission.GAMEDAT / fname
+        if not path.exists():
+            continue
+        every = container.blocks(path.read_bytes())
+        for k in (range(len(every)) if lst is None else lst):
+            b = mission.block(fname, k)
+            if not b:
+                continue
+            p = prepare(b)
             entries.append((f, k, 0 if p else 1, p or b))
     tm = container.blocks((mission.GAMEDAT / "TM.DRV").read_bytes())[0][3]   # (offsets : RECOLOUR, CMAP_SKIP)
     d = (mission.GAMEDAT / "GAME.PAL").read_bytes()

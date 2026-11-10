@@ -13,6 +13,8 @@ TM_START	equ	0		; button images, and the choice 0x3cb5a returns
 TM_CONTINUE	equ	1
 TM_SECRET	equ	2
 TM_MESSAGE	equ	3		; (tm_event: Secret Missions without their files)
+TM_SM1		equ	4		; (tm_sm_choose: Secret Missions 1)
+TM_SM2		equ	5		; (tm_sm_choose: Secret Missions 2)
 TM_CLICK	equ	2		; event kinds (0xe990)
 TM_KEY		equ	3
 
@@ -214,6 +216,48 @@ tm_redraw:
 tm_finish:
 	clr.l	tm_block
 	bra	ej_fade
+
+; Secret Missions choice : screen cleared, "1 - Secret Missions 1" and "2 - Secret Missions 2"
+; centred, context A890 (font 0, colours 2E17 / 2E16). Key 1, 2 or Esc in flight_game.s.
+tm_sm_choose:
+	ENTER
+	move.w	#TM_WHOLE,d0
+	move.b	$2e16(a5),d1
+	bsr	m_fill
+	lea	$a890(a5),a0
+	moveq	#0,d0
+	move.b	$2e17(a5),d1
+	move.b	$2e16(a5),d2
+	bsr	F_74e5
+	lea	$a890(a5),a0
+	clr.w	2(a0)
+	move.w	#70,4(a0)
+	move.b	#2,$a8a0(a5)
+	lea	txt_args,a1
+	lea	.s1(pc),a0
+	move.l	a0,d0
+	bset	#31,d0
+	move.l	d0,(a1)
+	move.w	#$2b3c,d0
+	bsr	ch_ds
+	bsr	txt_buffer
+	lea	$a890(a5),a0
+	clr.w	2(a0)
+	move.w	#100,4(a0)
+	move.b	#2,$a8a0(a5)
+	lea	txt_args,a1
+	lea	.s2(pc),a0
+	move.l	a0,d0
+	bset	#31,d0
+	move.l	d0,(a1)
+	move.w	#$2b3c,d0
+	bsr	ch_ds
+	bsr	txt_buffer
+	LEAVE
+.s1:	dc.b	'1 - Secret Missions 1',0
+	even
+.s2:	dc.b	'2 - Secret Missions 2',0
+	even
 
 	section	bss
 tm_block:	ds.l	1		; TITLE.VGA block 4 (the original : a local of 0x3cb5a)

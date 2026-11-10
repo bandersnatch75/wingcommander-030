@@ -322,6 +322,7 @@ op_loop:				; d0 = number of loop turns, each one recorded
 op_stage:				; d0 = 1 + number of turns : a TrainSim stage, then
 	subq.l	#1,d0			; loop turns, each one recorded
 	move.l	d0,-(sp)
+	bsr	ms_set_campaign
 	bsr	F_stage_trainsim
 	bsr	enregistrer
 	move.l	(sp)+,d0
@@ -329,6 +330,7 @@ op_stage:				; d0 = 1 + number of turns : a TrainSim stage, then
 op_mission:				; d0 = 1 + number of turns, d2, d3 = series, number :
 	subq.l	#1,d0			; campaign mission, then loop turns
 	move.l	d0,-(sp)
+	bsr	ms_set_campaign
 	move.w	d2,d0
 	move.w	d3,d1
 	bsr	F_mission
@@ -371,6 +373,7 @@ data_mission:
 	incbin	"mission.bin"
 
 	section	bss
+campaign_num:	ds.w	1		; (mission.i : 0 Vega for the tests)
 op:		ds.w	1
 snap:		ds.w	1
 args:		ds.l	6

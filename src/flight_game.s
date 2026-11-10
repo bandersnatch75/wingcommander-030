@@ -208,7 +208,11 @@ main:
 	move.w	#CY,ent_py
 	ifd	CAMPAIGN
 	st	campaign_on		; (-DCAMPAIGN : first mission of the campaign)
+	ifd	CAMPAIGN_NUM
+	move.w	#CAMPAIGN_NUM,campaign_num
 	endc
+	endc
+	bsr	ms_set_campaign		; (ms_base : Vega by default, or CAMPAIGN_NUM)
 	ifnd	AUTOTEST
 	ifnd	DISPLAY		; (with the display : the title menu, below)
 	moveq	#100-1,d4		; opponent : keys 1 to 4 (2 seconds) ; 5 : campaign
@@ -255,7 +259,7 @@ main:
 	ifnd	AUTOTEST
 	ifd	START_BARRACKS
 	move.w	#1,$300c(a5)		; (test : the barracks first, a game loaded)
-	bra.s	.brk
+	bra	.brk
 	endc
 	ifd	START_MISSION
 	move.w	#1,$300c(a5)		; (test : a mission at once : briefing, flight ; series 1, or
@@ -348,15 +352,23 @@ main:
 	bsr	intro_play		; the introduction (the conductor), then the title : the attract
 	bsr	demo_play		;  demo, the menu
 	endc
-	bsr	title_menu		; title menu : Start Vega Campaign, Continue Campaign, or keys 1 to 4 :
+	bsr	title_menu		; title menu : Start Campaign, Continue, SM1, SM2, or keys 1 to 4 :
 	lea	state_mem,a5		;  TrainSim
 	tst.w	d0
 	bmi	.quit			; (a branch not done)
 	cmp.w	#TM_CONTINUE,d0		; Continue Campaign : the barracks (0x40514 with 3004 : a game to load)
 	beq.s	.cont
+	cmp.w	#TM_SM1,d0		; Secret Missions 1 or 2
+	beq.s	.sm
+	cmp.w	#TM_SM2,d0
+	beq.s	.sm
 	tst.w	d0
-	bne.s	.tm
-	bsr	new_campaign		; (new campaign : the TrainSim forced, its Game Over, the name, the
+	bne	.tm
+	clr.w	campaign_num		; Vega : campaign 0
+	bra.s	.nc
+.sm:	sub.w	#TM_SM1-1,d0		; SM1 (4) -> 1, SM2 (5) -> 2
+	move.w	d0,campaign_num
+.nc:	bsr	new_campaign		; (new campaign : the TrainSim forced, its Game Over, the name, the
 	lea	state_mem,a5		;  high scores)
 	tst.l	d0
 	bne	.over
@@ -1467,13 +1479,14 @@ ip_fadein:				; (0xf1e8 : from the colour of the scene's corner, a step per VBL)
 ; Title menu (title_menu.i), interactive : mouse (relative moves of ikbd.i, left button : click),
 ; new key presses (S, C, Enter, Space ; 1 to 4 : the TrainSim against that opponent, a test until
 ; the bar is done ; Esc : quit) ; the cursor drawn over a clean copy of the screen, shown when it
-; changes. A saved game in SAVEGAME.WLD : three buttons ; Secret Missions not installed (9A8A = 0) :
-; their message until a new key or click. -> d0.w = 0 Start Vega Campaign, 1 Continue Campaign, $100 +
-; n : TrainSim against opponent n (0 to 3), -1 : Esc.
+; changes. A saved game in SAVEGAME.WLD : three buttons ; Secret Missions : the SM choice (key 1 or
+; 2, Esc : back). -> d0.w = 0 Start Vega Campaign, 1 Continue Campaign, TM_SM1 Secret Missions 1,
+; TM_SM2 Secret Missions 2, $100 + n : TrainSim against opponent n (0 to 3), -1 : Esc.
 title_menu:
 	movem.l	d2-d7/a2-a4,-(sp)
 	bsr	sg_read			; (a saved game : three buttons, 0x37c7e)
 	lea	state_mem,a5
+	move.w	#1,$9a8a(a5)		; SM always available (three campaigns)
 	bsr	sg_has_game
 	bsr	tm_start
 	bsr	.clean
@@ -1552,9 +1565,11 @@ title_menu:
 	move.w	$84a6(a5),d3
 	bsr	tm_event
 	tst.w	d0
-	bmi.s	.e0
+	bmi	.e0
 	cmp.w	#TM_MESSAGE,d0
 	beq.s	.em
+	cmp.w	#TM_SECRET,d0
+	beq	.es
 	move.w	d0,-(sp)
 	bsr	tm_finish
 	move.w	(sp)+,d0
@@ -1581,6 +1596,46 @@ title_menu:
 .wn:	dbra	d1,.wk
 	bra.s	.w
 .w2:	bsr	.held
+	lea	state_mem,a5
+	bsr	tm_redraw
+	bsr	.clean
+	bra	.e0
+; SM choice : the screen, keys 1, 2 (scan codes 2, 3), Esc (1)
+.es:	bsr	tm_sm_choose
+	bsr	.screen
+.sw:	bsr	vsync
+	lea	keys,a0
+	lea	tmn_held,a1
+	tst.b	2(a0)			; key 1 : SM1
+	beq.s	.sr1
+	tst.b	2(a1)
+	bne.s	.sr2
+	st	2(a1)
+	moveq	#TM_SM1,d0
+	bra.s	.sf
+.sr1:	clr.b	2(a1)
+.sr2:	tst.b	3(a0)			; key 2 : SM2
+	beq.s	.sr3
+	tst.b	3(a1)
+	bne.s	.sr4
+	st	3(a1)
+	moveq	#TM_SM2,d0
+	bra.s	.sf
+.sr3:	clr.b	3(a1)
+.sr4:	tst.b	1(a0)			; Esc : back to the menu
+	beq.s	.sr5
+	tst.b	1(a1)
+	bne.s	.sr6
+	st	1(a1)
+	bra.s	.sb
+.sr5:	clr.b	1(a1)
+.sr6:	bra	.sw
+.sf:	move.w	d0,-(sp)		; SM chosen : fade and return
+	bsr	tm_finish
+	move.w	(sp)+,d0
+	moveq	#-1,d1			; (Z = 0)
+	rts
+.sb:	bsr	.held			; Esc : back to the menu
 	lea	state_mem,a5
 	bsr	tm_redraw
 	bsr	.clean
@@ -1953,6 +2008,8 @@ fly:
 ; flight : 5) or -1 (a branch not done).
 new_campaign:
 	movem.l	d2-d7/a2-a4,-(sp)
+	bsr	ms_set_campaign
+	move.w	campaign_num,$c282(a5)	; (saved games : C282 = the campaign)
 	tst.b	nc_bar
 	bne	.bi
 	lea	.reset(pc),a0
@@ -2085,8 +2142,8 @@ new_campaign:
 	bra.s	.r
 .e1:
 	clr.w	$3004(a5)
-	clr.w	$c282(a5)
-	clr.w	$9d90(a5)
+	move.w	campaign_num,$c282(a5)
+	move.w	campaign_num,$9d90(a5)
 	move.w	#-1,$9d92(a5)
 	clr.w	$1bb6(a5)
 	moveq	#0,d0
@@ -4013,6 +4070,7 @@ brief_credit:	ds.l	1		; steps of 70 Hz due, x 5
 brief_seen:	ds.w	1		; (image to show)
 campaign_on:	ds.b	1		; first mission of the campaign (key 5, -DCAMPAIGN)
 	even
+campaign_num:	ds.w	1		; campaign : 0 Vega, 1 SM1, 2 SM2 (title menu)
 launch_left:	ds.w	1		; launch steps left
 msg:		ds.b	1024
 	even

@@ -11,7 +11,7 @@
 SG_SLOT		equ	$33c
 SG_SIZE		equ	$33c*8
 SG_USED		equ	$11
-SG_C282		equ	$168+$42	; (the campaign : 0 Vega, else the Secret Missions : not ported)
+SG_C282		equ	$168+$42	; (the campaign : 0 Vega, 1 SM1, 2 SM2)
 SG_TEXTS	equ	$F800		; "Awaken %s." of each used slot (0x19 bytes ; the original : far heap)
 SG_TEXT_N	equ	$19
 SG_NAME		equ	$F8C8		; the edited name (0x11 ; the original : its stack)
@@ -375,8 +375,8 @@ sg_yes:
 	rts
 
 ; d0.b = the key answering "Awaken" (0x38856) : the box closed ; Y : "Loading Game...", the slot loaded
-; (sg_load) -> d0.w = 1 (the box stays 60 ticks, then sg_close) ; else 0 ; a game of the Secret Missions
-; (C282 not 0 ; not ported) : "Error: Game %d not loaded." -> 2 (a key awaited, then sg_close).
+; (sg_load), campaign_num and ms_base set from C282 -> d0.w = 1 (the box stays 60 ticks, then
+; sg_close) ; else 0.
 sg_load_answer:
 	ENTER
 	move.w	d0,d7
@@ -384,26 +384,14 @@ sg_load_answer:
 	move.w	d7,d0
 	bsr	sg_yes
 	beq.s	.f
-	move.w	sg_slot_n,d0
-	bsr	sg_slot
-	tst.w	SG_C282(a0)
-	bne.s	.sm
 	lea	SG_LOADING(a5),a0
 	bsr	sg_box
 	move.w	sg_slot_n,d0
 	bsr	sg_load
+	move.w	$c282(a5),campaign_num
+	bsr	ms_set_campaign
 	moveq	#1,d0
 .f:	LEAVE
-.sm:	move.w	sg_slot_n,d0
-	add.b	#'0',d0
-	lea	sg_name_buf,a1
-	move.b	d0,(a1)
-	clr.b	1(a1)
-	lea	$1f70(a5),a0		; "Error: Game %d not loaded."
-	bsr	sg_fmt
-	bsr	sg_box
-	moveq	#2,d0
-	LEAVE
 
 ; d0.w = slot : 0x38263 (after its box) : the parts copied to the DGROUP (through disp_map) ; 9D90 =
 ; 9D92 = C282 (the tables of the series : before each mission, campaign_state) ; 0x367a0 : the pilots'

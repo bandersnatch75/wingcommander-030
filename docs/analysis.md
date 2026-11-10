@@ -2043,3 +2043,129 @@ captures every 60 ticks).
 - **`0x24022`** : the candidates (`0x23f78` : D240, 6649 ; an enemy among them) ; none : C284 = -1 ; else the index of
   C284 in D240 (n if absent), then (k + 1) % n, C284 = D240[k], again while an enemy is there and that one is of the
   player's team (BE94) ; C284 changed : 6638 = -1.
+
+## SM2.EXE (Secret Missions 2 : Crusade)
+
+Standalone executable, separate from WC.EXE (unlike SM1 which is a mode of WC.EXE
+selected by `C282 = 1`). SM2.EXE runs the SM2 campaign only — no Vega, no SM1, no
+campaign selector (`C282` not referenced in code).
+
+### MZ / VROOMM structure
+- 305 024 bytes, MZ header 288 paragraphs (4608 bytes, same as WC)
+- 40 VROOMM overlays (same count as WC)
+- DGROUP = **0x11E8** relative to the image (vs **0x1231** for WC), 73 paragraphs
+  (1168 bytes) less code
+- SS from MZ header = **0x1F7A** (vs 0x1F94 for WC)
+- Overlay #0 (startup/config) much smaller in SM2 (6→1 entries, -683 bytes) :
+  SM2 doesn't need the `z` SM-detection in `WINGCMDR.CFG`
+
+### Copy protection
+SM2.EXE still has copy protection (GOG patched WC.EXE but not SM2.EXE). The
+code-wheel prompt "Enter 5:" at DGROUP:0x3BD1. Bypass via command-line debug
+arguments : `SM2 Origin l` (capital O, lowercase l). GOG relies on the `a904`
+code in `CRUSADE.CFG` for the retail bypass (not operational in the bench).
+
+### Bench (Unicorn)
+Works with `DGROUP = 0x11E8` and `WC_ARGS="SM2 Origin l"`. SM2 boots, loads
+`CRUSADE.CFG`, then proceeds to flight directly (the `l` flag loads mission 1).
+
+### Configuration and save files
+| WC.EXE | SM2.EXE | purpose |
+|---|---|---|
+| `WINGCMDR.CFG` | `CRUSADE.CFG` | config (video, audio, copy-protection bypass) |
+| `SAVEGAME.WLD` | `CRUSADE.WLD` | save game state (6624 bytes each) |
+| `COMMUNIC.DAT` | `COMMSM2.DAT` | communication texts (12320 bytes each, raw data not Origin containers) |
+
+### File name table (DGROUP:0x48D0+)
+SM2 embeds all three campaign variants (.000/.001/.002) in its file name table,
+but only uses the .002 files at runtime :
+
+    wingldr.tim  fonts.fnt    scramble.vga pilotanm.vga objects.vga
+    briefing.vga recroom.vga  talking.vga  talking1.vga music.mid
+    cockpit.vga  title.vga    title1.vga   briefing.000 briefing.001
+    briefing.002 wingmen.vga  wingmen1.vga planets.vga  planets1.vga
+    commsm2.dat  arrow.vga    module.000   module.001   module.002
+    strax.vga    strax.mus    tm.drv       camp.000     camp.001
+    camp.002     intro1.dat   crusade.wld  pcship.v00   shiptype.v00
+    midgame.v00
+
+SM2 also loads `title1.vga`, `wingmen1.vga`, `planets1.vga` — alternate image
+variants not present in WC's Vega flow.
+
+### Menu and bar differences
+- **Title menu** : no campaign selector (SM2 is always campaign 2)
+- **Bar** : 4 NPC "Talk to %s" entries (vs 2 in WC Vega)
+- **Barracks** : adds **"Check poster out"** option (DGROUP:0x1F7A), otherwise same
+  (Save campaign, Mission Hangar, Return to Bar, Exit to DOS, View medals)
+
+### Campaign data (identical structure to WC)
+
+| file | Vega (000) | SM1 (001) | SM2 (002) |
+|---|---|---|---|
+| CAMP | 3 blocks ; 13 series (47 missions) | 3 blocks ; 8 series (28 missions) | 3 blocks ; 9 series (34 missions) |
+| MODULE | 6 blocks (1536+78848+65536+86016+2560+640 bytes each) | identical sizes | identical sizes |
+| BRIEFING | 56 blocks | 36 blocks | 40 blocks |
+| MIDGAME | V00-V03 (4 systems) | V04-V05 (2 systems) | V06-V08 (3 systems) |
+
+Missions per series :
+- **Vega** : 0, 5, 5, 4, 6, 4, 7, 7, 2, 3, 2, 1, 1 (series 0 = TrainSim)
+- **SM1** : 1, 4, 2, 0, 5, 3, 7, 6
+- **SM2** : 3, 7, 0, 2, 5, 1, 4, 6, 6
+
+### Ship files
+
+| range | type | count | used by |
+|---|---|---|---|
+| PCSHIP.V00-V04 | cockpit shapes | 5 | Vega (4 ship classes + Scimitar) |
+| PCSHIP.V05 | cockpit shape | 1 | SM (182 KB — new ship class ?) |
+| SHIPTYPE.V00-V03 | ship types | 4 | Vega |
+| SHIPTYPE.V09-V14 | ship types | 6 | SM (new enemy/ally types) |
+| SHIPTYPE.V29 | ship type | 1 | shared (12 KB — index/table ?) |
+| SHIP.V04-V08 | 3D models | 5 | Vega |
+| SHIP.V15-V21 | 3D models | 7 | SM |
+
+SM2 bench run loaded : `shiptype.v29`, `shiptype.v00`, `pcship.v00`, `ship.v08`,
+`ship.v07` — showing that SM2 reuses Vega ship types alongside its own.
+
+### MIDGAME mapping (cinematics between star systems)
+Each series entry in CAMP block 1 (0x5A bytes) encodes the star system at byte
+offset 4 (low byte = system index, 0xFF = no transition ; high byte = variant).
+7 blocks per file : blocks 0-4 = images/animation, blocks 5-6 = briefing text
+(2 variants per system).
+
+| MIDGAME file | system | campaign | series using it |
+|---|---|---|---|
+| V00 | Enyo | Vega | 1, 2 |
+| V01 | McAuliffe | Vega | 3, 4, 5 |
+| V02 | Gimle | Vega | 6, 7 |
+| V03 | Dakota | Vega | 8, 9, 10 |
+| V04 | system 4 | SM1 | SM1 s0 |
+| V05 | system 5 | SM1 | SM1 s6, s7 |
+| V06 | system 6 | SM2 | SM2 s0 |
+| V07 | system 7 | SM2 | SM2 s5 |
+| V08 | system 8 | SM2 | SM2 s7, s8 |
+
+### TRANS2.EXE (transfer utility)
+71 200 bytes, VROOMM with DGROUP 0x0DEB. Reads `SAVEGAME.WLD` (WC/SM1 pilot data)
+and writes `CRUSADE.WLD` (SM2 pilot data) — transfers the pilot's rank, medals and
+scores from the Vega/SM1 campaign to SM2. `TRANSFER.EXE` does the same for SM1
+(reads `SAVEGAME.WLD` → writes back with SM1 campaign state).
+
+For the Falcon port : transfer utilities are not needed. The Falcon game handles
+all three campaigns in a single executable and a single save file.
+
+### Implications for the Falcon port
+1. **No separate SM2 executable** : the Falcon WC handles all campaigns via the
+   `C282` campaign index (0=Vega, 1=SM1, 2=SM2) and the `p` parameter to
+   `new_campaign(p)`.
+2. **Title menu** : add campaign selection (currently hardcodes Vega). Show
+   "Start Vega Campaign" / "Start Secret Missions" / "Start Crusade" or similar.
+3. **Converter** (`convert.i` + `make_mission.py`) : extend to process
+   CAMP/MODULE/BRIEFING .001 and .002 alongside .000, plus COMMSM2.DAT.
+4. **File references** : the Falcon game must select the right data files based
+   on `C282` (communication texts, save game, cinematics, briefing blocks).
+5. **Ships** : add PCSHIP.V05 (new cockpit) and SHIPTYPE.V09-V14, SHIP.V15-V21
+   to the converter pipeline.
+6. **Save games** : one unified save file supporting all three campaigns
+   (currently refuses SM saves with an error message).
+7. **Bar** : SM2 has 4 NPCs (vs 2 for Vega). SM1 may have a different count too.

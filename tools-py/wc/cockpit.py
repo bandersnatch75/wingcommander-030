@@ -874,7 +874,7 @@ def F_3f068(m, cls):
         mission.F_3f459(m)                   # (another cockpit loaded : freed first)
     m.sw(0x2E10, 1)
     m.sb(0xBFF4, cls)
-    m.sb(0x9D64, cls + 0x11)
+    m.sb(0x9D64, mission.cockpit_file(cls))
     for i in range(4):                        # 0x245ab
         m.sw(0x8CB2 + 2 * i, 0)
     mission.F_21aea(m)

@@ -33,6 +33,13 @@ def string(m, a):
     return s.decode("latin-1")
 
 
+FILE_PCSHIP_V05 = 73
+
+def cockpit_file(cls):
+    """File number for cockpit class cls (class + 0x11 ; class 5 : FILE_PCSHIP_V05)."""
+    return FILE_PCSHIP_V05 if cls == 5 else cls + 0x11
+
+
 def fname(m, n):
     """Name of file n : table of the files (DGROUP, [8A54] + 16 n : name, then disk...)."""
     return string(m, m.w(0x8A54) + 16 * n)

@@ -22,7 +22,7 @@ SLOT, NSLOTS = 0x33C, 8
 FILE_SIZE = SLOT * NSLOTS               # (0x19E0 : another size, the file is made again, 0x37d38)
 USED = 0x11
 PARTS = ((0x12, 0x9912, 0x156), (0x168, 0xC240, 0x44), (0x1AC, 0xD256, 0x190))   # (slot, DGROUP, n)
-C282_AT = 0x168 + 0x42                   # (the campaign : 0 Vega, else the Secret Missions)
+C282_AT = 0x168 + 0x42                   # (the campaign : 0 Vega, 1 SM1, 2 SM2)
 SLOT_TEXTS = 0xF800                      # "Awaken %s." of each used slot (0x19 bytes ; the far heap)
 TEXT_N = 0x19
 NAME = 0xF8C8                            # the edited name (0x11 bytes ; the original : its stack)
@@ -206,10 +206,6 @@ def load_answer(m, key):
     close(m)
     if not _key_yes(key):
         return 0
-    d, u = slot(m, m.save_slot)
-    if d[C282_AT] or d[C282_AT + 1]:
-        box(m, b"Error: Game %d not loaded." % m.save_slot)
-        return 2
     box(m, _s(m, LOADING))
     load(m, m.save_slot)
     return 1

@@ -1,31 +1,23 @@
 #!/usr/bin/env python3
 # Data of the preparation of a mission (TrainSim, campaign) for the 68030 (src/mission.i), taken from the
 # player's copy (never distributed) : build/data/mission.bin.
-#   +0 : 15 longs, offsets of the parts : missions, cockpits, sizes of the blocks, scenery,
-#     radio texts, briefings, debriefings, eulogies, pilots of the bar, conversations of the bar (3), office,
-#     medal, cinematics ;
-#   missions : count (word), then per mission : series, number (words), 6 blocks (destination,
-#     size : words ; bytes, even) = what 0x3601a copies from MODULE.000 into the DGROUP ;
-#   cockpits : count, then per cockpit : ship_class, destination (E464), size (bytes), words :
-#     table of the views (file ship_class + 0x11 : PCSHIP.V04, PCSHIP.V00 ; block 6) ; then the ejection
-#     pod (ship_class 0x108 : COCKPIT.VGA, block 8) ; the table of the series of the campaign (key 0x200 :
-#     CAMP.000 block 1, at DFCE, already in 68000 order) ;
-#   sizes : count, then (file, block : words ; size : long) of the images of the lists (2D22, 27BF)
-#     2D22 (budget of 0x3e96f) ;
-#   scenery : scenery objects of the series (CAMP.000, block 0 : 13 x 4 x (image, yaw, pitch, roll)) ;
-#   radio texts : COMMUNIC.DAT as it is (14 speakers x 11 texts of 80 bytes : 0x3107a) ;
-#   briefings (missions of the campaign, briefing.py) : count, then per mission : series, number,
-#     number of lines, size of the strings (bytes) ; lines (14 bytes : scene, speaker, c, 0,
-#     duration in ticks of 60 Hz, offsets of the text, of the phonetics, of the animation and of the condition
-#     : words) ; strings (0 at the end of each one, even size) ;
-#   debriefings of the commander : same format (BRIEFING.000, part 2 ; conditions : briefing.condition) ;
-#   eulogies of the funeral (BRIEFING.000 block 0, funeral.lists) : same format, "series" 0 and
-#   "number" i : the list whose offsets the header of the block gives at 8 i and 8 i + 4.
-#   pilots of the bar (bar.py): CAMP.000 block 2 as it is (8 bytes a series, 2 a mission) ;
-#   conversations of the bar (bar.talk): Shotglass, pilot 1, pilot 2 (BRIEFING.000 parts 4, 8, 6) :
-#   the briefings' format ; the colonel's office (briefing.office : BRIEFING.000 block 1) : the same, one list
-#   ("series" 0, "number" 0) ; the medal ceremony (briefing.medal : BRIEFING.000 block 2) : the same ; the
-#   cinematics (briefing.cinematic : MIDGAME.V0c block 5 + v) : 8 lists ("series" c 0 to 3, "number" v 0, 1).
+# Three campaigns (Vega, SM1, SM2) in one file :
+#   +0 : 3 longs, offsets to each campaign's section ;
+#   each section :
+#     +0 : 15 longs, offsets of the parts : missions, cockpits, sizes of the blocks, scenery,
+#       radio texts, briefings, debriefings, eulogies, pilots of the bar, conversations of the bar (3), office,
+#       medal, cinematics ;
+#     missions : count (word), then per mission : series, number (words), 6 blocks (destination,
+#       size : words ; bytes, even) = what 0x3601a copies from MODULE.00p into the DGROUP ;
+#     cockpits : count, then per cockpit : ship_class, destination (E464), size (bytes), words :
+#       table of the views (file ship_class + 0x11 : PCSHIP.V04, PCSHIP.V00 ; block 6) ; then the ejection
+#       pod (ship_class 0x108 : COCKPIT.VGA, block 8) ; the table of the series of the campaign (key 0x200 :
+#       CAMP.00p block 1, at DFCE, already in 68000 order) ;
+#     sizes : count, then (file, block : words ; size : long) of the images of the lists (2D22, 27BF) ;
+#     scenery : scenery objects of the series (CAMP.00p, block 0 : 13 x 4 x (image, yaw, pitch, roll)) ;
+#     radio texts : COMMUNIC.DAT or COMMSM2.DAT as it is (14 speakers x 11 texts of 80 bytes) ;
+#     briefings, debriefings, eulogies, bar, office, medal : from BRIEFING.00p ;
+#     cinematics : from MIDGAME.V0c (systems used by the campaign).
 # The blocks are in 68000 order (map of the state, state68.py), at their place in the DGROUP.
 # Usage : make_mission.py [OUTPUT]
 import struct
@@ -42,19 +34,25 @@ import mission  # noqa: E402
 import briefing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-# missions of the 13 series of the campaign (table of the series, CAMP.000 block 1 : byte +2 of each record ;
-# checked by main)
-SERIES_MISSIONS = (2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4)
-# missions (series, number) : the TrainSim (series 0 : the 4 opponents), the campaign (series 1 to 13)
-MISSIONS = [(0, b) for b in range(4)] + [(a + 1, b) for a, n in enumerate(SERIES_MISSIONS) for b in range(n)]
-COCKPITS = (4, 0, 1, 2, 3)               # classes : TrainSim (PCSHIP.V04), Hornet, Rapier, Scimitar, Raptor
-                                         #  (PCSHIP.V00 to V03)
-CAPSULE = 0x108                          # ejection pod : COCKPIT.VGA (file 8), block 8 (0x3b960)
-EULOGIES = 7                               # lists of the eulogies of the funeral (BRIEFING.000 block 0)
-OFFICE = "office"                        # lines of the colonel's office (0x35e33 : BRIEFING.000 block 1)
-MEDAL = "medal"                          # lines of the medal ceremony (0x33511 : BRIEFING.000 block 2)
-CINE = "cine"                            # lines of the cinematics (0x4847b : MIDGAME.V0c block 5 + v)
-TABLE_SERIES = 0x200                     # table of the series of the campaign : CAMP.000 block 1 (at DFCE, 9A88)
+NUM_CAMPAIGNS = 3
+CAMP_FILES = ['CAMP.000', 'CAMP.001', 'CAMP.002']
+MODULE_FILES = ['MODULE.000', 'MODULE.001', 'MODULE.002']
+BRIEFING_FILES = ['BRIEFING.000', 'BRIEFING.001', 'BRIEFING.002']
+RADIO_FILES = ['COMMUNIC.DAT', 'COMMUNIC.DAT', 'COMMSM2.DAT']
+COCKPIT_CLASSES = [
+    (4, 0, 1, 2, 3),           # Vega : TrainSim (PCSHIP.V04), Hornet, Rapier, Scimitar, Raptor
+    (4, 0, 1, 2, 3, 5),        # SM1 : + Scimitar SM variant (PCSHIP.V05)
+    (4, 0, 1, 2, 3, 5),        # SM2 : same
+]
+SERIES_MISSIONS = (2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4)  # Vega (used by make_convtab)
+MISSIONS = [(0, b) for b in range(4)] + \
+    [(a + 1, b) for a, n in enumerate(SERIES_MISSIONS) if n > 0 for b in range(n)]
+CAPSULE = 0x108                 # ejection pod : COCKPIT.VGA (file 8), block 8 (0x3b960)
+EULOGIES = 7                    # lists of the eulogies of the funeral (BRIEFING.00p block 0)
+OFFICE = "office"
+MEDAL = "medal"
+CINE = "cine"
+TABLE_SERIES = 0x200            # table of the series of the campaign : CAMP.00p block 1 (at DFCE, 9A88)
 
 
 def cuts(a, b):
@@ -72,37 +70,35 @@ def converted(dest, byte_data):
     return state68.convert(bytes(d))[dest:dest + len(byte_data)]
 
 
-def block(dest, byte_data):
+def block_data(dest, byte_data):
     o = converted(dest, byte_data)
     return struct.pack(">HH", dest, len(o)) + o + (b"\0" if len(o) & 1 else b"")
 
 
-def main():
-    output = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build/data/mission.bin"
-    exe = (ROOT / "orig/gog/WC.EXE").read_bytes()
-    m = ia.Mem(start_state.state_falcon(exe, 0), None)
-    name = mission.fname(m, m.w(0x1E6E + 2 * m.w(0x9D90)))
-    t = mission.block("CAMP.000", 1)
-    assert tuple(t[0x5A * a + 2] for a in range(len(t) // 0x5A)) == SERIES_MISSIONS, "table of the series"
-    missions = struct.pack(">H", len(MISSIONS))
-    for a, b in MISSIONS:                # (same cut as 0x3601a)
-        missions += struct.pack(">HH", a, b)
-        for k, (off, n, dest) in enumerate(cuts(a, b)):
-            missions += block(dest, mission.block(name, k)[off:off + n])
-    cockpit = struct.pack(">H", len(COCKPITS) + 2)
-    t = mission.block("CAMP.000", 1)      # table of the series of the campaign (already converted)
-    cockpit += struct.pack(">HHH", TABLE_SERIES, mission.TABLE_SERIES, len(t)) + converted(mission.TABLE_SERIES, t)
-    for cls in COCKPITS + (CAPSULE,):    # (tables of the views : words)
-        if cls == CAPSULE:
-            views = mission.block(mission.fname(m, 8), 8)
-        else:
-            views = mission.block(mission.fname(m, cls + 0x11), 6)
-        words = struct.unpack(f"<{len(views) // 2}H", views)
-        cockpit += struct.pack(">HHH", cls, 0xE464, len(views)) + struct.pack(f">{len(words)}H", *words)
-    t = mission.block("CAMP.000", 0)      # scenery objects of the series (f_3eeda : 4 x 4 words)
-    scenery = struct.pack(f">{len(t) // 2}h", *struct.unpack(f"<{len(t) // 2}h", t))
+def campaign_series(p):
+    """Mission counts per series for campaign p, from CAMP.00p block 1 (byte +2 of each 0x5A record)."""
+    t = mission.block(CAMP_FILES[p], 1)
+    return tuple(t[0x5A * a + 2] for a in range(len(t) // 0x5A))
+
+
+def campaign_midgame(p):
+    """MIDGAME file indices used by campaign p (high byte of the word at +4 of each CAMP series record ;
+    0xFF = no transition cinematic ; ending series have non-file values like 0x40)."""
+    t = mission.block(CAMP_FILES[p], 1)
+    systems = set()
+    for a in range(len(t) // 0x5A):
+        if t[0x5A * a + 2] == 0:
+            continue
+        hi = t[0x5A * a + 5]
+        if hi != 0xFF and (mission.GAMEDAT / ("MIDGAME.V%02d" % hi)).exists():
+            systems.add(hi)
+    return sorted(systems)
+
+
+def build_sizes(m):
+    """Image block sizes from the DGROUP lists at 2D22, 27BF (shared across campaigns)."""
     sizes, n, seen = b"", 0, set()
-    for si in (0x2D22, 0x27BF):          # (the lists of a mission's images, of the attract demo's)
+    for si in (0x2D22, 0x27BF):
         while m.w(si):
             f, b = m.w(si + 2), m.w(si + 4)
             if (f, b) not in seen:
@@ -110,47 +106,144 @@ def main():
                 sizes += struct.pack(">HHi", f, b, boundaries.size_block(m, f, b))
                 n += 1
             si += 6
-    sizes = struct.pack(">H", n) + sizes
-    radio = (mission.GAMEDAT / "COMMUNIC.DAT").read_bytes()
-    camp = [x for x in MISSIONS if x[0] > 0]
+    return struct.pack(">H", n) + sizes, n
+
+
+def pack_replies(reps):
+    """Pack a list of reply tuples into the binary format (records + string pool)."""
+    pool, recs = b"", b""
+    for r in reps:
+        o = []
+        for t in r[4:8]:
+            o.append(len(pool))
+            pool += t + b"\0"
+        recs += struct.pack(">BBBBH4H", r[0], r[1], r[2], 0, r[3], *o)
+    pool += b"\0" * (len(pool) & 1)
+    return recs, pool
+
+
+def build_campaign(p, m, sizes_data):
+    """Build the 15-part mission data for campaign p. Returns (section_bytes, missions_list, cockpits)."""
+    camp_file = CAMP_FILES[p]
+    module_file = MODULE_FILES[p]
+    brief_file = BRIEFING_FILES[p]
+    radio_file = RADIO_FILES[p]
+    cockpits = COCKPIT_CLASSES[p]
+
+    series_missions = campaign_series(p)
+    t = mission.block(camp_file, 1)
+    assert tuple(t[0x5A * a + 2] for a in range(len(t) // 0x5A)) == series_missions, \
+        f"table of the series of {camp_file}"
+
+    active = [(a, n) for a, n in enumerate(series_missions) if n > 0]
+    missions_list = [(0, b) for b in range(4)] + \
+        [(a + 1, b) for a, n in active for b in range(n)]
+
+    # missions
+    missions = struct.pack(">H", len(missions_list))
+    for a, b in missions_list:
+        missions += struct.pack(">HH", a, b)
+        for k, (off, n, dest) in enumerate(cuts(a, b)):
+            missions += block_data(dest, mission.block(module_file, k)[off:off + n])
+
+    # cockpits (+ series table from CAMP)
+    t = mission.block(camp_file, 1)
+    cockpit = struct.pack(">H", len(cockpits) + 2)
+    cockpit += struct.pack(">HHH", TABLE_SERIES, mission.TABLE_SERIES, len(t)) + \
+        converted(mission.TABLE_SERIES, t)
+    for cls in cockpits + (CAPSULE,):
+        if cls == CAPSULE:
+            views = mission.block(mission.fname(m, 8), 8)
+        else:
+            views = mission.block("PCSHIP.V%02d" % cls, 6)
+        words = struct.unpack(f"<{len(views) // 2}H", views)
+        cockpit += struct.pack(">HHH", cls, 0xE464, len(views)) + struct.pack(f">{len(words)}H", *words)
+
+    # scenery (CAMP block 0)
+    t = mission.block(camp_file, 0)
+    scenery = struct.pack(f">{len(t) // 2}h", *struct.unpack(f"<{len(t) // 2}h", t))
+
+    # radio
+    radio = (mission.GAMEDAT / radio_file).read_bytes()
+
+    # campaign missions (series > 0)
+    camp_missions = [x for x in missions_list if x[0] > 0]
+
+    # MIDGAME systems for cinematics
+    midgame_systems = campaign_midgame(p)
+
     def replies(part):
-        keys = camp if part not in (None, OFFICE, MEDAL, CINE) else [(0, i) for i in range(EULOGIES if part is None else 1)]
-        if part == CINE:
-            keys = [(c, v) for c in range(4) for v in range(2)]
+        if part not in (None, OFFICE, MEDAL, CINE):
+            keys = camp_missions
+        elif part is None:
+            keys = [(0, i) for i in range(EULOGIES)]
+        elif part in (OFFICE, MEDAL):
+            keys = [(0, 0)]
+        else:
+            keys = [(c, v) for c in midgame_systems for v in range(2)]
         out = struct.pack(">H", len(keys))
         for a, b in keys:
             if part == OFFICE:
-                reps = briefing.office_replies()
+                reps = briefing.replies_block(mission.block(brief_file, briefing.FILE_OFFICE), 0, 4)
             elif part == MEDAL:
-                reps = briefing.medal_replies()
+                reps = briefing.replies_block(mission.block(brief_file, briefing.FILE_MEDAL), 0, 4)
             elif part == CINE:
-                reps = briefing.replies_block(mission.block("MIDGAME.V%02d" % a, 5 + b), 0, 4)
+                blk = mission.block("MIDGAME.V%02d" % a, 5 + b)
+                if len(blk) < 8:
+                    reps = [(254, 0, 0, 0, b"", b"", b"", b"")]
+                else:
+                    reps = briefing.replies_block(blk, 0, 4)
             elif part is None:
-                reps = briefing.replies_block(mission.block(briefing.FILE, 0), 8 * b, 8 * b + 4)
+                reps = briefing.replies_block(mission.block(brief_file, 0), 8 * b, 8 * b + 4)
             else:
-                reps = briefing.replies(a, b, part)
-            pool, recs = b"", b""
-            for r in reps:
-                o = []
-                for t in r[4:8]:
-                    o.append(len(pool))
-                    pool += t + b"\0"
-                recs += struct.pack(">BBBBH4H", r[0], r[1], r[2], 0, r[3], *o)
-            pool += b"\0" * (len(pool) & 1)
+                reps = briefing.replies_block(
+                    mission.block(brief_file, 4 * a + b), 4 * part, 4 * part + 4)
+            recs, pool = pack_replies(reps)
             out += struct.pack(">HHHH", a, b, len(reps), len(pool)) + recs + pool
         return out
-    parts = [missions, cockpit, sizes, scenery, radio, replies(briefing.BRIEFING),
-             replies(briefing.DEBRIEFING), replies(None), mission.block("CAMP.000", 2)] + \
-        [replies(p) for p in bar.TALK_PARTS] + [replies(OFFICE), replies(MEDAL), replies(CINE)]
+
+    parts = [missions, cockpit, sizes_data, scenery, radio,
+             replies(briefing.BRIEFING), replies(briefing.DEBRIEFING),
+             replies(None), mission.block(camp_file, 2)] + \
+        [replies(part) for part in bar.TALK_PARTS] + \
+        [replies(OFFICE), replies(MEDAL), replies(CINE)]
+
     head = 4 * len(parts)
     offs, o = [], head
     for x in parts:
         offs.append(o)
         o += len(x) + (len(x) & 1)
-    data = struct.pack(f">{len(parts)}I", *offs) + b"".join(x + b"\0" * (len(x) & 1) for x in parts)
+    section = struct.pack(f">{len(parts)}I", *offs) + \
+        b"".join(x + b"\0" * (len(x) & 1) for x in parts)
+    return section, missions_list, cockpits
+
+
+def main():
+    output = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "build/data/mission.bin"
+    exe = (ROOT / "orig/gog/WC.EXE").read_bytes()
+    m = ia.Mem(start_state.state_falcon(exe, 0), None)
+    sizes_data, n_sizes = build_sizes(m)
+
+    campaign_header = 4 * NUM_CAMPAIGNS
+    sections = []
+    campaign_offsets = []
+    off = campaign_header
+    for p in range(NUM_CAMPAIGNS):
+        section, missions_list, cockpits = build_campaign(p, m, sizes_data)
+        sections.append(section)
+        campaign_offsets.append(off)
+        off += len(section)
+        print(f"  campaign {p} ({CAMP_FILES[p]}) : {len(section)} bytes "
+              f"({len(missions_list)} missions, {len(cockpits)} cockpits)")
+
+    data = struct.pack(f">{NUM_CAMPAIGNS}I", *campaign_offsets) + b"".join(sections)
     output.write_bytes(data)
-    print(f"{output.relative_to(ROOT)} : {len(data)} bytes "
-          f"({name} : {len(MISSIONS)} missions, {len(COCKPITS)} cockpits, {n} sizes)")
+    try:
+        name = output.relative_to(ROOT)
+    except ValueError:
+        name = output
+    print(f"{name} : {len(data)} bytes ({n_sizes} sizes)")
+
 
 if __name__ == "__main__":
     main()

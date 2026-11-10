@@ -286,7 +286,8 @@ def no_sections(f, bss):
 
 def assemble():
     FOLDER.mkdir(parents=True, exist_ok=True)
-    bss = ["disp_script:\tds.l\t1", "snd_n68:\tds.l\t1", "snd_log68:\tds.b\t512*32"]
+    bss = ["disp_script:\tds.l\t1", "snd_n68:\tds.l\t1", "snd_log68:\tds.b\t512*32",
+           "campaign_num:\tds.w\t1"]
     body = []
     for m in MODULES:
         body += no_sections(ROOT / "src" / m, bss)

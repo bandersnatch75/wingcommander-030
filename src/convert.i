@@ -693,10 +693,12 @@ cv_entries:
 	rts
 
 ; --- MISSION.DAT (make_mission.py) ----------------------------------------------------------------------
-; 13 parts (their offsets : longs) : the missions (6 blocks of the missions file each, cut and in 68000 order),
+; Three campaigns (Vega, SM1, SM2) in one file : 3 longs (offsets to each campaign section), then each section
+; has 15 parts (their offsets : longs) : the missions (6 blocks of MODULE.00p each, cut and in 68000 order),
 ; the cockpits (table of the series, tables of the views), the sizes of the images of the lists 2D22 / 27BF, the
-; scenery (CAMP.000 block 0), COMMUNIC.DAT, the replies (briefings, debriefings, eulogies), CAMP.000 block 2, the
-; bar's talks, the colonel's office, the medal ceremony, the cinematics. a0 = output -> d0.l = its length, or -1.
+; scenery (CAMP.00p block 0), COMMUNIC.DAT or COMMSM2.DAT, the replies (briefings, debriefings, eulogies),
+; CAMP.00p block 2, the bar's talks, the colonel's office, the medal ceremony, the cinematics.
+; a0 = output -> d0.l = its length, or -1.
 CV_NPARTS	equ	15
 cv_mission:
 	movem.l	d1-d7/a0-a6,-(sp)
@@ -705,19 +707,36 @@ cv_mission:
 	bsr	cv_segment
 	tst.l	d0
 	bne	.e
-	lea	4*CV_NPARTS(a5),a3
-	moveq	#0,d7			; part
+	lea	4*CV_NUM_CAMPS(a5),a3	; past the campaign header
+	lea	cv_camps,a2
+	moveq	#0,d4			; campaign index
+.camp:	move.l	(a2)+,cv_camp_miss	; per-campaign tables
+	move.l	(a2)+,cv_camp_cpit
+	move.l	(a2)+,cv_camp_mid
+	move.w	(a2)+,d0		; campaign number
+	add.b	#'0',d0
+	lea	cv_n_camp(pc),a0
+	move.b	d0,7(a0)		; "CAMP.00p"
+	lea	cv_n_brief(pc),a0
+	move.b	d0,11(a0)		; "BRIEFING.00p"
+	lea	cv_n_module(pc),a0
+	move.b	d0,9(a0)		; "MODULE.00p"
+	move.w	(a2)+,cv_camp_sm2
+	move.l	a2,cv_camp_next
+	move.l	a3,d0			; campaign offset in the header
+	sub.l	a5,d0
+	move.w	d4,d1
+	lsl.w	#2,d1
+	move.l	d0,(a5,d1.w)
+	move.l	a3,cv_sect_base		; section start
+	lea	4*CV_NPARTS(a3),a3	; past the 15 part offsets
+	moveq	#0,d7			; part counter
 	bsr	.part			; 0 : the missions
-	move.w	#$9d90,d0
-	bsr	cv_wle
-	add.w	d0,d0
-	add.w	#$1e6e,d0
-	bsr	cv_wle
-	bsr	cv_fname
+	lea	cv_n_module(pc),a0	; MODULE.00p
 	lea	cv_mname,a1
 .mn:	move.b	(a0)+,(a1)+
 	bne.s	.mn
-	lea	cv_missions,a4
+	move.l	cv_camp_miss,a4
 	move.w	(a4)+,d6
 	move.w	d6,(a3)+
 	bra.s	.mi2
@@ -751,7 +770,13 @@ cv_mission:
 	bcs.s	.mk
 .mi2:	dbra	d6,.mi
 	bsr	.part			; 1 : the cockpits
-	move.w	#7,(a3)+
+	move.l	cv_camp_cpit,a2		; count : cockpit classes + pod + series table
+	moveq	#2,d0
+.nc:	tst.w	(a2)+
+	bmi.s	.nd
+	addq.w	#1,d0
+	bra.s	.nc
+.nd:	move.w	d0,(a3)+
 	lea	cv_n_camp(pc),a0
 	moveq	#1,d0
 	lea	cv_tmp,a1
@@ -767,8 +792,8 @@ cv_mission:
 	move.l	a3,a1
 	bsr	cv_conv
 	add.l	d1,a3
-	lea	cv_cockpits(pc),a2	; the tables of the views : the TrainSim's, the Hornet's, the Rapier's,
-.vc:	move.w	(a2)+,d0		;  the Scimitar's, the Raptor's, the pod's
+	move.l	cv_camp_cpit,a2		; the tables of the views
+.vc:	move.w	(a2)+,d0
 	bmi.s	.vd
 	move.l	a2,-(sp)
 	bsr	.views
@@ -793,7 +818,7 @@ cv_mission:
 	subq.l	#2,d0
 	divu	#8,d0
 	move.w	d0,(a6)
-	bsr	.part			; 3 : the scenery : CAMP.000 block 0, words
+	bsr	.part			; 3 : the scenery : CAMP.00p block 0, words
 	lea	cv_n_camp(pc),a0
 	moveq	#0,d0
 	move.l	a3,a1
@@ -804,9 +829,13 @@ cv_mission:
 	lsr.l	#1,d1
 	bsr	.swapw
 	add.l	d0,a3
-	bsr	.part			; 4 : COMMUNIC.DAT as it is
+	bsr	.part			; 4 : radio texts (COMMUNIC.DAT or COMMSM2.DAT)
+	tst.w	cv_camp_sm2
+	bne.s	.sm2r
 	lea	cv_n_comm(pc),a0
-	moveq	#0,d0
+	bra.s	.rd
+.sm2r:	lea	cv_n_commsm2(pc),a0
+.rd:	moveq	#0,d0
 	move.l	#$10000,d1
 	move.l	a3,a1
 	bsr	cv_read
@@ -825,7 +854,7 @@ cv_mission:
 	moveq	#-1,d0
 	bsr	cv_replies
 	bmi	.e
-	bsr	.part			; 8 : CAMP.000 block 2 as it is
+	bsr	.part			; 8 : CAMP.00p block 2 as it is
 	lea	cv_n_camp(pc),a0
 	moveq	#2,d0
 	move.l	a3,a1
@@ -854,18 +883,23 @@ cv_mission:
 	bsr	cv_replies
 	bmi	.e
 	bsr	.even
+	move.l	cv_camp_next,a2		; next campaign
+	addq.w	#1,d4
+	cmp.w	#CV_NUM_CAMPS,d4
+	bcs	.camp
 	move.l	a3,d0
 	sub.l	a5,d0
 	bra.s	.f
 .e:	moveq	#-1,d0
 .f:	movem.l	(sp)+,d1-d7/a0-a6
 	rts
-.part:	bsr	.even			; (the previous part even ; this one's offset)
+.part:	bsr	.even			; (the previous part even ; this one's offset from the section start)
 	move.l	a3,d0
-	sub.l	a5,d0
+	move.l	cv_sect_base,a0
+	sub.l	a0,d0
 	move.w	d7,d1
 	lsl.w	#2,d1
-	move.l	d0,(a5,d1.w)
+	move.l	d0,(a0,d1.w)
 	addq.w	#1,d7
 	rts
 .even:	move.l	a3,d0
@@ -873,17 +907,18 @@ cv_mission:
 	beq.s	.ev
 	clr.b	(a3)+
 .ev:	rts
-; d0.w = class (4, 0 : file class + 0x11, block 6 ; $108 : file 8, block 8) : its table of the views : class,
+; d0.w = class (4, 0 : PCSHIP.V0n, block 6 ; $108 : file 8, block 8) : its table of the views : class,
 ; E464, length (words), the words -> N = 1 if a file is missing
 .views:	move.w	d0,d6
 	cmp.w	#$108,d0
 	bne.s	.v1
 	moveq	#8,d0
-	bsr	cv_fname
+	bsr	cv_fname		; COCKPIT.VGA
 	moveq	#8,d0
 	bra.s	.v2
-.v1:	add.w	#$11,d0
-	bsr	cv_fname
+.v1:	lea	cv_n_pcship(pc),a0	; "PCSHIP.V0n" (class -> digit)
+	add.b	#'0',d0
+	move.b	d0,9(a0)
 	moveq	#6,d0
 .v2:	lea	6(a3),a1
 	bsr	cv_block
@@ -1033,17 +1068,17 @@ cv_fname:
 	move.l	(sp)+,d0
 	rts
 
-; d0.w = part of BRIEFING.000 (0 briefing, 2 debriefing, 4 / 8 / 6 the bar's talks : the campaign's missions,
+; d0.w = part of BRIEFING.00p (0 briefing, 2 debriefing, 4 / 8 / 6 the bar's talks : the campaign's missions,
 ; block 4 series + number, lines at the offset of the word 4 part of the header, texts at 4 part + 4) ; -1 :
 ; the eulogies (block 0, list i at 8 i, texts 8 i + 4) ; -2 : the colonel's office (block 1), -3 : the medal
-; ceremony (block 2) ; -4 : the cinematics (MIDGAME.V0c block 5 + v, "series" c 0 to 3, "number" v 0 and 1) : at a3 (make_mission.replies) : number of the lists ;
+; ceremony (block 2) ; -4 : the cinematics (MIDGAME.V0c block 5 + v, systems from cv_camp_mid) : at a3 (make_mission.replies) : number of the lists ;
 ; per list : series, number, number of the lines, size of the strings ; lines (14 bytes : scene, speaker, c, 0,
 ; duration, offsets of the text, phonetics, animation, condition) ; strings (each ended by 0 ; even) -> N = 1
 ; on an error
 cv_replies:
 	movem.l	d1-d7/a0-a2/a4-a6,-(sp)
 	move.w	d0,d7			; part
-	lea	cv_missions,a4
+	move.l	cv_camp_miss,a4
 	moveq	#0,d6
 	move.w	(a4)+,d6		; (the missions)
 	bmi	.cn
@@ -1051,13 +1086,21 @@ cv_replies:
 	bpl	.cc
 	cmp.w	#-4,d7			; the cinematics : MIDGAME.V0c (cv_rfile) block 5 + v
 	bne.s	.n4
-	move.w	#8,(a3)+
-	moveq	#0,d3			; c
+	move.l	cv_camp_mid,a6		; per-campaign midgame systems
+	moveq	#0,d5
+	move.w	(a6)+,d5		; system count
+	move.w	d5,d0
+	add.w	d0,d0			; x 2 views per system
+	move.w	d0,(a3)+
+	tst.w	d5
+	beq	.ok
+	subq.w	#1,d5
 .ci:	moveq	#0,d4			; v
 .cv:	lea	cv_n_mid(pc),a0
-	move.b	d3,d0
+	move.w	(a6),d3			; system index
+	move.w	d3,d0
 	add.b	#'0',d0
-	move.b	d0,10(a0)
+	move.b	d0,10(a0)		; "MIDGAME.V0c"
 	move.l	a0,cv_rfile
 	moveq	#5,d0
 	add.w	d4,d0
@@ -1068,9 +1111,8 @@ cv_replies:
 	addq.w	#1,d4
 	cmp.w	#2,d4
 	blt.s	.cv
-	addq.w	#1,d3
-	cmp.w	#4,d3
-	blt.s	.ci
+	addq.l	#2,a6			; next system
+	dbra	d5,.ci
 	clr.l	cv_rfile
 	bra	.ok
 .n4:	cmp.w	#-2,d7			; the colonel's office : BRIEFING.000 block 1 (lines at its +0, texts at
@@ -1148,7 +1190,21 @@ cv_replies:
 	bsr	cv_block
 	tst.l	d0
 	bmi	.le
-	lea	cv_tmp,a4
+	cmp.l	#8,d0			; a block shorter than its header : a dummy entry (scene 254 end)
+	bcc.s	.lk
+	move.w	d3,(a3)+
+	move.w	d4,(a3)+
+	move.w	#1,(a3)+
+	move.w	#4,(a3)+
+	move.l	#$fe000000,(a3)+	; scene 254, speaker 0, c 0, 0
+	clr.w	(a3)+			; duration 0
+	clr.w	(a3)+			; text offset 0
+	move.w	#1,(a3)+		; phonetics offset 1
+	move.w	#2,(a3)+		; animation offset 2
+	move.w	#3,(a3)+		; condition offset 3
+	clr.l	(a3)+			; pool : 4 zero bytes
+	bra	.lp2
+.lk:	lea	cv_tmp,a4
 	move.l	a4,d7			; (end of the block)
 	add.l	d0,d7
 	moveq	#0,d0			; lines
@@ -1202,7 +1258,7 @@ cv_replies:
 	addq.l	#1,d0
 .lp:	move.w	d0,(a2)
 	move.l	a1,a3
-	movem.l	(sp)+,d0-d7/a0-a2/a4-a6
+.lp2:	movem.l	(sp)+,d0-d7/a0-a2/a4-a6
 	moveq	#0,d0
 	rts
 .le:	movem.l	(sp)+,d0-d7/a0-a2/a4-a6
@@ -1895,9 +1951,11 @@ cv_n_stm:	dc.b	"SUPERTM.DRV",0
 
 cv_n_camp:	dc.b	"CAMP.000",0
 	even
-cv_cockpits:	dc.w	4,0,1,2,3,-1	; classes of the tables of the views (make_mission.COCKPITS), then the pod
 cv_n_comm:	dc.b	"GAMEDAT",92,"COMMUNIC.DAT",0
+cv_n_commsm2:	dc.b	"GAMEDAT",92,"COMMSM2.DAT",0
 cv_n_brief:	dc.b	"BRIEFING.000",0
+cv_n_module:	dc.b	"MODULE.000",0
+cv_n_pcship:	dc.b	"PCSHIP.V00",0
 cv_n_mid:	dc.b	"MIDGAME.V00",0
 
 cv_n_music:	dc.b	"MUSIC.MID",0
@@ -1917,7 +1975,13 @@ cv_out:		ds.w	1		; cv_images : handle of the file written as it goes, 0 : all in
 cv_flushed:	ds.l	1		; (bytes of its data already written)
 cv_wbad:	ds.b	1		; (a write failed)
 	even
-cv_rfile:	ds.l	1		; (file of the lists of cv_replies, 0 : BRIEFING.000)
+cv_rfile:	ds.l	1		; (file of the lists of cv_replies, 0 : BRIEFING.00p)
+cv_sect_base:	ds.l	1		; (base of the current campaign section)
+cv_camp_next:	ds.l	1		; (pointer to the next campaign descriptor)
+cv_camp_miss:	ds.l	1		; (pointer to the current campaign's missions table)
+cv_camp_cpit:	ds.l	1		; (pointer to the current campaign's cockpits list)
+cv_camp_mid:	ds.l	1		; (pointer to the current campaign's midgame systems)
+cv_camp_sm2:	ds.w	1		; (1 : COMMSM2.DAT, 0 : COMMUNIC.DAT)
 cv_buf:		ds.b	CV_BUF_SMALL
 cv_name:	ds.b	64
 cv_kept:	ds.b	64

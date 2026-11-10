@@ -205,7 +205,7 @@ def f_3f068(m, cls):
         m.sw(0x2E10, 0)                  # (another cockpit loaded : freed first, 0x3f459 ; here its flag)
     m.sw(0x2E10, 1)
     m.sb(0xBFF4, cls)
-    m.sb(0x9D64, cls + 0x11)
+    m.sb(0x9D64, mission.cockpit_file(cls))
     mission.F_21aea(m)
     for k in range(7):                   # 0x21ccb
         m.sb(0x8CA8 + k, 0)

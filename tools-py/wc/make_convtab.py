@@ -22,8 +22,11 @@ import state68  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 READS = ["WC.EXE"] + ["GAMEDAT/" + n for n in (
-    "ARROW.VGA BRIEFING.000 BRIEFING.VGA CAMP.000 COCKPIT.VGA COMMUNIC.DAT FONTS.FNT GAME.PAL INSTALL.DAT "
-    "MODULE.000 MUSIC.MID OBJECTS.VGA PCSHIP.V00 PCSHIP.V04 PILOTANM.VGA PLANETS.VGA RECROOM.VGA SCRAMBLE.VGA "
+    "ARROW.VGA BRIEFING.000 BRIEFING.001 BRIEFING.002 BRIEFING.VGA "
+    "CAMP.000 CAMP.001 CAMP.002 COCKPIT.VGA COMMUNIC.DAT COMMSM2.DAT FONTS.FNT GAME.PAL INSTALL.DAT "
+    "MIDGAME.V00 MIDGAME.V01 MIDGAME.V02 MIDGAME.V03 MIDGAME.V04 MIDGAME.V05 MIDGAME.V06 MIDGAME.V07 MIDGAME.V08 "
+    "MODULE.000 MODULE.001 MODULE.002 MUSIC.MID OBJECTS.VGA "
+    "PCSHIP.V00 PCSHIP.V04 PCSHIP.V05 PILOTANM.VGA PLANETS.VGA RECROOM.VGA SCRAMBLE.VGA "
     "SHIP.V06 SHIP.V08 SHIPTYPE.V00 SHIPTYPE.V01 SHIPTYPE.V02 SHIPTYPE.V03 SHIPTYPE.V09 SHIPTYPE.V10 "
     "SHIPTYPE.V11 SHIPTYPE.V12 SHIPTYPE.V29 STRAX.DRV SUPERTM.DRV TALKING.VGA TITLE.VGA TM.DRV WINGLDR.TIM WINGMEN.VGA").split()]
 
@@ -78,14 +81,38 @@ def main():
     import bar
     L.append(f"CV_TABLE_SERIES\tequ\t${mission_table():x}")
     L.append(f"CV_EULOGIES\tequ\t{MM.EULOGIES}")
+    L.append(f"CV_NUM_CAMPS\tequ\t{MM.NUM_CAMPAIGNS}")
     L.append("cv_talk:\tdc.w\t" + ",".join(str(p) for p in bar.TALK_PARTS) + ",-1\t; parts of the bar's talks")
-    L.append("cv_missions:")
-    L.append(f"\tdc.w\t{len(MM.MISSIONS)}")
-    for a, b in MM.MISSIONS:
-        L.append(f"\tdc.w\t{a},{b}")
-        for off, n, dest in MM.cuts(a, b):
-            L.append(f"\tdc.l\t${off:x}")
-            L.append(f"\tdc.w\t${n:x},${dest:x}")
+
+    # per-campaign tables
+    for p in range(MM.NUM_CAMPAIGNS):
+        series_missions = MM.campaign_series(p)
+        active = [(a, n) for a, n in enumerate(series_missions) if n > 0]
+        missions = [(0, b) for b in range(4)] + \
+            [(a + 1, b) for a, n in active for b in range(n)]
+        L.append(f"cv_missions_{p}:")
+        L.append(f"\tdc.w\t{len(missions)}")
+        for a, b in missions:
+            L.append(f"\tdc.w\t{a},{b}")
+            for off, n, dest in MM.cuts(a, b):
+                L.append(f"\tdc.l\t${off:x}")
+                L.append(f"\tdc.w\t${n:x},${dest:x}")
+        cockpits = MM.COCKPIT_CLASSES[p]
+        L.append(f"cv_cockpits_{p}:\tdc.w\t" + ",".join(str(c) for c in cockpits) + ",-1")
+        systems = MM.campaign_midgame(p)
+        L.append(f"cv_midgame_{p}:\tdc.w\t{len(systems)}" +
+                 ("," + ",".join(str(s) for s in systems) if systems else ""))
+
+    # campaign descriptor table : 16 bytes per entry (3 pointers + campaign number + commsm2 flag)
+    L.append("cv_camps:")
+    for p in range(MM.NUM_CAMPAIGNS):
+        commsm2 = 1 if MM.RADIO_FILES[p] != 'COMMUNIC.DAT' else 0
+        L.append(f"\tdc.l\tcv_missions_{p},cv_cockpits_{p},cv_midgame_{p}")
+        L.append(f"\tdc.w\t{p},{commsm2}")
+
+    # backward compatibility : cv_missions still points to campaign 0
+    L.append("cv_missions\tequ\tcv_missions_0")
+
     import make_images as MI                 # IMAGES.DAT : the blocks taken (file, count or -1 : all, blocks)
     import make_music
     import scale

@@ -7,14 +7,35 @@
 ; machine, geometry of the view in the cockpit's file. To include after flight.i, ia.i,
 ; combat.i, loop.i.
 ; Data (tools-py/wc/make_mission.py, from the player's copy), at the label data_mission :
-;   +0 : 4 longs, offsets of the parts : missions, cockpits, sizes of the blocks, scenery ;
-;   missions : word (count), per mission : series, number, 6 blocks : destination, size (words),
-;   bytes (even) ; cockpits : count, per cockpit : class, destination, size, bytes ;
-;   sizes : count, (file, block : words, size : long) ; scenery : 13 series x 4 x (image,
-;   yaw, pitch, roll). The blocks are in 68000 order (map of the state, state68.py).
+;   +0 : 3 longs, offsets to each campaign's section (Vega, SM1, SM2) ;
+;   each section :
+;     +0 : 15 longs, offsets of the parts (relative to the section) : missions, cockpits,
+;       sizes of the blocks, scenery, radio, briefings, debriefings, eulogies, bar pilots,
+;       bar conversations (3), office, medal, cinematics ;
+;     missions : word (count), per mission : series, number, 6 blocks : destination, size
+;       (words), bytes (even) ; cockpits : count, per cockpit : class, destination, size,
+;       bytes ; sizes : count, (file, block : words, size : long) ; scenery : series x 4 x
+;       (image, yaw, pitch, roll).
+;   The blocks are in 68000 order (map of the state, state68.py).
+;   ms_base (set by ms_set_campaign from campaign_num) : address of the current campaign's
+;   section ; all part offsets are read from ms_base.
 
 NAV_N	equ	$bd19			; number of navigation points : byte BD18 of the original,
 					; in the word BD18 (type of object -1) : low byte, at BD19
+
+; ms_set_campaign : set ms_base to the current campaign's section in data_mission, from
+; campaign_num (0 Vega, 1 SM1, 2 SM2). Call before any access to the mission data of a
+; campaign (new_campaign, F_mission). Preserves all registers.
+ms_set_campaign:
+	movem.l	d0/a0,-(sp)
+	moveq	#0,d0
+	move.w	campaign_num,d0
+	lsl.l	#2,d0
+	lea	data_mission,a0
+	add.l	(a0,d0.l),a0
+	move.l	a0,ms_base
+	movem.l	(sp)+,d0/a0
+	rts
 
 ; --- boundaries -------------------------------------------------------------------------------------
 ; (handle : macro of ia.i)
@@ -55,8 +76,8 @@ f_3e96f:
 	move.w	(a2),d0
 	tst.l	(a5,d0.l)
 	bne	.n
-	move.l	data_mission+8,d1	; (sizes)
-	lea	data_mission,a3
+	move.l	ms_base,a3		; (sizes)
+	move.l	8(a3),d1
 	add.l	d1,a3
 	move.w	(a3)+,d1
 	bra	.ts
@@ -97,8 +118,9 @@ f_3eeda:
 	bmi	.f
 	and.l	#$ffff,d0
 	lsl.l	#5,d0			; (4 entries of 8 bytes per series)
-	move.l	data_mission+12,d4
-	add.l	#data_mission,d4
+	move.l	ms_base,a0
+	move.l	12(a0),d4
+	add.l	a0,d4
 	add.l	d0,d4			; entry
 	moveq	#0,d5			; si
 .e:	moveq	#-1,d6			; object
@@ -391,7 +413,7 @@ f_3f068:
 .a:	move.w	#1,$2e10(a5)
 	move.b	d4,$bff4(a5)
 	move.b	d4,d0
-	add.b	#$11,d0
+	bsr	cockpit_file
 	move.b	d0,$9d64(a5)
 	bsr	F_21aea
 	moveq	#7-1,d0			; (0x21ccb)
@@ -448,11 +470,22 @@ f_3f068:
 .f:	movem.l	(sp)+,d4/a2
 	rts
 
+; d0.b = class -> d0.b = file of the cockpit (class + $11 ; class 5 : $49, PCSHIP.V05).
+cockpit_file:
+	cmp.b	#5,d0
+	bne.s	.n
+	moveq	#FILE_PCSHIP_V05,d0
+	rts
+.n:	add.b	#$11,d0
+	rts
+
+FILE_PCSHIP_V05	equ	73		; PCSHIP.V05 (cockpit class 5, Secret Missions)
+
 ; d0.w = class -> a0 = table of the views of its cockpit in the data (destination, size,
 ; bytes) ; not modelled if it is not there.
 views_cockpit:
-	move.l	data_mission+4,d1
-	lea	data_mission,a0
+	move.l	ms_base,a0
+	move.l	4(a0),d1
 	add.l	d1,a0
 	move.w	(a0)+,d1
 	bra	.ts
@@ -555,8 +588,8 @@ f_3ea73:
 ; file, taken from the data (already in 68000 order ; missions identified by a, b).
 F_3601a:
 	move.l	d4,-(sp)
-	move.l	data_mission,d2
-	lea	data_mission,a0
+	move.l	ms_base,a0
+	move.l	(a0),d2
 	add.l	d2,a0
 	move.w	(a0)+,d2		; number of missions
 	bra	.ms
@@ -1614,12 +1647,14 @@ campaign_state:
 	rts
 
 F_mission:
+	bsr	ms_set_campaign
 	bsr	campaign_state
 	bsr	F_305c7
 	bsr	F_3c0bb
 	moveq	#-1,d0
 	bra	F_loop_start
 F_mission_start:
+	bsr	ms_set_campaign
 	bsr	campaign_state
 	bsr	F_305c7
 	bra	F_3c0bb_start
@@ -1678,6 +1713,7 @@ F_stage_end:
 	bra	F_loop_start
 
 	section	bss
+ms_base:	ds.l	1		; address of the current campaign's section in data_mission
 launch_size: ds.w	1		; size of the name of the mission (400 to 100)
 tube_v:		ds.w	4		; launch of the campaign : distances of the tube (0x3c0bb)
 tube_step:	ds.w	1

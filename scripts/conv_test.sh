@@ -6,7 +6,7 @@
 source "$(dirname "$0")/hatari-common.sh"
 rm -rf "$ROOT/emu/hd/CONV"
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$HATARI" "${HATARI_OPTS[@]}" --sound off --fast-forward on \
-  --conout 2 --run-vbls "${1:-1500}" --auto "C:\\CONVT.PRG" 2>&1 | grep -a "CONVT\|missing\|version" | tr -d '\r'
+  --conout 2 --run-vbls "${1:-8000}" --auto "C:\\CONVT.PRG" 2>&1 | grep -a "CONVT\|missing\|version" | tr -d '\r'
 ok=0; bad=0
 REF="$ROOT/build/convref"; mkdir -p "$REF"       # (the blocks : container.py, same order as convt.s)
 "$ROOT/tools/venv/bin/python" - "$ROOT" "$REF" <<'PY'
