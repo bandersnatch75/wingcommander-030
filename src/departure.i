@@ -226,7 +226,7 @@ disp_3f068:
 .a:	move.w	#1,$2E10(a5)
 	move.b	d4,$BFF4(a5)
 	move.b	d4,d0
-	add.b	#$11,d0
+	bsr	cockpit_file
 	move.b	d0,$9D64(a5)
 	clr.l	$8CB2(a5)		; (0x245ab)
 	clr.l	$8CB6(a5)
@@ -442,9 +442,8 @@ texts_speaker:
 	ENTER
 	move.w	d0,d4
 	moveq	#0,d5			; k
-.l:	move.l	data_mission+16,d0
-	lea	data_mission,a2
-	add.l	d0,a2
+.l:	move.l	ms_base,a2
+	add.l	16(a2),a2
 	move.w	d4,d0
 	mulu	#$370,d0
 	add.l	d0,a2

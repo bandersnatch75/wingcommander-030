@@ -21,13 +21,14 @@ HANDLE_FACE	equ	$01060001	; TALKING.VGA (file 6)
 
 ; d0.w = series, d1.w = number -> a0 = briefing of the mission (0 : none). Modifies d2-d3.
 brief_mission:
-	move.l	data_mission+20,d2
+	move.l	ms_base,a0
+	move.l	20(a0),d2
 	bra.s	br_mission
 ; d0.w = series, d1.w = number -> a0 = debriefing of the commander (same format). Modifies d2-d3.
 debrief_mission:
-	move.l	data_mission+24,d2
+	move.l	ms_base,a0
+	move.l	24(a0),d2
 br_mission:
-	lea	data_mission,a0
 	add.l	d2,a0
 	move.w	(a0)+,d2		; number of missions
 	bra.s	.t
@@ -641,9 +642,9 @@ office_start:
 	bsr	F_54aa
 	move.l	#HANDLE_BRIEF+7,$988C(a5)
 	move.w	#4,$9770(a5)
-	move.l	data_mission+48,d0
-	lea	data_mission+2,a0	; (one list)
-	add.l	d0,a0
+	move.l	ms_base,a0
+	move.l	48(a0),d0
+	lea	2(a0,d0.l),a0		; (one list)
 	move.l	a0,db_m
 	moveq	#0,d0
 	rts
@@ -758,7 +759,8 @@ cine_title_end:
 	move.w	#6,$9770(a5)
 	move.w	cn_c,d0
 	move.w	cn_v,d1
-	move.l	data_mission+56,d2
+	move.l	ms_base,a0
+	move.l	56(a0),d2
 	bsr	br_mission
 	move.l	a0,db_m
 	moveq	#0,d0
@@ -1136,9 +1138,9 @@ medal_start:
 	move.l	#HANDLE_BRIEF+8,$1422(a5)
 	move.l	#HANDLE_BRIEF+10,$988C(a5)
 	move.w	#5,$9770(a5)
-	move.l	data_mission+52,d0
-	lea	data_mission+2,a0	; (one list)
-	add.l	d0,a0
+	move.l	ms_base,a0
+	move.l	52(a0),d0
+	lea	2(a0,d0.l),a0		; (one list)
 	move.l	a0,db_m
 	moveq	#0,d0
 	rts

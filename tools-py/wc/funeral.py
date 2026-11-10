@@ -134,14 +134,13 @@ def F_3a15e(m):
 
 # --- course (0x3a385) ---------------------------------------------------------------------------------
 def lists(m, p):
-    """Eulogies (BRIEFING.000 block 0 ; file [1E6A + 2 [9D90]] : Vega campaign only) : player (p
+    """Eulogies (block 0 of BRIEFING.00p per campaign [1E6A + 2 [9D90]]) : player (p
     = 1) : lines of the commander according to the series (k = 2 [239D + 2 [C256]] : offsets 4 (k + 2) and
     4 (k + 3) of the header), then the farewell of the wingman (0, 4) ; dead wingman (p = 0) : the commander
     (0x30, 0x34 : conditions 30 according to the wingman), then the farewell of the player (0x28, 0x2C). -> (first,
     second)."""
-    if m.w(0x9D90) != 0:
-        raise ia.NotModelled("funeral : file of the eulogies [1E6A + 2 [9D90]]")
-    b = mission.block(briefing.FILE, 0)
+    name = mission.fname(m, m.w(0x1E6A + 2 * m.w(0x9D90)))
+    b = mission.block(name, 0)
     if p:
         k = 2 * m.w(0x239D + 2 * mission._s8(m.b(0xC256)))
         return (briefing.replies_block(b, 4 * (k + 2), 4 * (k + 3)),

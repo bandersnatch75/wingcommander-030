@@ -125,8 +125,8 @@ bar_start:
 	ext.w	d1
 	add.w	d1,d1
 	add.w	d1,d0
-	move.l	data_mission+32,a0
-	add.l	#data_mission,a0
+	move.l	ms_base,a0
+	add.l	32(a0),a0
 	move.b	(a0,d0.w),d1
 	ext.w	d1
 	move.w	d1,bar_pilot
@@ -725,8 +725,8 @@ bar_talk_start:
 	ext.w	d0
 	move.b	$c255(a5),d1
 	ext.w	d1
-	lea	data_mission+36,a0
-	move.l	(a0,d4.w*4),d2
+	move.l	ms_base,a0
+	move.l	36(a0,d4.w*4),d2
 	bsr	br_mission
 	move.l	a0,db_m
 	beq.s	.nm

@@ -23,8 +23,6 @@ FU_MOVING	equ	$9C86		; moving stars (x, y, dx, image : 8 bytes)
 fu_start:
 	ENTER
 	move.w	d0,fu_p
-	tst.w	$9d90(a5)
-	bne	.nm
 	move.w	#1,$7732(a5)
 	SND	$7eeb,#$20,#1,#0	; the music of the funeral (after the current piece)
 	moveq	#0,d1			; eulogies : lists 8 i (player : 1 + [239D + 2 [C256]], then 0 ;
@@ -40,12 +38,14 @@ fu_start:
 	moveq	#0,d5
 .l:	moveq	#0,d0
 	move.w	d4,d1
-	move.l	data_mission+28,d2
+	move.l	ms_base,a0
+	move.l	28(a0),d2
 	bsr	br_mission
 	move.l	a0,db_m
 	moveq	#0,d0
 	move.w	d5,d1
-	move.l	data_mission+28,d2
+	move.l	ms_base,a0
+	move.l	28(a0),d2
 	bsr	br_mission
 	move.l	a0,fu_m2
 	clr.w	$23b9(a5)
@@ -80,7 +80,6 @@ fu_start:
 	move.w	#3,$9770(a5)
 	moveq	#0,d0
 	LEAVE
-.nm:	DATAERR	202			; (file of the eulogies [1E6A + 2 [9D90]] : another campaign)
 .init:	dc.w	$9aa8,$b4,$9aaa,$46,$9a8e,0,$9a8c,0,$9b16,$1e,$9b18,0,$9ab2,$70,$9b0c,$10
 	dc.w	$9ab6,2,$9ab0,4
 
