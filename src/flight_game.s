@@ -495,7 +495,7 @@ main:
 	moveq	#1,d0
 	bra	.quit
 .fej:	cmp.l	#2,d0			; campaign, ejection (AE = 2 : 0x3b960, ejection.i), then the
-	bne.s	.fmo			;  pilot rescued or lost (0x249ea : AE = 3 -> 0x3be82)
+	bne	.fmo			;  pilot rescued or lost (0x249ea : AE = 3 -> 0x3be82)
 	bsr	clock50
 	move.l	d0,last
 	lea	F_3b960,a0
@@ -506,9 +506,8 @@ main:
 	lea	F_249ea,a0
 	bsr	logique
 	lea	state_mem,a5
-	moveq	#2,d0
 	cmp.w	#3,$ae(a5)
-	bne	.quit
+	bne.s	.fej_r
 	bsr	clock50
 	move.l	d0,last
 	lea	F_3be82,a0
@@ -520,6 +519,36 @@ main:
 	bra	.restart
 	endc
 	moveq	#3,d0
+	bra	.quit
+.fej_r:	move.w	#1,$2ffe(a5)		; rescued : ejection flag (skips promotion), then the same
+	bsr	debriefing_cdr		;  path as landing (debriefing, office, next mission)
+	cmp.l	#-1,d0
+	beq	.quit
+	ifnd	AUTOTEST
+	bsr	office_play
+	cmp.l	#-1,d0
+	beq	.quit
+	bsr	medal_play
+	cmp.l	#-1,d0
+	beq	.quit
+	bsr	cine_play
+	cmp.l	#-1,d0
+	beq	.quit
+	cmp.b	#-1,fm_ns
+	bne.s	.fejb
+	bsr	end_play
+	cmp.l	#-1,d0
+	beq	.quit
+	bsr	.scrn
+	bra	.restart
+.fejb:	lea	fm_between,a0
+	bsr	logique
+	cmp.l	#-1,d0
+	beq	.quit
+	sf	campaign_on
+	bra	.bar
+	endc
+	moveq	#2,d0
 	bra	.quit
 .fmo:	cmp.l	#4,d0			; campaign, player dead (AE = 4) : cinematic of the death
 	bne	.fm			; (0x3b300, death.i), until the black screen
