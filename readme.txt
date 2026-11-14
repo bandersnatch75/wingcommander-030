@@ -82,6 +82,9 @@ program converts again by itself.
   - The pace of the original's fights, measured on a PC of 1990: the game
     slows down in a fight like the original did. On a Falcon that is not
     accelerated, the flight runs 15 % slower than that, for a smoother image.
+    On an accelerated machine (68040/060, or 32 MHz with fast RAM), a speed
+    limiter caps the pace to that of a standard Falcon: on by default, F10
+    to toggle.
   - The Secret Missions 1 and 2 (from the same GOG copy): their
     campaigns, from the menu.
   - Music and sound effects: a Roland MT-32, the AdLib card of the PC
@@ -122,6 +125,8 @@ Those of the PC version (see its manual): keyboard and mouse. The main ones:
   P                         pause (a key: go on)
   Help                      the PC's F12: the game frozen until F9
   L                         lock the target
+  F10                       speed limiter (on accelerated machines: on by
+                            default; F10 again: off)
   Ctrl + / Ctrl -           one frame in 1 to 5 drawn
   Ctrl V                    the version
   Esc                       skip a scene; in the TrainSim: end it; in flight:

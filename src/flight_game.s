@@ -181,6 +181,10 @@ main:
 	bsr	machine_full
 	seq	instr_half
 	endc
+	ifnd	FIXED_RATE
+	bsr	machine_full		; speed limiter on by default on an accelerated machine (F10 : loop.i)
+	sne	speed_limiter
+	endc
 	move.l	#c_sound,hook_sound
 	ifd	DISPLAY
 	move.l	#disp_hook,hook_display
