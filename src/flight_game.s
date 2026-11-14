@@ -1867,14 +1867,17 @@ fly:
 	bsr	machine_full		;  docs/decisions.md 2026-11-07)
 	bne.s	.pace
 	move.l	#RATE_TICK*(100-RATE_SLACK)/100,rate_tick
-.pace:
+.pace:	tst.b	speed_limiter		; F10 : the non-accelerated rate on an accelerated machine (loop.i)
+	beq.s	.nsl
+	move.l	#RATE_TICK*(100-RATE_SLACK)/100,rate_tick
+.nsl:
 	endc
 .loop:
 	bsr	clock50
 	move.l	d0,d1
 	sub.l	last,d1
-	move.l	d0,last
 	add.l	d1,fly_ticks
+	move.l	d0,last
 	ifd	RATE_TRACE		; (VOLRT : turns and ticks of the flight at $3f0, scripts/memtrace.sh)
 	move.l	turns,$3f0.w
 	move.l	fly_ticks,$3f4.w
@@ -4110,6 +4113,7 @@ cine_due:	ds.l	1		;  (the next one, in 1/300 s)
 credit:		ds.l	1		; time not yet played, in instructions of the original (fly)
 rate_tick:	ds.l	1		; credit per tick of 50 Hz (fly, -DRATE_SLACK)
 cost_last:	ds.l	1		; cost of the last turn (turn_cost)
+speed_limiter:	ds.b	1		; F10 : the non-accelerated rate on an accelerated machine (loop.i)
 fly_ticks:	ds.l	1		; ticks of 50 Hz spent in the flight loop (84B4)
 launch_step:	ds.l	1		; steps of the launch (TrainSim : F_3b4ee_step ; campaign : F_3c0bb_step)
 launch_end:	ds.l	1		; end of the launch and of the stage (F_stage_end, F_mission_end)

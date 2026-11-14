@@ -1041,7 +1041,11 @@ F_6347:
 	SND	$c9cf,#1
 	bra	.b6
 .k8v:	cmp.w	#$2f,d5
+	ifnd	FIXED_RATE
+	bne	.ksl
+	else
 	bne	.k9
+	endc
 	tst.w	d4
 	beq	.b6
 	tst.b	bc_keyboard
@@ -1070,6 +1074,41 @@ F_6347:
 	clr.w	pz_text
 	endc
 	bra	.b6
+	ifnd	FIXED_RATE
+.ksl:	cmp.w	#$44,d5			; F10 : speed limiter (the non-accelerated rate on an accelerated machine ;
+	bne.s	.k9			;  flight_game.s)
+	tst.w	d4
+	beq	.b6
+	tst.b	speed_limiter
+	seq	d0
+	and.b	#1,d0
+	move.b	d0,speed_limiter
+	ifd	RATE_SLACK
+	tst.b	mfull_flag
+	beq.s	.sld
+	tst.b	d0
+	beq.s	.sloff
+	move.l	#RATE_TICK*(100-RATE_SLACK)/100,rate_tick
+	bra.s	.sld
+.sloff:	move.l	#RATE_TICK,rate_tick
+.sld:	clr.l	credit
+	endc
+	ifd	DISPLAY
+	lea	$8DF8(a5),a1
+	lea	sl_on(pc),a0
+	tst.b	d0
+	bne.s	.slc
+	lea	sl_off(pc),a0
+.slc:	move.b	(a0)+,(a1)+
+	bne.s	.slc
+	move.l	#(SEG_DS<<16)|$8DF8,d0
+	moveq	#0,d1
+	move.b	$2E1A(a5),d1
+	moveq	#$14,d2
+	bsr	radio_23ee1
+	endc
+	bra	.b6
+	endc
 .k9:	cmp.w	#$39,d5			; Space : fire
 	bne	.k10
 	bsr	F_59ea
@@ -1110,6 +1149,10 @@ AP_KEY	equ	$1e
 	dc.b	2,3,4,5,6,7,8,9,10,$12,AP_KEY,$1f,$23,$2e,$2f,$30,$31,$32
 	dc.b	$3b,$3c,$3d,$3e,$3f,$40,$41,$42,$43,$58,0
 .cons:	dc.b	$c,-1,$4a,-1,$d,1,$4e,1,0
+	ifnd	FIXED_RATE
+sl_on:	dc.b	"SPEED LIMITER ON",0
+sl_off:	dc.b	"SPEED LIMITER OFF",0
+	endc
 	even
 
 VERSION_TEXT	equ	$F8E0		; (Ctrl V : the version's text ; the original : on its stack)
