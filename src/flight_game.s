@@ -72,7 +72,8 @@ MT32		equ	1
 QUIT_KEY	equ	1
 	endc
 	ifd	SND_MENU		; (-DSND_MENU, the game : the choice on the screen of the machine, hardware.i :
-ADLIB		equ	1		;  no sound, the AdLib on the DSP, the MT-32 ; snd_card)
+ADLIB		equ	1		;  no sound, the AdLib on the DSP, the MT-32, Paula ; snd_card)
+PAULA		equ	1
 	endc
 	ifd	SOUND_BENCH		; (-DSOUND_BENCH : the sound in a measure, VOLBS)
 MT32		equ	1
@@ -158,9 +159,14 @@ main:
 	bne.s	.step_dsp		;  its 68060 computes faster than the round trips of the host port)
 	cmp.w	#40,cpu_type
 	bhs.s	.step_dsp
-	ifd	SND_MENU		; (the AdLib : the DSP for the sound, the projection on the 68030)
+	ifd	SND_MENU		; (the AdLib or Paula : the DSP for the sound, the projection on the 68030)
 	cmp.w	#2,snd_card
 	beq.s	.step_dsp
+	cmp.w	#3,snd_card
+	beq.s	.step_dsp
+	endc
+	ifd	PAULA_FORCE		; (Paula forced without SND_MENU : the DSP for the sound too)
+	bra.s	.step_dsp
 	endc
 	bsr	dg_load
 	st	dsp_geom
@@ -349,7 +355,9 @@ main:
 	endc
 .intro:
 	ifnd	NO_INTRO
+	ifnd	SKIP_INTRO_PLAY
 	bsr	intro_play		; the introduction (the conductor), then the title : the attract
+	endc
 	bsr	demo_play		;  demo, the menu
 	endc
 	bsr	title_menu		; title menu : Start Campaign, Continue, SM1, SM2, or keys 1 to 4 :
@@ -1442,6 +1450,9 @@ intro_play:
 	clr.l	hook_clock
 	clr.l	hook_tick
 	clr.l	hook_fadein
+	ifd	PAULA
+	clr.l	in_pa_music
+	endc
 	move.w	#1,disp_dac_change
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
@@ -1494,6 +1505,15 @@ ip_key:					; -> d0.w <> 0 : a key newly pressed or a click
 ip_fadein:				; (0xf1e8 : from the colour of the scene's corner, a step per VBL)
 	movem.l	d0-d7/a0-a6,-(sp)
 	lea	state_mem,a5
+	ifd	PAULA
+	move.l	in_pa_music,d1		; deferred Paula music : start at the fade
+	beq.s	.nm
+	move.l	#$c8aa,d0
+	bsr	call_snd
+	clr.l	in_pa_music
+	move.w	#1,pa_gate_order
+.nm:
+	endc
 	moveq	#0,d0
 	move.l	disp_screen,a0
 	move.b	24*320(a0),d0

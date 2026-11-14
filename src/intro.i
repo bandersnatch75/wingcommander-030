@@ -44,9 +44,19 @@ F_492c0:
 	handle	#9,#3,d0
 	move.l	d0,IN_LOGO(a5)
 	bsr	db_542b
+	ifd	PAULA
+	cmp.w	#3,$772c(a5)		; Paula : defer (the MOD plays at once ;
+	bne.s	.snd			;  MIDI has the MT-32's latency)
+	move.l	IN_MUSIC(a5),in_pa_music
+	bra.s	.snd_ok
+.snd:
+	endc
 	move.l	#$c8aa,d0		; the music started
 	move.l	IN_MUSIC(a5),d1
 	bsr	call_snd
+	ifd	PAULA
+.snd_ok:
+	endc
 	bsr	in_494af
 	tst.b	in_esc
 	bne.s	.e
@@ -97,6 +107,9 @@ F_492c0:
 in_clock:
 	movem.l	d0-d1/a0,-(sp)
 	addq.l	#1,in_vbl
+; Paula : the same VBL-based timing as no-sound (the MIDI driver has its own
+; position markers in the data ; here hook_clock gives the elapsed VBLs, and
+; the thresholds in_ticks match the intended visual pacing)
 	move.l	hook_clock,d0
 	beq.s	.v
 	move.l	d0,a0
@@ -106,18 +119,30 @@ in_clock:
 	mulu.l	#6,d0
 	divu.l	#5,d0
 	lea	in_ticks(pc),a0
-	moveq	#0,d1
+.cmp:	moveq	#0,d1
 .l:	cmp.w	(a0)+,d0
 	blo.s	.f
 	addq.w	#1,d1
 	cmp.w	#5,d1
 	blt.s	.l
-.f:	tst.w	$772c(a5)		; (a player : 7730 is the music's)
+.f:	ifd	PAULA
+	cmp.w	#3,$772c(a5)
+	beq.s	.set
+	endc
+	tst.w	$772c(a5)		; (a MIDI player : 7730 is the music's)
 	bne.s	.p
-	move.w	d1,$7730(a5)
+.set:	move.w	d1,$7730(a5)
+	ifd	PAULA
+	tst.w	pa_gate
+	beq.s	.p
+	cmp.w	#2,d1
+	blo.s	.p
+	move.w	#2,pa_gate
+	move.w	#-1,pa_gate_order
+	endc
 .p:	movem.l	(sp)+,d0-d1/a0
 	rts
-in_ticks:	dc.w	339,608,1051,1277,1402
+in_ticks:	dc.w	339,608,1051,1277,1420
 
 ; the image shown (0x54f8), then a VBL
 in_show:
@@ -693,4 +718,7 @@ hook_key:	ds.l	1		; a key (VOL.PRG) -> d0.w <> 0
 hook_fadein:	ds.l	1		; fade in of the screen (0xf1e8 ; VOL.PRG)
 hook_clock:	ds.l	1		; VBLs since the start (VOL.PRG) -> d0.l
 hook_tick:	ds.l	1		; a VBL waited (VOL.PRG)
+	ifd	PAULA
+in_pa_music:	ds.l	1		; deferred music start (Paula : ip_fadein)
+	endc
 	section	text

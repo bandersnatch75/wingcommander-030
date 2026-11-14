@@ -179,7 +179,7 @@ img_ret:
 ; that puts it out : it needs to be the oldest of all (tx_ctx notes its use of the font too).
 ; -DIMG_STRESS=size : the blocks copied from the whole of images.bin, kept at disp_images (aff68.py), into a
 ; cache of this size at IMG_STRESS_AT ; a block put out : checked unchanged, then spoilt.
-IMG_MAX		equ	640		; (entries of IMAGES.DAT, 626)
+IMG_MAX		equ	768		; (entries of IMAGES.DAT, 702 with the Secret Missions)
 IMG_STRESS_AT	equ	$c00000
 
 	ifd	IMG_STRESS

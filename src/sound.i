@@ -87,6 +87,12 @@ snd_install:
 	bsr	snd_adlib
 .a:
 	endc
+	ifd	PAULA
+	cmp.w	#3,snd_card
+	bne.s	.pa
+	bsr	pa_install
+.pa:
+	endc
 	move.w	#$c8,d0
 	bsr	mu_c985
 	SND_UNLOCK
@@ -109,6 +115,12 @@ snd_remove:
 	bne.s	.a
 	bsr	snd_opl_stop
 .a:
+	endc
+	ifd	PAULA
+	cmp.w	#3,snd_card
+	bne.s	.pa
+	bsr	pa_remove
+.pa:
 	endc
 	bsr	snd_flush
 	move.w	#13,-(sp)			; Jdisint(Timer A)
@@ -282,6 +294,13 @@ mu_timer:
 	move.w	mu_head,$3ec.w
 	move.w	mu_tail,$3ee.w
 	endc
+	ifd	PAULA
+	cmp.w	#3,MU_CARD(a5)
+	bne.s	.np
+	bsr	pa_timer
+	bra.s	.u2
+.np:
+	endc
 	cmp.w	#2,MU_CARD(a5)			; (the AdLib's interrupt first, the original's int 8 chain)
 	bne.s	.t
 	bsr	ad_tick
@@ -291,6 +310,9 @@ mu_timer:
 	bne.s	.u
 	bsr	snd_opl_send
 .u:
+	endc
+	ifd	PAULA
+.u2:
 	endc
 	bsr	mu_kick
 	movem.l	(sp)+,d0-d7/a0-a6
@@ -454,6 +476,13 @@ snd_hook:
 	bsr	snd_7f4f
 	bra.s	.y
 .k:	SND_LOCK
+	ifd	PAULA
+	cmp.w	#3,snd_card
+	bne.s	.npa
+	lea	pa_table,a1
+	bra.s	.l
+.npa:
+	endc
 	lea	snd_table(pc),a1
 .l:	move.l	(a1)+,d6
 	beq.s	.n
@@ -680,17 +709,32 @@ snd_log:	ds.b	SND_LOG
 	endc
 	section	text
 
+	ifd	PAULA
+	include	"paula.i"
+	section	data
+	even
+paula_bin:	incbin	"paula.bin"
+paula_bin_end:
+	even
+	section	text
+	endc
+
 	section	data
 snd_card:				; 772C : 0 no sound, 1 the MT-32, 2 the AdLib (the choice : hardware.i screen_sound)
 	ifd	SND_MENU
 	dc.w	0
 	endc
 	ifnd	SND_MENU
+	ifd	PAULA_FORCE
+	dc.w	3
+	endc
+	ifnd	PAULA_FORCE
 	ifd	ADLIB
 	dc.w	2
 	endc
 	ifnd	ADLIB
 	dc.w	1
+	endc
 	endc
 	endc
 	section	text

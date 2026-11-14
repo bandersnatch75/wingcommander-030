@@ -4,12 +4,12 @@
 source "$(dirname "$0")/hatari-common.sh"
 PRG="${1:-DEMO.PRG}"
 make -C "$ROOT" -s || exit 1
-# Sound : emulation synchronised on the sound card and buffer of 20 ms (without them, crackles in real
-# time, mostly during the intro ; the sound produced by the emulated Falcon is clean, checked by
-# recording : scripts/sound.sh)
+# Sound : 49170 Hz host rate (3/2 of the CODEC's 32780 Hz : a clean ratio, little resampling drift),
+# synchronised on the sound card, buffer of 20 ms (without sound-sync, crackles during the intro ;
+# the sound produced by the emulated Falcon is clean, checked by recording : scripts/sound.sh).
 # SOUND_OPTS replaces these settings (latency trials), e.g. :
-#   SOUND_OPTS="--sound-sync on --sound-buffer-size 20" scripts/run.sh DEMO.PRG
-read -r -a SND <<< "${SOUND_OPTS:---sound-sync on --sound-buffer-size 20}"
+#   SOUND_OPTS="--sound-sync off --sound-buffer-size 40" scripts/run.sh VOL.PRG
+read -r -a SND <<< "${SOUND_OPTS:---sound 49170 --sound-sync on --sound-buffer-size 20}"
 # JOYPAD=1 : joypad A (STE/Jaguar) emulated on the keyboard (keys of [Joystick2] in hatari.cfg :
 # arrows, A = right Ctrl, B, C, digits) ; the arrows then no longer go to the Atari keyboard.
 JOY=(); [ -n "$JOYPAD" ] && JOY=(--joy2 keys)

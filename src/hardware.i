@@ -223,13 +223,13 @@ screen_hardware:
 	ifd	SND_MENU
 SS_WAIT		equ	2000		; ticks of 200 Hz without a key : the default choice
 ; The choice of the sound (pre_video, after the data ; the choice's lines below mt_line). A Falcon : keys 1 no sound, 2 the
-; AdLib on the DSP (the projection then on the 68030), 3 the MT-32 ; without a key, in 10 s : 2. No DSP (the TT) : 1 no sound,
-; 2 the MT-32 ; without a key : 1. -> snd_card, snd_off ; mt_line : after the lines (sound.i : the MT-32's start)
+; AdLib on the DSP (the projection then on the 68030), 3 the MT-32, 4 Paula (Amiga MODs on the DSP) ; without a key, in 10 s :
+; 2. No DSP (the TT) : 1 no sound, 2 the MT-32 ; without a key : 1. -> snd_card, snd_off ; mt_line : after the lines
 screen_sound:
 	movem.l	d1-d7/a0-a2,-(sp)
 	move.w	mt_line,d7
 	lea	ss_lines(pc),a2
-	moveq	#6-1,d6
+	moveq	#8-1,d6
 	cmp.w	#4,mt_machine
 	beq.s	.t
 	lea	ss_no_dsp(pc),a2
@@ -270,20 +270,28 @@ screen_sound:
 	move.w	#2,snd_card
 	bra.s	.x
 .c3:	cmp.b	#'3',d0
-	bne.s	.w
+	bne.s	.c4
 	cmp.w	#4,mt_machine
 	bne.s	.w
 .mt:	move.w	#1,snd_card
+	bra.s	.x
+.c4:	cmp.b	#'4',d0
+	bne.s	.w
+	cmp.w	#4,mt_machine
+	bne.s	.w
+	move.w	#3,snd_card
 .x:	bsr	mt_empty
 	movem.l	(sp)+,d1-d7/a0-a2
 	rts
 ss_lines:
 	dc.b	"SOUND",0
 	dc.b	0
-	dc.b	"1  NO SOUND            ",0
-	dc.b	"2  DSP AD-LIB EMULATION",0
-	dc.b	"3  MT-32 OVER MIDI     ",0
-	dc.b	"PRESS 1, 2 OR 3",0
+	dc.b	"1  NO SOUND               ",0
+	dc.b	"2  DSP AD-LIB EMULATION   ",0
+	dc.b	"3  MT-32 OVER MIDI        ",0
+	dc.b	"4  PAULA (AMIGA MODULES)  ",0
+	dc.b	0
+	dc.b	"PRESS 1, 2, 3 OR 4",0
 ss_no_dsp:
 	dc.b	"SOUND",0
 	dc.b	0

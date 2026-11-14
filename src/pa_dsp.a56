@@ -1,0 +1,373 @@
+; pa_dsp.a56 - Paula (4 voices) imitated on the Falcon's DSP56001 for Wing Commander.
+;
+; Adaptation of the atari-port-kit's son.a56 (8 voices, Beast) for 4 voices, streaming only.
+; The 68030 runs the ProTracker sequencer and, at each tick, sends the state of the 4 voices ;
+; the DSP resamples them at 32780 Hz, mixes them (voices 0, 3 left ; 1, 2 right, like Paula)
+; into a ring that the SSI interrupt sends to the converter, word by word (left, right).
+;
+; Protocol (24-bit words through the host port):
+;   1 = tick: the DSP answers N (frames to produce), then receives for each voice:
+;       ctrl (bit 0 start, bit 1 active, bit 2 streamed); if active:
+;       step, volume, fraction, C (bytes to advance this tick); then C + 1 bytes,
+;       3 per word (the 1st in the high 8 bits).
+;   2 = loading: P address, number of words, then the words (resident samples).
+;   3 = silence: ring cleared.
+
+PBC	equ	$ffe0
+PCC	equ	$ffe1
+HSR	equ	$ffe9
+HRX	equ	$ffeb
+HTX	equ	$ffeb
+CRA	equ	$ffec
+CRB	equ	$ffed
+SSISR	equ	$ffee
+TX	equ	$ffef
+BCR	equ	$fffe
+IPR	equ	$ffff
+
+NV	equ	4		; voices (4 for ProTracker MODs)
+TV	equ	16		; words per voice (Y: internal)
+VOIX	equ	$0
+V_CTRL	equ	0
+V_W	equ	1
+V_PH	equ	2
+V_REM	equ	3
+V_STEP	equ	4
+V_VOL	equ	5
+V_FRAC	equ	6
+V_C	equ	7
+V_LW	equ	8
+V_LPH	equ	9
+V_LREM	equ	10
+V_SRC	equ	11
+V_COTE	equ	12
+NN	equ	$80
+SAUV	equ	$81
+PHTAB	equ	$84
+
+PBASE	equ	$200
+TEMP	equ	$2800
+FLUX	equ	$3000
+ANNEAU	equ	$3800
+CIBLE	equ	900
+
+	org	p:$0
+	jmp	debut
+
+	org	p:$10
+	movep	x:(r7)+,x:TX
+	nop
+	movep	x:(r7)+,x:TX
+	nop
+
+	org	p:$40
+debut	movep	#0,x:BCR
+	movep	#1,x:PBC
+	ori	#3,mr
+	move	#ANNEAU,r7
+	movec	#2047,m7
+	move	#ANNEAU,r6
+	movec	#2047,m6
+	clr	a
+	do	#2048,_z
+	move	a,x:(r6)+
+_z
+	move	#ph0,x0
+	move	x0,y:PHTAB
+	move	#ph1,x0
+	move	x0,y:PHTAB+1
+	move	#ph2,x0
+	move	x0,y:PHTAB+2
+	move	#VOIX+V_COTE,r0	; sides: 0 1 1 0 (left, right, right, left)
+	move	#TV,n0
+	move	#>1,x0
+	move	a,y:(r0)+n0		; voice 0: left
+	move	x0,y:(r0)+n0		; voice 1: right
+	move	x0,y:(r0)+n0		; voice 2: right
+	move	a,y:(r0)+n0		; voice 3: left
+	movep	#$1f8,x:PCC
+	movep	#$4100,x:CRA
+	movep	#$1800,x:CRB
+_sync	jclr	#6,x:SSISR,_sync
+	jclr	#2,x:SSISR,_sync
+	move	#ANNEAU+2047,r7
+	movep	#$3000,x:IPR
+	movep	#$5800,x:CRB
+	andi	#$fc,mr
+
+boucle	jclr	#0,x:HSR,boucle
+	movep	x:HRX,a
+	move	#>1,x0
+	cmp	x0,a
+	jeq	tick
+	move	#>2,x0
+	cmp	x0,a
+	jeq	charger
+	move	#>3,x0
+	cmp	x0,a
+	jeq	silence
+	jmp	boucle
+
+silence	clr	a
+	do	#2048,_si
+	move	a,x:(r6)+
+_si
+	jmp	boucle
+
+charger	jsr	lire
+	move	a1,r0
+	jsr	lire
+	move	a1,x0
+	nop
+	do	x0,_ch
+	jclr	#0,x:HSR,*
+	movep	x:HRX,a
+	movem	a,p:(r0)+
+_ch
+	jmp	boucle
+
+tick	move	r6,a
+	move	r7,x0
+	sub	x0,a
+	move	#>$7ff,x0
+	and	x0,a
+	move	a1,a
+	move	#>2*CIBLE+64,x0
+	cmp	x0,a
+	jle	_ok
+	move	r7,a
+	move	#>3,x0
+	add	x0,a
+	move	#>$7fe,x0
+	and	x0,a
+	move	#>ANNEAU,x0
+	or	x0,a
+	move	a1,r6
+	clr	a
+_ok	asr	a
+	move	#>CIBLE,b
+	sub	a,b
+	jge	_pos
+	clr	b
+_pos	move	b1,y:NN
+	jclr	#1,x:HSR,*
+	movep	b,x:HTX
+	move	#FLUX,r5
+	move	#VOIX,r0
+	move	#TV,n0
+	do	#NV,_rv
+	jsr	recevoir
+	lua	(r0)+n0,r0
+	nop
+_rv
+	move	y:NN,a
+	tst	a
+	jeq	boucle
+	asl	a
+	move	r6,r4
+	movec	#2047,m4
+	move	a1,x0
+	clr	a
+	do	x0,_ef
+	move	a,x:(r4)+
+_ef
+	move	#VOIX,r0
+	move	#TV,n0
+	do	#NV,_mv
+	jsr	mixer
+	lua	(r0)+n0,r0
+	nop
+_mv
+	movec	#$ffff,m4
+	move	y:NN,a
+	asl	a
+	move	a1,n6
+	nop
+	lua	(r6)+n6,r6
+	jmp	boucle
+
+lire	jclr	#0,x:HSR,lire
+	movep	x:HRX,a
+	rts
+
+lire_ph	jsr	lire
+	move	a1,n2
+	move	#PHTAB,r2
+	nop
+	move	y:(r2+n2),a
+	rts
+
+recevoir	move	r0,r1
+	jsr	lire
+	move	a1,y:(r1)+
+	jclr	#1,y:(r0),_fin
+	jclr	#0,y:(r0),_sans
+	jset	#2,y:(r0),_sans
+	jsr	lire
+	move	a1,y:(r1)+
+	jsr	lire_ph
+	move	a1,y:(r1)+
+	jsr	lire
+	move	a1,y:(r1)+
+	jmp	_suite
+_sans	move	#3,n1
+	nop
+	lua	(r1)+n1,r1
+_suite	do	#4,_q
+	jsr	lire
+	move	a1,y:(r1)+
+_q
+	jset	#2,y:(r0),_rflux
+	jsr	lire
+	move	a1,y:(r1)+
+	jsr	lire_ph
+	move	a1,y:(r1)+
+	jsr	lire
+	move	a1,y:(r1)+
+	rts
+_rflux	move	#V_SRC,n1
+	move	r0,r1
+	nop
+	move	r5,y:(r1+n1)
+	move	#V_C,n1
+	nop
+	move	y:(r1+n1),a
+	move	#>3,x0
+	add	x0,a
+	move	a1,x0
+	move	#>$2aaaab,y1
+	mpy	x0,y1,a
+	move	a1,x0
+	move	#>$ff0000,x1
+	move	#>$80,y0
+	move	#>$8000,y1
+	do	x0,_o
+	jclr	#0,x:HSR,*
+	movep	x:HRX,a
+	move	a1,x0
+	and	x1,a
+	move	a1,x:(r5)+
+	mpy	x0,y0,a
+	move	a0,a
+	and	x1,a
+	move	a1,x:(r5)+
+	mpy	x0,y1,a
+	move	a0,x:(r5)+
+_o
+_fin	rts
+
+mixer	jclr	#1,y:(r0),_rien
+	jset	#2,y:(r0),_mflux
+	jsr	deplier
+	move	#TEMP,r2
+	jmp	_rs
+_mflux	move	r0,r1
+	move	#V_SRC,n1
+	nop
+	move	y:(r1+n1),r2
+_rs	move	r0,r1
+	move	#V_COTE,n1
+	nop
+	movec	#2047,m4
+	move	y:(r1+n1),n4
+	move	r6,r4
+	nop
+	lua	(r4)+n4,r4
+	move	#2,n4
+	move	#V_STEP,n1
+	nop
+	move	y:(r1+n1),x0
+	move	#V_VOL,n1
+	nop
+	move	y:(r1+n1),y0
+	move	#V_FRAC,n1
+	nop
+	clr	a
+	move	y:(r1+n1),a0
+	move	#0,x1
+	move	y:NN,n5
+	nop
+	do	n5,_bc
+	move	a1,n2
+	move	x:(r4),b
+	move	x:(r2+n2),y1
+	mac	y1,y0,b
+	move	b,x:(r4)+n4
+	add	x,a
+_bc
+_rien	rts
+
+deplier	move	r0,r5
+	move	#V_W,n5
+	nop
+	move	y:(r5+n5),r1
+	move	#V_PH,n5
+	nop
+	move	y:(r5+n5),r3
+	move	#V_REM,n5
+	nop
+	move	y:(r5+n5),r4
+	movec	#$ffff,m4
+	move	#TEMP,r2
+	move	#V_C,n5
+	nop
+	move	y:(r5+n5),a
+	move	#>1,x0
+	add	x0,a
+	move	a1,n4
+	move	#>$ff0000,x1
+	move	#>$80,y0
+	move	#>$8000,y1
+	do	n4,_dp
+	move	r1,y:SAUV
+	move	r3,y:SAUV+1
+	move	r4,y:SAUV+2
+	movem	p:(r1),x0
+	jmp	(r3)
+ph0	move	x0,a
+	and	x1,a
+	move	a1,x:(r2)+
+	move	#ph1,r3
+	jmp	_av
+ph1	mpy	x0,y0,a
+	move	a0,a
+	and	x1,a
+	move	a1,x:(r2)+
+	move	#ph2,r3
+	jmp	_av
+ph2	mpy	x0,y1,a
+	move	a0,a
+	and	x1,a
+	move	a1,x:(r2)+
+	move	#ph0,r3
+	lua	(r1)+,r1
+_av	lua	(r4)-,r4
+	move	r4,a
+	tst	a
+	jne	_dp1
+	move	#V_LW,n5
+	nop
+	move	y:(r5+n5),r1
+	move	#V_LPH,n5
+	nop
+	move	y:(r5+n5),r3
+	move	#V_LREM,n5
+	nop
+	move	y:(r5+n5),r4
+_dp1	nop
+_dp
+	move	y:SAUV,r1
+	move	y:SAUV+1,r3
+	move	y:SAUV+2,r4
+	move	#V_W,n5
+	nop
+	move	r1,y:(r5+n5)
+	move	#V_PH,n5
+	nop
+	move	r3,y:(r5+n5)
+	move	#V_REM,n5
+	nop
+	move	r4,y:(r5+n5)
+	rts
+
+fin_code
