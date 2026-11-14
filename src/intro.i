@@ -366,6 +366,8 @@ in_496a2:
 	moveq	#$12,d1
 	moveq	#$30,d2
 	cmp.w	#2,$772c(a5)
+	beq.s	.nc
+	cmp.w	#3,$772c(a5)
 	bne.s	.n1
 .nc:	move.l	#$8a88,d0
 	bsr	call_snd

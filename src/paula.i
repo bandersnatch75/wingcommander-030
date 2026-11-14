@@ -1215,7 +1215,7 @@ pa_sfx_lookup:
 	sub.w	#SFX_BASE,d0
 	blo.s	.nf
 	lsr.w	#3,d0			; / 8
-	cmp.w	#SFX_COUNT,d0
+	cmp.w	#SFX_TABLE_COUNT,d0
 	bhs.s	.nf
 	rts
 .nf:	moveq	#-1,d0
@@ -1297,7 +1297,7 @@ pa_table:
 	dc.l	$7eeb,pa_7eeb,$7f11,pa_7f11,$7f2e,pa_7f2e,$c942,pa_7eeb_c942
 	dc.l	$c8aa,pa_7eeb_c8aa,$c2ee,pa_7eeb_c2ee,$c9cf,pa_7eeb_c9cf
 	dc.l	SND_BRIEF_FREE,pa_brief_free
-	dc.l	$8a88,pa_none,$b76f,pa_sfx_b76f,$b724,pa_sfx_b724,$8494,pa_sfx_8494
+	dc.l	$8a88,pa_8a88,$b76f,pa_sfx_b76f,$b724,pa_sfx_b724,$8494,pa_sfx_8494
 	dc.l	$83f6,pa_sfx_83f6,$8465,pa_sfx_8465,$b4ce,pa_sfx_b4ce,$3f764,pa_none,$3f7b4,pa_none
 	dc.l	0
 
@@ -1391,6 +1391,20 @@ pa_sfx_8494:
 
 ; $b4ce : controller (volume, pan) of a playing SFX
 pa_sfx_b4ce:
+	moveq	#0,d0
+	rts
+
+; $8a88 : direct note (intro percussion) : d1.w = channel, d2.w = note, d3.w = velocity
+pa_8a88:
+	tst.w	d3
+	beq.s	.off
+	move.w	#SFX_TAP,d0
+	moveq	#64,d1			; volume
+	moveq	#$40,d2			; center pan
+	bsr	pa_sfx_start
+	moveq	#0,d0
+	rts
+.off:	bsr	pa_sfx_stop
 	moveq	#0,d0
 	rts
 
