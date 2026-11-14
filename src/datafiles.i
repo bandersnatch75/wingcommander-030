@@ -25,10 +25,6 @@ data_load:
 	move.w	#$0e,-(sp)
 	trap	#1
 	addq.l	#4,sp
-	pea	df_root(pc)		; Dsetpath("\")
-	move.w	#$3b,-(sp)
-	trap	#1
-	addq.l	#6,sp
 	ifd	DISPLAY
 	bsr	images_mem
 	endc
@@ -427,7 +423,6 @@ df_n_images:	dc.b	"WCDATA\IMAGES.DAT",0
 df_n_music:	dc.b	"WCDATA\MUSIC.DAT",0
 df_n_geom:	dc.b	"WCDATA\GEOMTAB.DAT",0
 df_dir:		dc.b	"WCDATA",0
-df_root:	dc.b	"\",0
 df_t_inst:	dc.b	"Converting your copy (once only) :",0	; (each on its line, df_line : 8 lines,
 df_t_wait:	dc.b	"It can take a few minutes, please wait.",0	;  below the screen of the machine)
 df_t_ok:	dc.b	" done",0
