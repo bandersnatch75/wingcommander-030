@@ -1,6 +1,6 @@
 ==============================================================================
             Wing Commander 030 - Atari Falcon030 and TT030 port
-                        version 0.9.1 (test version)
+                         version 0.10 (test version)
 ==============================================================================
 
 Wing Commander 030 is an unofficial, non-commercial port of Wing Commander
@@ -24,14 +24,14 @@ trying it and for reporting what you see (section 6).
     WINGTT.PRG. Never tested on a real TT: please report (section 6). TT-RAM
     is recommended. 256 colours from the TT's palette; no AdLib sound, as the
     TT has no DSP: no sound, or a Roland MT-32.
-  - Your own copy of Wing Commander from GOG: the file WC.EXE and the
-    folder GAMEDAT.
+  - Your own copy of Wing Commander from GOG: the file WC.EXE (and
+    SM2.EXE for the Secret Missions) and the folder GAMEDAT.
       Windows: the folder where GOG installed the game.
       Mac: inside the application, Wing Commander.app/Contents/Resources/game.
       The offline installer of GOG can also be unpacked with innoextract.
   - Optional: a Roland MT-32 (or CM-32L / CM-64) on the MIDI OUT port. Without
-    one, the Falcon's DSP plays the music and the sound effects like the PC's
-    AdLib card (section 4).
+    one, the Falcon's DSP plays the music: the PC's AdLib card emulated, or
+    the Amiga's ProTracker modules (section 4).
 
 
 ------------------------------------------------------------------------------
@@ -82,8 +82,11 @@ program converts again by itself.
   - The pace of the original's fights, measured on a PC of 1990: the game
     slows down in a fight like the original did. On a Falcon that is not
     accelerated, the flight runs 15 % slower than that, for a smoother image.
-  - Music and sound effects: a Roland MT-32, or the AdLib card of the PC
-    synthesised by the Falcon's DSP.
+  - The Secret Missions 1 and 2 (from the same GOG copy): their
+    campaigns, from the menu.
+  - Music and sound effects: a Roland MT-32, the AdLib card of the PC
+    synthesised by the Falcon's DSP, or the Amiga's ProTracker modules
+    played by the DSP (4-channel MOD player, mixed at 32 kHz).
 
 No path of the original's code is left marked "not done" (the
 old "Branch not modelled" exit is gone). If the game's files are not those it expects (another Wing
@@ -98,9 +101,10 @@ number and two addresses: please note that line.
 ------------------------------------------------------------------------------
 
 At the start, on the screen of the machine, choose the sound: 1 no sound, 2 the
-AdLib on the DSP (Falcon only; without a key, it is chosen after 10 s), 3 a Roland
-MT-32 on the MIDI port. With the AdLib, the DSP plays the sound and no longer
-helps the display: the game is slightly slower in a fight.
+AdLib on the DSP, 3 a Roland MT-32 on the MIDI port, 4 Paula: the Amiga's
+ProTracker modules on the DSP (Falcon only; without a key, 2 is chosen after
+10 s). With the AdLib or Paula, the DSP plays the sound and no longer helps
+the display: the game is slightly slower in a fight.
 
 Those of the PC version (see its manual): keyboard and mouse. The main ones:
 
@@ -142,7 +146,8 @@ off, so it steers like the arrows held down.
   - RGB / TV and VGA monitors detected at startup; clean return to the
     desktop.
   - The Roland MT-32 driven like on the PC (MIDI OUT port); the PC's AdLib
-    driver, and its OPL2 chip synthesised by the DSP (24 585 Hz).
+    driver, and its OPL2 chip synthesised by the DSP (24 585 Hz); the
+    Amiga's ProTracker MOD player on the 68030, mixed by the DSP (32 780 Hz).
   - The TT030: its own program, in TT-RAM if there is some, picture doubled
     in TT low resolution.
 
