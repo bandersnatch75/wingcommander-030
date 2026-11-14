@@ -124,7 +124,7 @@ pa_install:
 	trap	#14
 	lea	12(sp),sp
 	lea	pa_channels,a0		; clear channels
-	move.w	#4*PA_CH_SIZE/2-1,d0
+	move.w	#6*PA_CH_SIZE/2-1,d0
 .cc:	clr.w	(a0)+
 	dbra	d0,.cc
 	lea	pa_seq,a0		; clear sequencer
@@ -796,17 +796,25 @@ pa_dsp_tick:
 	ifd	PA_TRACE
 	move.l	d6,$3ec.w
 	endc
+	lea	paula_bin,a3		; a3 / a2 = data bounds for the current group
+	lea	paula_bin_end,a2
 	lea	pa_channels,a4
 	moveq	#4-1,d7
+	bra.s	.vloop
+.sfx_pass:
+	lea	sfx_bin,a3
+	lea	sfx_bin_end,a2
+	moveq	#2-1,d7
+.vloop:
 .v:	tst.w	PA_CH_ACT(a4)
 	beq	.inact
 	; Validate channel state BEFORE any DSP communication
 	tst.l	PA_CH_LLEN(a4)
 	beq.s	.deact0
 	move.l	PA_CH_POS(a4),d5
-	cmp.l	#paula_bin,d5
+	cmp.l	a3,d5
 	blo.s	.fixrem
-	cmp.l	#paula_bin_end,d5
+	cmp.l	a2,d5
 	bhs.s	.fixrem
 	tst.l	PA_CH_REM(a4)
 	bgt.s	.act
@@ -817,9 +825,9 @@ pa_dsp_tick:
 	move.l	PA_CH_REM(a4),$3dc.w
 	endc
 	move.l	PA_CH_LOOP(a4),d5
-	cmp.l	#paula_bin,d5
+	cmp.l	a3,d5
 	blo.s	.deactf
-	cmp.l	#paula_bin_end,d5
+	cmp.l	a2,d5
 	bhs.s	.deactf
 	tst.l	PA_CH_LLEN(a4)
 	ble.s	.deactf
@@ -937,11 +945,11 @@ pa_dsp_tick:
 	subq.l	#1,d3
 	bne.s	.oct
 	move.l	PA_CH_LOOP(a4),a0	; end : loop
-	cmp.l	#paula_bin,a0		; bounds check on loop pointer
+	cmp.l	a3,a0			; bounds check on loop pointer
 	blo.s	.lbad
-	cmp.l	#paula_bin_end,a0
+	cmp.l	a2,a0
 	blo.s	.lok
-.lbad:	lea	paula_bin,a0		; corrupt loop : fall back to start
+.lbad:	move.l	a3,a0			; corrupt loop : fall back to data start
 .lok:	move.l	PA_CH_LLEN(a4),d3
 	bne.s	.oct
 	moveq	#2,d3			; safety : LLEN = 0 should not happen
@@ -965,6 +973,8 @@ pa_dsp_tick:
 	move.l	d3,PA_CH_REM(a4)
 .nv:	lea	PA_CH_SIZE(a4),a4
 	dbra	d7,.v
+	cmp.l	#sfx_bin,a3
+	bne	.sfx_pass		; first pass done : switch to SFX
 	ifd	PA_TRACE
 	lea	pa_channels,a0
 	move.w	PA_CH_ACT(a0),$3f0.w
@@ -1198,13 +1208,97 @@ pa_none:
 	moveq	#0,d0
 	rts
 
+; ---- SFX player (pre-rendered PCM on DSP voices 4-5) ----
+
+; d0.w = DGROUP record offset -> SFX index in d0.w, or -1
+pa_sfx_lookup:
+	sub.w	#SFX_BASE,d0
+	blo.s	.nf
+	lsr.w	#3,d0			; / 8
+	cmp.w	#SFX_COUNT,d0
+	bhs.s	.nf
+	rts
+.nf:	moveq	#-1,d0
+	rts
+
+; d0.w = SFX index, d1.w = volume (0-127), d2.w = pan (0-127) -> start SFX on voices 4+5
+pa_sfx_start:
+	movem.l	d3-d5/a0-a2,-(sp)
+	lea	sfx_bin,a0
+	move.l	a0,a1
+	addq.l	#4,a1
+	and.l	#$ffff,d0
+	lsl.l	#3,d0			; * 8 (entry size)
+	add.l	d0,a1
+	move.l	(a1)+,d3		; data offset from sfx_bin
+	move.l	(a1),d4			; length
+	lea	(a0,d3.l),a2		; PCM pointer
+	; Volume : scale 0-127 -> 0-64 for the DSP (Paula convention)
+	lsr.w	#1,d1
+	cmp.w	#64,d1
+	bls.s	.vok
+	moveq	#64,d1
+.vok:	; Pan -> left/right volume split
+	move.w	d1,d3			; d3 = left vol
+	move.w	d1,d5			; d5 = right vol
+	cmp.w	#$40,d2
+	beq.s	.center
+	cmp.w	#$40,d2
+	bhi.s	.rpan
+	; Left-panned : left = full, right = pan * vol / 64
+	mulu.w	d2,d5
+	lsr.w	#6,d5
+	bra.s	.center
+.rpan:	; Right-panned : right = full, left = (127-pan) * vol / 64
+	moveq	#$7f,d3
+	sub.w	d2,d3
+	mulu.w	d1,d3
+	lsr.w	#6,d3
+.center:
+	; Voice 4 (left)
+	lea	pa_channels+4*PA_CH_SIZE,a1
+	move.l	a2,PA_CH_SMP(a1)
+	move.l	d4,PA_CH_LEN(a1)
+	move.l	a2,PA_CH_LOOP(a1)
+	move.l	d4,PA_CH_LLEN(a1)
+	move.l	a2,PA_CH_POS(a1)
+	move.l	d4,PA_CH_REM(a1)
+	clr.l	PA_CH_FRAC(a1)
+	move.w	#SFX_PERIOD,PA_CH_PERIOD(a1)
+	move.w	d3,PA_CH_VOL(a1)
+	clr.w	PA_CH_EFFECT(a1)
+	move.w	#1,PA_CH_START(a1)
+	move.w	#1,PA_CH_ACT(a1)
+	; Voice 5 (right)
+	lea	PA_CH_SIZE(a1),a1
+	move.l	a2,PA_CH_SMP(a1)
+	move.l	d4,PA_CH_LEN(a1)
+	move.l	a2,PA_CH_LOOP(a1)
+	move.l	d4,PA_CH_LLEN(a1)
+	move.l	a2,PA_CH_POS(a1)
+	move.l	d4,PA_CH_REM(a1)
+	clr.l	PA_CH_FRAC(a1)
+	move.w	#SFX_PERIOD,PA_CH_PERIOD(a1)
+	move.w	d5,PA_CH_VOL(a1)
+	clr.w	PA_CH_EFFECT(a1)
+	move.w	#1,PA_CH_START(a1)
+	move.w	#1,PA_CH_ACT(a1)
+	movem.l	(sp)+,d3-d5/a0-a2
+	rts
+
+pa_sfx_stop:
+	lea	pa_channels+4*PA_CH_SIZE,a0
+	clr.w	PA_CH_ACT(a0)
+	clr.w	PA_CH_ACT+PA_CH_SIZE(a0)
+	rts
+
 ; ---- Hook dispatch table ----
 pa_table:
 	dc.l	$7eeb,pa_7eeb,$7f11,pa_7f11,$7f2e,pa_7f2e,$c942,pa_7eeb_c942
 	dc.l	$c8aa,pa_7eeb_c8aa,$c2ee,pa_7eeb_c2ee,$c9cf,pa_7eeb_c9cf
 	dc.l	SND_BRIEF_FREE,pa_brief_free
-	dc.l	$8a88,pa_none,$b76f,pa_none,$b724,pa_none,$8494,pa_none
-	dc.l	$83f6,pa_none,$8465,pa_none,$b4ce,pa_none,$3f764,pa_none,$3f7b4,pa_none
+	dc.l	$8a88,pa_none,$b76f,pa_sfx_b76f,$b724,pa_sfx_b724,$8494,pa_sfx_8494
+	dc.l	$83f6,pa_sfx_83f6,$8465,pa_sfx_8465,$b4ce,pa_sfx_b4ce,$3f764,pa_none,$3f7b4,pa_none
 	dc.l	0
 
 ; Wrappers (argument convention of snd_hook -> pa_* interface)
@@ -1227,6 +1321,79 @@ pa_7eeb_c9cf:
 	move.w	d1,d0
 	bra	pa_c9cf
 
+; SFX hook wrappers (called directly from snd_hook via pa_table with the raw
+; call_snd arguments in d1-d5/a0, a5 = snd_a5)
+
+; $8465 : sound effect (if $654) -> d0.l = handle (slot DGROUP offset, 0 = none)
+; d1.w = record (DGROUP offset), d2.w = flags, d3.w = volume, d4.w = pan,
+; d5.w = id, a0.w = priority
+pa_sfx_8465:
+	ifd	PA_TRACE
+	addq.w	#1,$3c0.w		; count all $8465 calls
+	move.w	d1,$3c8.w		; last d1 raw value
+	endc
+	tst.w	$654(a5)
+	beq.s	.no
+	ifd	PA_TRACE
+	addq.w	#1,$3c2.w		; count calls with $654 enabled
+	endc
+	move.w	d1,-(sp)		; save DGROUP offset for the handle
+	move.w	d1,d0
+	ifd	PA_TRACE
+	move.w	d0,$3ca.w		; d0 value passed to lookup
+	endc
+	bsr	pa_sfx_lookup		; d0 = SFX index or -1
+	tst.w	d0
+	bmi.s	.nf
+	ifd	PA_TRACE
+	addq.w	#1,$3c4.w		; count successful lookups
+	move.w	d0,$3c6.w		; last SFX index
+	endc
+	move.w	d3,d1			; volume
+	move.w	d4,d2			; pan
+	bsr	pa_sfx_start
+	moveq	#0,d0
+	move.w	(sp)+,d0		; handle = DGROUP record offset
+	bne.s	.r
+	moveq	#1,d0
+.r:	rts
+.nf:	addq.l	#2,sp
+.no:	moveq	#0,d0
+	rts
+
+; $b724 : stop SFX : d1.l = slot (DGROUP offset, 0 = all), d2.w = id
+pa_sfx_b724:
+	bsr	pa_sfx_stop
+	moveq	#0,d0
+	rts
+
+; $b76f : stop all sound effects
+pa_sfx_b76f:
+	bsr	pa_sfx_stop
+	moveq	#0,d0
+	rts
+
+; $83f6 : stop SFX and clear the flight's handles
+pa_sfx_83f6:
+	bsr	pa_sfx_stop
+	clr.l	$9152(a5)
+	clr.l	$8d98(a5)
+	moveq	#0,d0
+	rts
+
+; $8494 : stop a specific SFX : d1.w = slot, d2.w = segment, d3.w = id
+pa_sfx_8494:
+	tst.w	d1
+	beq.s	.f
+	bsr	pa_sfx_stop
+.f:	moveq	#0,d0
+	rts
+
+; $b4ce : controller (volume, pan) of a playing SFX
+pa_sfx_b4ce:
+	moveq	#0,d0
+	rts
+
 ; ---- Data ----
 	section	data
 	even
@@ -1248,12 +1415,14 @@ pa_dsp_code:
 	incbin	"pa_dsp.dsp"
 	even
 
+	include	"sfx_tab.i"
+
 	section	bss
 	cnop	0,4
 pa_mod:		ds.l	1		; current MOD data
 pa_samples:	ds.b	31*PA_SI_SIZE	; 31 sample info entries
 	cnop	0,4
-pa_channels:	ds.b	4*PA_CH_SIZE	; 4 channel states
+pa_channels:	ds.b	6*PA_CH_SIZE	; 4 MOD + 2 SFX channel states
 pa_seq:		ds.b	PA_SQ_SIZE	; sequencer state
 pa_accum:	ds.w	1		; BPM accumulator
 pa_pos_count:	ds.l	1		; Timer A ticks since piece start (intro sync)

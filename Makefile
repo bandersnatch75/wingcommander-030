@@ -106,14 +106,14 @@ build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/state68.py tools
 VOL_DEPS := src/flight_game.s src/rate.i src/flight.i src/ia.i src/combat.i src/loop.i src/mission.i src/asteroids.i src/inputs.i \
 	src/ikbd.i src/falcon.i src/hardware.i build/data/datasizes.i src/datafiles.i src/convert.i build/data/convtab.i $(SCL_SRC) src/pilots.i \
 	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/scramble.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/savegame.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
-	src/music.i src/adlib.i src/sound.i src/paula.i build/data/music.bin \
+	src/music.i src/adlib.i src/sound.i src/paula.i build/data/music.bin build/data/sfx_tab.i \
 	build/data/c2p8.i build/data/view_vectors.i build/data/geom.dsp build/data/loader.boot
 # VOL (the game, WINGFALC.PRG of the releases) : on the 68030, the projection on the DSP, the instruments one
 #   frame in two, the right screen one of those in two, the red flash as a frame (docs/decisions.md 2026-10-31,
 #   2026-11-01)
 #   ; a bare Falcon : the flight 15 % slower than the reference PC (-DRATE_SLACK=15, docs/decisions.md 2026-11-07)
 build/tests/VOL.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DFLASH_PAINT=2 -DSND_MENU=1 -DRATE_SLACK=15
-build/tests/VOL.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin build/data/pa_dsp.dsp build/data/paula.bin
+build/tests/VOL.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin build/data/pa_dsp.dsp build/data/paula.bin build/data/sfx.bin build/data/sfx_tab.i
 # WING8 : the game of VOL.PRG with the 8-bit screen in planes (-DSCREEN8, c2p8.i) on the Falcon, to compare
 #   with the true colour on the machine (V47) ; no FLASH_PAINT (true colour only : the 8-bit flash is a palette change)
 build/tests/WING8.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DSND_MENU=1 -DRATE_SLACK=15 -DSCREEN8=1
@@ -304,7 +304,7 @@ build/tests/VOLPM.PRG: OPTS := -DAUTOTEST=1 -DCAMPAIGN=1 -DDEATH=200 -DINSTR_HAL
 build/tests/VOLPM.PRG: $(VOL_DEPS)
 # VOLPT : VOL with Paula trace (Timer A ticks, sequencer state, DSP N at $3e0-$3ef : scripts/memtrace.sh)
 build/tests/VOLPT.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DFLASH_PAINT=2 -DSND_MENU=1 -DRATE_SLACK=15 -DPA_TRACE=1
-build/tests/VOLPT.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin build/data/pa_dsp.dsp build/data/paula.bin
+build/tests/VOLPT.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin build/data/pa_dsp.dsp build/data/paula.bin build/data/sfx.bin build/data/sfx_tab.i
 # VOLMFB : VOLMFH with the copy of the view by blocks of 32 pixels written (-DVZ_BLOCKS ; Hatari : no gain)
 build/tests/VOLMFB.PRG: OPTS := -DBENCH=1 -DCAMPAIGN=1 -DAUTOPILOT=1 -DBENCH_FIGHT=5 -DDSP_GEOM=1 -DINSTR_HALF=1 -DVZ_BLOCKS=1
 build/tests/VOLMFB.PRG: $(VOL_DEPS)
@@ -354,6 +354,8 @@ build/data/music.bin: tools-py/wc/make_music.py tools-py/wc/music.py
 	$(PY) tools-py/wc/make_music.py
 build/data/paula.bin: tools-py/wc/make_paula.py
 	$(PY) tools-py/wc/make_paula.py
+build/data/sfx.bin build/data/sfx_tab.i: tools-py/wc/make_sfx.py tools-py/wc/adlib.py tools-py/wc/opl2.py tools-py/wc/mission.py
+	$(PY) tools-py/wc/make_sfx.py
 build/data/images.bin: tools-py/wc/make_images.py tools-py/wc/state68.py
 	$(PY) tools-py/wc/make_images.py
 build/data/view_vectors.i: tools-py/wc/make_vol.py tools-py/wc/start_state.py

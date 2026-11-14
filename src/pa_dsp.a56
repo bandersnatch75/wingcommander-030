@@ -25,7 +25,7 @@ TX	equ	$ffef
 BCR	equ	$fffe
 IPR	equ	$ffff
 
-NV	equ	4		; voices (4 for ProTracker MODs)
+NV	equ	6		; voices (4 MOD + 2 SFX)
 TV	equ	16		; words per voice (Y: internal)
 VOIX	equ	$0
 V_CTRL	equ	0
@@ -78,13 +78,15 @@ _z
 	move	x0,y:PHTAB+1
 	move	#ph2,x0
 	move	x0,y:PHTAB+2
-	move	#VOIX+V_COTE,r0	; sides: 0 1 1 0 (left, right, right, left)
+	move	#VOIX+V_COTE,r0	; sides: 0 1 1 0 0 1 (left, right, right, left, left, right)
 	move	#TV,n0
 	move	#>1,x0
-	move	a,y:(r0)+n0		; voice 0: left
-	move	x0,y:(r0)+n0		; voice 1: right
-	move	x0,y:(r0)+n0		; voice 2: right
-	move	a,y:(r0)+n0		; voice 3: left
+	move	a,y:(r0)+n0		; voice 0: left (MOD)
+	move	x0,y:(r0)+n0		; voice 1: right (MOD)
+	move	x0,y:(r0)+n0		; voice 2: right (MOD)
+	move	a,y:(r0)+n0		; voice 3: left (MOD)
+	move	a,y:(r0)+n0		; voice 4: left (SFX)
+	move	x0,y:(r0)+n0		; voice 5: right (SFX)
 	movep	#$1f8,x:PCC
 	movep	#$4100,x:CRA
 	movep	#$1800,x:CRB

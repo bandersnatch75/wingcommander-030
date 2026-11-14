@@ -716,6 +716,9 @@ snd_log:	ds.b	SND_LOG
 paula_bin:	incbin	"paula.bin"
 paula_bin_end:
 	even
+sfx_bin:	incbin	"sfx.bin"
+sfx_bin_end:
+	even
 	section	text
 	endc
 
