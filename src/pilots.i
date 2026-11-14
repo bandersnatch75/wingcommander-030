@@ -83,7 +83,10 @@ far_addr:
 	move.l	disp_heap,a0
 	add.l	d0,a0
 	rts
-.nm:	INTERR	60			; (a segment the port does not know)
+.nm:	move.w	d1,$3e0.w		; diagnostic : the bad segment
+	move.w	d0,$3e2.w		; the offset
+	move.l	(sp),$3e4.w		; the caller of far_addr
+	INTERR	60			; (a segment the port does not know)
 .zero:	dc.l	0
 
 ; d0.l = handle ($100 + file : offset block + 1) -> a0 = start of the block (images.bin). Modifies
