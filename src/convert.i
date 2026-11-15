@@ -2050,7 +2050,8 @@ cv_tail:
 cv_out:		ds.w	1		; cv_images : handle of the file written as it goes, 0 : all in memory
 cv_flushed:	ds.l	1		; (bytes of its data already written)
 cv_wbad:	ds.b	1		; (a write failed)
-	even
+		even
+cv_stream_ptr:	ds.l	1		; (allocated buffer for cv_out, 0 : the game buffers before cv_tail)
 cv_rfile:	ds.l	1		; (file of the lists of cv_replies, 0 : BRIEFING.00p)
 cv_sect_base:	ds.l	1		; (base of the current campaign section)
 cv_camp_next:	ds.l	1		; (pointer to the next campaign descriptor)

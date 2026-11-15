@@ -373,15 +373,27 @@ data_install:
 .r:	movem.l	(sp)+,d1-d7/a0-a6
 	rts
 	ifd	DISPLAY
+CV_STREAM	equ	$100000		; (the buffer for cv_out : header and a block, whatever its prepared size)
 ; The place of IMAGES.DAT's conversion -> a5, Z = 1 ; little memory : the file open (cv_out), the room for the
-; header and a block (309 KB at most) in the buffers of the game, not used yet, just before cv_tail : state_mem,
-; screen_idx, view_idx, heap_far, map_pc (384 KB). Z = 0 : no file.
+; header and a block in an allocated buffer (or the game buffers state_mem..cv_tail if it cannot be allocated).
+; Z = 0 : no file.
 images_out:
 	move.l	images_ptr,a5
 	tst.b	img_low
 	beq.s	.ok
+	move.w	#3,-(sp)		; Mxalloc(CV_STREAM, any) : a buffer large enough for any block
+	move.l	#CV_STREAM,-(sp)
+	move.w	#$44,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	tst.l	d0
+	bmi.s	.sm
+	move.l	d0,cv_stream_ptr
+	move.l	d0,a5
+	bra.s	.cr
+.sm:	clr.l	cv_stream_ptr
 	lea	state_mem,a5
-	clr.w	-(sp)			; Fcreate
+.cr:	clr.w	-(sp)			; Fcreate
 	pea	df_n_images(pc)
 	move.w	#$3c,-(sp)
 	trap	#1
@@ -391,7 +403,14 @@ images_out:
 	move.w	d0,cv_out
 .ok:	moveq	#0,d0
 	rts
-.no:	moveq	#1,d0
+.no:	move.l	cv_stream_ptr,d0	; (Fcreate failed : free the buffer)
+	beq.s	.no2
+	move.l	d0,-(sp)
+	move.w	#$49,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	clr.l	cv_stream_ptr
+.no2:	moveq	#1,d0
 	rts
 ; The file closed, the buffers clean again. Keeps d0.
 images_out_end:
@@ -403,7 +422,14 @@ images_out_end:
 	trap	#1
 	addq.l	#4,sp
 	clr.w	cv_out
-	lea	state_mem,a0
+	move.l	cv_stream_ptr,d0
+	beq.s	.cl
+	move.l	d0,-(sp)		; Mfree(cv_stream_ptr)
+	move.w	#$49,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	clr.l	cv_stream_ptr
+.cl:	lea	state_mem,a0
 .c:	clr.l	(a0)+
 	cmp.l	#cv_tail,a0
 	blo.s	.c
