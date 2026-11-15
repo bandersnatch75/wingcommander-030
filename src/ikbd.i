@@ -288,8 +288,6 @@ read_pad:
 	bset	#PAD_A,d2
 .a:	move.b	d0,pad
 	ifnd	PAD_NO_PAUSE		; (-DPAD_NO_PAUSE : the joypad's Pause ignored ; test of false Pauses)
-	tst.b	mfull_flag		; accelerated machines : the joypad's Pause ignored (false Pauses
-	bne.s	.p			;  on the DFB1x and others ; the keyboard's P works)
 	btst	#0,d1			; Pause : seen at both reads of row 0 (the first, right after the choice
 	bne.s	.p			;  of the row, may be read before the row has settled : a false Pause
 	move.w	JPAD_BUTTONS,d1		;  paused the game, which then waited for a new button : the joypad
