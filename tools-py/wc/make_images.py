@@ -159,8 +159,33 @@ def main():
     for f, b, g, content in entries:
         out += struct.pack(">HHHHII", f, b, g, 0, head + len(data), len(content))
         data += content + bytes(-len(content) % 4)
+    total = len(out + data)
     output.write_bytes(out + data)
-    print(f"{output.relative_to(ROOT)} : {len(entries)} blocks, {len(out + data)} bytes")
+    print(f"{output.relative_to(ROOT)} : {len(entries)} blocks, {total} bytes")
+    disk_dir = ROOT / "orig/disk/GAMEDAT"
+    if disk_dir.exists():
+        delta = 0
+        for (f, fname), lst in SM_BLOCKS.items():
+            disk_path = disk_dir / fname
+            gog_path = mission.GAMEDAT / fname
+            if not disk_path.exists() or not gog_path.exists():
+                continue
+            gog_raw = [b[3] for b in container.blocks(gog_path.read_bytes())]
+            disk_raw = [b[3] for b in container.blocks(disk_path.read_bytes())]
+            for k in (range(len(gog_raw)) if lst is None else lst):
+                if k >= len(gog_raw) or k >= len(disk_raw):
+                    continue
+                gp = prepare(gog_raw[k])
+                dp = prepare(disk_raw[k])
+                gs = len(gp) if gp else len(gog_raw[k])
+                ds = len(dp) if dp else len(disk_raw[k])
+                delta += (ds + (-ds % 4)) - (gs + (-gs % 4))
+        if delta > 0:
+            max_size = total + delta
+            (output.parent / "images_maxsize").write_text(str(max_size))
+            print(f"  disk variant: {max_size} bytes (delta +{delta})")
+        else:
+            (output.parent / "images_maxsize").unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

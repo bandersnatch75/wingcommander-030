@@ -8,7 +8,9 @@
 #   of the files from INSTALL.DAT (CV_FILES), then the words and longs swapped (cv_smap : address,
 #   count, size ; 0 0 0 at the end).
 #   The recognition of the copy (cv_check, docs/diffusion.md E4) : size and CRC32 of each file the converter
-#   opens (READS : Hatari --trace gemdos of CONVT.PRG), fingerprints of orig/gog, not its content.
+#   opens (READS : Hatari --trace gemdos of CONVT.PRG), fingerprints of orig/gog and orig/disk (the original
+#   floppy disk version), not their content. Files that differ between GOG and disk go in cv_manifest_var
+#   (with all accepted fingerprints per file) ; the rest in cv_manifest (one fingerprint per file).
 # Usage : make_convtab.py [OUTPUT]
 import struct
 import sys
@@ -21,6 +23,8 @@ import start_state as S  # noqa: E402
 import state68  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
+GOG = ROOT / "orig/gog"
+DISK = ROOT / "orig/disk"
 READS = ["WC.EXE"] + ["GAMEDAT/" + n for n in (
     "ARROW.VGA BRIEFING.000 BRIEFING.001 BRIEFING.002 BRIEFING.VGA "
     "CAMP.000 CAMP.001 CAMP.002 COCKPIT.VGA COMMUNIC.DAT COMMSM2.DAT FONTS.FNT GAME.PAL INSTALL.DAT "
@@ -132,9 +136,51 @@ def main():
         L.append("\teven")
         L.append(f"\tdc.w\t-1" if lst is None else f"\tdc.w\t{len(lst)}," + ",".join(map(str, lst)))
     L.append("\tdc.w\t-1")
-    L.append("cv_manifest:\t\t\t\t; (size, CRC32, name)")
+    # Separate files that differ between GOG and disk (variant) from identical ones (common).
+    # The disk version may also have a cracked WC.EXE (WC_Orig.EXE = uncracked original).
+    disk_alts = {}  # name -> list of (size, crc32) for disk alternatives
+    if DISK.exists():
+        for n in READS:
+            gog_d = (GOG / n).read_bytes()
+            disk_p = DISK / n
+            if disk_p.exists():
+                disk_d = disk_p.read_bytes()
+                if disk_d != gog_d:
+                    disk_alts[n] = [(len(disk_d), zlib.crc32(disk_d))]
+            if n == "WC.EXE":
+                orig_p = DISK / "WC_Orig.EXE"
+                if orig_p.exists():
+                    orig_d = orig_p.read_bytes()
+                    if orig_d != gog_d:
+                        disk_alts.setdefault(n, []).append((len(orig_d), zlib.crc32(orig_d)))
+
+    variant_names = set(disk_alts.keys())
+
+    L.append("cv_manifest_var:\t\t\t\t; variant files : count, then count × (size, CRC32), then name")
     for n in READS:
-        d = (ROOT / "orig/gog" / n).read_bytes()
+        if n not in variant_names:
+            continue
+        gog_d = (GOG / n).read_bytes()
+        alts = [(len(gog_d), zlib.crc32(gog_d))] + disk_alts[n]
+        seen = set()
+        unique = []
+        for pair in alts:
+            if pair not in seen:
+                seen.add(pair)
+                unique.append(pair)
+        q = '"' + n.replace("/", '",92,"') + '"'
+        L.append(f"\tdc.w\t{len(unique)}\t\t\t; {n}")
+        for sz, crc in unique:
+            L.append(f"\tdc.l\t{sz},${crc:08x}")
+        L.append(f"\tdc.b\t{q},0")
+        L.append("\teven")
+    L.append("\tdc.w\t0\t\t\t\t; end of variants")
+
+    L.append("cv_manifest:\t\t\t\t; common files : (size, CRC32, name)")
+    for n in READS:
+        if n in variant_names:
+            continue
+        d = (GOG / n).read_bytes()
         q = '"' + n.replace("/", '",92,"') + '"'
         L.append(f"\tdc.l\t{len(d)},${zlib.crc32(d):08x}")
         L.append(f"\tdc.b\t{q},0")

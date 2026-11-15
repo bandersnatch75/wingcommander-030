@@ -1897,8 +1897,9 @@ cv_image:
 .wl:	rts
 
 ; --- recognition of the copy (docs/diffusion.md E4) ---------------------------------------------------------
-; -> d0 = 0, or the address of the message that names the file : each file the converter reads (cv_manifest :
-; size, CRC32, name), read whole in cv_file, its size and CRC32 compared.
+; -> d0 = 0, or the address of the message that names the file.
+; Two phases : cv_manifest_var (files that differ between the GOG and disk versions, with multiple accepted
+; fingerprints per file), then cv_manifest (files identical across versions, one fingerprint each).
 cv_check:
 	movem.l	d1-d7/a0-a6,-(sp)
 	lea	cv_crc,a1		; the table of the CRC32 (polynomial $edb88320, reflected)
@@ -1913,7 +1914,61 @@ cv_check:
 	addq.w	#1,d1
 	cmp.w	#256,d1
 	bne.s	.t
-	lea	cv_manifest,a4
+
+	; phase 1 : variant files (cv_manifest_var : count.w, count × (size.l, crc32.l), name, 0 ; end : count = 0)
+	lea	cv_manifest_var,a4
+.vf:	moveq	#0,d7
+	move.w	(a4)+,d7		; count of accepted fingerprints
+	beq.s	.vc			; 0 = end of variants
+	move.l	a4,a6			; a6 = start of fingerprint pairs
+	move.l	d7,d4			; d4 = count (saved)
+	lsl.w	#3,d7			; count * 8 bytes per pair
+	lea	(a4,d7.w),a4		; skip pairs -> name
+	move.l	a4,a3			; name
+.vs:	tst.b	(a4)+
+	bne.s	.vs
+	move.l	a4,d0
+	addq.l	#1,d0
+	and.w	#-2,d0
+	move.l	d0,a4			; a4 = next entry
+	clr.b	cv_kept
+	move.l	a3,a0
+	moveq	#0,d0
+	move.l	#CV_FILE_MAX,d1
+	lea	cv_file,a1
+	bsr	cv_read
+	tst.l	d0
+	bmi	.miss
+	move.l	d0,d5			; d5 = actual file size
+	; compute CRC32 of the file
+	lea	cv_file,a0
+	lea	cv_crc,a1
+	moveq	#-1,d0
+	moveq	#0,d2
+	move.l	d5,d7			; d7 = byte counter for the CRC loop
+.vc1:	move.b	(a0)+,d2
+	eor.b	d0,d2
+	lsr.l	#8,d0
+	move.l	(a1,d2.w*4),d3
+	eor.l	d3,d0
+	subq.l	#1,d7
+	bne.s	.vc1
+	not.l	d0			; d0 = actual CRC32, d5 = actual size
+	; check (d5, d0) against each accepted (size, CRC32) pair at a6
+	move.l	a6,a0
+	move.l	d4,d7			; d7 = count (from d4)
+.va:	cmp.l	(a0)+,d5		; size
+	bne.s	.vn
+	cmp.l	(a0)+,d0		; CRC32
+	beq.s	.vf			; match -> next variant file
+	bra.s	.va2
+.vn:	addq.l	#4,a0			; skip CRC32
+.va2:	subq.w	#1,d7
+	bne.s	.va
+	bra.s	.bad			; no fingerprint matched
+
+	; phase 2 : common files (cv_manifest : size.l, crc32.l, name, 0 ; end : size = -1)
+.vc:	lea	cv_manifest,a4
 .f:	move.l	(a4)+,d5		; size
 	bmi.s	.ok
 	move.l	(a4)+,d6		; CRC32
@@ -1924,7 +1979,7 @@ cv_check:
 	addq.l	#1,d0
 	and.w	#-2,d0
 	move.l	d0,a4
-	clr.b	cv_kept			; (cv_file no longer holds the file kept by cv_load)
+	clr.b	cv_kept
 	move.l	a3,a0
 	moveq	#0,d0
 	move.l	#CV_FILE_MAX,d1
@@ -1964,7 +2019,7 @@ cv_check:
 .r:	movem.l	(sp)+,d1-d7/a0-a6
 	rts
 cv_t_miss:	dc.b	" missing",0
-cv_t_bad:	dc.b	" is not the one of the GOG version",0
+cv_t_bad:	dc.b	" : unrecognised version",0
 
 cv_n_tm:	dc.b	"TM.DRV",0
 cv_n_pal:	dc.b	"GAMEDAT",92,"GAME.PAL",0

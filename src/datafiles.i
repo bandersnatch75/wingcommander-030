@@ -173,8 +173,11 @@ images_load:
 	move.w	#$42,-(sp)
 	trap	#1
 	lea	10(sp),sp
-	cmp.l	#DF_IMAGES,d0
-	bne	.close
+	cmp.l	#DF_IMAGES,d0		; file size <= max (GOG or disk variant)?
+	bhi	.close
+	tst.l	d0
+	beq	.close
+	move.l	d0,df_images_sz
 	clr.w	-(sp)			; Fseek(0, handle, from the start)
 	move.w	d6,-(sp)
 	clr.l	-(sp)
@@ -184,12 +187,12 @@ images_load:
 	tst.b	img_low
 	bne.s	.hdr
 	move.l	images_ptr,-(sp)	; Fread(handle, size, place)
-	move.l	#DF_IMAGES,-(sp)
+	move.l	df_images_sz,-(sp)
 	move.w	d6,-(sp)
 	move.w	#$3f,-(sp)
 	trap	#1
 	lea	12(sp),sp
-	cmp.l	#DF_IMAGES,d0
+	cmp.l	df_images_sz,d0
 	bne.s	.close
 	bsr.s	.cl
 	moveq	#0,d0
@@ -272,6 +275,7 @@ data_install:
 	move.l	(a4)+,d5		; size
 	move.l	(a4)+,a2		; converter
 	ifd	DISPLAY
+	move.l	a5,d4			; (d4 = original place ; 0 for IMAGES.DAT)
 	move.l	a5,d0
 	bne.s	.pl
 	bsr	images_out		; (IMAGES.DAT : a5 = its place)
@@ -287,9 +291,19 @@ data_install:
 	jsr	(a2)
 	ifd	DISPLAY
 	bsr	images_out_end
-	endc
+	tst.l	d4			; IMAGES.DAT (place was 0) : its size varies (GOG / disk)
+	bne.s	.ck
+	tst.l	d0
+	ble	.bad
+	cmp.l	d5,d0
+	bhi	.bad
+	move.l	d0,df_images_sz
+	bra.s	.cv
+.ck:	endc
 	cmp.l	d5,d0
 	bne	.bad
+	ifd	DISPLAY
+.cv:	endc
 	pea	df_t_ok(pc)
 	move.w	#9,-(sp)
 	trap	#1
@@ -306,6 +320,7 @@ data_install:
 	move.l	a5,d0
 	bne.s	.wp
 	move.l	images_ptr,a5		; (IMAGES.DAT : written as it went if there is no room for it)
+	move.l	df_images_sz,d5		; (its actual size, not the maximum)
 	tst.b	img_low
 	bne.s	.wf
 .wp:
@@ -492,6 +507,7 @@ payload:	ds.b	DF_STATE
 data_mission:	ds.b	DF_MISSION
 	ifd	DISPLAY
 images_ptr:	ds.l	1		; IMAGES.DAT, whole (0 : the cache)
+df_images_sz:	ds.l	1		; its actual size (GOG or disk variant)
 img_low:	ds.b	1		; not enough memory for it
 	even
 	endc
