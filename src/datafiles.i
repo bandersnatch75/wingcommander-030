@@ -21,7 +21,13 @@ data_load:
 	move.w	mt_line,df_row		; (the installation's lines, its messages : one empty line below the
 	addq.w	#1,df_row		;  screen of the machine)
 	endc
-	move.w	#2,-(sp)		; Dsetdrv(C:) : --auto may leave the drive on A:
+	move.w	#$19,-(sp)		; Dgetdrv : the program's drive (the player's hard disk, not always C:)
+	trap	#1
+	addq.l	#2,sp
+	cmp.w	#2,d0
+	bge.s	.drv			; already on a hard drive (>= C:)
+	move.w	#2,d0			; --auto may leave the drive on A: : fall back to C:
+.drv:	move.w	d0,-(sp)		; Dsetdrv
 	move.w	#$0e,-(sp)
 	trap	#1
 	addq.l	#4,sp
