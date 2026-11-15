@@ -1578,36 +1578,57 @@ cv_images:
 .blocks:
 	lea	cv_iblocks,a2
 .bf:	move.w	(a2)+,d5		; file
-	bmi.s	.bok
+	bmi.s	.bsm
 	move.w	d5,d0
 	bsr	cv_fname
 	lea	cv_iname,a1
 .bn:	move.b	(a0)+,(a1)+
 	bne.s	.bn
+	bsr	.bentry
+	bmi.s	.ber
+	bra.s	.bf
+.bsm:	lea	cv_sm_iblocks,a2	; SM files (name inline)
+.sf:	move.w	(a2)+,d5
+	bmi.s	.bok
+	lea	cv_iname,a1
+.sn:	move.b	(a2)+,(a1)+
+	bne.s	.sn
+	move.l	a2,d0
+	addq.l	#1,d0
+	bclr	#0,d0
+	move.l	d0,a2
+	bsr	.bentry
+	bmi.s	.ber
+	bra.s	.sf
+.bok:	moveq	#0,d0
+	rts
+.ber:	moveq	#-1,d0
+	rts
+.bentry:
 	move.w	(a2)+,d4		; count, or -1 : all
 	bpl.s	.bl
 	lea	cv_iname,a0
 	bsr	cv_entries
 	tst.l	d0
-	bmi.s	.ber
+	bmi.s	.bter
 	move.w	d0,d4
 	moveq	#0,d3			; (blocks 0 to n - 1)
 	bra.s	.ba2
 .ba:	move.w	d3,d0
 	bsr	.one
-	bmi.s	.ber
+	bmi.s	.bter
 	addq.w	#1,d3
 .ba2:	dbra	d4,.ba
-	bra.s	.bf
+	moveq	#0,d0
+	rts
 .bl:	bra.s	.bl2
 .bl1:	move.w	(a2)+,d0
 	bsr	.one
-	bmi.s	.ber
+	bmi.s	.bter
 .bl2:	dbra	d4,.bl1
-	bra.s	.bf
-.bok:	moveq	#0,d0
+	moveq	#0,d0
 	rts
-.ber:	moveq	#-1,d0
+.bter:	moveq	#-1,d0
 	rts
 ; d0.w = block of the file cv_iname (number d5) : counted (d6 = 0) or written -> N = 1 on an error
 .one:	movem.l	d0-d5/a0-a2,-(sp)

@@ -27,8 +27,8 @@ READS = ["WC.EXE"] + ["GAMEDAT/" + n for n in (
     "MIDGAME.V00 MIDGAME.V01 MIDGAME.V02 MIDGAME.V03 MIDGAME.V04 MIDGAME.V05 MIDGAME.V06 MIDGAME.V07 MIDGAME.V08 "
     "MODULE.000 MODULE.001 MODULE.002 MUSIC.MID OBJECTS.VGA "
     "PCSHIP.V00 PCSHIP.V04 PCSHIP.V05 PILOTANM.VGA PLANETS.VGA RECROOM.VGA SCRAMBLE.VGA "
-    "SHIP.V06 SHIP.V08 SHIPTYPE.V00 SHIPTYPE.V01 SHIPTYPE.V02 SHIPTYPE.V03 SHIPTYPE.V09 SHIPTYPE.V10 "
-    "SHIPTYPE.V11 SHIPTYPE.V12 SHIPTYPE.V29 STRAX.DRV SUPERTM.DRV TALKING.VGA TITLE.VGA TM.DRV WINGLDR.TIM WINGMEN.VGA").split()]
+    "SHIP.V06 SHIP.V08 SHIP.V19 SHIPTYPE.V00 SHIPTYPE.V01 SHIPTYPE.V02 SHIPTYPE.V03 SHIPTYPE.V09 SHIPTYPE.V10 "
+    "SHIPTYPE.V11 SHIPTYPE.V12 SHIPTYPE.V14 SHIPTYPE.V29 STRAX.DRV SUPERTM.DRV TALKING.VGA TITLE.VGA TM.DRV WINGLDR.TIM WINGMEN.VGA").split()]
 
 
 def ops():
@@ -124,6 +124,13 @@ def main():
     L.append("cv_iblocks:")
     for f, lst in MI.BLOCKS.items():
         L.append(f"\tdc.w\t{f},-1" if lst is None else f"\tdc.w\t{f},{len(lst)}," + ",".join(map(str, lst)))
+    L.append("\tdc.w\t-1")
+    L.append("cv_sm_iblocks:\t\t\t\t; SM files (name inline)")
+    for (f, fname), lst in MI.SM_BLOCKS.items():
+        L.append(f"\tdc.w\t{f}")
+        L.append(f'\tdc.b\t"{fname}",0')
+        L.append("\teven")
+        L.append(f"\tdc.w\t-1" if lst is None else f"\tdc.w\t{len(lst)}," + ",".join(map(str, lst)))
     L.append("\tdc.w\t-1")
     L.append("cv_manifest:\t\t\t\t; (size, CRC32, name)")
     for n in READS:
