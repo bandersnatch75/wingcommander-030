@@ -13,7 +13,8 @@
 ; presses within [84C0] ticks). Time : ticks at 60 Hz (clock50 x 6 / 5). Joystick (class 6,
 ; callbacks of 0xcfc) : not used ; port A's joypad as keys held (ent_pad) : directions = arrows, A =
 ; Space (fire), B = Return (missile), C = Tab (afterburner), Option = N (map), keypad 0-9 = 0-9 (radio),
-; * = keypad - (slower), # = keypad + (faster), Pause = P (the pause). The joystick of port 1 (IKBD : joy1)
+; * = keypad - (slower), # = keypad + (faster). Pause = P on non-accelerated machines only (false reads
+; on some accelerated Falcons). The joystick of port 1 (IKBD : joy1)
 ; likewise : directions = arrows, fire = Space (a digital stick : the keyboard's stick, held arrows, not the
 ; original's analog one).
 

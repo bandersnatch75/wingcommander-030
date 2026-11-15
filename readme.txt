@@ -134,7 +134,7 @@ Those of the PC version (see its manual): keyboard and mouse. The main ones:
   Alt X                     quit to the desktop, at any moment
 
 Joypad on port A (Falcon): directions = arrows, A = fire, B = missile,
-C = afterburner, Option = map, Pause = pause, keypad 0-9 = radio,
+C = afterburner, Option = map, keypad 0-9 = radio,
 * / # = slower / faster.
 
 Joystick (Atari, the port next to the mouse): directions = arrows, fire =
