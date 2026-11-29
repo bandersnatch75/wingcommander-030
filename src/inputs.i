@@ -165,6 +165,7 @@ ent_redo:
 ; Port A's joypad (read_pad) -> ent_vk : the keys it holds (Atari codes).
 ent_pad:
 	movem.l	d0-d2/a0-a1,-(sp)
+	bsr	ikbd_check		; (joy1 asked again after an overrun : ikbd.i ; ent_joy reads it)
 	ifd	JOY_SIM			; (test VOLJS : port 1's packets simulated, by clock50 ticks : 1500-1999 left,
 	bsr	clock50			;  2000-2149 fire, 2150-2399 up + right)
 	move.l	d0,d1

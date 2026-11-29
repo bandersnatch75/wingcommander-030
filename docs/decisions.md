@@ -2254,3 +2254,31 @@ in `CLAUDE.md` (Architecture decisions).
   each line 38 columns at most (the TT's 40-column screen cut the file's name before) ; "Press a key to return to the
   desktop." added under a bad copy's message (it waited for a key without saying so). Hatari, Falcon and TT : a
   clean install (the same files), GAME.PAL missing.
+
+## 2026-11-29 : the joysticks' state asked of the IKBD (from Dangerous Racing, atari-port-kit b9e6344)
+- **Dangerous Racing's testers** (real Falcon, TOS 4.04) : a direction left held in `joy1` (its title's mode moved
+  by itself, the arrows did nothing, until a joystick fire). The IKBD's joystick events only tell changes ; one lost
+  in an ACIA overrun (`ikbd_irq` drops the packet in progress : here the mouse with the MT-32's music, 2026-10-30)
+  leaves the last direction until the next event. `ikbd.i` is the kit's : the same gap here.
+- **ikbd.i** as the kit's (the game's style kept) : the answer `$fd joy0 joy1` and joystick 0's `$fe` parsed (`joy0`,
+  new, unused by the game : the mouse is on port 0) ; the overrun sets `ikbd_lost` ; `ikbd_resync` sends `$16`
+  (Ikbdws, d0-d2/a0-a2 kept : TOS 4.04's XBIOS) ; `ikbd_check` calls it when `ikbd_lost` is set (`controls_read`,
+  DEMO.PRG only).
+- **Where the game reads the joystick** : only in flight (`ent_pad`, inputs.i, at each step of the input module, and
+  the pause's wait, `pause_wait`). The menus (title, bar, barracks, briefings, scenes) read the mouse and the keys,
+  never `joy1`. So : `ikbd_resync` after `install_ikbd` / `enable_mouse` (main) and at the start of each flight
+  (`fly`, both versions : the TrainSim and the missions, after their loadings), not in the menus ; `ikbd_check` in
+  `ent_pad` (before `ent_joy`) and in `pause_wait`'s `.pad` (a direction left held kept the pause waiting for its
+  release). Never from an interrupt (`ent_pad_vbl`, the VBL's sampling, unchanged). DEMO.PRG (the kit's skeleton) :
+  `ikbd_resync` after `install_ikbd`. PROTO*.PRG : no joystick, unchanged.
+- **The mouse and the MIDI** : `$16` changes no IKBD mode (the relative mouse of `enable_mouse` stays) ; it goes
+  out through Ikbdws like `$08`, the MIDI ACIA's part of `ikbd_irq` untouched.
+- **Checked under Hatari** (which answers `$16`, never overruns) : `make` ; the title menu by the keyboard (S : the
+  TrainSim, the flight, the high score : as before the change, `keyhold.sh`), by the mouse (a double click on
+  "Start Secret Missions" after the resync : the SM choice, Esc : back), with MT-32 chosen (3) then S : the same
+  screens as the previous version. Throwaway builds of `VOLA.PRG` (`AUTOTEST`) with `joy1` set to right just before
+  `fly`'s `ikbd_resync`, `joy1` and the stick (C3AA-C3AE) traced at each step (`memtrace.sh`) : with the resync,
+  `joy1` 0 from the first step and the stick as in the control (its left / right axis, C3AC, 0 until the
+  autotest's right arrow, VBL 700) ; without it, `joy1` 8 throughout and that axis at the end notch (9, then 8)
+  from VBL 450 : the ship turns right by itself. The AUTOTEST's captures move by a few VBLs from run to run (the loadings) : compared by the trace, not
+  to the pixel. Not checked : the mouse's moves after `$16` (Hatari headless cannot move it), the real machine (F6).

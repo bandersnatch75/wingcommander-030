@@ -117,6 +117,7 @@ main:
 	move.l	#ent_pad_vbl,cmd_poll	; (the joypad sampled at each VBL : inputs.i)
 	bsr	install_ikbd
 	bsr	enable_mouse
+	bsr	ikbd_resync		; (the joysticks' state from the start : ikbd.i)
 	move.l	a6,screen_front		; two true colour screens
 	ifd	SCREEN8
 	move.l	palette_addr,a0		; system palette kept, given back at the exit (like Beast,
@@ -1035,7 +1036,8 @@ pause_wait:
 	add.l	d0,fly_ticks
 	movem.l	(sp)+,d0-d7/a0-a6
 	rts
-.pad:	bsr	read_pad		; -> Z = 0 if the joypad of port A or the joystick is pressed (directions,
+.pad:	bsr	ikbd_check		; (the joystick asked again after an overrun : ikbd.i)
+	bsr	read_pad		; -> Z = 0 if the joypad of port A or the joystick is pressed (directions,
 	bsr	ent_joy			;  buttons, keypad)
 	moveq	#0,d0
 	move.b	pad,d0
@@ -1862,7 +1864,8 @@ campaign_pos:
 ; (AUTOTEST) : a turn every two ticks (25 steps/s).
 	ifnd	FIXED_RATE
 fly:
-	bsr	clock50
+	bsr	ikbd_resync		; (a joystick's event lost on the way here, loadings : ikbd.i ; the flight
+	bsr	clock50			;  is the only place that reads it, with the pause)
 	move.l	d0,last
 	clr.l	credit
 	move.l	#RATE_MIN,cost_last
@@ -1956,6 +1959,7 @@ fly:
 	bra	.render
 	else
 fly:
+	bsr	ikbd_resync		; (as above)
 	bsr	clock50
 	move.l	d0,last
 .loop:

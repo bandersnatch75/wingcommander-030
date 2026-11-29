@@ -80,6 +80,7 @@ Prepared by `scripts/kit-test.sh` in `kit-test/` (to copy into a single folder o
 | F3 | Keyboard | keys of the game, Esc | as in Hatari | - |
 | F4 | Mouse in the flight (`VOL.PRG`) | move the mouse : the yellow cursor follows, the white point of the stick (frame at the bottom left) moves away ; left button : fire (yellow points) ; right button held : roll (red bar) ; double click : afterburner | relative mouse active despite the joystick mode (`enable_mouse` : IKBD command `$08` after `$14`) ; **not simulated under Hatari without a window** | - |
 | F5 | Keyboard in the flight (`VOL.PRG`) | 1 to 4 in the first 2 seconds (opponent), then arrows, numeric keypad (7 8 9 4 5 6 1 2 3 0 .), Del / Ins, + / -, Tab, Space, Return, Shift held, Esc | stick (frame at the bottom left) as in `VOLA.PRG` ; Return : decoy ; Esc : end message | - |
+| F6 | No joystick direction left held (`ikbd_resync`, IKBD `$16` ; since 2026-11-29, from Dangerous Racing) | `WINGFALC.PRG` with the MT-32 then the AdLib : from the desktop, move the joystick and the mouse through the loadings, the menus, the bar ; then a TrainSim and a mission flown without touching the joystick, the pause (P) left by a key | in flight the ship does not turn by itself, the arrows answer at once ; the pause ends ; the mouse still moves the cursor in the menus and in flight (F4), the music unchanged (a lost joystick event left a direction held : Dangerous Racing's testers, TOS 4.04) | - |
 
 ## G. Accelerator card (CT60 / CT63, 68060)
 
