@@ -150,6 +150,7 @@ ct_files:	dc.b	"MODULE.000",0,"BRIEFING.000",0,"MUSIC.MID",0,"STRAX.DRV",0,"WING
 
 	include	"convert.i"
 	include	"datasizes.i"
+	include	"view_vectors.i"
 
 	section	bss
 ct_state:	ds.b	$10000

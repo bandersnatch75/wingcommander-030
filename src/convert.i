@@ -49,17 +49,28 @@ cv_read:
 
 ; a0 = the segment (64 KB) -> d0 = 0, or the address of the error's message : the starting state (make_vol.py) :
 ; the DGROUP of WC.EXE, the operations of state_falcon (cv_ops), the table of the files from
-; INSTALL.DAT, then the 68000 order (cv_smap).
+; INSTALL.DAT, then the 68000 order (cv_smap), then the vectors of the views (9F5A, A242 : computed,
+; view_vectors.i, as state_falcon ; state_start writes them again, for a STATE.DAT of 1.0.8 or older).
 cv_state:
 	bsr	cv_segment
 	tst.l	d0
 	bne.s	.f
-	movem.l	d6-d7/a5,-(sp)
+	movem.l	d6-d7/a1-a2/a5,-(sp)
 	move.l	a0,a5
 	moveq	#0,d6
 	move.l	#$10000,d7
 	bsr	cv_swap
-	movem.l	(sp)+,d6-d7/a5
+	lea	vv_right,a1
+	lea	$9F5A(a5),a2
+	move.w	#62*3-1,d6
+.v1:	move.l	(a1)+,(a2)+
+	dbra	d6,.v1
+	lea	vv_top,a1
+	lea	$A242(a5),a2
+	move.w	#62*3-1,d6
+.v2:	move.l	(a1)+,(a2)+
+	dbra	d6,.v2
+	movem.l	(sp)+,d6-d7/a1-a2/a5
 	moveq	#0,d0
 .f:	rts
 

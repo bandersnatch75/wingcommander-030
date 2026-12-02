@@ -343,7 +343,7 @@ build/tests/VOLBV.PRG: $(VOL_DEPS)
 # BORDT : colour of the border in true colour on a real Falcon (test V5)
 build/tests/BORDT.PRG: src/border_t.s src/falcon.i
 # CONVT : test of the 68030 converter (src/convert.i ; scripts/conv_test.sh : CONV\*.DAT against WCDATA\*.DAT)
-build/tests/CONVT.PRG: src/convt.s src/convert.i build/data/convtab.i build/data/datasizes.i
+build/tests/CONVT.PRG: src/convt.s src/convert.i build/data/convtab.i build/data/datasizes.i build/data/view_vectors.i
 build/data/convtab.i: tools-py/wc/make_convtab.py tools-py/wc/start_state.py tools-py/wc/state68.py tools-py/wc/make_images.py tools-py/wc/make_mission.py
 	$(PY) tools-py/wc/make_convtab.py
 # the data of the player's copy, read at the start (src/datafiles.i) : WCDATA\*.DAT and their sizes
