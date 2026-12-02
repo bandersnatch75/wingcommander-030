@@ -1,6 +1,6 @@
 ==============================================================================
             Wing Commander 030 - Atari Falcon030 and TT030 port
-                          version 1.0.7 (test version)
+                          version 1.0.8 (test version)
 ==============================================================================
 
 Wing Commander 030 is an unofficial, non-commercial port of Wing Commander
@@ -129,6 +129,7 @@ Those of the PC version (see its manual): keyboard and mouse. The main ones:
                             default; F10 again: off)
   Ctrl + / Ctrl -           one frame in 1 to 5 drawn
   Ctrl V                    the version
+  Ctrl I                    invulnerability, for testing (again: off)
   Esc                       skip a scene; in the TrainSim: end it; in flight:
                             close the radio's menu
   Alt X                     quit to the desktop, at any moment
