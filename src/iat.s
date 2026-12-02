@@ -374,6 +374,7 @@ data_mission:
 
 	section	bss
 speed_limiter:	ds.b	1		; (loop.i)
+cheat_invul:	ds.b	1		; (loop.i, combat.i)
 campaign_num:	ds.w	1		; (mission.i : 0 Vega for the tests)
 op:		ds.w	1
 snap:		ds.w	1

@@ -2508,7 +2508,11 @@ p_damage:
 	move.l	a0,a2			; d
 	move.w	d5,d7
 	add.w	d7,d7
-	tst.w	$ba(a5)
+	tst.w	d5			; cheat : invulnerability of the player (F11)
+	bne.s	.inv
+	tst.b	cheat_invul
+	bne	.zero
+.inv:	tst.w	$ba(a5)
 	bne	.a
 	tst.w	d5
 	beq	.zero
