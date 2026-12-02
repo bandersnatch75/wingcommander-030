@@ -47,7 +47,8 @@ PA_CH_VSLIDE:	rs.w	1	; volume slide parameter (Axx / 5xx / 6xx)
 PA_CH_FTUNE:	rs.w	1	; finetune (0-15)
 PA_CH_EFFECT:	rs.w	1	; current effect number (0-$f, for per-tick)
 PA_CH_EPARAM:	rs.w	1	; current effect parameter
-PA_CH_SIZE:	rs.w	0	; = 56
+PA_CH_ONCE:	rs.w	1	; sound effect played once : off at its end, no loop (0 : MOD voices)
+PA_CH_SIZE:	rs.w	0	; = 58
 
 ; Sample info (31 entries)
 		rsreset
@@ -850,7 +851,14 @@ pa_dsp_tick:
 .inact:	moveq	#0,d0			; inactive : ctrl = 0
 	bsr	pa_dsp_write
 	bra	.nv
-.act:	moveq	#6,d5			; ctrl = active + streamed
+.act:
+	ifd	SFX_TRACE		; (-DSFX_TRACE : ticks of a sound effect voice playing, $3e4)
+	cmp.l	#sfx_bin,a3
+	bne.s	.atr
+	addq.w	#1,$3e4.w
+.atr:
+	endc
+	moveq	#6,d5			; ctrl = active + streamed
 	tst.w	PA_CH_START(a4)
 	beq.s	.ns
 	bset	#0,d5			; start bit
@@ -944,6 +952,14 @@ pa_dsp_tick:
 	addq.l	#1,a0
 	subq.l	#1,d3
 	bne.s	.oct
+	ifd	SFX_TRACE		; (a sound effect voice at its end : looped, or silenced if played once, $3e0)
+	cmp.l	#sfx_bin,a3
+	bne.s	.ltr
+	addq.w	#1,$3e0.w
+.ltr:
+	endc
+	tst.w	PA_CH_ONCE(a4)
+	bne.s	.sil
 	move.l	PA_CH_LOOP(a4),a0	; end : loop
 	cmp.l	a3,a0			; bounds check on loop pointer
 	blo.s	.lbad
@@ -954,6 +970,17 @@ pa_dsp_tick:
 	bne.s	.oct
 	moveq	#2,d3			; safety : LLEN = 0 should not happen
 	bra.s	.oct
+.sil:	clr.w	PA_CH_ACT(a4)		; a sound effect played once is over : silence to the end of the
+.sb:	lsl.l	#8,d1			;  tick (zero bytes), the voice off from the next one
+	subq.w	#1,d2
+	bne.s	.sp
+.att3:	btst	#1,PA_ISR.w
+	beq.s	.att3
+	move.l	d1,PA_DATA.w
+	moveq	#0,d1
+	moveq	#3,d2
+.sp:	subq.l	#1,d4
+	bpl.s	.sb
 .foct:	cmp.w	#3,d2
 	beq.s	.fm
 .dec:	lsl.l	#8,d1
@@ -1221,9 +1248,22 @@ pa_sfx_lookup:
 .nf:	moveq	#-1,d0
 	rts
 
-; d0.w = SFX index, d1.w = volume (0-127), d2.w = pan (0-127) -> start SFX on voices 4+5
+; d0.w = SFX index, d1.w = volume (0-127), d2.w = pan (0-127), d3.w = 1 looped (held until stopped),
+; 0 played once -> start SFX on voices 4+5
 pa_sfx_start:
-	movem.l	d3-d5/a0-a2,-(sp)
+	movem.l	d3-d6/a0-a2,-(sp)
+	ifd	SFX_TRACE		; (sound effects started, $3e2 ; the last one's index, $3e6)
+	addq.w	#1,$3e2.w
+	move.w	d0,$3e6.w
+	tst.w	d3			; (looped ones, $3e8 ; the last one's index, $3ea)
+	beq.s	.tro
+	addq.w	#1,$3e8.w
+	move.w	d0,$3ea.w
+.tro:
+	endc
+	tst.w	d3
+	seq	d6			; d6 = once
+	ext.w	d6
 	lea	sfx_bin,a0
 	move.l	a0,a1
 	addq.l	#4,a1
@@ -1267,6 +1307,7 @@ pa_sfx_start:
 	move.w	#SFX_PERIOD,PA_CH_PERIOD(a1)
 	move.w	d3,PA_CH_VOL(a1)
 	clr.w	PA_CH_EFFECT(a1)
+	move.w	d6,PA_CH_ONCE(a1)
 	move.w	#1,PA_CH_START(a1)
 	move.w	#1,PA_CH_ACT(a1)
 	; Voice 5 (right)
@@ -1281,9 +1322,10 @@ pa_sfx_start:
 	move.w	#SFX_PERIOD,PA_CH_PERIOD(a1)
 	move.w	d5,PA_CH_VOL(a1)
 	clr.w	PA_CH_EFFECT(a1)
+	move.w	d6,PA_CH_ONCE(a1)
 	move.w	#1,PA_CH_START(a1)
 	move.w	#1,PA_CH_ACT(a1)
-	movem.l	(sp)+,d3-d5/a0-a2
+	movem.l	(sp)+,d3-d6/a0-a2
 	rts
 
 pa_sfx_stop:
@@ -1349,8 +1391,23 @@ pa_sfx_8465:
 	addq.w	#1,$3c4.w		; count successful lookups
 	move.w	d0,$3c6.w		; last SFX index
 	endc
-	move.w	d3,d1			; volume
+	moveq	#0,d5			; looped : a record of the chain held (flag 4) or played again
+	moveq	#0,d6			;  (8), as music.i's mu_b1e6 ; else played once (flag 1 : the next
+	move.w	(sp),d6			;  record)
+	lea	(a5,d6.l),a1
+	moveq	#SFX_TABLE_COUNT-1,d6
+.ch:	moveq	#$c,d1
+	and.b	(a1),d1
+	bne.s	.lp
+	btst	#0,(a1)
+	beq.s	.go
+	addq.l	#8,a1
+	dbra	d6,.ch
+	bra.s	.go
+.lp:	moveq	#1,d5
+.go:	move.w	d3,d1			; volume
 	move.w	d4,d2			; pan
+	move.w	d5,d3			; looped
 	bsr	pa_sfx_start
 	moveq	#0,d0
 	move.w	(sp)+,d0		; handle = DGROUP record offset
@@ -1401,6 +1458,7 @@ pa_8a88:
 	move.w	#SFX_TAP,d0
 	moveq	#64,d1			; volume
 	moveq	#$40,d2			; center pan
+	moveq	#0,d3			; played once
 	bsr	pa_sfx_start
 	moveq	#0,d0
 	rts
