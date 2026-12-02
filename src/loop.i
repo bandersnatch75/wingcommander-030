@@ -1109,9 +1109,11 @@ F_6347:
 	endc
 	bra	.b6
 	endc
-.kinv:	cmp.w	#$57,d5			; F11 : invulnerability cheat (debug)
-	bne	.k9
+.kinv:	cmp.w	#$17,d5			; Ctrl I : invulnerability cheat (debug ; F11 is Hatari's full screen,
+	bne	.k9			;  and the Atari keyboard has no F11)
 	tst.w	d4
+	beq	.b6
+	tst.b	bc_keyboard
 	beq	.b6
 	tst.b	cheat_invul
 	seq	d0
@@ -1170,7 +1172,7 @@ AP_KEY	equ	$1e
 	endc
 .campagne:				; (1-9, E, A, S, H, C, V, B, N, M, F1-F9, F12)
 	dc.b	2,3,4,5,6,7,8,9,10,$12,AP_KEY,$1f,$23,$2e,$2f,$30,$31,$32
-	dc.b	$3b,$3c,$3d,$3e,$3f,$40,$41,$42,$43,$57,$58,0
+	dc.b	$3b,$3c,$3d,$3e,$3f,$40,$41,$42,$43,$58,0
 .cons:	dc.b	$c,-1,$4a,-1,$d,1,$4e,1,0
 	ifnd	FIXED_RATE
 sl_on:	dc.b	"SPEED LIMITER ON",0
