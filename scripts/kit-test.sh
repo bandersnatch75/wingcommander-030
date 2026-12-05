@@ -30,6 +30,7 @@ cp "$ROOT"/build/tests/PROTO16.PRG "$ROOT"/build/tests/PROTO8B.PRG "$ROOT"/build
 # (images.bin included : data of the owner's GOG copy, personal kit, never distributed)
 mkdir -p "$OUT/WC"
 cp "$ROOT"/build/tests/OPLT.PRG "$ROOT"/build/tests/VOLAD.PRG "$OUT/WC/" 2>/dev/null	# (the OPL2 on the DSP : V34, V35)
+cp "$ROOT"/build/tests/SEQUENCE.PRG "$ROOT"/build/tests/BANCMEM.PRG "$OUT/WC/" || exit 1	# (V48 : the measures in a row -> RESULTS.TXT)
 cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/WING8.PRG "$ROOT"/build/tests/VOLA.PRG "$ROOT"/build/tests/VOLB.PRG \
    "$ROOT"/build/tests/VOLD.PRG "$ROOT"/build/tests/BORDT.PRG \
    "$ROOT"/build/tests/VOLB8.PRG "$ROOT"/build/tests/VOLBD.PRG \
@@ -52,7 +53,19 @@ Wing Commander - flight of the TrainSim with the real cockpit (tests V of TESTS.
 Standalone programs (no other file needed), Falcon 14 MB, RGB/TV then VGA.
 True colour screen by default (VOLB8 : 8 bits).
 
-First, since 2026-11-07 (kit of the evening) :
+First, since 2026-12-05 (evening) :
+V49 WING8.PRG : the band of coloured dashes jumping over the introduction (V48's video) : the 8-bit palette is now
+    written at the start of the VBL, never during the picture. The introduction (stars, "Design by..."), the menu,
+    a fight, in RGB then VGA : no more band, colours right (red flash on a hit too) ? Alt X : clean desktop.
+
+Done (2026-12-05) :
+V48 The 8-bit screen now converted by Kalms's routine (30 % cheaper) : which screen is faster ? SEQUENCE.PRG runs
+    alone (~4 min, touch nothing) VOLB, VOLB8, VOLMF, VOLMF8 and BANCMEM one after the other and writes their
+    results in RESULTS.TXT (this folder), then "Sequence done" : a key. Bare Falcon (CT60 off), RGB : run it, rename
+    RESULTS.TXT to RES030.TXT ; with the CT60 : run it again, rename it RES060.TXT ; bring back both.
+    Then WING8.PRG, a fight : the picture right (no block of 16 pixels shifted or left behind) ?
+
+Since 2026-11-07 (kit of the evening) :
 V47 WING8.PRG : the game (= VOL.PRG) with the 8-bit screen (256 colours) in place of the true colour ; the same
     data (WCDATA). Machine screen "VERSION - 256 COLOURS" ; play the same fight as with VOL.PRG : more fluid, the
     same, or slower ? Colours, red flash on a hit, radio texts right ? Then RGB and VGA ; Alt X : clean desktop.

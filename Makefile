@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Main program (to replace by the game) and test variants (build/tests/)
 GAME   := DEMO
-TESTS := WINGTT WING8 VOLTTAC VOLTTAN VOLTTMO VOLTTBR VOLTTMF VOLTTMS TTCOPYT CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3 VOLMFR VOLJN VOLJL VOLC2 VOLC3 VOLC4 VOLC5 VOLC6 VOLPF VOLMFP VOLPA VOLPM VOLPT VOLOF VOLMD VOLCN VOLEN VOLED VOLSV VOLLD VOLME VOLJS VOLJ0 VOLAD OPLT
+TESTS := SEQUENCE WINGTT WING8 VOLTTAC VOLTTAN VOLTTMO VOLTTBR VOLTTMF VOLTTMS TTCOPYT CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3 VOLMFR VOLJN VOLJL VOLC2 VOLC3 VOLC4 VOLC5 VOLC6 VOLPF VOLMFP VOLPA VOLPM VOLPT VOLOF VOLMD VOLCN VOLEN VOLED VOLSV VOLLD VOLME VOLJS VOLJ0 VOLAD OPLT
 
 all: build/$(GAME).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -107,7 +107,7 @@ VOL_DEPS := src/flight_game.s src/rate.i src/flight.i src/ia.i src/combat.i src/
 	src/ikbd.i src/falcon.i src/hardware.i build/data/datasizes.i src/datafiles.i src/convert.i build/data/convtab.i $(SCL_SRC) src/pilots.i \
 	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/scramble.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/savegame.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
 	src/music.i src/adlib.i src/sound.i src/paula.i build/data/music.bin build/data/sfx_tab.i \
-	build/data/c2p8.i build/data/view_vectors.i build/data/geom.dsp build/data/loader.boot
+	src/c2p_kalms.i build/data/view_vectors.i build/data/geom.dsp build/data/loader.boot
 # VOL (the game, WINGFALC.PRG of the releases) : on the 68030, the projection on the DSP, the instruments one
 #   frame in two, the right screen one of those in two, the red flash as a frame (docs/decisions.md 2026-10-31,
 #   2026-11-01)
@@ -372,8 +372,9 @@ build/data/states_combat.npz:
 build/data/c2p8.i: tools-py/c2p_gen.py
 	@mkdir -p build/data
 	$(PY) tools-py/c2p_gen.py $@
-build/tests/BANCMEM.PRG: src/utils/bancmem.s src/falcon.i build/data/c2p8.i
+build/tests/BANCMEM.PRG: src/utils/bancmem.s src/falcon.i build/data/c2p8.i src/c2p_kalms.i
 build/tests/RASTEST.PRG: src/utils/rastest.s src/falcon.i
+build/tests/SEQUENCE.PRG: src/utils/sequence.s
 
 # DSP56001 programs (a56) -> binary for Dsp_ExecProg + constants (build/data/<name>_dsp.i)
 build/data/%.dsp: src/%.a56 tools-py/dsp.py

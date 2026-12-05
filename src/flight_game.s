@@ -125,6 +125,7 @@ main:
 	move.w	#256-1,d0		; directly, never VsetRGB / VgetRGB)
 .ps:	move.l	(a0)+,(a1)+
 	dbra	d0,.ps
+	bsr	pal8_on			; (the game's palette : at the start of the VBL, display.i)
 	endc
 	ifd	SCREEN16
 	move.l	palette_addr,a0		; border of the screen to black (black_border) ; registers of the desktop
@@ -738,6 +739,7 @@ main_output	equ	*		; (ex_trap : the exit after an exception)
 .sd:
 	endc
 	ifd	SCREEN8
+	bsr	pal8_off
 	lea	pal_saved,a0		; (system palette given back)
 	move.l	palette_addr,a1
 	move.w	#256-1,d0

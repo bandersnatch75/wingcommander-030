@@ -1,10 +1,10 @@
 ; display.i - the game's index screen (disp_screen : 320 x 200, one byte per pixel, like the PC's
 ; VGA) shown by the Falcon, within the extents written since the previous conversion (ec_x0 / ec_x1,
 ; marked by pilots.i), only what changed (shadow copy disp_shadow).
-; - SCREEN8 (VOL's default) : 8-bit screen in interleaved planes ; changed blocks of 32 pixels
-;   converted by c2p8.i (kit : tools-py/c2p_gen.py) at the same offset ; the DAC's palette written
-;   to the Videl's registers at each change (and written again after each VBL by the program :
-;   disp_palette_write), with no reconversion. The Videl reads half as much as in true colour.
+; - SCREEN8 : 8-bit screen in interleaved planes ; the changed groups of 16 pixels converted by runs by
+;   c2p_kalms.i (Kalms's c2p1x1_8, ~10 times faster than c2p8.i) ; the DAC's palette written
+;   to the Videl's registers at the start of the VBL after each change (pal8_vbl ; asked again after
+;   each VBL by the program : disp_palette_write), with no reconversion. The Videl reads half as much as in true colour.
 ; - else (SCREEN16) : true colour, changed longs (4 pixels) converted to RGB565 ; palette
 ;   changed : the whole screen.
 ; To include after departure.i.
@@ -12,8 +12,11 @@
 	section	text
 
 	ifd	SCREEN8
-; a0 = screen (interleaved planes, 320 bytes per line : a block of 32 pixels in index and its two
-; groups of 16 pixels have the same offset)
+	include	"c2p_kalms.i"
+
+; a0 = screen (interleaved planes, 320 bytes per line : a group of 16 pixels in index has the same
+; offset in the planes). In each line's extent, the groups of 16 pixels changed (compared with the
+; shadow copy disp_shadow) : each run of them converted in one go by c2p_kalms.i.
 disp_convert:
 	movem.l	d2-d7/a2-a6,-(sp)
 	bsr	txm_clear		; (text mark pending)
@@ -22,68 +25,104 @@ disp_convert:
 	beq	.p
 	clr.w	disp_dac_change
 	bsr	disp_palette_tos
-.p:	move.l	(sp)+,a2		; screen
+.p:	move.l	(sp)+,c8_scr
+	move.l	disp_screen,c8_idx
+	move.l	#disp_shadow,c8_shd
+	move.l	#ec_x0,c8_ec
 	sf	c8_all
 	tst.b	c8_done			; first time : the whole screen
-	bne	.d
+	bne.s	.d
 	st	c8_done
 	st	c8_all
-.d:	move.l	disp_screen,a3		; lines : only the extent written (ec_x0 / ec_x1, by blocks
-	lea	disp_shadow,a4		; of 32 pixels)
-	lea	ec_x0,a5
+.d:	C2P_MASKS
 	move.w	#200-1,c8_y
-.y:	move.w	(a5),d0
+.y:	move.l	c8_ec,a5		; lines : only the extent written (ec_x0 / ec_x1)
+	move.w	(a5),d0
 	move.w	400(a5),d1
 	move.w	#$7FFF,(a5)
 	move.w	#-$8000,400(a5)
-	addq.l	#2,a5
+	addq.l	#2,c8_ec
 	tst.b	c8_all
 	beq.s	.y1
 	moveq	#0,d0
 	move.w	#319,d1
-.y1:	cmp.w	d0,d1
-	blt	.ny			; (nothing written)
-	tst.w	d0
+.y1:	tst.w	d0
 	bpl.s	.k0
 	moveq	#0,d0
 .k0:	cmp.w	#319,d1
 	ble.s	.k1
 	move.w	#319,d1
-.k1:	lsr.w	#5,d0
-	lsr.w	#5,d1
-	sub.w	d0,d1
-	bmi	.ny
-	move.w	d1,c8_x
-	movem.l	a2-a4,c8_line		; (start of the line)
-	lsl.w	#5,d0
-	add.w	d0,a2
+.k1:	cmp.w	d0,d1
+	blt	.ny			; (nothing written)
+	and.w	#-16,d0
+	or.w	#15,d1
+	addq.w	#1,d1
+	move.l	c8_idx,a3		; a3 = index, a4 = shadow, a5 = end of the extent
+	lea	(a3,d1.w),a5
 	add.w	d0,a3
+	move.l	c8_shd,a4
 	add.w	d0,a4
-.x:	tst.b	c8_all
-	bne	.cv
-	move.l	a3,a0			; block of 32 pixels changed ?
-	move.l	a4,a1
-	moveq	#8-1,d0
-.c:	cmpm.l	(a0)+,(a1)+
-	dbne	d0,.c
-	beq	.n
-.cv:	movem.l	(a3),d0-d7		; shadow updated
-	movem.l	d0-d7,(a4)
-	move.l	a3,a0
-	move.l	a2,a1
-	include	"c2p8.i"		; (32 pixels from a0 -> 0-31(a1) ; d0-d7/a6)
-.n:	lea	32(a2),a2
-	lea	32(a3),a3
-	lea	32(a4),a4
-	subq.w	#1,c8_x
-	bpl	.x
-	movem.l	c8_line,a2-a4
-.ny:	lea	320(a2),a2
-	lea	320(a3),a3
-	lea	320(a4),a4
+	tst.b	c8_all
+	beq.s	.g0
+	move.l	a3,a6			; (whole screen : one run)
+.al:	move.l	(a3)+,(a4)+
+	move.l	(a3)+,(a4)+
+	move.l	(a3)+,(a4)+
+	move.l	(a3)+,(a4)+
+	cmp.l	a3,a5
+	bne.s	.al
+	bra.s	.eol
+.g0:	sub.l	a6,a6			; a6 = start of the run of changed groups (0 : none)
+.g:	cmp.l	a3,a5
+	beq.s	.eol
+	move.l	(a3),d0
+	cmp.l	(a4),d0
+	bne.s	.chg
+	move.l	4(a3),d0
+	cmp.l	4(a4),d0
+	bne.s	.chg
+	move.l	8(a3),d0
+	cmp.l	8(a4),d0
+	bne.s	.chg
+	move.l	12(a3),d0
+	cmp.l	12(a4),d0
+	bne.s	.chg
+	move.l	a6,d0			; unchanged : the run before converted
+	bne.s	.cv
+	lea	16(a3),a3
+	lea	16(a4),a4
+	bra.s	.g
+.cv:	bsr.s	.run
+	bra.s	.g
+.chg:	move.l	a6,d0
+	bne.s	.in
+	move.l	a3,a6
+.in:	move.l	(a3)+,(a4)+		; shadow updated
+	move.l	(a3)+,(a4)+
+	move.l	(a3)+,(a4)+
+	move.l	(a3)+,(a4)+
+	bra.s	.g
+.eol:	move.l	a6,d0
+	beq.s	.ny
+	bsr.s	.run
+.ny:	add.l	#320,c8_idx
+	add.l	#320,c8_scr
+	add.l	#320,c8_shd
 	subq.w	#1,c8_y
 	bpl	.y
-.over:	movem.l	(sp)+,d2-d7/a2-a6
+	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+; the run a6 -> a3 converted to the screen (a6 cleared ; a3-a5 kept)
+.run:	movem.l	a3-a5,c8_regs
+	move.l	a6,a0
+	move.l	a3,a2
+	move.l	a6,d0
+	sub.l	c8_idx,d0
+	move.l	c8_scr,a1
+	add.l	d0,a1
+	bsr	c2p_run
+	movem.l	c8_regs,a3-a5
+	sub.l	a6,a6
 	rts
 
 ; disp_dac (256 x 3 bytes of 6 bits) -> disp_pal_v (the Videl's format : RRRRRRxx GGGGGGxx 00000000
@@ -109,9 +148,15 @@ disp_palette_tos:
 	move.l	#disp_pal_v,tt_pal_src
 	st	tt_pal_staged
 	rts
-; disp_pal_v -> colour registers (palette_addr). Keeps the registers.
+; disp_pal_v -> colour registers. Falcon : at the start of the next VBL (pal8_vbl ; written during the
+; picture, the real Falcon shows noise on the lines being displayed, V49) ; TT : into pal_shadow
+; (palette_addr, converted by tt_vbl). Keeps the registers.
 disp_palette_write:
-	movem.l	d0/a0-a1,-(sp)
+	tst.w	machine_tt
+	bne.s	.tt
+	st	pal8_pend
+	rts
+.tt:	movem.l	d0/a0-a1,-(sp)
 	lea	disp_pal_v,a0
 	move.l	palette_addr,a1
 	move.w	#256-1,d0
@@ -120,14 +165,62 @@ disp_palette_write:
 	movem.l	(sp)+,d0/a0-a1
 	rts
 
+; Falcon : the VBL ($70) writes disp_pal_v to the Videl first thing when pal8_pend is set (movem : ~0.2 ms
+; at 16 MHz, in the blank above the picture), then the TOS's VBL. pal8_on : installed (main, after the
+; desktop's palette is saved) ; pal8_off : removed before that palette is given back (falcon.i also
+; puts $70 back at the exit). No-op on the TT (tt_vbl).
+pal8_on:
+	tst.w	machine_tt
+	bne.s	.r
+	tst.b	pal8_inst
+	bne.s	.r
+	move.w	sr,-(sp)
+	or.w	#$0700,sr
+	move.l	$70.w,pal8_old70
+	move.l	#pal8_vbl,$70.w
+	st	pal8_inst
+	move.w	(sp)+,sr
+.r:	rts
+pal8_off:
+	tst.b	pal8_inst
+	beq.s	.r
+	move.w	sr,-(sp)
+	or.w	#$0700,sr
+	move.l	pal8_old70,$70.w
+	sf	pal8_inst
+	sf	pal8_pend
+	move.w	(sp)+,sr
+.r:	rts
+pal8_vbl:
+	tst.b	pal8_pend
+	beq.s	.j
+	movem.l	d0-d7/a0-a2,-(sp)
+	sf	pal8_pend
+	lea	disp_pal_v,a0
+	lea	$ffff9800.w,a1
+	moveq	#256/8-1,d4
+.c:	movem.l	(a0)+,d0-d3/d5-d7/a2
+	movem.l	d0-d3/d5-d7/a2,(a1)
+	lea	32(a1),a1
+	dbra	d4,.c
+	movem.l	(sp)+,d0-d7/a0-a2
+.j:	move.l	pal8_old70,-(sp)
+	rts
+
 	section	bss
 disp_pal_v:	ds.l	256		; the game's palette in the Videl's format
 disp_shadow:	ds.b	64000		; indexes already converted
+c8_scr:		ds.l	1		; (line : screen, index, shadow, extent)
+c8_idx:		ds.l	1
+c8_shd:		ds.l	1
+c8_ec:		ds.l	1
+c8_regs:	ds.l	3
 c8_y:		ds.w	1
-c8_line:		ds.l	3		; (start of the line : screen, index, shadow)
-c8_x:		ds.w	1
 c8_all:	ds.b	1
 c8_done:	ds.b	1
+pal8_old70:	ds.l	1		; (the $70 vector before pal8_vbl)
+pal8_pend:	ds.b	1		; -1 : disp_pal_v to write at the next VBL
+pal8_inst:	ds.b	1		; -1 : pal8_vbl installed
 	even
 	section	text
 

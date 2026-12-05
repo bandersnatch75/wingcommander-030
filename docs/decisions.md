@@ -2282,3 +2282,50 @@ in `CLAUDE.md` (Architecture decisions).
   autotest's right arrow, VBL 700) ; without it, `joy1` 8 throughout and that axis at the end notch (9, then 8)
   from VBL 450 : the ship turns right by itself. The AUTOTEST's captures move by a few VBLs from run to run (the loadings) : compared by the trace, not
   to the pixel. Not checked : the mouse's moves after `$16` (Hatari headless cannot move it), the real machine (F6).
+
+## 2026-12-05 : the 8-bit screen converted by Kalms's c2p (owner : "avec la routine Kalms, ferait on mieux de passer en C2P / 256 couleurs pour améliorer la performance", then "on remplace")
+
+- **SCREEN8's conversion** : `src/c2p_kalms.i` (Mikael Kalms's c2p1x1_8, from DHS, cut into runs of 16 pixels)
+  replaces c2p8.i (kit : `tools-py/c2p_gen.py`) in `display.i` : the shadow copy kept, by groups of 16 pixels,
+  each run of changed groups converted in one call (the loop fits in the 68030's cache). c2p8.i stays for
+  `proto.s` and as BANCMEM's reference. Output identical to c2p8.i's on the whole window (BANCMEM).
+- **BANCMEM** (Hatari, 32 MHz + fast RAM) : window 288 x 200, c2p8.i 54.3 ms, Kalms 5.7 ms by lines (4.4
+  contiguous). **In the game the gain is much smaller** (per drawn turn, conversion, Hatari) :
+
+  | | TrainSim (VOLB) 16 MHz | CT60 | fight (VOLMF) 16 MHz | CT60 |
+  |---|---|---|---|---|
+  | true colour (default) | 21.41 + 2.76 | 10.88 + 1.41 | 30.00 + 0.87 | 15.08 + 0.25 |
+  | 8 bits, c2p8.i + shadow (before) | 21.71 + 12.78 | 11.20 + 6.48 | 31.12 + 9.29 | 15.20 + 4.62 |
+  | 8 bits, Kalms, no shadow | 21.80 + 8.90 | 11.21 + 4.33 | 31.25 + 8.62 | 15.04 + 4.41 |
+  | 8 bits, Kalms + shadow (kept) | 21.43 + 8.95 | 11.15 + 4.41 | 30.75 + 6.79 | 15.16 + 3.29 |
+
+  The 8-bit conversion -30 %, but the true colour stays ahead under Hatari : its view is written directly in true
+  colour during the turn (pilots.i, `disp_tc`), its conversion only does the rest. Hatari does not model the
+  Videl's bus stealing : on the real Falcon (2026-11, kit 17:35) true colour 58 + 2.8 ms, 8 bits 46 + 13.8 ;
+  with -30 % on the conversion, 8 bits would be ~56 ms against ~61. **The default screen unchanged** until the
+  real Falcon measures VOLB / VOLB8 and VOLMF / VOLMF8. WINGTT and WING8 (8 bits) gain the conversion now.
+- **SEQUENCE.PRG** (owner : "cree une sequence de test qui lance les différents programme et consigne les resultats
+  dans un fichier") : `src/utils/sequence.s`, in WC\ of the kit : VOLB, VOLB8, VOLMF, VOLMF8, BANCMEM by Pexec, each
+  with the command line RESULTS.TXT ; falcon.i (`exit_log`) : a program launched with a file name adds its exit
+  message to it and awaits no key (the command line copied at the start : the default DTA overwrites it).
+  RESULTS.TXT : the machine (\_CPU, CT60 cookie, fast memory, Mon_type) then each program. Checked under Hatari
+  (16 MHz, 32 MHz + fast RAM) : the five in a row, figures as above. Test V48.
+- **Real Falcon (RES030 / RES060, kit 02:04)** : per drawn turn, turn + conversion (ms) :
+
+  | | VOLB 030 | VOLB8 030 | VOLMF 030 | VOLMF8 030 | VOLB CT60 | VOLB8 CT60 | VOLMF CT60 | VOLMF8 CT60 |
+  |---|---|---|---|---|---|---|---|---|
+  | turn | 41.48 | 39.08 | 57.20 | 54.83 | 14.70 | 13.40 | 17.79 | 16.58 |
+  | conversion | 13.10 | 16.10 | 2.37 | 13.04 | 3.48 | 8.15 | 1.95 | 7.62 |
+
+  The conversion is measured outside the turn : a drawn frame costs both. Per drawn frame, fight : 59.6 ms (true colour)
+  against 67.9 (8 bits) bare, 19.7 against 24.2 CT60 ; TrainSim : 54.6 / 55.2 bare, 18.2 / 21.6 CT60. **The true colour stays
+  faster** : the 8-bit turn gains 2.4 ms (the Videl reads half as much ; without a frame 27.41 against 28.83) but its
+  conversion costs 10.7 more (13.04 against 2.37 : the true colour's view is written directly during the turn). On the real
+  030 the 8-bit conversion costs about twice Hatari's (13-16 ms against 6.6-9). BANCMEM : Kalms 2.6 times faster than c2p8.i
+  on the real 030 (62.8 against 165.0 ms, the window to ST-RAM), identical output. **The default screen stays true colour.**
+- **WING8's noise band (V49)** : the owner's video (V48) : 2-3 lines of coloured dashes at a new height at each frame of
+  the introduction. V47's cause, left until now : the 8-bit palette written to the Videl's registers during the picture
+  (disp_convert at each DAC change, screen_show without a VBL). Now `pal8_vbl` (display.i, installed by main on the
+  Falcon after the desktop's palette is saved, removed before it is given back) writes disp_pal_v at the start of the VBL
+  (movem) when asked ; disp_palette_tos and disp_palette_write only ask (TT unchanged : tt_vbl). The kit's pattern
+  (atari-port-kit modules/palette-vbl). The single screen still converted in place while shown (tearing possible, not noise).

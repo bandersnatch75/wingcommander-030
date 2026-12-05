@@ -4,7 +4,8 @@
 ; The main program defines the label `main`, called once the screen is ready
 ; (a6 = address of the screen), in supervisor mode (access to the system variables).
 ; On return from `main`, the video is restored, the message pointed to by `exit_msg`
-; (string ended by 0) is shown if there is one (then a key awaited if exit_wait),
+; (string ended by 0) is shown if there is one (then a key awaited if exit_wait ; launched with a
+; command line : the message added to the file it names instead, no key : SEQUENCE.PRG),
 ; and the program quits.
 ;
 ; VGA monitor (mon_type = 2) : the modes are given for an RGB/TV (PAL) screen and converted
@@ -47,6 +48,21 @@ start:
 	move.l	4(sp),a5		; basepage
 	lea	stack_top,sp
 	move.l	a5,basepage
+	lea	$80(a5),a0		; the command line kept for exit_log (the default DTA is there)
+	lea	log_name,a1
+	moveq	#0,d0
+	move.b	(a0)+,d0
+	cmp.w	#63,d0
+	bls.s	.cl
+	moveq	#0,d0
+.cl:	subq.w	#1,d0
+	bmi.s	.ce
+.cc:	move.b	(a0)+,d1
+	cmp.b	#' ',d1
+	bls.s	.ce
+	move.b	d1,(a1)+
+	dbra	d0,.cc
+.ce:	clr.b	(a1)
 
 	; Mshrink : give the unused memory back to the system
 	move.l	$0c(a5),d0		; TEXT size
@@ -202,6 +218,8 @@ start:
 	move.w	#9,-(sp)		; Cconws
 	trap	#1
 	addq.l	#6,sp
+	bsr	exit_log		; (launched with a file name : the message added to it, no key)
+	bne.s	sys_exit
 	tst.w	exit_wait		; (test tools : the time to read, before the desktop
 	beq.s	sys_exit		;  redraws the screen)
 	bsr	wait_key
@@ -846,6 +864,53 @@ wait_key:
 	addq.l	#2,sp
 	rts
 
+; Command line (Pexec's, e.g. SEQUENCE.PRG ; log_name, kept by start) = a file name : exit_msg added at
+; its end (created if needed) -> d0 = 1, else 0 (flags set).
+exit_log:
+	tst.b	log_name
+	beq	.no
+	move.w	#1,-(sp)		; Fopen(name, write)
+	pea	log_name
+	move.w	#$3d,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	tst.l	d0
+	bpl.s	.o
+	clr.w	-(sp)			; Fcreate(name, 0)
+	pea	log_name
+	move.w	#$3c,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	tst.l	d0
+	bmi.s	.no
+.o:	move.w	d0,d3
+	move.w	#2,-(sp)		; Fseek(0, h, end)
+	move.w	d3,-(sp)
+	clr.l	-(sp)
+	move.w	#$42,-(sp)
+	trap	#1
+	lea	10(sp),sp
+	move.l	exit_msg,a0
+	move.l	a0,a1
+.l:	tst.b	(a1)+
+	bne.s	.l
+	sub.l	a0,a1
+	subq.l	#1,a1
+	move.l	a0,-(sp)		; Fwrite(h, length, message)
+	move.l	a1,-(sp)
+	move.w	d3,-(sp)
+	move.w	#$40,-(sp)
+	trap	#1
+	lea	12(sp),sp
+	move.w	d3,-(sp)		; Fclose(h)
+	move.w	#$3e,-(sp)
+	trap	#1
+	addq.l	#4,sp
+	moveq	#1,d0
+	rts
+.no:	moveq	#0,d0
+	rts
+
 	section	bss
 
 old_phys:	ds.l	1
@@ -868,6 +933,7 @@ vbl_measured:	ds.l	1		; Timer C (200 Hz) during 25 VBLs at the launch (measure_v
 vbl_60:		ds.w	1		; 1 : VBL at ~60 Hz (VGA, TT) : clock50 on the Timer C
 machine_tt:	ds.w	1		; 1 : TT (cookie _MCH)
 basepage:	ds.l	1
+log_name:	ds.b	64		; (exit_log)
 mx_mode:	ds.w	1		; Mxalloc mode of alloc_stram (0, except alloc_margin_tt)
 old_rez:	ds.w	1		; (restoring : 3 = Falcon, else the TT's resolution)
 palette_addr:	ds.l	1		; colour registers (Falcon : $ff9800 ; TT : pal_shadow)
