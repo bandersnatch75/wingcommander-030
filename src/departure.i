@@ -167,7 +167,10 @@ init_screen:
 	clr.l	(a0)
 	move.w	#TM_SEG,$7A4C(a5)
 	bsr	init_3fd1b
-	bra	init_e3cb
+	bsr	init_e3cb
+	move.w	disp_near,heap_near0	; (the heaps' marks : given back at each cockpit, disp_3f068)
+	move.w	disp_far,heap_far0
+	rts
 
 ; --- loading of the cockpit (0x3f068) ----------------------------------------------------------------
 ; 0x3efc2 : left screens (9F36, context 9F02, mode 1) and right screens (9F4A, 9F24, mode 3 / 5)
@@ -224,6 +227,12 @@ disp_3f068:
 	beq	.f
 	bsr	F_3f459			; (another cockpit loaded : freed first)
 .a:	move.w	#1,$2E10(a5)
+	ifnd	HEAP_LEAK		; (the heaps as init_screen left them : the original frees with the cockpit,
+	move.w	heap_near0,disp_near	;  F_3f459, what it allocates here and the radio's texts ; the capsule's table
+	move.w	heap_far0,disp_far	;  of an ejection too. Without it (1.0.10 and before, -DHEAP_LEAK) : the
+	endc				;  Hornet's table of the views takes $EC2 bytes of the near heap at each
+					;  mission, the third one of a launch past $FFFF : each next one copied a
+					;  little further into the DGROUP, over the game's data)
 	move.b	d4,$BFF4(a5)
 	move.b	d4,d0
 	bsr	cockpit_file
@@ -394,7 +403,13 @@ disp_3f068:
 	cmp.l	#$59D8,$9D88(a5)
 	ble.s	.f
 .ae:	move.b	#1,$AE0(a5)
-.f:	LEAVE
+.f:
+	ifd	HEAP_TRACE		; (test : the heaps after each cockpit, at $3f8 near, $3fa far ; $3fc : their count)
+	move.w	disp_near,$3f8.w
+	move.w	disp_far,$3fa.w
+	addq.w	#1,$3fc.w		; (the cockpits loaded)
+	endc
+	LEAVE
 .champs:	dc.w	4,$46BC,5,$46D0,2,$46E4,3,$46F8,-1
 
 ; 0x3118d (preparation of the mission) : radio texts of the named pilots of the 32 records (class 6EA0 - 5 :
@@ -843,6 +858,8 @@ init_display:
 	section	bss
 disp_near:	ds.w	1
 disp_far:	ds.w	1
+heap_near0:	ds.w	1		; (the heaps after init_screen)
+heap_far0:	ds.w	1
 ea_saved:	ds.l	4
 disp_map:	ds.l	1		; table of 64 K words
 disp_dac:	ds.b	768		; DAC registers (6 bits)

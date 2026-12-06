@@ -43,6 +43,11 @@ Old (French) names -> new : `docs/english-names.txt`.
   chooses Paula ; the funeral then the introduction again), `VOLV2.PRG` to `VOLV4.PRG` (Venice 2 to 4, series 12,
   briefing, take-off, invulnerable : `-DCHEAT_ON`). `VOLKT.PRG` (AUTOTEST, the fight of Enyo 1 : Ctrl K, the target
   destroyed, every 40 turns from 200 ; `ZONE='$3f0-$3f8' scripts/memtrace.sh` : presses, target, its type, state).
+  `VOLML.PRG` (AUTOTEST, Enyo 1 flown 6 times in a row, `-DMISSION_LOOP=n` ; `ZONE='$3f6-$3fe' scripts/memtrace.sh`
+  : flights, near and far heaps after each cockpit (`$F326`, `$8120` each time), cockpits loaded). The heaps
+  (`alloc_near` / `alloc_far`, departure.i) are given back at each cockpit (`heap_near0`) ; 1.0.10 and before
+  (`-DHEAP_LEAK`) : the Hornet's table of the views ($EC2) leaked at each mission, from the third of a launch
+  written over the DGROUP (the tester's crashes and radar's dots after missions failed and games loaded).
 - `scripts/keyhold.sh NAME "OPTIONS" "VBL..." "t:key ..." LAST` : a test build with real presses (held 0.25 s ; `altx`), captures in `shots/esc/NAME/`. `keypress` of the FIFO is too short for the programs reading the keys' state. Keys of the game : Esc skips a scene, ends a TrainSim, closes the radio's menu, else nothing ; Alt X quits (`quit_poll`, `-DQUIT_KEY`). `-DSTART_TRAINSIM` : the mouse on the TrainSim in the bar, on the first ship in its choice (`new_campaign` with `nc_bar`, `ts_sel_*`).
 - `scripts/keytest.sh PROG.PRG CODE` : holds a key down (decimal ST code, 77 = right) and
   captures 2 frames. Always make a control run with a key without effect (30 = A).

@@ -469,6 +469,21 @@ main:
 
 
 .over:
+	ifd	MISSION_LOOP		; (test : the mission again, MISSION_LOOP times in all, as after a failure and a
+	lea	state_mem,a5		;  game loaded : the cockpit released, the end of the mission ; the flights
+	addq.w	#1,ml_count		;  counted at $3f6)
+	move.w	ml_count,$3f6.w
+	cmp.w	#MISSION_LOOP,ml_count
+	bhs.s	.ml9
+	bsr	F_3f459
+	bsr	F_3f63c
+	bsr	fm_loop_start
+	lea	state_mem,a5
+	clr.l	turns
+	sf	keys+KEY_ESC		; (the Esc of autotest's end released)
+	bra	.nb
+.ml9:
+	endc
 	ifd	DISPLAY
 	tst.b	campaign_on
 	beq	.fm
@@ -4151,6 +4166,9 @@ at_held:	ds.b	128		; keys held at the start of the wait of the debriefing (wait_
 screen_back:	ds.l	1		; being drawn
 last:	ds.l	1		;  of the last turn (steps of 2 ticks)
 turns:		ds.l	1		; turns played (launch included)
+	ifd	MISSION_LOOP
+ml_count:	ds.w	1		; (test : the flights done)
+	endc
 	ifd	BENCH_FIGHT
 b_start:	ds.l	1		; (VOLMF : turn and active objects at the start of the measure)
 b_t1:		ds.l	1
