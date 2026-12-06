@@ -118,12 +118,25 @@ pa_install:
 	clr.w	$ffff8920.w		; one stereo track
 	clr.b	$ffff8939.w
 	clr.w	$ffff893a.w
-	clr.w	-(sp)			; Dsp_ExecProg(code, words, 0)
-	move.l	#DSP_PA_DSP_WORDS,-(sp)
-	pea	pa_dsp_code
-	move.w	#109,-(sp)
-	trap	#14
+	clr.w	-(sp)			; Dsp_ExecBoot(loader, 512 words), then the program through it
+	move.l	#512,-(sp)		;  (Dsp_ExecProg needs the TOS's loader in the DSP : at the second
+	pea	dg_loader		;  install, back to the introduction after the player's funeral, the
+	move.w	#110,-(sp)		;  DSP still ran this program, which took the words for its own :
+	trap	#14			;  the TOS waited for ever, a black screen ; loader.a56, as the AdLib)
 	lea	12(sp),sp
+	clr.b	$ffffa200.w		; (no interrupt of the host port on the 68030's side)
+	lea	pa_dsp_code,a0
+	move.w	#DSP_PA_DSP_WORDS-1,d1
+.ld:	moveq	#0,d0
+	move.b	(a0)+,d0
+	lsl.l	#8,d0
+	move.b	(a0)+,d0
+	lsl.l	#8,d0
+	move.b	(a0)+,d0
+	bsr	pa_dsp_write
+	dbra	d1,.ld
+	moveq	#3,d0			; (the loader : the end, P:0)
+	bsr	pa_dsp_write
 	lea	pa_channels,a0		; clear channels
 	move.w	#6*PA_CH_SIZE/2-1,d0
 .cc:	clr.w	(a0)+

@@ -267,6 +267,9 @@ main:
 	ifd	DIAG
 	bsr	diag_state
 	endc
+	ifd	CHEAT_ON		; (test variants : the player invulnerable from the start, as Ctrl I)
+	move.b	#1,cheat_invul
+	endc
 	move.w	$8501(a5),si_6e29
 	ifnd	AUTOTEST
 	ifd	START_BARRACKS
@@ -3099,6 +3102,12 @@ one_turn:
 	ifd	AUTOTEST
 	bsr	autotest
 	endc
+	ifd	DEATH_AT		; (VOLPD : the player dead at turn DEATH_AT, AE = 4 forced, in the game
+	cmp.l	#DEATH_AT,turns		;  itself : its sound, its keys)
+	bne.s	.dt
+	move.w	#4,state_mem+$AE
+.dt:
+	endc
 	addq.l	#1,turns
 	ifd	FIXED_RATE
 	move.l	turns,d0		; clock of the original (84B4, ticks of 60 Hz : blinking of the
@@ -3202,6 +3211,40 @@ autotest:
 	move.l	(sp)+,a5
 .cu:
 	endc
+	ifd	KILL_AT			; (VOLKT : Ctrl K, the target destroyed, at turn KILL_AT then every 40 :
+	lea	keys,a0			;  loop.i ; the player invulnerable)
+	move.b	#1,cheat_invul
+	movem.l	d1-d2,-(sp)
+	move.l	d0,d1
+	sub.l	#KILL_AT,d1
+	bmi.s	.kt
+	divul.l	#40,d2:d1
+	tst.l	d2
+	seq	$1d(a0)
+	seq	$25(a0)
+	bne.s	.kt
+	moveq	#1,d1			; (the target : the first ship of another team ; $3f0 : presses, $3f2 :
+	addq.w	#1,$3f0.w		;  target, $3f4 : its type, $3f6 : its state)
+.kt1:	move.w	d1,d2
+	add.w	d2,d2
+	cmp.w	#12,O_TYPE(a1,d2.w)
+	blt.s	.kt2
+	cmp.w	#9,O_STATE(a1,d2.w)
+	beq.s	.kt2
+	move.w	O_TEAM(a1,d2.w),d0
+	cmp.w	O_TEAM(a1),d0
+	beq.s	.kt2
+	move.b	d1,O_TARGET(a1)
+	move.w	d1,$3f2.w
+	move.w	O_TYPE(a1,d2.w),$3f4.w
+	move.w	O_STATE(a1,d2.w),$3f6.w
+	bra.s	.kt3
+.kt2:	addq.w	#1,d1
+	cmp.w	#64,d1
+	blt.s	.kt1
+.kt3:	move.l	turns,d0
+.kt:	movem.l	(sp)+,d1-d2
+	endc
 	ifd	EJECTION		; (VOLEJ : ejection at turn EJECTION, AE = 2 forced : ejection.i)
 	cmp.l	#EJECTION,d0
 	bne.s	.ej
@@ -3267,7 +3310,11 @@ autotest:
 	ifd	FIELD
 	cmp.l	#700,d0
 	else
+	ifd	KILL_AT
+	cmp.l	#900,d0
+	else
 	cmp.l	#400,d0
+	endc
 	endc
 	blo.s	.a
 	st	KEY_ESC(a0)

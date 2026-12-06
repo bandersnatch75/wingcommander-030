@@ -130,6 +130,7 @@ Those of the PC version (see its manual): keyboard and mouse. The main ones:
   Ctrl + / Ctrl -           one frame in 1 to 5 drawn
   Ctrl V                    the version
   Ctrl I                    invulnerability, for testing (again: off)
+  Ctrl K                    destroy the target (an enemy), for testing
   Esc                       skip a scene; in the TrainSim: end it; in flight:
                             close the radio's menu
   Alt X                     quit to the desktop, at any moment

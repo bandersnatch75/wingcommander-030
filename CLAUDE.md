@@ -37,7 +37,12 @@ Old (French) names -> new : `docs/english-names.txt`.
   time), N captures every STEP VBLs (e.g. the new campaign : "12:31 30:46 ..."). A one-character code is
   the character (`1` : the key 1) : Esc is `01`. The real time drifts against the VBLs : for a short
   window, rather the debugger (`w $address $ff` at `b VBL = n`, address of `keys` + code : BSS of
-  `info basepage` + the offset of a `-L` listing).
+  `info basepage` + the offset of a `-L` listing). `SOUND=1` : with the sound (Paula, the AdLib : the DSP's output) ;
+  `LOG=file` : Hatari's output ; `DBG="VBL|cmd;cmd"` : debugger commands at that VBL (e.g. `r;d pc` : where it hangs).
+  Test variants for it : `VOLPD.PRG` (the game's options, Enyo 1 at once, the player dead at turn 150 : `"7:4 9:4 11:4"`
+  chooses Paula ; the funeral then the introduction again), `VOLV2.PRG` to `VOLV4.PRG` (Venice 2 to 4, series 12,
+  briefing, take-off, invulnerable : `-DCHEAT_ON`). `VOLKT.PRG` (AUTOTEST, the fight of Enyo 1 : Ctrl K, the target
+  destroyed, every 40 turns from 200 ; `ZONE='$3f0-$3f8' scripts/memtrace.sh` : presses, target, its type, state).
 - `scripts/keyhold.sh NAME "OPTIONS" "VBL..." "t:key ..." LAST` : a test build with real presses (held 0.25 s ; `altx`), captures in `shots/esc/NAME/`. `keypress` of the FIFO is too short for the programs reading the keys' state. Keys of the game : Esc skips a scene, ends a TrainSim, closes the radio's menu, else nothing ; Alt X quits (`quit_poll`, `-DQUIT_KEY`). `-DSTART_TRAINSIM` : the mouse on the TrainSim in the bar, on the first ship in its choice (`new_campaign` with `nc_bar`, `ts_sel_*`).
 - `scripts/keytest.sh PROG.PRG CODE` : holds a key down (decimal ST code, 77 = right) and
   captures 2 frames. Always make a control run with a key without effect (30 = A).

@@ -2210,6 +2210,44 @@ F_2e7c5:
 	bra	.f
 .non:	moveq	#0,d0
 .f:	LEAVE
+; d0.w = s : s destroyed by the player (cheat Ctrl K, loop.i) : 0x2e7c5 without its chance of a
+; survival ; a named pilot escapes as from a shot -> d0 = 1 if destroyed.
+cheat_kill:
+	ENTER
+	moveq	#0,d4			; (src : the player)
+	move.w	d0,d5
+	move.w	d5,d7
+	add.w	d7,d7
+	cmp.w	#10,d5
+	bge	.d
+	OB	O_D1A2,d5,d6
+	cmp.w	#8,d6			; (-1, 0-8 : not a named pilot)
+	ble	.d
+	move.w	d6,d0
+	sub.w	#9,d0
+	moveq	#$20,d1
+	bsr	F_44d10
+	tst.w	d0
+	beq	.d
+	moveq	#0,d0
+	move.w	d5,d1
+	bsr	F_2e7c5
+	bra	.f
+.d:	cmp.w	$6626(a5),d5
+	bne	.e
+	move.w	#-1,$6626(a5)
+.e:	move.w	d4,d0
+	bsr	F_2e647
+	cmp.w	#-1,d0
+	beq	.g
+	cmp.w	#12,O_TYPE(a5,d7.w)
+	blt	.g
+	move.w	d5,d1
+	bsr	F_2e30a
+.g:	move.w	d5,d0
+	bsr	F_2e449
+	moveq	#1,d0
+.f:	LEAVE
 ; d0.w = s : death of ship s : 7 animated debris and 8 fragments around him (0x2e03b).
 F_2e03b:
 	ENTER

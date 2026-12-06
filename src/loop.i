@@ -1044,7 +1044,7 @@ F_6347:
 	ifnd	FIXED_RATE
 	bne	.ksl
 	else
-	bne	.k9
+	bne	.kinv
 	endc
 	tst.w	d4
 	beq	.b6
@@ -1109,7 +1109,35 @@ F_6347:
 	endc
 	bra	.b6
 	endc
-.kinv:	cmp.w	#$17,d5			; Ctrl I : invulnerability cheat (debug ; F11 is Hatari's full screen,
+.kinv:	cmp.w	#$25,d5			; Ctrl K : the player's target destroyed (cheat, debug ; the way of a
+	bne	.kinv0			;  shot's direct destruction : cheat_kill, then 0x2d2b8)
+	tst.w	d4
+	beq	.b6
+	tst.b	bc_keyboard
+	beq	.b6
+	moveq	#0,d1
+	move.b	O_TARGET(a5),d1
+	cmp.b	#-1,d1
+	beq	.b6
+	move.w	d1,d0
+	add.w	d0,d0
+	cmp.w	#9,O_STATE(a5,d0.w)	; (already dying)
+	beq	.b6
+	cmp.w	#11,O_TYPE(a5,d0.w)	; (a shot, a debris : nothing to destroy)
+	blt	.b6
+	move.w	O_TEAM(a5,d0.w),d0	; (a ship of the player's side : never ; the targeting
+	cmp.w	O_TEAM(a5),d0		;  computer also aims at them)
+	beq	.b6
+	move.w	d1,-(sp)
+	move.w	d1,d0
+	bsr	cheat_kill
+	move.w	(sp)+,d1
+	cmp.w	#1,d0
+	bne	.b6
+	moveq	#0,d0
+	bsr	F_2d2b8
+	bra	.b6
+.kinv0:	cmp.w	#$17,d5			; Ctrl I : invulnerability cheat (debug ; F11 is Hatari's full screen,
 	bne	.k9			;  and the Atari keyboard has no F11)
 	tst.w	d4
 	beq	.b6
