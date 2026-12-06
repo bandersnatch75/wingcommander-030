@@ -190,6 +190,11 @@ was written after reading it, and it was the reference to check it against.
 The sources of the whole port, to change and rebuild it:
 https://github.com/plageman75/wingcommander-030
 
+Return to the desktop (its screen mode given back exactly on exit): the order
+and the waits of the Videl save / restore of Miro Kropacek's (mikrosk) ScummVM
+Atari backend (backends/graphics/atari/atari-graphics-asm.S, 2023,
+https://github.com/mikrosk/scummvm), itself after FreeMiNT; our own code.
+
 Tools used (not included in the program)
   - vasm and vlink (Volker Barthelmann, Frank Wille): 68030 assembler;
   - a56 (Quinn Jensen): DSP56001 assembler;
