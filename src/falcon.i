@@ -76,13 +76,14 @@ start:
 	trap	#1
 	lea	12(sp),sp
 
-	dc.w	$a00a			; Line-A : hide the mouse
-
 	clr.l	-(sp)			; Super(0) : to supervisor mode
 	move.w	#$20,-(sp)
 	trap	#1
 	addq.l	#6,sp
 	move.l	d0,old_ssp
+	include	"machcheck.i"		; not a target machine (ST, STE...): TOS message, key, desktop. Up
+					;  to here, 68000 code only (machcheck.i: no far bsr = bsr.l)
+	dc.w	$a00a			; Line-A: hide the mouse (after the check: TOS 1.62, machcheck.i)
 	move.b	$484.w,old_conterm	; the TOS's key click and repeat off from the start (conterm, bits 0, 1) :
 	and.b	#$fc,$484.w		;  a key held at install_ikbd, its release no longer seen by the TOS, would
 	ifd	PRE_VIDEO		;  repeat and click for ever (2026-11-06) ; given back at the exit

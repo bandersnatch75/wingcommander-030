@@ -26,6 +26,7 @@ Prepared by `scripts/kit-test.sh` in `kit-test/` (to copy into a single folder o
 
 | No. | Test | How | Expected | Result |
 |---|---|---|---|---|
+| A0 | Started on a machine that is not a target (needs a Falcon or TT; `src/machcheck.i`, 2026-12-06) | run the program(s) of the zip on an ST or STE (or in an emulator) | its message, "Machine found", a key: the desktop again, no bombs | Hatari (`scripts/machine-test.sh`; TOS 1.04, 1.62, 2.06, 3.06, EmuTOS): OK; real ST / STE: - |
 | A1 | Launch under TOS 4.04 (real TOS, not EmuTOS) | from the desktop | start without bombs | - |
 | A2 | Return to the desktop | Esc at each screen | desktop intact : resolution, colours, mouse, sound off | - |
 | A3 | Memory detection | 14 MB, then 4 MB | version chosen as planned | - |

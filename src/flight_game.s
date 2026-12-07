@@ -78,6 +78,12 @@ PAULA		equ	1
 	ifd	SOUND_BENCH		; (-DSOUND_BENCH : the sound in a measure, VOLBS)
 MT32		equ	1
 	endc
+MACH_TARGETS	equ	12		; machcheck.i: Falcon and TT; other machines: TOS message, desktop
+MACH_MSG	equ	1
+	section	data
+mach_msg:	dc.b	"Wing Commander 030 needs an Atari",13,10,"Falcon030 or a TT030.",13,10,0
+	even
+	section	text
 	include	"falcon.i"
 	include	"ikbd.i"
 	include	"diag.i"
