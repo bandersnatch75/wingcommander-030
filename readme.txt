@@ -1,6 +1,6 @@
 ==============================================================================
             Wing Commander 030 - Atari Falcon030 and TT030 port
-                          version 1.0.11 (test version)
+                          version 1.0.12 (test version)
 ==============================================================================
 
 Wing Commander 030 is an unofficial, non-commercial port of Wing Commander
