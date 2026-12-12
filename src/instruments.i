@@ -1213,12 +1213,27 @@ radar_231de:
 	bsr	radar_colour
 	tst.w	d0
 	bmi.s	.f
-	move.w	$C0B8(a5),d1
+	move.w	$C0B8(a5),d1		; (the target's point blinks : on at an odd step, off at an even one)
+	ifd	INSTR_HALF		; (instr_half : the radar drawn one turn in two ; every turn drawn, always the
+	tst.b	instr_half		;  same parity : the point never on, or never off (a tester's DFB1X in VGA) ;
+	beq.s	.bk			;  its own phase instead, toggled at each drawing)
+	not.b	rb_phase
+	move.b	rb_phase,d1
+.bk:
+	endc
 	btst	#0,d1
 	bne.s	.c
 	moveq	#0,d0
 	move.b	$2E16(a5),d0
-.c:	add.w	d4,d4
+	ifd	RADAR_TRACE		; (VOLRB : the target's point drawn off at $3e0, on at $3e4)
+	addq.l	#1,$3e0.w
+	subq.l	#1,$3e4.w
+	endc
+.c:
+	ifd	RADAR_TRACE
+	addq.l	#1,$3e4.w
+	endc
+	add.w	d4,d4
 	move.w	I_PX(a5,d4.w),d1
 	move.w	I_PY(a5,d4.w),d2
 	bsr	point_screen
@@ -2491,6 +2506,7 @@ ems_on:		ds.b	1		; 1 : the features of a PC with EMS (faces of the radio : AE0, 
 	section	bss
 instr_half:	ds.b	1		; 1 : the instruments one frame in two (68030)
 ih_phase:	ds.b	1
+rb_phase:	ds.b	1		; (radar_231de : the target's point on / off with instr_half)
 	even
 	section	text
 	endc

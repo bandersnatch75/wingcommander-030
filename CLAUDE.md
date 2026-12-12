@@ -43,6 +43,9 @@ Old (French) names -> new : `docs/english-names.txt`.
   chooses Paula ; the funeral then the introduction again), `VOLV2.PRG` to `VOLV4.PRG` (Venice 2 to 4, series 12,
   briefing, take-off, invulnerable : `-DCHEAT_ON`). `VOLKT.PRG` (AUTOTEST, the fight of Enyo 1 : Ctrl K, the target
   destroyed, every 40 turns from 200 ; `ZONE='$3f0-$3f8' scripts/memtrace.sh` : presses, target, its type, state).
+  `VOLRB.PRG` (VOLKT + INSTR_HALF, RIGHT_EVERY, `-DRADAR_TRACE` ; `ZONE='$3e0-$3e8' scripts/memtrace.sh` : the target's radar
+  point drawn off / on). The point blinks on the turn's parity (0x231de) ; with instr_half the radar is drawn one turn in two, so a
+  machine that draws every turn froze it (never on : a fast 030 without `machine_full`, VGA) : its own phase `rb_phase` there.
   `VOLML.PRG` (AUTOTEST, Enyo 1 flown 6 times in a row, `-DMISSION_LOOP=n` ; `ZONE='$3f6-$3fe' scripts/memtrace.sh`
   : flights, near and far heaps after each cockpit (`$F326`, `$8120` each time), cockpits loaded). The heaps
   (`alloc_near` / `alloc_far`, departure.i) are given back at each cockpit (`heap_near0`) ; 1.0.10 and before

@@ -463,7 +463,11 @@ def F_231de(m):
     if c != -1:
         col = F_2314b(m, c)
         if col is not None:
-            col = col if rem(m.w(0xC0B8), 2) != 0 else byte(m, 0x2E16)
+            on = rem(m.w(0xC0B8), 2) != 0
+            if "INSTR_HALF" in _defs():  # (the 68030 : the radar one turn in two, its own phase : rb_phase)
+                m.rb_phase = 0xFF if getattr(m, "rb_phase", 0) == 0 else 0
+                on = m.rb_phase != 0
+            col = col if on else byte(m, 0x2E16)
             P.tm_point(m, SCREEN, m.w(PX + 2 * c), m.w(PY + 2 * c), col)
 
 
