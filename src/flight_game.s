@@ -334,6 +334,11 @@ main:
 	move.b	#2,$c256(a5)
 	clr.b	$c255(a5)
 	move.w	#START_CINE-1,$3008(a5)
+	ifd	CINE_CAMP		; (-DCINE_CAMP=p : the campaign p ; its cinematics' lines)
+	move.w	#CINE_CAMP,campaign_num
+	move.w	#CINE_CAMP,$c282(a5)
+	bsr	ms_set_campaign
+	endc
 	ifd	CINE_V
 	move.w	#CINE_V,$300A(a5)
 	else

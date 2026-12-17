@@ -178,7 +178,8 @@ build/tests/VOLME.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIG
   -DSTART_BR_X=130 -DSTART_BR_Y=60
 build/tests/VOLSV.PRG build/tests/VOLLD.PRG build/tests/VOLME.PRG: $(VOL_DEPS)
 # VOLCN : the game starting with a cinematic of the end of a series (-DSTART_CINE=c+1 : the cinematic c, 0 to 3 ;
-#   -DCINE_V=v : its variant, 1 : the threshold of the points not reached), then the bar of McAuliffe
+#   -DCINE_V=v : its variant, 1 : the threshold of the points not reached ; Secret Missions : c = 4, 5 with
+#   -DCINE_CAMP=1, c = 6 to 8 with -DCINE_CAMP=2), then the bar of McAuliffe
 build/tests/VOLCN.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DSTART_CINE=1
 build/tests/VOLCN.PRG: $(VOL_DEPS)
 # VOLEN / VOLED : the end of the campaign at once (-DSTART_END=1 the victory, 2 the defeat), the credits, then the

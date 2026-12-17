@@ -178,7 +178,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   -DSTART_CLASS=c` : of series s, ship_class c flown ; `VOLC2.PRG` to `VOLC6.PRG` : the game from series 2 to 6, briefing,
   take-off ; `VOLOF.PRG` (`-DSTART_OFFICE`) : the colonel's office at once, briefing.office, `check_anim.py -o`,
   aff68 `OFFICE=2FFA=1,...` ; `C244b=2` : a byte) ; `VOLMD.PRG` (`-DSTART_MEDAL=k+1`) : the medal ceremony at once,
-  briefing.medal, `check_anim.py -m k`, aff68 `OFFICE=3006=k` ; `VOLCN.PRG` (`-DSTART_CINE=c+1`, `-DCINE_V=v`) : a
+  briefing.medal, `check_anim.py -m k`, aff68 `OFFICE=3006=k` ; `VOLCN.PRG` (`-DSTART_CINE=c+1`, `-DCINE_V=v`, `-DCINE_CAMP=p` for the Secret Missions : c 4-5 p 1, c 6-8 p 2) : a
   cinematic of a series' end at once, briefing.cinematic, `check_anim.py -c c:v`, aff68 `MISSION=0 LANDING=30
   OFFICE=3008=c,300A=v` ; `VOLEN.PRG` / `VOLED.PRG` (`-DSTART_END=1/2`) : the end of the campaign, ending.py /
   ending.i, aff68 `SERIES=12 (13) MISSION=3 LANDING=30 SERIES_END=30000`, `check_end.py -v/-d` against the original ;

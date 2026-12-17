@@ -2329,3 +2329,14 @@ in `CLAUDE.md` (Architecture decisions).
   Falcon after the desktop's palette is saved, removed before it is given back) writes disp_pal_v at the start of the VBL
   (movem) when asked ; disp_palette_tos and disp_palette_write only ask (TT unchanged : tt_vbl). The kit's pattern
   (atari-port-kit modules/palette-vbl). The single screen still converted in place while shown (tearing possible, not noise).
+
+## 2026-12-17 : the Secret Missions 2 cinematics froze on a black screen (a tester, v1.0.12)
+- **Symptom** : after the first Firekka series, "Meanwhile...", the first line, the music, then nothing. Reproduced
+  (`-DSTART_CINE=7 -DCINE_CAMP=2`) ; the three cinematics of SM2 (MIDGAME.V06 to V08) all froze.
+- **Cause** : `cn_obj` (briefing.i), the copy of the objects and their scripts, held 2 560 bytes : the largest of the
+  Vega campaign (2 305). SM2's take 5 088 to 7 262 : the scripts cut, nothing drawn, no end of scene.
+- **Fix** : CN_MAX 8 192 ; the copy takes the block's real size (header of IMAGES.DAT) ; `INTERR 65` if a block is
+  missing or larger than the buffer, rather than a freeze.
+- **Checked** (Hatari, 16 MHz, RGB) : SM1 V04 v1, V05 v0 / v1 and SM2 V06 v0, V07 v0 / v1, V08 v0 / v1 drawn ; all
+  of SM2's and V05 v0 followed to the bar ; V00 as before ; V06 and V08 with 8 MB (the images' cache). The flat
+  magenta birds of V06 : colour 185 in the original's images, flags 0 or 16 (mirror) ; not compared with SM2.EXE running.

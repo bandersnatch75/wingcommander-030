@@ -669,7 +669,7 @@ office_end:
 ; MIDGAME.V0c in IMAGES.DAT (blocks 0 to 6, file 63 + c) ; the objects (block 1 + v) copied to cn_obj, words in the
 ; PC's order (CRW / CWW), their pointers (+4, +8, +C : 68030 addresses in cn_obj) and images (+14 : handle) ours.
 CN_REC		equ	$36
-CN_MAX		equ	2560		; (the largest block of objects : 2 305 bytes, MIDGAME.V01 block 2)
+CN_MAX		equ	8192		; (the largest block of objects : 7 262 bytes, MIDGAME.V08 block 1 ; Vega's : 2 305)
 CRW	macro				; PC's word at \1 (displacement form) -> \2.w
 	move.b	1+\1,\2
 	lsl.w	#8,\2
@@ -727,10 +727,26 @@ cine_start:
 	move.l	d0,$9E5C(a5)
 	move.l	$9E58(a5),d0		; the objects copied
 	bsr	far_addr
-	lea	cn_obj,a1
-	move.w	#CN_MAX/4-1,d0
-.c:	move.l	(a0)+,(a1)+
-	dbra	d0,.c
+	moveq	#1,d7
+	add.w	d5,d7
+	move.l	disp_images,a1		; (its size : the header of IMAGES.DAT, file d6, block d7)
+	move.w	(a1)+,d1
+	bra.s	.ht
+.h:	cmp.w	(a1),d6
+	bne.s	.hn
+	cmp.w	2(a1),d7
+	beq.s	.hf
+.hn:	lea	16(a1),a1
+.ht:	dbra	d1,.h
+	INTERR	65			; (the block missing)
+.hf:	move.l	12(a1),d0
+	cmp.l	#CN_MAX,d0
+	bls.s	.cs
+	INTERR	65			; (larger than cn_obj : its scripts cut would never end)
+.cs:	lea	cn_obj,a1
+	bra.s	.ct
+.c:	move.b	(a0)+,(a1)+
+.ct:	dbra	d0,.c
 	move.w	$A82A(a5),p_desc	; the screen filled, "Meanwhile..."
 	clr.w	p_dclip
 	moveq	#0,d0
