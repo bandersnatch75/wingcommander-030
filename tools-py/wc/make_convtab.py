@@ -30,9 +30,10 @@ READS = ["WC.EXE"] + ["GAMEDAT/" + n for n in (
     "CAMP.000 CAMP.001 CAMP.002 COCKPIT.VGA COMMUNIC.DAT COMMSM2.DAT FONTS.FNT GAME.PAL INSTALL.DAT "
     "MIDGAME.V00 MIDGAME.V01 MIDGAME.V02 MIDGAME.V03 MIDGAME.V04 MIDGAME.V05 MIDGAME.V06 MIDGAME.V07 MIDGAME.V08 "
     "MODULE.000 MODULE.001 MODULE.002 MUSIC.MID OBJECTS.VGA "
-    "PCSHIP.V00 PCSHIP.V04 PCSHIP.V05 PILOTANM.VGA PLANETS.VGA RECROOM.VGA SCRAMBLE.VGA "
+    "PCSHIP.V00 PCSHIP.V04 PCSHIP.V05 PILOTANM.VGA PLANETS.VGA PLANETS1.VGA RECROOM.VGA SCRAMBLE.VGA "
     "SHIP.V06 SHIP.V08 SHIP.V19 SHIPTYPE.V00 SHIPTYPE.V01 SHIPTYPE.V02 SHIPTYPE.V03 SHIPTYPE.V09 SHIPTYPE.V10 "
-    "SHIPTYPE.V11 SHIPTYPE.V12 SHIPTYPE.V14 SHIPTYPE.V29 STRAX.DRV SUPERTM.DRV TALKING.VGA TITLE.VGA TM.DRV WINGLDR.TIM WINGMEN.VGA").split()]
+    "SHIPTYPE.V11 SHIPTYPE.V12 SHIPTYPE.V14 SHIPTYPE.V29 STRAX.DRV SUPERTM.DRV TALKING.VGA TALKING1.VGA TITLE.VGA TM.DRV "
+    "WINGLDR.TIM WINGMEN.VGA WINGMEN1.VGA").split()]
 
 
 def ops():
@@ -129,11 +130,12 @@ def main():
     for f, lst in MI.BLOCKS.items():
         L.append(f"\tdc.w\t{f},-1" if lst is None else f"\tdc.w\t{f},{len(lst)}," + ",".join(map(str, lst)))
     L.append("\tdc.w\t-1")
-    L.append("cv_sm_iblocks:\t\t\t\t; SM files (name inline)")
+    L.append("cv_sm_iblocks:\t\t\t\t; SM files (name inline, number of the first block)")
     for (f, fname), lst in MI.SM_BLOCKS.items():
         L.append(f"\tdc.w\t{f}")
         L.append(f'\tdc.b\t"{fname}",0')
         L.append("\teven")
+        L.append(f"\tdc.w\t{MI.SM_FIRST.get(fname, 0)}")
         L.append(f"\tdc.w\t-1" if lst is None else f"\tdc.w\t{len(lst)}," + ",".join(map(str, lst)))
     L.append("\tdc.w\t-1")
     # Separate files that differ between GOG and disk (variant) from identical ones (common).

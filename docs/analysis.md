@@ -2089,6 +2089,9 @@ but only uses the .002 files at runtime :
     camp.002     intro1.dat   crusade.wld  pcship.v00   shiptype.v00
     midgame.v00
 
+(Faces of Doomsday and Jazz : close-ups `0x354b9` : speaker 0xB, 0xC : talking1.vga block 0, 1 ; the bar `0x36950`, `0x36a4b` :
+pilot 0xB, 0xC : block 2, 3 ; radio `0x2547e` : speaker 5, 2 : wingmen1.vga block 0, 1.)
+(Planet images : `0x3ed61`, image i < 12 : planets.vga block i + 1, else planets1.vga block i - 12.)
 SM2 also loads `title1.vga`, `wingmen1.vga`, `planets1.vga` — alternate image
 variants not present in WC's Vega flow.
 

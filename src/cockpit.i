@@ -1712,9 +1712,18 @@ radio_26004:
 ; animated by 0x2486d.
 
 ; 0x258f4 : d0.w = speaker s : its face at 8E90 + 4 s (WINGMEN.VGA block s + 1 for 0-7 ; 0xA for 8-11 and 13 ;
-; else none)
+; else none ; SM2 (SM2.EXE 0x2547e) : speakers 2 and 5 are Jazz and Doomsday : WINGMEN1.VGA blocks 1 and 0, here
+; blocks 0xD and 0xC of WINGMEN.VGA)
 face_258f4:
-	move.w	d0,d1
+	cmp.w	#2,campaign_num
+	bne.s	.wc
+	moveq	#$D,d1
+	cmp.w	#2,d0
+	beq.s	.l
+	moveq	#$C,d1
+	cmp.w	#5,d0
+	beq.s	.l
+.wc:	move.w	d0,d1
 	cmp.w	#7,d0
 	bhi.s	.k
 	addq.w	#1,d1

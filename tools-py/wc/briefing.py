@@ -55,10 +55,10 @@ def replies_block(b, orec, otxt):
 
 
 def scene_played(r, prev):
-    """Scene of line r (0x34b2e) : beyond 0x3b (6 bits), and 18, 19, 31 to 49 (its table's default), no
+    """Scene of line r (0x34b2e) : beyond 0x3b (6 bits), and 18, 19, 33 to 49 (its table's default), no
     preparation : that of the previous one goes on (255 : the continuation of a close-up)."""
     s = r[0] & 0x3F
-    return prev if s > 0x3B or s in (18, 19) or 31 <= s <= 49 else s
+    return prev if s > 0x3B or s in (18, 19) or 33 <= s <= 49 else s
 
 
 # --- conditions of the lines (0x3455c) ----------------------------------------------------------------
@@ -343,6 +343,10 @@ FILE_FACES = 6                         # TALKING.VGA
 # 2E16 ; 2, 8 : zoom effect (0x4c0:0x2a), outside the model)
 BGS_FACE = {0: 4, 1: 5, 3: 1, 4: 2, 5: -1, 6: -1, 7: -1, 9: 2, 10: 0, 11: 1, 12: 0, 13: 1}
 
+# SM2.EXE (0x354b9, its table 0x122E) : speakers 0xB Doomsday, 0xC Jazz : TALKING1.VGA blocks 0, 1 (here blocks 0xC,
+# 0xD of file 6 : make_images.SM_FIRST) ; places of the eyes and of the mouth, WC.EXE's table ends at 0xA.
+POS_SM2 = {0xB: (161, 60, 160, 90), 0xC: (161, 60, 160, 89)}
+
 
 def _face(m, D, si):
     """Close-up of speaker si (scene 20 + si : 0x357c2 then 0x35b0c(-1, -1)) : background [165D] (image of
@@ -364,12 +368,12 @@ def _face(m, D, si):
         m.boundary(0x70C4, 0x9888, 0)
         m.sl(0x9888, 0)
     if m.l(0x9888) == 0:
-        m.sl(0x9888, m.boundary(0x72DB, FILE_FACES, si, 0))
+        m.sl(0x9888, m.boundary(0x72DB, FILE_FACES, si + 1 if si >= 0xB else si, 0))
     m.sw(0x165B, si)
     if m.l(0x9890) == 0:
         m.sl(0x9890, m.boundary(0x72DB, FILE_FACES, 0xB, 0))
     for k, a in enumerate((0x98A4, 0x98A6, 0x98A0, 0x98A2)):
-        m.sw(a, m.w(0x12EA + 8 * si + 2 * k))
+        m.sw(a, POS_SM2[si][k] if si in POS_SM2 else m.w(0x12EA + 8 * si + 2 * k))
     _face_image(m, D, -1, -1)
 
 
@@ -430,7 +434,7 @@ def scene(m, D, s, c=0xFE):
     of speaker s - 20 (0x357c2). Other scenes : nothing (4 : the navigation map, plan)."""
     if c != 0xFE:
         m.sw(0x1659, c - 256 if c > 127 else c)
-    if 20 <= s <= 30:
+    if 20 <= s <= 32:                        # (31, 32 : SM2's Doomsday and Jazz)
         _face(m, D, s - 20)
     elif s == 0:
         _room(m, D, 0, lambda p: m.b(m.w(0x137B + 16 * p) & 0xFFFF))
@@ -1213,7 +1217,7 @@ def play(m, r, prev):
             yield from _office_scene(m, r, d, s_)
         return
     change = s_ != prev
-    if change and s_ in (1, 2) or change and 20 <= s_ <= 30:
+    if change and s_ in (1, 2) or change and 20 <= s_ <= 32:
         scene(m, SCENE, s_)                  # (0x33da0, 0x35061, 0x357c2 : shown)
         subtitle(m, r)
         yield IMAGE

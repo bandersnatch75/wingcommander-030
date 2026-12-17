@@ -70,7 +70,7 @@ BLOCKS = {
 
 # Secret Missions files not in INSTALL.DAT : (file number, name) -> blocks
 SM_BLOCKS = {
-    (mission.FILE_PCSHIP_V05, "PCSHIP.V05"): None,   # SM cockpit class 5 (Scimitar SM variant)
+    (mission.FILE_PCSHIP_V05, "PCSHIP.V05"): None,   # SM2 cockpit 5 (the captured Dralthi, class 10 : docs/decisions.md 2026-12-17)
     (41, "SHIP.V19"): None,                   # SM2 ship class 19
     (36, "SHIPTYPE.V14"): [0, 1, 2],          # SM2 ship type class 14 (SHIP.V14 does not exist)
     (67, "MIDGAME.V04"): list(range(7)),       # SM1 cinematics
@@ -78,7 +78,15 @@ SM_BLOCKS = {
     (69, "MIDGAME.V06"): list(range(7)),       # SM2 cinematics
     (70, "MIDGAME.V07"): list(range(7)),
     (71, "MIDGAME.V08"): list(range(7)),
+    (12, "PLANETS1.VGA"): None,                # SM2 planets : images 12 to 27 of CAMP.002's scenery
+    (6, "TALKING1.VGA"): None,                 # SM2 : Doomsday, Jazz : close-ups (blocks 0, 1), at the bar (2, 3)
+    (11, "WINGMEN1.VGA"): None,                # SM2 : faces of the radio messages : Doomsday (0), Jazz (1)
 }
+# Number given to block 0 of a file above (0 if not here). SM2.EXE 0x3ed61 : planet image i < 12 : PLANETS.VGA block
+# i + 1, else PLANETS1.VGA block i - 12. The port asks file 12 for block i + 1 (f_3ede9) : PLANETS1's follow at 13.
+# TALKING1 follows TALKING.VGA's 12 blocks (0xB : the accessories) : speakers 0xB, 0xC : blocks 0xC, 0xD (brief_face),
+# pilots 0xB, 0xC at the bar : 0xE, 0xF (bar.i) ; WINGMEN1 follows WINGMEN.VGA's 12 : 0xC, 0xD (face_258f4).
+SM_FIRST = {"PLANETS1.VGA": 13, "TALKING1.VGA": 0xC, "WINGMEN1.VGA": 0xC}
 
 
 RECOLOUR = 0x4819                        # recolouring table of the characters in TM.DRV block 0 (cs:0x4819)
@@ -143,7 +151,7 @@ def main():
             if not b:
                 continue
             p = prepare(b)
-            entries.append((f, k, 0 if p else 1, p or b))
+            entries.append((f, k + SM_FIRST.get(fname, 0), 0 if p else 1, p or b))
     tm = container.blocks((mission.GAMEDAT / "TM.DRV").read_bytes())[0][3]   # (offsets : RECOLOUR, CMAP_SKIP)
     d = (mission.GAMEDAT / "GAME.PAL").read_bytes()
     k = d.index(b"CMAP") + CMAP_SKIP

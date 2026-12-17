@@ -2360,5 +2360,59 @@ in `CLAUDE.md` (Architecture decisions).
   nor are two runs of the same program with the key at another moment).
 - **Not checked** : a real 4 MB Falcon, the real TOS 4.04 (takes more memory than EmuTOS ?), a whole mission played by hand
   on 4 MB, the speed of the disk reads.
-- **Open** : PLANETS1.VGA (16 images, SM2's 12 to 27) is not converted : a SM2 flight stops with "Internal error 61" when
-  such a planet comes into view (v1.0.12 too).
+- PLANETS1.VGA, open here : next section.
+
+## 2026-12-17 : Secret Missions 2, the planets of PLANETS1.VGA ("Internal error 61" in flight, v1.0.12 too)
+- **Cause** : CAMP.002's scenery uses planet images 0 to 27 ; only PLANETS.VGA was converted. SM2.EXE `0x3ed61` (its
+  f_3ede9) : image i < 12 : PLANETS.VGA block i + 1 ; else PLANETS1.VGA block i - 12. WC.EXE has no such test.
+- **Choice** : PLANETS1.VGA's 16 blocks go into IMAGES.DAT as blocks 13 to 28 of file 12 (`SM_FIRST` in make_images.py,
+  the number of the first block in `cv_sm_iblocks`, `cv_ifirst` in convert.i) : the game, which asks file 12 for block
+  i + 1, is unchanged. +14 416 bytes. PLANETS1.VGA is in the check of the player's copy (`READS`).
+- **An existing WCDATA is converted again** : IMAGES.DAT's size alone did not tell (any size up to the disk version's
+  is accepted) ; the number of its entries must now be `DF_IMAGES_N` (718, 702 before ; the same for GOG and disk).
+- **Test option** `-DLOOK_SCENERY=n` (with START_MISSION, START_CAMP) : from turn n the player faces each scenery object of
+  the series in turn, invulnerable.
+- **Checked, Hatari, Falcon 16 MHz, RGB, EmuTOS** : first installation and an old WCDATA, at 4 and 14 MB : the five files
+  identical to the Python's, not converted again at the next start ; the disk version installs (4 MB) ; PLANETS1.VGA
+  missing or altered : named. First mission of SM2's series 1, 2, 3, 5, 6, 8, 9 flown, their planets drawn (series 2 at 4 MB
+  too) ; series 4 and 7 : their planets drawn with another ship put in the data (below). Images 22 and 26 (series 7, behind
+  a big ship) seen in series 1's table. Vega and SM1 : the 702 former entries identical ; Enyo 1 and SM1 1-1, 15 turns
+  each against the previous version : identical to the pixel.
+- **Not checked** : a real machine, the TT, against SM2.EXE running.
+- **Open, found on the way** :
+  - **The captured Dralthi** : the player flies class 10 in SM2 4-1, 4-2, 5-2 and 7-1 (series-mission) : "Data error 133"
+    before the flight, v1.0.12 too. PCSHIP.V05 is its cockpit ; the port gives it to a class 5 that no mission uses.
+    SM2.EXE `0x3ef53` : class 10 -> cockpit 5, with a sixth entry in its tables per cockpit (0x47B6, 0x4816, 0x4846...),
+    absent from WC.EXE's DGROUP.
+  - TALKING1.VGA, WINGMEN1.VGA (Doomsday and Jazz), open here : next section.
+  - **TITLE1.VGA** (2 blocks) : not needed : SM2.EXE's own menu buttons (the port has its menu) and the poster of its
+    barracks ("Check poster out", not in the port).
+
+## 2026-12-17 : Secret Missions 2, the faces of Doomsday and Jazz (TALKING1.VGA, WINGMEN1.VGA)
+- **In SM2.EXE** : close-ups (`0x354b9`) : speaker 0xB Doomsday : TALKING1.VGA block 0, 0xC Jazz : block 1 (scenes 31 and
+  32, beyond WC.EXE's 20 to 30) ; places of the eyes and mouth : its table at 0x122E, two entries more than WC.EXE's
+  `$12EA` (161, 60, 160, 90 and 161, 60, 160, 89). The "small portraits" of `0x36950` / `0x36a4b` are the bar's seated pilots : pilot
+  0xB : block 2, 0xC : block 3, 6 images like RECROOM.VGA's. Absent if C550 (Doomsday) / C54A (Jazz) is set : the flags
+  of pilots 5 and 2 (`$C260 + 2 p` here), whose places they take. Radio (`0x2547e`) : speaker 2 : WINGMEN1.VGA block 1, 5 : block 0.
+- **Choice** : numbered after the existing blocks, like the planets (`SM_FIRST`) : TALKING1 = blocks 0xC to 0xF of file 6
+  (0xB : the accessories), WINGMEN1 = 0xC, 0xD of file 11. `brief_face` : speaker >= 0xB : block + 1 ; `bar.i` : pilot + 3 of
+  file 6 ; `face_258f4` : only when `campaign_num` = 2 (in SM2 pilots 2 and 5 fly in series 4 and 5 only : Jazz and Doomsday).
+  Scenes 31, 32 : no line of Vega or SM1 uses them. IMAGES.DAT : 724 entries (718), +71 020 bytes ; both files in `READS`.
+- **The bar's gestures are the port's own** (`bar_s_doomsday`, `bar_s_jazz`) : the original's scripts are in SM2.EXE, which the
+  player does not have to copy and the port must not hold ; so are the two callsigns. `bar_script` : longs from a5.
+- **Checked, Hatari, Falcon 16 MHz, RGB, EmuTOS** : briefing 4-1, debriefing 5-1, the bar of 4-1, 5-1 and 6-1 with the talks (Jazz
+  4-1, 6-1 ; Doomsday 5-1, 6-1), the radio faces (`-DEMS_ON`) in 5-1 and, another ship put in the data, 4-1 ; 4 MB : briefing
+  4-1, bar 6-1 ; 32 MHz + fast RAM, VGA : bar 5-1 ; TT : bar 6-1 and its talk with Jazz. First installation at 4 and 14 MB, a WCDATA of 702 entries (14 MB) and
+  of 718 (4 MB) : the five files identical to the Python's, not converted again at the next start ; the disk version installs (4 MB) ;
+  TALKING1.VGA missing or WINGMEN1.VGA altered : named.
+- **Vega and SM1** : the 718 former entries identical ; bar and briefing (Vega 1-1, 2-3 ; SM1 1-1, 2-1) against the previous
+  version, at equal steps : 80 captures of 80 identical ; Bossman and Paladin on the radio in SM1 ; aff68 (briefing, radio,
+  landing and debriefing), check_briefing, check_anim -b : 0 gap. `BAR=1 aff68.py` stops on 17 bytes of the two pilots' names,
+  before this change too (the case's pilots, not the port's).
+- **Not checked** : a real machine, against SM2.EXE running, a dead Jazz or Doomsday (empty seat).
+- **Open** (SM2, before this change too) :
+  - **The pilots' records** : SM2.EXE (`0x3fff3`) copies Jazz's over Bossman's at 4-1 and Doomsday's over Paladin's at 5-1
+    (and gives them back at a new campaign, `0x364c0`). The port does not : the radio says "BOSSMAN:" / "PALADIN:" beside the new
+    faces, the killboard too. At 3-1 it calls `0x468:0x25` with pilot 2 (not analysed).
+  - **The subtitles' colours** : SM2.EXE's table (0x2E38) has 07 and 50 at speakers 11 and 12, WC.EXE's 11 and 12 moved to 13
+    and 14 ; the port uses WC.EXE's table (`$2E34`).

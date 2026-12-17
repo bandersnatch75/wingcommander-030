@@ -1635,7 +1635,8 @@ cv_images:
 ; d6 = 0 : d7.w + the number of the blocks not empty ; 1 : the blocks written -> N = 1 on an error
 .blocks:
 	lea	cv_iblocks,a2
-.bf:	move.w	(a2)+,d5		; file
+.bf:	clr.w	cv_ifirst
+	move.w	(a2)+,d5		; file
 	bmi.s	.bsm
 	move.w	d5,d0
 	bsr	cv_fname
@@ -1655,6 +1656,7 @@ cv_images:
 	addq.l	#1,d0
 	bclr	#0,d0
 	move.l	d0,a2
+	move.w	(a2)+,cv_ifirst		; (the number of its first block : PLANETS1.VGA follows PLANETS.VGA)
 	bsr	.bentry
 	bmi.s	.ber
 	bra.s	.sf
@@ -1711,7 +1713,9 @@ cv_images:
 	bmi	.oe
 	beq.s	.ok
 	move.w	d5,(a4)+		; file, block
-	move.w	d3,(a4)+
+	move.w	d3,d1
+	add.w	cv_ifirst,d1
+	move.w	d1,(a4)+
 	move.l	d0,d1
 	tst.w	d5			; (file 0 : as it is)
 	beq.s	.raw
@@ -2129,6 +2133,7 @@ cv_tim:		ds.b	$10000		; (WINGLDR.TIM block 0)
 cv_patch:	ds.b	8
 cv_mname:	ds.b	16
 cv_iname:	ds.b	16
+cv_ifirst:	ds.w	1		; (cv_images : number of the first block of cv_iname)
 cv_a4:		ds.l	1
 cv_dstart:	ds.l	1
 cv_segs:	ds.b	10*8192		; (an image's segments : cv_image)

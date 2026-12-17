@@ -174,6 +174,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   `build/data/music.bin`) ; `VOLMU.PRG` (`-DDEBUG_MEM`) : counters at `$3e0` and the bytes sent
   (`scripts/memtrace.sh`) ; `SOUND=1 aff68.py ...` : 772C = 1, the sound's calls of the 68030 compared
   with the model's ;
+  `-DLOOK_SCENERY=n` (with START_MISSION) : from turn n the player faces each planet of the series in turn ;
   `-DSTART_MISSION=n` : VOL.PRG starts with mission n of series 1 (1 : Enyo 1), without briefing ; `-DSTART_SERIES=s
   -DSTART_CLASS=c` : of series s, ship_class c flown ; `VOLC2.PRG` to `VOLC6.PRG` : the game from series 2 to 6, briefing,
   take-off ; `VOLOF.PRG` (`-DSTART_OFFICE`) : the colonel's office at once, briefing.office, `check_anim.py -o`,

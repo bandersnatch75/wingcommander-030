@@ -429,7 +429,8 @@ images_mem:
 .f:	rts
 
 ; WCDATA\IMAGES.DAT : read whole, or (img_low) its header, the file left open -> Z = 0 if it is missing
-; or not of the expected size. Modifies d0-d2/d6/a0-a2.
+; or not of the expected size or number of entries (DF_IMAGES_N : the size alone, at most DF_IMAGES, lets the file of an
+; earlier version through). Modifies d0-d2/d6/a0-a2.
 images_load:
 	clr.w	-(sp)			; Fopen(name, read)
 	pea	df_n_images(pc)
@@ -466,6 +467,9 @@ images_load:
 	lea	12(sp),sp
 	cmp.l	df_images_sz,d0
 	bne.s	.close
+	move.l	images_ptr,a0
+	cmp.w	#DF_IMAGES_N,(a0)
+	bne.s	.close
 	bsr.s	.cl
 	moveq	#0,d0
 	rts
@@ -477,8 +481,8 @@ images_load:
 	lea	12(sp),sp
 	cmp.l	#2+16*IMG_MAX,d0
 	bne.s	.close
-	cmp.w	#IMG_MAX,img_hdr
-	bhi.s	.close
+	cmp.w	#DF_IMAGES_N,img_hdr
+	bne.s	.close
 	move.w	d6,img_fh
 	moveq	#0,d0
 	rts

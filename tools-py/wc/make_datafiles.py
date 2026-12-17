@@ -27,6 +27,8 @@ def main():
             if maxfile.exists():
                 sz = max(sz, int(maxfile.read_text().strip()))
         lines.append(f"DF_{key}\tequ\t{sz}")
+        if key == "IMAGES":             # (its entries : a file of an earlier version has fewer, converted again)
+            lines.append(f"DF_IMAGES_N\tequ\t{struct.unpack('>H', f.read_bytes()[:2])[0]}")
         if key == "MISSION":            # (the largest section : a campaign at a time with little memory)
             o = struct.unpack(">3I", f.read_bytes()[:12]) + (sz,)
             lines.append(f"DF_MISSION_SEC\tequ\t{max(b - a for a, b in zip(o, o[1:]))}")

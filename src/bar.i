@@ -21,6 +21,7 @@ BAR_KILLBOARD	equ	3
 BAR_DOOR	equ	4
 BAR_TRAINSIM	equ	5
 HANDLE_BAR	equ	$01050001	; RECROOM.VGA (file 5), block 0 ; + block
+BAR_DOOMSDAY	equ	$B		; SM2's new pilots : $B Doomsday, $C Jazz (SM2.EXE 0x3692c, 0x36a27)
 BAR_ORDER	equ	$1BBC		; the killboard's order : 9 pilots (8 : the player)
 
 	section	text
@@ -141,14 +142,19 @@ bar_start:
 	moveq	#0,d6
 	move.w	$1b98(a5,d0.w),d6	; text buffer
 	move.w	d5,d0
-	add.w	d0,d0
+	moveq	#0,d2
+	move.w	d5,d2
+	add.l	#HANDLE_BAR+3,d2
+	cmp.w	#BAR_DOOMSDAY,d5	; (SM2 : their own file ; alive : the flags of 5 and 2, whose places they take)
+	blt.s	.pw
+	add.l	#HANDLE_FACE-HANDLE_BAR,d2
+	moveq	#5,d0
+	cmp.w	#BAR_DOOMSDAY,d5
+	beq.s	.pw
+	moveq	#2,d0
+.pw:	add.w	d0,d0
 	tst.w	$c260(a5,d0.w)
 	bne.s	.dead
-	move.w	d5,d0
-	addq.w	#3,d0
-	moveq	#0,d2
-	move.w	d0,d2
-	add.l	#HANDLE_BAR,d2
 	move.w	d4,d0
 	lsl.w	#2,d0
 	lea	bar_img_b,a0
@@ -161,6 +167,11 @@ bar_start:
 .t1:	move.b	(a0)+,(a1)+
 	bne.s	.t1
 	subq.l	#1,a1
+	lea	bar_n_doomsday(pc),a0	; (SM2's two : no record in WC.EXE)
+	cmp.w	#BAR_DOOMSDAY,d5
+	beq.s	.t2
+	lea	bar_n_jazz(pc),a0
+	bgt.s	.t2
 	move.w	d5,d0
 	add.w	d0,d0
 	moveq	#0,d1
@@ -208,13 +219,13 @@ bar_start:
 	moveq	#-1,d1
 	moveq	#6,d2
 	bsr	fu_stars_init
-	move.w	#$1a97,bar_script	; scripts
+	move.l	#$1a97,bar_script	; scripts
 	move.w	bar_pilot,d0
-	add.w	d0,d0
-	move.w	BAR_SCRIPTS(a5,d0.w),bar_script+2
+	bsr	bar_script_of
+	move.l	d0,bar_script+4
 	move.w	bar_pilot+2,d0
-	add.w	d0,d0
-	move.w	BAR_SCRIPTS(a5,d0.w),bar_script+4
+	bsr	bar_script_of
+	move.l	d0,bar_script+8
 	lea	BAR_TEXTS(a5),a0	; texts of zones 0-2
 	move.w	$1b98(a5),(a0)
 	move.w	$1b9a(a5),4(a0)
@@ -245,10 +256,7 @@ bar_start:
 	lea	bar_img_b,a0
 	tst.l	(a0,d0.w)
 	beq.s	.r2
-	move.w	d4,d0
-	add.w	d0,d0
-	moveq	#0,d1
-	move.w	bar_script(pc,d0.w),d1
+	move.l	bar_script(pc,d4.w*4),d1
 	move.b	(a5,d1.l),d1
 	and.w	#$ff,d1
 	move.w	d4,d0
@@ -259,8 +267,7 @@ bar_start:
 	move.w	bar_has_u,bar_has_p
 	move.l	bar_u,bar_pilots
 	move.l	bar_u+4,bar_pilots+4
-	moveq	#0,d1			; Shotglass's rectangle, united with the window
-	move.w	bar_script,d1
+	move.l	bar_script,d1		; Shotglass's rectangle, united with the window
 	move.b	(a5,d1.l),d1
 	and.w	#$ff,d1
 	moveq	#0,d0
@@ -279,7 +286,34 @@ bar_start:
 .talk:	dc.b	"Talk to ",0
 	even
 bar_pilot:	dc.w	-1,-1		; (in text : pc-relative ; written here)
-bar_script:	dc.w	0,0,0
+bar_script:	dc.l	0,0,0		; (from a5)
+
+; d0.w = p (-1 : none, its script not read) -> d0.l = its script from a5 : the original's, or for SM2's two (in SM2.EXE
+; only, which the player does not have to copy) this port's own : images 0-5 of their blocks, $ff : end
+bar_script_of:
+	cmp.w	#BAR_DOOMSDAY,d0
+	blt.s	bar_script_wc
+	move.l	a0,-(sp)
+	lea	bar_s_doomsday(pc),a0
+	beq.s	.o
+	lea	bar_s_jazz(pc),a0
+.o:	move.l	a0,d0
+	sub.l	a5,d0
+	move.l	(sp)+,a0
+	rts
+; d0.w = entry of the original's table (BAR_SCRIPTS) -> d0.l = its script from a5
+bar_script_wc:
+	add.w	d0,d0
+	move.w	BAR_SCRIPTS(a5,d0.w),d0
+	and.l	#$ffff,d0
+	rts
+bar_s_doomsday:				; (still, a word with the hand, the hand to the chin, the head down)
+	dc.b	0,0,0,0,0,0,1,1,0,1,1,1,0,0,0,0,0,2,2,2,2,2,2,3,3,3,4,4,5,5,5,5,4,4,3,3,2,2,0,0,$ff
+bar_s_jazz:				; (still, a few words, a tune on the keyboard)
+	dc.b	0,0,0,0,0,1,0,1,1,0,0,0,0,2,3,2,3,3,2,4,5,4,5,5,4,2,3,2,4,5,4,0,0,0,$ff
+bar_n_doomsday:	dc.b	"DOOMSDAY",0
+bar_n_jazz:	dc.b	"JAZZ",0
+	even
 
 ; d0.w = k, d1.w = image -> d0-d3.w = its rectangle (x0, y0, x1, y1) at the place of k (0xd306)
 bar_rect_b:
@@ -342,12 +376,9 @@ bar_step:
 	lea	bar_img_b,a0
 	tst.l	(a0,d0.w)
 	beq	.n
-	move.w	d7,d0
-	add.w	d0,d0
 	lea	bar_script(pc),a2
-	add.w	d0,a2			; (script pointer)
-	moveq	#0,d1
-	move.w	(a2),d1
+	lea	(a2,d7.w*4),a2		; (script pointer)
+	move.l	(a2),d1
 	cmp.b	#$ff,(a5,d1.l)
 	bne.s	.go
 	tst.w	d7
@@ -370,13 +401,17 @@ bar_step:
 	add.w	d0,d0
 	lea	bar_pilot-2(pc),a0
 	move.w	(a0,d0.w),d5
-.g:	add.w	d5,d5
-	move.w	BAR_SCRIPTS(a5,d5.w),(a2)
-.go:	moveq	#0,d1
-	move.w	(a2),d1
+.g:	move.w	d5,d0
+	tst.w	d7
+	bne.s	.gp
+	bsr	bar_script_wc		; (Shotglass : 9-11 of the table)
+	bra.s	.gs
+.gp:	bsr	bar_script_of
+.gs:	move.l	d0,(a2)
+.go:	move.l	(a2),d1
 	moveq	#0,d6
 	move.b	(a5,d1.l),d6		; image
-	addq.w	#1,(a2)
+	addq.l	#1,(a2)
 	move.w	d7,d0
 	lsl.w	#2,d0
 	move.w	BAR_PLACES(a5,d0.w),bar_x

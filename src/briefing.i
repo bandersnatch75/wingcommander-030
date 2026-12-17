@@ -126,7 +126,7 @@ brief_play:
 	btst	#6,d0
 	beq.s	.ac
 	move.w	#1,$1661(a5)
-.ac:	moveq	#$3f,d1			; (beyond 0x3b, 6 bits, and 18, 19, 31 to 49 : no preparation, the
+.ac:	moveq	#$3f,d1			; (beyond 0x3b, 6 bits, and 18, 19, 33 to 49 : no preparation, the
 	and.w	d0,d1			;  scene of the previous one goes on ; 255 : continuation of a close-up)
 	cmp.w	#$3b,d1
 	bhi.s	.pv
@@ -134,7 +134,7 @@ brief_play:
 	beq.s	.pv
 	cmp.w	#19,d1
 	beq.s	.pv
-	cmp.w	#31,d1
+	cmp.w	#33,d1			; (31, 32 : SM2.EXE's close-ups of Doomsday and Jazz)
 	blt.s	.sc
 	cmp.w	#49,d1
 	bgt.s	.sc
@@ -408,7 +408,8 @@ brief_commander:
 	rts
 
 ; close-up of speaker d0.w (0x357c2, 0x35b0c(-1, -1)) : background [165D] (according to 1659), face (TALKING.VGA
-; block si, image 0), foregrounds [9AE0] (1659 = 5, 6) ; zoom (1659 = 2, 8), effect or accessory : not
+; block si, image 0 ; SM2 (SM2.EXE 0x354b9) : speakers 0xB Doomsday, 0xC Jazz : TALKING1.VGA blocks 0, 1, here
+; blocks 0xC, 0xD of TALKING.VGA, whose 0xB is the accessories), foregrounds [9AE0] (1659 = 5, 6) ; zoom (1659 = 2, 8), effect or accessory : not
 ; modelled
 brief_face:
 	movem.l	d4-d5,-(sp)
@@ -454,7 +455,10 @@ brief_face:
 	bne.s	.l2
 	moveq	#0,d0
 	move.w	d4,d0
-	add.l	#HANDLE_FACE,d0
+	cmp.w	#$B,d4			; (TALKING1's follow the accessories)
+	blt.s	.l1
+	addq.w	#1,d0
+.l1:	add.l	#HANDLE_FACE,d0
 	move.l	d0,$9888(a5)
 .l2:	move.w	d4,$165B(a5)
 	tst.l	$9890(a5)
@@ -463,7 +467,10 @@ brief_face:
 .l3:	move.w	d4,d0
 	lsl.w	#3,d0
 	lea	$12EA(a5,d0.w),a0
-	move.w	(a0)+,$98A4(a5)
+	cmp.w	#$B,d4			; (WC.EXE's table ends at 0xA)
+	blt.s	.l4
+	lea	.sm2(pc,d0.w),a0
+.l4:	move.w	(a0)+,$98A4(a5)
 	move.w	(a0)+,$98A6(a5)
 	move.w	(a0)+,$98A0(a5)
 	move.w	(a0)+,$98A2(a5)
@@ -472,6 +479,9 @@ brief_face:
 	moveq	#-1,d1
 	bra	brief_face_image
 .bgs:	dc.b	4,5,-1,1,2,-1,-1,-1,-1,2,0,1,0,1
+.sm2	equ	*-8*$B			; places of the eyes, of the mouth (speakers 0xB, 0xC)
+	dc.w	161,60,160,90
+	dc.w	161,60,160,89
 
 ; 0x35b0c : d0.w = mouth, d1.w = eyes : image of a close-up : background (according to [9770] and [165D]), face
 ; [9888] image 0, eyes (image eyes + 0xB at (98A4, 98A6)) and mouth (image mouth + 1 at (98A0,
@@ -554,7 +564,7 @@ brief_face_image:
 	rts
 
 ; d0.w = scene : first image (0 room and wall screen, 1 room, 5 end, 2 and 3 commander in front of
-; the screen, 20 to 30 close-up) ; others : not modelled
+; the screen, 20 to 32 close-up) ; others : not modelled
 ; --- debriefing of the commander (0x35cf8) ------------------------------------------------------------
 ; d0.w = series, d1.w = number : before the lines : data of the mission (0x3601a), scene and context
 ; of the subtitles (0x542b, 0x54aa ; A98E filled with 2E16), room (BRIEFING.VGA block 6 at [988C]),
@@ -1637,7 +1647,7 @@ brief_room_debrief:
 brief_scene:
 	cmp.w	#20,d0
 	blt.s	.s
-	cmp.w	#30,d0
+	cmp.w	#32,d0
 	bgt	.no
 	sub.w	#20,d0
 	bra	brief_face
@@ -1950,7 +1960,7 @@ brief_step:
 	beq.s	.c3
 	cmp.w	#20,d1
 	blt.s	.c4
-	cmp.w	#30,d1
+	cmp.w	#32,d1
 	bgt.s	.c4
 .c3:	move.w	d1,d0
 	bsr	brief_scene

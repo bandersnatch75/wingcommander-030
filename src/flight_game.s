@@ -24,6 +24,7 @@
 ; Return = decoy, + / - = speed, Backspace = speed 0, Tab = afterburner, mouse =
 ; stick (left button : fire, right : roll), Esc = end.
 ; Exit : message (end of the flight and AE, or branch not modelled and its code ; number of turns).
+; -DLOOK_SCENERY=n (with START_MISSION) : from turn n the player faces each planet of the series, 25 turns each
 ; -DAUTOTEST=1 (VOLT... ) : simulated commands (captures without intervention), Esc at turn 400
 ; (-DPROFILE : endless, scripts/profile_flight.sh).
 
@@ -3130,8 +3131,52 @@ turn_cost:
 .r:	movem.l	(sp)+,d1-d4/a0-a1
 	rts
 
+	ifd	LOOK_SCENERY
+; The rotations of f_3ede9 (mission.i : the series' table, 4 entries of image, yaw, pitch, roll) given to the
+; player. Keeps the registers.
+look_scenery:
+	movem.l	d0-d7/a0-a6,-(sp)
+	lea	state_mem,a5
+	move.b	#1,cheat_invul
+	move.l	turns,d4
+	sub.l	#LOOK_SCENERY,d4
+	bmi.s	.f
+	divu.w	#25,d4
+	and.w	#3,d4
+	lsl.w	#3,d4
+	moveq	#0,d0
+	move.b	$c256(a5),d0
+	subq.w	#1,d0
+	bmi.s	.f
+	lsl.w	#5,d0
+	add.w	d0,d4
+	move.l	ms_base,a2
+	move.l	12(a2),d0
+	add.l	d0,a2
+	add.w	d4,a2
+	tst.w	(a2)
+	bmi.s	.f
+	moveq	#0,d0
+	bsr	F_27ae2
+	moveq	#0,d0
+	move.w	2(a2),d1
+	neg.w	d1
+	moveq	#1,d2
+	bsr	p_rotate_object
+	moveq	#0,d0
+	move.w	4(a2),d1
+	neg.w	d1
+	moveq	#0,d2
+	bsr	p_rotate_object
+.f:	movem.l	(sp)+,d0-d7/a0-a6
+	rts
+	endc
+
 one_turn:
 	move.l	d1,-(sp)
+	ifd	LOOK_SCENERY		; (-DLOOK_SCENERY=n, with START_MISSION : from turn n the player faces the series'
+	bsr	look_scenery		;  scenery objects (planets), 25 turns each, invulnerable)
+	endc
 	ifd	TEST_EXCEPTION		; (VOLEX : an illegal instruction at turn TEST_EXCEPTION : ex_trap)
 	cmp.l	#TEST_EXCEPTION,turns
 	bne.s	.tx
