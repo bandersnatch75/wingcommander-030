@@ -711,16 +711,7 @@ snd_log:	ds.b	SND_LOG
 
 	ifd	PAULA
 	include	"paula.i"
-	section	data
-	even
-paula_bin:	incbin	"paula.bin"
-paula_bin_end:
-	even
-sfx_bin:	incbin	"sfx.bin"
-sfx_bin_end:
-	even
-	section	text
-	endc
+	endc				; (its data : paula_load, datafiles.i)
 
 	section	data
 snd_card:				; 772C : 0 no sound, 1 the MT-32, 2 the AdLib (the choice : hardware.i screen_sound)

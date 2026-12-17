@@ -17,7 +17,7 @@ cd "$ROOT" || exit 1
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "uncommitted changes" >&2; exit 1; }
 git ls-remote --exit-code --tags public "v$VERSION" > /dev/null && { echo "v$VERSION already public" >&2; exit 1; }
 mkdir -p build/release/audit && (cd build/release/audit && rm -rf WINGCOM && unzip -q "$ZIP") || exit 1
-"$ROOT/tools/venv/bin/python" -I -B tools-py/audit_release.py --head build/release/audit/WINGCOM/* ||
+"$ROOT/tools/venv/bin/python" -I -B tools-py/audit_release.py --head build/release/audit/WINGCOM/*.* build/release/audit/WINGCOM/DATA/* ||
   { echo "data of the copy found" >&2; exit 1; }
 git fetch -q public main || exit 1
 C=$(git commit-tree "v$VERSION^{tree}" -p public/main -m "Wing Commander 030 for the Atari Falcon030 and TT030, version $VERSION") || exit 1

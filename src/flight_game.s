@@ -230,7 +230,10 @@ main:
 	move.w	#CAMPAIGN_NUM,campaign_num
 	endc
 	endc
-	bsr	ms_set_campaign		; (ms_base : Vega by default, or CAMPAIGN_NUM)
+	lea	ms_select,a0		; (ms_base : Vega by default, or CAMPAIGN_NUM)
+	bsr	logique
+	tst.l	d0
+	bne	.quit
 	ifnd	AUTOTEST
 	ifnd	DISPLAY		; (with the display : the title menu, below)
 	moveq	#100-1,d4		; opponent : keys 1 to 4 (2 seconds) ; 5 : campaign
@@ -293,6 +296,13 @@ main:
 	move.w	#START_CLASS,$c242(a5)
 	endc
 	move.b	#START_MISSION-1,$c255(a5)
+	ifd	START_CAMP		; (-DSTART_CAMP=p : a mission of the campaign p)
+	move.w	#START_CAMP,campaign_num
+	move.w	#START_CAMP,$c282(a5)
+	move.w	#START_CAMP,$9d90(a5)
+	move.w	#-1,$9d92(a5)
+	bsr	ms_set_campaign
+	endc
 	st	campaign_on
 	bra	.tm2
 	endc
@@ -2099,7 +2109,10 @@ fly:
 ; flight : 5) or -1 (a branch not done).
 new_campaign:
 	movem.l	d2-d7/a2-a4,-(sp)
-	bsr	ms_set_campaign
+	lea	ms_select,a0
+	bsr	logique
+	tst.l	d0
+	bne	.r
 	move.w	campaign_num,$c282(a5)	; (saved games : C282 = the campaign)
 	tst.b	nc_bar
 	bne	.bi
@@ -4072,6 +4085,14 @@ pre_video:
 	bsr	mt_below		; (the conversion's lines, if any, went well : off the screen)
 	ifd	SND_MENU
 	bsr	screen_sound
+	endc
+	ifd	PAULA
+	cmp.w	#3,snd_card		; (its modules and effects read now ; unreadable : the AdLib)
+	bne.s	.d2
+	bsr	paula_load
+	beq.s	.d2
+	move.w	#2,snd_card
+.d2:
 	endc
 	ifd	MT32
 	cmp.w	#1,snd_card

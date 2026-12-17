@@ -231,9 +231,20 @@ screen_sound:
 	lea	ss_lines(pc),a2
 	moveq	#8-1,d6
 	cmp.w	#4,mt_machine
-	beq.s	.t
+	beq.s	.p
 	lea	ss_no_dsp(pc),a2
 	moveq	#5-1,d6
+	bra.s	.t
+.p:	lea	ss_pa_line,a0		; (Paula : its file and the memory for it, else said on its line)
+	bsr	paula_avail
+	move.w	d0,ss_pa_no
+	beq.s	.t
+	lea	ss_pa_file(pc),a1
+	subq.w	#1,d0
+	beq.s	.p1
+	lea	ss_pa_mem(pc),a1
+.p1:	move.b	(a1)+,(a0)+
+	bne.s	.p1
 .t:	move.w	d7,d0
 	move.l	a2,a0
 	bsr	mt_centre
@@ -276,9 +287,11 @@ screen_sound:
 .mt:	move.w	#1,snd_card
 	bra.s	.x
 .c4:	cmp.b	#'4',d0
-	bne.s	.w
+	bne	.w
 	cmp.w	#4,mt_machine
-	bne.s	.w
+	bne	.w
+	tst.w	ss_pa_no
+	bne	.w
 	move.w	#3,snd_card
 .x:	bsr	mt_empty
 	movem.l	(sp)+,d1-d7/a0-a2
@@ -289,9 +302,14 @@ ss_lines:
 	dc.b	"1  NO SOUND               ",0
 	dc.b	"2  DSP AD-LIB EMULATION   ",0
 	dc.b	"3  MT-32 OVER MIDI        ",0
+ss_pa_line:
 	dc.b	"4  PAULA (AMIGA MODULES)  ",0
 	dc.b	0
 	dc.b	"PRESS 1, 2, 3 OR 4",0
+ss_pa_file:
+	dc.b	"-  PAULA: NO PAULA.DAT    ",0
+ss_pa_mem:
+	dc.b	"-  PAULA: NOT ENOUGH MEM.",0
 ss_no_dsp:
 	dc.b	"SOUND",0
 	dc.b	0
@@ -299,6 +317,7 @@ ss_no_dsp:
 	dc.b	"2  MT-32 OVER MIDI",0
 	dc.b	"PRESS 1 OR 2",0
 	even
+ss_pa_no:	dc.w	0
 	endc
 
 ; Cookie d1 -> d0 (N = 1: missing). Modifies a0.

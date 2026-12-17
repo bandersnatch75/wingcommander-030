@@ -22,3 +22,5 @@ emu/dosbox/
 emu/hd/*.TXT
 emu/hd/*.BIN
 emu/banc/
+# les sons de Paula (Makefile, paula_size.i)
+emu/hd/DATA/

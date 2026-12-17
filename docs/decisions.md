@@ -2340,3 +2340,25 @@ in `CLAUDE.md` (Architecture decisions).
 - **Checked** (Hatari, 16 MHz, RGB) : SM1 V04 v1, V05 v0 / v1 and SM2 V06 v0, V07 v0 / v1, V08 v0 / v1 drawn ; all
   of SM2's and V05 v0 followed to the bar ; V00 as before ; V06 and V08 with 8 MB (the images' cache). The flat
   magenta birds of V06 : colour 185 in the original's images, flags 0 or 16 (mirror) ; not compared with SM2.EXE running.
+- **Seen on the way** : on 4 MB the program did not load any more (v1.0.12 too) : next section.
+
+## 2026-12-17 : 4 MB again (the program 7.1 MB -> 2.9 MB)
+- **What had grown** (text + data + bss of VOL.PRG, 7 086 076 bytes) : the Paula modules and effects, incbin (3.0 MB, in
+  the program whatever the sound chosen), and MISSION.DAT of the three campaigns whole in the BSS (1.1 MB). Now 2 935 550.
+- **Paula** : `DATA\PAULA.DAT` (paula.bin + sfx.bin, the same bytes), read by `paula_load` only when key 4 is chosen. No
+  file, or no room : the line of the menu says so and key 4 is ignored. A release must hold the folder DATA.
+- **MISSION.DAT** : in a block of memory, whole if >= 4 MB are left, else one campaign at a time, read when the campaign
+  changes (`ms_select`, `INTERR 63` on a read error). The installation converts it section by section to the file.
+- **IMAGES.DAT** : whole only if the missions and Paula still fit after it, else the cache of blocks.
+- **Two faults found at 4 MB** : `images_out` took a failed Mxalloc (0) for an address (bus error at the first
+  installation) : it now takes what there is, up to CV_STREAM, else the game's buffers. `mission_place` took the missions'
+  block out of the largest free piece, the cache then too small : another piece first, if there is one.
+- **Checked, Hatari, 4 MB, 16 MHz, RGB, EmuTOS** : start, introduction, title, attract demo, credits ; the automatic flight
+  (VOLAC) ; a flight of SM1 (`-DSTART_CAMP=1`) ; the cinematics SM2 V06 and V08 v1 (to the bar) ; a first
+  installation, the five files identical to the Python's. 14 MB : the same start and flights ; 32 MHz + fast RAM VGA, TT :
+  the start. Paula on 14 and 8 MB and the AdLib on 14 and 4 MB sound, at v1.0.12's level (recordings not bit-identical :
+  nor are two runs of the same program with the key at another moment).
+- **Not checked** : a real 4 MB Falcon, the real TOS 4.04 (takes more memory than EmuTOS ?), a whole mission played by hand
+  on 4 MB, the speed of the disk reads.
+- **Open** : PLANETS1.VGA (16 images, SM2's 12 to 27) is not converted : a SM2 flight stops with "Internal error 61" when
+  such a planet comes into view (v1.0.12 too).

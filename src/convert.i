@@ -718,7 +718,15 @@ cv_mission:
 	bsr	cv_segment
 	tst.l	d0
 	bne	.e
-	lea	4*CV_NUM_CAMPS(a5),a3	; past the campaign header
+	move.l	a5,cv_mbuf
+	tst.w	cv_mout			; (streamed : each section converted at a0 then written ; a5 = where the
+	beq.s	.ns			;  file would start in memory)
+	lea	cv_mhead,a0		; (the header's room)
+	moveq	#4*CV_NUM_CAMPS,d0
+	bsr	.mwrite
+	bne	.e
+	lea	-4*CV_NUM_CAMPS(a5),a5
+.ns:	lea	4*CV_NUM_CAMPS(a5),a3	; past the campaign header
 	lea	cv_camps,a2
 	moveq	#0,d4			; campaign index
 .camp:	move.l	(a2)+,cv_camp_miss	; per-campaign tables
@@ -738,7 +746,8 @@ cv_mission:
 	sub.l	a5,d0
 	move.w	d4,d1
 	lsl.w	#2,d1
-	move.l	d0,(a5,d1.w)
+	lea	cv_mhead,a0
+	move.l	d0,(a0,d1.w)
 	move.l	a3,cv_sect_base		; section start
 	lea	4*CV_NPARTS(a3),a3	; past the 15 part offsets
 	moveq	#0,d7			; part counter
@@ -894,15 +903,53 @@ cv_mission:
 	bsr	cv_replies
 	bmi	.e
 	bsr	.even
-	move.l	cv_camp_next,a2		; next campaign
+	tst.w	cv_mout
+	beq.s	.nw
+	move.l	cv_mbuf,a0		; (the section to the file, its room again for the next)
+	move.l	a3,d0
+	sub.l	a0,d0
+	sub.l	d0,a5
+	bsr	.mwrite
+	bne	.e
+	move.l	cv_mbuf,a3
+.nw:	move.l	cv_camp_next,a2		; next campaign
 	addq.w	#1,d4
 	cmp.w	#CV_NUM_CAMPS,d4
 	bcs	.camp
-	move.l	a3,d0
+	lea	cv_mhead,a0		; the header, in its place
+	tst.w	cv_mout
+	beq.s	.hm
+	clr.w	-(sp)			; Fseek(0, handle, from the start)
+	move.w	cv_mout,-(sp)
+	clr.l	-(sp)
+	move.w	#$42,-(sp)
+	trap	#1
+	lea	10(sp),sp
+	lea	cv_mhead,a0
+	moveq	#4*CV_NUM_CAMPS,d0
+	bsr.s	.mwrite
+	bne.s	.e
+	bra.s	.hd
+.hm:	move.l	a5,a1
+	moveq	#CV_NUM_CAMPS-1,d0
+.hc:	move.l	(a0)+,(a1)+
+	dbra	d0,.hc
+.hd:	move.l	a3,d0
 	sub.l	a5,d0
 	bra.s	.f
 .e:	moveq	#-1,d0
 .f:	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+; a0 = bytes, d0.l = their number : to the file cv_mout -> Z = 0 on an error. Modifies d0-d3/a0-a2.
+.mwrite:
+	move.l	d0,d3
+	move.l	a0,-(sp)		; Fwrite
+	move.l	d0,-(sp)
+	move.w	cv_mout,-(sp)
+	move.w	#$40,-(sp)
+	trap	#1
+	lea	12(sp),sp
+	cmp.l	d3,d0
 	rts
 .part:	bsr	.even			; (the previous part even ; this one's offset from the section start)
 	move.l	a3,d0
@@ -2059,6 +2106,9 @@ CV_FILE_MAX	equ	$80000			; (the files of GAMEDAT : 516 KB at most)
 	section	bss
 cv_tail:
 cv_out:		ds.w	1		; cv_images : handle of the file written as it goes, 0 : all in memory
+cv_mout:	ds.w	1		; cv_mission : likewise, its sections written one by one
+cv_mbuf:	ds.l	1		; (its output)
+cv_mhead:	ds.l	CV_NUM_CAMPS	; (its header)
 cv_flushed:	ds.l	1		; (bytes of its data already written)
 cv_wbad:	ds.b	1		; (a write failed)
 		even

@@ -4,6 +4,7 @@
 # by make_vol.py, make_mission.py, make_images.py, make_music.py, test_geom.py tables).
 # Usage : make_datafiles.py [OUTPUT_FOLDER]
 import shutil
+import struct
 import sys
 from pathlib import Path
 
@@ -26,6 +27,9 @@ def main():
             if maxfile.exists():
                 sz = max(sz, int(maxfile.read_text().strip()))
         lines.append(f"DF_{key}\tequ\t{sz}")
+        if key == "MISSION":            # (the largest section : a campaign at a time with little memory)
+            o = struct.unpack(">3I", f.read_bytes()[:12]) + (sz,)
+            lines.append(f"DF_MISSION_SEC\tequ\t{max(b - a for a, b in zip(o, o[1:]))}")
         shutil.copyfile(f, out / f"{NAMES.get(key, key)}.DAT")
     (DATA / "datasizes.i").write_text("\n".join(lines) + "\n")
     print(f"datasizes.i, {len(FILES)} files in {out}")

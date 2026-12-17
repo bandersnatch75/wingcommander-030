@@ -5,8 +5,9 @@
 
 Wing Commander 030 is an unofficial, non-commercial port of Wing Commander
 (PC DOS, Origin Systems, 1990) to the Atari Falcon030 and TT030. The programs
-contain no data and no code of the original game: you bring your own copy
-(the GOG version), and the Atari converts it once, at the first start.
+contain no code of the original game, nor its graphics, texts or missions: you
+bring your own copy (the GOG version), and the Atari converts it once, at the
+first start.
 
 This is a test version: the game is far from complete. Thank you for
 trying it and for reporting what you see (section 6).
@@ -17,8 +18,9 @@ trying it and for reporting what you see (section 6).
 ------------------------------------------------------------------------------
 
   - An Atari Falcon030 (16 MHz; an accelerator or a CT60 works too: at 32 MHz or more with fast RAM, the pilot's hands and the radio's faces too) with 14 MB of memory, or
-    4 MB without accessories (not yet tested on a real one : please report;
-    the images are then read from the disk when they are needed),
+    4 MB without accessories (tested under the Hatari emulator only: please
+    report; images and missions are then read from the disk when they are
+    needed),
     RGB monitor / TV (PAL 50 Hz) or VGA monitor, a hard disk.
   - Or an Atari TT030 with a colour monitor and a hard disk: program
     WINGTT.PRG. Never tested on a real TT: please report (section 6). TT-RAM
@@ -41,10 +43,11 @@ trying it and for reporting what you see (section 6).
   On a TT030: WINGTT.PRG in place of WINGFALC.PRG below. Each program refuses
   the other machine and names the right one.
 
-  1. Copy WINGFALC.PRG into a folder of the hard disk.
+  1. Copy WINGFALC.PRG and the folder DATA into a folder of the hard disk.
   2. Copy WC.EXE and the whole folder GAMEDAT of your GOG copy into that
      same folder:
          WINGFALC.PRG
+         DATA\...
          WC.EXE
          GAMEDAT\...
   3. Run WINGFALC.PRG from the desktop.
@@ -178,8 +181,7 @@ Wing Commander is a trademark of Electronic Arts Inc. This project is not
 affiliated with, endorsed or sponsored by Electronic Arts or Origin
 Systems; the name is used only to identify the game. All graphics, music,
 sounds, texts and game design are those of the original and belong to
-their rights holders: they come from your own copy and are not part of
-this program.
+their rights holders.
 
 The port (the program and its sources) is free software under the MIT
 licence: see LICENSE.TXT. One exception: the synthesis of the AdLib's chip

@@ -151,7 +151,7 @@ pa_install:
 	move.l	#pa_channels,$3b0.w
 	move.l	#pa_seq,$3b4.w
 	move.l	#pa_samples,$3b8.w
-	move.l	#paula_bin,$3bc.w
+	move.l	paula_bin,$3bc.w
 	endc
 	moveq	#3,d0			; DSP : silence
 	bsr	pa_dsp_write
@@ -185,7 +185,7 @@ pa_load_mod:
 	clr.w	PA_CH_ACT+PA_CH_SIZE(a0)
 	clr.w	PA_CH_ACT+2*PA_CH_SIZE(a0)
 	clr.w	PA_CH_ACT+3*PA_CH_SIZE(a0)
-	lea	paula_bin,a0
+	move.l	paula_bin,a0
 	and.l	#$ffff,d0
 	cmp.l	(a0),d0
 	bhs	.err
@@ -810,14 +810,14 @@ pa_dsp_tick:
 	ifd	PA_TRACE
 	move.l	d6,$3ec.w
 	endc
-	lea	paula_bin,a3		; a3 / a2 = data bounds for the current group
-	lea	paula_bin_end,a2
+	move.l	paula_bin,a3		; a3 / a2 = data bounds for the current group
+	move.l	paula_bin_end,a2
 	lea	pa_channels,a4
 	moveq	#4-1,d7
 	bra.s	.vloop
 .sfx_pass:
-	lea	sfx_bin,a3
-	lea	sfx_bin_end,a2
+	move.l	sfx_bin,a3
+	move.l	sfx_bin_end,a2
 	moveq	#2-1,d7
 .vloop:
 .v:	tst.w	PA_CH_ACT(a4)
@@ -866,7 +866,7 @@ pa_dsp_tick:
 	bra	.nv
 .act:
 	ifd	SFX_TRACE		; (-DSFX_TRACE : ticks of a sound effect voice playing, $3e4)
-	cmp.l	#sfx_bin,a3
+	cmp.l	sfx_bin,a3
 	bne.s	.atr
 	addq.w	#1,$3e4.w
 .atr:
@@ -966,7 +966,7 @@ pa_dsp_tick:
 	subq.l	#1,d3
 	bne.s	.oct
 	ifd	SFX_TRACE		; (a sound effect voice at its end : looped, or silenced if played once, $3e0)
-	cmp.l	#sfx_bin,a3
+	cmp.l	sfx_bin,a3
 	bne.s	.ltr
 	addq.w	#1,$3e0.w
 .ltr:
@@ -1013,7 +1013,7 @@ pa_dsp_tick:
 	move.l	d3,PA_CH_REM(a4)
 .nv:	lea	PA_CH_SIZE(a4),a4
 	dbra	d7,.v
-	cmp.l	#sfx_bin,a3
+	cmp.l	sfx_bin,a3
 	bne	.sfx_pass		; first pass done : switch to SFX
 	ifd	PA_TRACE
 	lea	pa_channels,a0
@@ -1047,7 +1047,7 @@ pa_play:
 pa_play_addr:
 	movem.l	d0-d1/a0-a1,-(sp)
 	move.l	a0,d1
-	lea	paula_bin,a1
+	move.l	paula_bin,a1
 	sub.l	a1,d1			; d1 = offset of MOD in paula_bin
 	; Find piece number from offset
 	move.l	(a1),d0			; number of pieces
@@ -1128,7 +1128,7 @@ pa_7eeb:
 
 ; d1.w = piece number -> a0 = MOD address in paula_bin
 pa_piece:
-	lea	paula_bin,a0
+	move.l	paula_bin,a0
 	and.l	#$ffff,d1
 	lsl.l	#2,d1
 	move.l	4(a0,d1.l),d1
@@ -1277,7 +1277,7 @@ pa_sfx_start:
 	tst.w	d3
 	seq	d6			; d6 = once
 	ext.w	d6
-	lea	sfx_bin,a0
+	move.l	sfx_bin,a0
 	move.l	a0,a1
 	addq.l	#4,a1
 	and.l	#$ffff,d0

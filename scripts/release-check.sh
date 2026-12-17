@@ -14,6 +14,7 @@ V0="${V0:-400}"; N="${N:-12}"; STEP="${STEP:-500}"
 OUT="$ROOT/shots/rcheck"; mkdir -p "$OUT"; rm -f "$OUT"/*.png
 T="$(mktemp -d)"; mkdir "$T/hd"
 cp -R "$ROOT/emu/hd/WCDATA" "$T/hd/" || exit 1
+cp -R "$REL/DATA" "$T/hd/" || exit 1
 cp "$REL/WINGFALC.PRG" "$REL/WINGTT.PRG" "$T/hd/" || exit 1
 CONFIGS=("f16-rgb|||WINGFALC" "f16-vga|MONITOR=vga||WINGFALC"
          "f32fast-rgb|CPUCLOCK=32|--ttram 64 --addr24 off|WINGFALC"

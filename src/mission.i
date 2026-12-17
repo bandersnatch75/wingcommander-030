@@ -26,7 +26,29 @@ NAV_N	equ	$bd19			; number of navigation points : byte BD18 of the original,
 ; ms_set_campaign : set ms_base to the current campaign's section in data_mission, from
 ; campaign_num (0 Vega, 1 SM1, 2 SM2). Call before any access to the mission data of a
 ; campaign (new_campaign, F_mission). Preserves all registers.
+; With little memory (MISSION_DISK, ms_low : datafiles.i) only one section is there : read from the disk when the
+; campaign changes.
 ms_set_campaign:
+	ifd	MISSION_DISK
+	movem.l	d0-d2/a0-a2,-(sp)
+	moveq	#0,d0
+	move.w	campaign_num,d0
+	tst.b	ms_low
+	bne.s	.low
+	lea	ms_head,a0
+	move.l	(a0,d0.l*4),d0
+	add.l	mission_ptr,d0
+	move.l	d0,ms_base
+.r:	movem.l	(sp)+,d0-d2/a0-a2
+	rts
+.low:	move.l	mission_ptr,ms_base
+	cmp.w	ms_loaded,d0
+	beq.s	.r
+	bsr	mission_section
+	beq.s	.r
+	movem.l	(sp)+,d0-d2/a0-a2
+	INTERR	63			; (WCDATA\MISSION.DAT unreadable : a disk error)
+	else
 	movem.l	d0/a0,-(sp)
 	moveq	#0,d0
 	move.w	campaign_num,d0
@@ -35,6 +57,12 @@ ms_set_campaign:
 	add.l	(a0,d0.l),a0
 	move.l	a0,ms_base
 	movem.l	(sp)+,d0/a0
+	rts
+	endc
+; The same, for logique (a disk error : -1) : d0 = 0.
+ms_select:
+	bsr	ms_set_campaign
+	moveq	#0,d0
 	rts
 
 ; --- boundaries -------------------------------------------------------------------------------------

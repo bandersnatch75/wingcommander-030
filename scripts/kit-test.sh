@@ -48,6 +48,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/WING8.PRG "$ROOT"/build/tests
 cp "$ROOT"/build/tests/WINGTT.PRG "$ROOT"/build/tests/VOLTTMF.PRG "$ROOT"/build/tests/VOLTTMS.PRG "$ROOT"/build/tests/TTCOPYT.PRG "$OUT/WC/" || exit 1	# (the TT : section T)
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
+mkdir -p "$OUT/WC/DATA" && cp "$ROOT/emu/hd/DATA/PAULA.DAT" "$OUT/WC/DATA/" || exit 1
 sed 's/$/\r/' > "$OUT/WC/LISEZMOI.TXT" <<'END'
 Wing Commander - flight of the TrainSim with the real cockpit (tests V of TESTS.TXT)
 Standalone programs (no other file needed), Falcon 14 MB, RGB/TV then VGA.
@@ -212,6 +213,7 @@ END
 rm -rf "$OUT/WINGCOM"; mkdir -p "$OUT/WINGCOM"
 cp "$ROOT/build/tests/VOL.PRG" "$OUT/WINGCOM/WINGFALC.PRG" || exit 1
 cp "$ROOT/build/tests/WINGTT.PRG" "$OUT/WINGCOM/WINGTT.PRG" || exit 1
+mkdir -p "$OUT/WINGCOM/DATA" && cp "$ROOT/emu/hd/DATA/PAULA.DAT" "$OUT/WINGCOM/DATA/" || exit 1	# (the Paula sound, read when chosen)
 sed 's/$/\r/' "$ROOT/readme.txt" > "$OUT/WINGCOM/README.TXT"
 sed 's/$/\r/' "$ROOT/LICENSE" > "$OUT/WINGCOM/LICENSE.TXT"
 sed 's/$/\r/' "$ROOT/LICENSE-LGPL" > "$OUT/WINGCOM/LGPL.TXT"

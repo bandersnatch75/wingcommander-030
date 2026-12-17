@@ -7,9 +7,15 @@
 ; 68030 (convert.i) straight into the BSS, then the files written for the next times.
 ; IMAGES.DAT is outside the program : read whole if the free memory allows it (images_mem), else (a 4 MB
 ; machine) its header only, the blocks when they are needed (pilots.i, the cache), and its conversion goes
-; straight to the file (cv_out). The converter's buffers, last in the BSS, are given back at the end (data_free).
+; straight to the file (cv_out). MISSION.DAT is outside the program too : whole where there is room, else the
+; section of the campaign played (mission_place, mission_section) ; so are Paula's modules and effects
+; (DATA\PAULA.DAT, not from the player's copy), read if this sound is chosen (paula_load). The converter's buffers, last in the BSS, are given back at the end (data_free).
 
 	include	"datasizes.i"
+MISSION_DISK	equ	1		; (mission.i, ms_set_campaign)
+	ifd	PAULA
+	include	"paula_size.i"
+	endc
 
 	section	text
 
@@ -80,8 +86,10 @@ data_load:
 	ifd	DISPLAY
 	bsr	images_load
 	bne.s	.size
-	moveq	#0,d0
 	endc
+	bsr	mission_check
+	bne.s	.size
+	moveq	#0,d0
 	bra.s	.r
 .miss:					; a file missing or of another size (a new version of the program) :
 .size:	bsr	data_install		;  the installation again, from the copy next to the program
@@ -104,7 +112,9 @@ data_free:
 	move.w	#$4a,-(sp)
 	trap	#1
 	lea	12(sp),sp
-	moveq	#0,d0
+	bsr	mission_place
+	tst.l	d0
+	bne.s	.f
 	ifd	DISPLAY
 	tst.b	img_low
 	beq.s	.f
@@ -119,10 +129,249 @@ data_free:
 	endc
 	rts
 
+; WCDATA\MISSION.DAT there, of the expected size -> Z = 1, its header in ms_head. Modifies d0-d2/a0-a2.
+mission_check:
+	bsr	mission_open
+	bmi.s	.no
+	move.w	#2,-(sp)		; Fseek(0, handle, from the end)
+	move.w	ms_fh,-(sp)
+	clr.l	-(sp)
+	move.w	#$42,-(sp)
+	trap	#1
+	lea	10(sp),sp
+	cmp.l	#DF_MISSION,d0
+	bne.s	.cl
+	moveq	#0,d0
+	moveq	#12,d1
+	lea	ms_head,a0
+	bra.s	mission_read
+.cl:	bsr.s	mission_close
+.no:	moveq	#1,d0
+	rts
+
+; -> ms_fh, N = 1 if it cannot be opened. Modifies d0-d2/a0-a2.
+mission_open:
+	clr.w	-(sp)			; Fopen(name, read)
+	pea	df_n_mission(pc)
+	move.w	#$3d,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	move.w	d0,ms_fh
+	tst.l	d0
+	rts
+mission_close:
+	move.w	ms_fh,-(sp)		; Fclose
+	move.w	#$3e,-(sp)
+	trap	#1
+	addq.l	#4,sp
+	rts
+
+; The file open : d1.l bytes from d0.l read at a0, the file closed -> Z = 1 if they are all there. Modifies
+; d0-d2/a0-a2.
+mission_read:
+	movem.l	d1/a0,-(sp)
+	clr.w	-(sp)			; Fseek(offset, handle, from the start)
+	move.w	ms_fh,-(sp)
+	move.l	d0,-(sp)
+	move.w	#$42,-(sp)
+	trap	#1
+	lea	10(sp),sp
+	movem.l	(sp),d1/a0
+	move.l	a0,-(sp)		; Fread(handle, size, place)
+	move.l	d1,-(sp)
+	move.w	ms_fh,-(sp)
+	move.w	#$3f,-(sp)
+	trap	#1
+	lea	12(sp),sp
+	move.l	d0,-(sp)
+	bsr.s	mission_close
+	move.l	(sp)+,d0
+	movem.l	(sp)+,d1/a0
+	cmp.l	d1,d0
+	rts
+
+; d0.w = campaign : its section read at mission_ptr -> Z = 1 if it went well. Modifies d0-d2/a0-a2.
+mission_section:
+	move.w	d0,-(sp)
+	move.w	#-1,ms_loaded
+	bsr.s	mission_open
+	bmi.s	.no
+	moveq	#0,d0
+	move.w	(sp),d0
+	lea	ms_head,a0
+	lea	(a0,d0.l*4),a0
+	move.l	#DF_MISSION,d1		; (its end : the next one, or the file's)
+	cmp.w	#2,d0
+	beq.s	.l
+	move.l	4(a0),d1
+.l:	move.l	(a0),d0
+	sub.l	d0,d1
+	move.l	mission_ptr,a0
+	bsr.s	mission_read
+	bne.s	.no
+	move.w	(sp)+,ms_loaded
+	moveq	#0,d0
+	rts
+.no:	addq.l	#2,sp
+	moveq	#1,d0
+	rts
+
+; After the converter's memory is given back : MISSION.DAT's place, whole and read if there is plenty, else a
+; section's, read by ms_set_campaign -> d0 = 0, or the address of the message.
+MS_PLENTY	equ	$400000
+mission_place:
+	bsr	images_free
+	cmp.l	#MS_PLENTY,d0
+	blo.s	.low
+	move.l	#DF_MISSION,d0
+	bsr	images_alloc
+	move.l	d0,mission_ptr
+	ble.s	.low
+	bsr	mission_open
+	bmi.s	.bad
+	moveq	#0,d0
+	move.l	#DF_MISSION,d1
+	move.l	mission_ptr,a0
+	bsr	mission_read
+	bne.s	.bad
+	moveq	#0,d0
+	rts
+.low:	st	ms_low
+	move.w	#-1,ms_loaded
+	bsr	images_free		; (memory in pieces : out of the largest one, the cache's, if another will do)
+	bsr	images_alloc
+	move.l	d0,-(sp)
+	move.l	#DF_MISSION_SEC,d0
+	bsr	images_alloc
+	move.l	d0,mission_ptr
+	tst.l	(sp)
+	ble.s	.lf
+	move.w	#$49,-(sp)		; Mfree (the address on the stack)
+	trap	#1
+	addq.l	#2,sp
+.lf:	addq.l	#4,sp
+	tst.l	mission_ptr
+	bgt.s	.lk
+	move.l	#DF_MISSION_SEC,d0
+	bsr	images_alloc
+	move.l	d0,mission_ptr
+	ble.s	.bad
+.lk:	moveq	#0,d0
+	rts
+.bad:	lea	df_t_mem(pc),a0
+	move.l	a0,d0
+	rts
+
+; The conversion of MISSION.DAT, a section at a time in a block given back after -> d0 = 0, -1 the copy is bad,
+; 1 no memory or no file.
+mission_install:
+	movem.l	d1-d7/a0-a6,-(sp)
+	moveq	#1,d7
+	move.l	#DF_MISSION_SEC+$1000,d0
+	bsr	images_alloc
+	move.l	d0,d6
+	ble.s	.r
+	clr.w	-(sp)			; Fcreate
+	pea	df_n_mission(pc)
+	move.w	#$3c,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	tst.l	d0
+	bmi.s	.fr
+	move.w	d0,cv_mout
+	move.w	d0,ms_fh
+	move.l	d6,a0
+	bsr	cv_mission
+	move.l	d0,d5
+	bsr	mission_close
+	clr.w	cv_mout
+	moveq	#-1,d7
+	cmp.l	#DF_MISSION,d5
+	bne.s	.fr
+	bsr	mission_check
+	bne.s	.fr
+	moveq	#0,d7
+.fr:	move.l	d6,-(sp)		; Mfree
+	move.w	#$49,-(sp)
+	trap	#1
+	addq.l	#6,sp
+.r:	move.l	d7,d0
+	movem.l	(sp)+,d1-d7/a0-a6
+	rts
+
+	ifd	PAULA
+; DATA\PAULA.DAT (the Makefile : paula.bin, sfx.bin) can be read -> d0.w = 0 ; 1 not there, 2 not enough memory
+; (it, then the least of the images' cache and the screens). Keeps the others.
+paula_avail:
+	movem.l	d1-d3/a0-a2,-(sp)
+	moveq	#1,d3
+	clr.w	-(sp)			; Fopen(name, read)
+	pea	df_n_paula(pc)
+	move.w	#$3d,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	tst.l	d0
+	bmi.s	.r
+	move.w	d0,ms_fh
+	move.w	#2,-(sp)		; Fseek(0, handle, from the end)
+	move.w	d0,-(sp)
+	clr.l	-(sp)
+	move.w	#$42,-(sp)
+	trap	#1
+	lea	10(sp),sp
+	move.l	d0,-(sp)
+	bsr	mission_close
+	move.l	(sp)+,d0
+	cmp.l	#PA_BIN_SIZE+PA_SFX_SIZE,d0
+	bne.s	.r
+	moveq	#2,d3
+	bsr	images_free
+	cmp.l	#PA_BIN_SIZE+PA_SFX_SIZE+IMG_MIN+2*(SCR_SIZE+$1000)+IMG_KEEP,d0
+	blo.s	.r
+	moveq	#0,d3
+.r:	move.w	d3,d0
+	movem.l	(sp)+,d1-d3/a0-a2
+	rts
+
+; Read, its pointers set -> Z = 1 if it went well. Modifies d0-d2/a0-a2.
+paula_load:
+	move.l	#PA_BIN_SIZE+PA_SFX_SIZE,d0
+	bsr	images_alloc
+	move.l	d0,paula_bin
+	ble.s	.no
+	add.l	#PA_BIN_SIZE,d0
+	move.l	d0,paula_bin_end
+	move.l	d0,sfx_bin
+	add.l	#PA_SFX_SIZE,d0
+	move.l	d0,sfx_bin_end
+	clr.w	-(sp)			; Fopen(name, read)
+	pea	df_n_paula(pc)
+	move.w	#$3d,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	tst.l	d0
+	bmi.s	.fr
+	move.w	d0,ms_fh
+	moveq	#0,d0
+	move.l	#PA_BIN_SIZE+PA_SFX_SIZE,d1
+	move.l	paula_bin,a0
+	bsr	mission_read
+	bne.s	.fr
+	moveq	#0,d0
+	rts
+.fr:	move.l	paula_bin,-(sp)		; Mfree
+	move.w	#$49,-(sp)
+	trap	#1
+	addq.l	#6,sp
+.no:	moveq	#1,d0
+	rts
+	endc
+
 	ifd	DISPLAY
 IMG_SPARE	equ	$80000		; (free beyond IMAGES.DAT to read it whole : the screens, the system)
 IMG_KEEP	equ	$10000		; (left to the system by the cache)
 IMG_MIN		equ	$c0000		; (the least for the cache : 2 x the biggest block, the screens of a flight)
+	endc
 
 ; -> d0.l = the largest free block, any memory. Keeps the others.
 images_free:
@@ -146,7 +395,9 @@ images_alloc:
 	movem.l	(sp)+,d1-d2/a0-a2
 	rts
 
-; IMAGES.DAT whole in memory if it can be ; else img_low.
+	ifd	DISPLAY
+; IMAGES.DAT whole in memory if it can be, with room left for MISSION.DAT and (a Falcon) Paula's sounds ; else
+; img_low.
 images_mem:
 	tst.l	images_ptr
 	bne.s	.f
@@ -158,7 +409,22 @@ images_mem:
 	move.l	#DF_IMAGES,d0
 	bsr	images_alloc
 	move.l	d0,images_ptr
-	rts
+	bsr	images_free
+	ifd	PAULA
+	cmp.w	#4,mt_machine
+	bne.s	.np
+	sub.l	#PA_BIN_SIZE+PA_SFX_SIZE,d0
+.np:
+	endc
+	cmp.l	#DF_MISSION+IMG_SPARE,d0
+	bge.s	.f
+	movem.l	d1-d2/a0-a2,-(sp)
+	move.l	images_ptr,-(sp)	; Mfree
+	move.w	#$49,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	movem.l	(sp)+,d1-d2/a0-a2
+	clr.l	images_ptr
 .low:	st	img_low
 .f:	rts
 
@@ -273,6 +539,19 @@ data_install:
 	move.w	#$39,-(sp)
 	trap	#1
 	addq.l	#6,sp
+	bsr	df_line			; MISSION.DAT : written as it goes
+	pea	df_n_mission(pc)
+	move.w	#9,-(sp)
+	trap	#1
+	addq.l	#6,sp
+	bsr	mission_install
+	tst.l	d0
+	bmi	.bad
+	bne	.nm
+	pea	df_t_ok(pc)
+	move.w	#9,-(sp)
+	trap	#1
+	addq.l	#6,sp
 	lea	df_table(pc),a4
 .f:	move.l	(a4)+,d0		; name
 	beq.s	.w
@@ -356,10 +635,10 @@ data_install:
 	beq.s	.r
 	bsr	images_load		; (the header, the file open)
 	beq.s	.r
-.nm:	lea	df_t_mem(pc),a0
-	bra.s	.e
 	endc
 	bra.s	.r
+.nm:	lea	df_t_mem(pc),a0
+	bra.s	.e
 .bad:	lea	df_t_copy(pc),a0
 	bra.s	.e
 .copy:	move.l	d0,a0			; message : what is wrong, then what to do
@@ -379,6 +658,7 @@ data_install:
 .r:	movem.l	(sp)+,d1-d7/a0-a6
 	rts
 	ifd	DISPLAY
+CV_STREAM_MIN	equ	$60000
 CV_STREAM	equ	$100000		; (the buffer for cv_out : header and a block, whatever its prepared size)
 ; The place of IMAGES.DAT's conversion -> a5, Z = 1 ; little memory : the file open (cv_out), the room for the
 ; header and a block in an allocated buffer (or the game buffers state_mem..cv_tail if it cannot be allocated).
@@ -387,13 +667,16 @@ images_out:
 	move.l	images_ptr,a5
 	tst.b	img_low
 	beq.s	.ok
-	move.w	#3,-(sp)		; Mxalloc(CV_STREAM, any) : a buffer large enough for any block
-	move.l	#CV_STREAM,-(sp)
-	move.w	#$44,-(sp)
-	trap	#1
-	addq.l	#8,sp
+	bsr	images_free		; (CV_STREAM : a buffer large enough for any block ; 4 MB : what there is, if
+	sub.l	#$8000,d0		;  it is more than the game buffers)
+	cmp.l	#CV_STREAM_MIN,d0
+	blt.s	.sm
+	cmp.l	#CV_STREAM,d0
+	ble.s	.al
+	move.l	#CV_STREAM,d0
+.al:	bsr	images_alloc
 	tst.l	d0
-	bmi.s	.sm
+	ble.s	.sm			; (no room : 0, or a negative number)
 	move.l	d0,cv_stream_ptr
 	move.l	d0,a5
 	bra.s	.cr
@@ -453,7 +736,6 @@ df_cv_state:				; (cv_state -> its length)
 
 df_table:
 	dc.l	df_n_state,payload,DF_STATE,df_cv_state
-	dc.l	df_n_mission,data_mission,DF_MISSION,cv_mission
 	ifd	DISPLAY
 	dc.l	df_n_images,0,DF_IMAGES,cv_images	; (its place : images_mem, images_load)
 	endc
@@ -466,6 +748,9 @@ df_table:
 	dc.l	0
 df_n_state:	dc.b	"WCDATA\STATE.DAT",0
 df_n_mission:	dc.b	"WCDATA\MISSION.DAT",0
+	ifd	PAULA
+df_n_paula:	dc.b	"DATA\PAULA.DAT",0
+	endc
 df_n_images:	dc.b	"WCDATA\IMAGES.DAT",0
 df_n_music:	dc.b	"WCDATA\MUSIC.DAT",0
 df_n_geom:	dc.b	"WCDATA\GEOMTAB.DAT",0
@@ -536,7 +821,18 @@ df_msg:		ds.b	256
 	cnop	0,4
 payload:	ds.b	DF_STATE
 	cnop	0,4
-data_mission:	ds.b	DF_MISSION
+mission_ptr:	ds.l	1		; MISSION.DAT whole, or (ms_low) the section of the campaign ms_loaded
+ms_head:	ds.l	3		; its header : the sections' offsets
+ms_loaded:	ds.w	1
+ms_fh:		ds.w	1		; (the file open)
+ms_low:		ds.b	1
+	even
+	ifd	PAULA
+paula_bin:	ds.l	1		; DATA\PAULA.DAT : the modules (make_paula.py), their end ; the effects
+paula_bin_end:	ds.l	1		;  (make_sfx.py), their end
+sfx_bin:	ds.l	1
+sfx_bin_end:	ds.l	1
+	endc
 	ifd	DISPLAY
 images_ptr:	ds.l	1		; IMAGES.DAT, whole (0 : the cache)
 df_images_sz:	ds.l	1		; its actual size (GOG or disk variant)
