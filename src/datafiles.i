@@ -826,7 +826,7 @@ df_row:		ds.w	1		; the installation's next line (df_line)
 df_msg:		ds.b	256
 	cnop	0,4
 payload:	ds.b	DF_STATE
-sm2_data:	ds.b	DF_SM2		; SM2.DAT : the records of Doomsday, Jazz (mission_end.i)
+sm2_data:	ds.b	DF_SM2		; SM2.DAT : SM2.EXE's pilots, ship records, Dralthi (make_sm2.py)
 	even
 	cnop	0,4
 mission_ptr:	ds.l	1		; MISSION.DAT whole, or (ms_low) the section of the campaign ms_loaded

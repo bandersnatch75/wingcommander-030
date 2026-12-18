@@ -126,8 +126,8 @@ def main():
     L.append(f"CV_TRIG_COS\tequ\t${scale.TRIG_COS:x}")
     L.append(f"CV_TRIG_SIN\tequ\t${scale.TRIG_SIN:x}")
     import make_sm2
-    L.append(f"CV_SM2_RECORDS\tequ\t${make_sm2.RECORDS:x}\t; SM2.DAT : the records of Doomsday and Jazz in SM2.EXE")
-    L.append(f"CV_SM2_LEN\tequ\t${make_sm2.RECORD * make_sm2.N_RECORDS:x}")
+    L.append(f"CV_SM2_DG\tequ\t${make_sm2.DGROUP:x}\t; SM2.DAT : SM2.EXE's DGROUP, the pieces read (make_sm2.SPEC)")
+    L += make_sm2.spec_asm()
     L.append(f"CV_ADLIB\tequ\t${make_music.ADLIB_STATE:x}\t\t; MUSIC.DAT : the AdLib driver's first bytes")
     L.append("cv_iblocks:")
     for f, lst in MI.BLOCKS.items():

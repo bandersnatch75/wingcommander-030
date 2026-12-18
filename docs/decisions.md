@@ -2494,5 +2494,16 @@ in `CLAUDE.md` (Architecture decisions).
   bytes those the source held. Installation at 4 MB, over a WCDATA of 702 entries (14 MB), over a current one without SM2.DAT (4 and
   14 MB) : the six files identical to the Python's ; the disk version (14 MB) : SM2.DAT identical ; SM2.EXE missing : named. SM2 4-1
   (`START_SERIES=4`, `sm2_loaded`) : pilot 2 COLSON / JAZZ, rank 1, 4 missions, 5 kills, read in the DGROUP.
-- **Still in the source, not found by the audit** : SM2.EXE's ship records (`sm2_classes`) and cockpit 5's tables (`dral_ck5`,
-  `dral_places`, `dral_points`, `dral_damage`), dralthi.i : numbers of SM2.EXE written in 68000 order, so no 32-byte window matches.
+- **Then the Dralthi's data too** (not found by the audit, being in 68000 order, but SM2.EXE's all the same) : SM2.DAT (936 bytes)
+  holds, after the two records, the points of departure 33 to 39 (its 674C, 65D2), the damage in the hangar (23AC), the
+  ship records that differ and the name "Hhriss" (4CAC, 6873 : the list `sm2_classes`) and cockpit 5's entries (the list
+  `dral_ck5` : 4736 gauges, 4400 / 4454 / 4485 / 44AF lights, 47CA / 47E2 / 47FA / 4812 fields, 483E / 486E screens, 48B2 radar,
+  48E6 / 4902 additional screen, 698 top of the view, 710 cracks, 6800 weapons ; each with SM2.EXE's cockpits 0 to 4 equal to
+  WC.EXE's). One description, `make_sm2.SPEC` (source, destination, count, the fields : byte, word, long, point of departure
+  33 to 39 -> `DRAL_MOUNT` + 0 to 6), makes both the Python's file and `cv_sm2_spec` for the converter. The labels of
+  dralthi.i are `equ`s into `sm2_data` (`SM2_*`, datasizes.i) ; IAT.PRG includes `build/data/sm2.bin`.
+- **Checked** : the 936 bytes those the source held (each piece compared) ; GOG and disk versions the same. Installation at 4 MB,
+  over a WCDATA of 702 entries and over one with the 76-byte SM2.DAT (4 and 14 MB), disk version : SM2.DAT identical to the
+  Python's. SM2 4-1 in the Dralthi (`START_CLASS=10`) : `sm2_data` the file's bytes, BFF4 = 5, the cockpit 5 gauges, the
+  records of the Dralthi and the Hhriss and the name in the DGROUP as the lists give, the cockpit drawn. `audit_release.py
+  --head` on VOL.PRG, WINGTT.PRG : nothing.

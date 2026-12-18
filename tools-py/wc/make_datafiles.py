@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 DATA = ROOT / "build/data"
 FILES = (("STATE", "flight_state.bin"), ("MISSION", "mission.bin"), ("IMAGES", "images.bin"),
          ("MUSIC", "music.bin"), ("GEOM", "geom_tab.bin"), ("SM2", "sm2.bin"))
@@ -32,6 +33,10 @@ def main():
         if key == "MISSION":            # (the largest section : a campaign at a time with little memory)
             o = struct.unpack(">3I", f.read_bytes()[:12]) + (sz,)
             lines.append(f"DF_MISSION_SEC\tequ\t{max(b - a for a, b in zip(o, o[1:]))}")
+        if key == "SM2":                # (where its pieces are : make_sm2.SPEC)
+            import make_sm2
+            for lab, off in make_sm2.sm2_data(bytes(make_sm2.DGROUP + 0x10000))[1].items():
+                lines.append(f"{lab}\tequ\t{off}")
         shutil.copyfile(f, out / f"{NAMES.get(key, key)}.DAT")
     (DATA / "datasizes.i").write_text("\n".join(lines) + "\n")
     print(f"datasizes.i, {len(FILES)} files in {out}")

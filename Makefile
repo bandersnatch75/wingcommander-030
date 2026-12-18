@@ -98,7 +98,7 @@ build/data/volo.bin:
 # AI and combats on states of real games (scripts/ia68_test.sh)
 build/tests/IAT.PRG: OPTS := $(IAT_OPTS)
 build/tests/IAT.PRG: src/iat.s src/flight.i src/dralthi.i src/ia.i src/combat.i src/loop.i src/mission.i src/asteroids.i src/falcon.i \
-	build/data/iat.bin build/data/mission.bin
+	build/data/iat.bin build/data/mission.bin build/data/sm2.bin build/data/datasizes.i
 build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/state68.py tools-py/wc/mission.py tools-py/wc/briefing.py
 	$(PY) tools-py/wc/make_mission.py
 # Flight loop (25 steps/s, commands, minimal rendering) from a captured state (VOL_STATE : number) ;

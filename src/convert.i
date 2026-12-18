@@ -1456,31 +1456,97 @@ cv_geom:
 	CV_LEW	d1,d0
 	rts
 
-; --- SM2.DAT (make_sm2.py) : the records of Doomsday and Jazz read from SM2.EXE, their rank, missions and kills in
-; 68000 order. a0 = output -> d0.l = its length, or -1.
+; --- SM2.DAT (make_sm2.py) : pieces of SM2.EXE's DGROUP in 68000 order (cv_sm2_spec : per piece source, destination,
+; count, then the fields of its pattern : 1 a byte, 2 a word, 4 a long, $82 a word that is a point of departure, 33
+; to 39 -> $40 to $46) ; a piece with a destination is an entry of a list (destination, length, data, even) ; source
+; $FFFF : a list's end (0, 0). a0 = output -> d0.l = its length, or -1.
 cv_sm2:
-	movem.l	d1-d2/a0-a2,-(sp)
+	movem.l	d1-d7/a0-a4,-(sp)
 	move.l	a0,a2
-	move.l	a0,a1
+	lea	cv_sm2_spec,a3
+.p:	moveq	#0,d0
+	move.w	(a3)+,d0
+	beq	.end
+	cmp.w	#$ffff,d0
+	bne.s	.d
+	clr.l	(a2)+
+	bra.s	.p
+.d:	move.w	(a3)+,d3		; destination
+	move.w	(a3)+,d4		; count
+	moveq	#0,d5
+	move.b	(a3)+,d5		; fields
+	move.l	a3,a4
+	add.l	d5,a3
+	move.l	a3,d1
+	addq.l	#1,d1
+	bclr	#0,d1
+	move.l	d1,a3
+	moveq	#0,d6			; length : count x the pattern's
+	move.w	d5,d2
+	subq.w	#1,d2
+.s:	moveq	#$f,d1
+	and.b	(a4,d2.w),d1
+	add.w	d1,d6
+	dbra	d2,.s
+	mulu.w	d4,d6
+	tst.w	d3
+	beq.s	.r
+	move.w	d3,(a2)+
+	move.w	d6,(a2)+
+.r:	add.l	#CV_SM2_DG,d0
+	move.l	d6,d1
+	lea	cv_sm2_buf,a1
 	lea	cv_n_sm2(pc),a0
-	move.l	#CV_SM2_RECORDS,d0
-	move.l	#CV_SM2_LEN,d1
 	bsr	cv_read
-	cmp.l	#CV_SM2_LEN,d0
+	cmp.l	d6,d0
 	bne.s	.e
-	moveq	#CV_SM2_LEN/$26-1,d2
-.r:	lea	$1e(a2),a0
-	moveq	#3-1,d1
-.w:	move.w	(a0),d0
-	ror.w	#8,d0
-	move.w	d0,(a0)+
-	dbra	d1,.w
-	lea	$26(a2),a2
-	dbra	d2,.r
-	move.l	#CV_SM2_LEN,d0
-	bra.s	.f
+	move.l	a1,a0
+	subq.w	#1,d4
+.n:	moveq	#0,d2			; a record : its fields
+.f:	move.b	(a4,d2.w),d1
+	cmp.b	#1,d1
+	bne.s	.w
+	move.b	(a0)+,(a2)+
+	bra.s	.x
+.w:	cmp.b	#4,d1
+	bne.s	.wd
+	move.b	3(a0),(a2)+
+	move.b	2(a0),(a2)+
+	move.b	1(a0),(a2)+
+	move.b	(a0),(a2)+
+	addq.l	#4,a0
+	bra.s	.x
+.wd:	move.b	1(a0),d7
+	lsl.w	#8,d7
+	move.b	(a0),d7
+	addq.l	#2,a0
+	cmp.b	#2,d1
+	beq.s	.ww
+	cmp.w	#33,d7			; a point of departure : 33 to 39 the Dralthi's
+	blo.s	.ww
+	cmp.w	#39,d7
+	bhi.s	.ww
+	add.w	#$40-33,d7
+.ww:	move.w	d7,d1
+	lsr.w	#8,d1
+	move.b	d1,(a2)+
+	move.b	d7,(a2)+
+.x:	addq.w	#1,d2
+	cmp.w	d5,d2
+	blo.s	.f
+	dbra	d4,.n
+	tst.w	d3
+	beq	.p
+	move.l	a2,d1			; (an entry of a list : even)
+	btst	#0,d1
+	beq	.p
+	clr.b	(a2)+
+	bra	.p
+.end:	move.l	a2,d0
+	sub.l	4*7(sp),d0		; (a0 saved : the output)
+	bra.s	.f0
 .e:	moveq	#-1,d0
-.f:	movem.l	(sp)+,d1-d2/a0-a2
+.f0:	movem.l	(sp)+,d1-d7/a0-a4
 	rts
 cv_n_sm2:	dc.b	"SM2.EXE",0
 	even
@@ -2152,6 +2218,7 @@ cv_camp_next:	ds.l	1		; (pointer to the next campaign descriptor)
 cv_camp_miss:	ds.l	1		; (pointer to the current campaign's missions table)
 cv_camp_cpit:	ds.l	1		; (pointer to the current campaign's cockpits list)
 cv_camp_mid:	ds.l	1		; (pointer to the current campaign's midgame systems)
+cv_sm2_buf:	ds.b	256		; (a piece of SM2.EXE : cv_sm2)
 cv_camp_sm2:	ds.w	1		; (1 : COMMSM2.DAT, 0 : COMMUNIC.DAT)
 cv_buf:		ds.b	CV_BUF_SMALL
 cv_name:	ds.b	64

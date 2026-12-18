@@ -9,6 +9,7 @@
 ; in the odd cases).
 
 	include	"falcon.i"
+	include	"datasizes.i"		; (SM2_* : sm2_data)
 
 BUFFER	equ	$100000			; output written by pieces
 	ifd	CAS_PAR_CAS
@@ -372,6 +373,9 @@ payload:
 	even
 data_mission:
 	incbin	"mission.bin"
+	even
+sm2_data:				; (dralthi.i, as WCDATA\SM2.DAT)
+	incbin	"sm2.bin"
 
 	section	bss
 speed_limiter:	ds.b	1		; (loop.i)
