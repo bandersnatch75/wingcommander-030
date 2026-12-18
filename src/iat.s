@@ -349,6 +349,7 @@ render:	move.l	d0,value
 	rts
 
 	include	"flight.i"
+	include	"dralthi.i"
 	include	"ia.i"
 	include	"combat.i"
 	include	"loop.i"

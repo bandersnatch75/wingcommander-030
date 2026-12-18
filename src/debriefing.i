@@ -154,10 +154,17 @@ F_394d3:
 	add.w	#$28,d0
 	move.w	d5,d1
 	sub.w	#$28,d1
+	cmp.w	#DRAL_CLASS,$c242(a5)	; (SM2, 0x39447 : in the Dralthi)
+	bne.s	.pl
+	add.w	#$50-$28,d0
+	add.w	#$28-$14,d1
+.pl:
 	move.l	$9ad4(a5),d2
 	move.w	$9ae4(a5),d3
 	bsr	db_image
 .m0:	move.w	$c242(a5),d6		; class
+	cmp.w	#DRAL_CLASS,d6
+	beq	.dral
 	cmp.w	#3,d6
 	bhi	.dg
 	move.w	d4,d0			; the fighter's support (block 3)
@@ -206,12 +213,17 @@ F_394d3:
 	move.b	$9a90(a5,d7.w),d0
 	ext.w	d0
 	muls	#5,d0
+	lea	dral_damage,a2
+	add.w	d0,a2
 	move.w	$c242(a5),d1
+	cmp.w	#DRAL_CLASS,d1
+	beq.s	.dd
 	muls	#$a0,d1
 	add.w	d1,d0
 	add.w	#$20b0,d0
 	and.l	#$ffff,d0
 	lea	(a5,d0.l),a2
+.dd:
 	move.b	(a2),d3
 	ext.w	d3
 	move.w	d4,d0
@@ -241,6 +253,26 @@ F_394d3:
 	bsr	m_image_cine
 	LEAVE
 .r:	rts
+.dral:	move.w	d4,d0			; (SM2, 0x3964a : the Dralthi : support, fighter, canopy fixed to it)
+	add.w	#$78,d0
+	move.w	d5,d1
+	add.w	#$1c,d1
+	move.l	$9ac4(a5),d2
+	move.w	$9b10(a5),d3
+	bsr	db_image
+	move.w	d4,d0
+	move.w	d5,d1
+	move.l	$9ad8(a5),d2
+	moveq	#0,d3
+	bsr	db_image
+	move.w	d4,d0
+	add.w	#$140,d0
+	move.w	d5,d1
+	add.w	#$38,d1
+	move.l	$9ad8(a5),d2
+	moveq	#1,d3
+	bsr	db_image
+	bra	.dg
 .dy3:	dc.w	$19,$10,$f,$b
 .dx2:	dc.w	$99,$94,$9e
 .dy2:	dc.w	5,0,6
@@ -274,7 +306,7 @@ F_39c55:
 	addq.w	#1,d6
 	bra.s	.t
 .t3:	move.b	$c242+1(a5),d0
-	add.b	#$11,d0
+	bsr	cockpit_file
 	move.b	d0,$9d64(a5)
 	ext.w	d0
 	handle	d0,#8,d1		; fighter (the cockpit's file, block 8)
@@ -310,7 +342,15 @@ F_39c55:
 	clr.w	$9ae4(a5)
 	move.w	#$22,$9b10(a5)
 	move.w	#-1000,$9aec(a5)
-	move.w	$c242(a5),d6		; place of the fighter, of its canopy
+	cmp.w	#DRAL_CLASS,$c242(a5)	; (SM2, 0x39d2d, 0x39ef1 : the Dralthi : its place, its own damage : block 5 of
+	bne.s	.nd			;  its cockpit's file)
+	clr.w	$9ab8(a5)
+	move.w	#$64,$9aba(a5)
+	move.b	$9d64(a5),d0
+	ext.w	d0
+	handle	d0,#5,d1
+	move.l	d1,$9b12(a5)
+.nd:	move.w	$c242(a5),d6		; place of the fighter, of its canopy
 	cmp.w	#3,d6
 	bhi.s	.p
 	lsl.w	#3,d6			; (8 bytes per class : y, dy, dx of the canopy)
@@ -341,6 +381,11 @@ F_39c55:
 	move.w	$9aba(a5),d0
 	add.w	#$32,d0
 	move.w	d0,$9aee(a5)
+	cmp.w	#DRAL_CLASS,$c242(a5)	; (SM2, 0x39f79)
+	bne.s	.nm
+	add.w	#$118-$b4,$9aec(a5)
+	add.w	#$54-$32,$9aee(a5)
+.nm:
 	moveq	#0,d6
 	move.w	$237b(a5,d4.w),d6	; mouth : bytes, 0x40 at the end
 	SFX	#$58e,#0,#$60,#$40,#0,#9	; the mechanic's sound

@@ -88,7 +88,7 @@ F_3f459:
 	bsr	call_display
 	clr.w	$9eb2(a5)
 	move.b	$bff4(a5),d0
-	add.b	#$11,d0
+	bsr	cockpit_file
 	move.b	d0,$9d64(a5)
 	lea	$2dd0(a5),a0
 	bsr	F_3e946

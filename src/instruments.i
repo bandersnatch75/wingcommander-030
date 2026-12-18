@@ -342,8 +342,7 @@ jauge:
 	bhs.s	.c
 	move.w	d0,d5
 	add.w	d5,d5
-.c:	move.b	$BFF4(a5),d2
-	ext.w	d2
+.c:	CK_SLOT	d2
 	lsl.w	#7,d2
 	lsl.w	#4,d0
 	add.w	d0,d2
@@ -707,8 +706,7 @@ lights_21d42:
 	bne.s	.a
 	bsr	auto_21c4e
 	move.b	d0,$8D92(a5)
-.a:	move.b	$BFF4(a5),d5
-	ext.w	d5			; class of the cockpit
+.a:	CK_SLOT	d5			; class of the cockpit
 	moveq	#0,d4
 .i:	move.b	$8CA8(a5,d4.w),d0
 	cmp.b	I_FLAGS(a5,d4.w),d0
@@ -1244,8 +1242,7 @@ radar_231de:
 ; cockpit) -> d1, d2 ; 8CBA, 8CBC, PX / PY of the object
 point_22ed7:
 	movem.l	d0/a2,-(sp)
-	move.b	$BFF4(a5),d3
-	ext.w	d3
+	CK_SLOT	d3
 	mulu	#12,d3
 	lea	$475C(a5,d3.w),a2
 	move.w	d1,d0
@@ -1317,8 +1314,7 @@ hands_3f20f:
 	moveq	#16-1,d0
 .c:	move.b	(a0)+,(a1)+
 	dbra	d0,.c
-	move.b	$BFF4(a5),d0
-	ext.w	d0
+	CK_SLOT	d0
 	lsl.w	#3,d0
 	lea	$4798(a5,d0.w),a2
 	move.l	(a2),$A982(a5)
@@ -1392,8 +1388,7 @@ hands_24250:
 ; by (717 + 4 x 8D46) (PC words), A96E to the screen (A97E) ; 712 = 8D46.
 hands_242b7:
 	movem.l	d2-d5,-(sp)
-	move.b	$BFF4(a5),d0
-	ext.w	d0
+	CK_SLOT	d0
 	lsl.w	#2,d0
 	move.w	$47C0(a5,d0.w),d4	; (47C0 : PC words)
 	ror.w	#8,d4
@@ -1933,8 +1928,7 @@ dmg_25100:
 	moveq	#2,d4
 	bsr	txt_7597
 	LEAVE
-.d:	move.b	$BFF4(a5),d0
-	ext.w	d0
+.d:	CK_SLOT	d0
 	lsl.w	#2,d0
 	move.w	$9F3A(a5),d1
 	add.w	$64CE(a5,d0.w),d1
@@ -2161,8 +2155,7 @@ weapons_225d3:
 	move.w	#$864,d0
 	bsr	ch_ds
 	bsr	txt_printf
-	move.b	$BFF4(a5),d0
-	ext.w	d0
+	CK_SLOT	d0
 	lsl.w	#2,d0
 	move.w	$9F3A(a5),d1
 	add.w	$64CE(a5,d0.w),d1
@@ -2190,11 +2183,11 @@ weapons_225d3:
 	add.w	d1,d0
 	addq.w	#1,d0			; image
 	move.w	2(a2),d3		; slot
-	lsl.w	#2,d3
+	bsr	dral_place
 	move.w	$8DE6(a5),d1
-	add.w	$6452(a5,d3.w),d1
+	add.w	(a0),d1
 	move.w	$8DE8(a5),d2
-	add.w	$6454(a5,d3.w),d2
+	add.w	2(a0),d2
 	move.w	#$9F36,p_desc
 	move.l	$A864(a5),p_img
 	bsr	image_en
@@ -2385,8 +2378,7 @@ disp_247fe:
 	beq	lights_245c7
 	cmp.w	#8,$767(a5)		; (one animating : 0x215d3)
 	blt.s	.f
-	move.b	$BFF4(a5),d1
-	ext.w	d1
+	CK_SLOT	d1
 	lsl.w	#4,d1
 	lsl.w	#2,d0
 	add.w	d0,d1

@@ -133,6 +133,13 @@ F_284c7:
 	move.w	d0,d4
 	mulu.w	#6,d1
 	lea	$6302(a5,d1.l),a2	; o
+	sub.w	#6*DRAL_MOUNT,d1
+	bmi.s	.wc
+	cmp.w	#6*DRAL_POINTS,d1	; (others, out of the tables : read beyond 6302, as WC.EXE)
+	bhs.s	.wc
+	lea	dral_points,a2		; (the Dralthi's, dralthi.i)
+	add.w	d1,a2
+.wc:
 	OV	O_POS,d4,a1,d0
 	moveq	#0,d7			; x
 .x:	move.l	(a1,d7.w),d6
@@ -690,14 +697,13 @@ F_2244c:
 	add.b	d0,d0
 	addq.b	#1,d0
 	move.b	d0,$76d(a5)
-	move.w	3(a2),d0		; attachment
-	lsl.w	#2,d0
-	and.l	#$ffff,d0
+	move.w	3(a2),d3		; attachment
+	bsr	dral_place
 	move.w	$8de6(a5),d1
-	add.w	$6452(a5,d0.l),d1
+	add.w	(a0),d1
 	move.w	d1,$8cc2(a5)
 	move.w	$8de8(a5),d1
-	add.w	$6454(a5,d0.l),d1
+	add.w	2(a0),d1
 	move.w	d1,$8cc4(a5)
 	move.b	#3,$76e(a5)
 	clr.b	$76f(a5)
@@ -1441,7 +1447,10 @@ F_2b89d:
 	bne	.c
 	move.w	d4,d0
 	bsr	p_lights
-.c:	move.b	O_SHOOTER(a5,d4.w),O_CA3C(a5,d5.w)
+.c:	OB	O_SHOOTER,d4,d0
+	move.w	d5,d1
+	bsr	dral_seen		; (SM2 : the disguise of the captured Dralthi)
+	move.b	O_SHOOTER(a5,d4.w),O_CA3C(a5,d5.w)
 	addq.b	#4,O_C942(a5,d5.w)
 	OW	O_BB8E,d4,d0		; dmg = C17A - timer / 2
 	ext.l	d0
@@ -3653,7 +3662,13 @@ F_2d723:
 	beq.s	.n
 	cmp.w	O_TEAM(a5,d1.w),d4
 	beq.s	.n
-	bsr	percent
+	tst.b	dral_disguise		; (SM2 : the Dralthi leaves a Kilrathi ship alone, 0x2d368)
+	beq.s	.nd
+	cmp.w	#DRAL_CLASS,O_CLASS(a5,d1.w)
+	bne.s	.nd
+	cmp.w	#1,d4
+	beq.s	.n
+.nd:	bsr	percent
 	cmp.w	#50,d0
 	bge.s	.n
 	move.b	1(sp),O_TARGET(a5,d5.w)

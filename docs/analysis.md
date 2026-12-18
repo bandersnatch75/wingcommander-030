@@ -2168,7 +2168,10 @@ all three campaigns in a single executable and a single save file.
 4. **File references** : the Falcon game must select the right data files based
    on `C282` (communication texts, save game, cinematics, briefing blocks).
 5. **Ships** : add PCSHIP.V05 (new cockpit) and SHIPTYPE.V09-V14, SHIP.V15-V21
-   to the converter pipeline.
+   to the converter pipeline. PCSHIP.V05 = cockpit 5, the captured Dralthi (class 10,
+   `0x3ef53`) ; its ship records at DGROUP `0x4CAC` (WC.EXE : `0x49DC`) differ for classes
+   3, 8, 10, 13, 14, 19, 21 (14 : the Hhriss, a fighter, where WC.EXE has "Spikeri") ; its points of
+   departure 33-39 new, 56-62 = WC.EXE's 33-39 ; the disguise flag `[0F27]` (docs/decisions.md 2026-12-17, 2026-12-18).
 6. **Save games** : one unified save file supporting all three campaigns
    (currently refuses SM saves with an error message).
 7. **Bar** : SM2 has 4 NPCs (vs 2 for Vega). SM1 may have a different count too.

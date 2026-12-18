@@ -221,6 +221,10 @@ max_sizes:
 disp_3f068:
 	ENTER
 	move.w	d0,d4
+	cmp.w	#DRAL_CLASS,d4		; (SM2, 0x3ef53 : the captured Dralthi : cockpit 5)
+	bne.s	.k
+	moveq	#DRAL_COCKPIT,d4
+.k:	bsr	dral_tables		; (BFF4 set by the TrainSim : cockpit 4's entries back, dralthi.i)
 	cmp.w	#1,$2E10(a5)
 	bne.s	.a
 	cmp.b	$BFF4(a5),d4
@@ -234,6 +238,7 @@ disp_3f068:
 					;  mission, the third one of a launch past $FFFF : each next one copied a
 					;  little further into the DGROUP, over the game's data)
 	move.b	d4,$BFF4(a5)
+	bsr	dral_tables
 	move.b	d4,d0
 	bsr	cockpit_file
 	move.b	d0,$9D64(a5)
@@ -281,8 +286,7 @@ disp_3f068:
 	bsr	ctx_74e5
 	move.w	#C_SCREEN,$9EC4(a5)
 	move.w	#$9EC4,TX_CTX(a5)
-	move.b	$BFF4(a5),d5
-	ext.w	d5
+	CK_SLOT	d5
 	lsl.w	#2,d5			; 4 k
 	lea	.champs(pc),a2
 .ch:	move.w	(a2)+,d0		; field
@@ -296,8 +300,7 @@ disp_3f068:
 	move.w	#$9EC4,d1
 	bsr	field_21838
 	bra.s	.ch
-.ch2:	move.b	$BFF4(a5),d0		; attachment points
-	ext.w	d0
+.ch2:	CK_SLOT	d0			; attachment points
 	lsl.w	#3,d0
 	lea	$470C(a5,d0.w),a0
 	lea	$9F3A(a5),a1
@@ -553,8 +556,7 @@ lights_245c7:
 	ext.w	d0
 	handle	d0,#4,d1
 	move.l	d1,$75B(a5)
-.a:	move.b	$BFF4(a5),d5
-	ext.w	d5
+.a:	CK_SLOT	d5
 	lsl.w	#4,d5
 	moveq	#0,d4
 .i:	move.w	d4,d0
@@ -626,7 +628,7 @@ disp_3ea73:
 	bsr	tm_fill
 	move.b	d4,$3BEE(a5)
 	move.b	$BFF4(a5),d0
-	add.b	#$11,d0
+	bsr	cockpit_file
 	move.b	d0,$9D64(a5)
 	tst.w	d4
 	bne	.v4

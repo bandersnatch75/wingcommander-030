@@ -684,6 +684,8 @@ F_6347:
 	bne.s	.tk0			;  destroyed : draw, 0 -> AE = 2 ; else sound of the failure
 	tst.b	bc_keyboard		;  (0x2229e)
 	beq	.ts
+	cmp.w	#DRAL_CLASS,CLASS_PLAYER(a5)	; (SM2, 0x63fb : no ejection from the captured Dralthi)
+	beq	.ts
 	cmp.b	#4,$d253(a5)
 	beq	.ts
 	move.b	$d253(a5),d0

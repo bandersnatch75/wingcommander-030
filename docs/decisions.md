@@ -2380,10 +2380,8 @@ in `CLAUDE.md` (Architecture decisions).
   each against the previous version : identical to the pixel.
 - **Not checked** : a real machine, the TT, against SM2.EXE running.
 - **Open, found on the way** :
-  - **The captured Dralthi** : the player flies class 10 in SM2 4-1, 4-2, 5-2 and 7-1 (series-mission) : "Data error 133"
-    before the flight, v1.0.12 too. PCSHIP.V05 is its cockpit ; the port gives it to a class 5 that no mission uses.
-    SM2.EXE `0x3ef53` : class 10 -> cockpit 5, with a sixth entry in its tables per cockpit (0x47B6, 0x4816, 0x4846...),
-    absent from WC.EXE's DGROUP.
+  - **The captured Dralthi** (class 10 flown in SM2 4-1, 4-2, 5-2, 7-1 : "Data error 133") : done, section "Secret
+    Missions 2, the captured Dralthi" below.
   - TALKING1.VGA, WINGMEN1.VGA (Doomsday and Jazz), open here : next section.
   - **TITLE1.VGA** (2 blocks) : not needed : SM2.EXE's own menu buttons (the port has its menu) and the poster of its
     barracks ("Check poster out", not in the port).
@@ -2416,3 +2414,54 @@ in `CLAUDE.md` (Architecture decisions).
     faces, the killboard too. At 3-1 it calls `0x468:0x25` with pilot 2 (not analysed).
   - **The subtitles' colours** : SM2.EXE's table (0x2E38) has 07 and 50 at speakers 11 and 12, WC.EXE's 11 and 12 moved to 13
     and 14 ; the port uses WC.EXE's table (`$2E34`).
+
+## 2026-12-17 : Secret Missions 2, the captured Dralthi
+- **In SM2.EXE** : `0x3ef53` : class 10 -> cockpit 5 (PCSHIP.V05) ; its 17 tables per cockpit have a sixth entry (gauges 0x44B6,
+  lights, fields, screens 0x4816 / 0x4846, radar, cracks 0x6C0...), the next table following at once : WC.EXE's DGROUP has no
+  room for it. Class 10's record (its table at 0x4CAC) : energy 280 000, 7 weapons (2 guns of type 26, 3 of 29, 2 of 28) on
+  points of departure 33 to 39, shields 60 / 50, armour 75 / 70 / 55 / 55 ; its points 33 to 39 (firing 0x65D2, weapons screen
+  0x674C) are WC.EXE's Tiger's Claw's and the end of its table. Ctrl E ignored in class 10 (`0x63fb` : "You won't be able to
+  eject from a Dralthi"). Hangar (`0x39447`, `0x3964a`, `0x399d9`, `0x39d2d`, `0x39f79`) : its own places, the canopy fixed to the
+  fighter, its damage from block 5 of PCSHIP.V05 (table 0x23AC). The disguise (`[0F27]`, set by `0x30c63` for a wave naming
+  itself, cleared by a hit of the Dralthi on a Kilrathi, `0x2b926`) : the Kilrathi (team 1) do not take a class 10 of the other
+  side for an enemy (`0x45a56`, `0x45cb9`, `0x45d23`, `0x45dcf`, `0x43e60`, `0x2d368`, the "help me" of the radio).
+- **Port** (`src/dralthi.i`) : `$bff4` = 5 as in SM2.EXE ; cockpit 5's entries go into cockpit 4's (the TrainSim's) while it is
+  loaded (`dral_tables`, cockpit 4's saved and put back ; which ones are there is read in the tables, so a DGROUP reloaded
+  cannot mislead it) ; `CK_SLOT` : entry of the loaded cockpit at each reader. `cockpit_file` : 5 and 10 -> file 73. Class 10's
+  record SM2's in SM2 only (`sm2_records`, next section) : the enemy Dralthi of SM2 get it too, as in SM2.EXE. Its points of departure numbered `$40` to `$46` with the port's own tables (`dral_points`,
+  `dral_places`). The disguise : `dral_disguise` (`DRAL_HIDDEN` at the seven readers, `dral_seen` in the hit of a shot).
+- **Choice** : 9ACC (the canopy's place) set at take-off for the Dralthi too : only the sound's pan reads it (the original leaves
+  the last fighter's). No converted file changes : MISSION.DAT has cockpit 5's views, IMAGES.DAT all of PCSHIP.V05.
+- **Checked, Hatari, Falcon 16 MHz, RGB, 14 MB** : 4-1 (briefing, take-off, flight, landing, debriefing in the hangar, the commander's,
+  the bar), 4-2, 5-2 (to the colonel's office), 7-1 at 4 MB ; death in 4-1 (`-DDEATH_AT`) to the funeral ; class 10's record in flight
+  (energy, weapons, shields, armour read in the DGROUP) ; the disguise set when Nav 1's wave of 4-1 arrives. 4-2 at 32 MHz + fast RAM,
+  VGA ; 7-1 on the TT (WINGTT). SM2 1-1 with and without the change : both fly (pixel gaps from the briefing on : the program's
+  size moves the loading times). `make audit` on the program : nothing of the Dralthi's tables found (the words are stored in
+  68000 order).
+- **Not checked** : a real machine, against SM2.EXE running, a TrainSim right after a
+  Dralthi flight (`dral_tables` at the entry of the loading of the cockpit : `BFF4` set to 4 by the TrainSim gives cockpit 4's
+  entries back).
+- **Found on the way** : SM2.EXE's ship records : "Internal error 61" in 4-1 as the first Hhriss is drawn : next section.
+
+## 2026-12-18 : Secret Missions 2, its ship records (the Hhriss, the Snakeir)
+- **In SM2.EXE** : its table of the classes is at 0x4CAC (WC.EXE : 0x49DC). It differs for 3 (Raptor) and 13 (Jalthi) : turning
+  speeds (+0x20, +0x22, +0x24) ; 10 (the Dralthi, previous section) ; 14 : the Hhriss, an armed fighter (+2 = 0xC), where WC.EXE has
+  "Spikeri", an unarmed big ship (0xD) whose images would be in a SHIP.V14 that does not exist ("Internal error 61", file 36 block 17,
+  as the first Hhriss is drawn : SM2 3-x, 4-1...) ; 19 : the Snakeir's energy, weapons, shields, armour ; 8 and 21 (Tiger's Claw, Star
+  post) : only their points of departure renumbered. Its table of the points of departure : WC.EXE's 0 to 32 and 40 to 55 ; 33 to 39
+  new (the Dralthi's) ; 56 to 62 = WC.EXE's 33 to 39.
+- **Port** : `sm2_classes` (dralthi.i) : the fields that differ, in 68000 order (the word and long fields of `state68.CLASS_WORDS`,
+  `CLASS_LONGS`), the points 33 to 39 as `DRAL_MOUNT` + 0 to 6, and the name "Hhriss" over "Spikeri" (no mission of Vega or SM1 meets
+  it). `sm2_records` (at the preparation of a mission, where `dral_class` was) puts them in for SM2, WC.EXE's bytes saved and put back
+  for Vega and SM1. The lists of changes of the DGROUP (`pt_save`, `pt_set`, `pt_back`) serve the cockpit 5 too.
+- **Checked, Hatari, Falcon 16 MHz, RGB** : 4-1 with the autopilot to Nav 1 : no error, the Hhriss there ("Target: Hhriss", its taunt) ;
+  the disguise : no Hhriss targets the player until a shot of the Dralthi hits one (from a test hook, scratch only), then all of them
+  do ; the flag set and cleared at those moments.
+- **Where they fly** (the classes of the pilot records the waves name, MODULE.002) : the Hhriss in 3-1, 4-1, 5-1, 6-2, 7-2,
+  8-2 (each stopped with error 61 before) ; the Snakeir in 3-1, 5-1, 7-1. 4-2, 5-2, 7-1 flown again on this code : briefing,
+  take-off, landing, debriefing, then the bar ; 4-2's and 7-1's waves met without error.
+- **Not checked** : against SM2.EXE running (the Hhriss's flight), a real machine.
+- **The AI and combat test** (`scripts/ia68_test.sh 1`) : the same result as the tree without these changes (its
+  gaps in objects, collisions, pilot : already there). A first run showed new gaps in shots and missiles : captured games
+  hold mount numbers out of the tables (256), which WC.EXE reads beyond 6302 ; only the points `DRAL_MOUNT` to
+  `DRAL_MOUNT` + 6 now go to the Dralthi's tables (`F_284c7`, `dral_place`), the others read as in WC.EXE.

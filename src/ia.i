@@ -1432,6 +1432,7 @@ enemy_alive:
 	cmp.w	#9,O_STATE(a5,d0.w)
 	beq	.non
 	add.w	d1,d1
+	DRAL_HIDDEN .non
 	move.w	O_TEAM(a5,d0.w),d0
 	cmp.w	O_TEAM(a5,d1.w),d0
 	beq	.non
@@ -1600,6 +1601,8 @@ F_43e60:
 	bsr	percent
 	cmp.w	#50,d0
 	bge	.p
+	tst.b	dral_disguise		; (SM2 : the player not seen, dralthi.i)
+	bne	.p
 	moveq	#0,d0
 	move.w	#16000,d1
 	bsr	F_45cb9
@@ -5040,6 +5043,7 @@ F_45d23:
 	move.w	O_TEAM(a5,d0.w),d2
 	cmp.w	O_TEAM(a5,d1.w),d2
 	beq	.n
+	DRAL_HIDDEN .n
 	OB	O_TARGET,d5,d0
 	cmp.w	d4,d0
 	bne	.n
@@ -5518,6 +5522,11 @@ F_45dcf:
 	OW	O_TEAM,d4,d1
 	cmp.w	d1,d0
 	beq.s	.n
+	move.w	d7,d0
+	add.w	d0,d0
+	move.w	d4,d1
+	add.w	d1,d1
+	DRAL_HIDDEN .n
 	move.w	d4,d0
 	move.w	d7,d1
 	bsr	F_27e1d

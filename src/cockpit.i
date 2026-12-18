@@ -1636,8 +1636,7 @@ radio_235b0:
 .c2:	move.b	(a0)+,(a1)+
 	dbra	d0,.c2
 	move.w	#LOCALS+$12,LOCALS(a5)
-	move.b	$BFF4(a5),d0
-	ext.w	d0
+	CK_SLOT	d0
 	lsl.w	#2,d0
 	move.w	$780(a5,d0.w),d2	; x
 	move.w	$782(a5,d0.w),d3	; y

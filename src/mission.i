@@ -433,6 +433,10 @@ f_22048:
 f_3f068:
 	movem.l	d4/a2,-(sp)
 	move.w	d0,d4
+	cmp.w	#DRAL_CLASS,d4		; (SM2, 0x3ef53 : the captured Dralthi : cockpit 5)
+	bne.s	.k
+	moveq	#DRAL_COCKPIT,d4
+.k:	bsr	dral_tables		; (BFF4 set by the TrainSim : cockpit 4's entries back, dralthi.i)
 	cmp.w	#1,$2e10(a5)
 	bne	.a
 	cmp.b	$bff4(a5),d4
@@ -440,6 +444,7 @@ f_3f068:
 	clr.w	$2e10(a5)		; (another cockpit loaded : freed first, 0x3f459 ; here its flag)
 .a:	move.w	#1,$2e10(a5)
 	move.b	d4,$bff4(a5)
+	bsr	dral_tables
 	move.b	d4,d0
 	bsr	cockpit_file
 	move.b	d0,$9d64(a5)
@@ -478,7 +483,7 @@ f_3f068:
 	moveq	#3,d1
 .m:	bsr	f_22048
 	clr.w	$ca48(a5)
-	move.w	d4,d0			; attachment points
+	CK_SLOT	d0			; attachment points
 	lsl.w	#3,d0
 	lea	$470c(a5,d0.w),a0
 	lea	$9f3a(a5),a1
@@ -498,16 +503,18 @@ f_3f068:
 .f:	movem.l	(sp)+,d4/a2
 	rts
 
-; d0.b = class -> d0.b = file of the cockpit (class + $11 ; class 5 : $49, PCSHIP.V05).
+; d0.b = class or cockpit -> d0.b = file of the cockpit (+ $11 ; cockpit 5, class 10 : $49, PCSHIP.V05).
 cockpit_file:
-	cmp.b	#5,d0
+	cmp.b	#DRAL_COCKPIT,d0
+	beq.s	.d
+	cmp.b	#DRAL_CLASS,d0
 	bne.s	.n
-	moveq	#FILE_PCSHIP_V05,d0
+.d:	moveq	#FILE_PCSHIP_V05,d0
 	rts
 .n:	add.b	#$11,d0
 	rts
 
-FILE_PCSHIP_V05	equ	73		; PCSHIP.V05 (cockpit class 5, Secret Missions)
+FILE_PCSHIP_V05	equ	73		; PCSHIP.V05 (cockpit 5 : the captured Dralthi, dralthi.i)
 
 ; d0.w = class -> a0 = table of the views of its cockpit in the data (destination, size,
 ; bytes) ; not modelled if it is not there.
@@ -572,12 +579,11 @@ f_3ea73:
 	beq	.f
 	move.b	d4,$3bee(a5)
 	move.b	$bff4(a5),d0
-	add.b	#$11,d0
+	bsr	cockpit_file
 	move.b	d0,$9d64(a5)
 	tst.w	d4
 	bne	.v
-	move.b	$bff4(a5),d0
-	ext.w	d0
+	CK_SLOT	d0
 	lsl.w	#2,d0
 	move.w	$9f3a(a5),d1
 	add.w	$64ce(a5,d0.w),d1
@@ -1054,6 +1060,7 @@ F_305c7:
 	move.w	d0,d4
 	move.w	d1,d5
 	bsr	F_3601a
+	bsr	sm2_records		; (SM2.EXE's ship records, dralthi.i)
 	move.w	d4,d0
 	bsr	F_3f51e
 	move.w	#$2d22,d0
@@ -1226,12 +1233,22 @@ F_30e9f:
 .kn:	addq.w	#1,d5
 	cmp.w	#10,d5
 	blt	.k
+	sf	dral_disguise
 	moveq	#0,d5
 .e:	move.b	$2d(a5,d6.l),d0
 	cmp.b	#-1,d0
 	beq	.en
 	move.b	$2e(a5,d6.l),d1
 	ext.w	d1
+	tst.b	d0			; (SM2, 0x30c63 : a wave naming itself : the captured Dralthi is taken for a
+	beq.s	.nd			;  Kilrathi's there, dralthi.i)
+	cmp.w	$c178(a5),d1
+	bne.s	.nd
+	cmp.w	#DRAL_CLASS,$c242(a5)
+	bne.s	.nd
+	st	dral_disguise
+	bra.s	.en
+.nd:
 	mulu.w	#$4d,d1
 	move.b	d0,$687c+$1e(a5,d1.l)
 .en:	addq.l	#2,d6

@@ -234,7 +234,7 @@ F_397f8:
 	bne	.mus
 	bsr	db_542b
 	move.b	$c242+1(a5),d0		; fighter : the cockpit's file (class + 0x11), block 8
-	add.b	#$11,d0
+	bsr	cockpit_file
 	move.b	d0,$9d64(a5)
 	ext.w	d0
 	handle	d0,#8,d1
@@ -265,7 +265,12 @@ F_397f8:
 	SFX	#$59e,#0,#$60,#$40,#0,#9
 	move.l	d0,d7
 	move.w	$c242(a5),d0		; start by the class : fighter (9AB8, 9ABA), canopy (9ACC, 9ACE)
-	cmp.w	#3,d0
+	cmp.w	#DRAL_CLASS,d0
+	bne.s	.s0
+	move.w	#-172,$9ab8(a5)		; (SM2, 0x399d9 : the Dralthi, its canopy fixed to it ; 9ACC : for the
+	move.w	#$42,$9aba(a5)		;  sound's pan only, the original leaves the last fighter's)
+	move.w	#-172+$140,$9acc(a5)
+.s0:	cmp.w	#3,d0
 	bhi.s	.s9
 	lsl.w	#3,d0
 	lea	.start(pc,d0.w),a0

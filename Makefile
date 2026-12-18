@@ -97,13 +97,13 @@ build/data/volo.bin:
 	$(PY) tools-py/wc/test_objet68.py case 1
 # AI and combats on states of real games (scripts/ia68_test.sh)
 build/tests/IAT.PRG: OPTS := $(IAT_OPTS)
-build/tests/IAT.PRG: src/iat.s src/flight.i src/ia.i src/combat.i src/loop.i src/mission.i src/asteroids.i src/falcon.i \
+build/tests/IAT.PRG: src/iat.s src/flight.i src/dralthi.i src/ia.i src/combat.i src/loop.i src/mission.i src/asteroids.i src/falcon.i \
 	build/data/iat.bin build/data/mission.bin
 build/data/mission.bin: tools-py/wc/make_mission.py tools-py/wc/state68.py tools-py/wc/mission.py tools-py/wc/briefing.py
 	$(PY) tools-py/wc/make_mission.py
 # Flight loop (25 steps/s, commands, minimal rendering) from a captured state (VOL_STATE : number) ;
 # VOLA : simulated commands (captures)
-VOL_DEPS := src/flight_game.s src/rate.i src/flight.i src/ia.i src/combat.i src/loop.i src/mission.i src/asteroids.i src/inputs.i \
+VOL_DEPS := src/flight_game.s src/rate.i src/flight.i src/dralthi.i src/ia.i src/combat.i src/loop.i src/mission.i src/asteroids.i src/inputs.i \
 	src/ikbd.i src/falcon.i src/hardware.i build/data/datasizes.i build/data/paula_size.i src/datafiles.i src/convert.i build/data/convtab.i $(SCL_SRC) src/pilots.i \
 	src/text.i src/cockpit.i src/instruments.i src/departure.i src/navmap.i src/briefing.i src/autopilot.i src/death.i src/ejection.i src/landing.i src/debriefing.i src/scramble.i src/mission_end.i src/funeral.i src/title_menu.i src/trainsim.i src/bar.i src/barracks.i src/savegame.i src/radio.i src/intro.i src/attract.i src/display.i build/data/images.bin \
 	src/music.i src/adlib.i src/sound.i src/paula.i build/data/music.bin build/data/sfx_tab.i \

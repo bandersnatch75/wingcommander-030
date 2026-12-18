@@ -41,8 +41,8 @@ BRIEFING_FILES = ['BRIEFING.000', 'BRIEFING.001', 'BRIEFING.002']
 RADIO_FILES = ['COMMUNIC.DAT', 'COMMUNIC.DAT', 'COMMSM2.DAT']
 COCKPIT_CLASSES = [
     (4, 0, 1, 2, 3),           # Vega : TrainSim (PCSHIP.V04), Hornet, Rapier, Scimitar, Raptor
-    (4, 0, 1, 2, 3, 5),        # SM1 : + Scimitar SM variant (PCSHIP.V05)
-    (4, 0, 1, 2, 3, 5),        # SM2 : same
+    (4, 0, 1, 2, 3, 5),        # SM1 : + cockpit 5 (PCSHIP.V05 : no SM1 mission flies it)
+    (4, 0, 1, 2, 3, 5),        # SM2 : same ; cockpit 5 = the captured Dralthi, class 10 (docs/decisions.md 2026-12-17)
 ]
 SERIES_MISSIONS = (2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4)  # Vega (used by make_convtab)
 MISSIONS = [(0, b) for b in range(4)] + \

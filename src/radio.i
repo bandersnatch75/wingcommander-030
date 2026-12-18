@@ -687,6 +687,8 @@ rd_267f7:
 	move.w	O_TEAM(a5,d0.w),d1
 	cmp.w	O_TEAM(a5,d3.w),d1
 	beq.s	.hn
+	move.w	d3,d1
+	DRAL_HIDDEN .hn
 	move.b	O_TARGET(a5,d7.w),d1
 	ext.w	d1
 	cmp.w	d6,d1
@@ -951,6 +953,8 @@ F_4549b:
 	add.w	d2,d2
 	cmp.w	O_TEAM(a5,d2.w),d1
 	beq.s	.n
+	move.w	d2,d1
+	DRAL_HIDDEN .n
 	move.b	O_TARGET(a5,d5.w),d0
 	ext.w	d0
 	cmp.w	d4,d0

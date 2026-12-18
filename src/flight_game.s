@@ -4071,6 +4071,7 @@ msg_vw:		dc.b	", view : ",0
 	even
 
 	include	"flight.i"
+	include	"dralthi.i"
 	include	"ia.i"
 	include	"combat.i"
 	include	"loop.i"
