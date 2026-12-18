@@ -2507,3 +2507,19 @@ in `CLAUDE.md` (Architecture decisions).
   Python's. SM2 4-1 in the Dralthi (`START_CLASS=10`) : `sm2_data` the file's bytes, BFF4 = 5, the cockpit 5 gauges, the
   records of the Dralthi and the Hhriss and the name in the DGROUP as the lists give, the cockpit drawn. `audit_release.py
   --head` on VOL.PRG, WINGTT.PRG : nothing.
+
+## 2026-12-18 : the AI test's gaps in objects, collisions and pilot
+- **Seen** : `scripts/ia68_test.sh 1` : objects (0x2b06b) 237 gaps, collisions (0x2b89d) 159, pilot (0x4310f) 15 ; the same
+  output, to the byte, from the program before the SM2 data (so not from it).
+- **Collisions, objects : the test program** : the missile against an object (0x2bade) and an object of type 9 or a missile
+  without shooter hit by a ship (0x2bbef) ask the display 0x48610 (on the view ?) and read the answer in `box_ans`, which
+  cockpit.i's `disp_48610` sets in the game ; IAT.PRG's stand-in display (`c_display`) gave its simulated answer (the call's
+  parity, as the model's `MemT.display`) in d0 only : the 68030 always took "off the view" (the object disappears,
+  0x286e6) where the model alternated (an explosion, 0x2e7c5 : damage, random draws). `c_display` now writes it into
+  `box_ans` too. Nothing changes in the game.
+- **Pilot : the 68030** : order 10 (stage -1) of a team 0 ship with order 5 (0x41ea8) copies the first navigation point of
+  kind 1 (0x30190) to its point (CA6A + 0xC i) ; with none (-1), the original copies the 12 bytes before the table
+  (D263 - 0x19 = D24A : the word D24A, the bytes of FAILURES) as three of its longs. The 68030 copied them as they are in
+  its memory (the bytes in the PC's order, the word in 68000 order) : another point. Now read as the PC's longs (`.none`,
+  F_41ea8, ia.i). Rare : such a ship in a mission without a navigation point of kind 1.
+- **Checked** : `ia68_test.sh 1` : the 24 operations 0 gap (35 805 cases, 131 710 continuous steps).

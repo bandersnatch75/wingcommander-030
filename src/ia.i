@@ -6034,13 +6034,13 @@ F_41ea8:
 .s8:	move.w	d4,d0
 	bsr	F_45440
 	tst.w	d0
-	beq.s	.f
+	beq	.f
 	move.w	$955e(a5),d0
 	bsr	F_45353
 	move.w	d0,d1
 	move.w	d4,d0
 	bsr	F_28318
-	bra.s	.f
+	bra	.f
 .m1:	move.w	d4,d0
 	moveq	#0,d1
 	bsr	F_457fa
@@ -6053,10 +6053,37 @@ F_41ea8:
 	moveq	#1,d0
 	moveq	#-1,d1
 	bsr	F_30190
-	muls.w	#$19,d0
-	lea	$d263(a5,d0.l),a0
+	move.w	d0,d2
 	OV	O_CA6A,d4,a1,d0
+	cmp.w	#-1,d2
+	beq.s	.none
+	muls.w	#$19,d2
+	lea	$d263(a5,d2.l),a0
 	bsr	v_copy
+	bra.s	.f
+; no navigation point of kind 1 : the original copies the 12 bytes before the table (D263 - 0x19 = D24A), three
+; longs of the PC : the word D24A (68000 order here) and the bytes of FAILURES (D24C, in the PC's order) read
+; little-endian.
+.none:	lea	$d24a(a5),a0
+	moveq	#0,d0
+	move.b	3(a0),d0
+	lsl.l	#8,d0
+	move.b	2(a0),d0
+	swap	d0
+	move.w	(a0),d0
+	move.l	d0,(a1)+
+	addq.l	#4,a0
+	moveq	#2-1,d2
+.nl:	move.b	3(a0),d0
+	lsl.l	#8,d0
+	move.b	2(a0),d0
+	lsl.l	#8,d0
+	move.b	1(a0),d0
+	lsl.l	#8,d0
+	move.b	(a0),d0
+	move.l	d0,(a1)+
+	addq.l	#4,a0
+	dbra	d2,.nl
 	bra.s	.f
 .l:	OV	O_CA6A,d4,a0,d0
 	move.w	d4,d0

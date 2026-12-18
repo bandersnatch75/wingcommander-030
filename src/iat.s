@@ -217,7 +217,8 @@ c_snd:	cmp.l	#$8465,d0		; (call_snd : a sound effect if 654 -> handles 1, 2, 3..
 	bra.s	c_sound
 .z:	moveq	#0,d0
 	rts
-c_display:				; (returns the call's parity + the case's number)
+c_display:				; (returns the call's parity + the case's number ; in box_ans too :
+				;  0x48610's answer, as cockpit.i gives it)
 	moveq	#0,d1
 	move.w	naff,d1
 	lea	log,a0
@@ -226,6 +227,7 @@ c_display:				; (returns the call's parity + the case's number)
 	add.w	num_case+2,d1
 	moveq	#1,d0
 	and.w	d1,d0
+	move.w	d0,box_ans
 	rts
 
 ; Input module (op 22) : read from the case's script ; d8d and cursor : logged.
