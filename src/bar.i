@@ -167,10 +167,10 @@ bar_start:
 .t1:	move.b	(a0)+,(a1)+
 	bne.s	.t1
 	subq.l	#1,a1
-	lea	bar_n_doomsday(pc),a0	; (SM2's two : no record in WC.EXE)
+	lea	sm2_r_doomsday+$e,a0	; (SM2's two : mission_end.i)
 	cmp.w	#BAR_DOOMSDAY,d5
 	beq.s	.t2
-	lea	bar_n_jazz(pc),a0
+	lea	sm2_r_jazz+$e,a0
 	bgt.s	.t2
 	move.w	d5,d0
 	add.w	d0,d0
@@ -311,8 +311,6 @@ bar_s_doomsday:				; (still, a word with the hand, the hand to the chin, the hea
 	dc.b	0,0,0,0,0,0,1,1,0,1,1,1,0,0,0,0,0,2,2,2,2,2,2,3,3,3,4,4,5,5,5,5,4,4,3,3,2,2,0,0,$ff
 bar_s_jazz:				; (still, a few words, a tune on the keyboard)
 	dc.b	0,0,0,0,0,1,0,1,1,0,0,0,0,2,3,2,3,3,2,4,5,4,5,5,4,2,3,2,4,5,4,0,0,0,$ff
-bar_n_doomsday:	dc.b	"DOOMSDAY",0
-bar_n_jazz:	dc.b	"JAZZ",0
 	even
 
 ; d0.w = k, d1.w = image -> d0-d3.w = its rectangle (x0, y0, x1, y1) at the place of k (0xd306)

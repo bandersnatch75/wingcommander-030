@@ -145,8 +145,8 @@ brief_play:
 	cmp.b	#$ff,d0
 	beq.s	.cp
 	and.w	#$ff,d0
-	add.w	d0,d0
-	move.w	$2E34(a5,d0.w),$9886(a5)
+	bsr	brief_colour
+	move.w	d0,$9886(a5)
 .cp:
 	move.w	4(a1),d0
 	mulu	#7,d0			; (steps of 70 Hz)
@@ -1679,6 +1679,25 @@ brief_scene:
 	bra	brief_commander
 .no:	rts				; (other scenes : nothing drawn before their animation)
 
+; d0.w = speaker -> d0.w = his colour : [2E34 + 2 p] ; SM2 (SM2.EXE's table, 0x2E38) : 11 and 12 are Doomsday and
+; Jazz (7, $50), WC.EXE's entries from 11 on two further (13 : the titles)
+brief_colour:
+	cmp.w	#2,campaign_num
+	bne.s	.t
+	cmp.w	#11,d0
+	blt.s	.t
+	beq.s	.d
+	cmp.w	#12,d0
+	beq.s	.j
+	subq.w	#2,d0
+.t:	add.w	d0,d0
+	move.w	$2E34(a5,d0.w),d0
+	rts
+.d:	moveq	#7,d0
+	rts
+.j:	moveq	#$50,d0
+	rts
+
 ; a1 = line, a2 = text : area of the subtitle (y 160 to 199) cleared, text centred (font 0,
 ; colour of the speaker [2E34 + 2 p]) ; context and descriptor in LOCALS (copies of 9EE6 and 9EA2)
 brief_subtitle:
@@ -1715,8 +1734,7 @@ brief_subtitle:
 	bne.s	.pc
 	move.w	$9886(a5),d0
 	bra.s	.pd
-.pc:	add.w	d0,d0
-	move.w	$2E34(a5,d0.w),d0
+.pc:	bsr	brief_colour
 .pd:	move.b	d0,LOCALS+$a(a5)
 	move.l	a4,a0
 	bsr	brief_codes

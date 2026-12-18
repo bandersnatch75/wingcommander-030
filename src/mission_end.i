@@ -233,10 +233,93 @@ fm_loop_start:
 ; -> d0 = 0
 fm_between:
 	bsr	F_40473
+	bsr	sm2_between
 	bsr	F_40c66
 	move.w	#1,$1bb6(a5)
 	moveq	#0,d0
 	rts
+
+; Secret Missions 2, its two new pilots (SM2.EXE 0x3fff3, called here ; WC.EXE has nothing of it) : as the
+; series opens (mission 0), 3 : Bossman (2) killed ; 4 : Jazz takes his record, 5 : Doomsday Paladin's (5), alive.
+sm2_between:
+	cmp.w	#2,campaign_num
+	bne.s	.f
+	tst.b	$c255(a5)
+	bne.s	.f
+	cmp.b	#4,$c256(a5)
+	beq	sm2_jazz
+	bgt.s	.d
+	cmp.b	#3,$c256(a5)
+	bne.s	.f
+	movem.l	d0-d2,-(sp)
+	moveq	#2,d0
+	bsr	F_30447
+	movem.l	(sp)+,d0-d2
+.f:	rts
+.d:	cmp.b	#5,$c256(a5)
+	bne.s	.f
+sm2_doomsday:
+	movem.l	d0/a0-a1,-(sp)
+	lea	sm2_r_doomsday,a0
+	lea	$9912+5*$26(a5),a1
+	clr.w	$c260+2*5(a5)
+	bra.s	sm2_copy
+sm2_jazz:
+	movem.l	d0/a0-a1,-(sp)
+	lea	sm2_r_jazz,a0
+	lea	$9912+2*$26(a5),a1
+	clr.w	$c260+2*2(a5)
+sm2_copy:
+	moveq	#$26-1,d0
+.c:	move.b	(a0)+,(a1)+
+	dbra	d0,.c
+	movem.l	(sp)+,d0/a0-a1
+	rts
+
+; A game of SM2 loaded (campaign_num set) : a save from before sm2_between has the old pilots in series 3 and
+; more : put right. (The original, 0x364c0, copies the records at every load : the new pilots' missions and kills
+; lost ; here kept.) A death noted since the series opened (C260 : 4 x series + mission) : kept, his own.
+sm2_loaded:
+	cmp.w	#2,campaign_num
+	bne.s	.f
+	move.w	d0,-(sp)
+	cmp.b	#3,$c256(a5)
+	blt.s	.e
+	bgt.s	.j
+	tst.w	$c260+2*2(a5)		; series 3 : Bossman dead since its first mission
+	bne.s	.e
+	move.w	#4*3,$c260+2*2(a5)
+	bra.s	.e
+.j:	cmp.b	#'J',$9912+2*$26+$e(a5)
+	beq.s	.d
+	move.w	$c260+2*2(a5),d0
+	bsr	sm2_jazz
+	cmp.w	#4*4,d0
+	blt.s	.d
+	move.w	d0,$c260+2*2(a5)
+.d:	cmp.b	#5,$c256(a5)
+	blt.s	.e
+	cmp.b	#'D',$9912+5*$26+$e(a5)
+	beq.s	.e
+	move.w	$c260+2*5(a5),d0
+	bsr	sm2_doomsday
+	cmp.w	#4*5,d0
+	blt.s	.e
+	move.w	d0,$c260+2*5(a5)
+.e:	move.w	(sp)+,d0
+.f:	rts
+
+; Their records, as in 9912 : name, callsign (+ $E), rank, missions, kills (+ $1E ; the words at + $1C and + $24,
+; read by nothing here, in the file's order). Facts about them, written here : the player need not copy SM2.EXE.
+	even
+sm2_r_doomsday:	dc.b	"MONTCLAIR",0,0,0,0,0
+		dc.b	"DOOMSDAY",0,0,0,0,0,0, 0,0
+		dc.w	0,7,11
+		dc.b	2,0
+sm2_r_jazz:	dc.b	"COLSON",0,0,0,0,0,0,0,0
+		dc.b	"JAZZ",0,0,0,0,0,0,0,0,0,0, 1,0
+		dc.w	1,4,5
+		dc.b	2,0
 
 ; Date (0x40473) : record [9558] (day, year) + 0 or 1 day, + 5 more at the start of a series (C255 = 0) ;
 ; past day 365, the next year.

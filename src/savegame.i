@@ -390,6 +390,7 @@ sg_load_answer:
 	bsr	sg_load
 	move.w	$c282(a5),campaign_num
 	bsr	ms_set_campaign
+	bsr	sm2_loaded		; (SM2 : Jazz's and Doomsday's records)
 	moveq	#1,d0
 .f:	LEAVE
 

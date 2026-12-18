@@ -2408,12 +2408,29 @@ in `CLAUDE.md` (Architecture decisions).
   landing and debriefing), check_briefing, check_anim -b : 0 gap. `BAR=1 aff68.py` stops on 17 bytes of the two pilots' names,
   before this change too (the case's pilots, not the port's).
 - **Not checked** : a real machine, against SM2.EXE running, a dead Jazz or Doomsday (empty seat).
-- **Open** (SM2, before this change too) :
-  - **The pilots' records** : SM2.EXE (`0x3fff3`) copies Jazz's over Bossman's at 4-1 and Doomsday's over Paladin's at 5-1
-    (and gives them back at a new campaign, `0x364c0`). The port does not : the radio says "BOSSMAN:" / "PALADIN:" beside the new
-    faces, the killboard too. At 3-1 it calls `0x468:0x25` with pilot 2 (not analysed).
-  - **The subtitles' colours** : SM2.EXE's table (0x2E38) has 07 and 50 at speakers 11 and 12, WC.EXE's 11 and 12 moved to 13
-    and 14 ; the port uses WC.EXE's table (`$2E34`).
+- Then open : the two pilots' names and the subtitles' colours : next section.
+
+## 2026-12-17 : Secret Missions 2, the names of Doomsday and Jazz, the subtitles' colours
+- **In SM2.EXE** : `0x3fff3`, called once between two missions (`0x40754`, after the date, before the TrainSim of the other
+  pilots), as a series opens (mission 0) : 3 : `0x300c7(2)` (WC.EXE's `0x30447`) : Bossman killed, C260 = 12 ; 4 : Jazz's record
+  over pilot 2's, flag cleared ; 5 : Doomsday's over pilot 5's (Paladin), flag cleared. `0x364c0` (a game loaded) : the records again by the series.
+- **Port** : `sm2_between` (mission_end.i, in `fm_between`). The radio, the VDU, the killboard and the bar read the records
+  `$9912` : nothing else to change ; `bar.i` takes the two callsigns there too. The two records (name, callsign, rank, missions,
+  kills) are written in the source : the player need not copy SM2.EXE.
+- **A game loaded** (`sm2_loaded`, savegame.i) : a save from before this has the old pilots : put right (series 3 : Bossman dead ; 4, 5 :
+  the records), a death noted since the series opened kept. **Choice** : the original copies the records at each load, the two
+  pilots' missions and kills lost ; here they are kept.
+- **Colours** (`brief_colour`, briefing.i) : SM2.EXE's table (0x2E38) : 11 Doomsday 7 (grey), 12 Jazz $50 (red), WC.EXE's entries from
+  11 on two further : the titles, speaker 13 in SM2's files, had a wrong colour too. Its one reader (`0x349dc`) serves the
+  cinematics also, whose lines kept speaker 11 : grey in SM2, as the table gives.
+- **Checked, Hatari, Falcon 16 MHz, RGB, 14 MB** : killboard at 3-1 (Chen KIA), 4-1 (Colson), 5-1 (Montclair) by the real
+  `fm_between` ; radio "JAZZ:" 4-1 (another ship), "DOOMSDAY:" 5-1 ; briefing 4-1, debriefing 5-1, talks at the bar 4-1, 5-1, a cinematic ;
+  Jazz dead : empty seat. SAVEGAME.WLD made by a script, loaded by `sg_load_answer` : old records at 3-2, 5-1 and 5-2 (pilot 2 dead : KIA
+  kept), new ones (kills kept). Vega and SM1 (bar 1-1, briefings 2-3, 2-1) against the version before : 80 captures of 80 identical ;
+  aff68 (briefing, landing and debriefing, saved games) : 0 gap. TT : talk with Doomsday, 5-1.
+- **Not checked** : a real machine, against SM2.EXE running, the whole campaign played.
+- **Open** : SM2.EXE starts the eight pilots with more missions and kills (its table 0x1760) than WC.EXE's, used here for the
+  three campaigns.
 
 ## 2026-12-17 : Secret Missions 2, the captured Dralthi
 - **In SM2.EXE** : `0x3ef53` : class 10 -> cockpit 5 (PCSHIP.V05) ; its 17 tables per cockpit have a sixth entry (gauges 0x44B6,

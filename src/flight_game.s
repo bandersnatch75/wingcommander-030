@@ -303,6 +303,7 @@ main:
 	move.w	#START_CAMP,$9d90(a5)
 	move.w	#-1,$9d92(a5)
 	bsr	ms_set_campaign
+	bsr	sm2_loaded
 	endc
 	st	campaign_on
 	bra	.tm2

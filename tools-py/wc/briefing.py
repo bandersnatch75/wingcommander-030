@@ -18,7 +18,7 @@ import pilots as P  # noqa: E402
 import wctext as T  # noqa: E402
 
 FILE = "BRIEFING.000"
-COLOURS = 0x2E34                # colour of the speaker (words)
+COLOURS = 0x2E34                # colour of the speaker (words ; WC.EXE's : SM2's shift, briefing.i brief_colour, not here)
 DIGITS = 0x9772                # text after the codes
 LOCALS = 0xFC00                  # context (0x11) and descriptor (0x10) of the subtitle (cockpit.LOCALS)
 Y_SUBTITLE = 160
