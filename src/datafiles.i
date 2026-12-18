@@ -1,7 +1,7 @@
 ; datafiles.i - the data taken from the player's copy of the game (tools-py/wc/make_*.py), read at the start
 ; from WCDATA\*.DAT into the BSS : the program itself contains nothing of the original (docs/diffusion.md,
 ; step E1). The labels are those of the former incbin : payload (the starting state, make_vol.py),
-; data_mission (make_mission.py), images_bin (make_images.py, DISPLAY), music_bin (make_music.py, MT32),
+; sm2_data (make_sm2.py), data_mission (make_mission.py), images_bin (make_images.py, DISPLAY), music_bin (make_music.py, MT32),
 ; dg_tables (test_geom.py tables, DSP_GEOM). Their sizes : build/data/datasizes.i (make_datafiles.py).
 ; WCDATA\STATE.DAT missing : the installation (once) : the player's copy (WC.EXE, GAMEDAT\) converted by the
 ; 68030 (convert.i) straight into the BSS, then the files written for the next times.
@@ -740,6 +740,7 @@ df_cv_state:				; (cv_state -> its length)
 
 df_table:
 	dc.l	df_n_state,payload,DF_STATE,df_cv_state
+	dc.l	df_n_sm2,sm2_data,DF_SM2,cv_sm2		; (missing, a WCDATA before 1.0.13 : converted again)
 	ifd	DISPLAY
 	dc.l	df_n_images,0,DF_IMAGES,cv_images	; (its place : images_mem, images_load)
 	endc
@@ -757,6 +758,7 @@ df_n_paula:	dc.b	"DATA\PAULA.DAT",0
 	endc
 df_n_images:	dc.b	"WCDATA\IMAGES.DAT",0
 df_n_music:	dc.b	"WCDATA\MUSIC.DAT",0
+df_n_sm2:	dc.b	"WCDATA\SM2.DAT",0
 df_n_geom:	dc.b	"WCDATA\GEOMTAB.DAT",0
 df_dir:		dc.b	"WCDATA",0
 df_t_inst:	dc.b	"Converting your copy (once only) :",0	; (each on its line, df_line : 8 lines,
@@ -765,8 +767,8 @@ df_t_ok:	dc.b	" done",0
 df_t_crlf:	dc.b	13,10,0
 df_t_check:	dc.b	"Checking your copy",0
 df_t_copy:	dc.b	13,10,"Your copy of Wing Commander",13,10,"is missing, or not the expected one."	; (lines of 38
-df_t_todo:	dc.b	13,10,"Copy WC.EXE and the folder GAMEDAT of",13,10	;  at most : the TT's
-		dc.b	"your GOG copy next to this program.",13,10,0		;  40 columns ; the
+df_t_todo:	dc.b	13,10,"Copy WC.EXE, SM2.EXE and the folder",13,10	;  at most : the TT's
+		dc.b	"GAMEDAT of your GOG copy next to this",13,10,"program.",13,10,0	;  40 columns ; the
 df_t_your:	dc.b	13,10,"Your copy of Wing Commander :",13,10,0		;  block's column, df_print)
 df_t_mem:	dc.b	13,10,"Not enough free memory (remove the",13,10,"accessories), or the disk is full.",13,10,0
 	even
@@ -824,6 +826,8 @@ df_row:		ds.w	1		; the installation's next line (df_line)
 df_msg:		ds.b	256
 	cnop	0,4
 payload:	ds.b	DF_STATE
+sm2_data:	ds.b	DF_SM2		; SM2.DAT : the records of Doomsday, Jazz (mission_end.i)
+	even
 	cnop	0,4
 mission_ptr:	ds.l	1		; MISSION.DAT whole, or (ms_low) the section of the campaign ms_loaded
 ms_head:	ds.l	3		; its header : the sections' offsets

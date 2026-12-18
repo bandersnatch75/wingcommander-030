@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # The data read at the start from WCDATA\*.DAT (src/datafiles.i) : their sizes (build/data/datasizes.i : the
 # BSS reserved, the size each file must have) and the files themselves (emu/hd/WCDATA/, from the .bin made
-# by make_vol.py, make_mission.py, make_images.py, make_music.py, test_geom.py tables).
+# by make_vol.py, make_mission.py, make_images.py, make_music.py, test_geom.py tables, make_sm2.py).
 # Usage : make_datafiles.py [OUTPUT_FOLDER]
 import shutil
 import struct
@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "build/data"
 FILES = (("STATE", "flight_state.bin"), ("MISSION", "mission.bin"), ("IMAGES", "images.bin"),
-         ("MUSIC", "music.bin"), ("GEOM", "geom_tab.bin"))
+         ("MUSIC", "music.bin"), ("GEOM", "geom_tab.bin"), ("SM2", "sm2.bin"))
 NAMES = {"GEOM": "GEOMTAB"}
 
 

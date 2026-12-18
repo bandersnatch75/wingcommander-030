@@ -44,11 +44,12 @@ trying it and for reporting what you see (section 6).
   the other machine and names the right one.
 
   1. Copy WINGFALC.PRG and the folder DATA into a folder of the hard disk.
-  2. Copy WC.EXE and the whole folder GAMEDAT of your GOG copy into that
-     same folder:
+  2. Copy WC.EXE, SM2.EXE and the whole folder GAMEDAT of your GOG copy into
+     that same folder:
          WINGFALC.PRG
          DATA\...
          WC.EXE
+         SM2.EXE
          GAMEDAT\...
   3. Run WINGFALC.PRG from the desktop.
 
@@ -56,7 +57,7 @@ At the first start the program checks your copy (size and CRC32 of each
 file it reads; a file missing or different is named on the screen), then
 converts it into the folder WCDATA (8.5 MB written; about 45 seconds under
 the Hatari emulator, it can take a few minutes on a real machine). The
-next starts read WCDATA directly; WC.EXE and GAMEDAT are then no longer
+next starts read WCDATA directly; WC.EXE, SM2.EXE and GAMEDAT are then no longer
 needed (but the saved games go in GAMEDAT\SAVEGAME.WLD: the folder is made
 again if you delete it). To convert again, delete the folder WCDATA ; a new version of the
 program converts again by itself.

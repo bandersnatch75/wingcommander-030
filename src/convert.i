@@ -1456,6 +1456,35 @@ cv_geom:
 	CV_LEW	d1,d0
 	rts
 
+; --- SM2.DAT (make_sm2.py) : the records of Doomsday and Jazz read from SM2.EXE, their rank, missions and kills in
+; 68000 order. a0 = output -> d0.l = its length, or -1.
+cv_sm2:
+	movem.l	d1-d2/a0-a2,-(sp)
+	move.l	a0,a2
+	move.l	a0,a1
+	lea	cv_n_sm2(pc),a0
+	move.l	#CV_SM2_RECORDS,d0
+	move.l	#CV_SM2_LEN,d1
+	bsr	cv_read
+	cmp.l	#CV_SM2_LEN,d0
+	bne.s	.e
+	moveq	#CV_SM2_LEN/$26-1,d2
+.r:	lea	$1e(a2),a0
+	moveq	#3-1,d1
+.w:	move.w	(a0),d0
+	ror.w	#8,d0
+	move.w	d0,(a0)+
+	dbra	d1,.w
+	lea	$26(a2),a2
+	dbra	d2,.r
+	move.l	#CV_SM2_LEN,d0
+	bra.s	.f
+.e:	moveq	#-1,d0
+.f:	movem.l	(sp)+,d1-d2/a0-a2
+	rts
+cv_n_sm2:	dc.b	"SM2.EXE",0
+	even
+
 ; --- IMAGES.DAT (make_images.py) ------------------------------------------------------------------------
 ; Number of the entries (word), the entries (16 bytes : file, block, kind (0 : prepared, 1 : as it is), 0 (words),
 ; offset, size (longs)), the data (each one padded to 4). The blocks of cv_iblocks (not empty ; file 0 : as it

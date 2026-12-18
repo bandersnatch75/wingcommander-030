@@ -309,17 +309,9 @@ sm2_loaded:
 .e:	move.w	(sp)+,d0
 .f:	rts
 
-; Their records, as in 9912 : name, callsign (+ $E), rank, missions, kills (+ $1E ; the words at + $1C and + $24,
-; read by nothing here, in the file's order). Facts about them, written here : the player need not copy SM2.EXE.
-	even
-sm2_r_doomsday:	dc.b	"MONTCLAIR",0,0,0,0,0
-		dc.b	"DOOMSDAY",0,0,0,0,0,0, 0,0
-		dc.w	0,7,11
-		dc.b	2,0
-sm2_r_jazz:	dc.b	"COLSON",0,0,0,0,0,0,0,0
-		dc.b	"JAZZ",0,0,0,0,0,0,0,0,0,0, 1,0
-		dc.w	1,4,5
-		dc.b	2,0
+; Their records (as in 9912 : name, callsign + $E, rank, missions, kills + $1E) : WCDATA\SM2.DAT, from the player's SM2.EXE
+sm2_r_doomsday	equ	sm2_data
+sm2_r_jazz	equ	sm2_data+$26
 
 ; Date (0x40473) : record [9558] (day, year) + 0 or 1 day, + 5 more at the start of a series (C255 = 0) ;
 ; past day 365, the next year.

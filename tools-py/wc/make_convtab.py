@@ -25,7 +25,7 @@ import state68  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 GOG = ROOT / "orig/gog"
 DISK = ROOT / "orig/disk"
-READS = ["WC.EXE"] + ["GAMEDAT/" + n for n in (
+READS = ["WC.EXE", "SM2.EXE"] + ["GAMEDAT/" + n for n in (
     "ARROW.VGA BRIEFING.000 BRIEFING.001 BRIEFING.002 BRIEFING.VGA "
     "CAMP.000 CAMP.001 CAMP.002 COCKPIT.VGA COMMUNIC.DAT COMMSM2.DAT FONTS.FNT GAME.PAL INSTALL.DAT "
     "MIDGAME.V00 MIDGAME.V01 MIDGAME.V02 MIDGAME.V03 MIDGAME.V04 MIDGAME.V05 MIDGAME.V06 MIDGAME.V07 MIDGAME.V08 "
@@ -125,6 +125,9 @@ def main():
     L.append(f"CV_CMAP_SKIP\tequ\t{MI.CMAP_SKIP}")
     L.append(f"CV_TRIG_COS\tequ\t${scale.TRIG_COS:x}")
     L.append(f"CV_TRIG_SIN\tequ\t${scale.TRIG_SIN:x}")
+    import make_sm2
+    L.append(f"CV_SM2_RECORDS\tequ\t${make_sm2.RECORDS:x}\t; SM2.DAT : the records of Doomsday and Jazz in SM2.EXE")
+    L.append(f"CV_SM2_LEN\tequ\t${make_sm2.RECORD * make_sm2.N_RECORDS:x}")
     L.append(f"CV_ADLIB\tequ\t${make_music.ADLIB_STATE:x}\t\t; MUSIC.DAT : the AdLib driver's first bytes")
     L.append("cv_iblocks:")
     for f, lst in MI.BLOCKS.items():

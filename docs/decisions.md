@@ -2416,7 +2416,7 @@ in `CLAUDE.md` (Architecture decisions).
   over pilot 2's, flag cleared ; 5 : Doomsday's over pilot 5's (Paladin), flag cleared. `0x364c0` (a game loaded) : the records again by the series.
 - **Port** : `sm2_between` (mission_end.i, in `fm_between`). The radio, the VDU, the killboard and the bar read the records
   `$9912` : nothing else to change ; `bar.i` takes the two callsigns there too. The two records (name, callsign, rank, missions,
-  kills) are written in the source : the player need not copy SM2.EXE.
+  kills) : `WCDATA\SM2.DAT`, from the player's SM2.EXE (next section but one : first written in the source, which `make audit` refused).
 - **A game loaded** (`sm2_loaded`, savegame.i) : a save from before this has the old pilots : put right (series 3 : Bossman dead ; 4, 5 :
   the records), a death noted since the series opened kept. **Choice** : the original copies the records at each load, the two
   pilots' missions and kills lost ; here they are kept.
@@ -2482,3 +2482,17 @@ in `CLAUDE.md` (Architecture decisions).
   gaps in objects, collisions, pilot : already there). A first run showed new gaps in shots and missiles : captured games
   hold mount numbers out of the tables (256), which WC.EXE reads beyond 6302 ; only the points `DRAL_MOUNT` to
   `DRAL_MOUNT` + 6 now go to the Dralthi's tables (`F_284c7`, `dral_place`), the others read as in WC.EXE.
+
+## 2026-12-18 : Doomsday's and Jazz's records from the player's SM2.EXE (`make audit`)
+- **Why** : `baebb59` wrote the two pilot records in `mission_end.i` as they are in SM2.EXE : `make audit` found them in VOL.PRG (the
+  names and callsigns, 32-byte windows), and `scripts/release.sh` refuses such a program.
+- **Now** : `WCDATA\SM2.DAT` (76 bytes : `make_sm2.py`, `cv_sm2` in convert.i) : the two records read from SM2.EXE at file offset
+  0x14936 (its DGROUP 0x18B6 ; the same in the GOG and the disk versions), rank, missions and kills in 68000 order ;
+  `sm2_r_doomsday`, `sm2_r_jazz` point into it (`sm2_data`, datafiles.i). SM2.EXE is now one of the files the converter checks
+  (`READS`) : the readme and the installation's message ask for it. A WCDATA without SM2.DAT is converted again (a file missing).
+- **Checked, Hatari, Falcon 16 MHz, RGB** : `audit_release.py --head` on VOL.PRG, WINGTT.PRG, WING8.PRG : nothing found. SM2.DAT's
+  bytes those the source held. Installation at 4 MB, over a WCDATA of 702 entries (14 MB), over a current one without SM2.DAT (4 and
+  14 MB) : the six files identical to the Python's ; the disk version (14 MB) : SM2.DAT identical ; SM2.EXE missing : named. SM2 4-1
+  (`START_SERIES=4`, `sm2_loaded`) : pilot 2 COLSON / JAZZ, rank 1, 4 missions, 5 kills, read in the DGROUP.
+- **Still in the source, not found by the audit** : SM2.EXE's ship records (`sm2_classes`) and cockpit 5's tables (`dral_ck5`,
+  `dral_places`, `dral_points`, `dral_damage`), dralthi.i : numbers of SM2.EXE written in 68000 order, so no 32-byte window matches.

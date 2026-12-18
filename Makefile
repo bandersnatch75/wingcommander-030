@@ -367,12 +367,14 @@ build/tests/VOLBV.PRG: $(VOL_DEPS)
 build/tests/BORDT.PRG: src/border_t.s src/falcon.i
 # CONVT : test of the 68030 converter (src/convert.i ; scripts/conv_test.sh : CONV\*.DAT against WCDATA\*.DAT)
 build/tests/CONVT.PRG: src/convt.s src/convert.i build/data/convtab.i build/data/datasizes.i build/data/view_vectors.i
-build/data/convtab.i: tools-py/wc/make_convtab.py tools-py/wc/start_state.py tools-py/wc/state68.py tools-py/wc/make_images.py tools-py/wc/make_mission.py
+build/data/convtab.i: tools-py/wc/make_convtab.py tools-py/wc/start_state.py tools-py/wc/state68.py tools-py/wc/make_images.py tools-py/wc/make_mission.py tools-py/wc/make_sm2.py
 	$(PY) tools-py/wc/make_convtab.py
 # the data of the player's copy, read at the start (src/datafiles.i) : WCDATA\*.DAT and their sizes
 build/data/datasizes.i: tools-py/wc/make_datafiles.py build/data/flight_state.bin build/data/mission.bin \
-		build/data/images.bin build/data/music.bin build/data/geom_tab.bin
+		build/data/images.bin build/data/music.bin build/data/geom_tab.bin build/data/sm2.bin
 	$(PY) tools-py/wc/make_datafiles.py
+build/data/sm2.bin: tools-py/wc/make_sm2.py
+	$(PY) tools-py/wc/make_sm2.py
 build/data/music.bin: tools-py/wc/make_music.py tools-py/wc/music.py
 	$(PY) tools-py/wc/make_music.py
 build/data/paula.bin: tools-py/wc/make_paula.py
