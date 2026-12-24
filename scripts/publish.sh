@@ -1,5 +1,5 @@
 #!/bin/bash
-# Publication of a version on GitHub (remote "public", github.com/plageman75/wingcommander-030) : the public
+# Publication of a version on GitHub (remote "public", github.com/bandersnatch75/wingcommander-030) : the public
 # history holds one flat commit per version (the tree of the tag vVERSION, parent : the previous public
 # version), never the local history (older blobs quote texts of the game : docs/decisions.md 2026-10-31).
 # Then the GitHub Release with the archive of scripts/release.sh.
@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 VERSION="${1:?usage : scripts/publish.sh VERSION NOTES.md}"
 NOTES="${2:?usage : scripts/publish.sh VERSION NOTES.md}"
 ZIP="$ROOT/build/release/wingcommander-030-$VERSION.zip"
-REPO=plageman75/wingcommander-030
+REPO=bandersnatch75/wingcommander-030
 cd "$ROOT" || exit 1
 [ -f "$NOTES" ] || { echo "$NOTES : no such file" >&2; exit 1; }
 [ -f "$ZIP" ] || { echo "no archive : scripts/release.sh $VERSION first" >&2; exit 1; }

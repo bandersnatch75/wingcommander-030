@@ -24,7 +24,7 @@ Old (French) names -> new : `docs/english-names.txt`.
   VERSION`** : archive for the testers `build/release/wingcommander-030-VERSION.zip` (WINGFALC.PRG = VOL.PRG, WINGTT.PRG,
   README.TXT, LICENSE.TXT, LGPL.TXT ; clean tree, readme.txt of that version, audit of HEAD and of the archive), then
   `git tag -a vVERSION`, then **`scripts/publish.sh VERSION NOTES.md`** : one flat commit per version on the
-  remote `public` (github.com/plageman75/wingcommander-030, parent : the previous public version) and the
+  remote `public` (github.com/bandersnatch75/wingcommander-030, parent : the previous public version) and the
   GitHub Release with the archive. **Never `git push public master`** : the local history quotes texts of the game.
 - `scripts/run.sh [PROG.PRG]` : Hatari in a window (interactive use) ; `JOYPAD=1` : joypad A
   emulated on the keyboard.

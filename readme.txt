@@ -192,7 +192,7 @@ Thanks to Nuke.YKT for Nuked OPL3 (https://github.com/nukeykt/Nuked-OPL3,
 Copyright (C) 2013-2020 Nuke.YKT, GNU LGPL): the envelope of that synthesis
 was written after reading it, and it was the reference to check it against.
 The sources of the whole port, to change and rebuild it:
-https://github.com/plageman75/wingcommander-030
+https://github.com/bandersnatch75/wingcommander-030
 
 Return to the desktop (its screen mode given back exactly on exit): the order
 and the waits of the Videl save / restore of Miro Kropacek's (mikrosk) ScummVM
