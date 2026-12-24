@@ -162,6 +162,7 @@ start:
 	lea	14(sp),sp
 	move.w	videl_mode,d0
 	bsr	set_pal_mode
+	bsr	screen_settle		; (the address given again after the mode change: CT60 TOS 4.04)
 	bsr	measure_vbl
 
 .main:	move.l	$70.w,old_vbl70		; exit cleanup (all programs, owner 2026-11-29): the VBL vector,
@@ -259,6 +260,9 @@ alloc_margin:
 .e:	clr.l	(a0)+
 	subq.l	#1,d1
 	bne.s	.e
+	bsr	flush_caches		; (68040 / 68060, ST-RAM in copyback: the last 8 KB of zeros would stay
+					;  in the data cache, the old memory shown below the picture; real CT60,
+					;  Viewpoint 0.9.5, 2026-12-19: garbage under the screen until drawn over)
 	add.l	(sp),d0
 .f:	movem.l	(sp)+,d1/a0
 	tst.l	d0
@@ -659,6 +663,50 @@ flush_caches:
 	or.l	#$00400000,d0		; CABC
 	movec	d0,cacr
 .f:	move.l	(sp)+,d0
+	rts
+
+; After the mode change: the whole screen cleared again, the cache pushed, and its address given
+; again by Setscreen and written into the Videl at the start of a VBL. Real CT60 (TOS 4.04 of 2019),
+; Viewpoint 0.9.5 and 0.9.6: a 240-line screen showed old memory on its lines 200-239 from the mode
+; change to the first picture shown; fixed by this (0.9.7, confirmed on the CT60). Not seen under
+; Hatari (EmuTOS or TOS 4.04, even with the ST-RAM filled with a pattern first). Falcon only.
+screen_settle:
+	movem.l	d0-d2/a0-a2,-(sp)
+	move.l	screen,a0
+	move.l	#SCR_SIZE/16,d1
+	moveq	#0,d0
+.c:	move.l	d0,(a0)+
+	move.l	d0,(a0)+
+	move.l	d0,(a0)+
+	move.l	d0,(a0)+
+	subq.l	#1,d1
+	bne.s	.c
+	bsr	flush_caches
+	move.l	screen,d0
+	sub.l	vga_margin,d0
+	move.l	d0,-(sp)
+	move.w	#-1,-(sp)		; Setscreen(-1, screen, -1, -1)
+	move.w	#-1,-(sp)
+	move.l	d0,-(sp)
+	move.l	#-1,-(sp)
+	move.w	#5,-(sp)
+	trap	#14
+	lea	14(sp),sp
+	move.w	#37,-(sp)		; Vsync: then the Videl's base, at the start of the blank
+	trap	#14
+	addq.l	#2,sp
+	move.l	(sp)+,d0
+	move.l	d0,d1
+	swap	d1
+	move.b	d1,$ffff8201.w		; (high, middle, then low: else the low byte is reset)
+	move.l	d0,d1
+	lsr.w	#8,d1
+	move.b	d1,$ffff8203.w
+	move.b	d0,$ffff820d.w
+	move.w	#37,-(sp)		; Vsync
+	trap	#14
+	addq.l	#2,sp
+	movem.l	(sp)+,d0-d2/a0-a2
 	rts
 
 ; d0.w = mode already set by VsetScreen(.., 3, mode) -> VsetMode(mode) (Falcon). The original TOS 4.04

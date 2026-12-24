@@ -44,7 +44,7 @@ cp "$ROOT"/build/tests/VOL.PRG "$ROOT"/build/tests/WING8.PRG "$ROOT"/build/tests
    "$ROOT"/build/tests/VOLI3.PRG "$ROOT"/build/tests/VOLMFI3.PRG \
    "$ROOT"/build/tests/VOLPF.PRG "$ROOT"/build/tests/VOLMFP.PRG "$ROOT"/build/tests/VOLDS.PRG "$ROOT"/build/tests/VOLMFR.PRG "$ROOT"/build/tests/VOLJN.PRG "$ROOT"/build/tests/VOLJL.PRG \
    "$ROOT"/build/tests/VOLC2.PRG "$ROOT"/build/tests/VOLC3.PRG "$ROOT"/build/tests/VOLC4.PRG \
-   "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$ROOT"/build/tests/VOLOF.PRG "$ROOT"/build/tests/VOLMD.PRG "$ROOT"/build/tests/VOLCN.PRG "$ROOT"/build/tests/VOLEN.PRG "$ROOT"/build/tests/VOLED.PRG "$ROOT"/build/tests/VOLSV.PRG "$ROOT"/build/tests/VOLLD.PRG "$ROOT"/build/tests/VOLME.PRG "$OUT/WC/" || exit 1
+   "$ROOT"/build/tests/VOLC5.PRG "$ROOT"/build/tests/VOLC6.PRG "$ROOT"/build/tests/VOLS4.PRG "$ROOT"/build/tests/VOLOF.PRG "$ROOT"/build/tests/VOLMD.PRG "$ROOT"/build/tests/VOLCN.PRG "$ROOT"/build/tests/VOLEN.PRG "$ROOT"/build/tests/VOLED.PRG "$ROOT"/build/tests/VOLSV.PRG "$ROOT"/build/tests/VOLLD.PRG "$ROOT"/build/tests/VOLME.PRG "$OUT/WC/" || exit 1
 cp "$ROOT"/build/tests/WINGTT.PRG "$ROOT"/build/tests/VOLTTMF.PRG "$ROOT"/build/tests/VOLTTMS.PRG "$ROOT"/build/tests/TTCOPYT.PRG "$OUT/WC/" || exit 1	# (the TT : section T)
 mkdir -p "$OUT/WC/WCDATA"                 # (the data of the copy, read at the start : src/datafiles.i)
 cp "$ROOT"/emu/hd/WCDATA/*.DAT "$OUT/WC/WCDATA/" || exit 1
