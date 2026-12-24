@@ -2523,3 +2523,15 @@ in `CLAUDE.md` (Architecture decisions).
   its memory (the bytes in the PC's order, the word in 68000 order) : another point. Now read as the PC's longs (`.none`,
   F_41ea8, ia.i). Rare : such a ship in a mission without a navigation point of kind 1.
 - **Checked** : `ia68_test.sh 1` : the 24 operations 0 gap (35 805 cases, 131 710 continuous steps).
+- **2026-12-24 : the history public, cleaned of the game's quotes** (owner ; closes the history point of 2026-10-31).
+  The repository moved to github.com/bandersnatch75/wingcommander-030 (account plageman75 hidden). `git filter-repo`
+  on a copy (github-migration/wc_scrub.py, outside the repository) : every 32-byte window of `orig/gog`, found as
+  `audit_release.py` finds it, in every version of every file ; the lines holding one replaced by
+  `[quote of the game's text removed]` : 75 versions (`docs/analyse.md` 58, `docs/analysis.md` 13,
+  `tools-py/wc/title_menu.py` 3, `tools-py/wc/attract.py` 1), 133 lines. **Checked** : `audit_release.py` on the
+  whole rewritten history 0 window ; 437 commits, authors, dates and messages kept (one message names a commit :
+  its new hash) ; the trees of master and of the 23 tags identical to the bit. Pushed to main with the tags (forced :
+  the flat commits of each version replaced ; the releases and their archives unchanged). `audit_release.py
+  --since REF` : the commits a push publishes (the default, every ref, reads the local stash of 1.0.1 and its
+  files of the game) ; `scripts/publish.sh` pushes master to main after it. The old history : a copy of `.git`
+  in ~/Projets/wingcommander-falcon.avant-nettoyage.git, never pushed.

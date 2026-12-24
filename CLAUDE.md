@@ -23,9 +23,11 @@ Old (French) names -> new : `docs/english-names.txt`.
   (32-byte windows, decompressed blocks too) in the git history nor in the files ; **`scripts/release.sh
   VERSION`** : archive for the testers `build/release/wingcommander-030-VERSION.zip` (WINGFALC.PRG = VOL.PRG, WINGTT.PRG,
   README.TXT, LICENSE.TXT, LGPL.TXT ; clean tree, readme.txt of that version, audit of HEAD and of the archive), then
-  `git tag -a vVERSION`, then **`scripts/publish.sh VERSION NOTES.md`** : one flat commit per version on the
-  remote `public` (github.com/bandersnatch75/wingcommander-030, parent : the previous public version) and the
-  GitHub Release with the archive. **Never `git push public master`** : the local history quotes texts of the game.
+  `git tag -a vVERSION`, then **`scripts/publish.sh VERSION NOTES.md`** : master pushed to main on the remote
+  `origin` (github.com/bandersnatch75/wingcommander-030) with the tag, and the GitHub Release with the archive. The
+  history is public since 2026-12-24, cleaned of the game's quotes (docs/decisions.md) : **before any push,
+  `tools/venv/bin/python tools-py/audit_release.py --since origin/main`** must find 0 window (publish.sh does it).
+  Never push `refs/stash` : the local stash of 1.0.1 holds files of the game.
 - `scripts/run.sh [PROG.PRG]` : Hatari in a window (interactive use) ; `JOYPAD=1` : joypad A
   emulated on the keyboard.
 - `scripts/shot.sh [PROG.PRG] [VBL] [out.png]` : capture without a window after N VBLs (50/s), in

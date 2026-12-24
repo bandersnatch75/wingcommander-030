@@ -4,8 +4,9 @@
 # history (all the branches) and in the files given (the release archive's contents). Trivial windows (fewer
 # than 8 different byte values : zeros, a repeated byte, small tables) are not reported. Exit code 1 if
 # anything of the copy is found.
-# Usage : audit_release.py [--head] [FILE...]   (no FILE : the git history only ; --head : the objects of HEAD
-# only, not the whole history)
+# Usage : audit_release.py [--head | --since REF] [FILE...]   (no FILE : the git history only ; --head : the objects
+# of HEAD only, not the whole history ; --since REF : the objects of the commits of HEAD not in REF, the ones a push
+# of HEAD over REF publishes ; the default, all the refs, includes a local stash)
 import subprocess
 import sys
 from pathlib import Path
@@ -54,10 +55,10 @@ def trivial(w):
     return len(set(w)) < 8
 
 
-def targets(files, head):
-    """(name, bytes) : the blobs of the git history (or of HEAD), then the files given."""
-    objs = subprocess.run(["git", "-C", str(ROOT), "rev-list", "--objects"] + (["--no-walk", "HEAD"] if head else
-                          ["--all"]), capture_output=True, text=True, check=True).stdout.split("\n")
+def targets(files, revs):
+    """(name, bytes) : the blobs of the git history (or of the revisions revs), then the files given."""
+    objs = subprocess.run(["git", "-C", str(ROOT), "rev-list", "--objects"] + revs,
+                          capture_output=True, text=True, check=True).stdout.split("\n")
     seen = {}
     for line in objs:
         if line.strip():
@@ -96,9 +97,16 @@ def main():
     h_all, s_all, o_all = h_all[order], s_all[order], o_all[order]
     print(f"{len(h_all)} windows from {len(names)} files and blocks", flush=True)
     args = sys.argv[1:]
-    head = "--head" in args
+    revs = ["--all"]
+    if "--head" in args:
+        args.remove("--head")
+        revs = ["--no-walk", "HEAD"]
+    if "--since" in args:
+        k = args.index("--since")
+        revs = ["HEAD", "--not", args[k + 1]]
+        del args[k:k + 2]
     found = 0
-    for tname, t in targets([a for a in args if a != "--head"], head):
+    for tname, t in targets(args, revs):
         th = hashes(t)
         if not len(th):
             continue
