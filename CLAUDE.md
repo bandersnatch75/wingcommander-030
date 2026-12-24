@@ -27,7 +27,6 @@ Old (French) names -> new : `docs/english-names.txt`.
   `origin` (github.com/bandersnatch75/wingcommander-030) with the tag, and the GitHub Release with the archive. The
   history is public since 2026-12-24, cleaned of the game's quotes (docs/decisions.md) : **before any push,
   `tools/venv/bin/python tools-py/audit_release.py --since origin/main`** must find 0 window (publish.sh does it).
-  Never push `refs/stash` : the local stash of 1.0.1 holds files of the game.
 - `scripts/run.sh [PROG.PRG]` : Hatari in a window (interactive use) ; `JOYPAD=1` : joypad A
   emulated on the keyboard.
 - `scripts/shot.sh [PROG.PRG] [VBL] [out.png]` : capture without a window after N VBLs (50/s), in
