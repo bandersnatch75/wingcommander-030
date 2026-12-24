@@ -8,7 +8,7 @@ PY     := tools/venv/bin/python
 
 # Main program (to replace by the game) and test variants (build/tests/)
 GAME   := DEMO
-TESTS := SEQUENCE WINGTT WING8 VOLTTAC VOLTTAN VOLTTMO VOLTTBR VOLTTMF VOLTTMS TTCOPYT CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3 VOLMFR VOLJN VOLJL VOLC2 VOLC3 VOLC4 VOLC5 VOLC6 VOLS4 VOLPF VOLMFP VOLPA VOLPM VOLPT VOLOF VOLMD VOLCN VOLEN VOLED VOLSV VOLLD VOLME VOLJS VOLJ0 VOLAD OPLT VOLKT VOLRB VOLPD VOLV2 VOLV3 VOLV4 VOLML
+TESTS := SEQUENCE WINGTT WING8 VOLTTAC VOLTTAN VOLTTMO VOLTTBR VOLTTMF VOLTTMS TTCOPYT CONVT DEMOT BANCMEM RASTEST PROTO8 PROTO16 PROTO816 PROTO8B PROTO16B PROT816B PROT16R PROT16RB PROT16S PROT16SB ECHT ECHT16 ECHB VOLT VOLO IAT VOL VOLA VOLAC VOLAS VOLAU VOLMO VOLEJ VOLAN VOLBR VOLB VOLD BORDT VOLB8 VOLBD VOLBV DSPT VOLG VOLAG VOLBG RELVOLG VOLRG VOLMU VOLBS VOLRT VOLSC VOLBM VOLDG VOLRTM VOLEX VOLPZ VOLBEM VOLACE VOLMF VOLMF8 VOLFT VOLMFS VOLMFG VOLMFGD VOLMFGN VOLMFH VOLMFB VOLBSM VOLI3 VOLMFI3 VOLDT VOLDB VOLDS VOLST VOLSTI3 VOLMFR VOLJN VOLJL VOLC2 VOLC3 VOLC4 VOLC5 VOLC6 VOLS4 VOLPF VOLMFP VOLPA VOLPM VOLPT VOLOF VOLMD VOLCN VOLEN VOLED VOLSV VOLLD VOLME VOLJS VOLJ0 VOLAD OPLT OPLT68 VOLTTMA VOLTTAL VOLKT VOLRB VOLPD VOLV2 VOLV3 VOLV4 VOLML
 
 all: build/$(GAME).PRG $(TESTS:%=build/tests/%.PRG)
 
@@ -75,6 +75,16 @@ build/data/volt.bin:
 build/tests/DSPT.PRG: src/dspt.s src/flight.i src/falcon.i build/data/volt.bin build/data/dspt.bin \
 	build/data/geom.dsp build/data/loader.boot
 # The OPL2's synthesis on the DSP (scripts/opl_test.sh) : opl.a56 against opl2.Light
+# The TT's OPL2 on the 68030 against its model (scripts/opl68_test.sh)
+build/tests/OPLT68.PRG: OPTS := -tos-flags=7
+build/tests/OPLT68.PRG: src/oplt68.s src/opl68.i src/falcon.i build/data/oplt68.bin build/data/opl68tab.i
+build/data/opl68tab.i: tools-py/wc/make_opl68.py tools-py/wc/opl2.py
+	@mkdir -p $(@D)
+	$(PY) tools-py/wc/make_opl68.py $@
+build/data/oplt68.bin:
+	@echo "build/data/oplt68.bin : scripts/opl68_test.sh"
+	@mkdir -p $(@D)
+	@printf '\0\0\0\0' > $@
 build/tests/OPLT.PRG: src/oplt.s src/falcon.i build/data/oplt.bin build/data/opl.dsp build/data/loader.boot
 build/data/opl_tab.bin: tools-py/wc/test_opl.py tools-py/wc/opl2.py
 	$(PY) tools-py/wc/test_opl.py tables
@@ -119,11 +129,13 @@ build/tests/VOL.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build
 build/tests/WING8.PRG: OPTS := -DDSP_GEOM=1 -DINSTR_HALF=1 -DFLASH_SHORT=1 -DRIGHT_EVERY=2 -DSND_MENU=1 -DRATE_SLACK=15 -DSCREEN8=1
 build/tests/WING8.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin
 # WINGTT : the game on the TT030 (docs/decisions.md 2026-11-06) : 8 bits, the PC's 320 wide, flags 7 : in TT-RAM ; the sound's
-#   choice : no sound or the MT-32 (no DSP). VOLTT* : its checks, the AUTOTEST paths of VOLAC, VOLAN, VOLMO, VOLBR
+#   choice : no sound, the AdLib on the 68030 (TT_ADLIB), the MT-32 (no DSP). VOLTT* : its checks, the AUTOTEST paths of VOLAC, VOLAN, VOLMO, VOLBR
 TT_OPTS8 := -DTT_GAME=1 -DSCREEN8=1 -DWIN_X0=0 -DWIN_W=320
+#   its AdLib (docs/decisions.md 2026-12-24) : the OPL2 on the 68030 (src/opl68.i), the DMA sound (sound.i snd_dma_send)
+TT_ADLIB := src/opl68.i build/data/opl68tab.i build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin
 TT_OPTS := $(TT_OPTS8) -tos-flags=7
 build/tests/WINGTT.PRG: OPTS := $(TT_OPTS) -DSND_MENU=1
-build/tests/WINGTT.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin
+build/tests/WINGTT.PRG: $(VOL_DEPS) build/data/opl.dsp build/data/loader.boot build/data/opl_tab.bin $(TT_ADLIB)
 build/tests/VOLTTAC.PRG: OPTS := $(TT_OPTS) -DAUTOTEST=1 -DCAMPAIGN=1
 build/tests/VOLTTAN.PRG: OPTS := $(TT_OPTS) -DAUTOTEST=1 -DCAMPAIGN=1 -DLANDING=200
 build/tests/VOLTTMO.PRG: OPTS := $(TT_OPTS) -DAUTOTEST=1 -DCAMPAIGN=1 -DDEATH=200
@@ -134,6 +146,11 @@ build/tests/VOLTTAC.PRG build/tests/VOLTTAN.PRG build/tests/VOLTTMO.PRG build/te
 build/tests/VOLTTMF.PRG: OPTS := $(TT_OPTS) -DBENCH=1 -DCAMPAIGN=1 -DAUTOPILOT=1 -DBENCH_FIGHT=5
 build/tests/VOLTTMS.PRG: OPTS := $(TT_OPTS8) -DBENCH=1 -DCAMPAIGN=1 -DAUTOPILOT=1 -DBENCH_FIGHT=5
 build/tests/VOLTTMF.PRG build/tests/VOLTTMS.PRG: $(VOL_DEPS)
+# VOLTTMA : VOLTTMF with the AdLib on the 68030 (its cost) ; VOLTTAL : VOLTTAC with it, the writes taken and the DMA's bytes
+#   logged (-DO68_LOG : scripts/opl68_live.sh)
+build/tests/VOLTTMA.PRG: OPTS := $(TT_OPTS) -DBENCH=1 -DCAMPAIGN=1 -DAUTOPILOT=1 -DBENCH_FIGHT=5 -DSOUND_BENCH=1 -DADLIB=1
+build/tests/VOLTTAL.PRG: OPTS := $(TT_OPTS) -DAUTOTEST=1 -DCAMPAIGN=1 -DSOUND_BENCH=1 -DADLIB=1 -DO68_LOG=1
+build/tests/VOLTTMA.PRG build/tests/VOLTTAL.PRG: $(VOL_DEPS) $(TT_ADLIB)
 build/tests/TTCOPYT.PRG: OPTS := -DWIN_X0=0 -DWIN_W=320 -tos-flags=7
 build/tests/TTCOPYT.PRG: src/tt_copy_t.s src/falcon.i
 # VOLI3 : the game with the instruments one frame in three (-DINSTR_EVERY=3) ; VOLMFI3 : its measure in the fight

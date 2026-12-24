@@ -2147,7 +2147,7 @@ in `CLAUDE.md` (Architecture decisions).
 - **Open** : v0.4 has neither notice nor LGPL text. Owner : they arrive with the next version, no 0.4.1 ; the GitHub repository is not reachable anyway until GitHub unblocks it (2026-11-06). The readme's link to the sources works only once it is. Not a legal opinion.
 
 ## 2026-11-06 : WINGTT.PRG, a first TT version (owner : "un simple choix entre pas de son et MT-32 pour avoir une version fonctionnelle")
-- **Done** : `WINGTT.PRG` (`TT_OPTS` : SCREEN8, window 320, header flags 7 : in TT-RAM). No INSTR_HALF, RIGHT_EVERY, FLASH_* : the study's figures had every instrument at every frame. **Two programs**, each refusing the other's machine : true colour cannot be shown on a TT. The sound's screen without a DSP : 1 no sound, 2 the MT-32 ; no key : no sound (study's bug 4 fixed). AdLib on the 68030 : later, according to the speed measured on a machine. The AdLib's code stays assembled in the TT program, unused.
+- **Done** : `WINGTT.PRG` (`TT_OPTS` : SCREEN8, window 320, header flags 7 : in TT-RAM). No INSTR_HALF, RIGHT_EVERY, FLASH_* : the study's figures had every instrument at every frame. **Two programs**, each refusing the other's machine : true colour cannot be shown on a TT. The sound's screen without a DSP : 1 no sound, 2 the MT-32 ; no key : no sound (study's bug 4 fixed). AdLib on the 68030 : later, according to the speed measured on a machine. The AdLib's code stays assembled in the TT program, unused. (2026-12-24 : the AdLib on the 68030, below.)
 - **Checked** (Hatari 2.6.1, EmuTOS, TT 32 MHz) : first start on a fresh copy : `IMAGES`, `MISSION`, `MUSIC` identical to the Mac's. `STATE.DAT` : 506 bytes apart, the vectors of the views (9F5A..), 0 in the converter's, written by `state_start` : equal to `CONV\STATE.DAT`, not a difference in the game. Keys 1, 2, 3 and no key. The real program by the keyboard : introduction, menu, TrainSim, Game Over, high scores' name. VOLTT* against VOLAC / VOLAN / VOLMO / VOLBR side by side : cockpit, flight, landing, hangar, death, funeral, briefing, map : same pictures. "Objective Reached" ~12 s after the tube on both. Without TT-RAM : introduction and menu (flight not run). Bad machine refused, both ways.
 - **Not checked** : any real TT (speed above all : T6), TOS 3.06, the MT-32 heard on a TT, the campaign played through, saved games, every scene (SCREEN8 has not followed all of the true colour's cases : none found wrong).
 - **Makefile** : `src/hardware.i` was missing from `VOL_DEPS`.
@@ -2535,3 +2535,24 @@ in `CLAUDE.md` (Architecture decisions).
   --since REF` : the commits a push publishes (the default, every ref, reads the local stash of 1.0.1 and its
   files of the game) ; `scripts/publish.sh` pushes master to main after it. The old history : a copy of `.git`
   in ~/Projets/wingcommander-falcon.avant-nettoyage.git, never pushed.
+
+## 2026-12-24 : the AdLib on the TT : the OPL2 on the 68030 (owner, in Wing Commander II 030's session : "lance ce portage")
+- **What** : WINGTT's sound screen : 1 none, 2 "68030 AD-LIB EMULATION", 3 the MT-32 ; no key in 10 s : 2 (as WC2's). The same
+  driver (adlib.i) ; each Timer A tick (`mu_timer` -> `snd_dma_send`, sound.i) its writes (ad_buf) go to `opl68.i`, an OPL2 on the
+  68030, and the TT's DMA sound's ring (2 KB in ST-RAM, looped, mono, 12 517 Hz) is filled 512 samples ahead of the DMA's reading :
+  output() of opl2.py (as opl.a56's), >> 8. All under `TT_GAME` : VOL.PRG and WING8.PRG the same to the byte (md5).
+- **From Wing Commander II 030** (its decisions.md, 2026-12-24) : `src/opl68.i`, `tools-py/wc/make_opl68.py`, `test_opl68.py`,
+  `scripts/opl68_test.sh`, `src/oplt68.s` unchanged (OPLT68 in TT-RAM : flags 7) ; `opl2.Tt` added to opl2.py (WC2's opl2.py now
+  the same file) ; `snd_dma_send` without the speech's mixing and its gain (WC1 has no speech). WC1's adlib.i writes register BD
+  in the rhythm mode ; the model (Light, Tt) and the DSP ignore it, as before.
+- **Checks** : `scripts/opl68_test.sh` : 0 difference with opl2.Tt on the introduction's writes (ticks 49-1800 : 365 280 samples)
+  and on random writes of every register (`test_opl.py fuzz`, 1200 ticks : 250 336 samples) ; load on a 32 MHz TT : 26 % for the
+  introduction, 22 % for the random writes (in ST-RAM : 51 %, 46 %) ; `scripts/opl68_live.sh 1500` (VOLTTAL : VOLTTAC with the AdLib, `-DO68_LOG`) : 16 626 writes,
+  201 600 DMA bytes (16.1 s), every one as the model's ; VOLTTAL ends its flight as VOLTTAC ("End of the flight : AE = 5, turns :
+  401"). WINGTT under Hatari (TT) : 2 or no key : the introduction heard (`scripts/sound.sh`, Hatari's TT DMA quieter than the
+  Falcon's DAC) ; 1 : silent ; 3 : the MT-32's start, then the introduction.
+- **Cost** (`VOLTTMA` = VOLTTMF + the AdLib, the fight of Enyo 1, Hatari TT 32 MHz, TT-RAM) : a drawn turn 6.79 + 1.41 = 8.20 ms ->
+  9.58 + 1.83 = 11.41 ms ; a turn without a frame 2.95 -> 5.16 ms : ~28 % of the processor, as WC2's FIGHT8 (15.1 -> 13.9 images/s
+  there). With the copy to the screen (TTCOPYT : 9.60 ms), a drawn frame ~18 -> ~25 ms under Hatari, still under the 40 ms of 25
+  frames/s ; the real TT is slower than Hatari (the Falcon : ~2.1 times) : hardware test T10.
+

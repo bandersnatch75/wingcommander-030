@@ -224,7 +224,8 @@ screen_hardware:
 SS_WAIT		equ	2000		; ticks of 200 Hz without a key : the default choice
 ; The choice of the sound (pre_video, after the data ; the choice's lines below mt_line). A Falcon : keys 1 no sound, 2 the
 ; AdLib on the DSP (the projection then on the 68030), 3 the MT-32, 4 Paula (Amiga MODs on the DSP) ; without a key, in 10 s :
-; 2. No DSP (the TT) : 1 no sound, 2 the MT-32 ; without a key : 1. -> snd_card, snd_off ; mt_line : after the lines
+; 2. No DSP (the TT) : 1 no sound, 2 the MT-32 ; without a key : 1 ; WINGTT (TT_GAME) : 1 no sound, 2 the AdLib on the 68030
+; (opl68.i, the DMA sound), 3 the MT-32 ; without a key : 2. -> snd_card, snd_off ; mt_line : after the lines
 screen_sound:
 	movem.l	d1-d7/a0-a2,-(sp)
 	move.w	mt_line,d7
@@ -233,7 +234,12 @@ screen_sound:
 	cmp.w	#4,mt_machine
 	beq.s	.p
 	lea	ss_no_dsp(pc),a2
+	ifnd	TT_GAME
 	moveq	#5-1,d6
+	endc
+	ifd	TT_GAME
+	moveq	#7-1,d6
+	endc
 	bra.s	.t
 .p:	lea	ss_pa_line,a0		; (Paula : its file and the memory for it, else said on its line)
 	bsr	paula_avail
@@ -260,6 +266,10 @@ screen_sound:
 	bne.s	.k
 	cmp.l	$4ba.w,d5
 	bhi.s	.w
+	ifd	TT_GAME			; (the TT's game : the AdLib on the 68030)
+	moveq	#'2',d0
+	bra.s	.c
+	endc
 	moveq	#'1',d0			; (the time : the default)
 	cmp.w	#4,mt_machine
 	bne.s	.c
@@ -276,14 +286,18 @@ screen_sound:
 	bra.s	.x
 .c2:	cmp.b	#'2',d0
 	bne.s	.c3
+	ifnd	TT_GAME			; (WINGTT : the AdLib, on the 68030)
 	cmp.w	#4,mt_machine
 	bne.s	.mt
+	endc
 	move.w	#2,snd_card
 	bra.s	.x
 .c3:	cmp.b	#'3',d0
 	bne.s	.c4
+	ifnd	TT_GAME			; (WINGTT : the MT-32)
 	cmp.w	#4,mt_machine
 	bne.s	.w
+	endc
 .mt:	move.w	#1,snd_card
 	bra.s	.x
 .c4:	cmp.b	#'4',d0
@@ -313,9 +327,20 @@ ss_pa_mem:
 ss_no_dsp:
 	dc.b	"SOUND",0
 	dc.b	0
+	ifnd	TT_GAME
 	dc.b	"1  NO SOUND       ",0
 	dc.b	"2  MT-32 OVER MIDI",0
+	endc
+	ifd	TT_GAME
+	dc.b	"1  NO SOUND               ",0
+	dc.b	"2  68030 AD-LIB EMULATION ",0
+	dc.b	"3  MT-32 OVER MIDI        ",0
+	dc.b	0
+	dc.b	"PRESS 1, 2 OR 3",0
+	endc
+	ifnd	TT_GAME
 	dc.b	"PRESS 1 OR 2",0
+	endc
 	even
 ss_pa_no:	dc.w	0
 	endc

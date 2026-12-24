@@ -360,6 +360,94 @@ class Light(Opl2):
         return s
 
 
+RATE_TT = 12517                 # the TT's DMA sound (50 066 Hz / 4)
+TT_SILENT = 384                 # (an attenuation from which sample() gives 0 or -1 whatever the phase)
+
+
+class Tt(Light):
+    """The TT's synthesis on the 68030 (src/opl68.i, to the bit : test_opl68.py) : Light's envelopes, but the operator as the
+    chip's, sample() (a log-sine table, the attenuation added, an exponential table : no multiplication) ; a channel whose
+    two operators are at TT_SILENT or more is not computed : 0 to the sum, its phases advanced, its feedback cleared."""
+
+    def __init__(self, rate=RATE_TT, eg_every=16):
+        super().__init__(rate, eg_every)
+        self.atts = [[1023, 1023] for _ in range(9)]
+
+    def eg_update(self):
+        """Light's, the attenuation kept instead of the gain."""
+        self.clock = (self.clock + self.stepq) & 0xFFFFFF
+        self.tq += self.stepq
+        if self.tq >= 210 << 14:
+            self.tq -= 210 << 14
+        pos = self.tq >> 14
+        trem = (pos if pos < 105 else 210 - pos) >> 4
+        vib = (self.clock >> 18) & 7
+        for k, c in enumerate(self.ch):
+            self.conns[k], self.fbs[k] = c.conn, c.fb
+            for n, op in enumerate(c.ops):
+                lev = self.lev[k][n]
+                if op.key and op.gen == RELEASE:
+                    op.gen = ATTACK
+                    self.pha[k][n] = 0
+                    if op.ar == 15:
+                        lev = 0
+                elif not op.key:
+                    op.gen = RELEASE
+                r = op.ar if op.gen == ATTACK else op.dr if op.gen == DECAY else op.rr
+                if op.gen == SUSTAIN and op.egt:
+                    r = 0
+                rate = min((c.ksv >> (0 if op.ksr else 2)) + (r << 2), 63)
+                if op.gen == ATTACK:
+                    if r:
+                        lev -= (lev * self.attack[rate]) >> 15
+                    if lev < 4096:
+                        lev = 0
+                        op.gen = DECAY
+                elif r:
+                    lev += self.decay[rate]
+                    if op.gen == DECAY and lev >> 16 >= op.sl:
+                        op.gen = SUSTAIN
+                    if lev >= 0x1F8 << 12:
+                        lev = 0x1FF << 12
+                self.lev[k][n] = lev
+                att = (lev >> 12) + (op.tl << 2) + (op.ksl_val >> KSL_SHIFT[op.ksl]) + (trem if op.am else 0)
+                self.atts[k][n] = min(att, 1023)
+                self.wfs[k][n] = op.wf
+                f = c.fnum
+                if op.vib:
+                    d = (f >> 7) & 7
+                    d = 0 if not vib & 3 else d >> 1 if vib & 1 else d
+                    d >>= 1
+                    f += -d if vib & 4 else d
+                self.incs[k][n] = ((((((f << c.block) >> 1) * op.mult) >> 1) * self.scale) >> 8) & 0xFFFFFF
+
+    def next(self):
+        if self.left == 0:
+            self.left = self.eg_every
+            self.eg_update()
+        self.left -= 1
+        s = 0
+        for k in range(9):
+            am, ak = self.atts[k]
+            im, ik = self.incs[k]
+            pm = (self.pha[k][0] + im) & 0xFFFFFF
+            pk = (self.pha[k][1] + ik) & 0xFFFFFF
+            self.pha[k][0], self.pha[k][1] = pm, pk
+            if am >= TT_SILENT and ak >= TT_SILENT:
+                self.fbv[k] = self.prevs[k] = 0
+                continue
+            wm, wk = self.wfs[k]
+            out = sample((pm >> 14) + self.fbv[k], wm, am)
+            fb = self.fbs[k]
+            self.fbv[k] = (out + self.prevs[k]) >> (9 - fb) if fb else 0
+            self.prevs[k] = out
+            if self.conns[k]:
+                s += out + sample(pk >> 14, wk, ak)
+            else:
+                s += sample((pk >> 14) + out, wk, ak)
+        return s
+
+
 def output(s):
     """What src/opl.a56 sends to the DAC for a sample of Light : x 3, above OUT_KNEE 1/8 of the rest, saturated (its
     16 bits on top of a word : the fraction of the 1/8 cut towards minus infinity, after the sign)."""

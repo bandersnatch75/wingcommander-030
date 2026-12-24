@@ -24,8 +24,9 @@ trying it and for reporting what you see (section 6).
     RGB monitor / TV (PAL 50 Hz) or VGA monitor, a hard disk.
   - Or an Atari TT030 with a colour monitor and a hard disk: program
     WINGTT.PRG. Never tested on a real TT: please report (section 6). TT-RAM
-    is recommended. 256 colours from the TT's palette; no AdLib sound, as the
-    TT has no DSP: no sound, or a Roland MT-32.
+    is recommended. 256 colours from the TT's palette. Sound: the PC's AdLib
+    card emulated by the 68030 (the TT has no DSP: it costs about a quarter
+    of the processor, the game is slower in a fight), or a Roland MT-32.
   - Your own copy of Wing Commander from GOG: the file WC.EXE (and
     SM2.EXE for the Secret Missions) and the folder GAMEDAT.
       Windows: the folder where GOG installed the game.
@@ -111,7 +112,9 @@ At the start, on the screen of the machine, choose the sound: 1 no sound, 2 the
 AdLib on the DSP, 3 a Roland MT-32 on the MIDI port, 4 Paula: the Amiga's
 ProTracker modules on the DSP (Falcon only; without a key, 2 is chosen after
 10 s). With the AdLib or Paula, the DSP plays the sound and no longer helps
-the display: the game is slightly slower in a fight.
+the display: the game is slightly slower in a fight. On a TT: 1 no sound,
+2 the AdLib emulated by the 68030 (without a key, after 10 s), 3 a Roland
+MT-32; the AdLib takes about a quarter of the TT's time.
 
 Those of the PC version (see its manual): keyboard and mouse. The main ones:
 
@@ -160,7 +163,8 @@ off, so it steers like the arrows held down.
     driver, and its OPL2 chip synthesised by the DSP (24 585 Hz); the
     Amiga's ProTracker MOD player on the 68030, mixed by the DSP (32 780 Hz).
   - The TT030: its own program, in TT-RAM if there is some, picture doubled
-    in TT low resolution.
+    in TT low resolution; the AdLib's OPL2 synthesised by the 68030, played
+    by the TT's DMA sound (8 bits, 12 517 Hz).
 
 
 ------------------------------------------------------------------------------
@@ -186,7 +190,8 @@ their rights holders.
 
 The port (the program and its sources) is free software under the MIT
 licence: see LICENSE.TXT. One exception: the synthesis of the AdLib's chip
-on the DSP is under the GNU LGPL, version 2.1 or later: see LGPL.TXT.
+(on the DSP, and on the TT's 68030) is under the GNU LGPL, version 2.1 or
+later: see LGPL.TXT.
 
 Thanks to Nuke.YKT for Nuked OPL3 (https://github.com/nukeykt/Nuked-OPL3,
 Copyright (C) 2013-2020 Nuke.YKT, GNU LGPL): the envelope of that synthesis

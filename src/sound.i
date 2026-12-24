@@ -83,7 +83,20 @@ snd_install:
 	ifd	ADLIB				;  introduction)
 	cmp.w	#2,snd_card
 	bne.s	.a
+	ifd	TT_GAME				; (the TT : no DSP ; the OPL2 on the 68030, the DMA sound)
+	bsr	snd_dma_start
+	ifd	O68_LOG
+	move.l	#o68_lgw,$3e0.w
+	move.l	#o68_lgo,$3e4.w
+	move.l	#o68_lgw,$3e8.w
+	move.l	#o68_lgo,$3ec.w
+	endc
+	move.w	#O68_EG,o68_rd
+	bsr	opl68_init
+	endc
+	ifnd	TT_GAME
 	bsr	snd_opl_start
+	endc
 	bsr	snd_adlib
 .a:
 	endc
@@ -113,7 +126,12 @@ snd_remove:
 	ifd	ADLIB
 	cmp.w	#2,snd_card
 	bne.s	.a
+	ifd	TT_GAME
+	clr.b	$ffff8901.w			; (the TT : the DMA sound stopped)
+	endc
+	ifnd	TT_GAME
 	bsr	snd_opl_stop
+	endc
 .a:
 	endc
 	ifd	PAULA
@@ -308,7 +326,12 @@ mu_timer:
 	ifd	ADLIB
 	cmp.w	#2,snd_card
 	bne.s	.u
+	ifd	TT_GAME
+	bsr	snd_dma_send
+	endc
+	ifnd	TT_GAME
 	bsr	snd_opl_send
+	endc
 .u:
 	endc
 	ifd	PAULA
@@ -417,6 +440,159 @@ snd_opl_stop:
 	move.w	(a0)+,$ffff8920.w
 	movem.l	(sp)+,d0-d1/a0-a1
 	rts
+
+	ifd	TT_GAME
+; The TT (no DSP) : the DMA sound started on its ring (ST-RAM, allocated once ; none : no sound), looped, mono, 12 517 Hz
+; (O68_RATE), silent
+DMA_RING	equ	2048		; bytes (a power of 2)
+DMA_AHEAD	equ	512		; samples written ahead of the DMA's reading (41 ms ; a tick : 209)
+snd_dma_start:
+	movem.l	d0-d2/a0-a2,-(sp)
+	move.l	dma_ring,d0
+	bne.s	.a
+	clr.w	-(sp)				; Mxalloc(DMA_RING, ST-RAM)
+	move.l	#DMA_RING,-(sp)
+	move.w	#$44,-(sp)
+	trap	#1
+	addq.l	#8,sp
+	move.l	d0,dma_ring
+	beq.s	.f
+.a:	move.l	d0,a0
+	move.w	#DMA_RING/4-1,d1
+.c:	clr.l	(a0)+
+	dbra	d1,.c
+	clr.w	dma_wr
+	clr.b	$ffff8901.w
+	move.l	d0,d1
+	swap	d1
+	move.b	d1,$ffff8903.w			; start
+	move.l	d0,d1
+	lsr.w	#8,d1
+	move.b	d1,$ffff8905.w
+	move.b	d0,$ffff8907.w
+	add.l	#DMA_RING,d0
+	move.l	d0,d1
+	swap	d1
+	move.b	d1,$ffff890f.w			; end
+	move.l	d0,d1
+	lsr.w	#8,d1
+	move.b	d1,$ffff8911.w
+	move.b	d0,$ffff8913.w
+	move.b	#$81,$ffff8921.w		; mono, 12 517 Hz
+	move.b	#3,$ffff8901.w			; played, looped
+.f:	movem.l	(sp)+,d0-d2/a0-a2
+	rts
+
+; Timer A on the TT : the AdLib's writes waiting (ad_buf) to the 68030's OPL2 (opl68.i) ; the ring filled up to DMA_AHEAD
+; samples past the DMA's reading with its samples : output() of opl2.py (as opl.a56's), >> 8. Uses d0-d7/a0-a4.
+snd_dma_send:
+	move.l	dma_ring,d6
+	beq	.f
+	tst.l	o68_expt			; the AdLib's writes (no table : dropped, silence)
+	bne.s	.w0
+	move.w	ad_head,ad_tail
+	bra.s	.nw
+.w0:	lea	ad_buf,a0
+	move.w	ad_tail,d1
+.wr:	cmp.w	ad_head,d1
+	beq.s	.we
+	move.w	(a0,d1.w),d0
+	bsr	opl68_write
+	ifd	O68_LOG				; (the test : blocks made before it, the write ; scripts/opl68_live.sh)
+	move.l	$3e0.w,a2
+	move.l	o68_blocks,(a2)+
+	move.l	d0,(a2)+
+	move.l	a2,$3e0.w
+	endc
+	addq.w	#2,d1
+	and.w	#2*AD_BUF-1,d1
+	bra.s	.wr
+.we:	move.w	d1,ad_tail
+.nw:	move.l	d6,a1
+	moveq	#0,d1				; where the DMA reads
+	move.b	$ffff8909.w,d1
+	lsl.l	#8,d1
+	move.b	$ffff890b.w,d1
+	lsl.l	#8,d1
+	move.b	$ffff890d.w,d1
+	sub.l	d6,d1
+	cmp.l	#DMA_RING,d1
+	blo.s	.in
+	moveq	#0,d1
+.in:	move.w	dma_wr,d5
+	move.w	d1,d2
+	add.w	#DMA_AHEAD,d2
+	sub.w	d5,d2
+	and.w	#DMA_RING-1,d2			; samples to write
+	cmp.w	#DMA_AHEAD,d2
+	bls.s	.ok
+	move.w	d1,d5				; (behind the DMA : from where it reads)
+	move.w	#DMA_AHEAD,d2
+.ok:	tst.l	o68_expt
+	bne	.e
+	bra.s	.ze
+.z:	clr.b	(a1,d5.w)			; (silence)
+	addq.w	#1,d5
+	and.w	#DMA_RING-1,d5
+.ze:	dbra	d2,.z
+	bra	.x
+.l:	move.w	o68_rd,d0			; the next sum (a block when they are used)
+	cmp.w	#O68_EG,d0
+	blo.s	.h
+	lea	o68_buf,a4
+	bsr	opl68_block
+	moveq	#0,d0
+.h:	lea	o68_buf,a4
+	move.l	(a4,d0.w*4),d1
+	addq.w	#1,d0
+	move.w	d0,o68_rd
+	move.l	d1,d0				; output() : x 3, above 6000h an eighth of the rest, saturated
+	bpl.s	.p
+	neg.l	d0
+.p:	move.l	d0,d3
+	add.l	d0,d0
+	add.l	d3,d0
+	cmp.l	#$6000,d0
+	bhs.s	.k
+	lsl.l	#3,d0
+	bra.s	.q
+.k:	add.l	#$6000*8-$6000,d0
+.q:	tst.l	d1
+	bpl.s	.r
+	neg.l	d0
+.r:	asr.l	#3,d0
+	cmp.l	#32767,d0
+	ble.s	.c1
+	move.l	#32767,d0
+.c1:	cmp.l	#-32768,d0
+	bge.s	.c2
+	move.l	#-32768,d0
+.c2:	asr.l	#8,d0				; (8 bits)
+	move.b	d0,(a1,d5.w)
+	ifd	O68_LOG				; (the bytes to the DMA)
+	move.l	$3e4.w,a2
+	move.b	d0,(a2)+
+	move.l	a2,$3e4.w
+	endc
+	addq.w	#1,d5
+	and.w	#DMA_RING-1,d5
+.e:	dbra	d2,.l
+.x:	move.w	d5,dma_wr
+.f:	rts
+	include	"opl68.i"
+	section	bss
+dma_wr:		ds.w	1		; the next byte written in the DMA's ring
+	even
+dma_ring:	ds.l	1		; its address (ST-RAM ; 0 : none)
+o68_rd:		ds.w	1		; the next sum of the block (O68_EG : none left)
+	even
+o68_buf:	ds.l	O68_EG		; the block's sums
+	ifd	O68_LOG
+o68_lgw:	ds.l	2*65536
+o68_lgo:	ds.b	1600000
+	endc
+	section	text
+	endc
 
 ; The AdLib's start (0xc348 : the driver's entry 2, the timbres ; 0xc4ae : the drums' programs, channels 10-26)
 snd_adlib:
